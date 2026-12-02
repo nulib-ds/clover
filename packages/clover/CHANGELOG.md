@@ -11,6 +11,14 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Changed
+
+- **Four Italian strings are revised** from a review of 44 of them: the touch hint says
+  "Usa due dita per ingrandire" (`gestureHintTouch`), the placeholder's toggle
+  "Visualizza l'immagine" and "Chiudi l'immagine" (`imageViewerOpen`,
+  `imageViewerClose`), and the Choice menu "Visualizzazioni" (`canvasChoice`). Nothing
+  to change on your side.
+
 ## [4.12.6] - 2026-11-26
 
 ### Fixed
