@@ -2849,7 +2849,7 @@ Presentation 4's other containers (2026-10-23), documented on `content/docs/time
     "Expand viewer controls" and "Collapse viewer controls" (`canvasExpandControls`,
     `canvasCollapseControls`; Mat, 2026-11-01: "don't label this more controls"; "More
     controls" until then), as an image's placeholder toggle, which is More, is (`more` on
-    `PlaceholderToggle`: "it should be the same in both cases"; "Open image viewer" where
+    `PlaceholderToggle`: "it should be the same in both cases"; "View image" where
     the Canvas offers no view controls), its tray the group "Viewer controls"
     (`canvasViewerControls`); its glyph a placeholder's
     toggle's, the magnifier, + to open and − while open (Mat, 2026-11-01: "make icon

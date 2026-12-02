@@ -13,10 +13,16 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- **Four Italian strings are revised** from a review of 44 of them: the touch hint says
-  "Usa due dita per ingrandire" (`gestureHintTouch`), the placeholder's toggle
-  "Visualizza l'immagine" and "Chiudi l'immagine" (`imageViewerOpen`,
-  `imageViewerClose`), and the Choice menu "Visualizzazioni" (`canvasChoice`). Nothing
+- **The placeholder's toggle says "View image" and "Close image"** (`imageViewerOpen`,
+  `imageViewerClose`; "Open image viewer" and "Close image viewer" before), where the
+  Canvas offers no view controls. A test that finds the button by its name needs the
+  new one. The other languages, Italian aside, are as they were. Budget raised to the
+  next 50 B over what is measured (`build/size-budget.json`): the Default template's,
+  82,450 B gzip, as the shorter words compress a little less well, 2 B over its old one.
+- **Four Italian strings are revised** after a review of 44 of them: the placeholder's
+  toggle says "Visualizza l’immagine" and "Chiudi l’immagine" (`imageViewerOpen`,
+  `imageViewerClose`), and views are "Visualizzazioni", in the Choice menu
+  (`canvasChoice`) and the Panel's tab alike (`informationPanelTabsTargets`). Nothing
   to change on your side.
 
 ## [4.12.6] - 2026-11-26
