@@ -34,7 +34,7 @@ describe("Clover i18n", () => {
   it("speaks English by default", async () => {
     preferLanguages([]);
     const { cloverI18n } = await load();
-    expect(cloverI18n.t("imageViewerOpen")).toBe("Open image viewer");
+    expect(cloverI18n.t("imageViewerOpen")).toBe("View image");
     expect(cloverI18n.language).toBe("en");
     expect(cloverI18n.interfaceLanguages()).toEqual({
       languages: ["en"],

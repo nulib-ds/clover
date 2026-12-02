@@ -2679,7 +2679,7 @@ describe("Canvas", () => {
         />,
       );
       expect(
-        await screen.findByRole("button", { name: "Open image viewer" }),
+        await screen.findByRole("button", { name: "View image" }),
       ).toHaveAttribute("data-button", "placeholder");
     });
 

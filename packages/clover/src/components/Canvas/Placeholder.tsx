@@ -97,7 +97,7 @@ function Still({
 
 /**
  * The placeholder's toggle, named for what it opens and closes, as the Viewer's toggle
- * is: "Close image viewer", not a bare "Close" beside the caption's own (WCAG 2.4.6). An
+ * is: "Close image", not a bare "Close" beside the caption's own (WCAG 2.4.6). An
  * image's opens and closes with a magnifier, one of the row's controls, as the `i` and
  * annotations are (Mat, 2026-11-01: "placeholder should not be a special case"), drawn
  * there by `Controls.tsx`; a video's is Play in the middle of its still, drawn by
