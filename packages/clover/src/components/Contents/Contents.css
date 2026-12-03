@@ -1,7 +1,8 @@
 /*
  * The table of contents: nested lists of Ranges, the current one marked. The rows and
- * their lists are the panel's (`Panel/Rows.css`); a nested list steps in by `m`, behind
- * a hairline, `s` from the edge of the list it is in.
+ * their lists are the panel's (`Panel/Rows.css`), each entry a radio's label, its radio
+ * out of sight there; a nested list steps in by `m`, behind a hairline, `s` from the edge
+ * of the list it is in.
  */
 .clover-contents-list .clover-contents-list {
   margin-inline-start: var(--clover-space-s);
@@ -13,7 +14,8 @@
   animation: var(--clover-arrive);
 }
 
-button.clover-contents-button {
+/* Its radio lies over it (`Rows.css`). */
+.clover-contents-entry {
   display: block;
 }
 
@@ -39,7 +41,7 @@ button.clover-contents-button {
   gap: var(--clover-space-2xs);
 }
 
-.clover-contents-row > button.clover-contents-button {
+.clover-contents-row > .clover-contents-entry {
   flex: 1;
   min-width: 0;
 }
@@ -73,39 +75,52 @@ button.clover-contents-toggle {
  */
 
 /* The entries holding the current one, in the text's weight, so the trail to it shows. */
-button.clover-contents-button[data-trail="true"] {
+.clover-contents-entry[data-trail="true"] {
   font-weight: 600;
 }
 
 /*
  * On a recording's time: its time, then its label, as a cue's row (`ui/Cue.css`). The
  * current entry's picture goes under them, `2xs` below, a step closer than the row's
- * inset, as it belongs to them (Mat, 2026-10-28; `ui/EntryThumbnail.css`).
+ * inset, as it belongs to them (Mat, 2026-10-28; `ui/EntryThumbnail.css`). Three
+ * columns, the last taking the room left, as a Transcript's cues have
+ * (`Transcript.css`): with the radio out of sight (`Rows.css`), and so no grid item, the
+ * time and the label take the first two; with base.css alone the browser's radio stands
+ * in the first, on the entry's line, and the label takes the last. The time is `s` from
+ * the label by its own margin, as a gap between the columns would take room past the
+ * label's too.
  */
-button.clover-contents-button:is([data-timed="true"], [data-pictured="true"]) {
+.clover-contents-entry:is([data-timed="true"], [data-pictured="true"]) {
   display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
   justify-items: start;
-  gap: var(--clover-space-2xs) var(--clover-space-s);
+  row-gap: var(--clover-space-2xs);
 }
 
-button.clover-contents-button[data-timed="true"] {
-  grid-template-columns: auto minmax(0, 1fr);
+/* In sight (base.css alone), its radio keeps its own height, on the entry's first line. */
+.clover-contents-entry > input {
+  align-self: start;
+}
+
+.clover-contents-time {
+  margin-inline-end: var(--clover-space-s);
 }
 
 /*
  * With its picture, as much room under it as beside it, past the row's 3px edge and its
  * `s`, so it sits square in the row (Mat, 2026-10-28: "clean up the padding").
  */
-button.clover-contents-button[data-pictured="true"] {
+.clover-contents-entry[data-pictured="true"] {
   padding-block-end: calc(var(--clover-space-s) + 3px);
 }
 
-button.clover-contents-button:disabled {
+/* An empty Range leads nowhere: its radio is disabled, and its row says so. */
+.clover-contents-entry[data-disabled] {
   color: var(--clover-color-primary-muted, #26292b);
   cursor: default;
 }
 
-button.clover-contents-button[aria-current="true"] {
+.clover-contents-entry[data-selected="true"] {
   font-weight: 600;
 }
 
@@ -116,7 +131,7 @@ button.clover-contents-button[aria-current="true"] {
  * its list, so it outweighs the rows' edge whichever of the two sheets comes in first.
  */
 @media (forced-colors: none) {
-  .clover-contents-list button.clover-contents-button[aria-current="true"] {
+  .clover-contents-list .clover-contents-entry[data-selected="true"] {
     border-inline-start-color: transparent;
   }
 }
@@ -142,8 +157,7 @@ button.clover-contents-button[aria-current="true"] {
   row-gap: 0;
 }
 
-.clover-contents-row:has(> .clover-contents-steps)
-  > button.clover-contents-button {
+.clover-contents-row:has(> .clover-contents-steps) > .clover-contents-entry {
   flex: 1 1 auto;
   width: auto;
 }
@@ -158,6 +172,6 @@ button.clover-contents-button[aria-current="true"] {
 }
 
 .clover-contents-row[data-current="true"]:has(> .clover-contents-steps)
-  > button.clover-contents-button {
+  > .clover-contents-entry {
   background-color: transparent;
 }

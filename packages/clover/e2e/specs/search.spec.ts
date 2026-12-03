@@ -84,7 +84,7 @@ test.describe("Search", () => {
         .first()
         .evaluate((element) => Number(getComputedStyle(element).fontWeight));
     expect(await weight(".clover-content-search-hit mark")).toBeGreaterThan(
-      await weight("button.clover-content-search-hit"),
+      await weight(".clover-content-search-hit"),
     );
 
     await page.emulateMedia({ forcedColors: "active" });

@@ -1,7 +1,8 @@
 /*
  * Content Search: a field, its status, and the hits grouped by Canvas. The field and its
  * submit are one pill, as the docs' homepage select is (`ui/FieldPill.css`; Mat,
- * 2026-10-26), the steps through the hits `ui/Steps.css`, the hits rows (`Panel/Rows.css`).
+ * 2026-10-26), the steps through the hits `ui/Steps.css`, the hits rows
+ * (`Panel/Rows.css`), each a radio's label.
  *
  * On the scale: field, status and results `s` apart; a Canvas's heading `xs` over its
  * hits.
@@ -19,7 +20,10 @@
  * heading over it (Mat, 2026-10-26: "modern is the look"), at the top of the box that
  * scrolls the hits (`--clover-content-search-top` to set it lower, under a page's own
  * header); in an accordion, under the stuck headings, up to its own (`ui/Sections.css`).
- * A hit scrolled to or focused lands clear of it (WCAG 2.4.11).
+ * A hit scrolled to or focused lands clear of it (WCAG 2.4.11): the hit, which Clover
+ * scrolls to, and its radio, lying over it (`Panel/Rows.css`), which focus scrolls to,
+ * named here so the room is its own in an accordion too, whose stuck headings keep
+ * theirs for everything in it.
  */
 .clover-content-search {
   --clover-content-search-at: var(--clover-content-search-top, 0px);
@@ -41,7 +45,8 @@
   background-color: var(--clover-color-secondary, #fff);
 }
 
-.clover-content-search[data-sticky] button.clover-content-search-hit {
+.clover-content-search[data-sticky] .clover-content-search-hit,
+.clover-content-search[data-sticky] .clover-content-search-hit > input {
   /* Clear of the field and of the fade under it (below). */
   scroll-margin-top: calc(
     var(--clover-content-search-at) + var(--clover-content-search-field, 0px) +
@@ -151,15 +156,13 @@
   margin-top: -1px;
 }
 
-/* A hit is text with `mark`s in it, so it stays a block, not a flex row. */
-button.clover-content-search-hit {
+/*
+ * A hit is text with `mark`s in it, so it stays a block, not a flex row. Its radio, out
+ * of sight, lies over it, its focus ring inside the hit's edge (`Panel/Rows.css`).
+ */
+.clover-content-search-hit {
   display: block;
   overflow-wrap: anywhere;
-}
-
-button.clover-content-search-hit:focus-visible {
-  outline: 2px solid var(--clover-color-accent, #0065c3);
-  outline-offset: -2px;
 }
 
 .clover-content-search-hit mark {

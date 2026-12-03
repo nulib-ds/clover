@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import * as Clover from "../../parts";
 
@@ -142,20 +142,31 @@ function StepPreview({ step }: { step: "previous" | "next" }) {
   const shown =
     sequence.direction === "right-to-left" ? [...canvases].reverse() : canvases;
   const Step = step === "next" ? Clover.Next : Clover.Previous;
+  const holder = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!armed || dismissed) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDismissed(true);
+      if (event.key !== "Escape") return;
+      setDismissed(true);
+      /*
+       * Put away while it shows, under the pointer or with focus in its step, it is all
+       * this Escape does, as a control's Tip is (`DESIGN.md` §0, one Escape closes one
+       * thing): the full viewer around it stays open for the next. The pointer resting
+       * on the preview itself, off the button, no Tip takes the key for it.
+       */
+      if (view && holder.current?.matches(":hover,:focus-within"))
+        event.preventDefault();
     };
     document.addEventListener("keydown", onKeyDown, true);
     return () => document.removeEventListener("keydown", onKeyDown, true);
-  }, [armed, dismissed]);
+  }, [armed, dismissed, view]);
   const arm = () => {
     setArmed(true);
     setDismissed(false);
   };
   return (
     <span
+      ref={holder}
       className="clover-template-document-step"
       data-preview={view ? "" : undefined}
       data-dismissed={dismissed || undefined}

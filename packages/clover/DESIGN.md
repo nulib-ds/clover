@@ -72,6 +72,21 @@ schedule excuses a failure.
   state, key and focus move of both. One known failure: a section renamed by the Panel's
   `labels` keeps Clover's name everywhere but its own tab or heading (`ACCESSIBILITY.md`,
   N19).
+- What a list leads to is a radio (Mat, 2026-12-02): an annotation, a georeferenced
+  image, a chapter and a Contents entry, a search's result and a Transcript's cue, in a
+  panel's section, in a menu over the Canvas and on the picture itself, where each
+  annotation's hotspot is one. One group to a list, and one to a view's hotspots, so one
+  tab stop; the arrow keys go from one to the next and stop at either end, each gone to
+  as it is reached, and never start a recording, close a menu or open a popup (3.2.2);
+  Space, Enter or a press picks one, with all that follows. The radio is native, out of
+  sight over its whole row, its focus ring inside the row's edge, and the one the view
+  is on is the one checked. What it leads to is pointed at while its row is under the
+  pointer or holds the keyboard's focus: marked on the Canvas, its popover showing.
+  `ui/radioPick.ts` is the one place that tells a key's move from a pick, by keys of its
+  own in every browser alike: a move sends no click and a pick always sends one, so
+  whatever listens for a choice around a list hears picks alone. Nested entries are
+  groups named for the entry they are under (`AGENTS.md`, "Radios that lead
+  somewhere").
 - `e2e/specs/axe.spec.ts` catches some failures. Most need a keyboard, a screen reader
   and a look. Known failures and the plan to clear them are in the repository's
   `ACCESSIBILITY.md`.
@@ -513,7 +528,12 @@ does it faster.
   of the controls over it (Mat, 2026-11-01): `s` under the cluster or a navigator, `m`
   over a recording's transport, else `xs` from the Body's top and foot. On a Body too
   short for that, it may run under the controls, still `xs` inside the Body. Where
-  neither side has room, it moves over the hotspot.
+  neither side has room, it moves over the hotspot. It shows for the active hotspot
+  without the pointer on it: the one picked, at once, and one whose entry is pointed at
+  or holds the keyboard's focus in a list beside the Canvas or in its menu, after the
+  moment a popover waits under the pointer (Mat, 2026-12-02: "keyboard focusing on
+  annotation should be treated like a hover. where it highlights annotation in canvas
+  and draws the popover"). One at a time.
 - **Part of its control, not something to press.** A control that acts on press or drag
   ignores presses that start on its `.clover-tip`, and the Tip keeps `cursor: default`,
   as a split's handle does. The Scene's rotate pad does not yet: a press held on a rotate

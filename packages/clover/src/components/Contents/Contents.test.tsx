@@ -14,6 +14,8 @@ import operaJson from "../../fixtures/iiif-cookbook/0026-toc-opera.json";
 import behaviorsJson from "../../fixtures/iiif-cookbook/0229-behavior-ranges.json";
 import { initCloverI18n } from "../../i18n";
 import * as Clover from "../../index";
+import { loadedVideo } from "../../ui/testing/media";
+import { arrowTo } from "../../ui/testing/radios";
 
 beforeEach(() => initCloverI18n({ lng: "en" }));
 
@@ -28,20 +30,108 @@ describe("Contents", () => {
     const nav = await screen.findByRole("navigation", { name: "Contents" });
     const lists = nav.querySelectorAll("ol");
     expect(lists.length).toBe(2);
-    const first = within(nav).getAllByRole("button")[0];
-    expect(first).toHaveTextContent("Tabiba Tabiban");
-    expect(first).toHaveAttribute("aria-current", "true");
+    // Each entry a radio, the one the reader is in checked.
+    const first = within(nav).getAllByRole("radio")[0];
+    expect(first.closest("label")).toHaveTextContent("Tabiba Tabiban");
+    expect(first).toBeChecked();
 
     // Monday is under Arede'et, closed until opened.
     fireEvent.click(
       within(nav).getByRole("button", { name: /^Sections in Arede'et/ }),
     );
-    fireEvent.click(within(nav).getByRole("button", { name: "Monday" }));
-    expect(within(nav).getByRole("button", { name: "Monday" })).toHaveAttribute(
-      "aria-current",
-      "true",
+    fireEvent.click(within(nav).getByRole("radio", { name: "Monday" }));
+    expect(within(nav).getByRole("radio", { name: "Monday" })).toBeChecked();
+    expect(first).not.toBeChecked();
+  });
+
+  /*
+   * Nested as the Ranges nest (Mat, 2026-12-02: "chapters can be nested, so they would
+   * need to respect this"): one radio group, so one tab stop and the arrow keys through
+   * every entry in sight; the entries under one a group named for it; and those of a
+   * closed entry out of the group, so no key lands on one out of sight.
+   */
+  it("is one group of radios, the entries under one a group named for it, a closed one's passed over", async () => {
+    render(
+      <Clover.Root iiifContent={tocJson}>
+        <Clover.Contents />
+      </Clover.Root>,
     );
-    expect(first).not.toHaveAttribute("aria-current");
+    const nav = await screen.findByRole("navigation", { name: "Contents" });
+    const radios = [...nav.querySelectorAll<HTMLInputElement>("input")];
+    expect(radios).toHaveLength(4);
+    expect(radios.every((radio) => radio.type === "radio")).toBe(true);
+    expect(new Set(radios.map((radio) => radio.name)).size).toBe(1);
+    // In sight: the two top entries. Monday and Tuesday wait, closed, out of the group.
+    expect(within(nav).getAllByRole("radio")).toHaveLength(2);
+    const monday = within(nav).getByRole("radio", {
+      name: "Monday",
+      hidden: true,
+    });
+    expect(monday).toBeDisabled();
+    fireEvent.click(
+      within(nav).getByRole("button", { name: /^Sections in Arede'et/ }),
+    );
+    expect(monday).toBeEnabled();
+    expect(within(nav).getAllByRole("radio")).toHaveLength(4);
+    expect(
+      within(nav).getByRole("group", { name: /^Arede'et/ }),
+    ).toContainElement(monday);
+  });
+
+  it("goes to the entry an arrow key reaches, and to the one picked", async () => {
+    render(
+      <Clover.Root iiifContent={tocJson}>
+        <Clover.Label of="canvas" data-testid="canvas" />
+        <Clover.Contents />
+      </Clover.Root>,
+    );
+    const nav = await screen.findByRole("navigation", { name: "Contents" });
+    const before = screen.getByTestId("canvas").textContent;
+    const second = within(nav).getByRole("radio", { name: /^Arede'et/ });
+    arrowTo(second);
+    // Its first Canvas, Monday's, the deepest entry there: checked in its place.
+    expect(screen.getByTestId("canvas").textContent).not.toBe(before);
+    expect(within(nav).getByRole("radio", { name: "Monday" })).toBeChecked();
+    const first = within(nav).getAllByRole("radio")[0];
+    fireEvent.keyDown(first, { key: "Enter" });
+    expect(first).toBeChecked();
+    expect(screen.getByTestId("canvas")).toHaveTextContent(before!);
+  });
+
+  /*
+   * The current entry in an entry the reader has closed: out of sight, its radio disabled,
+   * and no longer the one checked. Tab passes over a group whose checked radio can take
+   * no focus (WebKit), which would put the whole list out of the keyboard's reach (WCAG
+   * 2.1.1). The closed entry that holds it, in sight, is the one checked meanwhile, so the
+   * list is one stop still, on where the view is.
+   */
+  it("checks the closed entry that holds the current one, never a radio out of sight", async () => {
+    render(
+      <Clover.Root iiifContent={tocJson}>
+        <Clover.Contents />
+      </Clover.Root>,
+    );
+    const nav = await screen.findByRole("navigation", { name: "Contents" });
+    const holder = within(nav).getByRole("radio", { name: /^Arede'et/ });
+    arrowTo(holder);
+    const monday = within(nav).getByRole("radio", { name: "Monday" });
+    expect(monday).toBeChecked();
+    expect(holder).not.toBeChecked();
+    const toggle = within(nav).getByRole("button", {
+      name: /^Sections in Arede'et/,
+    });
+    fireEvent.click(toggle);
+    expect(monday).toBeDisabled();
+    expect(monday).not.toBeChecked();
+    expect(holder).toBeChecked();
+    expect(nav.querySelectorAll("input:checked")).toHaveLength(1);
+    // Its own row keeps its mark for when it shows again; the holder's says the trail.
+    expect(monday.closest("label")).toHaveAttribute("data-selected", "true");
+    expect(holder.closest("label")).toHaveAttribute("data-trail", "true");
+    // Open again: the current entry is the one checked.
+    fireEvent.click(toggle);
+    expect(monday).toBeChecked();
+    expect(holder).not.toBeChecked();
   });
 
   it("opens and closes an entry's entries, the current one's open from the root", async () => {
@@ -60,7 +150,7 @@ describe("Contents", () => {
       toggle.getAttribute("aria-controls")!,
     )!;
     expect(list).not.toBeVisible();
-    expect(within(nav).queryByRole("button", { name: "Monday" })).toBeNull();
+    expect(within(nav).queryByRole("radio", { name: "Monday" })).toBeNull();
 
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -70,11 +160,11 @@ describe("Contents", () => {
 
     // Going to Tuesday from elsewhere (Items, the arrows) opens the way to it.
     fireEvent.click(toggle);
-    fireEvent.click(within(nav).getByRole("button", { name: "Tuesday" }));
+    fireEvent.click(within(nav).getByRole("radio", { name: "Tuesday" }));
     fireEvent.click(toggle);
     expect(list).not.toBeVisible();
     fireEvent.click(
-      within(nav).getByRole("button", { name: /^Tabiba Tabiban/ }),
+      within(nav).getByRole("radio", { name: /^Tabiba Tabiban/ }),
     );
     expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
@@ -98,11 +188,11 @@ describe("Contents", () => {
     const tuesday = tocJson.structures[0].items[1].items[1] as any;
     act(() => clover.goTo(tuesday.items[0].id));
     expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(within(nav).getByRole("radio", { name: "Tuesday" })).toBeChecked();
     expect(
-      within(nav).getByRole("button", { name: "Tuesday" }),
-    ).toHaveAttribute("aria-current", "true");
-    expect(
-      within(nav).getByRole("button", { name: /^Arede'et/ }),
+      within(nav)
+        .getByRole("radio", { name: /^Arede'et/ })
+        .closest("label"),
     ).toHaveAttribute("data-trail", "true");
   });
 
@@ -149,7 +239,7 @@ describe("Contents", () => {
     // The Root reads the regions its Ranges name as it shows the Manifest.
     await vi.waitFor(() => expect(state().regions).not.toBeNull());
     fireEvent.click(
-      within(nav).getByRole("button", { name: "Tagesneuigkeiten" }),
+      within(nav).getByRole("radio", { name: "Tagesneuigkeiten" }),
     );
     expect(state().canvasId).toBe(page(2));
     expect(state().annotationId).toMatch(/#region-1$/);
@@ -195,7 +285,7 @@ describe("Contents", () => {
     await vi.waitFor(() => expect(clover.store.get().regions).not.toBeNull());
     act(() => clover.store.set({ regions: null }));
     fireEvent.click(
-      within(nav).getByRole("button", { name: "Tagesneuigkeiten" }),
+      within(nav).getByRole("radio", { name: "Tagesneuigkeiten" }),
     );
     expect(clover.store.get().canvasId).toBe(page(2));
     expect(clover.store.get().target?.region).toEqual({
@@ -214,9 +304,9 @@ describe("Contents", () => {
     );
     const nav = await screen.findByRole("navigation", { name: "Contents" });
     // On the recording's time, each leads with it, its label carrying the language.
-    const first = within(nav).getByRole("button", {
-      name: /^0:\d\d Atto Primo$/,
-    });
+    const first = within(nav)
+      .getByRole("radio", { name: /^0:\d\d Atto Primo$/ })
+      .closest("label")!;
     expect(first.querySelector(".clover-cue-time")).toBeInTheDocument();
     expect(first.querySelector(".clover-cue-text")).toHaveAttribute(
       "lang",
@@ -225,9 +315,85 @@ describe("Contents", () => {
     // An entry in a branch still closed carries its language too.
     expect(
       within(nav)
-        .getByRole("button", { name: /Remainder of Atto Primo$/, hidden: true })
+        .getByRole("radio", { name: /Remainder of Atto Primo$/, hidden: true })
+        .closest("label")!
         .querySelector(".clover-cue-text"),
     ).toHaveAttribute("lang", "en");
+  });
+
+  /*
+   * On a recording's time, as the chapters menu over it has it: an arrow key's move only
+   * goes to where the entry starts, the recording paused or playing as it was (WCAG
+   * 3.2.2); a pick plays from there.
+   */
+  it("only goes to an entry on a recording's time with an arrow key, and plays the one picked", async () => {
+    let clover: any;
+    const Spy = () => {
+      clover = Clover.useClover("Spy").clover;
+      return null;
+    };
+    render(
+      <Clover.Root iiifContent={operaJson}>
+        <Spy />
+        <Clover.Contents />
+      </Clover.Root>,
+    );
+    const nav = await screen.findByRole("navigation", { name: "Contents" });
+    const video = loadedVideo();
+    const play = vi.fn(() => Promise.resolve());
+    Object.defineProperty(video, "play", { value: play });
+    Object.defineProperty(video, "currentTime", { value: 0, writable: true });
+    act(() => clover.media.emit(video));
+    const second = within(nav).getByRole("radio", { name: /Atto Secondo$/ });
+    arrowTo(second);
+    expect(video.currentTime).toBe(3971.24);
+    expect(play).not.toHaveBeenCalled();
+    // Checked as the recording gets there.
+    fireEvent(video, new Event("seeked"));
+    expect(second).toBeChecked();
+    fireEvent.keyDown(second, { key: " " });
+    expect(play).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(second, { key: "Enter" });
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
+  /*
+   * A recording still loading (opened from its still by the first key) takes no time yet:
+   * one set on it is lost to the time it opens at. So each entry reached meanwhile is
+   * asked of the Root, which opens the recording at the last. One picked is asked to play
+   * in the press as well: a browser may refuse a play that comes later, by itself (Safari).
+   */
+  it("asks the Root for an entry's time while its recording is still loading, and the recording to play within the press", async () => {
+    let clover: any;
+    const Spy = () => {
+      clover = Clover.useClover("Spy").clover;
+      return null;
+    };
+    render(
+      <Clover.Root iiifContent={operaJson}>
+        <Spy />
+        <Clover.Contents />
+      </Clover.Root>,
+    );
+    const nav = await screen.findByRole("navigation", { name: "Contents" });
+    const video = document.createElement("video");
+    const play = vi.fn(() => Promise.resolve());
+    Object.defineProperty(video, "play", { value: play });
+    act(() => clover.media.emit(video));
+    expect(video.readyState).toBe(0);
+    const second = within(nav).getByRole("radio", { name: /Atto Secondo$/ });
+    arrowTo(second);
+    expect(video.currentTime).toBe(0);
+    expect(clover.store.get().target).toMatchObject({ time: 3971.24 });
+    expect(clover.store.get().target.autoplay).toBeUndefined();
+    expect(play).not.toHaveBeenCalled();
+    // Picked: the Root plays from there once it can, and the recording is asked now.
+    fireEvent.keyDown(second, { key: " " });
+    expect(clover.store.get().target).toMatchObject({
+      time: 3971.24,
+      autoplay: true,
+    });
+    expect(play).toHaveBeenCalledTimes(1);
   });
 
   /*
@@ -247,9 +413,9 @@ describe("Contents", () => {
       </Clover.Root>,
     );
     const nav = await screen.findByRole("navigation", { name: "Contents" });
-    const act1 = within(nav).getByRole("button", {
-      name: /^\d+:\d\d Atto Primo$/,
-    });
+    const act1 = within(nav)
+      .getByRole("radio", { name: /^\d+:\d\d Atto Primo$/ })
+      .closest("label")!;
     fireEvent.mouseEnter(act1);
     const id = clover.chapter.get();
     expect(id).toEqual(expect.stringContaining("http"));
@@ -291,11 +457,11 @@ describe("Contents", () => {
     Object.defineProperty(video, "currentTime", { value: 360 });
     act(() => clover.media.emit(video));
     // Named by its label, then its time, as it is laid out (WCAG 1.3.2).
-    const second = within(nav).getByRole("button", {
+    const second = within(nav).getByRole("radio", {
       name: /^305s – 610s 5:05$/,
     });
-    await waitFor(() => expect(second).toHaveAttribute("aria-current", "true"));
-    const picture = second.querySelector("img")!;
+    await waitFor(() => expect(second).toBeChecked());
+    const picture = second.closest("label")!.querySelector("img")!;
     expect(picture).toHaveAttribute("alt", "");
     expect(picture).toHaveAttribute("loading", "lazy");
     expect(picture).toHaveAttribute(

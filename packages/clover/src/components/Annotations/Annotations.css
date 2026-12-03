@@ -1,9 +1,9 @@
 /*
- * Annotations: sets of entries, each entry its content and a button to find it. The rows
+ * Annotations: sets of entries, each entry its content and a radio to find it by. The rows
  * and their list are the panel's (`Panel/Rows.css`). The Canvas's annotations menu
  * (`AnnotationMenu.tsx`) takes the same classes, so these rules: its
- * pages are fieldsets, a page's header its legend, and an entry a radio's label, the
- * radio out of sight, the picked one marked as the list marks it.
+ * pages are fieldsets, a page's header its legend, and an entry a radio's label; in
+ * both, the radio is out of sight (`Rows.css`), the picked one marked alike.
  *
  * On the scale: sets `l` apart (each a group of its own); a set's header `s` over its
  * entries; an entry's content `s` from its button.
@@ -82,20 +82,13 @@
 /*
  * A long list (a page's lines of OCR, hundreds of them) lays out and paints only the
  * entries near view; the rest keep a place their height (once seen, their own) and stay
- * in the page, for find-in-page and assistive technology. Its edge, tint and focus
- * outline are the entry's own, so nothing of it is clipped; a menu entry's radio is
- * placed within it.
+ * in the page, for find-in-page and assistive technology. Its edge and tint are the
+ * entry's own, and its radio's focus ring is inside its edge (`Rows.css`), so nothing of
+ * it is clipped.
  */
 :is(li, label).clover-annotations-entry {
   content-visibility: auto;
   contain-intrinsic-size: auto 2.618rem;
-}
-
-label.clover-annotations-entry > input {
-  position: absolute;
-  margin: 0;
-  opacity: 0;
-  pointer-events: none;
 }
 
 .clover-annotations-body {
@@ -192,17 +185,6 @@ a.clover-annotations-link svg {
   outline: 2px solid var(--clover-color-accent, #0065c3);
   outline-offset: 2px;
   border-radius: var(--clover-radius, 3px);
-}
-
-/*
- * The entry is what is pressed. The button that does the same for the keyboard is out of
- * sight (inline), as the menu's radio is, so its focus is drawn around the entry.
- */
-.clover-annotations-entry:has(
-  > :is(button.clover-annotations-show, input):focus-visible
-) {
-  outline: 2px solid var(--clover-color-accent, #0065c3);
-  outline-offset: 1px;
 }
 
 /*

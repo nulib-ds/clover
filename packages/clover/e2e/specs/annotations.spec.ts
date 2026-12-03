@@ -114,12 +114,17 @@ test("a press in the list opens the Canvas past its placeholder, there to show t
     .first()
     .click();
   await expect(canvas).toHaveAttribute("data-placeholder", "false");
-  // Named by its tag and the cataloger's words after it ("Then – Postman on foot…").
-  const then = page.getByRole("button", { name: /^Then – / });
-  await expect(then).toHaveAttribute("aria-current", "true");
+  // Named by its tag and the cataloger's words after it ("Then – Postman on foot…"):
+  // its hotspot's radio on the picture, the one checked there.
+  const picture = canvas.locator(".clover-canvas-overlays");
+  await expect(picture.getByRole("radio", { name: /^Then – / })).toBeChecked();
   // Named on the Canvas without the pointer on it.
   await page.mouse.move(0, 0);
-  await expect(then.locator("> .clover-tip")).toBeVisible();
+  await expect(
+    picture.locator(
+      '.clover-canvas-annotation[data-selected="true"] > .clover-tip',
+    ),
+  ).toBeVisible();
 });
 
 test("the Canvas's own annotations menu works over its placeholder, opening it there", async ({
@@ -139,10 +144,11 @@ test("the Canvas's own annotations menu works over its placeholder, opening it t
   await expect(page.getByRole("radio", { name: /^Then – / })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(canvas).toHaveAttribute("data-placeholder", "false");
-  await expect(page.getByRole("button", { name: /^Now – / })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
+  await expect(
+    canvas
+      .locator(".clover-canvas-overlays")
+      .getByRole("radio", { name: /^Now – / }),
+  ).toBeChecked();
 });
 
 /*
@@ -210,9 +216,12 @@ test("annotations as the content open their first Manifest, and a press another'
   await page.goto(`/?content=${PAGE}`);
   const title = page.locator(".clover-template-default-title");
   await expect(title).toHaveText("Simple Manifest - Book");
+  // Its hotspot on the picture, the one picked.
   await expect(
-    page.getByRole("button", { name: "A page", exact: true }),
-  ).toHaveAttribute("aria-current", "true");
+    page
+      .locator(".clover-canvas-overlays")
+      .getByRole("radio", { name: "A page", exact: true }),
+  ).toBeChecked();
   await page.getByRole("button", { name: "Annotations" }).last().click();
   // The other Manifest's, named by its label once fetched.
   const elsewhere = page
@@ -224,8 +233,10 @@ test("annotations as the content open their first Manifest, and a press another'
     "Folio from Grandes Chroniques de France, ca. 1460",
   );
   await expect(
-    page.getByRole("button", { name: "A miniature", exact: true }),
-  ).toHaveAttribute("aria-current", "true");
+    page
+      .locator(".clover-canvas-overlays")
+      .getByRole("radio", { name: "A miniature", exact: true }),
+  ).toBeChecked();
   // Both still listed, in the order given.
   await expect(page.locator(".clover-annotations-entry")).toHaveText([
     "A page",
@@ -248,9 +259,12 @@ test("a linking hotspot, and its entry's link, go to the Canvas it links to", as
     "/?content=https://fixtures.test/0022-linking-with-a-hotspot.json",
   );
   const second = page.getByRole("option", { name: /Item 2 of 2/ });
-  const hotspot = page.getByRole("button", {
-    name: "A link to a close up of Gänseliesel-Brunnen fountain.",
-    exact: true,
+  // Its box on the picture, a radio's label: a press on it follows the link.
+  const hotspot = page.locator(".clover-canvas-annotation").filter({
+    has: page.getByRole("radio", {
+      name: "A link to a close up of Gänseliesel-Brunnen fountain.",
+      exact: true,
+    }),
   });
   await hotspot.click();
   await expect(second).toHaveAttribute("aria-selected", "true");

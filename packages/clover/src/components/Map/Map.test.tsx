@@ -2369,17 +2369,16 @@ describe("the Map tab", () => {
     );
     fireEvent.click(await screen.findByRole("tab", { name: "Annotations" }));
     const first = await screen.findByRole("region", { name: "First sheet" });
+    // Each a radio of the list's group, saying that it opens the map.
     expect(
-      within(first).getByRole("button", {
-        name: "Find on the map: First sheet",
-      }),
-    ).toBeInTheDocument();
+      within(first).getByRole("radio", { name: "First sheet" }),
+    ).toHaveAccessibleDescription("Find on the map");
     expect(
       within(screen.getByRole("region", { name: "Second sheet" })).getByRole(
-        "button",
-        { name: "Find on the map: Second sheet" },
+        "radio",
+        { name: "Second sheet" },
       ),
-    ).toBeInTheDocument();
+    ).toHaveAccessibleDescription("Find on the map");
     expect(screen.queryByRole("list", { name: "On the map" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "On the map" })).toBeNull();
     // Nothing of theirs on the Canvas to hide.
@@ -2564,8 +2563,8 @@ describe("Document's map", () => {
     const gear = (name: string) => screen.queryByRole("button", { name });
     fireEvent.click(await screen.findByRole("button", { name: "Annotations" }));
     const find = await screen.findByRole(
-      "button",
-      { name: "Find on the map: First sheet" },
+      "radio",
+      { name: "First sheet" },
       { timeout: 4000 },
     );
     fireEvent.click(find);

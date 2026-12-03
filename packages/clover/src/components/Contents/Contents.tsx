@@ -22,6 +22,7 @@ import { playFrom } from "../../lib/time";
 import { Chevron } from "../../ui/Chevron";
 import { EntryThumbnail } from "../../ui/EntryThumbnail";
 import { ChapterEntry } from "../../ui/ChapterEntry";
+import { pointedAt, radioPick } from "../../ui/radioPick";
 import { Steps } from "../../ui/Steps";
 import { Tip } from "../../ui/Tip";
 import { CueTime } from "../../ui/Cue";
@@ -38,7 +39,16 @@ export interface ContentsProps extends React.HTMLAttributes<HTMLElement> {
 /**
  * The Manifest's table of contents, from its Ranges: chapters of a book, acts of an opera,
  * nested as they nest. The entry the reader is in is marked, following playback through a
- * time-based Canvas. An entry with entries under it opens and closes them by a button at
+ * time-based Canvas. Each entry is a radio, as the chapters menu over a recording lists
+ * them and the Annotations list its annotations (Mat, 2026-12-02: "chapters would function
+ * the same way, except chapters can be nested, so they would need to respect this";
+ * `ui/radioPick`): one group, so one tab stop, the entry the reader is in checked; the
+ * arrow keys go from one entry to the next in sight, nested or not, each gone to as it is
+ * reached, and a press, Space or Enter picks one, which plays one on a recording's time.
+ * Its radio is out of sight, its focus drawn around the entry. The entries under one are a
+ * group named for it, so their place under it is said as the keys move into them, and
+ * those of a closed entry are passed over. An entry with entries under it opens and closes
+ * them by a button at
  * the end of its row (a disclosure, `aria-expanded`), named for it ("Sections in Act 1").
  * They start closed, but for those holding the current entry: open from the root down
  * to it, and set in the text's weight, so the trail to it shows (Mat, 2026-10-28). The
@@ -136,23 +146,37 @@ export const Contents = forwardRef<HTMLElement, ContentsProps>(
         clover.goTo(part.canvasId, part.region ? { region: part.region } : {});
     };
 
-    const choose = (node: ContentsNode) => {
+    /*
+     * An entry picked. An arrow key's move to one (`play` false) only goes there: a
+     * recording keeps playing or stays paused as it was, and one arrived at does not start
+     * (WCAG 3.2.2).
+     */
+    const choose = (node: ContentsNode, play = true) => {
       if (!node.canvasId) return;
       setChosen(node.id);
       if (node.parts) {
         goToPart(node, 0);
         return;
       }
-      // On the Canvas playing: play from there (`playFrom`). Elsewhere: go, arriving at
-      // the moment, and playing from it, as a press on a time does, or at the region.
-      if (node.canvasId === canvasId && node.time && element) {
-        playFrom(element, node.time.start);
+      // On the Canvas playing, once its recording can be sought: play from there
+      // (`playFrom`). Elsewhere, or while it loads: go, arriving at the moment, and playing
+      // from it, as a press on a time does, or at the region. Of several asked for while
+      // it loads (the arrow keys, through the entries), the last holds.
+      if (node.canvasId === canvasId && node.time && element?.readyState) {
+        if (play) playFrom(element, node.time.start);
+        else element.currentTime = node.time.start;
         return;
       }
       clover.goTo(node.canvasId, {
-        ...(node.time ? { time: node.time.start, autoplay: true } : {}),
+        ...(node.time
+          ? { time: node.time.start, ...(play ? { autoplay: true } : {}) }
+          : {}),
         ...(node.region ? { region: node.region } : {}),
       });
+      // Picked while its recording loads: asked to play now too, within the press, as a
+      // browser may refuse a play that comes later, by itself (Safari).
+      if (play && node.time && node.canvasId === canvasId && element)
+        playFrom(element, node.time.start);
     };
 
     /*
@@ -182,11 +206,15 @@ export const Contents = forwardRef<HTMLElement, ContentsProps>(
       };
     };
 
-    const render = (list: ContentsNode[], listId?: string, hidden = false) => (
-      <ol className="clover-contents-list" id={listId} hidden={hidden}>
+    /*
+     * A list of entries; `closed`, in an entry that is closed, or under one: out of sight,
+     * its radios taken from the group, so no arrow key lands on one.
+     */
+    const render = (list: ContentsNode[], path = id, closed = false) => (
+      <ol className="clover-contents-list">
         {list.map((node, index) => {
           const label = localize(node.label, language);
-          const key = listId ? `${listId}-${index}` : `${id}-${index}`;
+          const key = `${path}-${index}`;
           const nested = node.children.length > 0;
           const open = nested && isOpen(node);
           const chapter = pictured && Boolean(node.time);
@@ -200,20 +228,20 @@ export const Contents = forwardRef<HTMLElement, ContentsProps>(
                 className="clover-contents-row"
                 data-current={node.id === current ? "true" : undefined}
               >
-                <button
-                  type="button"
+                <label
                   id={`${key}-entry`}
-                  className="clover-contents-button"
+                  className="clover-contents-entry"
+                  data-selected={node.id === current ? "true" : undefined}
                   data-trail={trail.has(node.id) ? "true" : undefined}
-                  aria-current={node.id === current ? "true" : undefined}
                   data-highlighted={
                     node.id === highlighted ? "true" : undefined
                   }
-                  disabled={!node.canvasId}
-                  onMouseEnter={() => clover.chapter.emit(node.id)}
-                  onMouseLeave={() => clover.chapter.emit(null)}
-                  onFocus={() => clover.chapter.emit(node.id)}
-                  onBlur={() => clover.chapter.emit(null)}
+                  data-disabled={node.canvasId ? undefined : ""}
+                  // Pointed at, or its radio in focus: the Root's, so the seek bar marks
+                  // its chapter. On the row, which hears focus come and go.
+                  {...pointedAt(node.id === highlighted, (on) =>
+                    clover.chapter.emit(on ? node.id : null),
+                  )}
                   // A Range on a recording's time leads with it, as a cue does (`CueTime`);
                   // the current one's picture goes under them.
                   data-timed={node.time && !chapter ? "true" : undefined}
@@ -224,8 +252,29 @@ export const Contents = forwardRef<HTMLElement, ContentsProps>(
                       ? label.lang
                       : undefined,
                   )}
-                  onClick={() => choose(node)}
                 >
+                  <input
+                    type="radio"
+                    name={id}
+                    // An empty Range leads nowhere.
+                    disabled={!node.canvasId || closed}
+                    {...radioPick({
+                      /*
+                       * The current entry, or, while that is out of sight in an entry
+                       * the reader closed, the closed entry in sight that holds it:
+                       * never one out of sight. Tab passes over a group whose checked
+                       * radio can take no focus (WebKit), which put the whole list out
+                       * of the keyboard's reach, and with none checked a group is no
+                       * one stop in every browser.
+                       */
+                      checked:
+                        !closed &&
+                        (node.id === current ||
+                          (nested && !open && trail.has(node.id))),
+                      onMove: () => choose(node, false),
+                      onPick: () => choose(node),
+                    })}
+                  />
                   {chapter ? (
                     <ChapterEntry
                       label={label.text || node.id}
@@ -258,7 +307,7 @@ export const Contents = forwardRef<HTMLElement, ContentsProps>(
                   ) : (
                     label.text || node.id
                   )}
-                </button>
+                </label>
                 {node.id === current && node.parts && node.parts.length > 1 && (
                   <Steps
                     className="clover-contents-steps"
@@ -295,7 +344,17 @@ export const Contents = forwardRef<HTMLElement, ContentsProps>(
                   </button>
                 )}
               </div>
-              {nested && render(node.children, `${key}-list`, !open)}
+              {nested && (
+                // The entries under it, a group named for it: said as the keys move in.
+                <div
+                  role="group"
+                  id={`${key}-list`}
+                  aria-labelledby={`${key}-entry`}
+                  hidden={!open}
+                >
+                  {render(node.children, `${key}-list`, closed || !open)}
+                </div>
+              )}
             </li>
           );
         })}

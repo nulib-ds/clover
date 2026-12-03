@@ -129,10 +129,12 @@ describe("a shape's hotspot", () => {
         onSelect={() => undefined}
       />,
     );
-    const button = container.querySelector("button")!;
-    expect(button).toHaveAttribute("data-shape", "svg");
-    expect(button).toHaveAccessibleName("About shape");
-    const svg = button.querySelector("svg")!;
+    // Its box, a radio's label, and its radio, which is what is named.
+    const hotspot = container.querySelector(".clover-canvas-annotation")!;
+    expect(hotspot.tagName).toBe("LABEL");
+    expect(hotspot).toHaveAttribute("data-shape", "svg");
+    expect(hotspot.querySelector("input")).toHaveAccessibleName("About shape");
+    const svg = hotspot.querySelector("svg")!;
     expect(svg.getAttribute("viewBox")).toBe("10 10 50 70");
     const path = svg.querySelector("path")!;
     expect(path.getAttribute("d")).toBe("M10 10 L 60 10 L 35 80 Z");
@@ -215,13 +217,21 @@ async function renderHotspots(
       {...("media" in props ? { media: props.media } : {})}
     />,
   );
-  const buttons = () =>
-    Array.from(container.querySelectorAll<HTMLButtonElement>("button"));
-  return { layer: container, viewport, buttons, renderer: stand };
+  // Each hotspot's box, where it is drawn: a radio's label, or a link.
+  const hotspots = () =>
+    Array.from(
+      container.querySelectorAll<HTMLElement>(".clover-canvas-annotation"),
+    );
+  // Their radios, which are named, take focus and are picked.
+  const radios = () =>
+    Array.from(
+      container.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+    );
+  return { layer: container, viewport, hotspots, radios, renderer: stand };
 }
 
-const depth = (button: HTMLElement) =>
-  Number(button.style.getPropertyValue("--clover-annotation-depth"));
+const depth = (hotspot: HTMLElement) =>
+  Number(hotspot.style.getPropertyValue("--clover-annotation-depth"));
 
 describe("a hotspot's name", () => {
   it("is its number, as the menu lists it, when its annotation has no text", async () => {
@@ -242,8 +252,8 @@ describe("a hotspot's name", () => {
       ],
       place,
     );
-    const { buttons } = await renderHotspots(placed);
-    const [first, second] = buttons();
+    const { radios } = await renderHotspots(placed);
+    const [first, second] = radios();
     expect(first).toHaveAccessibleName("About text");
     expect(second).toHaveAccessibleName("2");
   });
@@ -319,8 +329,8 @@ describe("the hotspots' order", () => {
     );
 
   it("is the order the annotations were given, not their size", async () => {
-    const { buttons } = await renderHotspots(nested());
-    expect(buttons().map((button) => button.id)).toEqual([
+    const { hotspots } = await renderHotspots(nested());
+    expect(hotspots().map((hotspot) => hotspot.id)).toEqual([
       "line",
       "word",
       "page",
@@ -329,16 +339,16 @@ describe("the hotspots' order", () => {
   });
 
   it("stacks smaller over larger", async () => {
-    const { buttons } = await renderHotspots(nested());
-    const [line, word, page, other] = buttons().map(depth);
+    const { hotspots } = await renderHotspots(nested());
+    const [line, word, page, other] = hotspots().map(depth);
     expect(page).toBeLessThan(line);
     expect(line).toBeLessThan(other);
     expect(other).toBeLessThan(word);
   });
 
   it("raises the active one over all, and those inside it over it in turn", async () => {
-    const { buttons } = await renderHotspots(nested(), { active: "line" });
-    const [line, word, page, other] = buttons().map(depth);
+    const { hotspots } = await renderHotspots(nested(), { active: "line" });
+    const [line, word, page, other] = hotspots().map(depth);
     expect(line).toBeGreaterThan(Math.max(page, other));
     // The word lies within the line, so it stays within reach.
     expect(word).toBeGreaterThan(line);
@@ -359,8 +369,8 @@ describe("the hotspots' order", () => {
         place,
       );
     for (const active of [null, "tag", "comment"]) {
-      const { buttons, layer } = await renderHotspots(twins(), { active });
-      const [tag, comment] = buttons().map(depth);
+      const { hotspots, layer } = await renderHotspots(twins(), { active });
+      const [tag, comment] = hotspots().map(depth);
       expect(comment, String(active)).toBeGreaterThan(tag);
       layer.remove();
     }
@@ -396,15 +406,15 @@ describe("beneath the active hotspot", () => {
       place,
       readSvgShape,
     );
-  const mask = (button: HTMLElement) =>
-    button.style.getPropertyValue("--clover-annotation-mask");
+  const mask = (hotspot: HTMLElement) =>
+    hotspot.style.getPropertyValue("--clover-annotation-mask");
   /** The SVG a mask draws. */
   const drawn = (value: string | null) =>
     decodeURIComponent(value!.slice('url("data:image/svg+xml,'.length, -2));
 
   it("masks only those it lies over, never those over it", async () => {
-    const { buttons } = await renderHotspots(placed(), { active: "line" });
-    const [line, word, page, other, point, shape] = buttons();
+    const { hotspots } = await renderHotspots(placed(), { active: "line" });
+    const [line, word, page, other, point, shape] = hotspots();
     // The page crosses under the line; the word and the point lie within it, over it.
     expect(mask(page)).toMatch(/^url\("data:image\/svg\+xml,/);
     for (const whole of [line, word, other, point, shape])
@@ -434,7 +444,7 @@ describe("beneath the active hotspot", () => {
 });
 
 describe("the picked hotspot", () => {
-  it("is current, and no other is (WCAG 4.1.2)", async () => {
+  it("is the one checked, and no other is (WCAG 4.1.2)", async () => {
     const placed = placeAnnotations(
       [
         annotation("a", `${canvas}#xywh=0,0,10,10`),
@@ -442,16 +452,139 @@ describe("the picked hotspot", () => {
       ],
       place,
     );
-    const { buttons } = await renderHotspots(placed, {
+    const { hotspots, radios } = await renderHotspots(placed, {
       active: "a",
       selected: "b",
     });
-    const [a, b] = buttons();
-    expect(a).not.toHaveAttribute("aria-current");
-    expect(b).toHaveAttribute("aria-current", "true");
+    const [first, second] = radios();
+    expect(first).not.toBeChecked();
+    expect(second).toBeChecked();
+    const [a, b] = hotspots();
+    expect(a).not.toHaveAttribute("data-selected");
+    expect(b).toHaveAttribute("data-selected", "true");
     // Active is how it looks: hovered or focused, else picked.
     expect(a).toHaveAttribute("data-active", "true");
     expect(b).toHaveAttribute("data-active", "false");
+  });
+});
+
+/*
+ * The view's hotspots are one group of radios, as the Canvas's menu and the lists beside
+ * it have them (`ui/radioPick`; Mat, 2026-12-02, of a search's results on the Canvas, each
+ * a button and a tab stop before): one tab stop into the picture, the arrow keys from one
+ * to the next in the order given, each picked as it is reached, and a press, Space or
+ * Enter to pick one.
+ */
+describe("the hotspots, as one group of radios", () => {
+  const three = () =>
+    placeAnnotations(
+      [
+        annotation("a", `${canvas}#xywh=0,0,10,10`),
+        annotation("b", `${canvas}#xywh=20,0,10,10`),
+        annotation("c", `${canvas}#xywh=40,0,10,10`),
+      ],
+      place,
+    );
+
+  it("share one name, so one tab stop, each in its label", async () => {
+    const { hotspots, radios } = await renderHotspots(three());
+    expect(radios()).toHaveLength(3);
+    expect(new Set(radios().map((radio) => radio.name)).size).toBe(1);
+    radios().forEach((radio, index) =>
+      expect(radio.parentElement).toBe(hotspots()[index]),
+    );
+    expect(hotspots()[0].tagName).toBe("LABEL");
+  });
+
+  it("goes to the next with an arrow key, picked as it is reached, and stops at the last", async () => {
+    const onSelect = vi.fn();
+    const { radios } = await renderHotspots(three(), { onSelect });
+    const [a, b, c] = radios();
+    a.focus();
+    fireEvent.keyDown(a, { key: "ArrowDown" });
+    expect(b).toHaveFocus();
+    expect(onSelect).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "b" }),
+    );
+    fireEvent.keyDown(b, { key: "ArrowRight" });
+    expect(c).toHaveFocus();
+    expect(onSelect).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "c" }),
+    );
+    // The last: the key goes nowhere, and picks nothing.
+    fireEvent.keyDown(c, { key: "ArrowDown" });
+    expect(c).toHaveFocus();
+    expect(onSelect).toHaveBeenCalledTimes(2);
+    fireEvent.keyDown(c, { key: "ArrowUp" });
+    expect(b).toHaveFocus();
+    expect(onSelect).toHaveBeenCalledTimes(3);
+  });
+
+  it("picks on Space, Enter or a press anywhere on it, and takes the focus", async () => {
+    const onSelect = vi.fn();
+    const { hotspots, radios } = await renderHotspots(three(), { onSelect });
+    const [, b, c] = radios();
+    fireEvent.keyDown(b, { key: " " });
+    expect(onSelect).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "b" }),
+    );
+    fireEvent.keyDown(c, { key: "Enter" });
+    expect(onSelect).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "c" }),
+    );
+    // On its box: its radio's, once, with the focus.
+    fireEvent.click(hotspots()[0]);
+    expect(onSelect).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "a" }),
+    );
+    expect(onSelect).toHaveBeenCalledTimes(3);
+    expect(radios()[0]).toHaveFocus();
+  });
+
+  // What is pressed there is the hotspot's, never the picture's, where a click lets go.
+  it("keeps its presses from the picture under it", async () => {
+    const onPicture = vi.fn();
+    const { hotspots, radios, viewport } = await renderHotspots(three());
+    viewport.addEventListener("click", onPicture);
+    fireEvent.click(hotspots()[1]);
+    fireEvent.click(radios()[2]);
+    fireEvent.keyDown(radios()[2], { key: " " });
+    expect(onPicture).not.toHaveBeenCalled();
+  });
+
+  /*
+   * A long popover scrolls by its hotspot's keys, the arrows too, while it has more to
+   * show that way (WCAG 1.4.10): read to its end, the arrow goes on to the next.
+   */
+  it("reads through a popover that scrolls before an arrow key goes on", async () => {
+    const onSelect = vi.fn();
+    const { hotspots, radios } = await renderHotspots(three(), { onSelect });
+    const tip = hotspots()[0].querySelector<HTMLElement>(".clover-tip")!;
+    let top = 0;
+    Object.defineProperties(tip, {
+      scrollHeight: { value: 164 },
+      clientHeight: { value: 100 },
+      scrollTop: { get: () => top },
+    });
+    tip.scrollBy = vi.fn(({ top: by }: ScrollToOptions) => {
+      top = Math.max(0, Math.min(64, top + (by ?? 0)));
+    }) as never;
+    const [a, b] = radios();
+    a.focus();
+    // Two lines down, to its end, each taken from the group.
+    expect(fireEvent.keyDown(a, { key: "ArrowDown" })).toBe(false);
+    expect(fireEvent.keyDown(a, { key: "ArrowDown" })).toBe(false);
+    expect(top).toBe(64);
+    expect(a).toHaveFocus();
+    expect(onSelect).not.toHaveBeenCalled();
+    // No more to show: on to the next, which is picked.
+    fireEvent.keyDown(a, { key: "ArrowDown" });
+    expect(b).toHaveFocus();
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    // Across, an arrow never scrolls: it moves.
+    b.focus();
+    fireEvent.keyDown(b, { key: "ArrowLeft" });
+    expect(a).toHaveFocus();
   });
 });
 
@@ -464,45 +597,72 @@ describe("a hotspot's popover", () => {
     placeAnnotations([annotation("a", `${canvas}#xywh=0,0,10,10`)], place);
 
   it("says what its accessible name says, and is read once", async () => {
-    const { buttons } = await renderHotspots(one());
-    const [button] = buttons();
-    const tip = button.querySelector(".clover-tip")!;
+    const { hotspots, radios } = await renderHotspots(one());
+    const [hotspot] = hotspots();
+    const tip = hotspot.querySelector(".clover-tip")!;
     expect(tip).toHaveTextContent("About a");
     expect(tip).toHaveAttribute("aria-hidden", "true");
-    expect(button).toHaveAccessibleName("About a");
-    expect(button.querySelector("label")).toBeNull();
-    expect(button).not.toHaveAttribute("title");
+    // Its radio's name, its own: the label around it, which holds the popover, adds none.
+    expect(radios()[0]).toHaveAccessibleName("About a");
+    expect(hotspot).not.toHaveAttribute("title");
   });
 
   it("keeps the hotspot active while the pointer moves onto it", async () => {
     const onActivate = vi.fn();
-    const { buttons } = await renderHotspots(one(), { onActivate });
-    const [button] = buttons();
-    const tip = button.querySelector(".clover-tip")!;
-    fireEvent.mouseOver(button);
+    const { hotspots } = await renderHotspots(one(), { onActivate });
+    const [hotspot] = hotspots();
+    const tip = hotspot.querySelector(".clover-tip")!;
+    fireEvent.mouseOver(hotspot);
     expect(onActivate).toHaveBeenLastCalledWith("a");
-    fireEvent.mouseOut(button, { relatedTarget: tip });
-    fireEvent.mouseOver(tip, { relatedTarget: button });
+    fireEvent.mouseOut(hotspot, { relatedTarget: tip });
+    fireEvent.mouseOver(tip, { relatedTarget: hotspot });
     expect(onActivate).not.toHaveBeenCalledWith(null);
     fireEvent.mouseOut(tip, { relatedTarget: document.body });
     expect(onActivate).toHaveBeenLastCalledWith(null);
   });
 
   it("hides on Escape until focus leaves", async () => {
-    const { buttons } = await renderHotspots(one());
-    const [button] = buttons();
-    button.focus();
+    const { hotspots, radios } = await renderHotspots(one());
+    const [hotspot] = hotspots();
+    const [radio] = radios();
+    radio.focus();
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(button).toHaveAttribute("data-tip-hidden");
-    fireEvent.blur(button);
-    expect(button).not.toHaveAttribute("data-tip-hidden");
+    expect(hotspot).toHaveAttribute("data-tip-hidden");
+    fireEvent.blur(radio);
+    expect(hotspot).not.toHaveAttribute("data-tip-hidden");
   });
 
   it("zooms to its hotspot when pressed, as the hotspot does", async () => {
     const onSelect = vi.fn();
-    const { buttons } = await renderHotspots(one(), { onSelect });
-    fireEvent.click(buttons()[0].querySelector(".clover-tip")!);
+    const { hotspots } = await renderHotspots(one(), { onSelect });
+    fireEvent.click(hotspots()[0].querySelector(".clover-tip")!);
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }));
+  });
+
+  // Put away, a long popover shows nothing to scroll, so it keeps no key from the group.
+  it("leaves the arrow keys to the group once Escape has put it away", async () => {
+    const two = placeAnnotations(
+      [
+        annotation("a", `${canvas}#xywh=0,0,10,10`),
+        annotation("b", `${canvas}#xywh=20,0,10,10`),
+      ],
+      place,
+    );
+    const { hotspots, radios } = await renderHotspots(two);
+    const tip = hotspots()[0].querySelector<HTMLElement>(".clover-tip")!;
+    Object.defineProperties(tip, {
+      scrollHeight: { value: 164 },
+      clientHeight: { value: 100 },
+      scrollTop: { value: 0 },
+    });
+    tip.scrollBy = vi.fn() as never;
+    const [a, b] = radios();
+    a.focus();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(hotspots()[0]).toHaveAttribute("data-tip-hidden");
+    fireEvent.keyDown(a, { key: "ArrowDown" });
+    expect(tip.scrollBy).not.toHaveBeenCalled();
+    expect(b).toHaveFocus();
   });
 });
 
@@ -551,7 +711,7 @@ describe("a hotspot reached by Tab", () => {
         : figure
       ).appendChild(piece);
     }
-    const { buttons, layer, renderer } = await renderHotspots(
+    const { hotspots, layer, renderer } = await renderHotspots(
       placed,
       {},
       {
@@ -564,13 +724,15 @@ describe("a hotspot reached by Tab", () => {
     figure.appendChild(layer);
     layer.getBoundingClientRect = () =>
       rect({ left: 0, top: 0, width: 1000, height: 600 });
-    const [button] = buttons();
-    button.getBoundingClientRect = () => rect(at);
-    return { button, panTo, renderer: renderer as never };
+    const [hotspot] = hotspots();
+    hotspot.getBoundingClientRect = () => rect(at);
+    // Its radio, which takes the focus and the keys.
+    const radio = hotspot.querySelector("input")!;
+    return { hotspot, radio, panTo, renderer: renderer as never };
   };
   /** As a Tab to it does, at once: the hotspot loads it with its first focus. */
-  const tab = ({ button, renderer }: Awaited<ReturnType<typeof setup>>) =>
-    panClearOfControls(renderer, button);
+  const tab = ({ hotspot, renderer }: Awaited<ReturnType<typeof setup>>) =>
+    panClearOfControls(renderer, hotspot);
   // The cluster's row along the top, at its end, as on a desktop.
   const cluster = {
     "clover-canvas-controls-row": {
@@ -695,28 +857,28 @@ describe("a hotspot reached by Tab", () => {
       { left: 800, top: 20, width: 40, height: 20 },
       cluster,
     );
-    hotspot.button.closest("figure")!.dataset.navigable = "false";
+    hotspot.hotspot.closest("figure")!.dataset.navigable = "false";
     tab(hotspot);
     expect(hotspot.panTo).not.toHaveBeenCalled();
   });
 
   it("is panned once Tab has brought focus to it", async () => {
-    const { button, panTo } = await setup(
+    const { radio, panTo } = await setup(
       { left: 800, top: 20, width: 40, height: 20 },
       cluster,
     );
-    button.focus();
-    fireEvent.keyUp(button, { key: "Tab" });
+    radio.focus();
+    fireEvent.keyUp(radio, { key: "Tab" });
     await waitFor(() => expect(panTo).toHaveBeenCalledWith({ x: 500, y: 268 }));
   });
 
   it("leaves the view alone when focused otherwise, as a click or the handle does", async () => {
-    const { button, panTo } = await setup(
+    const { radio, panTo } = await setup(
       { left: 800, top: 20, width: 40, height: 20 },
       cluster,
     );
-    button.focus();
-    fireEvent.keyUp(button, { key: "Enter" });
+    radio.focus();
+    fireEvent.keyUp(radio, { key: "Enter" });
     // Once what pans it has loaded, had it been asked.
     await import("./panClearOfControls");
     await new Promise((resolve) => setTimeout(resolve));
@@ -726,7 +888,7 @@ describe("a hotspot reached by Tab", () => {
 
 /*
  * Cookbook 0022: a linking hotspot follows its link. To a Canvas or a Manifest, it is a
- * button that asks for it (`onFollow`); to a page on the web, a link.
+ * radio whose pick asks for it (`onFollow`); to a page on the web, a link.
  */
 describe("a linking hotspot", () => {
   const linked = () =>
@@ -743,13 +905,16 @@ describe("a linking hotspot", () => {
   it("follows its link to a Canvas when pressed, rather than zooming to it", async () => {
     const onFollow = vi.fn();
     const onSelect = vi.fn();
-    const { buttons } = await renderHotspots(linked(), { onFollow, onSelect });
-    const [button] = buttons();
-    expect(button).toHaveAttribute("data-link", "true");
-    expect(button).toHaveAccessibleName(
+    const { hotspots, radios } = await renderHotspots(linked(), {
+      onFollow,
+      onSelect,
+    });
+    const [radio] = radios();
+    expect(hotspots()[0]).toHaveAttribute("data-link", "true");
+    expect(radio).toHaveAccessibleName(
       "A link to a close up of Gänseliesel-Brunnen fountain.",
     );
-    fireEvent.click(button);
+    fireEvent.click(radio);
     expect(onFollow).toHaveBeenCalledWith(
       expect.objectContaining({
         link: expect.objectContaining({
@@ -760,16 +925,35 @@ describe("a linking hotspot", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  // It leads elsewhere, so an arrow key only reaches it (WCAG 3.2.2): a pick follows.
+  it("is only reached by an arrow key, which follows nothing", async () => {
+    const onFollow = vi.fn();
+    const onSelect = vi.fn();
+    const placed = [
+      ...placeAnnotations([annotation("a", `${canvas}#xywh=0,0,10,10`)], place),
+      ...linked(),
+    ];
+    const { radios } = await renderHotspots(placed, { onFollow, onSelect });
+    const [a, link] = radios();
+    a.focus();
+    fireEvent.keyDown(a, { key: "ArrowDown" });
+    expect(link).toHaveFocus();
+    expect(onFollow).not.toHaveBeenCalled();
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.keyDown(link, { key: "Enter" });
+    expect(onFollow).toHaveBeenCalledTimes(1);
+  });
+
   it("is picked as any other with nothing to follow it", async () => {
     const onSelect = vi.fn();
-    const { buttons } = await renderHotspots(linked(), { onSelect });
-    expect(buttons()[0]).not.toHaveAttribute("data-link");
-    fireEvent.click(buttons()[0]);
+    const { hotspots, radios } = await renderHotspots(linked(), { onSelect });
+    expect(hotspots()[0]).not.toHaveAttribute("data-link");
+    fireEvent.click(radios()[0]);
     expect(onSelect).toHaveBeenCalled();
   });
 
-  it("is a link to a page on the web", async () => {
-    const placed = placeAnnotations(
+  const toTheWeb = () =>
+    placeAnnotations(
       [
         {
           annotation: {
@@ -790,13 +974,24 @@ describe("a linking hotspot", () => {
       ],
       place,
     );
-    await renderHotspots(placed);
+
+  it("is a link to a page on the web", async () => {
+    const { radios } = await renderHotspots(toTheWeb());
     const link = document.querySelector<HTMLAnchorElement>(
       "a.clover-canvas-annotation",
     )!;
     expect(link).toHaveAttribute("href", "https://example.org/fountain");
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAccessibleName("The fountain's page");
+    // A link, and a stop of its own: no radio of the group.
+    expect(radios()).toHaveLength(0);
+    expect(link).not.toHaveAttribute("aria-current");
+  });
+
+  // A link has no check to say so: picked (in the list, or the menu), it is the current one.
+  it("says it is the current one once picked, as a link has no check", async () => {
+    const { hotspots } = await renderHotspots(toTheWeb(), { selected: "web" });
+    expect(hotspots()[0]).toHaveAttribute("aria-current", "true");
   });
 });
 
@@ -812,15 +1007,15 @@ describe("an image in a hotspot's popover", () => {
       ],
       place,
     );
-    const { buttons } = await renderHotspots(placed);
-    const image = buttons()[0].querySelector(".clover-tip > img")!;
+    const { hotspots, radios } = await renderHotspots(placed);
+    const image = hotspots()[0].querySelector(".clover-tip > img")!;
     expect(image).toHaveAttribute(
       "src",
       expect.stringContaining("fountain/full/300,/0/default.jpg"),
     );
     expect(image).toHaveAttribute("alt", "");
     expect(image).toHaveAttribute("loading", "lazy");
-    expect(buttons()[0]).toHaveAccessibleName(/Night picture/);
+    expect(radios()[0]).toHaveAccessibleName(/Night picture/);
   });
 });
 
@@ -907,12 +1102,16 @@ describe("a hotspot that follows a recording", () => {
 
   it("is there only while the recording is within it, where it is then", async () => {
     const media = recording();
-    const { buttons, renderer } = await renderHotspots(tracked(), { media });
-    const [hotspot] = buttons();
-    // Not there at all, for the pointer, Tab or a screen reader.
+    const { hotspots, radios, renderer } = await renderHotspots(tracked(), {
+      media,
+    });
+    const [hotspot] = hotspots();
+    // Not there at all, for the pointer, Tab, an arrow key or a screen reader.
     expect(hotspot).toHaveAttribute("hidden");
+    expect(radios()[0]).toBeDisabled();
     seek(media, 11);
     expect(hotspot).not.toHaveAttribute("hidden");
+    expect(radios()[0]).toBeEnabled();
     expect(hotspot).toHaveAttribute("data-track");
     // Halfway from the first region to the next, where the two meet.
     expect(movedTo(renderer)).toBe(1050);
@@ -923,6 +1122,33 @@ describe("a hotspot that follows a recording", () => {
     seek(media, 21);
     expect(hotspot).not.toHaveAttribute("hidden");
     expect(movedTo(renderer)).toBe(1500);
+  });
+
+  /*
+   * Picked, then gone from the recording: it is hidden, its radio disabled, and no
+   * longer the one checked. Tab passes over a group whose checked radio can take no
+   * focus (WebKit), which would leave the hotspots still there out of the keyboard's
+   * reach (WCAG 2.1.1).
+   */
+  it("is not the one checked while it is not there, so the others stay within Tab's reach", async () => {
+    const media = recording({ currentTime: 11 });
+    const [bench] = placeAnnotations(
+      [annotation("bench", `${canvas}#xywh=0,0,600,100`)],
+      place,
+    );
+    const { radios } = await renderHotspots([...tracked(), bench], {
+      media,
+      selected: "hess",
+    });
+    const [hess, other] = radios();
+    expect(hess).toBeChecked();
+    seek(media, 17);
+    expect(hess).toBeDisabled();
+    expect(hess).not.toBeChecked();
+    expect(other).toBeEnabled();
+    // Back on the recording, it is the one picked still.
+    seek(media, 21);
+    expect(hess).toBeChecked();
   });
 
   it("moves with each frame of the recording shown while it plays", async () => {
@@ -973,12 +1199,12 @@ describe("a hotspot that follows a recording", () => {
   it("hands focus to the viewport as it goes, so focus is never lost (WCAG 2.4.3)", async () => {
     const media = recording({ currentTime: 11 });
     const onActivate = vi.fn();
-    const { buttons, viewport } = await renderHotspots(tracked(), {
+    const { radios, viewport } = await renderHotspots(tracked(), {
       media,
       onActivate,
     });
-    const [hotspot] = buttons();
-    act(() => hotspot.focus());
+    const [radio] = radios();
+    act(() => radio.focus());
     expect(onActivate).toHaveBeenLastCalledWith("hess");
     seek(media, 17);
     expect(viewport).toHaveFocus();
@@ -988,10 +1214,10 @@ describe("a hotspot that follows a recording", () => {
 
   it("waits for a recording on its way, and stands at its first region with none", async () => {
     const waiting = await renderHotspots(tracked(), { media: null });
-    expect(waiting.buttons()[0]).toHaveAttribute("hidden");
+    expect(waiting.hotspots()[0]).toHaveAttribute("hidden");
     waiting.viewport.remove();
     const still = await renderHotspots(tracked());
-    expect(still.buttons()[0]).not.toHaveAttribute("hidden");
+    expect(still.hotspots()[0]).not.toHaveAttribute("hidden");
     expect(still.renderer.overlays.move).not.toHaveBeenCalled();
   });
 
@@ -1006,8 +1232,8 @@ describe("a hotspot that follows a recording", () => {
     );
     const [hess] = tracked();
     const at = (x: number) => ({ ...hess, world: { ...hess.world, x } });
-    const mask = (button: HTMLElement) =>
-      button.style.getPropertyValue("--clover-annotation-mask");
+    const mask = (hotspot: HTMLElement) =>
+      hotspot.style.getPropertyValue("--clover-annotation-mask");
 
     // Hess active, moving over the bench.
     const media = recording({ currentTime: 11 });
@@ -1015,14 +1241,14 @@ describe("a hotspot that follows a recording", () => {
       media,
       active: "hess",
     });
-    const [benchButton, hessButton] = first.buttons();
-    expect(mask(benchButton)).toBe(maskUnder(bench, at(1050)));
+    const [benchHotspot, hessHotspot] = first.hotspots();
+    expect(mask(benchHotspot)).toBe(maskUnder(bench, at(1050)));
     seek(media, 13);
-    expect(mask(benchButton)).toBe(maskUnder(bench, at(1100)));
-    expect(mask(hessButton)).toBe("");
+    expect(mask(benchHotspot)).toBe(maskUnder(bench, at(1100)));
+    expect(mask(hessHotspot)).toBe("");
     // Gone from the recording, it masks nothing.
     seek(media, 17);
-    expect(mask(benchButton)).toBe("");
+    expect(mask(benchHotspot)).toBe("");
     first.viewport.remove();
 
     // The bench active: Hess, moving beneath it, is masked where it lies.
@@ -1031,7 +1257,7 @@ describe("a hotspot that follows a recording", () => {
       media: other,
       active: "bench",
     });
-    const [, moving] = second.buttons();
+    const [, moving] = second.hotspots();
     expect(mask(moving)).toBe(maskUnder(at(1050), bench));
     seek(other, 13);
     expect(mask(moving)).toBe(maskUnder(at(1100), bench));

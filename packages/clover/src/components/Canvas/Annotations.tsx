@@ -21,6 +21,8 @@ import type { SvgShape } from "../../core/svg-shape";
 import { parseTime } from "../../lib/time";
 import { type LanguageMapLike, localize } from "../../core/value";
 import { Tip } from "../../ui/Tip";
+import { pointerCame, radioPick } from "../../ui/radioPick";
+import { useUniqueId } from "../../ui/useUniqueId";
 import type { CanvasRenderer, Rect } from "../../lib/renderer";
 import { overlaysOf } from "../../lib/renderer/overlays/OverlayLayer";
 import { languageProps } from "../../i18n/direction";
@@ -357,14 +359,19 @@ export function maskUnder(
 }
 
 /**
- * Annotation hotspots: a focusable button over each rectangular target, as `Image` draws
- * them — named by the annotation's text, which its popover (`Tip`) shows on hover and
- * focus (with an image it carries above it), marked active on hover or focus, and zoomed
- * to (with OpenSeadragon's padding) on click, Enter or Space. A linking annotation's
- * follows its link instead (`onFollow`), and one to a web page is a link.
+ * Annotation hotspots: a radio over each target, as the Canvas's menu and the Annotations
+ * list have them (`ui/radioPick`; Mat, 2026-12-02: "search results should be handled as
+ * radios as well", of a search's results on the Canvas, each a button and a tab stop
+ * before). One group for the view, so one tab stop into the picture, the one picked
+ * checked: the arrow keys go from one to the next in the order given, each picked and
+ * framed as it is reached, and a press, Space or Enter picks one. Named by the
+ * annotation's text, which its popover (`Tip`) shows on hover and focus (with an image it
+ * carries above it), marked active on hover or focus, and zoomed to (with OpenSeadragon's
+ * padding) once picked. A linking annotation's follows its link when picked (`onFollow`),
+ * and one to a web page is a link, a stop of its own.
  *
- * Rendered by React into the renderer's overlay layer, which pins each button to its
- * world rectangle every frame.
+ * Rendered by React into the renderer's overlay layer, which pins each to its world
+ * rectangle every frame.
  */
 const Annotations: React.FC<AnnotationsProps> = ({
   renderer,
@@ -388,6 +395,8 @@ const Annotations: React.FC<AnnotationsProps> = ({
     return ranks;
   }, [placed]);
   const current = placed.find((entry) => entry.id === active);
+  // The view's hotspots are one group of radios: one tab stop, the arrows between them.
+  const group = useUniqueId();
 
   /*
    * A pick that follows the recording, not gone to yet (a host's, or one made behind the
@@ -486,6 +495,7 @@ const Annotations: React.FC<AnnotationsProps> = ({
           name={entry.label ?? String(index + 1)}
           lang={entry.label ? entry.lang : undefined}
           depth={depthOf(entry)}
+          group={group}
           register={register}
           onMove={moved}
           renderer={renderer}
@@ -554,6 +564,8 @@ const AnnotationButton: React.FC<{
   lang?: string;
   /** Where it stacks among the hotspots, higher over lower. */
   depth: number;
+  /** Its radio's `name`, the view's hotspots' alike: one group, and one tab stop. */
+  group: string;
   /** Hands the layer its element, which masks it beneath the active one. */
   register: (id: string, element: HTMLElement | null) => void;
   /** Where one that follows a recording is now, or null while it is not there. */
@@ -570,6 +582,7 @@ const AnnotationButton: React.FC<{
   name,
   lang,
   depth,
+  group,
   register,
   onMove,
   renderer,
@@ -610,32 +623,49 @@ const AnnotationButton: React.FC<{
   );
 
   /*
-   * A link to a web page is a link (`<a>`), opening it beside the viewer; one to a Canvas
-   * or a Manifest, a button that shows it here. Anything else zooms to it.
+   * A link to a web page is a link (`<a>`), opening it beside the viewer. Any other is a
+   * radio in its label, which is the box drawn: picked, one to a Canvas or a Manifest
+   * shows it here, and anything else is zoomed to.
    */
   const { link } = entry;
   const web = link && !link.canvasId && !link.manifestId ? link.id : undefined;
   const follow = link && !web && onFollow ? () => onFollow(entry) : undefined;
-  const Hotspot = (web ? "a" : "button") as "button";
+  // A Range's region's place too, as its popover shows it, in no language (WCAG 2.5.3).
+  const named = shownPlace ? `${name} ${shownPlace}` : name;
+  const radio = radioPick({
+    // Not there (one that follows a recording, away from its moment), it is not the one
+    // checked: Tab passes over a group whose checked radio can take no focus (WebKit),
+    // and the hotspots that are there would be out of the keyboard's reach.
+    checked: selected && shown,
+    // A move picks it too, as it does in the menu: framed where it is, and the lists
+    // beside the Canvas on it. One that leads elsewhere is only reached.
+    onMove: follow ? undefined : () => onSelect(entry),
+    onPick: follow ?? (() => onSelect(entry)),
+  });
+  const Hotspot = (web ? "a" : "label") as "label";
   return (
     <Hotspot
-      ref={attach as React.Ref<HTMLButtonElement>}
+      ref={attach as React.Ref<HTMLLabelElement>}
       {...(web
-        ? { href: web, target: "_blank", rel: "noopener noreferrer" }
-        : { type: "button" })}
+        ? {
+            href: web,
+            target: "_blank",
+            rel: "noopener noreferrer",
+            "aria-label": named,
+            // A link has no check to say it is the one picked: it is the current one.
+            "aria-current": selected ? ("true" as const) : undefined,
+          }
+        : {})}
       id={entry.id}
       className="clover-canvas-annotation"
       // A tracked one, away from the recording's present moment, is not there at all.
       hidden={!shown}
       data-active={active ? "true" : "false"}
+      // The one picked, as its radio is the one checked: what its popover shows by.
+      data-selected={selected ? "true" : undefined}
       data-shape={entry.shape?.kind ?? "rect"}
       data-track={entry.track ? "" : undefined}
       data-link={web || follow ? "true" : undefined}
-      // A Range's region's place too, as its popover shows it, in no language (WCAG 2.5.3).
-      aria-label={shownPlace ? `${name} ${shownPlace}` : name}
-      // A command (zoom to it), not a toggle: pressing the picked one again frames it
-      // again, so it is current rather than pressed.
-      aria-current={selected ? "true" : undefined}
       {...languageProps(lang)}
       style={
         {
@@ -644,33 +674,62 @@ const AnnotationButton: React.FC<{
       }
       // Enter and leave, not over and out: the pointer crossing onto its own marker or
       // popover keeps it active.
-      onMouseEnter={() => onActivate(entry.id)}
+      // Only a pointer that came to it, while the keyboard holds the focus: the picture
+      // moving under a pointer at rest points at nothing (`pointerCame`).
+      onMouseEnter={(event) => pointerCame(event) && onActivate(entry.id)}
       onMouseLeave={() => onActivate(null)}
+      // Its radio's focus, or the link's, as it comes and goes: heard here for both.
       onFocus={() => {
         onActivate(entry.id);
         void loadPanning();
       }}
       // A hotspot reached by Tab is brought clear of the controls (the Tab's keyup comes
-      // to the hotspot it focused), unless focus has moved on meanwhile. A click or
-      // `zoomToAnnotation` frames it anyway.
+      // to the hotspot it focused), unless focus has moved on meanwhile. A pick or
+      // `zoomToAnnotation` frames it anyway, as an arrow key's move does.
       onKeyUp={(event) => {
         if (event.key !== "Tab") return;
         const hotspot = event.currentTarget;
         void loadPanning().then(({ panClearOfControls }) => {
-          if (document.activeElement === hotspot)
+          if (hotspot.contains(document.activeElement))
             panClearOfControls(renderer, hotspot);
         });
       }}
       onBlur={() => onActivate(null)}
-      // A Tip longer than the Body scrolls, by the keys that scroll a box (WCAG 1.4.10).
+      // A Tip longer than the Body scrolls, by the keys that scroll a box (WCAG 1.4.10):
+      // a link's, here; a radio's own come first (below), and none is taken twice.
       onKeyDown={scrollTip}
       onClick={(event) => {
+        // Not the picture's, where a click lets go of the pick.
         event.stopPropagation();
-        if (web) return;
-        if (follow) follow();
-        else onSelect(entry);
+        /*
+         * A press anywhere on it is its radio's, sent on here, once, with focus, rather
+         * than left to the label: a label passes none on from its popover where that
+         * scrolls (its `tabindex` makes it interactive content), and none is to come
+         * twice. A link takes its own.
+         */
+        const radio = event.currentTarget.querySelector("input");
+        if (!radio || event.target === radio) return;
+        event.preventDefault();
+        radio.focus({ preventScroll: true });
+        radio.click();
       }}
     >
+      {!web && (
+        <input
+          type="radio"
+          name={group}
+          aria-label={named}
+          // Not there, it is no radio of the group: no arrow key lands on it.
+          disabled={!shown}
+          {...radio}
+          // A long popover's keys come first, while it has more to show that way: the
+          // arrows read on through it, then go on to the next (WCAG 1.4.10).
+          onKeyDown={(event) => {
+            if (!scrollTip(event, event.currentTarget.parentElement!))
+              radio.onKeyDown(event);
+          }}
+        />
+      )}
       {entry.shape?.kind === "point" && (
         <span className="clover-canvas-annotation-point" aria-hidden="true" />
       )}
@@ -852,15 +911,26 @@ const SCROLL_KEYS: Record<string, (tip: HTMLElement) => number> = {
  * From its hotspot, the keys that scroll its `Tip` where it runs longer than the Body
  * (it `scrolls`), as they would a scrolling box: the arrows, the page keys, Home and End.
  * Returns whether the key was taken, which it is only while there is more to scroll
- * that way.
+ * that way: at its end, a radio's arrows go on to the next (`ui/radioPick`). `host`: the
+ * hotspot, where the key is its radio's.
  */
-export function scrollTip(event: React.KeyboardEvent<HTMLElement>): boolean {
-  const tip = event.currentTarget.querySelector<HTMLElement>(
-    ":scope > .clover-tip",
-  );
+export function scrollTip(
+  event: React.KeyboardEvent<HTMLElement>,
+  host: Element = event.currentTarget,
+): boolean {
   const by = SCROLL_KEYS[event.key];
-  if (!tip || !by || event.altKey || event.ctrlKey || event.metaKey)
+  // Not a key taken already: its radio's, heard again as it comes to the hotspot.
+  if (
+    !by ||
+    event.defaultPrevented ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey
+  )
     return false;
+  // Its own, the only one in it; not one Escape put away, which shows nothing to scroll.
+  const tip = host.querySelector<HTMLElement>(".clover-tip");
+  if (!tip || host.hasAttribute("data-tip-hidden")) return false;
   const delta = by(tip);
   const room =
     delta > 0

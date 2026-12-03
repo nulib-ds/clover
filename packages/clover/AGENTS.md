@@ -224,7 +224,7 @@ every rule below.
   which undoes a figure's or a list's browser margins (Mat, 2026-11-07: "for items only,
   retain that and override figure defaults"), a glyph's `fill` or `stroke` in
   `currentColor` or none, and the see-through ground of what lies over the picture,
-  `SEE_THROUGH`: the hotspots, never the browser's gray button over the picture), leaves
+  `SEE_THROUGH`: the hotspots, nothing laid over the picture where they point), leaves
   to the browser an input the look hides to draw its own way
   (`drawnByTheLook`), and gives what lies over other content a surface in `Canvas` and
   `CanvasText` (`SURFACES`). A new element positioned over others and filled goes in
@@ -949,7 +949,18 @@ every rule below.
   (`npm run build`, `build/sizes.json`), undo one that does not pay, and hold copies that
   must agree with a test instead (`Body/frame.parity.test.tsx`). Fold small repeats
   (`useIsomorphicLayoutEffect`, `prefersReducedMotion`, `below()`,
-  `useUniqueId().replace(…)`) as their files are touched.
+  `useUniqueId().replace(…)`) as their files are touched. Measured again on 2026-12-02
+  (Mat: "make dry where possible"), against a build of the tree before, and undone: one
+  maker of the controls a Canvas and a Scene both draw (a Canvas's initial JS +68 B
+  gzip; the frame's parity test now holds their controls too); a `useDisclosure` for a
+  popup's open state and `close(restoreFocus)`, nine copies (+43 B on a Canvas); a
+  `useChannel` for `useSyncExternalStore(channel.subscribe, channel.get, channel.get)`,
+  twelve copies (+25 B); and a hook for what follows a recording's time, three copies in
+  three lazy chunks (a chunk of its own on an element's page, +155 B on a
+  `<clover-transcript>`'s). Kept, as its copies had come apart and one played a
+  recording on an arrow key: `ui/radioPick` ("Radios that lead somewhere", below), a
+  chunk of its own for the elements, in no first view: the lists and menus that use it
+  load on demand.
 - **What sharing does to chunks.** A lazy chunk that imports a helper from the entry makes
   the entry keep and export it, so a helper tree-shaken away comes back up front: split a
   shared module so its lazy-only half stays lazy (`core/painting.ts`'s rules apart from
@@ -1264,6 +1275,12 @@ every rule below.
     region's picture, `EntryPicture`, its square holding its room until it arrives, and
     its words, the section's in full by `EntryBodies` and the menu's as plain text by
     `EntryWords`, a radio's `label` holding only phrasing content), each a memoized row.
+    The section's entries are radios too ("Radios that lead somewhere", below): an `li`
+    holding its radio and, beside it, outside its name, its words in full with their
+    links, the radio named by `annotationName` cut to 120 characters, after its time on a
+    recording's (`useContainerName`, so a name in another language than the page's is a
+    hidden element's), one `name` for the whole list, so the arrow keys go on past a
+    Canvas; a press anywhere on the entry but a link picks it.
     A georeferenced image, and an annotation whose body is a place (Cookbook 0139), whose
     box opens over the Canvas as it is picked, a popup that would close the menu with focus
     in it, are picked on a press, Enter or Space alone, the menu closed first, focus on its
@@ -1338,6 +1355,246 @@ every rule below.
     every entry of its set takes the rows' hover fill (`Annotations.css`, the list's sets
     and the menu's fieldsets both `.clover-annotations-set`). `ControlMenu` focuses a
     checked radio on opening, never the checked eye.
+- **Radios that lead somewhere** (Mat, 2026-12-02: "the annotations popover in the canvas
+  uses a radio box for navigating annotations. this is the way the annotations component
+  should function in general whenever annotations are rendered. likewise, chapters would
+  function the same way, except chapters can be nested, so they would need to respect
+  this"; then, the same day, "Yes, both", to Search's results and a Transcript's cues,
+  and "search results should be handled as radios as well", of the results on the
+  Canvas, each a button he could only "work through" a Tab at a time).
+  What a list leads to is a native radio, wherever Clover lists it, and on the picture
+  too: an annotation and a georeferenced image, in `Annotations`, in the Canvas's
+  annotations menu and as its hotspot on the Canvas; a chapter, in Contents and the
+  chapters menu; a search's result, in Search and on the Canvas; a cue, in a
+  Transcript. One `name` to a list, so it is one tab stop, the arrow keys move through
+  it, and assistive technology reads the group, the one checked and its place among them.
+  The radio is out of sight (`Rows.css`, one rule for the lists'; `ChaptersMenu.css` for
+  the chapters menu's, which loads with a recording), lying over its whole row, its
+  focus ring its own outline inside the row's edge ("The radio lies over its row",
+  below); with `base.css` alone it is the browser's, in sight (`drawnByTheLook`,
+  `build/tiers.mjs`).
+  - **`ui/radioPick.ts` is the one place that tells a move from a pick,** and it takes
+    the keys from the browser to do it. An arrow key (`preventDefault`) puts focus on the
+    next radio of the group, or the one before: those of its `name`, none `disabled`,
+    Left and Right by the line's direction, stopping at either end. A key pressed with
+    Alt, Control or Command is the browser's, left alone as a button left it (Alt and
+    Left goes back a page). `onMove` runs as
+    focus lands there (a flag set around that one `focus()`, read by the radio's
+    `onFocus`), so focus that comes by Tab or a press moves nothing. Space and Enter are
+    taken too and sent as `radio.click()`, once for a key held, Space's own click as the
+    key is let go taken with it. So a click is a pick, always, and only a pick: a press,
+    Space or Enter, the one checked too, and an activation by assistive technology. Left
+    to the browser, an arrow key checks the radio it reaches and says so with a click,
+    which all that listens around a list took for a choice (Document closes its aside
+    over the page on a click in it, and opens its viewer on a cue's); Chromium sends no
+    click for Space on a radio checked already (seen 2026-12-02), which is where a move
+    leaves it; no browser sends one for Enter; and WebKit stops at the last radio where
+    Chromium and Firefox go around to the first. Spread it on the `input`, with the
+    host's `checked` (the one the view is on, never what a key last reached), which it
+    gives back as the prop and as `data-checked`: after every click it puts the group's
+    check back as the host last drew it, since the browser has checked the radio pressed.
+    React does that for a radio whose `checked` it is given; Preact, which draws the
+    elements, only as it draws one again, so a pick that changes nothing (a Contents
+    entry picked twice, a georeferenced image's, which opens a map) left the browser's
+    check where none was meant (`web-components/elements/radios.test.tsx`). What a host
+    does as focus comes and goes (a highlight, a long list's next chunk) goes on the row
+    around the radio, which hears both, never on the `input` after the spread, where it
+    would replace `radioPick`'s own; the highlight is `pointedAt`'s, from the same
+    module ("What a row leads to is pointed at", below). Never write the keys by hand in a list again, as
+    four copies had come apart (one played a recording on an arrow key, one did nothing
+    on Space).
+  - **A move goes there; a pick does the rest** (WCAG 3.2.2). `onMove`: the annotation
+    framed or its time gone to, the Canvas changed, the chapter's or the cue's start
+    sought, with no `play` and no `autoplay`; over a recording's still, a chapter only
+    marked. `onPick`: the same, played from there, and a menu that closes on a choice
+    closed (chapters), focus back on its control. A search's result has nothing more to
+    pick: both go to it, and the pick's click is what a template hears. What opens a
+    popup (a georeferenced image's map, a place's box) has no `onMove`: an arrow key only
+    moves to it, its radio says "Find on the map" as its description
+    (`aria-describedby`) before it is chosen, and it is checked only where it stays in
+    sight (the section, while the map shows it; never the menu, which closes).
+  - **What listens around a list hears picks alone.** Document's aside notes a click in
+    it as a choice made there (`choseInAside`), which puts away the aside over the page
+    and the map over the pages as the full viewer opens; a move sends none, so the full
+    viewer opens on what a key reaches (the store's `found`) and the aside stays for the
+    next key (`e2e/specs/document.spec.ts`). A new listener for choices in a list takes
+    the click, never `change`, `focus` or a key of its own.
+  - **One checked at a time.** A list's radios share a `name`, so only one can be
+    checked: in `Annotations`, the annotation of the list picked, else the georeferenced
+    image the map shows (`pickedHere`: a search's result or a Range's region picked is no
+    entry of the list, and leaves the image checked); in Search, the result the Canvas is
+    on, across its Canvases' groups; in a Transcript, the cue playing, so the check moves
+    as the recording plays and focus stays where it is. `data-selected` goes with it, so
+    what is seen is what is read.
+  - **Nested entries** (Contents): every entry a radio of the one group, in nested lists;
+    the entries under an entry in a `div role="group"` named by that entry
+    (`aria-labelledby` its label), so their place under it is said as the keys move in;
+    those of a closed entry `hidden` and their radios `disabled`, which `radioPick`
+    passes over. The entry's toggle stays a button of its own after it ("The panel's
+    disclosures", above). The current entry may be another than the one a key reached
+    (the deepest that covers the view): focus stays, and the check goes where the view
+    is.
+  - **Never check a radio that can take no focus.** Tab passes over a group whose
+    checked radio is `disabled` or out of sight (WebKit, seen 2026-12-02: the others of
+    the group are no stop while one is checked), which puts the whole group out of the
+    keyboard's reach (WCAG 2.1.1). So while the current Contents entry is in an entry
+    the reader closed, the closed entry in sight that holds it is the one checked (its
+    row `data-trail`; the current entry's row keeps `data-selected` for when it shows
+    again), and a hotspot that follows a recording is not checked while it is away from
+    its moment. With none checked a group is still within reach, at its first radio,
+    but Firefox then stops on that one on the way out too: keep one checked, in sight,
+    wherever something can stand for the one that is not.
+  - **A row that is a grid has a column for its radio** (a cue's label, and a Contents
+    entry on a recording's time or with its picture): three columns,
+    `auto auto minmax(0, 1fr)`. With base.css alone, where the radio is the browser's
+    and in sight (`drawnByTheLook`), it stands in the first, before the time,
+    `align-self: start` so it keeps its own height. Out of sight it is no grid item
+    (`Rows.css` places it absolutely), so the time takes the first and a column holds
+    nothing, nothing wide. The time is `s` from the words by its own margin, never a
+    `column-gap`, which would stand beside the empty column too. A cue's words are
+    placed in the last column (`grid-column: 3`): its label is a `subgrid`, whose own
+    inset is counted only on what stands in its first and last columns, and left to
+    fall in the second they ran `s` past it, to the row's edge (measured 2026-12-02).
+    A Contents entry is its own grid, so its label falls where it may. Without the
+    radio's column the radio took the time's, and the time went past the panel's edge;
+    `e2e/specs/tiers.spec.ts` holds both rows. A row that is a flex line or a block (an
+    annotation's, a result's, a plain Contents entry) takes its radio in the line.
+  - **The radio lies over its row** (review of 2026-12-02; `Rows.css`). Out of sight, it
+    is placed over the whole of its row, the row `position: relative`: `inset: 0`, its
+    start `3px` out, over the row's own edge there, `appearance: none`, nothing of it
+    painted and no press taken (`pointer-events: none`). Two things come of it. Focus is
+    the row's whole box, where it was a 13px radio in the row's corner, which is all a
+    browser brought into sight. And the focus ring is the radio's own `outline` on
+    `:focus-visible`, the accent's, 2px, inside the row's edge as the panel's
+    disclosures have theirs (`ui/Chevron.css`). Drawn on the row through
+    `:has(> input:focus-visible)`, it showed in no browser without `:has()` (Firefox
+    before 121 and Chromium before 105, both among `build/browsers.mjs`'s; WCAG 2.4.7);
+    and outside the row's edge it is clipped where a row is painted only near view
+    (`content-visibility`: an annotation's entry, a search's result). `:has()` still
+    draws the focus of the chapters menu's rows, the language codes, the hide toggle and
+    the field's pill (`ACCESSIBILITY.md`, N59): a new control draws its own.
+  - **A row comes to rest clear of a field held over its list** (WCAG 2.4.11; Search's
+    results and a Transcript's cues, `sticky`). The row keeps the room over it
+    (`scroll-margin-top`: the field, and the fade under it), and its radio is named in
+    the same rule (`… > input`), which outranks the room an accordion keeps for
+    everything inside (`ui/Sections.css`'s `*`), where a margin inherited from the row
+    lost to it. A margin is not enough: a browser brings what takes focus into the box
+    that scrolls it and no further, each in its own way. Chromium moves nothing for a
+    row inside the box, however much of it the field covers; Firefox nothing for one in
+    sight in part, so a row's edge stayed under the field or past the box's foot; WebKit
+    honors the margin. So the list's `onFocus` is `keepRowClear` (`ui/bringIntoView.ts`):
+    for focus that shows, it moves the list's own box at once by the row's margins
+    (`bringIntoView`, `nearest`), or the page where the page itself scrolls the list
+    (`page`, for this one caller: Clover's own scrolls never move the page), as
+    `Sections`' `keepInSight` does for the stuck headings. It looks again over the next
+    two frames, while the row holds the focus: a row painted only near view
+    (`content-visibility`) takes its own height a frame after it comes there, in place
+    of the one kept for it, which moves the rows after it (WebKit left the row in focus
+    14px past the window's foot, under load, seen 2026-12-02). A press, whose focus does
+    not show, moves nothing under the pointer. A new list under something held takes both:
+    the margin on the row and on its radio, and `keepRowClear`.
+    `e2e/specs/radios.spec.ts` walks Search's results in tabs, in an accordion and on a
+    page that scrolls (the harness's `?scene=search`), and a Transcript's cues, down and
+    back up, asking at each what lies over the row in focus.
+  - **What a row leads to is pointed at while the row is** (Mat, 2026-12-02: "keyboard
+    focusing on annotation should be treated like a hover. where it highlights annotation
+    in canvas and draws the popover"). Under the pointer or holding the keyboard's focus,
+    a row says so to the Root (`highlight`; Contents, `chapter`), and the Canvas marks
+    the annotation and shows its popover, picked or not ("Letting go of a pick", below),
+    a map outlines the image, the seek bar marks the chapter. `pointedAt(held, say)`
+    (`ui/radioPick.ts`) is what a row spreads for it, the four handlers written once:
+    - While a list's keys are in use, only a pointer that moves points (`pointerCame`,
+      which a hotspot's and a menu entry's `onMouseEnter` ask too). A list an arrow key
+      scrolls, or a Canvas framing what the key reached, brings one row or hotspot after
+      another under a pointer at rest, and each says the pointer has entered it (WebKit
+      sent an entry `mouseover`, then a `mousemove`, where the pointer rested, as its
+      section opened under it, seen 2026-12-02): taken at their word, they took the
+      highlight from the entry in focus. The keys are in use from a key on one of these
+      radios, or focus that shows coming to one (Tab's), until the pointer moves. Not by
+      `:focus-visible` on what holds the focus: WebKit shows no focus a script moved, as
+      an arrow key's is here, where the focus before it came by a press. The pointer has
+      moved when it is somewhere other than where it was last known to be, told from its
+      own `mousemove`s (one listener on the document, from the first key) and from what
+      it enters; where that is not yet known, what it enters has only come under it. A
+      pointer that moves within a row it had come to lie on points at it (the row's
+      `onMouseMove`). With no key in use, the pointer is taken at its word, as ever.
+    - A row lets go only of what it holds (`held`, its own `data-highlighted`): one the
+      pointer or focus leaves does not put away another's. The Canvas keeps to the same
+      (`AnnotationState.tsx`'s `activateAnnotation`): where a host holds the highlight
+      (`highlightedAnnotation`, a Root's), a hotspot or a menu entry let go tells of it
+      (`onAnnotationActive(null)`) only while the highlight is the one it set. In the
+      annotations' own code, which loads with them, never the connector's, which is in
+      every first view.
+    - On the Canvas the Root's highlight comes first, then its own hover, then the pick
+      (`AnnotationState.tsx`'s `active`). A hotspot under the pointer says so to the
+      Root too, so the two differ only once a list has taken the highlight since, with
+      the pointer still at rest on the picture; hover first, the entry in focus never
+      showed there.
+
+    A browser driven by a test has no pointer at rest, so `ui/radioPick.test.tsx` and
+    `Annotations/Annotations.test.tsx` hold these; `radios.spec.ts` holds that the
+    highlight goes with the keys, and that the pointer still points once it moves. It
+    moves the pointer as a hand does (`pointAt`: `mouse.move` in steps): a jump says
+    only where the pointer is. The unit tests move it between tests (`setupTests.ts`),
+    so the keys one test used are not in use in the next.
+
+  - **A long list drawn a chunk at a time** (Search's results, a Transcript's cues):
+    focus reaching its last few draws the next chunk (the row's `onFocus`), so the arrow
+    keys never run out before the list does.
+  - **Tested by the keys themselves.** A unit test fires the arrow key on the radio
+    before the one it wants (`arrowTo`, `ui/testing/radios.ts`), then Space, Enter or a
+    click; `ui/radioPick.test.tsx` holds the helper, and `e2e/specs/radios.spec.ts` each
+    list in Chromium, WebKit and Firefox, where the keys are a browser's.
+  - **On the picture** (`Canvas/Annotations.tsx`; N27, settled so). Each hotspot is a
+    `label.clover-canvas-annotation`, the box pinned to its region, holding its radio,
+    its marker or shape and its popover; one to a page on the web is an `<a>`, a stop of
+    its own. The view's hotspots share one `name` (`useUniqueId`, in `Annotations`), so
+    Tab reaches the picture's annotations once, on the one picked, else the first, and
+    leaves at once, where each was a stop with no way past them. Both `onMove` and
+    `onPick` are `onSelect(entry)`: picked, framed, the lists beside the Canvas on it,
+    and nothing played, as no placed annotation plays. One that leads to a Canvas or a
+    Manifest has no `onMove`, and follows its link on a pick. One that follows a
+    recording, away from its moment, is `hidden` and its radio `disabled`, out of the
+    group, and not the one checked while it is away ("Never check a radio that can take
+    no focus", above). What to keep:
+    - A press anywhere on the box is sent to its radio by the box's own `onClick`
+      (`preventDefault`, then `focus()` and `click()`), never left to the label: a label
+      passes nothing on from a popover that scrolls, whose `tabindex` makes it
+      interactive content (jsdom keeps to that; browsers differ), and a press must pick
+      once. That `onClick` stops the click there, as the picture's lets go of the pick.
+    - A long popover's keys come first (`scrollTip(event, host)`, from the radio's
+      `onKeyDown`, before `radioPick`'s): the arrows read on through it while it has
+      more to show that way, then go on to the next, and the page keys, Home and End
+      scroll it as ever. `scrollTip` takes no key taken already (`defaultPrevented`), as
+      the radio's keys come to the box too, and none for a popover Escape has put away
+      (`data-tip-hidden`), which shows nothing to scroll.
+    - One to a page on the web, a link, says `aria-current="true"` while it is the one
+      picked (from the list or the menu), having no check to say so.
+    - Document's column takes the Canvas's arrows, Home and End among the pages
+      (`Sheets.tsx`'s `onKeyDownCapture`) and leaves a hotspot's radio its own. Where the
+      pages show their annotations (`defaultAnnotationsShown`) the column took them, so
+      an arrow key on an annotation turned the page (`e2e/specs/document.spec.ts`, the
+      harness's `&annotations=1`).
+    - The Canvas's keys (zoom, rotate, reset, play, mute, skip) are sent on from a
+      hotspot's radio: `forwardShortcut` (`ui/Tip.tsx`) leaves any other `input` alone,
+      a field to type in or a menu's radio.
+    - Focus is the radio's: `zoomTo` (the handle's `zoomToAnnotation`) focuses it, the
+      Tab keyup that keeps a hotspot clear of the controls asks whether the box holds
+      the focus, and one that goes from a recording hands focus to the viewport as
+      before. Its look is the box's: `:focus-within` (its radio's focus, or a link's
+      own) beside `data-active`, and `data-selected` for the popover of the one picked.
+    - Its radio is out of sight (`Canvas/Annotations.css`, the hotspots' sheet), and
+      with base.css alone the browser's, in sight in its box (`drawnByTheLook`).
+    - Tests find a hotspot's radio in the overlay layer and its box around it:
+      `hotspot()`, `boxOf()` and `beside()` in `Canvas/index.test.tsx`, `radio()` and
+      `hotspot()` in `e2e/specs/hotspots.spec.ts`. A menu's or a list's radio has the
+      same name as its hotspot's: scope a query to one or the other.
+  - Not radios, and why: the seek bar's points are a toolbar; a Choice's items,
+    languages, a page layout and a recording's captions are plain radios, a choice with
+    nowhere to go, their `onChange` alone and the browser's own keys (the captions' menu
+    closes on a press or Enter by keys of its own: `radioPick` there put 110 B on every
+    recording's first view).
+
 - **Hotspot look.** Active (picked, hovered, focused), a rectangle keeps its edges and
   covers nothing it marks; the picture around it dims (`0 0 38vw 38vw #0002`, lighter than
   3.x's `#0003`). The 18% accent tint inside it, and inside a shape, was dropped at
@@ -1360,9 +1617,13 @@ every rule below.
   (no zoom, no `tap` event). Escape in the figure does the same (WCAG 2.1.1), after the
   caption and any open menu, and is `preventDefault`ed, so hosts' Escape handlers must
   check `defaultPrevented` (the docs' demo panel does). `onAnnotationSelect(null)` reports
-  it. The picked hotspot's Tip shows while it is `data-active` and `aria-current`
-  (`ui/Tip.css`), so hovering or focusing another takes the name over and it never
-  covers a hotspot in focus (2.4.11). Renderer stubs in tests list `setDismiss`.
+  it. The active hotspot's Tip shows without the pointer on it (`ui/Tip.css`): the one
+  picked, at once, and one not picked whose entry is pointed at or in focus in a list
+  beside the Canvas or in its menu ("What a row leads to is pointed at", above), after
+  the moment every Tip waits under the pointer, so a pointer passing down a list
+  flashes none. One at a time, the active one's, so hovering or focusing another takes
+  the name over and it never covers a hotspot in focus (2.4.11). Renderer stubs in
+  tests list `setDismiss`.
 - **Moving on puts the last one away first** (Mat, 2026-11-06: "flush the old … the
   first thing. even before the load of the new resource", and "the same should happen
   between canvases too"). A Root's `begin` (`core/clover.ts`) empties the store of the
@@ -1418,8 +1679,9 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
     `core/annotations.ts`, which every Canvas loads): a Canvas (with its `partOf`
     Manifest), a Manifest, or an `http(s)` page, nothing else. Its hotspot follows it
     (`onFollow`, given only when `onAnnotationLink` is): a web page is an `<a>`, a Canvas
-    or Manifest a button that first moves focus to the viewport, since the hotspot goes
-    (WCAG 2.4.3). `Connected` and the list's "Open the link" use `showLink(clover, link)`;
+    or Manifest a radio whose pick first moves focus to the viewport, since the hotspot
+    goes (WCAG 2.4.3). `Connected` and the list's "Open the link" use
+    `showLink(clover, link)`;
     `LoadedCanvas` follows within what it loaded, keeping its `CanvasView`, empty (with
     `manifestId="loading"` and no Canvases), while another Manifest loads, so focus stays.
   - Annotations in several languages (Mat, 2026-10-25; Northwestern's Maktaba): where the
@@ -1761,7 +2023,8 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   close more actionable"), focus going back to the field. A long answer is drawn
   `CHUNK` (40) hits at a time (Mat: "lazy load these results"): the next as an
   `IntersectionObserver` sees the list's end near its scroller, or as focus reaches one
-  of the last five, so Tab never runs out first; the current hit always drawn, so a step
+  of the last five, so the arrow keys never run out first (its results are radios,
+  "Radios that lead somewhere"); the current hit always drawn, so a step
   reaches any; all at once where there is no `IntersectionObserver`. Each hit is
   `content-visibility: auto`, as Annotations' long lists are. `size` (Mat: "default
   should be larger … but allow for small"): `large`, the submit `--clover-control`, or
@@ -1811,8 +2074,9 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   `Player.css`; Mat, 2026-10-26: "time ranges should be rendered like cues"), `formatTime`
   (`lib/time.ts`, the transport's; whole seconds, rounded down), the words beside it
   `clover-cue-text`, both baseline-aligned in a flex or grid row. The rows themselves stay
-  their hosts' (a cue a `button`, an entry an `li` with rich content and a hidden button,
-  a menu item a radio's `label`, a timed Contents Range a `button`, `data-timed`).
+  their hosts' (a cue an `li` around its radio's `label`, an entry an `li` with rich
+  content and its radio, a menu item and a Contents Range a radio's `label`, a Range on a
+  recording's time `data-timed`).
 - **Dates and times, one way** (Mat, 2026-10-29: "make sure these helpers are global for
   the whole project"). A date is `core/dates.ts` and `core/dates-format.ts`,
   framework-free: `readDate` reads an `xsd:date` or `xsd:dateTime` as written, every
@@ -1840,7 +2104,34 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   Range's on the Canvas playing, an annotation's in `Annotations` (on a Canvas in view,
   before `selectAnnotation`) and `CanvasView`'s `selectAnnotation` (menu, hotspot). The
   store's `selectAnnotation` and the effect that seeks a host's pick never play; nor do a
-  Transcript find's steps (`seek(cue, false)`).
+  Transcript find's steps (`seek(cue, false)`), nor an arrow key's move through radios
+  (`ui/radioPick`'s `onMove`: `Annotations`' and Contents' `choose(…, false)` and a
+  cue's `seek(cue, false)`, which go there with no `autoplay`).
+- **A recording that cannot be sought yet is the Root's** (found 2026-12-02, as the arrow
+  keys went through a Transcript's cues while its film opened from its still). A
+  recording's element is there before it has loaded (`readyState` 0), and a time set on
+  it then is lost: `applyTarget` (`Canvas/fromManifest.ts`) sets the time the recording
+  was opened at as its metadata arrives, after any set meanwhile, so the keys ended on
+  the fourth cue with the film at the second. Transcript's `seek`, and Contents' and
+  `Annotations`' `choose`, use the element (`playFrom`, or its `currentTime` for a move)
+  only once its `readyState` is past 0. Until then they ask the Root
+  (`clover.goTo(canvasId, { time, autoplay })`), as they do for a recording behind its
+  still: each ask waits for the metadata in its turn, so the last holds, a pick's
+  `autoplay` with it. A pick also asks the element to play, in the press (`playFrom`,
+  after the `goTo`): the Root's `autoplay` plays as the metadata arrives, by itself,
+  which a browser may refuse (Safari), where a play asked within a press is allowed
+  and starts once the recording can. An arrow key's move asks nothing of it. A new
+  part that seeks a recording does the same. In tests,
+  jsdom's element never loads: one a part may seek is `loadedVideo()`
+  (`ui/testing/media.ts`). The e2e harness serves no film, so `radios.spec.ts` says its
+  element has loaded (`recording`), or leaves it loading and sends `loadedmetadata`
+  itself.
+- **A cue is marked as a seek to it begins.** The Transcript follows `timeupdate` and
+  `seeking`, when the time is already the one sought. Following `seeked`, the check
+  stayed on the cue before until the frames arrived, seconds on a slow connection,
+  while focus was on the cue a key had reached. Contents reads the time again as its
+  `chosen` entry changes, and the chapters menu sets its own (`setTime`), so both mark
+  theirs at once.
 - **The wheel over accordion headings** (Mat, 2026-10-26): `Sections` listens for it
   (non-passive) on each heading alone and scrolls the next real scroll container out
   (`scrolling`: auto or scroll, with room to move; else the page), never the open box;
@@ -2123,8 +2414,8 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
     holds. Emitted once on the Root's `place`, so the map, About's pressed place and
     Annotations' chosen image move together.
   - About's places (`NavPlaces`): each name a button underlined as About's links are, in
-    every state (Mat, 2026-11-13: "don't bold this on click", "normalize"; its pressed
-    state is `aria-pressed` and the map's mark, never a look of its own), then its
+    every state (Mat, 2026-11-13: "don't bold this on click", "normalize"; the place the
+    map shows is `aria-current` and the map's mark, never a look of its own), then its
     coordinates, latitude then longitude to four places, its middle for a shape
     (`middleOf`, `core/geo.ts`), after the map control's pin, the pin `primary-muted` at
     half strength ("can this be more muted"; decorative, its row in the contrast guide),
@@ -3578,7 +3869,7 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
   SvgSelector shape. `core/svg-shape.ts` reads a shape's geometry and box with
   `DOMParser`, copying only geometry elements and validated numeric attributes; the
   hotspot redraws them in an `<svg viewBox=box>` and never injects the selector's markup.
-  The button of a point or shape takes no pointer; only the marker or the shape does. The
+  The box of a point or shape takes no pointer; only the marker or the shape does. The
   reader is lazy (`useSvgReader.ts`, listed in `bundle.test.mjs` `LAZY_MODULES`): it
   imports nothing, so its chunk shares nothing and costs no esbuild chunk overhead.
 - The hotspot layer (`Annotations.tsx`), the SVG reader, the elements' adapters
@@ -3597,14 +3888,17 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
   in `Canvas/Annotations.tsx` (kept there, out of the Tip every Canvas loads). A scroller
   cuts what passes its edge, so its gap to the hotspot is a clear border in its own box,
   not `::before`; mind both when moving it. It has `tabindex="-1"` and a
-  press on it focuses its hotspot, because a scroller may otherwise take focus (Chrome's
-  focusable scrollers) and it is `aria-hidden`. `GestureController` leaves the wheel to
+  press on it focuses its hotspot (its radio, by the box's `onClick`; a link, by the
+  Tip's own), because a scroller may otherwise take focus (Chrome's focusable scrollers)
+  and it is `aria-hidden`. `GestureController` leaves the wheel to
   any box in the Body that can scroll that way (`scrollsWithin`).
-- Hotspots render in the annotations' given order, which is the Tab and reading order
-  (WCAG 2.4.3); never sort the DOM by size. A hotspot's name is its `Tip` (the same
-  string as its `aria-label`, its number when it has no text), never a `<label>` in the
-  button. The picked one carries `aria-current="true"`; `data-active` is only how it
-  looks. Stacking is a `z-index` from `--clover-annotation-depth`:
+- Hotspots render in the annotations' given order, which the arrow keys and a screen
+  reader follow (WCAG 2.4.3); never sort the DOM by size. A hotspot's name is its `Tip`
+  (the same string as its radio's `aria-label`, its number when it has no text), never
+  the text of the `label` around its radio, which holds the Tip, hidden from assistive
+  technology. The picked one's radio is the one checked, its box `data-selected`;
+  `data-active` is only how it looks. Stacking is a `z-index` from
+  `--clover-annotation-depth`:
   - Rank is by area, largest lowest. Of two equal areas, the later stacks on top (the
     sort is stable).
   - The active hotspot goes over all. A hotspot is raised over it only if it lies within
@@ -3614,7 +3908,8 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
     the popover's hover delay and the shared highlight.
 - `panClearOfControls.ts` (WCAG 2.4.11) is lazy:
   - It loads on a hotspot's first focus, and runs on the Tab keyup while that hotspot
-    still has focus.
+    still holds the focus (its radio's, or the link's). An arrow key's move picks the
+    one it reaches, which frames it clear of the controls already.
   - It imports nothing at run time, and is listed in `bundle.test.mjs` `LAZY_MODULES`.
     Keep it that way: inline it costs about 0.7 kB gzip on every Canvas.
   - A piece of the controls cuts the clear area only once the hotspot is beside it on

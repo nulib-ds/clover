@@ -39,14 +39,20 @@ Search reads up to 10 pages of a response and lists the results by Canvas, with 
 around each one. Choosing a result opens its Canvas and frames the result. Previous and
 Next step through the results in order and show the place, such as "3 / 11".
 
+The results are one group of radio buttons, as the annotations in
+[Annotations](/docs/annotations) are, and the result the Canvas shows is the one checked.
+Tab reaches the list once. The arrow keys go from one result to the next and open each
+one as it is reached. Space, Enter or a press chooses a result.
+
 When results arrive, Search selects the first one on the current Canvas, or the first of
 all when that Canvas has none. A content state can
 [select a specific result](#open-a-content-search-response-to-a-specific-result) instead.
 
-Each result is highlighted on the Canvas. In a `Panel`, results are highlighted only while
-its Search section is open, and a search started elsewhere
-[opens that section](/docs/panel#the-open-section). `sticky` keeps the field in view while
-the results scroll.
+Each result is highlighted on the Canvas, where the results on the current Canvas are one
+group of radio buttons too: Tab reaches them once, and the arrow keys go from one result
+to the next. In a `Panel`, results are highlighted only while its Search section is open,
+and a search started elsewhere [opens that section](/docs/panel#the-open-section).
+`sticky` keeps the field in view while the results scroll.
 
 OCR stays hidden until a search finds a result in it. When a Manifest has no search
 service, the Canvas's annotations menu lists its OCR instead

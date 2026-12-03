@@ -34,9 +34,14 @@ import { languageProps } from "../../i18n/direction";
 import { useClover, useCloverSelector } from "../../react/context";
 import { covers, useReadingLanguages } from "../../react/readingLanguages";
 import { LanguagesGlyph } from "../../ui/LanguagesGlyph";
-import { bringIntoView, scrollerOf } from "../../ui/bringIntoView";
+import {
+  bringIntoView,
+  keepRowClear,
+  scrollerOf,
+} from "../../ui/bringIntoView";
 import { CueTime } from "../../ui/Cue";
 import { FieldPill } from "../../ui/FieldPill";
+import { radioPick } from "../../ui/radioPick";
 import { languageCode } from "../../i18n/languageCode";
 import { useSectionActions, useSectionShown } from "../../ui/sectionContext";
 import type { StepsModel } from "../../ui/Steps";
@@ -252,7 +257,7 @@ export const Transcript = forwardRef<HTMLElement, TranscriptProps>(
      */
     const list = useRef<HTMLOListElement>(null);
     /*
-     * A cue's button, which keeps clear of the stuck headings and the held field
+     * A cue's label, which keeps clear of the stuck headings and the held field
      * (`scroll-margin-top`, `Transcript.css`), as its row does not.
      */
     const cueButton = (index: number) =>
@@ -291,9 +296,9 @@ export const Transcript = forwardRef<HTMLElement, TranscriptProps>(
     /*
      * A long transcript is drawn a chunk at a time, as Search's hits are: the first
      * `CHUNK` cues, then the next as the list's end nears its scrolling box, or as focus
-     * reaches one of its last few, so Tab never runs out before the cues do. The cue
-     * playing and the match current are always among them. Where nothing can tell the
-     * end is near (no `IntersectionObserver`), all.
+     * reaches one of its last few, so the arrow keys never run out before the cues do.
+     * The cue playing and the match current are always among them. Where nothing can
+     * tell the end is near (no `IntersectionObserver`), all.
      */
     const [more, setMore] = useState<{ cues: Cue[]; count: number }>({
       cues: [],
@@ -472,21 +477,28 @@ export const Transcript = forwardRef<HTMLElement, TranscriptProps>(
     );
 
     /*
-     * To its time: playing from there when the reader pressed it (`playFrom`), held as it
-     * was while they step through what they found, so finding plays nothing.
+     * To its time: playing from there when the reader picked it (`playFrom`), held as it
+     * was while they step through what they found or move through the cues with the arrow
+     * keys, so finding plays nothing, nor does a key's move (WCAG 3.2.2).
      */
     const seek = (cue: Cue, play = true) => {
-      if (element) {
+      // Its recording, once it can be sought.
+      if (element?.readyState) {
         if (play) playFrom(element, cue.start);
         else element.currentTime = cue.start;
         return;
       }
-      // Not playing yet (behind a placeholder, say): go there, opening at that time, and
-      // playing from it when pressed.
+      // Not yet (behind a placeholder, or still loading): go there, opening at that time,
+      // and playing from it when pressed. Of several asked for meanwhile (the arrow keys,
+      // through the cues), the last holds: a time set on a recording still loading is
+      // lost to the one it opens at.
       clover.goTo(canvas.id, {
         time: cue.start,
         ...(play && { autoplay: true }),
       });
+      // Picked while it loads: asked to play now too, within the press, as a browser may
+      // refuse a play that comes later, by itself (Safari).
+      if (play && element) playFrom(element, cue.start);
     };
 
     const go = (index: number) => {
@@ -576,12 +588,13 @@ export const Transcript = forwardRef<HTMLElement, TranscriptProps>(
             className="clover-transcript-cues"
             id={`${id}-cues`}
             {...languageProps(lang)}
+            onFocus={keepRowClear}
           >
             {cues.slice(0, drawn).map((cue, index) => (
               <li
                 key={`${cue.start}-${index}`}
                 className="clover-transcript-cue"
-                aria-current={index === active ? "true" : undefined}
+                data-selected={index === active ? "true" : undefined}
                 data-match={
                   query && matches.includes(index)
                     ? index === currentMatch
@@ -590,13 +603,25 @@ export const Transcript = forwardRef<HTMLElement, TranscriptProps>(
                     : undefined
                 }
               >
-                <button
-                  type="button"
-                  onClick={() => seek(cue)}
+                {/*
+                 * A radio, as a chapter is in Contents (`ui/radioPick`): the cues one
+                 * group, so one tab stop, on the cue playing; the arrow keys go from one
+                 * to the next, each gone to with nothing started, and a pick plays.
+                 */}
+                <label
                   onFocus={() => {
                     if (drawn < cues.length && index >= drawn - 5) extend();
                   }}
                 >
+                  <input
+                    type="radio"
+                    name={`${id}-cue`}
+                    {...radioPick({
+                      checked: index === active,
+                      onMove: () => seek(cue, false),
+                      onPick: () => seek(cue),
+                    })}
+                  />
                   <CueTime
                     start={cue.start}
                     className="clover-transcript-time"
@@ -609,7 +634,7 @@ export const Transcript = forwardRef<HTMLElement, TranscriptProps>(
                     )}
                     {marked(cue.text, query)}
                   </span>
-                </button>
+                </label>
               </li>
             ))}
           </ol>
@@ -637,11 +662,13 @@ function useActiveCue(element: HTMLVideoElement | null, cues: Cue[]) {
     }
     const update = () => setActive(cueAt(cues, element.currentTime));
     update();
+    // As a seek begins, when the time is already the one sought: a cue gone to is marked
+    // at once, not when its frames arrive (`timeupdate` says so again then).
     element.addEventListener("timeupdate", update);
-    element.addEventListener("seeked", update);
+    element.addEventListener("seeking", update);
     return () => {
       element.removeEventListener("timeupdate", update);
-      element.removeEventListener("seeked", update);
+      element.removeEventListener("seeking", update);
     };
   }, [element, cues]);
   return active;

@@ -366,9 +366,23 @@ export function AnnotationState({
   onAnnotationActiveRef.current = onAnnotationActive;
   const onAnnotationSelectRef = useRef(onAnnotationSelect);
   onAnnotationSelectRef.current = onAnnotationSelect;
+  const highlightedRef = useRef(highlightedAnnotation);
+  highlightedRef.current = highlightedAnnotation;
+  // The annotation this Canvas last said was pointed at, on it or in its menu.
+  const pointed = useRef<string | null>(null);
   const activateAnnotation = useCallback((id: string | null) => {
     setHoveredAnnotation(id);
-    onAnnotationActiveRef.current?.(id);
+    // Letting go, it tells of its own alone. Where a host holds the highlight
+    // (`highlightedAnnotation`: a Root's), another's stays: an entry in focus in a list
+    // beside the Canvas, as a hotspot leaves the pointer (the picture moving under it).
+    const held = highlightedRef.current;
+    if (
+      id ||
+      held === undefined ||
+      (pointed.current && held === pointed.current)
+    )
+      onAnnotationActiveRef.current?.(id);
+    pointed.current = id;
   }, []);
   // A pick is framed at once, unless the host asks for the glide (`animateAnnotations`).
   const glide = useRef(animateAnnotations);
@@ -595,18 +609,20 @@ export function AnnotationState({
     openMedia,
   ]);
 
-  // Its hotspot takes focus, as OpenSeadragon's overlay does in the Viewer.
+  // Its hotspot takes focus, as OpenSeadragon's overlay does in the Viewer: its radio, or
+  // the link itself.
   const zoomTo = useCallback(
     (id: string) => {
       const annotation = placedAnnotations.find((a) => a.id === id);
       if (!annotation) return false;
       selectAnnotation(annotation);
-      Array.from(
+      const hotspot = Array.from(
         renderer?.overlays?.container.querySelectorAll<HTMLElement>("[id]") ??
           [],
-      )
-        .find((element) => element.id === id)
-        ?.focus({ preventScroll: true });
+      ).find((element) => element.id === id);
+      (hotspot?.querySelector("input") ?? hotspot)?.focus({
+        preventScroll: true,
+      });
       return true;
     },
     [placedAnnotations, selectAnnotation, renderer],
@@ -650,8 +666,12 @@ export function AnnotationState({
   useLayoutEffect(() => onModel(model), [model, onModel]);
   useLayoutEffect(() => () => onModel(null), [onModel]);
 
+  // The one pointed at, the Root's first: a hotspot or a menu entry under the pointer
+  // says so to the Root too, so the two differ only once a list beside the Canvas has
+  // taken it since (an entry in focus there), with the pointer still at rest on the
+  // picture. Then the one picked.
   const active =
-    hoveredAnnotation ?? highlightedAnnotation ?? selectedAnnotation;
+    highlightedAnnotation ?? hoveredAnnotation ?? selectedAnnotation;
   return renderer && sceneVersion > 0 && !showPlaceholder ? (
     <>
       {TextLayer && hasText && (

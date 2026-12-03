@@ -6,6 +6,9 @@
  * more, so one of them keeps 3:1 against whatever is behind (C40). A hotspot's name is
  * its popover (`Tip`, placed in `ui/Tip.css`). Loaded with the hotspots' code, which
  * alone draws them; the layer they are pinned to is the Canvas's (`Canvas.css`).
+ *
+ * Each is its radio's label (`Annotations.tsx`), or a link: focus is the radio's inside
+ * it, or the link's own, `:focus-within` for both.
  */
 .clover-canvas-annotation {
   box-sizing: border-box;
@@ -33,6 +36,22 @@
 }
 
 /*
+ * Its radio, out of sight (Mat, 2026-11-20: "we don't need to show the radio ui"): the
+ * hotspot is what shows where it points, its focus and its pick. It lies over the whole
+ * of its box, so what assistive technology shows as in focus is the region. With
+ * base.css alone it stays the browser's, in sight (`drawnByTheLook`, `build/tiers.mjs`).
+ */
+.clover-canvas-annotation > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/*
  * One that follows its link (Cookbook 0022) goes there, rather than zooming; one that
  * follows a recording (`xywh=…&t=…`) is picked where it is, and moves.
  */
@@ -50,7 +69,7 @@
  * over what it marks; the picture around it is dimmed a little instead, as 3.x's was, and
  * more lightly.
  */
-.clover-canvas-annotation:is([data-active="true"], :focus-visible) {
+.clover-canvas-annotation:is([data-active="true"], :focus-within) {
   border-color: var(--clover-color-secondary, #fff);
   outline: 2px solid var(--clover-color-accent, #0065c3);
   outline-offset: 0;
@@ -76,8 +95,8 @@
 }
 
 /*
- * A point: a marker of fixed size at its center. The button is the box framed on click;
- * only the marker shows, and only it takes the pointer. A shape likewise.
+ * A point: a marker of fixed size at its center. The hotspot is the box framed once
+ * picked; only the marker shows, and only it takes the pointer. A shape likewise.
  */
 .clover-canvas-annotation:is([data-shape="point"], [data-shape="svg"]) {
   pointer-events: none;
@@ -86,7 +105,7 @@
 .clover-canvas-annotation:is([data-shape="point"], [data-shape="svg"]),
 .clover-canvas-annotation:is([data-shape="point"], [data-shape="svg"]):is(
     [data-active="true"],
-    :focus-visible
+    :focus-within
   ) {
   border-color: transparent;
   outline: none;
@@ -135,7 +154,7 @@
  */
 .clover-canvas-annotation[data-shape="point"]:is(
     [data-active="true"],
-    :focus-visible
+    :focus-within
   )
   .clover-canvas-annotation-point {
   background-color: var(--clover-color-accent, #0065c3);
@@ -178,7 +197,7 @@
 
 .clover-canvas-annotation[data-shape="svg"]:is(
     [data-active="true"],
-    :focus-visible
+    :focus-within
   )
   .clover-canvas-annotation-shape
   > g:nth-child(1)
@@ -188,7 +207,7 @@
 
 .clover-canvas-annotation[data-shape="svg"]:is(
     [data-active="true"],
-    :focus-visible
+    :focus-within
   )
   .clover-canvas-annotation-shape
   > g:nth-child(2)
@@ -198,7 +217,7 @@
 
 .clover-canvas-annotation[data-shape="svg"]:is(
     [data-active="true"],
-    :focus-visible
+    :focus-within
   )
   .clover-canvas-annotation-shape
   > g:nth-child(3)
@@ -222,7 +241,7 @@
     outline-offset: -2px;
   }
 
-  .clover-canvas-annotation:is([data-active="true"], :focus-visible) {
+  .clover-canvas-annotation:is([data-active="true"], :focus-within) {
     outline: 2px solid Highlight;
     outline-offset: 0;
   }
@@ -242,7 +261,7 @@
 
   .clover-canvas-annotation[data-shape="svg"]:is(
       [data-active="true"],
-      :focus-visible
+      :focus-within
     )
     .clover-canvas-annotation-shape
     > g:nth-child(3)
@@ -252,7 +271,7 @@
 
   .clover-canvas-annotation[data-shape="point"]:is(
       [data-active="true"],
-      :focus-visible
+      :focus-within
     )
     .clover-canvas-annotation-point {
     outline: 2px solid Highlight;

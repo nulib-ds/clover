@@ -21,10 +21,11 @@ import {
 import { initCloverI18n } from "../../i18n";
 import * as Clover from "../../index";
 import { createClover } from "../../core/clover";
+import { arrowTo } from "../../ui/testing/radios";
 
 const withSearch = manifest([{ id: SEARCH_V2, type: "SearchService2" }]);
-/** An annotation without text, as the Annotations list names it: by its number. */
-const LISTED = "Find on the image: 1";
+/** An annotation without text, as the Annotations list names its radio: by its number. */
+const LISTED = "1";
 
 function mockFetch() {
   return vi.fn(async (url: string) => {
@@ -79,10 +80,13 @@ describe("Search", () => {
       "Page 2",
     ]);
     expect(screen.getByText("3 results")).toBeInTheDocument();
-    const hit = screen.getByRole("button", { name: "Birdsong" });
+    // Each result a radio, as an annotation is in its list: named by its words.
+    const hit = screen.getByRole("radio", { name: "Birdsong" });
     expect(
       within(
-        screen.getAllByRole("button", { name: /birds in the bush/ })[0],
+        screen
+          .getAllByRole("radio", { name: /birds in the bush/ })[0]
+          .closest("label")!,
       ).getByText("birds").tagName,
     ).toBe("MARK");
 
@@ -90,12 +94,22 @@ describe("Search", () => {
     await waitFor(() =>
       expect(screen.getByTestId("canvas")).toHaveTextContent("Page 2"),
     );
-    expect(hit).toHaveAttribute("aria-current", "true");
+    expect(hit).toBeChecked();
+    // One group, so one tab stop; an arrow key goes to the result before it, on Page 1.
+    const before = screen.getAllByRole("radio", { name: /birds in the bush/ });
+    expect(hit).toHaveAttribute("name", before[0].getAttribute("name"));
+    arrowTo(before[before.length - 1]);
+    expect(before[before.length - 1]).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByTestId("canvas")).toHaveTextContent("Page 1"),
+    );
+    expect(before[before.length - 1]).toBeChecked();
+    expect(hit).not.toBeChecked();
 
     // Emptying the field clears them.
     fireEvent.change(field, { target: { value: "" } });
     await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Birdsong" })).toBeNull(),
+      expect(screen.queryByRole("radio", { name: "Birdsong" })).toBeNull(),
     );
   });
 
@@ -116,8 +130,8 @@ describe("Search", () => {
     await screen.findByText("Result 1 of 3");
     const hits = screen
       .getAllByRole("listitem")
-      .map((item) => within(item).getByRole("button"));
-    expect(hits[0]).toHaveAttribute("aria-current", "true");
+      .map((item) => within(item).getByRole("radio"));
+    expect(hits[0]).toBeChecked();
     expect(screen.getByRole("button", { name: "Previous" })).toHaveAttribute(
       "aria-disabled",
       "true",
@@ -203,7 +217,7 @@ describe("Search", () => {
     expect(field).toHaveValue("");
     expect(document.activeElement).toBe(field);
     await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Birdsong" })).toBeNull(),
+      expect(screen.queryByRole("radio", { name: "Birdsong" })).toBeNull(),
     );
     // Nothing to clear, no Clear.
     expect(screen.queryByRole("button", { name: "Clear search" })).toBeNull();
@@ -310,12 +324,12 @@ describe("Search", () => {
       document.querySelector<HTMLElement>(".clover-content-search")!,
     )
       .getAllByRole("listitem")
-      .map((item) => within(item).getByRole("button"));
-    expect(hits[1]).toHaveAttribute("aria-current", "true");
-    expect(hits[0]).not.toHaveAttribute("aria-current", "true");
+      .map((item) => within(item).getByRole("radio"));
+    expect(hits[1]).toBeChecked();
+    expect(hits[0]).not.toBeChecked();
     expect(screen.getByTestId("canvas")).toHaveTextContent("Page 1");
     // It is the search's result: not listed with the annotations too.
-    expect(screen.queryByRole("button", { name: LISTED })).toBeNull();
+    expect(screen.queryByRole("radio", { name: LISTED })).toBeNull();
   });
 
   /*
@@ -381,10 +395,9 @@ describe("Search", () => {
     await screen.findByText("Result 3 of 3");
     expect(screen.getByTestId("canvas")).toHaveTextContent("Page 2");
     // The annotation is listed, an annotation like any other, the result the one chosen.
-    expect(await screen.findByRole("button", { name: LISTED })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    expect(
+      await screen.findByRole("radio", { name: LISTED }),
+    ).not.toBeChecked();
     view.unmount();
 
     // None on its Canvas: the first result of all, on Page 1.
@@ -403,10 +416,7 @@ describe("Search", () => {
       ).toBe(true),
     );
     expect(screen.getByTestId("canvas")).toHaveTextContent("Page 2");
-    expect(await screen.findByRole("button", { name: LISTED })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(await screen.findByRole("radio", { name: LISTED })).toBeChecked();
     view.unmount();
 
     // No query at all: listed and chosen from the start.
@@ -416,10 +426,7 @@ describe("Search", () => {
         <Clover.Annotations />
       </Clover.Root>,
     );
-    expect(await screen.findByRole("button", { name: LISTED })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(await screen.findByRole("radio", { name: LISTED })).toBeChecked();
     expect(screen.getByTestId("canvas")).toHaveTextContent("Page 2");
     cleanup();
 
@@ -440,7 +447,7 @@ describe("Search", () => {
       </Clover.Root>,
     );
     expect(
-      await screen.findByRole("button", { name: LISTED }),
+      await screen.findByRole("radio", { name: LISTED }),
     ).toBeInTheDocument();
     expect(screen.getByTestId("canvas")).toHaveTextContent("Page 2");
   });
@@ -672,7 +679,7 @@ describe("A long answer", () => {
     await waitFor(() => expect(drawn()).toBe(80));
 
     // Focus on one of the last few drawn: more, so Tab never runs out first.
-    fireEvent.focus(screen.getByRole("button", { name: "die 77" }));
+    fireEvent.focus(screen.getByRole("radio", { name: "die 77" }));
     await waitFor(() => expect(drawn()).toBe(100));
   });
 });

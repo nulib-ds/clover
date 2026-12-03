@@ -395,4 +395,46 @@ describe("forwardShortcut", () => {
     });
     expect(keys).toEqual(["+", "R"]);
   });
+
+  /*
+   * A hotspot on the picture is a radio, an `input` that takes no letters: the Canvas's
+   * keys work from it, as they did from the button it was (WCAG 2.1.1). Another `input`
+   * in the viewport, or a radio in a menu over the Canvas, is left alone.
+   */
+  it("sends a Canvas key pressed on a hotspot's radio, and on no other input", () => {
+    function Picture() {
+      const viewport = React.useRef<HTMLDivElement>(null);
+      return (
+        <figure onKeyDown={(event) => forwardShortcut(event, viewport.current)}>
+          <label>
+            <input type="radio" name="menu" aria-label="In the menu" />
+          </label>
+          <div ref={viewport} data-testid="viewport" tabIndex={0}>
+            <div className="clover-canvas-overlays">
+              <label>
+                <input type="radio" name="hotspots" aria-label="Moskau" />
+              </label>
+            </div>
+          </div>
+        </figure>
+      );
+    }
+    render(<Picture />);
+    // Its own, as the viewport takes them: one from inside it is not (a hotspot's).
+    const keys: string[] = [];
+    screen.getByTestId("viewport").addEventListener("keydown", (event) => {
+      if (event.target === event.currentTarget) keys.push(event.key);
+    });
+    const hotspot = screen.getByRole("radio", { name: "Moskau" });
+    fireEvent.keyDown(hotspot, { key: "+" });
+    fireEvent.keyDown(hotspot, { key: "m" });
+    // Its own keys stay its own: the arrows move through its group, Space picks.
+    fireEvent.keyDown(hotspot, { key: "ArrowDown" });
+    fireEvent.keyDown(hotspot, { key: " " });
+    fireEvent.keyDown(screen.getByRole("radio", { name: "In the menu" }), {
+      key: "+",
+    });
+    // Each once: the one sent on, which the viewport hears as its own.
+    expect(keys).toEqual(["+", "m"]);
+  });
 });

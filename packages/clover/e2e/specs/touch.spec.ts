@@ -154,8 +154,12 @@ test("a tap on the navigator over a hotspot is the navigator's, and leaves the h
   const canvas = page.locator(".clover-canvas");
   await expect(canvas).toHaveAttribute("data-status", "ready");
   await expect.poll(() => area(page)).not.toBeNull();
-  const hotspot = page.getByRole("button", { name: "A corner", exact: true });
+  // Its radio on the picture, and its box, which takes the tap.
+  const hotspot = page
+    .locator(".clover-canvas-overlays")
+    .getByRole("radio", { name: "A corner", exact: true });
   await expect(hotspot).toBeAttached();
+  const marked = page.locator(".clover-canvas-annotation");
 
   const navigator = page.locator(".clover-canvas-navigator");
   const box = (await navigator.boundingBox())!;
@@ -173,15 +177,15 @@ test("a tap on the navigator over a hotspot is the navigator's, and leaves the h
   // Its tap moves the view there, as the navigator does; the hotspot is left alone.
   await page.touchscreen.tap(at.x, at.y);
   await page.waitForTimeout(500);
-  await expect(hotspot).not.toHaveAttribute("aria-current", "true");
+  await expect(hotspot).not.toBeChecked();
 
   // Clear of the controls, the hotspot takes its own tap.
-  const spot = (await hotspot.boundingBox())!;
+  const spot = (await marked.boundingBox())!;
   await page.touchscreen.tap(
     spot.x + spot.width * 0.75,
     spot.y + spot.height * 0.75,
   );
-  await expect(hotspot).toHaveAttribute("aria-current", "true");
+  await expect(hotspot).toBeChecked();
 });
 
 /*

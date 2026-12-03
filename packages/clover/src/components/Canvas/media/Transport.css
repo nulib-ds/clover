@@ -689,7 +689,7 @@ button.clover-canvas-transport-time:focus-visible {
 }
 
 /*
- * The chosen option (the chapter playing, the captions showing) is marked as Contents
+ * The chosen option (the captions showing, or none) is marked as Contents
  * marks its current entry: a tint of the accent and bold words, never the accent's full
  * fill (Mat, 2026-10-28). On the menu's dark ground the tint is 24%, as 8% is on a light
  * one: it shows, and the white words keep 4.5:1 on it.
@@ -722,72 +722,12 @@ button.clover-canvas-transport-time:focus-visible {
   line-height: 1;
 }
 
-/*
- * With the codes' column, room for a name of a few words on a line or two; and as much
- * for chapters, beside their times.
- */
-.clover-canvas-transport-options:has(.clover-canvas-transport-code),
-.clover-canvas-transport-menu:has([data-button="chapters"])
-  .clover-canvas-transport-options {
+/* With the codes' column, room for a name of a few words on a line or two. */
+.clover-canvas-transport-options:has(.clover-canvas-transport-code) {
   min-width: min(16rem, 100cqi - 2 * var(--clover-canvas-controls-inset));
 }
 
 /* The row is the control; the radio stays for keyboard and screen reader only. */
-/*
- * The chapter playing, with its picture under its time and title (`ui/EntryThumbnail`),
- * `2xs` below them, a step closer than the option's inset, as Contents sets it.
- */
-.clover-canvas-transport-option:has(> .clover-entry-thumbnail) {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  justify-items: start;
-  gap: var(--clover-space-2xs) var(--clover-space-s);
-  /* As much room under the picture as beside it, so it sits square in the row. */
-  padding-block-end: var(--clover-space-s);
-}
-
-/*
- * The chapters' menu is drawn as the Canvas's other menus are (Mat, 2026-10-28: "treat
- * popover for chapters like we do annotations"): it takes their class,
- * `clover-canvas-menu` (`ControlMenu.css`: Clover's ground and text, its radius and
- * shadow), and each chapter is a row as an annotation is in theirs, its time muted in a
- * column (`ui/Cue.css`) and its title at the page's size, `s` apart; under the pointer
- * the rows' fill, focused the accent's ring, and the one playing tinted and bold, as
- * Contents marks its current entry. The captions' menu keeps the bar's dark.
- */
-.clover-canvas-transport-options.clover-canvas-menu {
-  border-radius: var(--clover-radius, 6px);
-  background-color: var(--clover-color-secondary, #fff);
-  color: var(--clover-color-primary, #1a1d1e);
-}
-
-.clover-canvas-menu > .clover-canvas-transport-option {
-  align-items: baseline;
-  gap: var(--clover-space-s);
-  font-size: inherit;
-}
-
-.clover-canvas-menu > .clover-canvas-transport-option:hover {
-  background-color: var(--clover-color-secondary-muted, #e6e8eb);
-}
-
-/* Forced colors keep the chosen row's `Highlight` (below). */
-@media (forced-colors: none) {
-  .clover-canvas-menu > .clover-canvas-transport-option:has(input:checked) {
-    background-color: color-mix(
-      in srgb,
-      var(--clover-color-accent, #0065c3) 8%,
-      transparent
-    );
-  }
-}
-
-.clover-canvas-menu > .clover-canvas-transport-option:has(input:focus-visible) {
-  box-shadow: none;
-  outline: 2px solid var(--clover-color-accent, #0065c3);
-  outline-offset: -2px;
-}
-
 .clover-canvas-transport-option input {
   position: absolute;
   opacity: 0;

@@ -17,7 +17,6 @@ import type { SeekMark } from "./SeekMarks";
 import type { CloverRequest } from "../../../core/request";
 import { imageSource } from "../../../core/thumbnail";
 import { useLoaded } from "../../../hooks/useLoaded";
-import { join } from "../../../lib/classnames";
 import { languageCode } from "../../../i18n/languageCode";
 import { SHORTCUTS, Tip } from "../../../ui/Tip";
 import { useOneOpen } from "../../../ui/useOneOpen";
@@ -122,11 +121,10 @@ export function chapterAt(chapters: TransportChapter[], time: number): number {
   return end !== undefined && time >= end ? -1 : found;
 }
 
-/** An option of a transport menu: its name, its language, and a time to show before it. */
+/** An option of a transport menu: its name and its language. */
 interface TransportOption {
   label: string;
   lang?: string;
-  time?: string;
   /** The language of what it chooses (a caption track's cues), shown as its code. */
   language?: string;
 }
@@ -147,11 +145,13 @@ function canSetVolume(): boolean {
 }
 
 /**
- * A menu button over a set of radio options: open on press, closed by Escape, an outside
- * press, a second press, picking an option with a pointer or Enter, or keyboard focus
- * moving on past it. The arrow keys move through the options and leave it open, as a
- * Choice's menu does. Closing from inside hands focus back to the button. Captions and
- * chapters both use it.
+ * A menu button over a set of radio options, the captions': open on press, closed by
+ * Escape, an outside press, a second press, picking an option with a pointer or Enter, or
+ * keyboard focus moving on past it. The arrow keys move through the options, each chosen
+ * as it is reached, and leave it open, as a Choice's menu does. Closing from inside hands
+ * focus back to the button. A choice with nowhere to go, so its keys are its own: every
+ * change chooses, and `ui/radioPick`, which tells a move from a pick for the lists that
+ * lead somewhere, stays out of a recording's first view.
  */
 function TransportMenu({
   id,
@@ -164,7 +164,6 @@ function TransportMenu({
   options,
   selected,
   onSelect,
-  asMenu = false,
 }: {
   id: string;
   label: string;
@@ -178,11 +177,6 @@ function TransportMenu({
   options: TransportOption[];
   selected: number;
   onSelect: (index: number) => void;
-  /**
-   * Drawn as the Canvas's other menus are (`ControlMenu.css`), on Clover's ground rather
-   * than the bar's dark: the chapters', as the annotations' menu is (Mat, 2026-10-28).
-   */
-  asMenu?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
@@ -280,10 +274,7 @@ function TransportMenu({
       {open && (
         <fieldset
           {...name.props}
-          className={join(
-            "clover-canvas-transport-options",
-            asMenu && "clover-canvas-menu",
-          )}
+          className="clover-canvas-transport-options"
           id={id}
           ref={list}
         >
@@ -314,11 +305,6 @@ function TransportMenu({
                   }}
                   type="radio"
                 />
-                {option.time && (
-                  <>
-                    <span className="clover-cue-time">{option.time}</span>{" "}
-                  </>
-                )}
                 {/*
                  * The code of its cues' language ("EN", "IT"), where any option has one: so a
                  * reader who cannot read a name can still tell its language. An option
@@ -337,7 +323,6 @@ function TransportMenu({
                       aria-hidden="true"
                     />
                   ))}
-                {/* Only the name carries its language: the time is in digits. */}
                 <span
                   className="clover-cue-text"
                   {...languageProps(option.lang)}

@@ -24,6 +24,154 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `imageViewerClose`), and views are "Visualizzazioni", in the Choice menu
   (`canvasChoice`) and the Panel's tab alike (`informationPanelTabsTargets`). Nothing
   to change on your side.
+- **Annotations, Contents, Search's results and a Transcript's cues are radio buttons, as
+  the Canvas's menus are** (WCAG 2.1.1, 4.1.2, 3.2.4). Each annotation in `Annotations`,
+  each georeferenced image listed with them, each entry of `Contents`, each result in
+  `Search` and each cue in a `Transcript` is a native radio, one group to a list, out of
+  sight, its focus ring inside its row's edge, as the Canvas's annotations and chapters
+  menus have theirs. Tab reaches a list once, where every entry, result and cue was a stop; the
+  arrow keys go from one to the next, each gone to as it is reached; Space, Enter or a
+  press picks one, which plays a cue, or an annotation or entry on a recording's time,
+  from where it starts. An arrow key alone never starts a recording. In Contents the keys
+  go through every entry in sight, nested or not; the entries under an entry are a group
+  named for it, and those of a closed entry are passed over. While the current entry is
+  in an entry you closed, that closed entry is the one checked.
+  - The keys are Clover's own in these lists and in the Canvas's annotations and chapters
+    menus, alike in every browser. An arrow key stops at the first and the last radio,
+    where Chrome's and Firefox's own went around from the last to the first in the two
+    menus, and it sends no `click`. Space and Enter send the `click` a press sends. So a
+    `click` listener of yours around a list hears every pick, a key's too, and never a
+    move.
+  - The annotation picked is the radio checked, where its hidden button was
+    `aria-pressed`; the current Contents entry is the radio checked, where its button was
+    `aria-current`; a georeferenced image is checked while the map shows it, and says
+    "Find on the map" as its description. One entry of Annotations is checked at a time:
+    an annotation picked while a georeferenced image's map is open takes its place. The
+    result the Canvas shows is the radio checked, as is the cue playing, where each was
+    `aria-current`.
+  - Each is named by what it says: an annotation's words, after its time on a recording,
+    as the Canvas's menu names it, an entry's label, a result's words, and a cue's time
+    and words. "Find on the image:" and "Find in the recording:" no longer come before an
+    annotation's name.
+  - A Contents entry is `label.clover-contents-entry`, where it was
+    `button.clover-contents-button`: `data-selected="true"` while it is the current one,
+    `data-disabled` for an empty Range, and `data-trail`, `data-highlighted`,
+    `data-timed`, `data-pictured` and `data-chapter` as before. Its entries are in a
+    `div[role="group"]` around their list, which its button's `aria-controls` names. An
+    annotation's radio is `.clover-annotations-entry > input`, where its button was
+    `button.clover-annotations-show`.
+  - A result is `label.clover-content-search-hit` around its radio, where it was
+    `button.clover-content-search-hit`, and `data-selected="true"` while the Canvas shows
+    it, where it was `aria-current="true"`. A cue is `li.clover-transcript-cue > label`
+    around its radio, where the `li` held a `button`, and the `li` is
+    `data-selected="true"` while its cue plays, where it was `aria-current="true"`.
+  - The cues' grid, and a Contents entry's on a recording's time or with its picture,
+    have three columns, `auto auto minmax(0, 1fr)`: the radio's first, which is nothing
+    wide with `styles.css`, then the time's and the words'. The time keeps `s` from the
+    words by a margin of its own, where a `column-gap` did. With `base.css` alone the
+    browser's radio shows in its column, before the time.
+  - Out of sight, a row's radio lies over the whole row, and the row's focus ring is the
+    radio's own outline, 2px inside the row's edge:
+    `.clover-annotations-entry > input:focus-visible`, and the same on
+    `.clover-contents-entry`, `.clover-content-search-hit`,
+    `.clover-transcript-cue > label` and a Choice's `.clover-canvas-choice-entry`. The
+    ring was the row's own, 1px outside it, through `:has(> input:focus-visible)` in the
+    Annotations list and the Canvas's menus, which Firefox before 121 does not read. The
+    row is `position: relative`.
+  - A key pressed with Alt, Control or Command is left to the browser.
+- **Annotations on the Canvas are radio buttons too, one group to a view** (WCAG 2.4.3,
+  2.1.1). Each annotation's hotspot on the picture, a search's results among them, is a
+  native radio in its label, where it was a button and a tab stop each. Tab reaches the
+  picture's annotations once, on the one picked, or the first when none is, and leaves at
+  once. The arrow keys go from one to the next in the order given, each picked and framed
+  as it is reached, the Annotations list and Search beside the Canvas on it too. Space,
+  Enter or a press picks one. An annotation that links to a Canvas or a Manifest follows
+  its link when picked, and an arrow key only reaches it; one that links to a web page
+  stays a link, a tab stop of its own. The Canvas's keys (zoom, rotate, reset, play,
+  mute, skip) work from an annotation as before.
+  - A hotspot is `label.clover-canvas-annotation` around its radio, where it was
+    `button.clover-canvas-annotation`; a link is `a.clover-canvas-annotation` still. The
+    picked one's radio is checked and its label `data-selected="true"`, where the button
+    was `aria-current="true"`. `data-active`, `data-shape`, `data-track` and `data-link`
+    are as before. Its focus is its radio's: `.clover-canvas-annotation:focus-within`,
+    where `:focus-visible` matched the button.
+  - A popover longer than the Body scrolls by the arrow keys, the page keys, Home and
+    End, as before. At its end, an arrow key now goes on to the next annotation.
+  - `zoomToAnnotation(id)` puts focus on the hotspot's radio.
+  - With `base.css` alone the browser's radio shows in each hotspot's box.
+  - In Document, where the pages show their annotations (`defaultAnnotationsShown`), the
+    arrow keys on an annotation go through the page's annotations, where they turned the
+    page; Home and End do nothing there. On the page itself they turn it as before.
+- **An annotation pointed at in a list shows its popover on the Canvas** (Mat,
+  2026-12-02). While an annotation's entry in `Annotations`, or in the Canvas's
+  annotations menu, holds the keyboard's focus or is under the pointer, its hotspot is
+  the active one on the Canvas (`data-active="true"`) and shows its popover, picked or
+  not. The popover showed for the picked one alone. One not picked waits the moment
+  every popover waits under the pointer, so a pointer passing down a list flashes none.
+  - The entry in focus keeps the highlight while the pointer rests elsewhere. A hotspot
+    the pointer rested on stayed the active one over it; and a list scrolling, or the
+    Canvas framing an annotation, brought entries and hotspots under the pointer, each
+    taking the highlight as if pointed at. Once a key is used in a list, only a
+    pointer that moves points, until it does. With a mouse alone, nothing changes.
+  - On a `Canvas`, `highlightedAnnotation` now comes before the hotspot under the
+    pointer, where the hotspot came first. In a `Root` the two are one. On a Canvas of
+    your own, keep `highlightedAnnotation` in step with `onAnnotationActive`, or leave
+    it unset while nothing of yours is pointed at.
+  - An entry, a result or a chapter lets go of the highlight only while it is the one
+    highlighted: the pointer leaving one no longer clears another's. A `Canvas` given
+    `highlightedAnnotation` does the same: `onAnnotationActive(null)` comes only while
+    the highlight is the hotspot's own. With none given, it comes as before.
+- **Space picks in the chapters menu, as Enter does:** the chapter gone to and the menu
+  closed, focus back on its control. Space only checked one before.
+
+### Removed
+
+- **Two interface strings, `annotationsShow` ("Find on the image") and
+  `annotationsShowTime` ("Find in the recording"),** from every locale: nothing shows or
+  reads them now. One in your own `resources` is ignored.
+- **The transport's rules for a chapters menu of its own**
+  (`.clover-canvas-transport-options.clover-canvas-menu` and the options under it), which
+  nothing has drawn since the chapters moved to the Canvas's controls.
+
+### Fixed
+
+- **An arrow key's move through the Canvas's annotations menu no longer starts a
+  recording** (WCAG 3.2.2, 1.4.2). A browser sends a click as an arrow key reaches a
+  radio, and that click was taken for a pick too, so each annotation on a recording's time
+  played from where it starts as the keys went through the menu. A move now only goes
+  there; Space, Enter or a press plays.
+- **Space picks the annotation or chapter an arrow key has just reached** (WCAG 2.1.1). A
+  browser sends no click for Space on a radio checked already, which an arrow's move
+  leaves it, so Space did nothing there in the annotations and chapters menus. Space and
+  Enter now pick by their own key. An activation by assistive technology, a click with no
+  key before it, picks too: on a georeferenced image in the annotations menu it did
+  nothing.
+- **A recording still loading opens at the last time asked for.** A cue, a Contents
+  entry or an annotation chosen while its recording was still loading (opened from its
+  still a moment before) set the time on the element, which lost it to the time the
+  recording opened at. Transcript, Contents and Annotations now ask the Root until the
+  recording can be sought, so the arrow keys through a list, or two presses close
+  together, end where the last one went. A pick still asks the recording to play within
+  the press. A Transcript's cue is marked as a seek to it begins, where it waited for
+  the seek's frames.
+- **A search's result or a Transcript's cue in focus comes to rest clear of the field
+  held over it** (`sticky`; WCAG 2.4.11). Going up through the results or the cues by
+  keyboard, the one in focus could stop under the field in Chrome, and with its edge
+  under it in Firefox: a browser brings what takes focus into the box that scrolls it,
+  and no further. The list now moves it clear, whole, in the Panel's tabs and its
+  accordion, and where the page itself scrolls the list.
+- **Escape over the preview of Document's Next or Previous puts the preview away, and
+  only it** (`DESIGN.md` §0, one Escape closes one thing). With the pointer resting on a
+  step's preview, off its button, in the full viewer, one Escape put the preview away and
+  closed the full viewer too. The preview now takes the key while it shows, and the next
+  Escape closes the full viewer. Budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`), for this fix, the Canvas's keys sent on from an
+  annotation's radio and the popover of an annotation pointed at in a list: the Document
+  template to first view, 104,900 B gzip, and `styles.css` less the parts' own sheets,
+  8,450 B, 57 B and 4 B over their old ones. Nothing else here crossed a budget: a
+  recording's first view is 151 B lighter, without the transport's unused chapters
+  menu, and the lists that are radio groups now (Annotations, Contents, Search,
+  Transcript) add 0.6 to 0.8 kB each where a page uses one, loaded on demand.
 
 ## [4.12.6] - 2026-11-26
 

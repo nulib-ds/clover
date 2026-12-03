@@ -52,6 +52,13 @@ Canvas and drawn while it is the image chosen. Pressing one finds it on the Canv
 choosing its image if need be, and shows its page again if it was hidden; one on a whole
 Canvas, pointed at or picked, is outlined round that Canvas wherever the Body shows it,
 in a spread its page alone, and picked, the view zooms to that page.
+The annotations are one group of radio buttons, as the Canvas's annotations menu lists
+them: Tab reaches the list once, the arrow keys go from one annotation to the next, each
+found on the Canvas as it is reached, and the one found is checked. Space or Enter picks
+one, as a press does, which plays an annotation on a recording's time from where it
+starts; an arrow key alone goes there and never starts a recording. An annotation whose
+entry is under the pointer, or holds keyboard focus, is marked on the Canvas and shows
+its popover there, picked or not.
 The eye at the
 list's head hides them all there, and lights the entries it hides while it is pointed at
 or focused. The Canvas's annotations menu over the Body lists the view's annotations
@@ -70,8 +77,10 @@ other annotations, first, each by its name and its picture, the map's pin over t
 picture's corner; the eye leaves them, as the Canvas never shows them. Pressing one goes
 to its Canvas and opens the map in a small box over it, or in the Body where a map fills
 it already, framed on every place and image of the Canvases in view, the one pressed
-chosen. A place picked after it, or an image pressed after a place, takes its turn in the
-same box, its map kept. A press on the box, or its Expand map, fills the Body with it; the
+chosen. An arrow key only moves to a georeferenced image: Space, Enter or a press opens
+its map, and its radio button says "Find on the map" before it is chosen. A place picked
+after it, or an image pressed after a place, takes its turn in the same box, its map
+kept. A press on the box, or its Expand map, fills the Body with it; the
 page's picture, in a box where the map's was, brings the Canvas back with the map in its
 small box, and Close puts the map away, focus back on the image pressed. Picking
 an annotation that targets the Canvas while the map fills the Body closes the map and
@@ -176,9 +185,9 @@ its annotations are listed with the Manifest's.
 ### Your own rendering
 
 Use `renderEntry` to draw an entry's content yourself, from its read `bodies` or the
-`annotation` as published. The entry keeps its picture, its link, its button and its
-highlight. The items of a `Choice`, the same words in several languages, are each a body
-with the same `choice`: draw one of them. A place (a GeoJSON feature) is a body with
+`annotation` as published. The entry keeps its picture, its link, its radio button and
+its highlight. The items of a `Choice`, the same words in several languages, are each a
+body with the same `choice`: draw one of them. A place (a GeoJSON feature) is a body with
 `place` and its name as `label`.
 
 ```jsx

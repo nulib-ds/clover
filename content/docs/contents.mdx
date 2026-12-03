@@ -37,7 +37,12 @@ import { PartHead } from "docs/components/Clover4/PartHead";
 
 Inside a `Root`, it lists the Manifest's Ranges (`structures`), nested as they nest, in a
 `nav` named "Contents": choosing an entry goes to its Canvas, framed to its region or at
-its time, and the current entry is `aria-current`. An entry with entries under
+its time. The entries are one group of radio buttons, as the chapters menu over a
+recording lists them, and the current entry is the one checked: Tab reaches the list
+once, the arrow keys go from one entry to the next in sight, nested or not, each gone to
+as it is reached, and Space or Enter picks one, as a press does, which plays an entry on
+a recording's time from its start. The entries under an entry are a group named for it,
+and those of a closed entry are passed over. An entry with entries under
 it opens and closes them by the button at the end of its row; they start closed, but for
 the entries holding the current one, open from the top down to it and set in
 bold, so the way to it shows. An entry in parts, columns or pages out of order, steps
