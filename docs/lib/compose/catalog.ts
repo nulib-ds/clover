@@ -2,6 +2,7 @@ import docsMenu from "content/docs/_meta";
 import primitivesMenu from "content/docs/primitives/_meta";
 import { elementLoads, partLoads, sizes, kB } from "docs/lib/sizes";
 import { CAPABILITIES, type Capability } from "docs/lib/compose/capabilities";
+import { USE_CASES } from "docs/lib/compose/use-cases";
 import type {
   AttributeType,
   ElementDocs,
@@ -20,8 +21,9 @@ import { DOCS, SPECS } from "../../../packages/clover/src/web-components/specs";
  *   description opens with the templates that read them ("Default and Document: …").
  * - where each is documented: the docs' menus, else `DOCUMENTED_ON`.
  * - what each adds to a page: `sizes.json` (`docs/lib/sizes.ts`).
- * - what each handles: `capabilities.ts`, the one table kept by hand, and the IIIF
- *   property each property part reads, its own name.
+ * - what each handles: `capabilities.ts`, kept by hand, and the IIIF property each
+ *   property part reads, its own name.
+ * - what each is for: `use-cases.ts`, kept by hand, the use case its docs page opens on.
  *
  * Kept by hand besides: the few facts no source holds, each a small table below with a
  * test that fails when Clover outgrows it (`catalog.test.ts`).
@@ -57,6 +59,8 @@ export interface PartInfo {
   /** It is read by, and so sits in, one of these parts only: a Tab in a Panel. */
   inside?: readonly string[];
   description: string;
+  /** What it is for, as its docs page's lede ends (`use-cases.ts`). */
+  use?: string;
   props: PropInfo[];
   /**
    * What only code can give it, never a layout's plain values: a function, a callback,
@@ -79,6 +83,10 @@ export interface TemplateInfo {
   /** As the element's `template` attribute says it: `document`. */
   word: string;
   description: string;
+  /** What it is for, as its docs page's lede ends (`use-cases.ts`). */
+  use?: string;
+  /** Its page in the docs, under the Viewer's: `/docs/viewer/document`. */
+  docs: string;
   /** Its own props, besides the Viewer's. */
   props: PropInfo[];
   /** What a page with a Viewer in it loads, in kB. */
@@ -244,6 +252,7 @@ export function catalog(): Catalog {
         needsRoot: Boolean(spec.needsRoot),
         ...(INSIDE[name] && { inside: INSIDE[name] }),
         description: docs[spec.tag].description,
+        ...(USE_CASES[name] && { use: USE_CASES[name] }),
         props: propsOf(spec, docs[spec.tag]),
         codeProps: codePropsOf(spec),
         docs: pages[name] ?? DOCUMENTED_ON[name] ?? "",
@@ -279,6 +288,9 @@ export function catalog(): Catalog {
       name,
       word,
       description: described[name] ?? "",
+      ...(USE_CASES[name] && { use: USE_CASES[name] }),
+      // Each template's own page, under the Viewer's (Mat, 2026-11-01).
+      docs: `/docs/viewer/${word}`,
       props: owned
         .filter(({ owners }) => owners?.includes(name))
         .map(({ prop }) => prop),

@@ -133,8 +133,49 @@ describe("suggest", () => {
     expect(canvas).toEqual({
       name: "Canvas",
       says: expect.any(String),
+      use: expect.stringMatching(/by itself or within a wider interface/),
       docs: expect.stringMatching(/\/docs\/canvas$/),
     });
+  });
+
+  it("says what each part it places is for, as its docs page does", () => {
+    const { parts } = suggested(["search"]);
+    expect(parts.find((part) => part.name === "Search")?.use).toBe(
+      "Use it for newspapers, books, and other Manifests with searchable text.",
+    );
+    // A part with no page of its own has no use case of its own.
+    expect(
+      suggested(["Tab"]).parts.find((part) => part.name === "Tab"),
+    ).not.toHaveProperty("use");
+  });
+
+  it("offers the Viewer beside a layout, each template with what it is for", () => {
+    const { viewer } = suggested(["book"]);
+    expect(viewer.use).toMatch(/complete viewer/);
+    expect(viewer.docs).toMatch(/\/docs\/viewer$/);
+    expect(viewer.templates).toEqual([
+      {
+        name: "Default",
+        use: expect.stringMatching(/item pages in a digital collection/),
+        docs: expect.stringMatching(/\/docs\/viewer\/default$/),
+        loads: expect.stringMatching(/ kB$/),
+      },
+      {
+        name: "Document",
+        use: expect.stringMatching(/books/),
+        docs: expect.stringMatching(/\/docs\/viewer\/document$/),
+        loads: expect.stringMatching(/ kB$/),
+      },
+      {
+        name: "Gallery",
+        use: expect.stringMatching(/exhibits and Collection landing pages/),
+        docs: expect.stringMatching(/\/docs\/viewer\/gallery$/),
+        loads: expect.stringMatching(/ kB$/),
+      },
+    ]);
+    const all = suggest({});
+    if (!("capabilities" in all)) throw new Error("no capabilities");
+    expect(all.viewer).toEqual(viewer);
   });
 
   it("says what a need it does not know might be", () => {

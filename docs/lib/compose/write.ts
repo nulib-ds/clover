@@ -184,7 +184,7 @@ export interface Written {
   code: string;
   install: string;
   /** The Viewer's template, with what a page with it loads. */
-  template?: { name: string; docs: string; loads?: string };
+  template?: { name: string; use?: string; docs: string; loads?: string };
   parts: UsedPart[];
 }
 
@@ -213,8 +213,8 @@ export function writeLayout(layout: Layout, flavor: Flavor = "react"): Written {
     ...(template && {
       template: {
         name: template.name,
-        // Each template's own page, under the Viewer's (Mat, 2026-11-01).
-        docs: pageAddress(`/docs/viewer/${template.name.toLowerCase()}`),
+        ...(template.use && { use: template.use }),
+        docs: pageAddress(template.docs),
         ...(template.loads && { loads: `${template.loads} kB` }),
       },
     }),

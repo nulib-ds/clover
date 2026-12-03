@@ -145,6 +145,22 @@ test("suggests from a resource's structure, never its words, marked untrusted", 
   ).toEqual(
     expect.arrayContaining(["video", "annotations", "transcripts", "contents"]),
   );
+  // Each part it places says what it is for, and the Viewer's templates beside them.
+  expect(answer).toMatchObject({
+    parts: expect.arrayContaining([
+      expect.objectContaining({
+        name: "Panel",
+        use: expect.stringMatching(/information panel/),
+      }),
+    ]),
+    viewer: {
+      templates: [
+        { name: "Default", use: expect.stringMatching(/^Use it /) },
+        { name: "Document", use: expect.stringMatching(/^Use it /) },
+        { name: "Gallery", use: expect.stringMatching(/^Use it /) },
+      ],
+    },
+  });
   // Its label and summary are about Rudolf Hess at Nuremberg: none of it comes back.
   const said = JSON.stringify(answer).split(address).join("");
   expect(said).not.toMatch(/Hess|Nuremberg|Sentencing|Defendants/i);

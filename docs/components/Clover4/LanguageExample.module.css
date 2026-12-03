@@ -1,0 +1,12 @@
+/*
+ * The frame of an i18n example (`LanguageExample`): the page it holds fills it (`fill`),
+ * so the Viewer is as tall as the frame and never scrolls in it. Shorter than Styling's
+ * frame, as the page has three and each shows one print, and never taller than most
+ * windows.
+ */
+.frame {
+  display: block;
+  width: 100%;
+  height: min(32rem, 85svh);
+  border: 0;
+}

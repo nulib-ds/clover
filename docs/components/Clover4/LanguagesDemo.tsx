@@ -11,7 +11,7 @@ import ResourceField, { OWN } from "docs/components/Playground/ResourceField";
 import type { Line, Token, TokenKind } from "docs/lib/live-code";
 
 /**
- * The languages `@nulib/clover` ships, each by its own name, checked as the interface
+ * The languages `@nulib/clover` includes, each by its own name, checked as the interface
  * languages a site offers (`initCloverI18n({ languages })`), over one Viewer: with none
  * checked, Clover speaks the visitor's language, or English where it has none of theirs;
  * with some, About's heading offers them beside the visitor's. Over the Viewer, the
@@ -471,7 +471,7 @@ export function LanguagesDemo() {
       <Example>
         <Viewer
           iiifContent={resource}
-          // Under the page's "Languages Clover ships" h2.
+          // Under the page's "Languages Clover includes" h2.
           headingLevel={3}
           style={{ ["--clover-body-height" as string]: "420px" }}
         />

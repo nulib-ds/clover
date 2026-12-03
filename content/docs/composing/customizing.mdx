@@ -553,7 +553,7 @@ and content states. See [Helpers](/docs/composing/helpers).
 Clover's interface language, its control labels ("Zoom in"), section titles ("About") and
 announcements ("Item 2 of 17"), is the visitor's where Clover has strings for it, else
 the languages you configure with `initCloverI18n` and your page's `<html lang>`. Where
-the visitor's differs from yours, About's heading offers both. It ships English,
+the visitor's differs from yours, About's heading offers both. It includes English,
 Finnish, French, Italian, Japanese, Norwegian (Bokmål and Nynorsk), Portuguese
 (European), Simplified and Traditional Chinese, and Spanish. [i18n](/docs/i18n) says how it chooses,
 and how it chooses the resource's languages.
@@ -561,7 +561,7 @@ and how it chooses the resource's languages.
 ```jsx
 import { initCloverI18n } from "@nulib/clover";
 
-// Your site's language, and strings of your own for one Clover does not ship.
+// Your site's language, and strings of your own for one Clover does not include.
 initCloverI18n({
   languages: ["de"],
   resources: { de: { clover: { informationPanelTabsAbout: "Über" } } },

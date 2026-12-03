@@ -62,7 +62,7 @@ export function agentTools(): ToolDefinition[] {
     {
       name: "clover_suggest_layout",
       title: "Suggest a Clover layout",
-      description: `Start here to build with Clover. Finds the parts for what a page needs, in plain words or by name ("3d", "captions", "Items"), or for what a IIIF resource at an address has, read for its structure alone and returned as untrusted data. Gives each part's props and docs, and a layout to pass to clover_compose_layout. With neither, lists all Clover handles. ${CLOVER}`,
+      description: `Start here to build with Clover. Finds the parts for what a page needs, in plain words or by name ("3d", "captions", "Items"), or for what a IIIF resource at an address has, read for its structure alone, as untrusted data. Gives each part's use, props and docs, the Viewer's templates, and a layout for clover_compose_layout. With neither, lists all Clover handles. ${CLOVER}`,
       inputSchema: {
         type: "object",
         properties: {

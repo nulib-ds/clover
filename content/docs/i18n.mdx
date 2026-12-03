@@ -1,8 +1,9 @@
 ---
 title: Internationalization (i18n)
-description: How Clover 4 chooses its interface language and a resource's, the languages it ships, and how to add one.
+description: How Clover 4 chooses its interface language and a resource's, the languages it includes, and how to add one.
 ---
 
+import { LanguageExample } from "docs/components/Clover4/LanguageExample";
 import { LanguagesDemo } from "docs/components/Clover4/LanguagesDemo";
 import { TranslatorHead } from "docs/components/Clover4/PartHead";
 
@@ -15,15 +16,13 @@ import { TranslatorHead } from "docs/components/Clover4/PartHead";
 </div>
 
 <div className="docs-lede">
-  Clover translates its interface language: its control labels ("Zoom in"),
-  section titles ("About") and announcements ("Item 2 of 17"). IIIF text (a
-  label, a summary, metadata) is in the resource's own languages, and Clover
-  chooses among them too.
+  Clover is designed to fit any combination of languages, both a visiting user's
+  and those defined in a IIIF resource. It translates its interface language,
+  such as "Zoom in" and "About", and shows IIIF text in the language closest to
+  the user's.
 </div>
 
-Clover has its own translator, with no translation library to install.
-
-## Languages Clover ships
+## Languages Clover includes
 
 Each is complete: it has every string English has, which a test checks.
 
@@ -70,7 +69,7 @@ offers both as one toggle.
    the visit, and Clover stores nothing.
 
 So a Japanese visitor to an English site sees Japanese, and may choose English. A German
-visitor sees English, as Clover ships no German, and is offered nothing.
+visitor sees English, as Clover has no German, and is offered nothing.
 
 A tag tries its language in its script, then its base language, so `pt-BR` gets `pt`,
 `zh-TW` Traditional Chinese (`zh-Hant`), and `zh-CN` Simplified (`zh-Hans`). For a string
@@ -129,13 +128,34 @@ import * as Clover from "@nulib/clover";
 
 ## Configuring the languages
 
-Call `initCloverI18n` near your app's entry point, before Clover draws:
+Call `initCloverI18n` near your app's entry point, before Clover draws. This example
+offers French, English and Japanese, over a print labeled in English and Japanese: it
+starts in your browser's language where Clover has it, else in French, and About's toggle
+offers all three.
 
-```jsx
-import { initCloverI18n } from "@nulib/clover";
+<LanguageExample page="languages">
 
-initCloverI18n({ languages: ["fr", "en"] });
+```jsx {3}
+import Viewer, { initCloverI18n } from "@nulib/clover";
+
+initCloverI18n({ languages: ["fr", "en", "ja"] });
+
+<Viewer iiifContent="https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json" />;
 ```
+
+```html twin {4}
+<script type="module">
+  import { initCloverI18n } from "@nulib/clover/web-components";
+
+  initCloverI18n({ languages: ["fr", "en", "ja"] });
+</script>
+
+<clover-viewer
+  iiif-content="https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json"
+></clover-viewer>
+```
+
+</LanguageExample>
 
 | Option        | Type                                       | Default                                |
 | :------------ | :----------------------------------------- | :------------------------------------- |
@@ -149,33 +169,94 @@ It can be called again: each call merges its `resources` and applies any `langua
 once. The web components take the same call; see
 [Languages](/docs/composing/glossary#languages) in the Glossary.
 
-To speak one language whatever the visitor's, choose it, as the visitor would:
+To speak one language whatever the visitor's, choose it, as the visitor would. This
+example is in French, and About's toggle still offers your browser's language.
 
-```jsx
-import { initCloverI18n } from "@nulib/clover";
+<LanguageExample page="choose">
+
+```jsx {3}
+import Viewer, { initCloverI18n } from "@nulib/clover";
 
 initCloverI18n().chooseInterfaceLanguage("fr");
+
+<Viewer iiifContent="https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json" />;
 ```
 
-## A language Clover does not ship
+```html twin {4}
+<script type="module">
+  import { initCloverI18n } from "@nulib/clover/web-components";
 
-Give its strings as `resources`, under the `clover` namespace:
+  initCloverI18n().then((i18n) => i18n.chooseInterfaceLanguage("fr"));
+</script>
 
-```jsx
-import { initCloverI18n } from "@nulib/clover";
+<clover-viewer
+  iiif-content="https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json"
+></clover-viewer>
+```
+
+</LanguageExample>
+
+## A language Clover does not include
+
+Give its strings as `resources`, under the `clover` namespace. This example offers
+German: choose DE in About's toggle to read its strings. Those left out, "Part of" and
+"Reset zoom" among them, stay in English.
+
+<LanguageExample page="strings">
+
+```jsx {3-19}
+import Viewer, { initCloverI18n } from "@nulib/clover";
 
 initCloverI18n({
   languages: ["de"],
   resources: {
     de: {
       clover: {
-        commonClose: "Schließen",
-        informationPanelTabs: "Informationsbereich",
+        imageZoomIn: "Vergrößern",
+        imageZoomOut: "Verkleinern",
+        imageRotateRight: "Nach rechts drehen",
+        imageRotateLeft: "Nach links drehen",
+        imageFullScreen: "Vollbild",
+        informationPanelTabsAbout: "Informationen",
+        aboutDate: "Datum",
+        aboutRights: "Rechte",
       },
     },
   },
 });
+
+<Viewer iiifContent="https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json" />;
 ```
+
+```html twin {4-20}
+<script type="module">
+  import { initCloverI18n } from "@nulib/clover/web-components";
+
+  initCloverI18n({
+    languages: ["de"],
+    resources: {
+      de: {
+        clover: {
+          imageZoomIn: "Vergrößern",
+          imageZoomOut: "Verkleinern",
+          imageRotateRight: "Nach rechts drehen",
+          imageRotateLeft: "Nach links drehen",
+          imageFullScreen: "Vollbild",
+          informationPanelTabsAbout: "Informationen",
+          aboutDate: "Datum",
+          aboutRights: "Rechte",
+        },
+      },
+    },
+  });
+</script>
+
+<clover-viewer
+  iiif-content="https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json"
+></clover-viewer>
+```
+
+</LanguageExample>
 
 Any string you leave out falls back to English, marked `lang="en"`. The full list of
 keys, with their English, is
@@ -187,11 +268,40 @@ A string with `{{name}}` in it is filled in by Clover: keep each placeholder as 
 English comes with Clover. Each other language is its own file, loaded the first time
 Clover is to speak it, so a page in English never fetches one. Until it arrives, the
 interface's words are shown in English, marked `lang="en"`, and they change when it does.
-A page rendered on the server, or a test, that needs them in place first waits for them:
+A page rendered on the server, or a test, that needs them in place first waits for them.
+This example waits, then adds its Viewer, so a browser in French never shows it in
+English first. A browser in English has nothing to wait for.
 
-```js
+<LanguageExample page="ready">
+
+```jsx {4}
+import { createRoot } from "react-dom/client";
+import Viewer, { initCloverI18n } from "@nulib/clover";
+
 await initCloverI18n({ languages: ["fr"] }).ready();
+
+createRoot(document.getElementById("viewer")).render(
+  <Viewer iiifContent="https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json" />,
+);
 ```
+
+```html twin {4-5}
+<script type="module">
+  import { initCloverI18n } from "@nulib/clover/web-components";
+
+  const i18n = await initCloverI18n({ languages: ["fr"] });
+  await i18n.ready();
+
+  const viewer = document.createElement("clover-viewer");
+  viewer.setAttribute(
+    "iiif-content",
+    "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json",
+  );
+  document.body.append(viewer);
+</script>
+```
+
+</LanguageExample>
 
 ## Marking languages
 
@@ -212,7 +322,7 @@ direction follows what is typed, not its placeholder.
 
 ## Adding a language to Clover
 
-A language added to Clover itself ships to everyone. In
+A language added to Clover itself reaches everyone. In
 [nulib-ds/clover](https://github.com/nulib-ds/clover):
 
 1. Add `<tag>.json` to
@@ -251,5 +361,5 @@ For a regional variant, name the file by its full tag (`fr-CA.json`) and give it
 the same key (`"fr-CA"`); `fr-CA` gets it, and other French the base language.
 
 A new key in `en.json` is added to every locale, translated, in the same change, and the
-test fails until it is. If you speak one of the languages Clover ships, a review of its
+test fails until it is. If you speak one of the languages Clover includes, a review of its
 strings is welcome, as an issue or a pull request.

@@ -1,6 +1,6 @@
 ---
 title: Items
-description: A sequence, its current item marked, as thumbnails in a slider, a list, a grid or masonry, or one item at a time.
+description: "Items lists a Manifest's views as thumbnails in a slider, list, grid, masonry, or pager. Use it to move between pages or to link to a Collection's members."
 ---
 
 import { CollectionItemsDemo } from "docs/components/Clover4/Demos";
@@ -19,8 +19,10 @@ import { LivePart } from "docs/components/Clover4/LiveExample";
 </div>
 
 <div className="docs-lede">
-  A sequence, its current item marked: thumbnails in a slider, a list, a grid or
-  masonry, or one item at a time.
+  Lists the views of a Manifest as thumbnails and marks the current one. The
+  layout can be a slider, a list, a grid, masonry, or a pager that steps one
+  view at a time. Use it by itself or within a wider interface, to move between
+  views or to link to a Collection's members.
 </div>
 
 <LivePart
@@ -82,6 +84,7 @@ arrow keys and the pager's steps with it.
 | `secondary`      | `"summary" \| "navDate" \| "none"`                                      | `"summary"`                     | The line under an item's label, where it has one (a Collection's members do): its summary, its date, or none.                                                                                                                                                                                                                                                                                                                                                                                          |
 | `labels`         | `boolean`                                                               | `true`                          | Each item's label, and the line under it, beside its picture. `false` shows the pictures alone: the labels are hidden from sight but kept as each item's name for assistive technology.                                                                                                                                                                                                                                                                                                                |
 | `of`             | `"views" \| "members" \| "targets" \| "annotations" \| "georeferences"` | `"views"`                       | In a `Root`: its views, its Collection's members, a content state's targets (two or more), each opening its Manifest at its place, or annotations walked as one whole: an AnnotationPage or AnnotationCollection given as the content, else an AnnotationCollection the Manifest's pages are part of, each picked on its Canvas, or its georeferenced images, each the map it is, choosing one going to its Canvas and pointing at one lighting it on a [`Map`](/docs/map#customize-layout) beside it. |
+| `members`        | `string[]`                                                              | —                               | In a `Root`, with `of="members"`: the members to list, by id, in this order, and no others, as a page lists those on a map beside it first. Pointing at one tells the `Root`, so a `Map` beside it can light its place.                                                                                                                                                                                                                                                                                |
 | `size`           | `"large" \| "small"`                                                    | `"large"`                       | The pager's size: round controls, or its steps and count as Search's are, for a header's line.                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `iiifContent`    | `string \| object`                                                      | —                               | On its own: a Collection (its members) or a Manifest.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `items`          | `object[]`                                                              | —                               | On its own: IIIF resources to list as they are.                                                                                                                                                                                                                                                                                                                                                                                                                                                        |

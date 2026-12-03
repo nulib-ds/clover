@@ -293,7 +293,31 @@ deadline.
     (`content/docs/primitives/`, an overview and a page per property part: Label,
     Thumbnail, Summary, Metadata, RequiredStatement, Rights, Homepage, SeeAlso,
     Rendering, PartOf, Id, Provider, Logo, Value). Each reads as Radix Themes' component pages do (Mat,
-    2026-10-21): a lede (`docs-lede`), one example at the top, "API reference" (what it
+    2026-10-21): a lede (`docs-lede`), one short paragraph, four lines at the most where
+    the docs' window is 968px wide (the lede 613px) and fewer where fewer say it (a
+    primitive's is two or three), that says what it is and ends on its use case, a
+    sentence saying what to use it for ("An interface that functions similar to a
+    streamlined PDF application. Pages scroll in one column, well suited for long
+    documents with many pages. Use it to read books, utility applications, and anything
+    else that requires comprehensive viewing.", Document's, in Mat's own words; Mat,
+    2026-12-02: "for each component at the top, write a use case", "it should be short. 1
+    paragraph 3-5 lines.", "make 4 lines now.", then "not every description needs 4
+    lines. that's just the max."). A use case never limits a component to one setting:
+    one that works by itself (Canvas, Timeline, Scene, Items, Map, Value) says "by itself
+    or within a wider interface", and one in a Root says what it is for, not where it must
+    sit ("components can be used by themself OR in wider interfaces. do not limit this. be
+    sure others account for this too."). Each page's `description` carries its use case
+    too, and the agent tools answer with it (`docs/lib/compose/use-cases.ts`, held to the
+    ledes by its test; "make sure we incoprorate this into meta description and webmcp").
+    The ledes are written as Strunk and White would,
+    conversationally, with the serial comma ("use oxford comma") and none of an AI's
+    habits: never opening on a fragment and a colon ("Reads as a PDF does: a toolbar…"),
+    never "own layout", and never a word about 3.x ("use cases should read
+    conversationally. use white and strunk. eliminate AI patterns. should not open as
+    fragment with a colon. should not say own layout."; "DO NOT REFERENCE 3.x!!! I have
+    said this before."). A Clover 4 page's prose never compares Clover with 3.x ("as in
+    Clover 3.x"): only its "Previous versions" section names it. The templates' pages,
+    the Viewer's, the Root's and the Primitives' overview too. Then one example at the top, "API reference" (what it
     reads and renders, then one table per component, Prop, Type, Default and Description,
     from the source), "Examples" (an `###` each: one sentence and an `<Example>`, the demo
     with its code attached, `ViewerDocs.tsx`), and "Previous versions" where 3.x had it:
@@ -400,7 +424,11 @@ deadline.
     there before the Viewer mounts. The code and every other demo keep the card's room.
     A switch over an example (`ExampleSwitch.tsx`: an `OptionsExample`'s values, the Viewer
     page's templates, the Gallery page's resources, the i18n page's languages) sits above its card, outside it, every one
-    in one look: a fieldset at the example's start, its hairline the edge (`--gray-8`), its legend set
+    in one look: a fieldset at the example's start, in the frame every switch has, the
+    header's too (`.code-switch-frame`, `layout.css`), its hairline the line under the
+    header (`--header-edge`, Nextra's own border there, by the properties it reads; Mat,
+    2026-12-02: "border here and in other control toggles should match"; `--gray-8` from
+    2026-11-01), a group's bound, so it needs no 3:1 of its own (WCAG 1.4.11), its legend set
     into the top edge, its letters a little over the line, small (`--clover-text-xs`) and
     muted (Mat, 2026-11-01: "don't center", "hit the left/right edges of the resource
     label"), the same room inside the edge all around; its choices worked and drawn as the
@@ -408,8 +436,7 @@ deadline.
     radios, one tab stop, small, the chosen one in the controls' dark fill and holding still under
     the pointer, the others the menus' light gray under it (`--clover-color-secondary-muted`),
     the accent when focused, their corners `--radius-2`, never pills, as every
-    `code-switch` on the site (the header's, the same size, closer on a phone so the header
-    fits at 320px); the card `l` under it. Clover's labels and titles drawn as
+    `code-switch` on the site (the header's smaller, below); the card `l` under it. Clover's labels and titles drawn as
     headings in an example take the site's size for their level (`tokens.css`, a golden
     step a level), as a page's own do: Clover leaves a title's size to the page.
   - Every code block on the site is drawn as the homepage's editor is (`CodeBlock`,
@@ -537,7 +564,8 @@ deadline.
     (`LiveViewerExample`, that template's knobs, with no template switch under its code:
     there is one template to show; Mat, 2026-11-01), its head as a component's (`TemplateHead`,
     `PartHead.tsx`; Mat, 2026-11-01): the Viewer in that template as the reader's code
-    writes it and, on the badge, what a page with it loads to its first view, styles
+    writes it (Default's with no `template`, `<Viewer />`; Mat, 2026-12-02: "we do not
+    need to say template prop here") and, on the badge, what a page with it loads to its first view, styles
     included (`templateLoads`, `templateElementLoads` in `docs/lib/sizes.ts`), what it lays out and its props' table,
     then examples (`ViewerExample`, whose `vars` set custom properties on the Viewer's
     root). The Gallery's opens on its catalog's Manifest, switched at the card's top to
@@ -1125,8 +1153,13 @@ deadline.
   - The navbar holds the docs' code switch, React or Web components (Mat, 2026-10-21;
     React by default; `docs/components/CodeSwitch.tsx`), after the search and before the
     repository's link: a pair of native radios, one tab stop, named "Code examples", drawn
-    as the examples' switches are (`ExampleSwitch.tsx`; Mat, 2026-11-01: no frame, small
-    semibold text, muted until chosen, corners `--radius-2`, never pills), the chosen one in the Viewer's controls' dark fill (light on a dark page),
+    as the examples' switches are (`ExampleSwitch.tsx`; Mat, 2026-11-01: small semibold
+    text, muted until chosen, corners `--radius-2`, never pills), in their frame (Mat,
+    2026-12-02: "make reac/web component toggle look like this"; no frame from 2026-11-01
+    until then), but smaller and with no legend over it ("make it smaller remove key
+    label": its choices 28px tall, the frame about the search field's height, its corners
+    `--radius-3`, its name for assistive technology alone), its hairline the line under
+    the header ("border should be same border underheader"), the chosen one in the Viewer's controls' dark fill (light on a dark page),
     never the accent at rest (it drew the eye from the page), the accent under the pointer
     or focused. The choice is the reader's (`docs/lib/code-flavor.ts`): stored, in step
     across tabs, and set on the root as `data-code` before the page paints
@@ -1205,7 +1238,9 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
     and contrast", "CSS classes", "Upgrading from 3.x"), while its menu name (`_meta.ts`)
     and its heading stay short (Mat, 2026-11-08). Give every page a `description`: agents read it
     in `llms.txt`, the parts' list and the Markdown, and a search result shows it under the
-    title, so it is the page's own and at most 155 characters, a 3.x page's with what it
+    title, so it is the page's own and at most 155 characters, a component's or a
+    template's saying what it is and then its use case ("… Use it for exhibits and
+    Collection landing pages."; Mat, 2026-12-02), a 3.x page's with what it
     documents added (Mat, 2026-10-30: `DESCRIPTION_MOST`, held by `docs/lib/site.test.ts`;
     the site's and the homepage's too, so "Accessible, composable and light." is said by
     `aboutClover` alone). Each page's structured data names its publisher and gives its
@@ -1456,6 +1491,10 @@ this clean going forward and resolve as they occur").
   search's matches are "results", as the interface says, never "hits". Search's page
   (`content/docs/search.mdx`) is written so; the other component pages keep their earlier
   wording until Mat asks for the same.
+- No page, README, pull request or commit says "ship" of software (Mat, 2026-12-02: "do
+  not use th word ship unless you a referring to a floating vessel"): Clover includes a
+  language, has a string, comes with a template; a release publishes a change; a browser
+  loads a size. The 3.x pages and the changelog's past entries keep their own words.
 - Paths: TS path aliases enabled via `vite-tsconfig-paths`.
 
 ## Testing Guidelines
@@ -1552,6 +1591,21 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   for readers and contributors: the languages shipped, how one is chosen, and adding a
   language, with a demo that switches one Viewer between them (`LanguagesDemo.tsx`).
   Keep it in step with what follows.
+- Each call the i18n page gives has a live example (Mat, 2026-12-02: "show example for
+  this", of `initCloverI18n({ languages })`, of `chooseInterfaceLanguage`, of the German
+  `resources`, "expand de values", and of `ready()`, "include example", whose script adds
+  its Viewer once the strings have loaded): `LanguageExample`, the Viewer after the call,
+  its code under it in both flavors, the call's lines marked. Each is a page of its own in
+  a frame (`app/examples/i18n/[page]`, as Styling's are; what the two share is
+  `docs/lib/example-page.ts`), since Clover's translator is one for a page and a call on
+  the docs' page would change every example on it. They open The Great Wave off Kanagawa
+  from the Mount Fuji Collection (Mat, 2026-12-02: "use a manifest from mt fuji collect
+  (great wave)"), labeled in English and Japanese, so About's toggle offers the
+  resource's languages beside the site's, and the first example offers Japanese with
+  French and English (Mat, 2026-12-02: "include ja as well"). A frame makes the call its web components code
+  gives, line for line (`docs/lib/i18n-examples.ts`, held by its test); the German
+  strings are some of what the Viewer shows there, the rest left out to show the fallback
+  to English. A new call on the page gets its example there.
 - Clover translates with its own small translator in `packages/clover/src/i18n/config.ts`
   (a copy of 3.x's). No i18next:
   it was about 20 kB gzip, and Clover used only key lookup, `{{name}}` interpolation,
@@ -1849,6 +1903,10 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   efficiency", over size): a suggestion gives each part it places whole, every prop with
   what it does, so one call is enough to set them, and names what else handles a need
   with its docs; it never says a thing twice (a IIIF property's capability is its part's).
+  Each part comes with what it is for (`use`, the use case its docs page's lede ends on),
+  and every suggestion offers the Viewer beside its layout, each template with its use
+  case, docs and size (`viewer`), so an agent can tell whether a template fits before it
+  composes; a Viewer layout's code comes with its template's (Mat, 2026-12-02).
   A tool answers in plain data, which WebMCP serializes as JSON, a failure too (`ok:
 false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
 - What a tool says comes from what Clover already states: the element specs, the docs'
@@ -1857,7 +1915,10 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   (`write.test.ts` holds the module `clover_compose_layout` writes). Kept by hand, each
   small and held by a test that fails saying what to add: `capabilities.ts` (what Clover
   handles, in a reader's words, the parts for each, and a sample from
-  `part-demo-resources.ts`) and, in `catalog.ts`, `ENTRY`, `INSIDE` and `DOCUMENTED_ON`.
+  `part-demo-resources.ts`), `use-cases.ts` (what each component, template, the Viewer
+  and the Root is for, each the sentence its page's lede ends on, which
+  `use-cases.test.ts` reads from the page) and, in `catalog.ts`, `ENTRY`, `INSIDE` and
+  `DOCUMENTED_ON`.
 - The engine, `docs/lib/compose/`, is plain modules, no React and no DOM. A page carries
   only the tools' definitions, written on the server from the catalog (`agentTools()`,
   which `app/layout.tsx` hands to `AgentTools.tsx`, and `llms.txt` lists under "Tools for
@@ -1916,13 +1977,15 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
     in `catalog.test.ts`, if it comes from a new entry point. A property part (in the
     Primitives menu, its `of` reading the Manifest) is named for the IIIF property it reads
     (`RequiredStatement` reads `requiredStatement`). `catalog.test.ts` says which is
-    missing.
+    missing. A part with a page of its own gets its use case in `use-cases.ts`, the
+    sentence its page's lede ends on (`use-cases.test.ts`).
   - A new template: its word in the Viewer spec's `template`, its name and what it is in
     the spec's description ("Gallery (a grid, …)"), each of its props' descriptions opening
     with its name ("Default and Document: …"), and its sizes measured (`build/sizes.mjs`:
     `<word>TemplateGzip`, and `<word>TemplateFirstViewGzip`, which the catalog reads), and
     as an element (`<word>ElementGzip` in `build/element-size.mjs`'s `PAGES`, Default's being
-    `webComponentsGzip`), which its page's head shows beside React's.
+    `webComponentsGzip`), which its page's head shows beside React's; and its use case
+    in `use-cases.ts`, as its page's lede ends.
   - A new prop: its spec's attribute is enough; its description opens "Alone:" or "Inside a
     root:" where it is read in one place only. A prop only code can give (a function) goes
     in the spec's `properties`, and a layout leaves it out with a note.
