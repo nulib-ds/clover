@@ -101,7 +101,7 @@ unless `options.gestures.scrollToZoom` is on.
 | `onPageVisibilityChange` | `(pageIds: string[], visible: boolean) => void`      | —                                  | Pages were hidden, or shown, from the menu.                                                                                                                             |
 | `selectedAnnotation`     | `string \| null`                                     | —                                  | The picked annotation, controlled; `null` picks none.                                                                                                                   |
 | `onAnnotationSelect`     | `(id: string \| null) => void`                       | —                                  | A hotspot or the menu picked one, or `null` let it go.                                                                                                                  |
-| `highlightedAnnotation`  | `string \| null`                                     | —                                  | One to highlight, as hovering it in a list does.                                                                                                                        |
+| `highlightedAnnotation`  | `string \| null`                                     | —                                  | One to highlight, as pointing at it or focusing it in a list does: marked, its popover showing. It comes before the hotspot under the pointer.                          |
 | `onAnnotationActive`     | `(id: string \| null) => void`                       | —                                  | The hotspot hovered or focused, or `null`.                                                                                                                              |
 | `onAnnotationLink`       | `(link: { id, canvasId?, manifestId? }) => void`     | —                                  | A linking hotspot was pressed; in a `Root` or with `iiifContent`, followed for you.                                                                                     |
 | `animateAnnotations`     | `boolean`                                            | `false`                            | Glide to a picked annotation, rather than cut to it.                                                                                                                    |
@@ -789,6 +789,14 @@ Focused, the Canvas answers to these keys, and describes them to assistive techn
 | Space or K     | On a recording, play or pause.                             |
 | J, L           | On a recording, skip ten seconds back or forward.          |
 | M              | On a recording, mute or unmute.                            |
+
+The annotations on a Canvas are one group of radio buttons, as its annotations menu lists
+them. Tab reaches them once, on the annotation picked, or the first when none is. The
+arrow keys go from one annotation to the next in the order given, and pick and frame each
+one as it is reached. Space, Enter or a press picks an annotation, and follows the link of
+one that links to a Canvas or a Manifest. The keys in the table work from an annotation
+too, except the arrow keys. An annotation that links to a web page is a link, and a tab
+stop of its own.
 
 ### Hiding the controls
 

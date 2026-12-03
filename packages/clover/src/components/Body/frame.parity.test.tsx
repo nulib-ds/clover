@@ -14,6 +14,11 @@ import * as Clover from "../../index";
  * one another instead: the figure, the viewport's name, role, keys and focus, the way
  * out of full screen, and the caption, last, closed by Escape where focus is. Not their
  * controls' coming and going: a Canvas's stay in sight for now (Mat, 2026-11-01).
+ *
+ * Their controls are held the same way (the audit of 2026-12-02): each view makes its own
+ * specs, as merging them cost every first view bytes (a Canvas's 68 B gzip, measured that
+ * day, as on 2026-10-27), so what both draw is compared here: the same button, id, name,
+ * key and popover for zoom, a turn and the `i`.
  */
 
 vi.mock("../../lib/renderer", async (importOriginal) => ({
@@ -127,6 +132,80 @@ async function frameOf(View: () => React.ReactElement) {
     },
   };
 }
+
+/** The controls a view draws, by what each is (`data-button`): what a reader meets. */
+async function controlsOf(View: () => React.ReactElement) {
+  const { unmount } = render(<View />);
+  const figure = (await screen.findByRole("figure")) as HTMLElement;
+  const found: Record<string, unknown> = {};
+  for (const button of figure.querySelectorAll<HTMLButtonElement>(
+    "button.clover-canvas-button",
+  )) {
+    const kind = button.dataset.button!;
+    found[kind] = {
+      // `<key>-<instance>`: its key, which `data-button` is spelled from.
+      id: button.id.replace(/-.*$/, ""),
+      type: button.type,
+      name: button.getAttribute("aria-label"),
+      lang: button.getAttribute("lang"),
+      keys: button.getAttribute("aria-keyshortcuts"),
+      // Its popover says its name, and its key where it has one (DESIGN.md §7).
+      tip: button.querySelector(".clover-tip")?.textContent,
+      tipHidden: button
+        .querySelector(".clover-tip")
+        ?.getAttribute("aria-hidden"),
+      glyphHidden: button.querySelector("svg")?.getAttribute("aria-hidden"),
+      disabled: button.disabled,
+      expanded: button.getAttribute("aria-expanded"),
+    };
+  }
+  unmount();
+  return found;
+}
+
+describe("the controls a Canvas and a Scene both draw", () => {
+  it("are the same button, name, key and popover in each", async () => {
+    const canvas = await controlsOf(VIEWS.Canvas);
+    const scene = await controlsOf(VIEWS.Scene);
+    const both = Object.keys(canvas).filter((kind) => kind in scene);
+    // Zoom, the turns each has, and the `i`: full screen where a browser offers it.
+    expect(both).toEqual(
+      expect.arrayContaining([
+        "zoom-in",
+        "zoom-out",
+        "rotate-left",
+        "rotate-right",
+        "information",
+      ]),
+    );
+    // The way home is named for what each view goes back to: all of it but its words.
+    const unnamed = (control: unknown) => ({
+      ...(control as Record<string, unknown>),
+      name: null,
+      tip: null,
+    });
+    for (const kind of both) {
+      if (kind === "reset")
+        expect(unnamed(scene[kind]), kind).toEqual(unnamed(canvas[kind]));
+      else expect(scene[kind], kind).toEqual(canvas[kind]);
+    }
+    expect(canvas["zoom-in"]).toMatchObject({
+      id: "zoomIn",
+      type: "button",
+      name: "Zoom in",
+      keys: "Plus",
+      tip: "Zoom in (+)",
+      tipHidden: "true",
+      glyphHidden: "true",
+      disabled: false,
+    });
+    expect(canvas.information).toMatchObject({
+      id: "information",
+      name: "About",
+      expanded: "false",
+    });
+  });
+});
 
 describe("the Body's frame, written by Canvas and by Scene", () => {
   it("is the same frame in each", async () => {

@@ -10,23 +10,41 @@
 }
 
 /*
- * The cues as one grid of two columns, the times' and the texts': the times' is as wide
- * as the widest time in the list ("0:22", or "1:02:03" where there is one), so every
- * cue's text starts on one line, `s` past it. Each row, and its button, shares the list's
- * columns (`subgrid`); the rows stay the list's `2xs` apart. Named by the Transcript,
- * so it outweighs the rows' list (`Rows.css`) whichever of the two sheets comes in first.
+ * The cues as one grid of three columns, the texts' last, taking the room left. With
+ * the radio out of sight (`Panel/Rows.css`), and so no grid item, a cue's time takes
+ * the first and the second holds nothing; with base.css alone the browser's radio
+ * stands in the first, before its time. Either way the times' column is as wide as the
+ * widest time in the list ("0:22", or "1:02:03" where there is one), so every cue's text
+ * starts on one line, `s` past it: the time's own margin, as a gap between the columns
+ * would stand past the empty one too. Each row, and its label, a radio's, shares the
+ * list's columns (`subgrid`), the text placed in the last, where the label's own inset
+ * is counted; the rows stay the list's `2xs` apart. Named by the Transcript, so it
+ * outweighs the rows' list (`Rows.css`) whichever of the two sheets comes in first.
  */
 .clover-transcript .clover-transcript-cues {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: var(--clover-space-s);
+  grid-template-columns: auto auto minmax(0, 1fr);
+  column-gap: 0;
 }
 
 .clover-transcript-cue,
-.clover-transcript-cue > button {
+.clover-transcript-cue > label {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
+}
+
+/* In sight (base.css alone), its radio keeps its own height, on the cue's first line. */
+.clover-transcript-cue > label > input {
+  align-self: start;
+}
+
+.clover-transcript-time {
+  margin-inline-end: var(--clover-space-s);
+}
+
+.clover-transcript-text {
+  grid-column: 3;
 }
 
 /*
@@ -145,7 +163,8 @@
   background-color: var(--clover-color-secondary, #fff);
 }
 
-.clover-transcript[data-sticky] .clover-transcript-cue > button {
+.clover-transcript[data-sticky] .clover-transcript-cue > label,
+.clover-transcript[data-sticky] .clover-transcript-cue > label > input {
   scroll-margin-top: calc(
     var(--clover-transcript-at) + var(--clover-transcript-find, 0px) +
       var(--clover-space-l)

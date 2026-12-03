@@ -28,10 +28,10 @@ import {
   type LocalizedValue,
   localize,
 } from "../../core/value";
-import { langWithin } from "../../i18n/config";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
+import { useContainerName } from "../../i18n/useContainerName";
 import { join } from "../../lib/classnames";
-import { playFrom } from "../../lib/time";
+import { formatTime, playFrom } from "../../lib/time";
 import { useClover, useCloverSelector } from "../../react/context";
 import { fetchManifest } from "../../react/fetchManifest";
 import { bringIntoView, scrollerOf } from "../../ui/bringIntoView";
@@ -39,7 +39,7 @@ import { titleTag } from "../../ui/heading";
 import { EntryContent, useRegionSource } from "../../ui/AnnotationEntry";
 import { useLoaded } from "../../hooks/useLoaded";
 import { HideToggle } from "../../ui/HideToggle";
-import { visuallyHidden } from "../../ui/visuallyHidden";
+import { pointedAt, radioPick } from "../../ui/radioPick";
 import { startingLanguage } from "../../core/language-choice";
 import { covers, useReadingLanguages } from "../../react/readingLanguages";
 import { LanguageChoice } from "../../ui/LanguageChoice";
@@ -81,8 +81,13 @@ const NO_PLACES: Place[] = [];
  *
  * - Each entry shows its content (IIIF's limited HTML, sanitized; an image body as an
  *   image). Pressing it frames the annotation on the Canvas, going to its Canvas first if
- *   need be. For the keyboard, a button inside it does the same, out of sight, its focus
- *   drawn around the entry.
+ *   need be. Each is a radio, as the Canvas's annotations menu lists them (Mat,
+ *   2026-12-02: "this is the way the annotations component should function in general
+ *   whenever annotations are rendered"; `ui/radioPick`): one tab stop for the list, the
+ *   arrow keys going from one to the next, each gone to as it is reached, the one picked
+ *   checked; a press, Space or Enter picks one, which plays one on a recording's time. Its
+ *   radio is out of sight, its focus drawn around the entry, and named by what the entry
+ *   says, as its hotspot is.
  * - Hovering or focusing an entry highlights its hotspot, and hovering a hotspot
  *   highlights its entry: one highlight, shared through the Root, with no timers.
  * - Never grouped by the page each was published on, nor by what it is for (Mat,
@@ -110,7 +115,7 @@ export const Annotations = forwardRef<HTMLElement, AnnotationsProps>(
     },
     ref,
   ) {
-    const { t, langOf, hostLanguage } = useCloverTranslation();
+    const { t, langOf } = useCloverTranslation();
     const { clover, language } = useClover("Annotations");
     const sets = useCloverSelector((state) =>
       selectListedSets(state.manifest, state.addedSets),
@@ -139,16 +144,28 @@ export const Annotations = forwardRef<HTMLElement, AnnotationsProps>(
      * Transcript's cue is (Mat, 2026-11-10: "make annotations automatically play the
      * target media on click"): the one playing at once (`playFrom`), in the press; one on
      * another Canvas, or not yet opened, gone to, opening at its time and playing from it.
+     * An arrow key's move to one (`play` false) only goes there: the recording keeps
+     * playing or stays paused as it was, and one arrived at does not start (WCAG 3.2.2).
      */
-    const choose = (id: string) => {
+    const choose = (id: string, play = true) => {
       const entry = findEntry(sets, id);
       const time = entry && parseTime(entry.target.t);
-      const element = clover.media.get();
+      // The recording, once it can be sought: while it loads the Root goes there, and of
+      // several asked for meanwhile (the arrow keys, through the list) the last holds.
+      const media = clover.media.get();
+      const element = media?.readyState ? media : null;
       const here = shown.some((canvas) => canvas.id === entry?.canvasId);
-      if (time && element && here) playFrom(element, time.start);
+      if (play && time && element && here) playFrom(element, time.start);
       clover.selectAnnotation(id);
-      if (time && entry && !(element && here))
-        clover.goTo(entry.canvasId, { time: time.start, autoplay: true });
+      if (time && entry && !(element && here)) {
+        clover.goTo(entry.canvasId, {
+          time: time.start,
+          ...(play ? { autoplay: true } : {}),
+        });
+        // Picked while it loads: asked to play now too, within the press, as a browser
+        // may refuse a play that comes later, by itself (Safari).
+        if (play && media && here) playFrom(media, time.start);
+      }
     };
 
     /*
@@ -161,10 +178,6 @@ export const Annotations = forwardRef<HTMLElement, AnnotationsProps>(
     );
     const reach = usePagesReached(pages);
     const shownIds = shown.map((canvas) => canvas.id);
-    const showLabel = {
-      text: t("annotationsShow"),
-      lang: langOf("annotationsShow"),
-    };
 
     /*
      * Its georeferenced images (`Places`), each listed under its Canvas as every
@@ -206,15 +219,22 @@ export const Annotations = forwardRef<HTMLElement, AnnotationsProps>(
       clover.place.emit(place.key);
       clover.selectAnnotation(null);
     };
-    const renderPlace = (place: Place) =>
+    /*
+     * One entry of the list is checked, as its radios are one group: an annotation of the
+     * list picked since a georeferenced image was asked for is, in the image's place. One
+     * picked elsewhere (a search's result, a Range's region) is no entry here, and leaves
+     * the image checked while the map shows it.
+     */
+    const pickedHere = Boolean(selected && findEntry(sets, selected));
+    const renderPlace = (place: Place, name: string, onMap: string) =>
       placesModule && (
         <placesModule.PlaceEntry
           key={place.key}
           place={place}
-          asked={asked === place.key}
+          name={name}
+          onMap={onMap}
+          asked={asked === place.key && !pickedHere}
           pointed={place.overlay === highlighted}
-          show={showPlace}
-          hostLanguage={hostLanguage}
           request={clover.request}
           onAsk={ask}
           onHighlight={(id) => clover.highlight.emit(id)}
@@ -233,7 +253,7 @@ export const Annotations = forwardRef<HTMLElement, AnnotationsProps>(
         shown={shownIds}
         headingLevel={headingLevel}
         language={language}
-        showLabel={showLabel}
+        onMap={showPlace}
         hiddenSets={hiddenSets}
         selected={selected}
         highlighted={highlighted}
@@ -401,13 +421,16 @@ const AnnotationSheets = forwardRef<
     shown: string[];
     headingLevel: number;
     language?: string;
-    showLabel: LocalizedValue;
+    /** What a georeferenced image's entry says it does, before it is chosen. */
+    onMap: LocalizedValue;
     hiddenSets: string[];
     selected: string | null;
     highlighted: string | null;
     renderEntry?: (entry: AnnotationEntry) => React.ReactNode;
-    renderPlace: (place: Place) => React.ReactNode;
-    onSelect: (id: string) => void;
+    /** A georeferenced image's entry, a radio of the list's group (`name`). */
+    renderPlace: (place: Place, name: string, onMap: string) => React.ReactNode;
+    /** Picks one; `play` false for an arrow key's move, which only goes there. */
+    onSelect: (id: string, play?: boolean) => void;
     onHighlight: (id: string | null) => void;
     onVisible: (setIds: string[], visible: boolean) => void;
     /** After the sheets: where more of them load as the reader reaches it. */
@@ -424,7 +447,7 @@ const AnnotationSheets = forwardRef<
     shown,
     headingLevel,
     language,
-    showLabel,
+    onMap,
     hiddenSets,
     selected,
     highlighted,
@@ -438,6 +461,8 @@ const AnnotationSheets = forwardRef<
   ref,
 ) {
   const id = useUniqueId();
+  // What a georeferenced image's entry says it does, before it is chosen (WCAG 3.2.2).
+  const onMapId = `${id}-on-map`;
   const all = scope === "all";
   const canvases = useCloverSelector(
     (state) => selectSequence(state.manifest).canvases,
@@ -558,6 +583,11 @@ const AnnotationSheets = forwardRef<
       data-scope={all ? "all" : undefined}
       {...rest}
     >
+      {places.length > 0 && (
+        <span hidden id={onMapId} {...languageProps(onMap.lang)}>
+          {onMap.text}
+        </span>
+      )}
       <div className="clover-annotations-set">
         {/* Its languages, then its hide toggle, at the end of the line. */}
         {(choice || hideable) && (
@@ -628,17 +658,18 @@ const AnnotationSheets = forwardRef<
                 </Label>
               )}
               <ol className="clover-annotations-list">
-                {sheet.places.map(renderPlace)}
+                {sheet.places.map((place) => renderPlace(place, id, onMapId))}
                 {entries.map((entry, at) => (
                   <AnnotationItem
                     key={entry.id}
                     entry={entry}
                     canvas={canvasById.get(sheet.canvasId) ?? there?.canvas}
                     index={at}
+                    // One group for the whole list: the arrow keys go on past a Canvas.
+                    name={id}
                     // Headings in an entry's Markdown sit under its Canvas's label.
                     headingLevel={labeled ? headingLevel + 1 : headingLevel}
                     language={language}
-                    showLabel={showLabel}
                     selected={entry.id === selected}
                     highlighted={entry.id === highlighted}
                     renderEntry={renderEntry}
@@ -657,16 +688,21 @@ const AnnotationSheets = forwardRef<
 });
 
 /**
- * One annotation in the list: its content, pressed anywhere to frame it, and, for the
- * keyboard, a button out of sight that does the same, its focus drawn around the entry.
+ * One annotation in the list: its content, pressed anywhere to frame it, and its radio,
+ * out of sight, its focus drawn around the entry: the keyboard's way in and what assistive
+ * technology reads, one of the list's group, as the Canvas's annotations menu has it
+ * (`ui/radioPick`). Named by what it says, cut short, as its hotspot is (`annotationName`),
+ * after its time where it is on a recording's, as the menu's reads; its words in full, with
+ * their links, are beside it, outside its name. With nothing to say, named by its number,
+ * so no two read alike.
  */
 function AnnotationItem({
   entry,
   canvas,
   index,
+  name,
   headingLevel,
   language,
-  showLabel,
   selected,
   highlighted,
   renderEntry,
@@ -678,48 +714,56 @@ function AnnotationItem({
   canvas?: Record<string, any>;
   /** Its place in its list, which names it where it has no text. */
   index: number;
+  /** The list's radio group. */
+  name: string;
   /** The level of a Markdown body's first heading. */
   headingLevel: number;
   language?: string;
-  showLabel: LocalizedValue;
   selected: boolean;
   highlighted: boolean;
   renderEntry?: (entry: AnnotationEntry) => React.ReactNode;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, play?: boolean) => void;
   onHighlight: (id: string | null) => void;
 }) {
-  const { hostLanguage, t, langOf } = useCloverTranslation();
-  // With no text, named by its number, as its hotspot and the Canvas's menu name it, so
-  // no two read alike.
   const own = entryText(entry, language);
   const text = own.text ? own : { text: String(index + 1) };
   // One on a recording's time (Cookbook 0103), or following it there (`xywh=…&t=…`), is
   // found there, from where it starts.
   const time = parseTime(entry.target.t);
-  const show = time
-    ? { text: t("annotationsShowTime"), lang: langOf("annotationsShowTime") }
-    : showLabel;
-  // Clover's interface words and the annotation's: both in the page's language, or each in its own.
-  const oneLanguage = !show.lang && !langWithin(text.lang, hostLanguage);
-  const name = text.text ? `${show.text}: ${text.text}` : show.text;
   const { clover } = useClover("Annotations");
   const picture = useRegionSource(entry, canvas);
+  // Its radio's name: in another language than the page's, a hidden element's, which
+  // carries it (WCAG 3.1.2).
+  const named = useContainerName(
+    time ? `${formatTime(time.start)} ${text.text}` : text.text,
+    text.lang,
+  );
   return (
     <li
       className="clover-annotations-entry"
       data-entry={entry.id}
       data-selected={selected}
       data-highlighted={highlighted}
-      onMouseEnter={() => onHighlight(entry.id)}
-      onMouseLeave={() => onHighlight(null)}
-      onFocus={() => onHighlight(entry.id)}
-      onBlur={() => onHighlight(null)}
-      // A press anywhere on it; the button below is the keyboard's way in.
+      // Pointed at, or in focus: the Root's, so the Canvas marks it and names it.
+      {...pointedAt(highlighted, (on) => onHighlight(on ? entry.id : null))}
+      // A press anywhere on it but its links, which lead elsewhere, picks it.
       onClick={(event) => {
-        if ((event.target as Element).closest("a, button")) return;
+        if ((event.target as Element).closest("a, button, input")) return;
         onSelect(entry.id);
       }}
     >
+      <input
+        type="radio"
+        name={name}
+        {...named.props}
+        {...radioPick({
+          checked: selected,
+          // An arrow key's move only goes to it (WCAG 3.2.2).
+          onMove: () => onSelect(entry.id, false),
+          // A pick plays one on a recording's time; the one checked goes back to it.
+          onPick: () => onSelect(entry.id),
+        })}
+      />
       {/* What it marks, beside what it says, as the Canvas's menu shows it. */}
       <EntryContent
         start={time?.start}
@@ -737,33 +781,7 @@ function AnnotationItem({
         )}
         <FollowLink annotation={entry.annotation} />
       </EntryContent>
-      {/*
-        In two languages, named by its content rather than `aria-label`, so each part
-        carries its own (WCAG 3.1.2).
-      */}
-      <button
-        type="button"
-        className="clover-annotations-show"
-        aria-pressed={selected}
-        aria-label={oneLanguage ? name : undefined}
-        style={visuallyHidden}
-        onClick={() => onSelect(entry.id)}
-      >
-        {!oneLanguage && (
-          <>
-            <span {...languageProps(show.lang)}>
-              {show.text}
-              {text.text && ":"}
-            </span>
-            {text.text && (
-              <>
-                {" "}
-                <span {...languageProps(text.lang)}>{text.text}</span>
-              </>
-            )}
-          </>
-        )}
-      </button>
+      {named.node}
     </li>
   );
 }
@@ -824,8 +842,8 @@ function FollowLink({ annotation }: { annotation: Record<string, any> }) {
 }
 
 /**
- * An entry's name, for its button, as its hotspot and the Canvas's menu name it
- * (`annotationName`), cut to 120 characters: what it says is beside the button, in full.
+ * An entry's name, for its radio, as its hotspot and the Canvas's menu name it
+ * (`annotationName`), cut to 120 characters: what it says is beside the radio, in full.
  */
 function entryText(entry: AnnotationEntry, language?: string): LocalizedValue {
   const { text = "", lang } = annotationName(entry.bodies, language);

@@ -1,6 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 
-import { serveIIIF } from "./fixtures";
+import { manifestOf, serveIIIF } from "./fixtures";
 
 /*
  * Document's pages down one column (`templates/document/Sheets.tsx`), as a PDF reader's
@@ -794,6 +794,44 @@ test("an annotation on a page far down opens the full viewer there, its thumbnai
   await settled(page, 8);
 });
 
+/*
+ * Audit of 2026-12-02: the aside's lists are radios (`ui/radioPick`), whose arrow keys
+ * move and whose Space, Enter and press pick. Only a pick is a choice made in the aside:
+ * a move sends no click, so the aside over the page stays for the next key.
+ */
+test("by keyboard in the aside over the page, an arrow key goes to an annotation and the aside stays; Space picks it, and the aside goes", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "a keyboard's keys");
+  await open(page, "https://fixtures.test/generated/12-commented-3,9.json");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(page.locator(".clover-template-document-panes")).toHaveAttribute(
+    "data-panel",
+    "over",
+  );
+  const annotations = page
+    .locator(".clover-template-document-toolbar")
+    .getByRole("button", { name: "Annotations" });
+  await annotations.click();
+  const aside = page.locator(".clover-template-document-aside");
+  const radios = aside.getByRole("radio");
+  await expect(radios).toHaveCount(2);
+  await radios.first().focus();
+  await page.keyboard.press("ArrowDown");
+  // Gone to: its page under the full viewer, its entry checked, focus on it in the aside.
+  await expect(radios.nth(1)).toBeFocused();
+  await expect(radios.nth(1)).toBeChecked();
+  await expect.poll(() => selected(page)).toBe(8);
+  await expect(column(page)).toHaveAttribute("data-expanded");
+  await expect(aside).toBeVisible();
+  // Picked: the aside goes, so the viewer shows it, focus on the section's button.
+  await page.keyboard.press("Space");
+  await expect(aside).toBeHidden();
+  await expect(column(page)).toHaveAttribute("data-expanded");
+  await expect(annotations).toBeFocused();
+});
+
 test("among the pages, Up and Down step from page to page, Home and End to the first and last, the page's place said", async ({
   page,
 }) => {
@@ -832,6 +870,56 @@ test("among the pages, Up and Down step from page to page, Home and End to the f
   await expect(viewport(page)).toBeFocused();
   // There, the camera's keys.
   await expect(viewport(page)).toHaveAccessibleDescription(/arrow keys to pan/);
+});
+
+/*
+ * Review of 2026-12-02: among the pages the column takes the Canvas's arrows, Home and
+ * End, to go from page to page. Where a page shows its annotations there too
+ * (`defaultAnnotationsShown`), an annotation's radio keeps its own keys, which go
+ * through its group (`ui/radioPick`): the column took them, so focus stayed where it was
+ * and the page turned.
+ */
+test("among the pages, an annotation's radio keeps its arrow keys: they go through its group, never to another page", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "a keyboard's keys");
+  const twice = manifestOf(12, [3]);
+  const comments = twice.items[2].annotations![0].items;
+  comments.push({
+    ...comments[0],
+    id: `${comments[0].id}-again`,
+    body: { ...comments[0].body, value: "Another comment on Page 3" },
+    target: comments[0].target.replace("300,400,500", "900,400,300"),
+  });
+  await serveIIIF(page);
+  await page.route(twice.id, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: JSON.stringify(twice),
+    }),
+  );
+  await page.setViewportSize({ width: 1100, height: 760 });
+  await page.goto(`/?scene=document&annotations=1&content=${twice.id}`);
+  await settled(page, 0);
+  // To the third page, by the column's own keys.
+  await viewport(page).focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await settled(page, 2);
+  const radios = page.locator(
+    ".clover-template-document-live .clover-canvas-annotation > input",
+  );
+  await expect(radios).toHaveCount(2);
+  await radios.first().focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(radios.nth(1)).toBeFocused();
+  await expect.poll(() => selected(page)).toBe(2);
+  await page.keyboard.press("ArrowUp");
+  await expect(radios.first()).toBeFocused();
+  await expect.poll(() => selected(page)).toBe(2);
 });
 
 // Audit of 2026-11-25: Escape from one of the full viewer's own controls dropped focus.
@@ -880,6 +968,40 @@ test("Escape from a full viewer's own control closes it, focus on the page's Can
     await page.keyboard.press("Escape");
   await expect(column(page)).not.toHaveAttribute("data-expanded");
   await expect(play).toBeFocused();
+});
+
+/*
+ * Audit of 2026-12-02: with the pointer resting on a step's preview, off its button, one
+ * Escape put the preview away and closed the full viewer too (DESIGN.md §0: one Escape
+ * closes one thing).
+ */
+test("Escape over a step's preview puts the preview away, and the next closes the full viewer", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "a pointer that hovers");
+  await open(page, BOOK);
+  await viewport(page).focus();
+  await page.keyboard.press("+");
+  await full(page);
+  const step = page
+    .locator(".clover-template-document-step")
+    .filter({ has: page.getByRole("button", { name: "Next" }) })
+    .filter({ visible: true })
+    .first();
+  await step.getByRole("button", { name: "Next" }).hover();
+  const preview = step.locator(".clover-template-document-step-preview");
+  await expect(preview).toBeVisible();
+  // Onto the preview itself, off the button, focus still in the Canvas.
+  const box = (await preview.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(preview).toBeVisible();
+  await viewport(page).focus();
+  await page.keyboard.press("Escape");
+  await expect(step).toHaveAttribute("data-dismissed", "true");
+  await expect(column(page)).toHaveAttribute("data-expanded");
+  await page.keyboard.press("Escape");
+  await expect(column(page)).not.toHaveAttribute("data-expanded");
 });
 
 // Audit of 2026-11-25: a choice of page layout closed the full viewer (WCAG 3.2.2).

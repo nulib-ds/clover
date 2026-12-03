@@ -514,7 +514,10 @@ test("in Document's full viewer, a place picked on the page and the Map control'
   await expect(map).toHaveCount(1);
 
   // Sheet 17's library, a GeoJSON Feature (Cookbook 0139): its box, the map put away.
-  const library = live.getByRole("button", { name: "Evanston Public Library" });
+  // Its hotspot on the page: a radio there, as every annotation on the picture is.
+  const library = live
+    .locator(".clover-canvas-overlays")
+    .getByRole("radio", { name: "Evanston Public Library" });
   await library.focus();
   await page.keyboard.press("Enter");
   const picked = live.locator(".clover-canvas-place");

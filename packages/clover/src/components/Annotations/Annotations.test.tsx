@@ -32,6 +32,9 @@ import collectionJson from "../../fixtures/iiif-cookbook/0309-annotation-collect
 import collectionPage1 from "../../fixtures/iiif-cookbook/0309-annotation-collection-anno_p1.json";
 import collectionPage2 from "../../fixtures/iiif-cookbook/0309-annotation-collection-anno_p2.json";
 import sanbornJson from "../../fixtures/mocks/sanborn/manifest.json";
+import poetryJson from "../../fixtures/iiif-cookbook/0103-poetry-reading-annotations.json";
+import { loadedVideo } from "../../ui/testing/media";
+import { arrowTo } from "../../ui/testing/radios";
 
 const canvasId = imageJson.items[0].id;
 const annotationId = imageJson.items[0].annotations[0].items[0].id;
@@ -87,6 +90,13 @@ async function renderWithBody(
   });
 }
 
+/** An entry's radio in the list, apart from its hotspot's on the Canvas, named alike. */
+const listed = (name: RegExp) =>
+  within(document.querySelector<HTMLElement>(".clover-annotations")!).getByRole(
+    "radio",
+    { name },
+  );
+
 describe("Annotations", () => {
   it("lists the view's annotations by set, image and text bodies alike", async () => {
     await renderWithBody();
@@ -99,11 +109,10 @@ describe("Annotations", () => {
     // The text beside it describes it, so the image says nothing more.
     expect(entry.querySelector("img")).toHaveAttribute("alt", "");
     expect(entry).toHaveTextContent("Gänseliesel fountain");
+    // A radio, as the Canvas's annotations menu lists it: named by what it says.
     expect(
-      within(entry).getByRole("button", {
-        name: /^Find on the image: Night picture/,
-      }),
-    ).toHaveAttribute("aria-pressed", "false");
+      within(entry).getByRole("radio", { name: /^Night picture/ }),
+    ).not.toBeChecked();
   });
 
   // Cookbook 0022: where a linking annotation leads, followed from the list too.
@@ -153,7 +162,7 @@ describe("Annotations", () => {
 
   it("frames a picked annotation on the Canvas, and marks it picked", async () => {
     await renderWithBody();
-    fireEvent.click(screen.getByRole("button", { name: /Find on the image/ }));
+    fireEvent.click(listed(/Night picture/));
     expect(renderer.fitAnnotation).toHaveBeenCalledWith(
       {
         x: 138,
@@ -163,32 +172,91 @@ describe("Annotations", () => {
       },
       true,
     );
-    expect(
-      screen.getByRole("button", { name: /Find on the image/ }),
-    ).toHaveAttribute("aria-pressed", "true");
-    // Its hotspot is the active one, and the current one (WCAG 4.1.2).
-    expect(document.getElementById(annotationId)).toHaveAttribute(
-      "data-active",
-      "true",
-    );
-    expect(document.getElementById(annotationId)).toHaveAttribute(
-      "aria-current",
-      "true",
-    );
+    expect(listed(/Night picture/)).toBeChecked();
+    // Its hotspot is the active one, and its radio the one checked too (WCAG 4.1.2).
+    const hotspot = document.getElementById(annotationId)!;
+    expect(hotspot).toHaveAttribute("data-active", "true");
+    expect(hotspot).toHaveAttribute("data-selected", "true");
+    expect(hotspot.querySelector("input")).toBeChecked();
   });
 
-  // Cookbook 0021: the view moved away, "Find on the image" finds it again.
+  // Cookbook 0021: the view moved away, picking the one checked finds it again.
   it("frames the picked annotation again when it is asked for again", async () => {
     await renderWithBody();
-    const find = screen.getByRole("button", { name: /Find on the image/ });
+    const find = listed(/Night picture/);
     fireEvent.click(find);
     expect(renderer.fitAnnotation).toHaveBeenCalledTimes(1);
     act(() => find.focus());
     fireEvent.click(find);
     expect(renderer.fitAnnotation).toHaveBeenCalledTimes(2);
-    expect(find).toHaveAttribute("aria-pressed", "true");
+    expect(find).toBeChecked();
     // Focus stays where the reader asked.
     expect(find).toHaveFocus();
+  });
+
+  /*
+   * The list's keys are the Canvas's annotations menu's (`ui/radioPick`): one group, so one
+   * tab stop; Space and Enter pick an entry, and a press anywhere on it does the same.
+   * (An arrow key's move: among several, below, with its georeferenced images.)
+   */
+  it("picks on Enter, Space or a press anywhere on the entry", async () => {
+    await renderWithBody();
+    const radio = listed(/Night picture/);
+    expect(radio).toHaveAttribute("type", "radio");
+    fireEvent.keyDown(radio, { key: "Enter" });
+    expect(renderer.fitAnnotation).toHaveBeenCalledTimes(1);
+    expect(radio).toBeChecked();
+    fireEvent.keyDown(radio, { key: " " });
+    expect(renderer.fitAnnotation).toHaveBeenCalledTimes(2);
+    // A press on its words, as on any of it.
+    fireEvent.click(
+      screen.getByText(/Gänseliesel fountain/, {
+        selector: ".clover-annotations-text *, .clover-annotations-text",
+      }),
+    );
+    expect(renderer.fitAnnotation).toHaveBeenCalledTimes(3);
+  });
+
+  /*
+   * On a recording's time (Cookbook 0103). Its element, once it has loaded, is sought at
+   * once, a pick playing from the annotation's start. Still loading (opened from its
+   * still by the first key), it takes no time yet, one set on it being lost to the time
+   * it opens at: the Root is asked, and of several asked for the last holds. A pick asks
+   * it to play in the press as well: a browser may refuse a play that comes later, by
+   * itself (Safari).
+   */
+  it("goes to an annotation on a recording's time through the Root while the recording loads, and at once when it has", async () => {
+    let clover: any;
+    const Spy = () => {
+      clover = Clover.useClover("Spy").clover;
+      return null;
+    };
+    render(
+      <Clover.Root iiifContent={poetryJson}>
+        <Spy />
+        <Clover.Annotations />
+      </Clover.Root>,
+    );
+    const radio = await screen.findByRole("radio", { name: /Soft laughter/ });
+    // Loading: the Root holds the time to play from, and it is asked to play, in the press.
+    const loading = document.createElement("video");
+    const early = vi.fn(() => Promise.resolve());
+    Object.defineProperty(loading, "play", { value: early });
+    act(() => clover.media.emit(loading));
+    fireEvent.click(radio);
+    expect(clover.store.get().target).toMatchObject({
+      time: 702,
+      autoplay: true,
+    });
+    expect(early).toHaveBeenCalledTimes(1);
+    // Loaded: played from there at once.
+    const video = loadedVideo();
+    const play = vi.fn(() => Promise.resolve());
+    Object.defineProperty(video, "play", { value: play });
+    act(() => clover.media.emit(video));
+    fireEvent.click(radio);
+    expect(video.currentTime).toBe(702);
+    expect(play).toHaveBeenCalledTimes(1);
   });
 
   // Cookbook 0346: a comment as a Choice of English and Japanese follows the Root's language.
@@ -240,7 +308,7 @@ describe("Annotations", () => {
     // Natural Light first: the X-ray's tag is not drawn.
     expect(document.getElementById(tag)).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /Find on the image/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "A group of skulls." }));
     // The X-ray is drawn, and its tag over it, framed where it is on the Canvas.
     await waitFor(() =>
       expect(
@@ -270,6 +338,54 @@ describe("Annotations", () => {
     );
     fireEvent.mouseOver(document.getElementById(annotationId)!);
     expect(entry).toHaveAttribute("data-highlighted", "true");
+  });
+
+  /*
+   * Mat, 2026-12-02: "keyboard focusing on annotation should be treated like a hover.
+   * where it highlights annotation in canvas and draws the popover." The entry in focus
+   * is the one highlighted on the Canvas, with the pointer at rest on another's hotspot:
+   * that hotspot was pointed at first, and stayed the active one over the Root's.
+   */
+  it("makes the entry in focus the active one on the Canvas, over a hotspot the pointer rests on", async () => {
+    const [first] = imageJson.items[0].annotations[0].items;
+    const second = `${first.id}-second`;
+    const two = structuredClone(imageJson);
+    two.items[0].annotations[0].items.push({
+      ...first,
+      id: second,
+      body: [{ language: "en", type: "TextualBody", value: "The square" }],
+      target: `${canvasId}#xywh=2000,550,900,900`,
+    } as never);
+    render(
+      <Clover.Root iiifContent={two}>
+        <Clover.Body />
+        <Clover.Annotations scope="view" />
+      </Clover.Root>,
+    );
+    await waitFor(() => expect(renderer.setImages).toHaveBeenCalled());
+    emit("open");
+    await act(async () => {
+      await import("../Canvas/AnnotationState");
+    });
+    const hotspot = (id: string) => document.getElementById(id)!;
+    // The pointer comes to rest on the first one's hotspot.
+    fireEvent.mouseOver(hotspot(first.id), { clientX: 30, clientY: 30 });
+    expect(hotspot(first.id)).toHaveAttribute("data-active", "true");
+    // Focus goes to the second in the list, the pointer where it was.
+    fireEvent.focus(listed(/The square/));
+    expect(hotspot(second)).toHaveAttribute("data-active", "true");
+    expect(hotspot(first.id)).toHaveAttribute("data-active", "false");
+    // The first one's hotspot goes from under the pointer (the picture moving to frame
+    // what a key reached): it lets go of its own alone, and the entry in focus stays.
+    fireEvent.mouseOut(hotspot(first.id));
+    expect(hotspot(second)).toHaveAttribute("data-active", "true");
+    expect(listed(/The square/).closest("li")).toHaveAttribute(
+      "data-highlighted",
+      "true",
+    );
+    // Focus gone, nothing is pointed at.
+    fireEvent.blur(listed(/The square/));
+    expect(hotspot(second)).toHaveAttribute("data-active", "false");
   });
 
   it("hides a set's annotations from the Canvas with its eye", async () => {
@@ -375,13 +491,12 @@ describe("Annotations", () => {
     expect(within(bullets).getAllByRole("listitem")).toHaveLength(2);
     expect(numbers.tagName).toBe("OL");
     expect(within(numbers).getByText("First")).toBeInTheDocument();
-    // Its button is named by its text, without Markdown's syntax to read out (a name's
+    // Its radio is named by its text, without Markdown's syntax to read out (a name's
     // line breaks read as spaces).
     expect(
-      screen.getByRole("button", {
+      screen.getByRole("radio", {
         name: (name) =>
-          name.replace(/\s+/g, " ") ===
-          "Find on the image: Sources One Two First Second",
+          name.replace(/\s+/g, " ") === "Sources One Two First Second",
       }),
     ).toBeInTheDocument();
   });
@@ -426,17 +541,19 @@ describe("Annotations", () => {
       )!;
     };
 
-    it("is described by its own label, in its language, which names its button too", async () => {
+    it("is described by its own label, in its language, which names its radio too", async () => {
       const img = await added({
         body: { ...image, label: { de: ["Der Gänseliesel-Brunnen"] } },
       });
       expect(img).toHaveAttribute("alt", "Der Gänseliesel-Brunnen");
       expect(img).toHaveAttribute("lang", "de");
+      const radio = screen.getByRole("radio", {
+        name: "Der Gänseliesel-Brunnen",
+      });
+      // In another language than the page's: named by an element that carries it.
       expect(
-        screen.getByRole("button", {
-          name: "Find on the image: Der Gänseliesel-Brunnen",
-        }),
-      ).toBeInTheDocument();
+        document.getElementById(radio.getAttribute("aria-labelledby")!),
+      ).toHaveAttribute("lang", "de");
     });
 
     it("is described by its annotation's label when it has none of its own", async () => {
@@ -472,11 +589,9 @@ describe("Annotations", () => {
       // By its place among the Canvas's annotations, as its hotspot and the Canvas's menu
       // count it, whatever page it came on: the Manifest's own one is first.
       expect(
-        await screen.findByRole("button", { name: "Find on the image: 2" }),
+        await screen.findByRole("radio", { name: "2" }),
       ).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: "Find on the image: 3" }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("radio", { name: "3" })).toBeInTheDocument();
     });
   });
 
@@ -485,7 +600,7 @@ describe("Annotations", () => {
       document.documentElement.lang = "";
     });
 
-    it("keeps the page's language for an annotation in none, and names its button in both", async () => {
+    it("keeps the page's language for an annotation in none, its radio's name too", async () => {
       document.documentElement.lang = "fr";
       const page = {
         "@context": "http://iiif.io/api/presentation/3/context.json",
@@ -506,10 +621,9 @@ describe("Annotations", () => {
           <Clover.Annotations scope="view" />
         </Clover.Root>,
       );
-      const button = await screen.findByRole("button", {
-        name: "Find on the image: Une note",
-      });
-      // Clover's words say they are English; the annotation, in none, keeps the page's French.
+      const radio = await screen.findByRole("radio", { name: "Une note" });
+      // The annotation, in none, keeps the page's French: none of Clover's words is in
+      // its name, so nothing between it and the page says another language.
       expect(container.querySelector(".clover-root")).not.toHaveAttribute(
         "lang",
       );
@@ -517,13 +631,8 @@ describe("Annotations", () => {
         selector: ".clover-annotations-text",
       });
       expect(words.closest("[lang]")).toBe(document.documentElement);
-      expect(within(button).getByText("Find on the image:")).toHaveAttribute(
-        "lang",
-        "en",
-      );
-      expect(within(button).getByText("Une note").closest("[lang]")).toBe(
-        document.documentElement,
-      );
+      expect(radio).toHaveAttribute("aria-label", "Une note");
+      expect(radio.closest("[lang]")).toBe(document.documentElement);
     });
   });
 });
@@ -644,9 +753,15 @@ describe("Annotations, every Canvas's (scope all)", () => {
     expect(
       screen.getAllByRole("heading").map((heading) => heading.textContent),
     ).toEqual(["p. 1", "p. 2"]);
+    // Every entry a radio of the list's one group, across both Canvases.
+    const radios = screen.getAllByRole("radio");
+    expect(radios).toHaveLength(8);
+    expect(
+      new Set(radios.map((radio) => radio.getAttribute("name"))).size,
+    ).toBe(1);
     expect(
       document.querySelectorAll(".clover-annotations button"),
-    ).toHaveLength(8);
+    ).toHaveLength(0);
   });
 
   it("fetches the pages up to the one in view, and the next only as the list's end comes into view", async () => {
@@ -1103,8 +1218,8 @@ describe("Annotations, with georeferenced images", () => {
       </Clover.Root>,
     );
     // Its georeferenced images arrive with their reader, after its other annotations.
-    await screen.findByRole("button", {
-      name: "Find on the map: Evanston, Illinois | 1920 | sanborn01857_004 p17",
+    await screen.findByRole("radio", {
+      name: "Evanston, Illinois | 1920 | sanborn01857_004 p17",
     });
     const two = screen.getByRole("region", { name: "Sheet 28" });
     // By sheet alone: no heading of a page's label, whatever each is for.
@@ -1132,17 +1247,40 @@ describe("Annotations, with georeferenced images", () => {
       screen.getByRole("checkbox", { name: "Hide annotations" }),
     ).toBeInTheDocument();
 
-    // Pressed: its Canvas, and the map asked for it, marked as a picked annotation is.
+    /*
+     * A radio of the list's group, as its annotations are, named by the image's name and
+     * saying, before it is chosen, that it opens the map (WCAG 3.2.2).
+     */
     const find = within(
       screen.getByRole("region", { name: "Sheet 24" }),
-    ).getByRole("button", {
-      name: "Find on the map: Evanston, Illinois | 1920 | sanborn01857_004 p24",
+    ).getByRole("radio", {
+      name: "Evanston, Illinois | 1920 | sanborn01857_004 p24",
     });
-    expect(find).not.toHaveAttribute("aria-current");
+    expect(find).toHaveAccessibleDescription("Find on the map");
+    expect(find).toHaveAttribute(
+      "name",
+      screen
+        .getByRole("radio", { name: /^Downtown Evanston/ })
+        .getAttribute("name"),
+    );
+    expect(find).not.toBeChecked();
+    // An arrow key's move only moves to it: the map is not asked for.
+    arrowTo(find);
+    expect(find).toHaveFocus();
+    expect(clover.place.get()).toBeNull();
+    expect(find).not.toBeChecked();
+    // On to the annotation after it, which a move goes to: picked, on its Canvas.
+    const downtown = screen.getByRole("radio", { name: /^Downtown Evanston/ });
+    arrowTo(downtown);
+    expect(downtown).toHaveFocus();
+    expect(downtown).toBeChecked();
+    expect(clover.store.get().canvasId).toBe(sheet(24));
+    expect(clover.place.get()).toBeNull();
+    // Picked: its Canvas, and the map asked for it, checked as a picked annotation is.
     fireEvent.click(find);
     expect(clover.store.get().canvasId).toBe(sheet(24));
     expect(clover.place.get()).toBe(`overlay-${sheet(24)}/georeferences/1`);
-    expect(find).toHaveAttribute("aria-current", "true");
+    expect(find).toBeChecked();
     expect(find.closest("li")).toHaveAttribute("data-selected", "true");
     // Its sheet is the Canvas in view now.
     expect(screen.getByRole("region", { name: "Sheet 24" })).toHaveAttribute(
@@ -1173,9 +1311,7 @@ describe("Annotations, with georeferenced images", () => {
     ).toBeNull();
     const calls = renderer.setImages.mock.calls.length;
     fireEvent.click(
-      await screen.findByRole("button", {
-        name: /^Find on the image: Downtown Evanston/,
-      }),
+      await screen.findByRole("radio", { name: /^Downtown Evanston/ }),
     );
     // Its Canvas, laid out in the Body and opened.
     await waitFor(() =>
@@ -1201,8 +1337,8 @@ describe("Annotations, with georeferenced images", () => {
         <Clover.Annotations scope="view" />
       </Clover.Root>,
     );
-    const find = await screen.findByRole("button", {
-      name: "Find on the map: Evanston, Illinois | 1920 | sanborn01857_004 p17",
+    const find = await screen.findByRole("radio", {
+      name: "Evanston, Illinois | 1920 | sanborn01857_004 p17",
     });
     const rows = screen.getAllByRole("listitem");
     expect(rows[0]).toBe(find.closest("li"));

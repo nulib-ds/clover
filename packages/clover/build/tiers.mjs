@@ -214,8 +214,8 @@ const BAR_RULE = `:where(${BARS.map((name) => `.${name}`).join(",")}){background
 /**
  * Focus that only the look draws, where the browser's own ring cannot show (WCAG 2.4.7):
  * the viewport's, which fills a box that clips what lies outside it (a recording's player
- * over it draws it again), and an entry's in Annotations, whose keyboard button is out of
- * sight. Base.css draws each in the page's own colors, a dark edge and a light band
+ * over it draws it again), and an entry's in Annotations, whose radio is out of sight.
+ * Base.css draws each in the page's own colors, a dark edge and a light band
  * inside it, so one keeps 3:1 over any picture (1.4.11, C40), and in forced colors, where
  * no shadow is drawn, an outline. A page's look draws its own.
  */
@@ -224,7 +224,7 @@ export const FOCUSED_VIEWS = [
   ".clover-canvas[data-player]:has(>.clover-canvas-viewport:focus-visible)>.clover-canvas-media",
 ];
 export const FOCUSED_ENTRIES = [
-  ".clover-annotations-entry:has(>:is(button.clover-annotations-show,input):focus-visible)",
+  ".clover-annotations-entry:has(>input:focus-visible)",
 ];
 
 const FOCUS_RULE =

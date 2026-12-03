@@ -13,10 +13,15 @@ import { localize } from "../../core/value";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
 import { join } from "../../lib/classnames";
 import { useClover, useCloverSelector } from "../../react/context";
-import { bringIntoView, scrollerOf } from "../../ui/bringIntoView";
+import {
+  bringIntoView,
+  keepRowClear,
+  scrollerOf,
+} from "../../ui/bringIntoView";
 import { titleTag } from "../../ui/heading";
 import { useSectionOpened } from "../../ui/sectionContext";
 import { FieldPill } from "../../ui/FieldPill";
+import { pointedAt, radioPick } from "../../ui/radioPick";
 import type { StepsModel } from "../../ui/Steps";
 import { languageProps } from "../../i18n/direction";
 
@@ -145,16 +150,17 @@ export const Search = forwardRef<HTMLElement, SearchProps>(function Search(
     const current = field.current
       ?.closest(".clover-content-search")
       ?.querySelector<HTMLElement>(
-        '.clover-content-search-hit[aria-current="true"]',
+        '.clover-content-search-hit[data-selected="true"]',
       );
     if (current) bringIntoView(current, "nearest");
   }, [selected]);
   /*
    * A long answer (a common word: hundreds of hits) is drawn a chunk at a time (Mat,
    * 2026-10-26: "lazy load these results"): the first `CHUNK`, then the next as the
-   * list's end nears its scrolling box, or as focus reaches its last few, so Tab never
-   * runs out before the hits do. The current hit is always among them, so a step can go
-   * to any. Where nothing can tell the end is near (no `IntersectionObserver`), all.
+   * list's end nears its scrolling box, or as focus reaches its last few, so the arrow
+   * keys never run out before the hits do. The current hit is always among them, so a
+   * step can go to any. Where nothing can tell the end is near (no
+   * `IntersectionObserver`), all.
    */
   const [more, setMore] = useState<{ set: unknown; count: number }>({
     set: null,
@@ -294,35 +300,53 @@ export const Search = forwardRef<HTMLElement, SearchProps>(function Search(
             >
               {label.text || canvasId}
             </Heading>
-            <ol className="clover-content-search-hits">
-              {hits.map(({ hit, index: place }) => (
-                <li key={hit.id}>
-                  <button
-                    type="button"
-                    className="clover-content-search-hit"
-                    aria-current={
-                      selected && hit.entryIds.includes(selected)
-                        ? "true"
-                        : undefined
-                    }
-                    data-highlighted={hit.entryIds.includes(highlighted ?? "")}
-                    onClick={() => clover.selectAnnotation(hit.entryIds[0])}
-                    onPointerEnter={() =>
-                      clover.highlight.emit(hit.entryIds[0])
-                    }
-                    onPointerLeave={() => clover.highlight.emit(null)}
-                    onFocus={() => {
-                      clover.highlight.emit(hit.entryIds[0]);
-                      if (shown < count && place >= shown - 5) extend();
-                    }}
-                    onBlur={() => clover.highlight.emit(null)}
-                  >
-                    {hit.before}
-                    <mark>{hit.match}</mark>
-                    {hit.after}
-                  </button>
-                </li>
-              ))}
+            <ol className="clover-content-search-hits" onFocus={keepRowClear}>
+              {hits.map(({ hit, index: place }) => {
+                const picked = Boolean(
+                  selected && hit.entryIds.includes(selected),
+                );
+                // To it: its Canvas, and its words framed there, by a key's move or a pick.
+                const go = () => clover.selectAnnotation(hit.entryIds[0]);
+                const pointed = pointedAt(
+                  hit.entryIds.includes(highlighted ?? ""),
+                  (on) => clover.highlight.emit(on ? hit.entryIds[0] : null),
+                );
+                return (
+                  <li key={hit.id}>
+                    {/*
+                     * A radio, as an annotation is in its list (`ui/radioPick`): the
+                     * results one group, so one tab stop, the arrow keys going from one
+                     * to the next, the one the Canvas is on checked.
+                     */}
+                    <label
+                      className="clover-content-search-hit"
+                      data-selected={picked ? "true" : undefined}
+                      data-highlighted={hit.entryIds.includes(
+                        highlighted ?? "",
+                      )}
+                      // Pointed at, or in focus: the Root's, so the Canvas marks it.
+                      {...pointed}
+                      onFocus={() => {
+                        pointed.onFocus();
+                        if (shown < count && place >= shown - 5) extend();
+                      }}
+                    >
+                      <input
+                        type="radio"
+                        name={id}
+                        {...radioPick({
+                          checked: picked,
+                          onMove: go,
+                          onPick: go,
+                        })}
+                      />
+                      {hit.before}
+                      <mark>{hit.match}</mark>
+                      {hit.after}
+                    </label>
+                  </li>
+                );
+              })}
             </ol>
           </section>
         );

@@ -173,6 +173,26 @@ const loaded = () =>
     ]);
   });
 
+/**
+ * An annotation's hotspot on the picture, by its name: its radio (`Annotations.tsx`),
+ * apart from the radio of the same name the Canvas's menu or a list beside it has.
+ */
+const hotspot = (name: string | RegExp) =>
+  within(renderer.overlays.container).getByRole("radio", { name });
+const noHotspot = (name: string | RegExp) =>
+  within(renderer.overlays.container).queryByRole("radio", { name });
+/** Its box, the radio's label: what is pinned to its region, and shows as active. */
+const boxOf = (radio: HTMLElement) =>
+  radio.closest<HTMLElement>(".clover-canvas-annotation")!;
+/** The radio of that name beside the picture: a list's, or the menu's. */
+const beside = (name: string | RegExp) => {
+  const [found, ...others] = screen
+    .getAllByRole("radio", { name })
+    .filter((radio) => !renderer.overlays.container.contains(radio));
+  expect(others).toHaveLength(0);
+  return found;
+};
+
 describe("Canvas", () => {
   // Never an empty box: busy, with the loading mark, as every Body part is meanwhile.
   it("shows its box busy while its part for a Root loads", async () => {
@@ -391,9 +411,7 @@ describe("Canvas", () => {
       { timeout: 3000 },
     );
     await open();
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "A tag" })).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(hotspot("A tag")).toBeInTheDocument());
   });
 
   it("shows its box, busy, with the loading mark until what it loads arrives, and says why it failed", async () => {
@@ -464,11 +482,7 @@ describe("Canvas", () => {
     );
     expect(fetch).toHaveBeenCalledWith(BOOK, expect.anything());
     await open();
-    await waitFor(() =>
-      expect(
-        screen.getByRole("button", { name: "A note" }),
-      ).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(hotspot("A note")).toBeInTheDocument());
     // Its region framed, as a Root frames a deep link's.
     expect(renderer.fitBounds).toHaveBeenCalledWith(expect.anything(), true);
   });
@@ -484,11 +498,11 @@ describe("Canvas", () => {
       { timeout: 3000 },
     );
     await open();
-    const hotspot = await screen.findByRole("button", {
+    const link = await within(renderer.overlays.container).findByRole("radio", {
       name: "A link to a close up of Gänseliesel-Brunnen fountain.",
     });
     renderer.setImages.mockClear();
-    fireEvent.click(hotspot);
+    fireEvent.click(link);
     await waitFor(() =>
       expect(renderer.setImages).toHaveBeenCalledWith(
         [
@@ -662,10 +676,11 @@ describe("Canvas", () => {
       { timeout: 3000 },
     );
     await open();
-    const find = await screen.findByRole("button", {
-      name: /^Find on the map: /,
+    // A radio of the list's group, saying that it opens the map (WCAG 3.2.2).
+    const find = await screen.findByRole("radio", {
+      description: "Find on the map",
     });
-    expect(find).not.toHaveAttribute("aria-current");
+    expect(find).not.toBeChecked();
     act(() => find.focus());
     fireEvent.click(find);
     await loaded();
@@ -681,9 +696,9 @@ describe("Canvas", () => {
     expect(box).not.toHaveAttribute("data-swapped");
     expect(figure).not.toHaveAttribute("data-place");
     expect(box).toHaveAccessibleName("Map");
-    // Focus stays on what was pressed, now pressed.
+    // Focus stays on what was picked, now checked.
     expect(find).toHaveFocus();
-    expect(find).toHaveAttribute("aria-current", "true");
+    expect(find).toBeChecked();
 
     // Expanded, it fills the Body; pressed again, it keeps it.
     fireEvent.click(within(box).getByRole("button", { name: "Expand map" }));
@@ -705,7 +720,7 @@ describe("Canvas", () => {
     fireEvent.click(within(box).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(asked()).toBeUndefined());
     expect(find).toHaveFocus();
-    expect(find).not.toHaveAttribute("aria-current");
+    expect(find).not.toBeChecked();
   });
 
   // nulib-ds/clover#440: the menu over the Body lists the view's georeferenced images,
@@ -742,9 +757,8 @@ describe("Canvas", () => {
     expect(menu.querySelector(".clover-annotations-title")).toBeNull();
     const radio = within(sheet).getByRole("radio");
     expect(radio).not.toBeChecked();
-    // An arrow key's move only moves to it (WCAG 3.2.2).
+    // An arrow key only moves through the menu, and sends no click (WCAG 3.2.2).
     fireEvent.keyDown(radio, { key: "ArrowDown" });
-    fireEvent.click(radio);
     expect(screen.getByTestId("clover-canvas")).not.toHaveAttribute(
       "data-place",
     );
@@ -962,8 +976,8 @@ describe("Canvas", () => {
         { timeout: 3000 },
       );
       await open();
-      const sheet = await screen.findByRole("button", {
-        name: /^Find on the map: /,
+      const sheet = await screen.findByRole("radio", {
+        description: "Find on the map",
       });
       fireEvent.click(sheet);
       await loaded();
@@ -973,25 +987,21 @@ describe("Canvas", () => {
         return found!;
       });
       const box = asked()!;
-      expect(sheet).toHaveAttribute("aria-current", "true");
+      expect(sheet).toBeChecked();
 
       // The place picked: the same box and map, the image let go.
-      fireEvent.click(
-        screen.getByRole("button", {
-          name: "Find on the image: Lake Michigan",
-        }),
-      );
+      fireEvent.click(beside("Lake Michigan"));
       await waitFor(() => expect(box.id).toMatch(/^place-of-/));
       expect(box).toBeInTheDocument();
       expect(box.querySelector(".clover-geomap")).toBe(map);
       expect(asked()).toBeUndefined();
-      expect(sheet).not.toHaveAttribute("aria-current");
+      expect(sheet).not.toBeChecked();
 
       // The image pressed again: still the same, the place let go.
       fireEvent.click(sheet);
       await waitFor(() => expect(box.id).toMatch(/^place-asked-/));
       expect(box.querySelector(".clover-geomap")).toBe(map);
-      expect(sheet).toHaveAttribute("aria-current", "true");
+      expect(sheet).toBeChecked();
       expect(figure()).not.toHaveAttribute("data-place");
 
       // Over the map filling the Body, the place picked beside it: the Canvas back, with
@@ -1000,14 +1010,14 @@ describe("Canvas", () => {
       await waitFor(() =>
         expect(figure()).toHaveAttribute("data-place", "swapped"),
       );
-      const lake = screen.getByRole("button", {
-        name: "Find on the image: Lake Michigan",
-      });
+      const lake = beside("Lake Michigan");
       fireEvent.click(lake);
       await waitFor(() => expect(figure()).not.toHaveAttribute("data-place"));
       await waitFor(() => expect(box.id).toMatch(/^place-of-/));
       expect(box).toBeInTheDocument();
-      expect(lake).toHaveAttribute("aria-pressed", "true");
+      // One entry is checked: the place picked, in the image's place.
+      expect(lake).toBeChecked();
+      expect(sheet).not.toBeChecked();
     });
 
     it("over its Map control's map, and in the Annotations section, as in the menu", async () => {
@@ -1044,8 +1054,13 @@ describe("Canvas", () => {
       expect(map).toHaveAttribute("aria-expanded", "false");
 
       // From the section, a place found on the map, its map expanded, then the annotation
-      // on the image.
-      const find = screen.getByRole("button", { name: /^Find on the map: / });
+      // on the image. The menu, still open, lists the same, as radios too.
+      const section = within(
+        document.querySelector<HTMLElement>(".clover-annotations")!,
+      );
+      const find = section.getByRole("radio", {
+        description: "Find on the map",
+      });
       fireEvent.click(find);
       await loaded();
       await waitFor(() => expect(asked()).toBeDefined());
@@ -1055,8 +1070,8 @@ describe("Canvas", () => {
       await waitFor(() =>
         expect(figure()).toHaveAttribute("data-place", "swapped"),
       );
-      const show = screen.getByRole("button", {
-        name: "Find on the image: Northwestern University",
+      const show = section.getByRole("radio", {
+        name: "Northwestern University",
       });
       act(() => show.focus());
       fireEvent.click(show);
@@ -1661,18 +1676,19 @@ describe("Canvas", () => {
       },
     ];
 
-    it("pins a named button to each rectangular target, once laid out", async () => {
+    it("pins a named radio, in its label, to each rectangular target, once laid out", async () => {
       render(<Canvas src="a.jpg" annotations={annotations} label="Photo" />);
-      expect(screen.queryByRole("button", { name: /Fountain/ })).toBeNull();
+      expect(noHotspot(/Fountain/)).toBeNull();
       await open();
 
       // Hotspots must stay reachable: an `img` role would hide them.
       expect(screen.getByRole("group", { name: "Photo" })).toBeInTheDocument();
       // HTML bodies are read as text, never injected.
-      const button = screen.getByRole("button", { name: "Fountain & square" });
-      expect(button.querySelector("b")).toBeNull();
-      expect(button.parentElement).toBe(renderer.overlays.container);
-      expect(renderer.overlays.add).toHaveBeenCalledWith(button, {
+      const pinned = boxOf(hotspot("Fountain & square"));
+      expect(pinned.tagName).toBe("LABEL");
+      expect(pinned.querySelector("b")).toBeNull();
+      expect(pinned.parentElement).toBe(renderer.overlays.container);
+      expect(renderer.overlays.add).toHaveBeenCalledWith(pinned, {
         x: 10,
         y: 20,
         width: 30,
@@ -1692,17 +1708,57 @@ describe("Canvas", () => {
         />,
       );
       await open();
-      const button = screen.getByRole("button", { name: "Fountain & square" });
-      fireEvent.mouseOver(button);
-      expect(button).toHaveAttribute("data-active", "true");
+      const radio = hotspot("Fountain & square");
+      const pinned = boxOf(radio);
+      fireEvent.mouseOver(pinned);
+      expect(pinned).toHaveAttribute("data-active", "true");
       expect(onAnnotationActive).toHaveBeenLastCalledWith(
         "https://example.org/anno/1",
       );
-      fireEvent.mouseOut(button);
-      expect(button).toHaveAttribute("data-active", "false");
+      fireEvent.mouseOut(pinned);
+      expect(pinned).toHaveAttribute("data-active", "false");
       expect(onAnnotationActive).toHaveBeenLastCalledWith(null);
-      fireEvent.focus(button);
-      expect(button).toHaveAttribute("data-active", "true");
+      // Its radio's focus, heard on its box.
+      fireEvent.focus(radio);
+      expect(pinned).toHaveAttribute("data-active", "true");
+    });
+
+    /*
+     * A host that holds the highlight (`highlightedAnnotation`, as a Root does) hears of
+     * a hotspot let go only while the highlight is that hotspot's. Another's stays: an
+     * entry in focus in a list of the host's, as the picture moves a hotspot from under
+     * a pointer at rest (Mat, 2026-12-02: "keyboard focusing on annotation should be
+     * treated like a hover").
+     */
+    it("tells a host that holds the highlight of letting go of its own alone", async () => {
+      const onAnnotationActive = vi.fn();
+      const canvas = (highlighted: string | null) => (
+        <Canvas
+          src="a.jpg"
+          annotations={annotations}
+          highlightedAnnotation={highlighted}
+          onAnnotationActive={onAnnotationActive}
+        />
+      );
+      const { rerender } = render(canvas(null));
+      await open();
+      const pinned = boxOf(hotspot("Fountain & square"));
+      fireEvent.mouseOver(pinned);
+      expect(onAnnotationActive).toHaveBeenLastCalledWith(
+        "https://example.org/anno/1",
+      );
+      // The host's own list takes the highlight, the pointer where it was: its entry is
+      // the active one, and the hotspot going from under the pointer says nothing.
+      rerender(canvas("https://example.org/anno/elsewhere"));
+      expect(pinned).toHaveAttribute("data-active", "false");
+      onAnnotationActive.mockClear();
+      fireEvent.mouseOut(pinned);
+      expect(onAnnotationActive).not.toHaveBeenCalled();
+      // The highlight its own, it says so as it lets go.
+      fireEvent.mouseOver(pinned);
+      rerender(canvas("https://example.org/anno/1"));
+      fireEvent.mouseOut(pinned);
+      expect(onAnnotationActive).toHaveBeenLastCalledWith(null);
     });
 
     /*
@@ -1724,22 +1780,22 @@ describe("Canvas", () => {
       expect(viewport).toHaveAccessibleDescription(
         /Press Escape to clear the selected annotation\.$/,
       );
-      const button = screen.getByRole("button", { name: "Fountain & square" });
-      fireEvent.click(button);
-      expect(button).toHaveAttribute("aria-current", "true");
+      const radio = hotspot("Fountain & square");
+      fireEvent.click(radio);
+      expect(radio).toBeChecked();
       fireEvent.keyDown(viewport, { key: "Escape" });
-      expect(button).not.toHaveAttribute("aria-current");
-      expect(button).toHaveAttribute("data-active", "false");
+      expect(radio).not.toBeChecked();
+      expect(boxOf(radio)).toHaveAttribute("data-active", "false");
       expect(onAnnotationSelect).toHaveBeenLastCalledWith(null);
 
-      fireEvent.click(button);
+      fireEvent.click(radio);
       const [dismiss] = renderer.setDismiss.mock.calls.at(-1);
       let dismissed: boolean | undefined;
       act(() => {
         dismissed = dismiss();
       });
       expect(dismissed).toBe(true);
-      expect(button).not.toHaveAttribute("aria-current");
+      expect(radio).not.toBeChecked();
       // Nothing left to let go: that tap zooms, as ever.
       act(() => {
         dismissed = dismiss();
@@ -1757,9 +1813,12 @@ describe("Canvas", () => {
       fireEvent.click(control);
       expect(control).toHaveAttribute("aria-expanded", "true");
       // Only the drawable (rectangular) annotation is listed, by its text.
-      const items = screen.getAllByRole("radio");
+      const menu = screen.getByTestId("clover-canvas-annotation-menu");
+      const items = within(menu).getAllByRole("radio");
       expect(items).toHaveLength(1);
-      const item = screen.getByRole("radio", { name: "Fountain & square" });
+      const item = within(menu).getByRole("radio", {
+        name: "Fountain & square",
+      });
       expect(item).not.toBeChecked();
 
       fireEvent.click(item);
@@ -1773,10 +1832,12 @@ describe("Canvas", () => {
         },
         true,
       );
-      // Its hotspot stays highlighted as the current one.
-      expect(
-        screen.getByRole("button", { name: "Fountain & square" }),
-      ).toHaveAttribute("data-active", "true");
+      // Its hotspot stays highlighted, its radio the one checked there too.
+      expect(hotspot("Fountain & square")).toBeChecked();
+      expect(boxOf(hotspot("Fountain & square"))).toHaveAttribute(
+        "data-active",
+        "true",
+      );
 
       fireEvent.keyDown(document, { key: "Escape" });
       expect(control).toHaveAttribute("aria-expanded", "false");
@@ -1789,9 +1850,7 @@ describe("Canvas", () => {
         <Canvas src="a.jpg" annotations={annotations} />,
       );
       await open();
-      fireEvent.click(
-        screen.getByRole("button", { name: "Fountain & square" }),
-      );
+      fireEvent.click(hotspot("Fountain & square"));
       expect(renderer.fitAnnotation).toHaveBeenLastCalledWith(
         expect.any(Object),
         true,
@@ -1801,9 +1860,7 @@ describe("Canvas", () => {
         <Canvas src="a.jpg" annotations={annotations} animateAnnotations />,
       );
       await open();
-      fireEvent.click(
-        screen.getByRole("button", { name: "Fountain & square" }),
-      );
+      fireEvent.click(hotspot("Fountain & square"));
       expect(renderer.fitAnnotation).toHaveBeenLastCalledWith(
         expect.any(Object),
         false,
@@ -1834,10 +1891,10 @@ describe("Canvas", () => {
       );
       await open();
       const handle = onReady.mock.calls[0][0];
-      const hotspot = screen.getByRole("button", { name: "Fountain & square" });
+      const radio = hotspot("Fountain & square");
       let zoomed = false;
       act(() => {
-        zoomed = handle.zoomToAnnotation(hotspot.id);
+        zoomed = handle.zoomToAnnotation(boxOf(radio).id);
       });
       expect(zoomed).toBe(true);
       expect(renderer.fitAnnotation).toHaveBeenCalledWith(
@@ -1849,7 +1906,8 @@ describe("Canvas", () => {
         },
         true,
       );
-      expect(hotspot).toHaveFocus();
+      // Its radio takes the focus.
+      expect(radio).toHaveFocus();
       expect(handle.zoomToAnnotation("https://example.org/none")).toBe(false);
     });
 
@@ -1882,9 +1940,7 @@ describe("Canvas", () => {
         );
         await open();
         // Not drawn over the page to start.
-        expect(
-          screen.queryByRole("button", { name: "Berliner Tageblatt" }),
-        ).toBeNull();
+        expect(noHotspot("Berliner Tageblatt")).toBeNull();
         fireEvent.click(screen.getByRole("button", { name: "Annotations" }));
         const menu = screen.getByTestId("clover-canvas-annotation-menu");
         expect(within(menu).getAllByRole("radio")).toHaveLength(2);
@@ -1894,9 +1950,7 @@ describe("Canvas", () => {
         expect(hide).toBeChecked();
         fireEvent.click(hide);
         expect(hide).not.toBeChecked();
-        expect(
-          screen.getByRole("button", { name: "Berliner Tageblatt" }),
-        ).toBeInTheDocument();
+        expect(hotspot("Berliner Tageblatt")).toBeInTheDocument();
       });
 
       /*
@@ -2059,9 +2113,7 @@ describe("Canvas", () => {
     it("zooms to its target on click", async () => {
       render(<Canvas src="a.jpg" annotations={annotations} />);
       await open();
-      fireEvent.click(
-        screen.getByRole("button", { name: "Fountain & square" }),
-      );
+      fireEvent.click(hotspot("Fountain & square"));
       expect(renderer.fitAnnotation).toHaveBeenCalledWith(
         {
           x: 10,
@@ -2151,7 +2203,7 @@ describe("Canvas", () => {
         />,
       );
       await open();
-      expect(screen.getAllByRole("button", { name: "A note" })).toHaveLength(1);
+      expect(hotspot("A note")).toBeInTheDocument();
       renderer.isOpen = true;
       rerender(
         <Canvas
@@ -2161,13 +2213,11 @@ describe("Canvas", () => {
         />,
       );
       // Still the last view: no hotspot laid over it, and the camera left alone.
-      expect(screen.queryByRole("button", { name: "A note" })).toBeNull();
+      expect(noHotspot("A note")).toBeNull();
       expect(renderer.fitAnnotation).not.toHaveBeenCalled();
       act(() => listeners.change());
       await loaded();
-      expect(
-        screen.getByRole("button", { name: "A note" }),
-      ).toBeInTheDocument();
+      expect(hotspot("A note")).toBeInTheDocument();
       expect(renderer.fitAnnotation).toHaveBeenCalledTimes(1);
     });
 
@@ -2345,12 +2395,8 @@ describe("Canvas", () => {
       it("has no hotspot, and no line at rest", async () => {
         render(<Canvas canvases={spread} annotations={annotations} />);
         await open();
-        expect(
-          screen.queryByRole("button", { name: "About this page" }),
-        ).toBeNull();
-        expect(
-          screen.getByRole("button", { name: "The page as a region" }),
-        ).toBeInTheDocument();
+        expect(noHotspot("About this page")).toBeNull();
+        expect(hotspot("The page as a region")).toBeInTheDocument();
         expect(
           document.querySelector(".clover-canvas-annotation-whole"),
         ).toBeNull();
@@ -2375,9 +2421,7 @@ describe("Canvas", () => {
         expect(line).toHaveAttribute("aria-hidden", "true");
         expect(line.style.pointerEvents).toBe("none");
         // Where the right page lies, as the whole of it as a region does: not the spread.
-        const page = pinned(
-          screen.getByRole("button", { name: "The page as a region" }),
-        );
+        const page = pinned(boxOf(hotspot("The page as a region")));
         expect(page.x).toBeGreaterThan(0);
         expect(pinned(line)).toEqual(page);
         // Zoomed to its page, the whole of it, as home frames a Canvas: in the viewport's
@@ -2868,10 +2912,7 @@ describe("Canvas", () => {
         expect.any(Object),
         true,
       );
-      expect(screen.getByRole("button", { name: "A note" })).toHaveAttribute(
-        "aria-current",
-        "true",
-      );
+      expect(hotspot("A note")).toBeChecked();
     });
 
     // Closed, nothing of the pick shows: it is let go, so picking it again reopens.
@@ -3122,7 +3163,7 @@ describe("Canvas", () => {
       expect(screen.queryByRole("button", { name: "Views" })).toBeNull();
       // The menu is to hand; a pick from it opens the Canvas (tested above).
       expect(screen.getByRole("button", { name: "Annotations" })).toBeVisible();
-      expect(screen.queryByRole("button", { name: "A note" })).toBeNull();
+      expect(noHotspot("A note")).toBeNull();
 
       fireEvent.click(openViewer());
       await open();

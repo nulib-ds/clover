@@ -90,9 +90,7 @@ it("asks for the annotations menu's code only as its control is first used", asy
     await import("./AnnotationState");
   });
   const control = await screen.findByRole("button", { name: "Annotations" });
-  expect(
-    await screen.findByRole("button", { name: "A fountain" }),
-  ).toBeTruthy();
+  expect(await screen.findByRole("radio", { name: "A fountain" })).toBeTruthy();
   expect(menu.loads).toBe(0);
 
   fireEvent.pointerEnter(control);

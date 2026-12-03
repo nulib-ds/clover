@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import AnnotationMenu from "./AnnotationMenu";
 import type { ListedAnnotation } from "./Annotations";
+import { arrowTo } from "../../ui/testing/radios";
 
 const annotations: ListedAnnotation[] = [
   { id: "a", label: "First verse", start: 0 },
@@ -32,12 +33,6 @@ function menu() {
   return { onSelect };
 }
 
-/** An arrow key's move to a radio, as a browser checks it: the key, then the change. */
-function arrowTo(radio: HTMLElement) {
-  fireEvent.keyDown(radio, { key: "ArrowDown" });
-  fireEvent.click(radio);
-}
-
 /*
  * Picking a timed annotation plays from where it starts. Looking through the names with
  * the arrow keys only goes there, never starting the sound (WCAG 3.2.2), as the chapters
@@ -48,6 +43,8 @@ describe("AnnotationMenu", () => {
     const { onSelect } = menu();
     const second = screen.getByRole("radio", { name: /Second verse/ });
     arrowTo(second);
+    // Once, and without playing: the move's click is no pick besides.
+    expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenLastCalledWith(annotations[1], false);
     fireEvent.keyDown(second, { key: "Enter" });
     expect(onSelect).toHaveBeenLastCalledWith(annotations[1]);
@@ -59,10 +56,26 @@ describe("AnnotationMenu", () => {
     fireEvent.pointerDown(second.closest("label")!);
     fireEvent.click(second);
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect).toHaveBeenLastCalledWith(annotations[1], true);
+    expect(onSelect).toHaveBeenLastCalledWith(annotations[1]);
     const first = screen.getByRole("radio", { name: /First verse/ });
     fireEvent.pointerDown(first.closest("label")!);
     fireEvent.click(first);
+    expect(onSelect).toHaveBeenCalledTimes(2);
+    expect(onSelect).toHaveBeenLastCalledWith(annotations[0]);
+  });
+
+  // Space picks by its own key, as Enter does: it plays, once, the one checked too.
+  it("plays what Space picks, once", () => {
+    const { onSelect } = menu();
+    const second = screen.getByRole("radio", { name: /Second verse/ });
+    fireEvent.keyDown(second, { key: " " });
+    fireEvent.keyUp(second, { key: " " });
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect).toHaveBeenLastCalledWith(annotations[1]);
+    const first = screen.getByRole("radio", { name: /First verse/ });
+    expect(first).toBeChecked();
+    fireEvent.keyDown(first, { key: " " });
+    expect(onSelect).toHaveBeenCalledTimes(2);
     expect(onSelect).toHaveBeenLastCalledWith(annotations[0]);
   });
 
@@ -132,7 +145,6 @@ describe("AnnotationMenu", () => {
     fireEvent.click(radio);
     picked();
     fireEvent.keyDown(radio, { key: " " });
-    fireEvent.click(radio);
     picked();
   });
 });

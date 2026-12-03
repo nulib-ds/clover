@@ -17,6 +17,7 @@ import {
   type EntryOf,
   useRegionSource,
 } from "../../ui/AnnotationEntry";
+import { pointerCame, radioPick } from "../../ui/radioPick";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
 import { languageProps } from "../../i18n/direction";
 
@@ -43,8 +44,8 @@ interface AnnotationMenuProps {
   /** The annotation last picked, which is checked. */
   selected: string | null;
   /**
-   * Picks one. `play` is false for a key's move through the list, which only goes to
-   * where a timed one starts: a press plays from there (WCAG 3.2.2).
+   * Picks one. `play` is false for an arrow key's move through the list, which only goes
+   * to where a timed one starts: a press, Space or Enter plays from there (WCAG 3.2.2).
    */
   onSelect: (annotation: ListedAnnotation, play?: boolean) => void;
   /** Hovering or focusing an item highlights its hotspot; `null` when it leaves. */
@@ -80,14 +81,16 @@ const startOf = (annotation: ListedAnnotation): number | undefined =>
  * hides them all from the picture (`HideToggle`), as the section's does; their entries
  * stay here, and a pick still goes to where one is.
  *
- * Its keyboard model is its own, a menu of radios: picking one zooms to it, as clicking
- * its hotspot does, or, on a recording's time (Cookbook 0103), goes to where it starts.
- * One that follows the recording (`xywh=…&t=…`) is gone to there unless it is on the
- * recording already. The menu stays open to move on to the next. A georeferenced image
- * shows on the map over the Body, filling it, on a press, Enter or Space, never an arrow
- * key's move (WCAG 3.2.2), and the menu closes, focus on its control; so is one whose
- * body is a place picked (Cookbook 0139), as its box, opening over the Canvas, would close
- * the menu with focus in it (2.4.3). One without text is listed by its number.
+ * Its keyboard model is the Annotations section's, radios (`ui/radioPick`): the arrow keys
+ * move through them, each gone to as it is reached, zoomed to as clicking its hotspot
+ * does, or, on a recording's time (Cookbook 0103), to where it starts; a press, Space or
+ * Enter picks one, which plays from there. One that follows the recording
+ * (`xywh=…&t=…`) is gone to there unless it is on the recording already. The menu stays
+ * open to move on to the next. A georeferenced image shows on the map over the Body,
+ * filling it, as it is picked, never on an arrow key's move (WCAG 3.2.2), and the menu
+ * closes, focus on its control; so is one whose body is a place picked (Cookbook 0139),
+ * as its box, opening over the Canvas, would close the menu with focus in it (2.4.3).
+ * One without text is listed by its number.
  */
 const AnnotationMenu: React.FC<AnnotationMenuProps> = ({
   id,
@@ -108,8 +111,6 @@ const AnnotationMenu: React.FC<AnnotationMenuProps> = ({
   onClose,
 }) => {
   const { t, langOf } = useCloverTranslation();
-  // Whether the change under way came from a pointer's press (else a key's move).
-  const pointer = useRef(false);
   /*
    * The handlers by a ref, so each entry is drawn again only as what it shows changes
    * (checked, or not), never as the pointer moves through the menu.
@@ -119,8 +120,7 @@ const AnnotationMenu: React.FC<AnnotationMenuProps> = ({
   handlers.current = { onSelect, onActivate, onPlace, onClose, root };
   const actions = useMemo<EntryActions>(
     () => ({
-      pointer,
-      // As called: a press's pick plays, so no `play` is passed for it.
+      // As called: a pick plays, so no `play` is passed for it.
       select: (...args) => handlers.current.onSelect(...args),
       activate: (id) => handlers.current.onActivate(id),
       close: () => handlers.current.onClose(true),
@@ -312,8 +312,6 @@ function canvasOf(
 }
 
 interface EntryActions {
-  /** Whether the change under way came from a pointer's press (else a key's move). */
-  pointer: React.MutableRefObject<boolean>;
   select: (annotation: ListedAnnotation, play?: boolean) => void;
   activate: (id: string | null) => void;
   /** Close the menu, focus back on its control. */
@@ -360,7 +358,7 @@ const AnnotationItem = memo(function AnnotationItem({
 }) {
   const entry = useEntry(annotation);
   const picture = useRegionSource(entry, canvas);
-  const { pointer, select, activate, close } = actions;
+  const { select, activate, close } = actions;
   /*
    * One whose body is a place (Cookbook 0139) opens its box over the Canvas as it is
    * picked, a popup, which closes this menu (`useOneOpen`): picked as a georeferenced
@@ -370,47 +368,32 @@ const AnnotationItem = memo(function AnnotationItem({
   const placed = asArray(
     (annotation.source?.annotation as Record<string, any> | undefined)?.body,
   ).some((body: any) => body?.type === "Feature");
-  const space = useRef(false);
-  // A press's pick, which plays one on a recording's time.
-  const pick = () => {
-    if (placed) close();
-    select(annotation);
-  };
   return (
     <label
       className="clover-canvas-menu-item clover-annotations-entry"
       data-selected={checked}
-      onMouseEnter={() => activate(annotation.id)}
+      // Only a pointer that came to it, while the keyboard holds the focus (`pointerCame`).
+      onMouseEnter={(event) => pointerCame(event) && activate(annotation.id)}
       onMouseLeave={() => activate(null)}
-      onPointerDown={() => {
-        pointer.current = true;
-      }}
+      // Its radio's focus, as it comes and goes: on the row, which hears both.
+      onFocus={() => activate(annotation.id)}
+      onBlur={() => activate(null)}
     >
       <input
         type="radio"
         name={name}
-        checked={checked}
         // One whose body is a place says, before it is chosen, that it opens the map.
         aria-describedby={placed ? onMap : undefined}
-        // A key's move only goes to it; a press (below) plays (3.2.2).
-        onChange={() => {
-          if (!placed) select(annotation, pointer.current);
-          else if (pointer.current || space.current) pick();
-        }}
-        // Re-picking the checked item goes back to it; Space plays.
-        onClick={() => {
-          if (checked || (!placed && !pointer.current)) pick();
-        }}
-        onKeyDown={(event) => {
-          pointer.current = false;
-          space.current = event.key === " ";
-          if (event.key === "Enter") {
-            event.preventDefault();
-            pick();
-          }
-        }}
-        onFocus={() => activate(annotation.id)}
-        onBlur={() => activate(null)}
+        {...radioPick({
+          checked,
+          // An arrow key's move only goes to it (3.2.2).
+          onMove: placed ? undefined : () => select(annotation, false),
+          // A pick plays one on a recording's time; the one checked goes back to it.
+          onPick: () => {
+            if (placed) close();
+            select(annotation);
+          },
+        })}
       />
       <EntryContent
         start={startOf(annotation)}
@@ -453,38 +436,22 @@ const PlaceItem = memo(function PlaceItem({
   Content: typeof import("../Annotations/Places").PlaceContent;
   actions: EntryActions;
 }) {
-  const { pointer, activate, place: show } = actions;
-  // Space, which checks a radio as an arrow key does, shows it; an arrow only moves.
-  const space = useRef(false);
-  const press = () => {
-    if (pointer.current || space.current) show(place.key);
-  };
+  const { activate, place: show } = actions;
   return (
     <label
       className="clover-canvas-menu-item clover-annotations-entry clover-annotations-place"
-      onMouseEnter={() => activate(place.overlay)}
+      onMouseEnter={(event) => pointerCame(event) && activate(place.overlay)}
       onMouseLeave={() => activate(null)}
-      onPointerDown={() => {
-        pointer.current = true;
-      }}
+      onFocus={() => activate(place.overlay)}
+      onBlur={() => activate(null)}
     >
       <input
         type="radio"
         name={name}
-        // Never checked: shown, it fills the Body, and the menu closes, as it says.
-        checked={false}
         aria-describedby={onMap}
-        onChange={press}
-        onKeyDown={(event) => {
-          pointer.current = false;
-          space.current = event.key === " ";
-          if (event.key === "Enter") {
-            event.preventDefault();
-            show(place.key);
-          }
-        }}
-        onFocus={() => activate(place.overlay)}
-        onBlur={() => activate(null)}
+        // Never checked: shown, it fills the Body, and the menu closes, as it says. A
+        // pick shows it; an arrow key only moves to it (3.2.2).
+        {...radioPick({ checked: false, onPick: () => show(place.key) })}
       />
       <Content place={place} request={request} />
     </label>

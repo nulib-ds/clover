@@ -2,7 +2,7 @@
  * The end-to-end harness: one scene of @nulib/clover, chosen by the query string, over
  * the package's source.
  *
- *   ?scene=viewer|items|document|gallery|composed|collection|map|panel|timeline|scene
+ *   ?scene=viewer|items|document|gallery|composed|collection|map|panel|timeline|scene|search
  *                                          what to render (default
  *                                          viewer, in its Default template; document
  *                                          and gallery are the Viewer in those
@@ -18,7 +18,9 @@
  *                                          `timeline` and `scene` are a Timeline and a
  *                                          Scene alone, loading the content themselves;
  *                                          `compare` is the Scene twice, drawn by
- *                                          three.js and by Clover's own renderer
+ *                                          three.js and by Clover's own renderer;
+ *                                          `search` is a Root's Search by itself, its
+ *                                          field held as the page scrolls its results
  *   &engine=clover|three                   (scene) what draws the Scene's models
  *   &model=<glTF url>                      (scene, compare) a Scene of this one model
  *   &navigator=1                           (composed) show the Canvas's navigator
@@ -237,6 +239,14 @@ function Scene() {
           <button type="button">After the panel</button>
         </Clover.Root>
       );
+    case "search":
+      // No box of its own to scroll in: the page scrolls its results under its field.
+      return (
+        <Clover.Root iiifContent={content} request={request}>
+          <Clover.Label as="h1" />
+          <Clover.Search sticky />
+        </Clover.Root>
+      );
     case "timeline":
       return (
         <div style={{ height: "60vh" }}>
@@ -272,6 +282,10 @@ function Scene() {
           request={request}
           template={Templates.Document}
           panelLayout={panelLayout}
+          // Annotations among the pages too, not only in the full viewer (`&annotations=1`).
+          defaultAnnotationsShown={
+            params.get("annotations") === "1" ? true : undefined
+          }
         />
       );
     default:

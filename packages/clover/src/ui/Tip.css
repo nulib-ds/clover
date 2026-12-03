@@ -112,9 +112,17 @@
   }
 }
 
-/* At once, for keyboard focus: on the control, or on the radio in a label that holds it. */
+/*
+ * At once, for keyboard focus: on the control, or on the radio in a label that holds it.
+ * And for the active hotspot that is the one picked, or holds the focus (below).
+ */
 :focus-visible > .clover-tip,
-label:has(> input:focus-visible):not([data-tip-hidden]) > .clover-tip {
+label:has(> input:focus-visible):not([data-tip-hidden]) > .clover-tip,
+.clover-canvas-annotation[data-active="true"]:is(
+    [data-selected],
+    :focus-within
+  ):not([data-tip-hidden])
+  > .clover-tip {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -232,11 +240,11 @@ button.clover-canvas-placeholder-toggle > .clover-tip,
  * passes its edge, so the gap to the hotspot is bridged inside its own box: an `xs`
  * border on the hotspot's side, clear (`background-clip`), rather than `::before`.
  */
-:is(button, a).clover-canvas-annotation > .clover-tip {
+:is(label, a).clover-canvas-annotation > .clover-tip {
   /*
    * Its words from the start of their line, as text reads: left, or right in a language
-   * written right to left (its `dir`). Never centered, as the button around it would
-   * have them (Mat, 2026-10-29).
+   * written right to left (its `dir`). Never centered, as a button around it had them
+   * (Mat, 2026-10-29).
    */
   text-align: start;
   --clover-tip-top: var(--clover-canvas-clear-top, var(--clover-space-xs));
@@ -265,27 +273,29 @@ button.clover-canvas-placeholder-toggle > .clover-tip,
   transform: none;
 }
 
-:is(button, a).clover-canvas-annotation > .clover-tip::before {
+:is(label, a).clover-canvas-annotation > .clover-tip::before {
   content: none;
 }
 
 /*
- * The picked hotspot names itself while it is the active one, without the pointer on it:
- * picked from the list, the menu or the hotspot. Another hovered or focused takes over
- * (then it is the active one), so it never covers a hotspot in focus (WCAG 2.4.11), and a
- * click off it or Escape lets go of the pick, and the popover with it.
+ * The active hotspot names itself without the pointer on it. The one picked, from the
+ * list, the menu or the hotspot, at once (the rule for focus, above). And one not
+ * picked, whose entry is pointed at or holds the keyboard's focus in a list beside the
+ * Canvas or in its menu (Mat, 2026-12-02: "keyboard focusing on annotation should be
+ * treated like a hover. where it highlights annotation in canvas and draws the
+ * popover"), after the moment every popover waits under the pointer, so a pointer
+ * passing down a list flashes none. One in focus itself, at once, in a browser without
+ * `:has()` too. Under the pointer itself, one not picked is the hover rule's. Another
+ * hovered or focused takes over (then it is the active one), so it never covers a
+ * hotspot in focus (WCAG 2.4.11), and a click off it or Escape lets go of the pick, and
+ * the popover with it.
  */
-:is(
-    button,
-    a
-  ).clover-canvas-annotation[data-active="true"][aria-current="true"]:not(
-    [data-tip-hidden]
-  )
+.clover-canvas-annotation[data-active="true"]:not(:hover, [data-tip-hidden])
   > .clover-tip {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transition-delay: 0s;
+  transition-delay: 400ms;
 }
 
 /*
@@ -295,7 +305,7 @@ button.clover-canvas-placeholder-toggle > .clover-tip,
  * past its most: the outer `min()` holds it inside the Body instead, `xs` from its foot,
  * over the controls if it must (WCAG 1.4.10). Its height is capped inside the Body.
  */
-:is(button, a).clover-canvas-annotation[data-overlay-room="below"]
+:is(label, a).clover-canvas-annotation[data-overlay-room="below"]
   > .clover-tip {
   top: 100%;
   translate: var(--clover-tip-x)
@@ -310,7 +320,7 @@ button.clover-canvas-placeholder-toggle > .clover-tip,
     );
 }
 
-:is(button, a).clover-canvas-annotation[data-overlay-room="above"]
+:is(label, a).clover-canvas-annotation[data-overlay-room="above"]
   > .clover-tip {
   top: auto;
   bottom: 100%;

@@ -242,8 +242,85 @@ test("with base.css alone, a hotspot lets the picture show through", async ({
     }),
   );
   await page.goto(`/?scene=composed&css=base&content=${MANIFEST}`);
-  const hotspot = page.locator("button.clover-canvas-annotation");
+  const hotspot = page.locator(".clover-canvas-annotation");
   await expect(hotspot).toHaveCount(1);
-  // Never the browser's gray button over the picture.
+  // Nothing laid over the picture where it points.
   await expect(hotspot).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  // Its radio is the browser's, in sight: base.css hides no control it draws nothing
+  // for, so its focus and its pick still show.
+  await expect(hotspot.locator("> input")).toHaveCSS("opacity", "1");
+  await page.goto(`/?scene=composed&css=1&content=${MANIFEST}`);
+  await expect(hotspot.locator("> input")).toHaveCSS("opacity", "0");
 });
+
+/*
+ * Audit of 2026-12-02: a cue and a Contents entry are each a radio's label. Base.css
+ * leaves the browser's radio in sight (`drawnByTheLook`), in a column of the row's grid
+ * that is its own, so it never takes the time's, which sent the time past the panel's
+ * edge.
+ */
+for (const [what, content, section, row, time, words] of [
+  [
+    "a Transcript's cue",
+    "https://clover.iiif.library.northwestern.edu/mocks/rudolf-hess-nuremberg/manifest.json",
+    "Transcript",
+    ".clover-transcript-cue > label",
+    ".clover-transcript-time",
+    ".clover-transcript-text",
+  ],
+  [
+    "a Contents entry on a recording's time",
+    "https://fixtures.test/0026-toc-opera.json",
+    "Contents",
+    '.clover-contents-entry[data-timed="true"]',
+    ".clover-contents-time",
+    ".clover-cue-text",
+  ],
+] as const)
+  test(`with base.css alone, ${what} keeps its radio, its time and its words on one line, inside the panel (WCAG 1.4.10)`, async ({
+    page,
+  }) => {
+    const read = async (css: string) => {
+      await serveIIIF(page);
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.goto(`/?${css}&content=${content}`);
+      await page.getByRole("button", { name: section }).last().click();
+      // The second: in Contents, one under an entry, its label two lines long.
+      const entry = page.locator(row).nth(1);
+      await expect(entry).toBeVisible();
+      return entry.evaluate(
+        (element, [time, words]) => {
+          const box = (selector: string) =>
+            element.querySelector(selector)!.getBoundingClientRect();
+          const [radio, at, text] = [box("input"), box(time), box(words)];
+          return {
+            shown: getComputedStyle(element.querySelector("input")!).opacity,
+            // The time, then the words, on one line.
+            inOrder:
+              at.right <= text.left + 1 && Math.abs(at.top - text.top) < 6,
+            // The radio before the time, on that line, as tall as the browser draws it.
+            radioFirst: radio.right <= at.left + 1 && radio.top < at.bottom,
+            radioHeight: Math.round(radio.height),
+            // Nothing past the row's own edge.
+            within: element.scrollWidth <= element.clientWidth,
+            // Where the time starts, from the row's edge.
+            time: Math.round(at.left - element.getBoundingClientRect().left),
+          };
+        },
+        [time, words] as const,
+      );
+    };
+    const plain = await read("css=base");
+    expect(plain).toMatchObject({
+      shown: "1",
+      inOrder: true,
+      radioFirst: true,
+      within: true,
+    });
+    expect(plain.radioHeight).toBeLessThan(20);
+    // With styles.css the radio is out of sight and its column nothing wide: the time
+    // starts the row, at the row's own inset.
+    const styled = await read("css=1");
+    expect(styled).toMatchObject({ shown: "0", inOrder: true, within: true });
+    expect(styled.time).toBeLessThan(20);
+  });

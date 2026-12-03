@@ -235,14 +235,13 @@ describe("the Canvas's languages", () => {
       />,
     );
     await open();
-    expect(screen.getByRole("button", { name: "Fontaine" })).toHaveAttribute(
-      "lang",
-      "fr",
-    );
-    expect(screen.getByRole("button", { name: "Brunnen" })).toHaveAttribute(
-      "lang",
-      "de",
-    );
+    // Each a radio in its label, which carries the language for its name and its popover.
+    expect(
+      screen.getByRole("radio", { name: "Fontaine" }).closest("label"),
+    ).toHaveAttribute("lang", "fr");
+    expect(
+      screen.getByRole("radio", { name: "Brunnen" }).closest("label"),
+    ).toHaveAttribute("lang", "de");
     fireEvent.click(screen.getByRole("button", { name: "Annotations" }));
     // Its code comes as its control is first used (`Controls`).
     const menu = await screen.findByTestId("clover-canvas-annotation-menu");

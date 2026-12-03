@@ -1107,8 +1107,8 @@ describe("A Range's region picked", () => {
     ).toHaveAttribute("aria-expanded", "true");
     const nav = await screen.findByRole("navigation", { name: "Contents" });
     expect(
-      within(nav).getByRole("button", { name: "Tagesneuigkeiten" }),
-    ).toHaveAttribute("aria-current", "true");
+      within(nav).getByRole("radio", { name: "Tagesneuigkeiten" }),
+    ).toBeChecked();
     expect(nav.querySelector(".clover-steps-position")).toHaveTextContent(
       "2 / 4",
     );

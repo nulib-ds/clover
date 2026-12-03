@@ -4,7 +4,9 @@ import { serveIIIF } from "./fixtures";
 
 /*
  * Annotation hotspots on a landscape Canvas, as a reader meets them: in the order given,
- * nested, under the controls, and near the Body's edges.
+ * nested, under the controls, and near the Body's edges. Each is a radio in its label,
+ * the view's one group (`Annotations.tsx`): Tab reaches the group once, and the arrow
+ * keys go from one to the next, each picked and framed as it is reached.
  */
 const MANIFEST = "https://fixtures.test/hotspots.json";
 const CANVAS = "https://fixtures.test/hotspots/canvas/1";
@@ -92,7 +94,7 @@ async function load(page: Page, notes: Note[], more?: Record<string, unknown>) {
     }),
   );
   await page.goto(`/?scene=composed&content=${MANIFEST}`);
-  const hotspots = page.locator("button.clover-canvas-annotation");
+  const hotspots = page.locator(".clover-canvas-annotation");
   await expect(hotspots).toHaveCount(notes.length);
   return hotspots;
 }
@@ -106,8 +108,17 @@ async function open(
   return load(page, notes, more);
 }
 
+/** A hotspot's radio on the picture, by its name: what takes focus, the keys and a pick. */
+const radio = (page: Page, name: string) =>
+  page
+    .locator(".clover-canvas-overlays")
+    .getByRole("radio", { name, exact: true });
+
+/** Its box, the radio's label: what is drawn, hovered and pressed, and holds its Tip. */
 const hotspot = (page: Page, name: string) =>
-  page.getByRole("button", { name, exact: true });
+  page
+    .locator(".clover-canvas-annotation")
+    .filter({ has: page.getByRole("radio", { name, exact: true }) });
 
 const tipOf = (locator: Locator) => locator.locator("> .clover-tip");
 
@@ -158,15 +169,42 @@ const bodyBoxOf = async (page: Page) =>
   (await page.locator(".clover-canvas-overlays").boundingBox())!;
 
 test.describe("Hotspots", () => {
-  test("are reached by Tab in the order given, not by size (WCAG 2.4.3)", async ({
+  test("are one tab stop, the arrow keys reaching each in the order given, not by size (WCAG 2.4.3)", async ({
     page,
   }) => {
     await open(page);
+    const names = NOTES.map(([name]) => name);
+    // One group, by its radios' name.
+    expect(
+      new Set(
+        await page
+          .locator(".clover-canvas-annotation > input")
+          .evaluateAll((all) =>
+            all.map((input) => (input as HTMLInputElement).name),
+          ),
+      ).size,
+    ).toBe(1);
     await page.getByTestId("clover-canvas-viewport").focus();
-    for (const [name] of NOTES) {
-      await page.keyboard.press("Tab");
-      await expect(hotspot(page, name)).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(radio(page, names[0])).toBeFocused();
+    for (const name of names.slice(1)) {
+      await page.keyboard.press("ArrowDown");
+      await expect(radio(page, name)).toBeFocused();
+      // Gone to: the one picked, as the menu's arrow keys pick one.
+      await expect(radio(page, name)).toBeChecked();
     }
+    // The last: the key stays. Back one, and Shift+Tab leaves the group at once, for the
+    // viewport before it, whichever of them it is on (Tab from the page's last stop goes
+    // nowhere in Firefox, so the way back is the one walked).
+    await page.keyboard.press("ArrowDown");
+    await expect(radio(page, names.at(-1)!)).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(radio(page, names.at(-2)!)).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(page.getByTestId("clover-canvas-viewport")).toBeFocused();
+    // And back in, on the one picked.
+    await page.keyboard.press("Tab");
+    await expect(radio(page, names.at(-2)!)).toBeFocused();
   });
 
   /*
@@ -175,7 +213,7 @@ test.describe("Hotspots", () => {
    * row sits in the margin over this wide page at home, over none of it, so there is no
    * control to place it under; the clearing is the same there.
    */
-  test("one reached by Tab under the controls is panned clear of them (WCAG 2.4.11)", async ({
+  test("one reached under the controls, by Tab or an arrow key, is brought clear of them (WCAG 2.4.11)", async ({
     page,
     isMobile,
   }) => {
@@ -212,12 +250,28 @@ test.describe("Hotspots", () => {
       over!.x + (over!.width * 3) / 4,
       over!.y + (over!.height * 3) / 4,
     );
-    await load(page, [
+    const notes: Note[] = [
       ["Line one", "xywh=300,300,800,60"],
       ["Under the controls", `xywh=${x0},${y0},${x1 - x0},${y1 - y0}`],
-    ]);
-
+    ];
+    const clear = async () => {
+      await settled(under);
+      const box = (await under.boundingBox())!;
+      for (const control of await controls.all())
+        expect(overlaps(box, (await control.boundingBox())!)).toBe(false);
+      expect(inside(box, await bodyBoxOf(page))).toBe(true);
+    };
     const under = hotspot(page, "Under the controls");
+
+    // By Tab, where it is the first: panned, no further than needed.
+    await load(page, [notes[1]]);
+    await viewport.focus();
+    await page.keyboard.press("Tab");
+    await expect(radio(page, "Under the controls")).toBeFocused();
+    await clear();
+
+    // By an arrow key from the one before it: picked, and framed clear of them.
+    await load(page, notes);
     const covered = () =>
       under.evaluate((element) => {
         const box = element.getBoundingClientRect();
@@ -236,40 +290,39 @@ test.describe("Hotspots", () => {
     await viewport.focus();
     await expect.poll(covered).toBe(true);
 
-    for (let step = 0; step < 2; step++) await page.keyboard.press("Tab");
-    await expect(under).toBeFocused();
-    await settled(under);
-    const box = (await under.boundingBox())!;
-    for (const control of await controls.all())
-      expect(overlaps(box, (await control.boundingBox())!)).toBe(false);
-    expect(inside(box, await bodyBoxOf(page))).toBe(true);
+    await page.keyboard.press("Tab");
+    await expect(radio(page, "Line one")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(radio(page, "Under the controls")).toBeFocused();
+    await clear();
   });
 
   // Not moved for controls elsewhere in the Body: the open caption at its end, here.
   test("one reached by Tab clear of the controls leaves the view where it is", async ({
     page,
   }) => {
-    await open(
-      page,
-      [
-        ["Left top", "xywh=100,100,200,60"],
-        ["Left middle", "xywh=100,450,200,60"],
-      ],
-      { summary: { en: ["A wide page, with notes down its left."] } },
-    );
-    // From the keyboard: the controls it is among show for the focus.
-    await page.getByRole("button", { name: "About" }).focus();
-    await page.keyboard.press("Enter");
-    await expect(page.locator(".clover-canvas-caption")).toHaveAttribute(
-      "data-open",
-      "true",
-    );
-    await page.getByTestId("clover-canvas-viewport").focus();
+    await serveIIIF(page);
     const controls = page.locator(
       ".clover-canvas-caption, .clover-canvas-controls > *",
     );
     let clear = 0;
-    for (const name of ["Left top", "Left middle"]) {
+    // Each alone on the page, so it is the one Tab comes to.
+    for (const note of [
+      ["Left top", "xywh=100,100,200,60"],
+      ["Left middle", "xywh=100,450,200,60"],
+    ] as Note[]) {
+      const [name] = note;
+      await load(page, [note], {
+        summary: { en: ["A wide page, with notes down its left."] },
+      });
+      // From the keyboard: the controls it is among show for the focus.
+      await page.getByRole("button", { name: "About" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".clover-canvas-caption")).toHaveAttribute(
+        "data-open",
+        "true",
+      );
+      await page.getByTestId("clover-canvas-viewport").focus();
       const spot = hotspot(page, name);
       await settled(spot);
       const before = (await spot.boundingBox())!;
@@ -280,7 +333,7 @@ test.describe("Hotspots", () => {
         )
       ).some((box) => box && overlaps(before, box));
       await page.keyboard.press("Tab");
-      await expect(spot).toBeFocused();
+      await expect(radio(page, name)).toBeFocused();
       await settled(spot);
       if (covered) continue;
       clear++;
@@ -362,14 +415,21 @@ test.describe("Hotspots", () => {
     const hit = () =>
       page.evaluate(({ x, y }) => {
         const element = document.elementFromPoint(x, y);
-        return element?.closest("button")?.getAttribute("aria-label") ?? null;
+        return (
+          element
+            ?.closest(".clover-canvas-annotation")
+            ?.querySelector("input")
+            ?.getAttribute("aria-label") ?? null
+        );
       }, point);
     await expect.poll(hit).toBe("Line two");
     await page.mouse.move(point.x + 2, point.y);
     await expect(two).toHaveAttribute("data-active", "true");
     await page.mouse.click(point.x + 2, point.y);
-    await expect(two).toHaveAttribute("aria-current", "true");
-    await expect(one).not.toHaveAttribute("aria-current");
+    await expect(radio(page, "Line two")).toBeChecked();
+    await expect(radio(page, "Line one")).not.toBeChecked();
+    // The press took the focus with it, as a press on a button did.
+    await expect(radio(page, "Line two")).toBeFocused();
   });
 
   test("show their popover on keyboard focus at once, and hide it on Escape", async ({
@@ -379,11 +439,17 @@ test.describe("Hotspots", () => {
     await page.getByTestId("clover-canvas-viewport").focus();
     await page.keyboard.press("Tab");
     const line = hotspot(page, "Line one");
-    await expect(line).toBeFocused();
+    await expect(radio(page, "Line one")).toBeFocused();
     await expect.poll(seen(tipOf(line))).toBe(true);
     await page.keyboard.press("Escape");
     await expect.poll(seen(tipOf(line))).toBe(false);
-    await expect(line).toBeFocused();
+    await expect(radio(page, "Line one")).toBeFocused();
+    // The next, by an arrow key: its popover at once too.
+    await page.keyboard.press("ArrowDown");
+    await expect(radio(page, "A word in line one")).toBeFocused();
+    await expect
+      .poll(seen(tipOf(hotspot(page, "A word in line one"))))
+      .toBe(true);
   });
 
   test("keep a hotspot inside another within reach of the pointer", async ({
@@ -426,7 +492,7 @@ test.describe("Hotspots", () => {
       ["A tag", "xywh=600,300,400,200"],
       ["A comment", "xywh=600,300,400,200"],
     ]);
-    const twins = page.locator("button.clover-canvas-annotation");
+    const twins = page.locator(".clover-canvas-annotation");
     await twins.evaluateAll((elements) => {
       (window as any).__entered = 0;
       for (const element of elements)
@@ -455,10 +521,11 @@ test.describe("Hotspots", () => {
     await open(page);
     const bodyBox = await bodyBoxOf(page);
     await page.getByTestId("clover-canvas-viewport").focus();
-    for (const [name] of NOTES) {
-      await page.keyboard.press("Tab");
+    for (const [index, [name]] of NOTES.entries()) {
+      // Tab into the group, then the arrow keys through it.
+      await page.keyboard.press(index ? "ArrowDown" : "Tab");
       const spot = hotspot(page, name);
-      await expect(spot).toBeFocused();
+      await expect(radio(page, name)).toBeFocused();
       await settled(spot);
       const tip = tipOf(spot);
       await expect.poll(seen(tip)).toBe(true);
@@ -505,7 +572,7 @@ test.describe("Hotspots", () => {
     await page.getByTestId("clover-canvas-viewport").focus();
     await page.keyboard.press("Tab");
     const spot = hotspot(page, note);
-    await expect(spot).toBeFocused();
+    await expect(radio(page, note)).toBeFocused();
     const tip = tipOf(spot);
     await expect.poll(seen(tip)).toBe(true);
     expect(inside((await tip.boundingBox())!, bodyBox)).toBe(true);
@@ -532,7 +599,8 @@ test.describe("Hotspots", () => {
     await page.getByTestId("clover-canvas-viewport").focus();
     await page.keyboard.press("Tab");
     const spot = hotspot(page, note);
-    await expect(spot).toBeFocused();
+    const own = radio(page, note);
+    await expect(own).toBeFocused();
     const tip = tipOf(spot);
     await expect.poll(seen(tip)).toBe(true);
     expect(inside((await tip.boundingBox())!, bodyBox)).toBe(true);
@@ -554,7 +622,7 @@ test.describe("Hotspots", () => {
       .toBeLessThan(1);
     await page.keyboard.press("Home");
     await expect.poll(async () => (await scroll()).top).toBe(0);
-    await expect(spot).toBeFocused();
+    await expect(own).toBeFocused();
     if (isMobile) return;
 
     // The pointer, from the hotspot onto the note, keeps it; the wheel scrolls it there.
@@ -569,7 +637,7 @@ test.describe("Hotspots", () => {
     expect(await seen(tip)()).toBe(true);
     await page.mouse.down();
     await page.mouse.up();
-    await expect(spot).toBeFocused();
+    await expect(own).toBeFocused();
   });
 
   /*
@@ -603,10 +671,10 @@ test.describe("Hotspots", () => {
       await page.mouse.move(0, 0);
     }
     await page.getByTestId("clover-canvas-viewport").focus();
-    for (const [name] of notes) {
-      await page.keyboard.press("Tab");
+    for (const [index, [name]] of notes.entries()) {
+      await page.keyboard.press(index ? "ArrowDown" : "Tab");
       const spot = hotspot(page, name);
-      await expect(spot).toBeFocused();
+      await expect(radio(page, name)).toBeFocused();
       await settled(spot);
       await expect.poll(seen(tipOf(spot))).toBe(true);
       expect(inside((await tipOf(spot).boundingBox())!, bodyBox), name).toBe(
@@ -641,7 +709,7 @@ test.describe("Hotspots", () => {
 
     await page.getByTestId("clover-canvas-viewport").focus();
     await page.keyboard.press("Tab");
-    await expect(line).toBeFocused();
+    await expect(radio(page, "Line one")).toBeFocused();
     const active = await tones();
     expect(active.outline).toBe("solid");
     // The light line inside, the dark edge outside, the accent between.
@@ -662,10 +730,11 @@ test.describe("Hotspots", () => {
     await open(page, [["Fountain", "xywh=200,200,400,300"]]);
     const spot = hotspot(page, "Fountain");
     const viewport = page.getByTestId("clover-canvas-viewport");
+    const own = radio(page, "Fountain");
     const pick = async () => {
-      await spot.focus();
+      await own.focus();
       await page.keyboard.press("Enter");
-      await expect(spot).toHaveAttribute("aria-current", "true");
+      await expect(own).toBeChecked();
       // Focus moves on, and no pointer is over it: it is still the active one, named.
       await viewport.focus();
       await expect(spot).toHaveAttribute("data-active", "true");
@@ -673,7 +742,7 @@ test.describe("Hotspots", () => {
     };
     await pick();
     await page.keyboard.press("Escape");
-    await expect(spot).not.toHaveAttribute("aria-current");
+    await expect(own).not.toBeChecked();
     await expect.poll(seen(tipOf(spot))).toBe(false);
     // Escape was the Canvas's: focus stays where it was.
     await expect(viewport).toBeFocused();
@@ -686,7 +755,7 @@ test.describe("Hotspots", () => {
     const box = (await viewport.boundingBox())!;
     const corner = { x: box.x + 8, y: box.y + box.height - 8 };
     await page.mouse.click(corner.x, corner.y);
-    await expect(spot).not.toHaveAttribute("aria-current");
+    await expect(own).not.toBeChecked();
     await expect.poll(seen(tipOf(spot))).toBe(false);
     expect(await width()).toBe(before);
     // Nothing picked now: the next click zooms.
@@ -728,11 +797,9 @@ test.describe("Hotspots", () => {
       encodeURIComponent(JSON.stringify(state)),
     ).toString("base64url");
     await page.goto(`/?scene=composed&content=${encoded}`);
-    await expect(page.locator("button.clover-canvas-annotation")).toHaveCount(
-      2,
-    );
+    await expect(page.locator(".clover-canvas-annotation")).toHaveCount(2);
     const note = hotspot(page, "Hospital");
-    await expect(note).toHaveAttribute("aria-current", "true");
+    await expect(radio(page, "Hospital")).toBeChecked();
     await expect.poll(seen(tipOf(note))).toBe(true);
   });
 
@@ -746,15 +813,15 @@ test.describe("Hotspots", () => {
     ]);
     const masks = () =>
       page
-        .locator("button.clover-canvas-annotation")
+        .locator(".clover-canvas-annotation")
         .evaluateAll((spots) =>
           spots.map((spot) => getComputedStyle(spot).maskImage.slice(0, 4)),
         );
     expect(await masks()).toEqual(["none", "none"]);
     // The wide one active: the tall one, beneath it now, is masked where they cross.
-    await hotspot(page, "Wide").focus();
+    await radio(page, "Wide").focus();
     await expect.poll(masks).toEqual(["none", "url("]);
-    await hotspot(page, "Tall").focus();
+    await radio(page, "Tall").focus();
     await expect.poll(masks).toEqual(["url(", "none"]);
   });
 

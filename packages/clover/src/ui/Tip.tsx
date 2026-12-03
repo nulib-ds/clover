@@ -355,11 +355,13 @@ export function forwardShortcut(
   const target = event.target as HTMLElement;
   if (!viewport || target === viewport) return;
   // From inside the viewport only a hotspot's (the overlays'): the viewport takes its own.
-  if (viewport.contains(target) && !target.closest(".clover-canvas-overlays"))
-    return;
+  const hotspot = target.closest(".clover-canvas-overlays");
+  if (viewport.contains(target) && !hotspot) return;
   if (!SHORTCUT_KEYS.has(event.key)) return;
   if (event.altKey || event.metaKey || event.ctrlKey) return;
-  if (target.closest("input, select, textarea, [contenteditable]")) return;
+  // A field is typed into; a hotspot's radio is an `input` too, and takes no letters.
+  if (!hotspot && target.closest("input, select, textarea, [contenteditable]"))
+    return;
   event.preventDefault();
   viewport.dispatchEvent(
     new KeyboardEvent("keydown", {

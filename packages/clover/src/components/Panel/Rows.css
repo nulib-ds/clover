@@ -9,10 +9,11 @@
 :is(
   .clover-annotations-entry,
   .clover-canvas-choice-entry,
-  button.clover-contents-button,
-  .clover-transcript-cue > button,
-  button.clover-content-search-hit
+  .clover-contents-entry,
+  .clover-transcript-cue > label,
+  .clover-content-search-hit
 ) {
+  position: relative;
   box-sizing: border-box;
   width: 100%;
   margin: 0;
@@ -30,20 +31,20 @@
 :is(
     .clover-annotations-entry,
     .clover-canvas-choice-entry,
-    button.clover-contents-button,
-    .clover-transcript-cue > button,
-    button.clover-content-search-hit,
+    .clover-contents-entry,
+    .clover-transcript-cue > label,
+    .clover-content-search-hit,
     button.clover-contents-toggle
-  ):is(:hover, [data-highlighted="true"]):not(:disabled) {
+  ):is(:hover, [data-highlighted="true"]):not(:disabled, [data-disabled]) {
   background-color: var(--clover-color-secondary-muted, #e6e8eb);
 }
 
 :is(
   .clover-annotations-entry[data-selected="true"],
   .clover-canvas-choice-entry[data-selected="true"],
-  button.clover-contents-button[aria-current="true"],
-  .clover-transcript-cue[aria-current="true"] > button,
-  button.clover-content-search-hit[aria-current="true"]
+  .clover-contents-entry[data-selected="true"],
+  .clover-transcript-cue[data-selected="true"] > label,
+  .clover-content-search-hit[data-selected="true"]
 ) {
   border-inline-start-color: var(--clover-color-accent, #0065c3);
   /* The accent, faintly: whatever the accent is, never a color of its own. */
@@ -62,9 +63,9 @@
   :is(
     .clover-annotations-entry,
     .clover-canvas-choice-entry,
-    button.clover-contents-button,
-    .clover-transcript-cue > button,
-    button.clover-content-search-hit
+    .clover-contents-entry,
+    .clover-transcript-cue > label,
+    .clover-content-search-hit
   ) {
     border-inline-start-color: Canvas;
   }
@@ -72,9 +73,9 @@
   :is(
     .clover-annotations-entry[data-selected="true"],
     .clover-canvas-choice-entry[data-selected="true"],
-    button.clover-contents-button[aria-current="true"],
-    .clover-transcript-cue[aria-current="true"] > button,
-    button.clover-content-search-hit[aria-current="true"]
+    .clover-contents-entry[data-selected="true"],
+    .clover-transcript-cue[data-selected="true"] > label,
+    .clover-content-search-hit[data-selected="true"]
   ) {
     border-inline-start-color: Highlight;
   }
@@ -118,20 +119,59 @@
 
 /*
  * The entry is the radio (Mat, 2026-11-20: "we don't need to show the radio ui. the
- * entries just behave as wai aria radios"): its native radio stays, out of sight, for the
- * keyboard (one tab stop, the arrow keys) and assistive technology, as the annotations
- * menu's does (`Annotations/Annotations.css`); the one chosen is marked by the rows' accent edge, its
- * focus drawn around the entry (WCAG 2.4.7).
+ * entries just behave as wai aria radios"), wherever a row leads somewhere or chooses
+ * something: an annotation, in the Annotations list and the Canvas's menu, a Contents
+ * entry, a search's result, a transcript's cue, and a Choice's item. Its native radio
+ * stays, out of sight, for the keyboard (one tab stop, the arrow keys) and assistive
+ * technology; the one chosen is marked as its list marks it. Written once, here, for
+ * all of them.
+ *
+ * The radio lies over the whole of its entry, edge to edge (its start `3px` out, over
+ * the entry's own edge there), nothing of it drawn and no press taken:
+ * - focus is the entry's whole box, so a browser bringing it into sight brings the
+ *   entry, clear of a field held over the list, by the room the entry's own sheet
+ *   keeps for both (`scroll-margin-top`, `Search.css`, `Transcript.css`): on the 13px
+ *   radio in its corner, a result or a cue came to rest under the field (WCAG 2.4.11);
+ * - its focus ring is the radio's own outline, the accent's, 2px, inside the entry's
+ *   edge as the panel's disclosures have theirs (`ui/Chevron.css`; WCAG 2.4.7): in
+ *   every browser Clover is built for, where `:has()` on the entry drew none in those
+ *   without it, and inside, as an entry painted only near view clips what lies past
+ *   its edge (`Annotations.css`, `Search.css`).
  */
-label.clover-canvas-choice-entry > input {
+:is(
+    .clover-annotations-entry,
+    .clover-canvas-choice-entry,
+    .clover-contents-entry,
+    .clover-content-search-hit,
+    .clover-transcript-cue > label
+  )
+  > input {
   position: absolute;
+  inset: 0;
+  inset-inline-start: -3px;
+  box-sizing: border-box;
+  width: calc(100% + 3px);
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
   opacity: 0;
+  appearance: none;
   pointer-events: none;
 }
 
-.clover-canvas-choice-entry:has(> input:focus-visible) {
+:is(
+    .clover-annotations-entry,
+    .clover-canvas-choice-entry,
+    .clover-contents-entry,
+    .clover-content-search-hit,
+    .clover-transcript-cue > label
+  )
+  > input:focus-visible {
+  opacity: 1;
   outline: 2px solid var(--clover-color-accent, #0065c3);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 
 .clover-canvas-choice-text {

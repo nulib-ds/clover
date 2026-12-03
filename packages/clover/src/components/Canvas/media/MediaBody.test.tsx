@@ -27,6 +27,7 @@ import hessJson from "../../../fixtures/mocks/rudolf-hess-nuremberg/manifest.jso
 import { clearVttCache } from "../../../core/vtt";
 import { clearInfoCache } from "../../../lib/renderer/sources/imageService";
 import * as Clover from "../../../index";
+import { arrowTo } from "../../../ui/testing/radios";
 
 // Published fixtures, upgraded to Presentation 4 as Clover holds them.
 const audio = p4(audioJson);
@@ -503,11 +504,10 @@ describe("Canvas media", () => {
     const button = screen.getByRole("button", { name: "Chapters" });
     fireEvent.click(button);
 
-    // An arrow key checks the next radio and clicks it, with no pointer.
+    // An arrow key moves to the next radio, which goes to its chapter.
     const lunch = screen.getByRole("radio", { name: /Lunch/ });
-    act(() => lunch.focus());
-    fireEvent.keyDown(lunch, { key: "ArrowDown" });
-    fireEvent.click(lunch);
+    act(() => screen.getByRole("radio", { name: /Opening/ }).focus());
+    arrowTo(lunch);
     expect(element.currentTime).toBe(10);
     expect(button).toHaveAttribute("aria-expanded", "true");
     expect(lunch).toHaveFocus();
@@ -1023,8 +1023,9 @@ describe("Canvas media", () => {
         </Clover.Root>,
       );
       await transport();
-      const entry = await screen.findByRole("button", {
-        name: "Find in the recording: Soft laughter, rustling",
+      // Named as the Canvas's annotations menu names it: its time, then its words.
+      const entry = await screen.findByRole("radio", {
+        name: "11:42 Soft laughter, rustling",
       });
       fireEvent.click(entry);
       await act(async () => {});
@@ -1121,7 +1122,7 @@ describe("Canvas media", () => {
       expect(renderer.fitAnnotation).not.toHaveBeenCalled();
       act(() => element.dispatchEvent(new Event("seeked")));
       expect(hess()).not.toHaveAttribute("hidden");
-      expect(hess()).toHaveAttribute("aria-current", "true");
+      expect(hess()).toHaveAttribute("data-selected", "true");
       expect(renderer.overlays.move).toHaveBeenLastCalledWith(
         hess(),
         expect.objectContaining({ x: 262, y: 151 }),
@@ -1155,8 +1156,8 @@ describe("Canvas media", () => {
           <Spy />
         </Clover.Root>,
       );
-      const entry = await screen.findByRole("button", {
-        name: "Find in the recording: Hess shows distress",
+      const entry = await screen.findByRole("radio", {
+        name: "0:12 Hess shows distress",
       });
       // Listed where it starts.
       expect(entry.closest("li")).toHaveTextContent("0:12");

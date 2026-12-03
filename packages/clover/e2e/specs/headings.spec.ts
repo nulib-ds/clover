@@ -114,14 +114,14 @@ test("a Markdown note's headings nest under the panel's, its lists are lists", a
   await expect(body.locator("ul")).toHaveCSS("list-style-type", "disc");
   await expect(body.locator("ol")).toHaveCSS("list-style-type", "decimal");
 
-  // Named by its text, without Markdown's syntax: the entry's button and the hotspot.
+  // Named by its text, without Markdown's syntax: the entry's radio and the hotspot.
   const text = "Sources A letter of 1849 The Gazette Readings Third Fourth";
-  await expect(page.locator(".clover-annotations-show")).toHaveAccessibleName(
-    `Find on the image: ${text}`,
-  );
-  await expect(page.locator(".clover-canvas-annotation")).toHaveAccessibleName(
-    text,
-  );
+  await expect(
+    page.locator(".clover-annotations-entry > input"),
+  ).toHaveAccessibleName(text);
+  await expect(
+    page.locator(".clover-canvas-annotation > input"),
+  ).toHaveAccessibleName(text);
 
   // Axe's rules for headings and lists, at every impact.
   await page.addScriptTag({ path: axePath });
@@ -173,12 +173,12 @@ test("Chromium's own accessibility tree reads the note's headings and lists", as
       ?.value.value;
   expect(level("Sources")).toBe(4);
   expect(level("Readings")).toBe(5);
-  // The entry's button, named by the note's text and none of its syntax.
+  // The entry's radio, named by the note's text and none of its syntax.
   const names = nodes
-    .filter((node) => node.role?.value === "button")
+    .filter((node) => node.role?.value === "radio")
     .map((node) => node.name?.value.replace(/\s+/g, " "));
   expect(names).toContain(
-    "Find on the image: Sources A letter of 1849 The Gazette Readings Third Fourth",
+    "Sources A letter of 1849 The Gazette Readings Third Fourth",
   );
   // The note's two lists, beside the panel's own list of annotations.
   expect(

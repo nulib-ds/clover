@@ -7,10 +7,10 @@ import type { Manifest } from "../../core/presentation";
 import type { ThumbnailSource } from "../../core/thumbnail";
 import { type LocalizedValue, localize } from "../../core/value";
 import type { CloverRequest } from "../../core/request";
-import { langWithin } from "../../i18n/config";
 import { languageProps } from "../../i18n/direction";
 import { EntryPicture } from "../../ui/EntryPicture";
-import { visuallyHidden } from "../../ui/visuallyHidden";
+import { pointedAt, radioPick } from "../../ui/radioPick";
+import { useUniqueId } from "../../ui/useUniqueId";
 
 /**
  * The georeferenced images of the Root's resource (Georeference Extension annotations), as
@@ -102,9 +102,12 @@ function listPlaces(
 export function PlaceContent({
   place,
   request,
+  nameId,
 }: {
   place: Place;
   request?: CloverRequest;
+  /** An id for its name, where a radio beside it is named by it. */
+  nameId?: string;
 }) {
   return (
     <>
@@ -121,6 +124,7 @@ export function PlaceContent({
       </span>
       <div className="clover-annotations-body clover-cue-text">
         <span
+          id={nameId}
           className="clover-annotations-text"
           {...languageProps(place.name.lang)}
         >
@@ -133,69 +137,58 @@ export function PlaceContent({
 
 /**
  * One georeferenced image in the list, as an annotation is: pressed anywhere to show it on
- * the map, and, for the keyboard, a button out of sight that does the same, "Find on the
- * map" and its name, pressed while the map shows it (`asked`).
+ * the map, and a radio of the list's group, out of sight, named by the image's name and
+ * saying, before it is chosen, that it opens the map ("Find on the map", `onMap`; WCAG
+ * 3.2.2). Shown as it is picked (a press, Space or Enter), never on an arrow key's move,
+ * which only moves to it, as the Canvas's annotations menu has it; checked while the map
+ * shows it (`asked`), and picked again, asked for again.
  */
 export function PlaceEntry({
   place,
+  name,
+  onMap,
   asked,
   pointed,
-  show,
-  hostLanguage,
   request,
   onAsk,
   onHighlight,
 }: {
   place: Place;
-  /** The one the map shows (`clover.place`), marked as a picked annotation is. */
+  /** The list's radio group. */
+  name: string;
+  /** The id of the words saying a choice opens the map. */
+  onMap: string;
+  /** The one the map shows (`clover.place`), checked as a picked annotation is. */
   asked: boolean;
   /** Pointed at, in the list or on the map. */
   pointed: boolean;
-  /** Clover's interface words for finding it on the map, with their language. */
-  show: LocalizedValue;
-  hostLanguage?: string;
   request?: CloverRequest;
   onAsk: (place: Place) => void;
   onHighlight: (id: string | null) => void;
 }) {
-  // Clover's words and the place's: both in the page's language, or each in its own.
-  const oneLanguage = !show.lang && !langWithin(place.name.lang, hostLanguage);
+  const nameId = useUniqueId();
   return (
     <li
       className="clover-annotations-entry clover-annotations-place"
       data-entry={place.key}
       data-selected={asked}
       data-highlighted={pointed}
-      // Pointed at: the Root's, so its map outlines it.
-      onMouseEnter={() => onHighlight(place.overlay)}
-      onMouseLeave={() => onHighlight(null)}
-      onFocus={() => onHighlight(place.overlay)}
-      onBlur={() => onHighlight(null)}
-      // A press anywhere on it; the button below is the keyboard's way in.
+      // Pointed at, or in focus: the Root's, so its map outlines it.
+      {...pointedAt(pointed, (on) => onHighlight(on ? place.overlay : null))}
+      // A press anywhere on it; its radio is the keyboard's way in.
       onClick={(event) => {
-        if ((event.target as Element).closest("a, button")) return;
+        if ((event.target as Element).closest("a, button, input")) return;
         onAsk(place);
       }}
     >
-      <PlaceContent place={place} request={request} />
-      <button
-        type="button"
-        className="clover-annotations-show"
-        // The place the map shows, as a row marks the current one; a press asks again.
-        aria-current={asked ? "true" : undefined}
-        aria-label={
-          oneLanguage ? `${show.text}: ${place.name.text}` : undefined
-        }
-        style={visuallyHidden}
-        onClick={() => onAsk(place)}
-      >
-        {!oneLanguage && (
-          <>
-            <span {...languageProps(show.lang)}>{show.text}:</span>{" "}
-            <span {...languageProps(place.name.lang)}>{place.name.text}</span>
-          </>
-        )}
-      </button>
+      <input
+        type="radio"
+        name={name}
+        aria-labelledby={nameId}
+        aria-describedby={onMap}
+        {...radioPick({ checked: asked, onPick: () => onAsk(place) })}
+      />
+      <PlaceContent place={place} request={request} nameId={nameId} />
     </li>
   );
 }

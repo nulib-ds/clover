@@ -17,6 +17,8 @@ import { clearVttCache } from "../../core/vtt";
 import { initCloverI18n } from "../../i18n";
 import * as Clover from "../../index";
 import { useClover } from "../../react/context";
+import { loadedVideo } from "../../ui/testing/media";
+import { arrowTo } from "../../ui/testing/radios";
 
 /*
  * Cookbook 0074 with its label in one language: with the label in two, the Root offers
@@ -57,14 +59,19 @@ async function renderTranscript() {
       <Clover.Transcript />
     </Clover.Root>,
   );
-  return screen.findAllByRole("button", { name: /Good manners|at lunch/ });
+  // Each cue a radio, as a chapter is in Contents: named by its time, voice and words.
+  return screen.findAllByRole("radio", { name: /Good manners|at lunch/ });
 }
 
 describe("Transcript", () => {
   it("lists the view's caption cues, with their times and speakers", async () => {
     const cues = await renderTranscript();
     expect(cues).toHaveLength(2);
-    expect(cues[1]).toHaveTextContent("0:04Narrator: at lunch");
+    expect(cues[1].closest("label")).toHaveTextContent(
+      "0:04Narrator: at lunch",
+    );
+    // One group, so one tab stop for the whole transcript.
+    expect(cues[0]).toHaveAttribute("name", cues[1].getAttribute("name"));
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -84,22 +91,51 @@ describe("Transcript", () => {
         video.dispatchEvent(new Event("timeupdate"));
       });
     at(1.5);
+    // The cue playing is the one checked, and its row marked.
     const items = screen.getAllByRole("listitem");
-    expect(items[0]).toHaveAttribute("aria-current", "true");
+    const radios = screen.getAllByRole("radio");
+    expect(radios[0]).toBeChecked();
+    expect(items[0]).toHaveAttribute("data-selected", "true");
     at(4.5);
-    expect(items[1]).toHaveAttribute("aria-current", "true");
-    expect(items[0]).not.toHaveAttribute("aria-current");
+    expect(radios[1]).toBeChecked();
+    expect(radios[0]).not.toBeChecked();
+    expect(items[0]).not.toHaveAttribute("data-selected");
     at(3.5);
-    expect(items.some((item) => item.hasAttribute("aria-current"))).toBe(false);
+    expect(radios.some((radio) => (radio as HTMLInputElement).checked)).toBe(
+      false,
+    );
     expect(writes).not.toHaveBeenCalled();
   });
 
   it("seeks the media to a cue when pressed", async () => {
     const cues = await renderTranscript();
-    const video = document.createElement("video");
+    const video = loadedVideo();
     act(() => clover.media.emit(video));
     fireEvent.click(cues[1]);
     expect(video.currentTime).toBe(4);
+  });
+
+  /*
+   * Its keys are Contents' and the Annotations list's (`ui/radioPick`): an arrow key's
+   * move goes to the cue it reaches and starts nothing (WCAG 3.2.2); Space, Enter or a
+   * press plays from there.
+   */
+  it("only goes to the cue an arrow key reaches, and plays the one picked", async () => {
+    const cues = await renderTranscript();
+    const video = loadedVideo();
+    const play = vi.fn(() => Promise.resolve());
+    Object.defineProperty(video, "play", { value: play });
+    Object.defineProperty(video, "currentTime", { value: 0, writable: true });
+    act(() => clover.media.emit(video));
+    arrowTo(cues[1]);
+    expect(cues[1]).toHaveFocus();
+    expect(video.currentTime).toBe(4);
+    expect(play).not.toHaveBeenCalled();
+    fireEvent.keyDown(cues[1], { key: " " });
+    expect(play).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(cues[0], { key: "Enter" });
+    expect(video.currentTime).toBeLessThan(4);
+    expect(play).toHaveBeenCalledTimes(2);
   });
 
   it("goes to the cue's time when nothing is playing yet", async () => {
@@ -109,6 +145,50 @@ describe("Transcript", () => {
       canvasId: captionsJson.items[0].id,
       time: 4,
     });
+  });
+
+  /*
+   * A recording still loading (opened from its still by the first key) takes no time yet:
+   * one set on it is lost to the time it opens at. So each cue reached meanwhile is asked
+   * of the Root, which opens the recording at the last. One picked is asked to play in
+   * the press as well: a browser may refuse a play that comes later, by itself (Safari).
+   */
+  it("asks the Root for a cue's time while its recording is still loading, and the recording to play within the press", async () => {
+    const cues = await renderTranscript();
+    const video = document.createElement("video");
+    const play = vi.fn(() => Promise.resolve());
+    Object.defineProperty(video, "play", { value: play });
+    act(() => clover.media.emit(video));
+    expect(video.readyState).toBe(0);
+    arrowTo(cues[1]);
+    expect(video.currentTime).toBe(0);
+    expect(clover.store.get().target).toEqual({
+      canvasId: captionsJson.items[0].id,
+      time: 4,
+    });
+    expect(play).not.toHaveBeenCalled();
+    // Picked: the Root plays from there once it can, and the recording is asked now.
+    fireEvent.keyDown(cues[0], { key: "Enter" });
+    expect(clover.store.get().target).toMatchObject({
+      time: 1,
+      autoplay: true,
+    });
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  // As a seek begins the time is the one sought: marked then, not as its frames arrive.
+  it("marks the cue a seek is going to as the seek begins", async () => {
+    await renderTranscript();
+    const video = loadedVideo();
+    act(() => clover.media.emit(video));
+    act(() => {
+      Object.defineProperty(video, "currentTime", {
+        configurable: true,
+        value: 4.5,
+      });
+      video.dispatchEvent(new Event("seeking"));
+    });
+    expect(screen.getAllByRole("radio")[1]).toBeChecked();
   });
 
   it("offers its caption files by their language codes, each named by its label in that label's language", async () => {
@@ -205,7 +285,7 @@ describe("Transcript", () => {
     fireEvent.click(screen.getByRole("radio", { name: /^EN / }));
     expect(clover.captions.get()).toBe(en.id);
     // Its cues, read from the English file.
-    await screen.findAllByRole("button", { name: /Good manners|at lunch/ });
+    await screen.findAllByRole("radio", { name: /Good manners|at lunch/ });
   });
 
   // Mat, 2026-10-28: "there should be one language toggle. always let root win".
@@ -234,7 +314,9 @@ describe("Transcript", () => {
     ).toBeInTheDocument();
     const transcript =
       container.querySelector<HTMLElement>(".clover-transcript")!;
-    expect(within(transcript).queryByRole("radio")).toBeNull();
+    // Its cues are radios; its files' languages, a group of their own, are not offered.
+    expect(within(transcript).queryByRole("group")).toBeNull();
+    expect(transcript.querySelector(".clover-transcript-languages")).toBeNull();
   });
 
   it("shows a transcript as plain text in its paragraphs, read as the file is encoded (Cookbook 0017)", async () => {
@@ -305,7 +387,7 @@ describe("Transcript", () => {
       </Clover.Root>,
     );
     expect(
-      await screen.findAllByRole("button", { name: /Good manners|at lunch/ }),
+      await screen.findAllByRole("radio", { name: /Good manners|at lunch/ }),
     ).toHaveLength(2);
     // Not a caption track: the Root's language does not choose it for the captions.
     expect(clover.captions.get()).toBeNull();
@@ -321,7 +403,7 @@ describe("Transcript", () => {
         <Clover.Transcript />
       </Clover.Root>,
     );
-    await screen.findAllByRole("button", { name: /Good manners|at lunch/ });
+    await screen.findAllByRole("radio", { name: /Good manners|at lunch/ });
     await waitFor(() =>
       expect(clover.captions.get()).toBe(
         captionsJson.items[0].annotations[0].items[0].body.id,
@@ -433,7 +515,10 @@ describe("Transcript", () => {
       bottom: 100,
     } as DOMRect);
     fireEvent.click(await screen.findByRole("button", { name: "Transcript" }));
-    const cue = await screen.findByRole("button", { name: /at lunch/ });
+    // The cue's label is what is brought into view: its radio is out of sight within it.
+    const cue = (
+      await screen.findByRole("radio", { name: /at lunch/ })
+    ).closest("label")!;
     vi.spyOn(cue, "getBoundingClientRect").mockReturnValue({
       top: 300,
       bottom: 320,
@@ -452,7 +537,7 @@ describe("Transcript", () => {
       });
       video.dispatchEvent(new Event("timeupdate"));
     });
-    expect(cue.parentElement).toHaveAttribute("aria-current", "true");
+    expect(cue.parentElement).toHaveAttribute("data-selected", "true");
     expect(box.scrollBy).not.toHaveBeenCalled();
 
     // Opened again, it is at that cue at once.
@@ -498,7 +583,7 @@ ${Array.from({ length: 100 }, (_, n) => {
         <Clover.Transcript />
       </Clover.Root>,
     );
-    await screen.findByRole("button", { name: /Line 0/ });
+    await screen.findByRole("radio", { name: /Line 0/ });
     return screen.getByRole("searchbox", { name: "Search" });
   }
 
@@ -512,7 +597,8 @@ ${Array.from({ length: 100 }, (_, n) => {
     // Each place the words are, marked; case aside.
     expect(
       screen
-        .getByRole("button", { name: /Lunch 1, at lunch/ })
+        .getByRole("radio", { name: /Lunch 1, at lunch/ })
+        .closest("label")!
         .querySelectorAll("mark"),
     ).toHaveLength(2);
     expect(video.currentTime).toBe(0);
@@ -520,7 +606,7 @@ ${Array.from({ length: 100 }, (_, n) => {
 
   it("steps through the matches, seeking each, and Enter goes too", async () => {
     const field = await renderFind();
-    const video = document.createElement("video");
+    const video = loadedVideo();
     act(() => clover.media.emit(video));
     fireEvent.change(field, { target: { value: "lunch" } });
     await screen.findByText("Result 1 of 3");
@@ -537,7 +623,7 @@ ${Array.from({ length: 100 }, (_, n) => {
     await screen.findByText("Result 3 of 3");
     expect(video.currentTime).toBe(90 * 60);
     expect(
-      screen.getByRole("button", { name: /Lunch 90, at lunch/ }),
+      screen.getByRole("radio", { name: /Lunch 90, at lunch/ }),
     ).toBeInTheDocument();
   });
 
@@ -596,7 +682,7 @@ describe("A long transcript", () => {
         <Clover.Transcript />
       </Clover.Root>,
     );
-    await screen.findByRole("button", { name: /Line 0/ });
+    await screen.findByRole("radio", { name: /Line 0/ });
     const drawn = () =>
       document.querySelectorAll(".clover-transcript-cue").length;
     expect(drawn()).toBe(40);
@@ -604,7 +690,7 @@ describe("A long transcript", () => {
     await waitFor(() => expect(observers).not.toHaveLength(0));
     act(() => observers.at(-1)!([{ isIntersecting: true }]));
     await waitFor(() => expect(drawn()).toBe(80));
-    fireEvent.focus(screen.getByRole("button", { name: /Line 77/ }));
+    fireEvent.focus(screen.getByRole("radio", { name: /Line 77/ }));
     await waitFor(() => expect(drawn()).toBe(100));
   });
 });

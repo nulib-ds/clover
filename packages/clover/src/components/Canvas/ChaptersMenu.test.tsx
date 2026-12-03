@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import ChaptersMenu from "./ChaptersMenu";
+import { arrowTo } from "../../ui/testing/radios";
 
 const chapters = [
   { id: "a", label: "Arrival", start: 0, end: 30 },
@@ -32,12 +33,6 @@ function menu(overStill: boolean) {
   return { onChapter, onClose };
 }
 
-/** An arrow key's move to a radio, as a browser checks it: the key, then the change. */
-function arrowTo(radio: HTMLElement) {
-  fireEvent.keyDown(radio, { key: "ArrowDown" });
-  fireEvent.click(radio);
-}
-
 describe("ChaptersMenu", () => {
   // Titled at its top, as the annotations menu is, the title naming its group.
   it("shows its title, which names the group of chapters", () => {
@@ -48,9 +43,21 @@ describe("ChaptersMenu", () => {
   });
 
   it("goes to each chapter the arrow keys reach while the recording is open", () => {
-    const { onChapter } = menu(false);
+    const { onChapter, onClose } = menu(false);
     arrowTo(screen.getByRole("radio", { name: /Landing/ }));
     expect(onChapter).toHaveBeenCalledWith(30);
+    // And stays open, to move on to the next.
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  // Space picks, as it does in the annotations menu and in Contents: there, and closed.
+  it("goes there and closes on Space, as on Enter and a press", () => {
+    const { onChapter, onClose } = menu(false);
+    const fire = screen.getByRole("radio", { name: /Fire/ });
+    fireEvent.keyDown(fire, { key: " " });
+    expect(onChapter).toHaveBeenCalledTimes(1);
+    expect(onChapter).toHaveBeenCalledWith(60);
+    expect(onClose).toHaveBeenCalledWith(true);
   });
 
   /*
@@ -69,10 +76,11 @@ describe("ChaptersMenu", () => {
   });
 
   it("over the still, a press goes there at once", () => {
-    const { onChapter } = menu(true);
+    const { onChapter, onClose } = menu(true);
     const fire = screen.getByRole("radio", { name: /Fire/ });
     fireEvent.pointerDown(fire.closest("label")!);
     fireEvent.click(fire);
     expect(onChapter).toHaveBeenCalledWith(60);
+    expect(onClose).toHaveBeenCalledWith(true);
   });
 });

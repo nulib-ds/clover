@@ -207,8 +207,8 @@ export type CanvasViewProps = CloverCanvasProps & {
   /** What it draws on: Canvas's renderer, or a Timeline's surface (`surface.ts`). */
   surface: MakeSurface;
   /**
-   * Counts the asks for the annotation selected already ("Find on the image" again, the
-   * Root's `found`): each one frames it again (`AnnotationState`).
+   * Counts the asks for the annotation selected already (its entry in the Annotations
+   * list picked again, the Root's `found`): each one frames it again (`AnnotationState`).
    */
   refind?: number;
   /**

@@ -121,9 +121,9 @@ const ConnectedCanvas: React.FC<CanvasViewProps> = ({
   );
   const selectedAnnotation = useCloverSelector((state) => state.annotationId);
   /*
-   * The annotation selected already, asked for again ("Find on the image" once the view
-   * has moved, Cookbook 0021): framed again (`refind`), as a new one is framed as it is
-   * selected, focus staying where the reader asked.
+   * The annotation selected already, asked for again (its entry in the Annotations list
+   * picked again once the view has moved, Cookbook 0021): framed again (`refind`), as a
+   * new one is framed as it is selected, focus staying where the reader asked.
    */
   const selectedRef = useRef(selectedAnnotation);
   selectedRef.current = selectedAnnotation;
