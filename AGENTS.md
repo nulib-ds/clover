@@ -588,7 +588,14 @@ deadline.
     `?iiif-content=` names, and searches it for `?q=` (Mat, 2026-11-12: "helpful for
     sharing link examples"). Each search in its Viewer (`onSearchChange`) is written back
     to the address, never to state, so the Viewer is not drawn again, and a template
-    switch keeps it while another resource drops it. iiif.io's recipe pages link to
+    switch keeps it while another resource drops it. A link naming no template (`?t=`)
+    opens a GlamScribe Manifest (from `glamscribe.com` or its subdomains, by a content
+    state's root or the address itself) in Document (Mat, 2026-12-03: "the default viewer
+    should instead be Document"): the type a content state declares, else the resource's
+    own, read before the Viewer opens, so it opens once (`PUBLISHER_TEMPLATES`,
+    `docs/lib/link-template.ts`, where another publisher's rule goes); the link the
+    playground writes for such a resource names Default too (`t=default`), so it holds.
+    iiif.io's recipe pages link to
     `…/docs/viewer/demo?iiif-content=<manifest>`, the demo's old address, which the 404
     table forwards to the homepage with its query: never drop that forward. The
     Cookbook's recipes are listed on the homepage, in its Viewing field, tucked away at

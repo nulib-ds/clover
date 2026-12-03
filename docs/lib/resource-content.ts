@@ -52,20 +52,47 @@ const firstTarget = (state: Record<string, any>) => {
     : { target: named, selectors: [] as any[] };
 };
 
+/**
+ * The Manifest or Collection a content state names: its target, or what its target is
+ * `partOf`; a target given only as an address, as that address.
+ */
+const namedRoot = (state: Record<string, any>) => {
+  const { target } = firstTarget(state);
+  if (typeof target === "string") return target;
+  const parents = target?.partOf;
+  return isRoot(target)
+    ? target
+    : (Array.isArray(parents) ? parents : [parents]).find(isRoot);
+};
+
 /** The resource itself, or the Manifest or Collection named by a content state. */
 export const rootAddress = (content: string) => {
   const direct = webAddress(content);
   if (direct) return direct;
   const state = decodeContentState(content);
   if (!state) return undefined;
-  const { target } = firstTarget(state);
-  if (typeof target === "string") return webAddress(target.split("#")[0]);
-  const parents = target?.partOf;
-  const root = isRoot(target)
-    ? target
-    : (Array.isArray(parents) ? parents : [parents]).find(isRoot);
+  const root = namedRoot(state);
+  if (typeof root === "string") return webAddress(root.split("#")[0]);
   const id = root?.id ?? root?.["@id"];
   return typeof id === "string" ? webAddress(id.split("#")[0]) : undefined;
+};
+
+/** A resource's `type`, or Presentation 2's `@type` without its `sc:`: "Manifest". */
+export const resourceType = (resource: any): string | undefined => {
+  const type = resource?.type ?? resource?.["@type"];
+  return typeof type === "string" ? type.replace(/^sc:/, "") : undefined;
+};
+
+/**
+ * The type of the Manifest or Collection a content state names, as the state declares it;
+ * none for a web address, or a state naming its root by address alone, whose type only
+ * the resource says.
+ */
+export const rootType = (content: string) => {
+  if (webAddress(content)) return undefined;
+  const state = decodeContentState(content);
+  const root = state && namedRoot(state);
+  return root && typeof root === "object" ? resourceType(root) : undefined;
 };
 
 /** A Manifest's Canvases (or Timelines and Scenes) by id, in its order. */
