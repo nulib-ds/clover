@@ -16,6 +16,7 @@ import {
   templateSpecs,
 } from "docs/components/Playground/playground-config";
 import ResourceField, { OWN } from "docs/components/Playground/ResourceField";
+import { publisherRule, publisherTemplate } from "docs/lib/link-template";
 import { loadMapWorker, useMapWorker } from "docs/lib/map-worker";
 import {
   normalizeHex,
@@ -272,9 +273,22 @@ const Playground = forwardRef<PlaygroundHandle, PlaygroundProps>(
         search.current = { query: "", on: shown };
     };
 
+    /*
+     * A link that names no template opens its publisher's, where it has one
+     * (`publisherTemplate`): GlamScribe's Manifests in Document. Where the link does not
+     * say what it opens, the Viewer waits while its type is read, so it opens once, in
+     * that template. A choice made meanwhile wins (`chosen`).
+     */
+    const [deciding, setDeciding] = useState(false);
+    const chosen = useRef(0);
+    const choose = () => {
+      chosen.current++;
+      setDeciding(false);
+    };
+
     /* A map's worker is set before its resource opens, and only for one that has places. */
     const mapReady = useMapWorker(Boolean(entry?.map));
-    const ready = Boolean(resource) && (!entry?.map || mapReady);
+    const ready = Boolean(resource) && (!entry?.map || mapReady) && !deciding;
 
     // The page hears of each resource once it can open, as the Viewer opens it.
     const heard = useRef(onResourceChange);
@@ -292,15 +306,24 @@ const Playground = forwardRef<PlaygroundHandle, PlaygroundProps>(
     useEffect(() => {
       if (!router.isReady || !origin) return;
       const q = router.query;
-      const next = (
+      const named =
         typeof q.t === "string" && templateOrder.includes(q.t as TemplateKey)
-          ? q.t
-          : "default"
-      ) as TemplateKey;
+          ? (q.t as TemplateKey)
+          : undefined;
+      const next = named ?? "default";
       setActive(next);
       const shared = q["iiif-content"];
       const content =
         typeof shared === "string" && shared.trim() ? shared.trim() : undefined;
+      if (content && !named && publisherRule(content)) {
+        const round = chosen.current;
+        setDeciding(true);
+        publisherTemplate(content)
+          .then((template) => {
+            if (template && chosen.current === round) setActive(template);
+          })
+          .finally(() => setDeciding(false));
+      }
       if (content) {
         const match = resources.find((r) => addressOf(r) === content);
         if (match) {
@@ -330,12 +353,14 @@ const Playground = forwardRef<PlaygroundHandle, PlaygroundProps>(
     /**
      * Mirror the shareable parts of the state into the URL, without a navigation. Only what
      * differs from a first visit is named: the template, unless it is Default, the
-     * resource, once the reader has picked one, and the search on what is shown.
+     * resource, once the reader has picked one, and the search on what is shown. A
+     * resource whose publisher has a template of its own names Default too, as a link
+     * without it opens theirs.
      */
     const syncUrl = useCallback(
       (t: TemplateKey, content: string | null, shown: string | null) => {
         const query: Record<string, string> = {};
-        if (t !== "default") query.t = t;
+        if (t !== "default" || (content && publisherRule(content))) query.t = t;
         if (content) query["iiif-content"] = content;
         if (search.current.on === shown && search.current.query)
           query.q = search.current.query;
@@ -378,6 +403,7 @@ const Playground = forwardRef<PlaygroundHandle, PlaygroundProps>(
 
     /* A template opens the Viewer again: on the same resource, with its last search. */
     const selectTemplate = (key: TemplateKey) => {
+      choose();
       const shown = picked
         ? resource
         : addressOfKey(templateSpecs[key].defaultResource);
@@ -388,8 +414,9 @@ const Playground = forwardRef<PlaygroundHandle, PlaygroundProps>(
     };
 
     const selectResource = (key: string) => {
-      const chosen = resourceByKey(key);
-      const shown = chosen ? addressOf(chosen) : null;
+      choose();
+      const found = resourceByKey(key);
+      const shown = found ? addressOf(found) : null;
       if (shown !== resource) {
         moveTo(shown);
         setOpening(undefined);
@@ -400,6 +427,7 @@ const Playground = forwardRef<PlaygroundHandle, PlaygroundProps>(
 
     /* The reader's own: an address or a content state, which may have places. */
     const openOwn = (content: string) => {
+      choose();
       if (content !== resource) {
         moveTo(content);
         setOpening(undefined);

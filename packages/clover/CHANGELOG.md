@@ -11,6 +11,13 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **An AnnotationCollection is read to its last page.** One given as the content, or as
+  the Root's `annotations`, was followed from `first` through `next` for 100 pages at
+  most, so a book's transcription with a page for each of its 188 pages lost the last 88.
+  Every page is read now, each once: a `next` that leads back still ends the walk.
+
 ## [4.12.7] - 2026-12-02
 
 ### Changed
