@@ -96,33 +96,14 @@
  * A switch over an example, outside its card (`ExampleSwitch`; Mat, 2026-11-01: "move
  * this above the example, out of the dropshadow container … keep styling the same for all
  * segmented controls"): every example's alike, a fieldset at the example's start (Mat,
- * 2026-11-01: "don't center"), the buttons large. The segmented control's edge is the
- * fieldset's, its legend set into the top edge, which stops at the legend's ends (Mat,
- * 2026-11-01: "make the hairline border … hit the left/right edges of the resource
- * label"), clear of the corner's curve; the legend small and muted, as Clover's menus key
- * theirs. `m` over the card it switches.
+ * 2026-11-01: "don't center"), the buttons large, in the frame every switch has, the
+ * header's too (`.code-switch-frame` and its legend, `layout.css`; Mat, 2026-11-01:
+ * "make the hairline border … hit the left/right edges of the resource label"). `m` over
+ * the card it switches. Each rule here names the fieldset, so it outranks the frame's
+ * own, whichever stylesheet loads last.
  */
-/* Its edge the midtone gray (Mat, 2026-11-01): a group's bound, not a control's. */
-.switchAbove {
-  border: 1px solid var(--gray-8);
-  border-radius: var(--radius-4);
+fieldset.switchAbove {
   margin: var(--clover-space-xl, 2.618rem) 0 var(--clover-space-l, 1.618rem);
-  max-width: 100%;
-  min-inline-size: 0;
-  padding: var(--clover-space-xs, 0.382rem);
-  width: fit-content;
-}
-
-/*
- * The same room inside the edge all around (Mat, 2026-11-01): a fieldset starts its
- * content under its legend, which hangs half its height below the edge, so the choices
- * go back up by that much. Many choices (the languages) wrap.
- */
-/* A block of its own: an inline one would sit on a line as tall as the page's text. */
-.switchAbove > :global(.code-switch) {
-  display: flex;
-  flex-wrap: wrap;
-  margin-top: calc(0.5px - var(--clover-text-xs, 0.764rem) / 2);
 }
 
 /*
@@ -133,7 +114,7 @@
  * at rest, filled once checked, its mark in the fill's color; the browser's own checkbox
  * where forced colors are on.
  */
-.checksAbove {
+fieldset.checksAbove {
   width: 100%;
 }
 
@@ -282,22 +263,9 @@ label.check .checkBox > input[type="checkbox"]:checked + .checkMark {
   margin-top: 0;
 }
 
-.switchAbove .switchLabel {
-  color: var(--gray-11);
-  font-family: inherit;
-  font-size: var(--clover-text-xs, 0.764rem);
-  font-weight: var(--weight-regular, 400);
-  line-height: 1;
-  margin-inline-start: var(--clover-space-s, 0.618rem);
-  padding: 0 var(--clover-space-2xs, 0.236rem);
-  /* Its letters a little over the edge, not centered on it (Mat, 2026-11-01). */
-  position: relative;
-  top: -0.2em;
-}
-
 /* On a phone, the choices share the row: one line, the label over them. */
 @media (max-width: 30rem) {
-  .switchAbove {
+  fieldset.switchAbove {
     width: auto;
   }
 

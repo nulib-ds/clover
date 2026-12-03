@@ -19,6 +19,27 @@
 }
 
 /*
+ * The header's edge, as Nextra draws it under the navbar (`nextra-border`: its light
+ * gray, its dark one on a dark page, a stronger one where more contrast is asked for), by
+ * the properties Nextra reads, so what takes it never drifts from the line under the
+ * header: every switch's frame (`.code-switch-frame`; Mat, 2026-12-02).
+ */
+:root {
+  --header-edge: var(--x-color-gray-200);
+}
+
+:root.dark {
+  --header-edge: var(--x-color-neutral-800);
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  :root.dark {
+    --header-edge: var(--x-color-neutral-400);
+  }
+}
+
+/*
  * Under the navbar, the line saying whose project Clover is (`docs/components/
  * Subheader.tsx`): a small acknowledgment in the corner, on the page's own ground, no
  * band or edge of its own (Mat, 2026-10-20; a band was tried and taken off, 2026-10-25),
@@ -899,8 +920,10 @@ nav.nextra-toc:empty ~ article {
 
 /*
  * The header's switch for the docs' code, React or Web Components (`CodeSwitch.tsx`),
- * drawn as the Transcript's EN | TXT is (`Transcript.css`; Mat, 2026-10-21): pills with
- * no frame around them, the text small and semibold, muted until chosen. The chosen one in
+ * its choices drawn as the Transcript's EN | TXT is (`Transcript.css`; Mat, 2026-10-21):
+ * the text small and semibold, muted until chosen, in the frame every switch has, here
+ * smaller and with no legend (`.code-switch-frame`, below; Mat, 2026-12-02). The chosen
+ * one in
  * the Viewer's controls' dark fill, its text white, not the accent (Mat, 2026-10-21: the
  * accent drew the eye from the page), and light on a dark page, where the dark would
  * vanish (16:1 against the page and for its text; WCAG 1.4.11, 1.4.3); under the pointer
@@ -908,9 +931,9 @@ nav.nextra-toc:empty ~ article {
  * weight, so the header never shifts. Each label holds its native radio, transparent and
  * over the whole of it, so a press anywhere on it chooses it. Which is chosen comes from
  * the page's root (`data-code`, set before the page paints), so it is right before the
- * page hydrates. 28px tall (2.5.8).
+ * page hydrates. 28px tall in the header, 32px over an example (2.5.8).
  */
-/* One size for every switch, the header's and the examples' (Mat, 2026-11-01). */
+/* One size for the examples' switches (Mat, 2026-11-01); the header's is smaller, below. */
 .code-switch {
   display: inline-flex;
   flex: none;
@@ -955,6 +978,77 @@ nav.nextra-toc:empty ~ article {
   .code-switch-option[data-option="web-components"] {
   background: var(--gray-12);
   color: var(--color-background);
+}
+
+/*
+ * A switch's frame, the header's and every example's (`CodeSwitch`, `ExampleSwitch`; Mat,
+ * 2026-11-01, for the examples', and 2026-12-02 for the header's: "make reac/web
+ * component toggle look like this"): its hairline the one under the header
+ * (`--header-edge`; Mat, 2026-12-02: "border should be same border underheader", "border
+ * here and in other control toggles should match"; the midtone gray, `--gray-8`, from
+ * 2026-11-01), a group's bound and not a control's: each choice is told by its words and
+ * the chosen one by its fill, so the frame needs no 3:1 of its own (WCAG 1.4.11). An
+ * example's is a fieldset, its legend set into the top
+ * edge, which stops at the legend's ends, clear of the corner's curve; the legend small
+ * and muted, as Clover's menus key theirs, its letters a little over the edge, not
+ * centered on it. The same room inside the edge all around: a fieldset starts its content
+ * under its legend, which hangs half its height below the edge, so the choices go back
+ * up by that much. Many choices (the languages) wrap.
+ */
+.code-switch-frame {
+  border: 1px solid var(--header-edge);
+  border-radius: var(--radius-4);
+  margin: 0;
+  max-width: 100%;
+  min-inline-size: 0;
+  padding: var(--clover-space-xs, 0.382rem);
+  width: fit-content;
+}
+
+/* A block of its own: an inline one would sit on a line as tall as the page's text. */
+.code-switch-frame > .code-switch {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.code-switch-legend + .code-switch {
+  margin-top: calc(0.5px - var(--clover-text-xs, 0.764rem) / 2);
+}
+
+.code-switch-legend {
+  color: var(--gray-11);
+  font-family: inherit;
+  font-size: var(--clover-text-xs, 0.764rem);
+  font-weight: var(--weight-regular, 400);
+  line-height: 1;
+  margin-inline-start: var(--clover-space-s, 0.618rem);
+  padding: 0 var(--clover-space-2xs, 0.236rem);
+  position: relative;
+  top: -0.2em;
+  white-space: nowrap;
+}
+
+/*
+ * In the header, the frame alone, smaller, with no legend over it (Mat, 2026-12-02:
+ * "make it smaller remove key label"): the group is still named "Code examples" for
+ * assistive technology (`CodeSwitch.tsx`). Its choices are 28px tall (WCAG 2.5.8) and
+ * closer, so the frame is about as tall as the search field beside it, and the header
+ * still fits at 320px (1.4.10). Its corners a step under the examples', so they nest
+ * around the choices' at this room.
+ */
+.nextra-navbar .code-switch-frame {
+  border-radius: var(--radius-3);
+  flex: none;
+  padding: var(--clover-space-2xs, 0.236rem);
+}
+
+.nextra-navbar .code-switch {
+  gap: var(--clover-space-2xs, 0.236rem);
+}
+
+.nextra-navbar .code-switch-option {
+  min-height: 1.75rem;
+  padding: 0 var(--clover-space-s, 0.618rem);
 }
 
 /*
@@ -1158,15 +1252,6 @@ nav.nextra-toc:empty ~ article {
  * gives way, the footer linking the source, so nothing scrolls sideways (WCAG 1.4.10).
  */
 @media (max-width: 47.9375rem) {
-  /* Its choices at their old, closer room there, so the header fits at 320px (1.4.10). */
-  .nextra-navbar .code-switch {
-    gap: var(--clover-space-2xs, 0.236rem);
-  }
-
-  .nextra-navbar .code-switch-option {
-    padding: 0 var(--clover-space-s, 0.618rem);
-  }
-
   .nextra-navbar .code-switch-more {
     clip: rect(0 0 0 0);
     clip-path: inset(50%);
@@ -1185,24 +1270,74 @@ nav.nextra-toc:empty ~ article {
   }
 }
 
-/* Where colors are forced, the chosen one in the system's highlight, as the Transcript's. */
+/*
+ * Where colors are forced, the chosen one in the system's highlight, as the Transcript's:
+ * on a dark page too, whose own fill would be forced to the page's ground, the chosen one
+ * then told from the others by nothing (`:is()`, so this outranks it; 2026-12-02).
+ */
 @media (forced-colors: active) {
-  :root:not([data-code="web-components"])
-    .code-switch-option[data-option="react"],
-  :root[data-code="web-components"]
-    .code-switch-option[data-option="web-components"],
-  :root:not([data-code="web-components"])
-    .install-guide
-    .code-switch-option[data-option="react"],
-  :root[data-code="web-components"]
-    .install-guide:not([data-web="cdn"])
-    .code-switch-option[data-option="bundler"],
-  :root[data-code="web-components"]
-    .install-guide[data-web="cdn"]
-    .code-switch-option[data-option="cdn"],
-  .code-switch-option[data-checked] {
+  .code-switch-option:is(
+    :root:not([data-code="web-components"])
+      .code-switch-option[data-option="react"],
+    :root[data-code="web-components"]
+      .code-switch-option[data-option="web-components"],
+    :root:not([data-code="web-components"])
+      .install-guide
+      .code-switch-option[data-option="react"],
+    :root[data-code="web-components"]
+      .install-guide:not([data-web="cdn"])
+      .code-switch-option[data-option="bundler"],
+    :root[data-code="web-components"]
+      .install-guide[data-web="cdn"]
+      .code-switch-option[data-option="cdn"],
+    .code-switch-option[data-checked]
+  ) {
     background-color: Highlight;
     color: HighlightText;
+  }
+
+  /* Focused, the chosen one keeps the system's pair, inside its ring (2.4.7). */
+  :root
+    .code-switch
+    > .code-switch-option[data-option]:has(> input:checked):has(
+      > input:focus-visible
+    ) {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+
+  /*
+   * The ring in the text's color: forced, it takes its choice's own, and the chosen one's
+   * HighlightText is the page's ground or near it, a ring nobody sees. A check's too
+   * (`label.check`, `ViewerDocs.module.css`).
+   */
+  :root .code-switch-option:has(input:focus-visible) {
+    outline-color: CanvasText;
+  }
+
+  /*
+   * Its words keep HighlightText on the Highlight: forced, a browser draws a backplate of
+   * Canvas behind text, and the chosen one read as a blank box (2026-12-02; as Clover's
+   * language codes, `Codes.css`). Only its name: a check's box and note stay forced.
+   */
+  .code-switch-option:is(
+      :root:not([data-code="web-components"])
+        .code-switch-option[data-option="react"],
+      :root[data-code="web-components"]
+        .code-switch-option[data-option="web-components"],
+      :root:not([data-code="web-components"])
+        .install-guide
+        .code-switch-option[data-option="react"],
+      :root[data-code="web-components"]
+        .install-guide:not([data-web="cdn"])
+        .code-switch-option[data-option="bundler"],
+      :root[data-code="web-components"]
+        .install-guide[data-web="cdn"]
+        .code-switch-option[data-option="cdn"],
+      .code-switch-option[data-checked]
+    )
+    > span:not([class]) {
+    forced-color-adjust: none;
   }
 }
 
