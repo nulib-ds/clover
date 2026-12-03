@@ -193,8 +193,10 @@ test("in the accordion's Map section, the map is no second region", async ({
 });
 
 // Mat, 2026-11-13: no Map section by default; a place, named in About as its date is,
-// opens the map expanded over the Body.
-test("in the Viewer, a place pressed in About fills the Body with the map, and gives it back", async ({
+// opens the map. In its box over the Canvas, which stays in view (2026-11-26: "if the
+// person is looking at the image, the inset should open"; 4.12.5), where it opened
+// expanded over the Body before; its Expand map fills the Body with it.
+test("in the Viewer, a place pressed in About opens the map in its box over the Canvas; expanded, it fills the Body, and gives it back", async ({
   page,
   isMobile,
 }) => {
@@ -207,14 +209,22 @@ test("in the Viewer, a place pressed in About fills the Body with the map, and g
   await find.focus();
   await page.keyboard.press("Enter");
   await ready(page);
-  // The map takes the Canvas's place, filling the Body; focus stays on the place.
+  // The map is in its box over the Canvas, under the Canvas's controls, which stay, its
+  // end at theirs; focus stays on the place.
   const figure = page.getByTestId("clover-canvas");
-  await expect(figure).toHaveAttribute("data-place", "swapped");
   const box = page.locator('[id^="place-asked-"]');
-  await expect(box).toHaveAttribute("data-swapped", "true");
-  const body = (await figure.boundingBox())!;
-  const map = (await box.locator(".clover-geomap").boundingBox())!;
-  expect(map.width).toBeGreaterThan(body.width * 0.9);
+  const controls = page.locator(".clover-canvas > .clover-canvas-controls");
+  await expect(box).toHaveClass(/clover-inset/);
+  await expect(box).not.toHaveAttribute("data-swapped");
+  await expect(figure).not.toHaveAttribute("data-place", "swapped");
+  await expect(controls).toBeVisible();
+  const under = (await controls.boundingBox())!;
+  const opened = (await box.boundingBox())!;
+  expect(opened.y).toBeGreaterThan(under.y + under.height);
+  expect(opened.y - (under.y + under.height)).toBeLessThan(20);
+  expect(
+    Math.abs(under.x + under.width - (opened.x + opened.width)),
+  ).toBeLessThan(2);
   await expect(find).toBeFocused();
   await expect(find).toHaveAttribute("aria-current", "true");
   // Framed and marked, its name in About beside it: no popup over the place.
@@ -235,6 +245,18 @@ test("in the Viewer, a place pressed in About fills the Body with the map, and g
   });
   expect(violations).toEqual([]);
 
+  // Expanded: the map takes the Canvas's place, filling the Body, focus on its Collapse
+  // map.
+  await box.getByRole("button", { name: "Expand map" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(figure).toHaveAttribute("data-place", "swapped");
+  await expect(box).toHaveAttribute("data-swapped", "true");
+  await expect(box.getByRole("button", { name: "Collapse map" })).toBeFocused();
+  const body = (await figure.boundingBox())!;
+  const map = (await box.locator(".clover-geomap").boundingBox())!;
+  expect(map.width).toBeGreaterThan(body.width * 0.9);
+  await expect(find).toHaveAttribute("aria-current", "true");
+
   // As Document's (Mat, 2026-11-15: "default should be treated the same as document"): no
   // Close of its own over the Body, its zoom row at its top end, and under it the page's
   // picture in an Inset, which trades them back, its one Close in that box (2026-11-16),
@@ -253,9 +275,7 @@ test("in the Viewer, a place pressed in About fills the Body with the map, and g
     .boundingBox())!;
   expect(pageInset.y).toBeGreaterThan(zoomRow.y + zoomRow.height);
   expect(pageInset.y - (zoomRow.y + zoomRow.height)).toBeLessThan(20);
-  await expect(
-    page.locator(".clover-canvas > .clover-canvas-controls"),
-  ).toBeHidden();
+  await expect(controls).toBeHidden();
 
   // Traded: the map in its box under the Canvas's controls, which come back, their Tips
   // over it, focus on its Expand map.
@@ -264,9 +284,7 @@ test("in the Viewer, a place pressed in About fills the Body with the map, and g
   await expect(box).toHaveClass(/clover-inset/);
   await expect(figure).not.toHaveAttribute("data-place", "swapped");
   await expect(box.getByRole("button", { name: "Expand map" })).toBeFocused();
-  const row = (await page
-    .locator(".clover-canvas > .clover-canvas-controls")
-    .boundingBox())!;
+  const row = (await controls.boundingBox())!;
   const small = (await box.boundingBox())!;
   expect(small.y).toBeGreaterThan(row.y + row.height);
   expect(small.y - (row.y + row.height)).toBeLessThan(20);
@@ -281,7 +299,8 @@ test("in the Viewer, a place pressed in About fills the Body with the map, and g
 
 // Mat, 2026-11-13: on a phone the panel lies over the Body, so it goes, and focus with it,
 // whether the place in About is tapped (which leaves focus nowhere) or pressed from the
-// keyboard.
+// keyboard. To the map's box over the Canvas, as on a wide screen (2026-11-26), on its
+// Expand map.
 for (const way of ["a tap", "the keyboard"] as const) {
   test(`on a phone, a place pressed in About by ${way} puts the panel away, focus going to the map`, async ({
     page,
@@ -299,12 +318,11 @@ for (const way of ["a tap", "the keyboard"] as const) {
     }
     await ready(page);
     const box = page.locator('[id^="place-asked-"]');
-    await expect(box).toHaveAttribute("data-swapped", "true");
-    // The panel is put away, and focus goes on to the map that took the Canvas's place.
+    await expect(box).toHaveClass(/clover-inset/);
+    await expect(box).not.toHaveAttribute("data-swapped");
+    // The panel is put away, and focus goes on to the map, in its box over the Canvas.
     await expect(page.locator(".clover-template-panel")).toBeHidden();
-    await expect(
-      box.getByRole("button", { name: "Collapse map" }),
-    ).toBeFocused();
+    await expect(box.getByRole("button", { name: "Expand map" })).toBeFocused();
 
     // Escape puts away the Tip focus brought, then the map (one thing each, WCAG 1.4.13);
     // focus goes to the panel's toggle, as the place pressed went with the panel.
