@@ -5,8 +5,9 @@
  * own, and its title beside it, wrapping under itself, never under the time; the one
  * playing tinted and bold, as Contents marks its current entry, never by color alone,
  * its picture under both. The row is the control, as Contents' is: its radio stays for
- * the keyboard and assistive technology alone, and the row is ringed in the accent while
- * the radio has focus (WCAG 2.4.7), as the transport's chapter rows are. In the menus'
+ * the keyboard and assistive technology alone, lying over the row, and rings it in the
+ * accent while it has focus (WCAG 2.4.7); the one playing is `data-selected`, so neither
+ * needs `:has()`. In the menus'
  * look (`ControlMenu.css`), and loaded with a recording's own, which the menu brings with
  * it, over the recording's still too.
  */
@@ -20,13 +21,28 @@
   border-inline-start: 3px solid transparent;
 }
 
+/*
+ * Over the row's 3px edge at its start too, as the ring around the row was. One rule, so
+ * base.css leaves all of it out, the browser's radio in sight (`build/tiers.mjs`).
+ */
 .clover-canvas-chapters-item > input {
   position: absolute;
+  inset: 0;
+  inset-inline-start: -3px;
+  box-sizing: border-box;
+  width: calc(100% + 3px);
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
   opacity: 0;
+  appearance: none;
   pointer-events: none;
 }
 
-.clover-canvas-chapters-item:has(> input:focus-visible) {
+.clover-canvas-chapters-item > input:focus-visible {
+  opacity: 1;
   outline: 2px solid var(--clover-color-accent, #0065c3);
   outline-offset: -2px;
 }
@@ -38,13 +54,13 @@
 
 /* Forced colors drop the tint: the one playing has Contents' edge, in the highlight. */
 @media (forced-colors: active) {
-  .clover-canvas-chapters-item:has(> input:checked) {
+  .clover-canvas-chapters-item[data-selected] {
     border-inline-start-color: Highlight;
   }
 }
 
 @media (forced-colors: none) {
-  .clover-canvas-menu .clover-canvas-chapters-item:has(input:checked) {
+  .clover-canvas-menu .clover-canvas-chapters-item[data-selected] {
     background-color: color-mix(
       in srgb,
       var(--clover-color-accent, #0065c3) 8%,
@@ -53,6 +69,6 @@
   }
 }
 
-.clover-canvas-chapters-item:has(input:checked) {
+.clover-canvas-chapters-item[data-selected] {
   font-weight: 600;
 }

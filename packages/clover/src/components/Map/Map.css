@@ -121,6 +121,17 @@
 }
 
 /*
+ * Where `:has()` is not read, the ring is the map's own canvas's, inside its edge: one
+ * band, the accent, where the three cannot be drawn without the box around it (WCAG 2.4.7).
+ */
+@supports not selector(:has(*)) {
+  .clover-geomap .maplibregl-canvas:focus-visible {
+    outline: 3px solid var(--clover-color-accent, #0065c3);
+    outline-offset: -3px;
+  }
+}
+
+/*
  * MapLibre's controls, drawn as Clover's (Mat, 2026-10-29: "restyled as Clover"): its zoom
  * buttons and its credits' ⓘ are the round controls (`ui/Button.css`), in the controls'
  * fill and glyph, the accent under the pointer or focused, each glyph Clover's own (its

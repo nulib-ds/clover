@@ -4,8 +4,9 @@
  * focus, or once picked, an accent band between a dark edge and a light one, and a
  * dimmed surround. The dark and the light are `primary` and `secondary`, 9:1 apart or
  * more, so one of them keeps 3:1 against whatever is behind (C40). A hotspot's name is
- * its popover (`Tip`, placed in `ui/Tip.css`). Loaded with the hotspots' code, which
- * alone draws them; the layer they are pinned to is the Canvas's (`Canvas.css`).
+ * its popover (`Tip`), drawn by `ui/Tip.css` and placed and shown here (below). Loaded
+ * with the hotspots' code, which alone draws them; the layer they are pinned to is the
+ * Canvas's (`Canvas.css`).
  *
  * Each is its radio's label (`Annotations.tsx`), or a link: focus is the radio's inside
  * it, or the link's own, `:focus-within` for both.
@@ -224,6 +225,142 @@
   > * {
   stroke: var(--clover-color-accent, #0065c3);
   stroke-width: 2;
+}
+
+/*
+ * A hotspot's popover (`Tip`, `ui/Tip.css`), here with the hotspots rather than with every
+ * control's popover, as only a Canvas with annotations draws one. Its rules name the
+ * popover's `span`, a step more specific than any of `Tip.css`'s they meet, which
+ * `styles.css` puts after this sheet and a page loads before it (`build/styles.test.mjs`).
+ * Its annotation's text,
+ * which may run long, so
+ * it wraps, no wider than the Body. It hangs on the side of the hotspot with more room,
+ * and is kept inside the Body, `xs` from its edges across, and down, clear of the
+ * controls over it (`--clover-canvas-clear-top` and `-bottom`, `Canvas.css`; Mat,
+ * 2026-11-01: "annotations slide under the control deck. this should never happen"):
+ * where that side has too little room (a hotspot as tall as the Body, or zoomed into),
+ * it moves over the hotspot, to its edge in sight. The renderer's overlay layer, which
+ * pins each hotspot, writes where it is: `--clover-overlay-x`, its center;
+ * `--clover-overlay-top` and `-bottom`, its edges; and `data-overlay-room`, the side.
+ * Without them, while the view is turned, it hangs below, centered.
+ *
+ * Taller than that room, it is capped there and scrolls (WCAG 1.4.10): by wheel or touch
+ * over it, and by the arrows, the page keys, Home and End from its hotspot. On a Body too
+ * short to leave a few lines there, it may run under the controls. A scroller cuts what
+ * passes its edge, so the gap to the hotspot is bridged inside its own box: an `xs`
+ * border on the hotspot's side, clear (`background-clip`), rather than `::before`.
+ */
+:is(label, a).clover-canvas-annotation > span.clover-tip {
+  /*
+   * Its words from the start of their line, as text reads: left, or right in a language
+   * written right to left (its `dir`). Never centered, as a button around it had them
+   * (Mat, 2026-10-29).
+   */
+  text-align: start;
+  --clover-tip-top: var(--clover-canvas-clear-top, var(--clover-space-xs));
+  --clover-tip-bottom: var(
+    --clover-canvas-clear-bottom,
+    var(--clover-space-xs)
+  );
+  --clover-tip-x: clamp(
+    var(--clover-space-xs) - var(--clover-overlay-x, 50cqw),
+    -50%,
+    100cqw - var(--clover-space-xs) - var(--clover-overlay-x, 50cqw) - 100%
+  );
+  top: 100%;
+  bottom: auto;
+  max-width: min(18rem, 100cqw - 2 * var(--clover-space-xs));
+  max-height: max(
+    100cqh - var(--clover-tip-top) - var(--clover-tip-bottom),
+    min(2 * var(--clover-space-2xl), 100cqh - 2 * var(--clover-space-xs))
+  );
+  overflow-y: auto;
+  border: solid transparent;
+  border-width: var(--clover-space-xs) 0 0;
+  background-clip: padding-box;
+  translate: var(--clover-tip-x) 0;
+  /* Kept inside here, as the view moves under it, not where it was when it showed. */
+  transform: none;
+}
+
+:is(label, a).clover-canvas-annotation > .clover-tip::before {
+  content: none;
+}
+
+/*
+ * The active hotspot names itself without the pointer on it. The one picked, from the
+ * list, the menu or the hotspot, at once (the rule after these). And one not
+ * picked, whose entry is pointed at or holds the keyboard's focus in a list beside the
+ * Canvas or in its menu (Mat, 2026-12-02: "keyboard focusing on annotation should be
+ * treated like a hover. where it highlights annotation in canvas and draws the
+ * popover"), after the moment every popover waits under the pointer, so a pointer
+ * passing down a list flashes none. One in focus itself, at once, in a browser without
+ * `:has()` too. Under the pointer itself, one not picked is the hover rule's. Another
+ * hovered or focused takes over (then it is the active one), so it never covers a
+ * hotspot in focus (WCAG 2.4.11), and a click off it or Escape lets go of the pick, and
+ * the popover with it.
+ */
+.clover-canvas-annotation[data-active="true"]:not(:hover, [data-tip-hidden])
+  > .clover-tip {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 400ms;
+}
+
+/*
+ * Below or above its hotspot, clear of the controls at the Body's top and foot. A Tip
+ * too tall for the room between them (a Body 154px tall, at 400%) would be held under the
+ * top controls and run off the Body's foot, as `clamp()` keeps its least where that is
+ * past its most: the outer `min()` holds it inside the Body instead, `xs` from its foot,
+ * over the controls if it must (WCAG 1.4.10). Its height is capped inside the Body.
+ */
+:is(label, a).clover-canvas-annotation[data-overlay-room="below"]
+  > span.clover-tip {
+  top: 100%;
+  translate: var(--clover-tip-x)
+    min(
+      clamp(
+        var(--clover-tip-top) - var(--clover-space-xs) -
+          var(--clover-overlay-bottom),
+        0px,
+        100cqh - var(--clover-overlay-bottom) - var(--clover-tip-bottom) - 100%
+      ),
+      100cqh - var(--clover-space-xs) - var(--clover-overlay-bottom) - 100%
+    );
+}
+
+:is(label, a).clover-canvas-annotation[data-overlay-room="above"]
+  > span.clover-tip {
+  top: auto;
+  bottom: 100%;
+  border-width: 0 0 var(--clover-space-xs);
+  translate: var(--clover-tip-x)
+    min(
+      clamp(
+        100% + var(--clover-tip-top) - var(--clover-overlay-top),
+        0px,
+        100cqh + var(--clover-space-xs) - var(--clover-tip-bottom) -
+          var(--clover-overlay-top)
+      ),
+      100cqh - var(--clover-overlay-top)
+    );
+}
+
+/*
+ * At once: the active hotspot that is the one picked, or holds the focus, as a control's
+ * popover shows on keyboard focus (`ui/Tip.css`). More specific than the rule for one
+ * pointed at in a list (above), whichever of the two sheets comes in first.
+ */
+.clover-canvas-annotation[data-active="true"]:is(
+    [data-selected],
+    :focus-within
+  ):not([data-tip-hidden])
+  > .clover-tip {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s;
 }
 
 /*

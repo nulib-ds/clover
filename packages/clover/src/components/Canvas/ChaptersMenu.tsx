@@ -97,6 +97,8 @@ const ChaptersMenu: React.FC<ChaptersMenuProps> = ({
           <label
             className="clover-canvas-menu-item clover-canvas-chapters-item"
             key={chapter.id ?? index}
+            // The one playing, drawn by it with no `:has()` (`ChaptersMenu.css`).
+            data-selected={index === current || undefined}
           >
             <input
               type="radio"

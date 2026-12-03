@@ -38,10 +38,12 @@
 
 /*
  * The player lies over the viewport, which keeps the Canvas's keys and its name: its
- * keyboard focus ring, drawn inside it, is drawn again over the player (WCAG 2.4.7).
+ * keyboard focus ring, drawn inside it, is drawn again over the player (WCAG 2.4.7). The
+ * player comes after the viewport, so no `:has()` is needed to find it.
  */
-.clover-canvas[data-player]:has(> .clover-canvas-viewport:focus-visible)
-  > .clover-canvas-media::after {
+.clover-canvas[data-player]
+  > .clover-canvas-viewport:focus-visible
+  ~ .clover-canvas-media::after {
   content: "";
   position: absolute;
   inset: 0;

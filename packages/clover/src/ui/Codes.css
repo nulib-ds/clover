@@ -5,8 +5,10 @@
  * the panel, the chosen one a pill filled with the accent (5:1 under its white code, and
  * against the panel), as is any under the pointer or focused (focus with its ring), at
  * the smaller text size. Each is `l` square at the least, past 24px (WCAG 2.5.8); the
- * radio stays for the keyboard and assistive technology, the code is what shows. Each
- * part places its row (`Transcript.css`, `Annotations.css`, `Panel.css`).
+ * radio stays for the keyboard and assistive technology, the code is what shows. The one
+ * chosen is `data-selected`, and the radio lies over its code and draws the focus ring
+ * itself, so both show where `:has()` is not read (WCAG 2.4.7). Each part places its row
+ * (`Transcript.css`, `Annotations.css`, `Panel.css`).
  */
 :is(
   .clover-transcript-languages,
@@ -46,7 +48,7 @@
   .clover-transcript-language,
   .clover-annotations-language,
   .clover-about-language
-):is(:has(input:checked), :hover, :has(input:focus-visible)) {
+):is([data-selected], :hover, :has(input:focus-visible)) {
   background-color: var(
     --clover-accent-fill,
     var(--clover-color-accent, #0065c3)
@@ -65,7 +67,7 @@
     .clover-transcript-language,
     .clover-annotations-language,
     .clover-about-language
-  ):hover:not(:has(input:checked), :has(input:focus-visible)) {
+  ):hover:not([data-selected], :has(input:focus-visible)) {
   outline: var(--clover-accent-ring-hover);
   outline-offset: 1px;
 }
@@ -75,18 +77,9 @@
     .clover-transcript-language,
     .clover-annotations-language,
     .clover-about-language
-  ):has(input:checked):not(:has(input:focus-visible)) {
+  )[data-selected]:not(:has(input:focus-visible)) {
   outline: var(--clover-accent-ring);
   outline-offset: 1px;
-}
-
-:is(
-  .clover-transcript-language,
-  .clover-annotations-language,
-  .clover-about-language
-):has(input:focus-visible) {
-  outline: 2px solid var(--clover-color-accent, #0065c3);
-  outline-offset: 2px;
 }
 
 :is(
@@ -94,10 +87,30 @@
     .clover-annotations-language,
     .clover-about-language
   )
-  input {
+  > input {
   position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
   opacity: 0;
+  appearance: none;
   pointer-events: none;
+}
+
+:is(
+    .clover-transcript-language,
+    .clover-annotations-language,
+    .clover-about-language
+  )
+  > input:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--clover-color-accent, #0065c3);
+  outline-offset: 2px;
 }
 
 @media (forced-colors: active) {
@@ -105,7 +118,7 @@
     .clover-transcript-language,
     .clover-annotations-language,
     .clover-about-language
-  ):has(input:checked) {
+  )[data-selected] {
     background-color: Highlight;
     color: HighlightText;
   }
@@ -118,7 +131,7 @@
       .clover-transcript-language,
       .clover-annotations-language,
       .clover-about-language
-    ):has(input:checked)
+    )[data-selected]
     > span:not(.clover-tip) {
     forced-color-adjust: none;
   }
@@ -279,41 +292,57 @@ button.clover-languages-button > .clover-languages-caret {
  * 2026-11-05: "style closer to annotations selections. not radio. but it should be
  * obvious which one is active"): each in the muted text, the one in use in the text's
  * color and heavier, with the accent's 3px edge at its start, so by more than color (WCAG
- * 1.4.1). The radio stays, out of sight, for the keyboard and assistive technology; the
- * row takes the light fill under the pointer and the focus ring for it.
+ * 1.4.1). The radio stays, out of sight, for the keyboard and assistive technology,
+ * lying over its row and drawing the focus ring itself; the row takes the light fill
+ * under the pointer, and `data-selected` is the one in use, so neither needs `:has()`.
  */
 .clover-languages-menu .clover-languages-option {
   position: relative;
   padding-block: var(--clover-space-xs);
-  padding-inline: calc(var(--clover-space-s) + 3px) var(--clover-space-s);
+  padding-inline: var(--clover-space-s);
+  border-inline-start: 3px solid transparent;
   border-radius: 0;
   color: var(--clover-color-primary-muted, #26292b);
 }
 
+/*
+ * Over the row's 3px edge at its start too, as the ring around the row was. One rule, so
+ * base.css leaves all of it out, the browser's radio in sight (`build/tiers.mjs`).
+ */
 .clover-languages-menu .clover-languages-option > input {
   position: absolute;
+  inset: 0;
+  inset-inline-start: -3px;
+  box-sizing: border-box;
+  width: calc(100% + 3px);
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
   opacity: 0;
+  appearance: none;
   pointer-events: none;
+}
+
+.clover-languages-menu .clover-languages-option > input:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--clover-color-accent, #0065c3);
+  outline-offset: -2px;
 }
 
 .clover-languages-menu .clover-languages-option:hover {
   background: var(--clover-color-secondary-muted, #e6e8eb);
 }
 
-.clover-languages-menu .clover-languages-option:has(> input:checked) {
-  padding-inline-start: var(--clover-space-s);
-  border-inline-start: 3px solid var(--clover-color-accent, #0065c3);
+.clover-languages-menu .clover-languages-option[data-selected] {
+  border-inline-start-color: var(--clover-color-accent, #0065c3);
   color: var(--clover-color-primary, #1a1d1e);
   font-weight: 600;
 }
 
-.clover-languages-menu .clover-languages-option:has(> input:focus-visible) {
-  outline: 2px solid var(--clover-color-accent, #0065c3);
-  outline-offset: -2px;
-}
-
 @media (forced-colors: active) {
-  .clover-languages-menu .clover-languages-option:has(> input:checked) {
+  .clover-languages-menu .clover-languages-option[data-selected] {
     border-inline-start-color: Highlight;
   }
 }

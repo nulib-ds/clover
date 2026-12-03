@@ -93,7 +93,12 @@ export default function LanguageMenu({
           <fieldset>
             <legend {...languageProps(nameLang)}>{name}</legend>
             {languages.map((tag) => (
-              <label key={tag} className="clover-languages-option">
+              <label
+                key={tag}
+                className="clover-languages-option"
+                // The one in use, drawn by it with no `:has()` (`Codes.css`).
+                data-selected={tag === chosen || undefined}
+              >
                 <input
                   type="radio"
                   name={`${button}-language`}

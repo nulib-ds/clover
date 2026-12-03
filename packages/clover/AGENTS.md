@@ -1470,9 +1470,28 @@ every rule below.
     `:has(> input:focus-visible)`, it showed in no browser without `:has()` (Firefox
     before 121 and Chromium before 105, both among `build/browsers.mjs`'s; WCAG 2.4.7);
     and outside the row's edge it is clipped where a row is painted only near view
-    (`content-visibility`: an annotation's entry, a search's result). `:has()` still
-    draws the focus of the chapters menu's rows, the language codes, the hide toggle and
-    the field's pill (`ACCESSIBILITY.md`, N59): a new control draws its own.
+    (`content-visibility`: an annotation's entry, a search's result).
+  - **Focus never needs `:has()`** (N59, cleared 2026-12-02). Every control that hides
+    its native input lets the input lie over it, as a row's radio does, and draw the ring
+    itself: the rows, the chapters menu's rows and a recording's captions menu's options
+    (2px inside), the languages menu's options, the language codes and an annotation
+    page's eye (2px outside, round with them). The state a row or a code shows by its
+    look (the one chosen, playing or showing) is `data-selected` on its label, never
+    `:has(input:checked)`; a fill or tint shown on focus may still take `:has()`, as the
+    ring is there without it. Where an input comes before what shows for its focus, a
+    sibling selector finds it: a label's popover (`label:not([data-tip-hidden]) >
+input:focus-visible ~ .clover-tip`, `ui/Tip.css`) and a player's copy of the
+    viewport's ring (`Player.css`). The map's ring, on the box around MapLibre's canvas,
+    has one band on the canvas itself where `:has()` is not read (`@supports not
+selector(:has(*))`, `Map.css`), as the field's pill has its query's own ring
+    (`FieldPill.css`). Each rule that hides such an input keeps `opacity: 0` and its
+    offsets in one rule, so `base.css` leaves all of it out and the browser's control
+    stays in sight there (`drawnByTheLook`): an offset in a rule of its own came into
+    `base.css` and stretched the browser's radio across its row. `e2e/specs/without-has.spec.ts`
+    reads the page's stylesheets as such a browser does (`asIfNoHas`: a rule needing
+    `:has()` dropped, but for an argument of a forgiving `:is()` or `:where()`, and
+    `@supports not selector(:has(*))` applied), then takes each control's focus by Tab;
+    a new control that hides its input is checked there.
   - **A row comes to rest clear of a field held over its list** (WCAG 2.4.11; Search's
     results and a Transcript's cues, `sticky`). The row keeps the room over it
     (`scroll-margin-top`: the field, and the fade under it), and its radio is named in
@@ -1617,13 +1636,17 @@ every rule below.
   (no zoom, no `tap` event). Escape in the figure does the same (WCAG 2.1.1), after the
   caption and any open menu, and is `preventDefault`ed, so hosts' Escape handlers must
   check `defaultPrevented` (the docs' demo panel does). `onAnnotationSelect(null)` reports
-  it. The active hotspot's Tip shows without the pointer on it (`ui/Tip.css`): the one
+  it. The active hotspot's Tip shows without the pointer on it: the one
   picked, at once, and one not picked whose entry is pointed at or in focus in a list
   beside the Canvas or in its menu ("What a row leads to is pointed at", above), after
   the moment every Tip waits under the pointer, so a pointer passing down a list
   flashes none. One at a time, the active one's, so hovering or focusing another takes
-  the name over and it never covers a hotspot in focus (2.4.11). Renderer stubs in
-  tests list `setDismiss`.
+  the name over and it never covers a hotspot in focus (2.4.11). Its place and when it
+  shows are the hotspots' own sheet's (`Canvas/Annotations.css`), which loads with them,
+  never `ui/Tip.css`, which every first view loads: moved there on 2026-12-02, about
+  0.3 kB from each first view without annotations. Each rule there is more specific than
+  any of `Tip.css`'s it meets, as `styles.css` puts the hotspots' sheet before it and a
+  page loads it after. Renderer stubs in tests list `setDismiss`.
 - **Moving on puts the last one away first** (Mat, 2026-11-06: "flush the old … the
   first thing. even before the load of the new resource", and "the same should happen
   between canvases too"). A Root's `begin` (`core/clover.ts`) empties the store of the
@@ -3206,7 +3229,8 @@ Presentation 4's other containers (2026-10-23), documented on `content/docs/time
     the cluster's box, which spans the Body.
   - The part of the Body clear of the controls (`--clover-canvas-clear-top` and
     `-bottom`, `Canvas.css`: under the cluster, and a navigator, `s` clear as a menu is;
-    over a recording's transport) is where a hotspot's Tip is kept (`ui/Tip.css`) and a
+    over a recording's transport) is where a hotspot's Tip is kept
+    (`Canvas/Annotations.css`) and a
     picked annotation framed (`fitAnnotation`, which reads it as the hotspots' layer's
     scroll padding, `Annotations.css`), so neither slides under the controls (Mat,
     2026-11-01: "annotations slide under the control deck. this should never happen").

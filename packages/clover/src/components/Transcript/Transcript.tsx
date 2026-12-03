@@ -438,7 +438,12 @@ export const Transcript = forwardRef<HTMLElement, TranscriptProps>(
             const code = codes[index];
             const text = label.text || option.language || String(index + 1);
             return (
-              <label key={option.id} className="clover-transcript-language">
+              <label
+                key={option.id}
+                className="clover-transcript-language"
+                // The one chosen, drawn by it with no `:has()` (`ui/Codes.css`).
+                data-selected={index === choice || undefined}
+              >
                 <input
                   type="radio"
                   name={`${id}-language`}

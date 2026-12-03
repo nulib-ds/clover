@@ -284,6 +284,8 @@ function TransportMenu({
               <label
                 className="clover-canvas-transport-option"
                 key={index}
+                // The one showing, drawn by it with no `:has()` (`Transport.css`).
+                data-selected={selected === index || undefined}
                 onPointerDown={() => {
                   pointer.current = true;
                 }}
