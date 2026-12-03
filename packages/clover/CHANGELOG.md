@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.12.7] - 2026-12-02
+
 ### Changed
 
 - **The placeholder's toggle says "View image" and "Close image"** (`imageViewerOpen`,
