@@ -124,6 +124,12 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Space picks in the chapters menu, as Enter does:** the chapter gone to and the menu
   closed, focus back on its control. Space only checked one before.
 
+- **A hotspot's popover is styled by `styles/hotspots.css`, which loads with the
+  hotspots,** no longer by the core stylesheet: about 0.3 kB less to first view wherever
+  no annotations show (the Default template 97.6 kB, Document 104.5 kB, Gallery 54.2 kB,
+  `styles.css` 12.4 kB). A page that imports Clover's sheets one by one imports
+  `styles/hotspots.css` where a Canvas shows annotations, as it did for the hotspots.
+
 ### Removed
 
 - **Two interface strings, `annotationsShow` ("Find on the image") and
@@ -172,6 +178,19 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   recording's first view is 151 B lighter, without the transport's unused chapters
   menu, and the lists that are radio groups now (Annotations, Contents, Search,
   Transcript) add 0.6 to 0.8 kB each where a page uses one, loaded on demand.
+- **Keyboard focus shows in browsers without `:has()`** (Firefox before 121, Chrome
+  before 105; WCAG 2.4.7). The chapters menu's rows, a recording's captions menu, the
+  language codes and their menu, an annotation page's eye, a map and a sound recording's
+  player showed no focus there, and the chosen language, chapter or captions track no
+  mark. Each hidden input now lies over its control and draws its own ring, and the
+  chosen one is `data-selected` on its label, where `:has(input:checked)` found it:
+  `.clover-transcript-language`, `.clover-about-language`,
+  `.clover-annotations-language`, `.clover-languages-option`,
+  `.clover-canvas-chapters-item` and `.clover-canvas-transport-option`. A label's popover
+  shows as its input takes focus by a sibling selector. Budgets raised to the next 50 B
+  over what is measured (`build/size-budget.json`): a Canvas alone to first view
+  51,950 B, a Map 49,550 B and the Document template 85,250 B, 4 B, 8 B and 7 B over
+  their old ones.
 
 ## [4.12.6] - 2026-11-26
 

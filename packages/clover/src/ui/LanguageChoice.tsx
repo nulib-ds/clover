@@ -190,7 +190,12 @@ export function LanguageChoice({
         {languages.map((tag) => {
           const own = autonym(tag);
           return (
-            <label key={tag} className={`${part}-language`}>
+            <label
+              key={tag}
+              className={`${part}-language`}
+              // The one chosen, drawn by it with no `:has()` (`Codes.css`).
+              data-selected={tag === chosen || undefined}
+            >
               <input
                 type="radio"
                 name={`${id}-language`}

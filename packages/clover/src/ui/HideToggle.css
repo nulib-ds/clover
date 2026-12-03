@@ -3,8 +3,10 @@
  * as small as a transcript's language codes and the same `l` target, which keeps it over
  * 24px (WCAG 2.5.8). The muted primary at rest; under the pointer or on keyboard focus
  * the accent, as Clover's controls take it. The eye struck through says it is hidden;
- * the checkbox itself is out of sight, still focused and read. Selected as `label.…`, so
- * a menu's own rule for its labels (`ControlMenu.css`) does not pad or round it.
+ * the checkbox itself is out of sight, still focused and read, lying over the eye, and
+ * draws the focus ring itself, so it shows in every browser Clover is built for, those
+ * without `:has()` too (WCAG 2.4.7). Selected as `label.…`, so a menu's own rule for its
+ * labels (`ControlMenu.css`) does not pad or round it.
  */
 label.clover-hide {
   position: relative;
@@ -46,16 +48,25 @@ label.clover-hide:is(:hover, :has(input:focus-visible)) {
   outline-offset: 1px;
 }
 
-label.clover-hide:has(input:focus-visible) {
-  outline: 2px solid var(--clover-color-accent, #0065c3);
-  outline-offset: 2px;
-}
-
 label.clover-hide input {
   position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
   margin: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
   opacity: 0;
+  appearance: none;
   pointer-events: none;
+}
+
+label.clover-hide input:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--clover-color-accent, #0065c3);
+  outline-offset: 2px;
 }
 
 @media (forced-colors: active) {

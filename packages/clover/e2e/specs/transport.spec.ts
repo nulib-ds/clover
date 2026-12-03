@@ -388,7 +388,9 @@ test.describe("transport", () => {
 
       // A two-line cue on the chosen track, as the browser would make it active. Keyboard
       // focus on the transport holds the controls, so the cue is lifted over the bar.
+      // The recording's element comes with its code, which may follow its controls.
       await captions.focus();
+      await expect(page.locator("video")).toBeAttached();
       await page.evaluate(() => {
         const [track] = Array.from(document.querySelector("video")!.textTracks);
         Object.defineProperty(track, "activeCues", {
