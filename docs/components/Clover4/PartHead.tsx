@@ -85,7 +85,9 @@ export function PartHead({ part }: { part: keyof typeof partLoads }) {
  * components, include the size of the template in the top right. style it the same"):
  * the Viewer in that template as the reader's code writes it, and on the badge what a
  * page with it loads to its first view, its styles with it, as that technology measures
- * it (`templateLoads`, `templateElementLoads`).
+ * it (`templateLoads`, `templateElementLoads`). Default's has no `template`, as the
+ * Viewer needs none for it (Mat, 2026-12-02: "we do not need to say template prop
+ * here").
  *
  * ```mdx
  * <div className="docs-title-row">
@@ -102,12 +104,18 @@ export function TemplateHead({
 }: {
   template: keyof typeof templateLoads;
 }) {
+  // The Viewer's default template is written with no `template` at all.
+  const isDefault = template === "Default";
   return (
     <p className="docs-part-head">
       <span className="docs-part-head-name">
         <Flavored
-          react={`<Viewer template={${template}} />`}
-          webComponents={`<clover-viewer template="${template.toLowerCase()}">`}
+          react={isDefault ? "<Viewer />" : `<Viewer template={${template}} />`}
+          webComponents={
+            isDefault
+              ? "<clover-viewer>"
+              : `<clover-viewer template="${template.toLowerCase()}">`
+          }
         />
       </span>
       <span className="docs-part-badge">

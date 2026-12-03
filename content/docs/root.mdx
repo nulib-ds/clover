@@ -1,6 +1,6 @@
 ---
 title: Root
-description: "Loads a IIIF resource and holds its current view: every other component goes inside a Root and reads from it."
+description: "Root loads a IIIF resource and keeps its current view for the components placed inside it. Use it to start any layout you compose."
 ---
 
 import { PartDemo } from "docs/components/Clover4/PartDemo";
@@ -10,8 +10,9 @@ import { Related, RelatedLink } from "docs/components/Related";
 # Root
 
 <div className="docs-lede">
-  Loads a IIIF resource and holds its current view. Every other part goes inside
-  a Root and reads from it.
+  Loads a IIIF resource and keeps track of its current view. Components placed
+  inside a Root read from it and stay in step as the view changes. Use it to
+  start any layout you compose.
 </div>
 
 <Example>
