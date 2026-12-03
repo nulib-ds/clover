@@ -83,6 +83,8 @@ describe("compose", () => {
     );
     expect(written.template).toMatchObject({
       name: "Document",
+      use: expect.stringMatching(/^Use it to read books/),
+      docs: expect.stringMatching(/\/docs\/viewer\/document$/),
       loads: expect.stringMatching(/ kB$/),
     });
   });

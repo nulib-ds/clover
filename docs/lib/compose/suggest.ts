@@ -13,6 +13,7 @@ import {
   closest,
 } from "docs/lib/compose/layout";
 import type { Structure } from "docs/lib/compose/structure";
+import { USE_CASES } from "docs/lib/compose/use-cases";
 import { pageAddress } from "docs/lib/live-code";
 
 /**
@@ -52,6 +53,8 @@ export interface PartSummary {
   /** Its element, for a page of web components. */
   element?: string;
   says: string;
+  /** What it is for: the use case its docs page opens on (`use-cases.ts`). */
+  use?: string;
   /** Its props: for a part the layout places, or one asked for by its name. */
   props?: PropSummary[];
   /** What only code gives it. */
@@ -59,6 +62,16 @@ export interface PartSummary {
   docs: string;
   /** What it adds to a page, gzipped, in either flavor. */
   loads?: { react?: string; html?: string };
+}
+
+/**
+ * The Viewer, the other way to start: ready-made, in one of its templates, each with
+ * what it is for, so an agent can tell whether a template fits before it composes.
+ */
+export interface ViewerSummary {
+  use?: string;
+  docs: string;
+  templates: { name: string; use?: string; docs: string; loads?: string }[];
 }
 
 export type Suggested =
@@ -74,12 +87,16 @@ export type Suggested =
       parts: PartSummary[];
       /** A start: pass it to `compose` (the `clover_compose_layout` tool). */
       layout?: ComposedLayout;
+      /** Or the Viewer in a template: `{ "viewer": { "template": … } }` to `compose`. */
+      viewer: ViewerSummary;
       notes: string[];
     }
   | {
       ok: true;
       /** With no needs: everything Clover handles, and the parts that do. */
       capabilities: { name: string; says?: string; parts: string[] }[];
+      /** The Viewer and its templates, each with what it is for. */
+      viewer: ViewerSummary;
     }
   | { ok: false; says: string };
 
@@ -167,6 +184,7 @@ export function summary(part: PartInfo): PartSummary {
     name: part.name,
     element: part.tag,
     says: part.description,
+    ...(part.use && { use: part.use }),
     props: part.props.map((info) => ({
       prop: info.prop,
       type: typeOf(info),
@@ -176,6 +194,20 @@ export function summary(part: PartInfo): PartSummary {
     ...(part.codeProps.length && { codeOnly: part.codeProps }),
     docs: pageAddress(part.docs),
     ...(part.loads && { loads: part.loads }),
+  };
+}
+
+/** The Viewer and its templates, as an answer gives them: what each is for, and its docs. */
+export function viewerSummary(): ViewerSummary {
+  return {
+    ...(USE_CASES.Viewer && { use: USE_CASES.Viewer }),
+    docs: pageAddress("/docs/viewer"),
+    templates: catalog().templates.map((template) => ({
+      name: template.name,
+      ...(template.use && { use: template.use }),
+      docs: pageAddress(template.docs),
+      ...(template.loads && { loads: `${template.loads} kB` }),
+    })),
   };
 }
 
@@ -330,6 +362,7 @@ export function suggest(
         ...(name in CAPABILITIES && { says: capability.says }),
         parts: [...capability.parts],
       })),
+      viewer: viewerSummary(),
     };
   if (!Array.isArray(given) || given.some((need) => typeof need !== "string"))
     return {
@@ -483,13 +516,14 @@ export function suggest(
             !handled.some((each) => each.part === name),
         )
         .map((name) => {
-          const { says, docs } = summary(findPart(name)!);
-          return { name, says, docs };
+          const { says, use, docs } = summary(findPart(name)!);
+          return { name, says, ...(use && { use }), docs };
         }),
     ],
     ...(nodes.length && {
       layout: { ...(read && { resource: read.address }), parts: nodes },
     }),
+    viewer: viewerSummary(),
     notes,
   };
 }
