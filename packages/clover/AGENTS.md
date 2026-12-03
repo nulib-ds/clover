@@ -2681,8 +2681,11 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
 - **Collections.** The store's `collection` is the Collection the shown Manifest was
   reached through; `core/load.ts` `withMembers()` fills a paged Collection's `items` from
   `first`/`next`. Every pager (that one, `core/annotation-collection.ts`'s,
-  `core/search.ts`'s) follows a page at most once, within its cap: a `next` that leads
-  back ends it. A new pager does the same (2026-10-27). `clover.goToManifest(id)` shows a
+  `core/search.ts`'s) follows a page at most once: a `next` that leads back ends it. A new
+  pager does the same (2026-10-27). `core/annotation-collection.ts`'s has no cap (Mat,
+  2026-12-03: "we should not cap this", as 100 pages cut a book's transcription short):
+  it reads every page, ended by a `next` that leads back or the caller's `signal`; the
+  others keep theirs. `clover.goToManifest(id)` shows a
   member (fetched by `loadManifest`), or `load`s a nested Collection, which then replaces
   `collection` (there is no way back up yet). With a controlled `manifestId` it only asks
   (`onManifestChange`), and `Root` hands the id back through `syncManifest`, as `canvasId`

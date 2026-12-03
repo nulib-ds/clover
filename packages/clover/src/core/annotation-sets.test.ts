@@ -451,6 +451,33 @@ describe("added annotations", () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
+  it("follows every page of a long collection, with none left out", async () => {
+    const count = 188;
+    const at = (n: number) => `https://example.org/pages/${n}`;
+    const table: Record<string, unknown> = {
+      "https://example.org/collection": {
+        id: "https://example.org/collection",
+        type: "AnnotationCollection",
+        first: { id: at(1), type: "AnnotationPage" },
+      },
+    };
+    for (let n = 1; n <= count; n++) {
+      table[at(n)] = {
+        ...page(n),
+        ...(n < count && { next: { id: at(n + 1), type: "AnnotationPage" } }),
+      };
+    }
+    const fetch = vi.fn(
+      async (url: string) => new Response(JSON.stringify(table[url])),
+    );
+    const sets = await loadAnnotationSets("https://example.org/collection", {
+      request: { fetch },
+    });
+    expect(sets).toHaveLength(count);
+    expect(sets.at(-1)?.entries[0].target.rect?.x).toBe(count);
+    expect(fetch).toHaveBeenCalledTimes(count + 1);
+  });
+
   it("selects an added annotation on another Canvas by going there", async () => {
     const clover = createClover();
     await clover.load(simpleJson);

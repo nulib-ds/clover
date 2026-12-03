@@ -13,12 +13,6 @@ import { asArray } from "../lib/asArray";
 
 export type AnnotationsInput = string | Record<string, unknown> | unknown[];
 
-/**
- * Pages followed in one collection, at most, and never one twice: guards against a `next`
- * that leads back, which would read its annotations again.
- */
-const MAX_PAGES = 100;
-
 type Json = Record<string, any>;
 
 async function resolve(
@@ -37,7 +31,12 @@ async function resolve(
   return json;
 }
 
-/** The pages: a collection's from `first`, or a page and those its `next` leads to. */
+/**
+ * The pages: a collection's from `first`, or a page and those its `next` leads to, every
+ * one of them (Mat, 2026-12-03: "we should not cap this", as 100 left out the pages of a
+ * book's transcription past its hundredth), each once: a `next` that leads back ends the
+ * walk, and the caller's `signal` stops it.
+ */
 async function pagesOf(
   json: Json,
   request: CloverRequest | undefined,
@@ -48,7 +47,7 @@ async function pagesOf(
   const pages: Json[] = collection ? [] : [json];
   const seen = new Set<unknown>(collection ? [] : [json.id]);
   let next: unknown = collection ? json.first : json.next;
-  while (next && pages.length < MAX_PAGES) {
+  while (next) {
     const id = typeof next === "string" ? next : (next as Json).id;
     if (seen.has(id ?? next)) break;
     seen.add(id ?? next);
