@@ -87,3 +87,42 @@ npm run dev
 Make your changes and check that they resolve the problem with an example in the docs. We also suggest adding tests to support your change, and then run `npm run test` to make sure nothing is broken.
 
 Lastly, run `npm run build` to ensure that the build runs successfully before submitting the pull request.
+
+## Releasing
+
+A release is a version of `@nulib/clover` on `main` that npm does not have yet. A maintainer sets the version, and the Release workflow does the rest.
+
+1. On a branch from `main`, set the version:
+
+   ```bash
+   npm run version:packages
+   ```
+
+   It sets the version in `packages/clover/package.json` and `package-lock.json`, and dates the changelog: what was under "Unreleased" goes under the version and today's date. The version is a patch unless you say otherwise (4.12.7 to 4.12.8): add `-- --minor` for new features (4.13.0), `-- --major` for breaking changes (5.0.0), or name a version, `-- 5.0.0-beta.1` for a prerelease. With `--dry-run` it says what it would do and writes nothing.
+
+2. Commit the three files as `Release 4.13.0` and merge to `main`.
+
+3. Once the Tests workflow passes on `main`, the Release workflow (`.github/workflows/release.yml`) builds and checks the package, publishes it to npm, tags the commit `@nulib/clover@4.13.0` and makes the GitHub release "Clover 4.13.0", whose words are that version's section of the changelog. A prerelease goes out under its own npm tag (`beta` for `5.0.0-beta.1`) and is a prerelease on GitHub too.
+
+On every other push the workflow finds nothing to release. It stops, publishing nothing, if the version has no section in the changelog or is behind npm's `latest`.
+
+### Publishing to npm
+
+The workflow publishes with npm's trusted publishing: npm accepts the workflow's GitHub identity in place of a token, and records where the version was built (its provenance). No npm token is kept in the repository's secrets.
+
+- On npmjs.com, the package's settings name the workflow under **Trusted Publisher**: GitHub Actions, organization `nulib-ds`, repository `clover`, workflow filename `release.yml`, no environment. Under **Allowed actions**, tick **Allow npm publish**, as a trusted publisher may otherwise only `npm stage publish`, and leave **Allow npm dist-tag** unticked. The fields are case-sensitive, and npm checks them only when a publish uses them.
+- A new trusted publisher expires unless a publish uses it within 2 days, so add it just before a release.
+- Once a trusted publish has worked, set the package's **Publishing access** to "Require two-factor authentication and disallow tokens".
+
+### If a run fails
+
+- Before it publishes (the build, a budget, npm refusing the publish), nothing has gone out. Fix what the run names, then run it again from the Actions tab, or push the fix to `main`.
+- After it publishes, the next run finishes the release: it finds the version on npm, reads the commit it was built from in npm's provenance, and adds the tag and the GitHub release that are missing.
+- Don't publish a release from your own machine. A version published by hand has no provenance, so the workflow cannot tell which commit to tag and leaves the tag and the GitHub release to you:
+
+  ```bash
+  git tag --annotate "@nulib/clover@4.13.0" --message "@nulib/clover 4.13.0" <commit>
+  git push origin "refs/tags/@nulib/clover@4.13.0"
+  node packages/clover/build/release.mjs notes 4.13.0 > notes.md
+  gh release create "@nulib/clover@4.13.0" --repo nulib-ds/clover --title "Clover 4.13.0" --notes-file notes.md --verify-tag --latest
+  ```

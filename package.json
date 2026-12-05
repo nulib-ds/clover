@@ -34,7 +34,8 @@
     "test": "vitest",
     "test:ci": "vitest run",
     "test:build": "npm run test:build -w @nulib/clover",
-    "typecheck": "tsc --incremental --noEmit && npm run typecheck -w @nulib/clover"
+    "typecheck": "tsc --incremental --noEmit && npm run typecheck -w @nulib/clover",
+    "version:packages": "node packages/clover/build/release.mjs version"
   },
   "repository": {
     "type": "git",

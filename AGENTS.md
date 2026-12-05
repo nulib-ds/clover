@@ -1544,8 +1544,9 @@ this clean going forward and resolve as they occur").
 
 Agents make code changes. Committing, versioning and releasing are done by a human.
 
-- Do not run `git commit`, `git tag`, `git push`, `npm version` or `npm publish`, and do
-  not stage changes — leave the working tree for a human to review and commit.
+- Do not run `git commit`, `git tag`, `git push`, `npm version`,
+  `npm run version:packages` or `npm publish`, and do not stage changes — leave the
+  working tree for a human to review and commit.
 - Do not assign a version number or edit `version` in `package.json`.
 - Leave completed work as unstaged changes and describe what changed.
 - A dated decision (Mat, …) stands until Mat changes it. A change that would reverse one
@@ -1559,8 +1560,9 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   a dependency, a class name, rendered output — gets an entry under `## Unreleased`.
 - Write entries for the person upgrading: what changed, and what they have to do about it.
   Include a migration snippet when behavior changed.
-- Add to `## Unreleased` only. Version headings and dates are added at release time by a
-  human, so never convert `Unreleased` into a numbered release.
+- Add to `## Unreleased` only. Version headings and dates are added at release time, by
+  `npm run version:packages`, which a person runs ("Packages", Releasing), so never
+  convert `Unreleased` into a numbered release.
 - Docs-only changes are optional, and belong under a `Documentation` heading if included.
 
 ## MapLibre's worker (docs)
@@ -1598,6 +1600,33 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   builds from clean and runs `test:build`, so no stale `dist/` ships, and `files` leaves
   out the build's chunk maps (`.vite/`). Its README (`packages/clover/README.md`) is the
   npm page, its links absolute; its `LICENSE` is a copy of the root's, kept the same.
+- Releasing (Mat, 2026-12-05: "look into how Canopy handles automated releases. let's do
+  something the same here"): a release is a version of the package on `main` that npm
+  does not have. A person sets it: `npm run version:packages` (a patch; `-- --minor`,
+  `-- --major`, or a version by name, `-- 5.0.0-beta.1`; with `--dry-run` it writes
+  nothing) sets `version` in the package's `package.json` and the lockfile and dates the
+  changelog, what was under "Unreleased" now under `## [x.y.z] - <today>`. Those three
+  files are the commit "Release x.y.z", merged to `main`. Once the Tests workflow passes
+  there, the Release workflow (`.github/workflows/release.yml`) does the rest, in two
+  jobs: one plans, runs `prepublishOnly` and packs the tarball; the other, the only one
+  that can publish, installs nothing, and publishes that tarball by npm's trusted
+  publishing (the job's identity in place of a token, with provenance; no npm token in
+  the repository's secrets), tags the commit `@nulib/clover@x.y.z` and makes the GitHub
+  release "Clover x.y.z", its words the version's section of the changelog. A prerelease
+  goes out under its own npm tag (`beta` for `5.0.0-beta.1`, else `next`), a prerelease
+  on GitHub too, so `latest` stays a release. Every other push finds nothing to release.
+  What the workflow decides is `packages/clover/build/release.mjs` (`version`, `plan`,
+  `notes`), plain Node with no dependency, held by `build/release.test.mjs`: it stops,
+  publishing nothing, at a version with no section in the changelog or behind npm's
+  `latest`, or where the registry or GitHub gives no answer. The tag marks the commit
+  npm's version was built from: the run's own, or, for a version already out, the one
+  npm's provenance names, so a run that failed after publishing is finished by the next;
+  a version published by hand has no provenance, and its tag and GitHub release are left
+  to be made by hand. The workflow has no manual run, which would go around the tests: a
+  failed run is run again. On npmjs.com the package names the workflow as its trusted
+  publisher (`release.yml`; `.github/CONTRIBUTING.md`, "Releasing", has the fields, which
+  are Mat's to set). The version stays Mat's: an agent runs `npm run version:packages`
+  only on his word, with the bump he names.
 - The package never imports the docs or 3.x (`@samvera/clover-iiif`): ESLint forbids it,
   and the package's build rejects undeclared imports. Only the 3.x docs pages import 3.x.
 - 3.x is kept on this repository's `v3` branch (3.17.0, `d0f457f`; it was
