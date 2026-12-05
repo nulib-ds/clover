@@ -1,0 +1,190 @@
+name: Release
+
+# Publishes `@nulib/clover` when `main` has a version of it npm does not: to npm, as a tag
+# and as a GitHub release. The version is a person's to set, with the changelog dated
+# (`npm run version:packages`, .github/CONTRIBUTING.md, "Releasing"); every other push
+# finds nothing to release and ends in a few seconds.
+
+on:
+  # A release waits on the tests: this runs after the Tests workflow, and its jobs only
+  # after a run that passed. There is no manual run, which would go around the tests: to
+  # try a release again, run its failed run again.
+  workflow_run:
+    workflows: ["Tests"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Plan and build
+    # A successful Tests run for a push to this repository's main, as the deploy asks
+    # (`deploy-s3.yml`), and for the commit main was on as this run began (`github.sha`):
+    # npm's record of where a version was built names that commit, so a run for a commit
+    # main has moved past leaves the release to the next commit's run.
+    if: >-
+      ${{ github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_sha == github.sha }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      pending: ${{ steps.plan.outputs.pending }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # The commit the tests passed on.
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          # A release is built from what the lockfile names, fetched anew.
+          package-manager-cache: false
+
+      # What the package's version still needs: publishing, its tag, its GitHub release.
+      # On most pushes that is nothing, and the run ends here.
+      - name: Plan the release
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node packages/clover/build/release.mjs plan
+
+      - name: Install dependencies
+        if: steps.plan.outputs.publish == 'true'
+        run: npm ci --no-audit --no-fund
+
+      # The package's own gate before a publish (`prepublishOnly`): built from clean, and
+      # the build checked, each entry held to its budget.
+      - name: Build and check the package
+        if: steps.plan.outputs.publish == 'true'
+        run: npm run prepublishOnly -w @nulib/clover
+
+      - name: Pack the package
+        if: steps.plan.outputs.publish == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/package"
+          npm pack -w @nulib/clover --pack-destination "$RUNNER_TEMP/package"
+
+      - name: Hand the tarball to the publish job
+        if: steps.plan.outputs.publish == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: ${{ runner.temp }}/package/*.tgz
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    name: Publish
+    needs: build
+    if: needs.build.outputs.pending == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One release at a time, each in its turn: a second run finds the first's work done.
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      # The tag and the GitHub release.
+      contents: write
+      # npm's trusted publishing: npm takes this job's identity in place of a token, and
+      # records where the version was built. On npmjs.com the package names this
+      # workflow, `release.yml` (.github/CONTRIBUTING.md, "Releasing").
+      id-token: write
+    steps:
+      # The job that can publish installs nothing and runs none of the package's
+      # dependencies: only npm, Git, gh and `build/release.mjs`, which has none.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          # The registry npm publishes to: trusted publishing needs it named.
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      # Planned again now that this job has its turn: a run before it may have published.
+      - name: Plan the release
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node packages/clover/build/release.mjs plan
+
+      - name: Fetch the tarball
+        if: steps.plan.outputs.publish == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: ${{ runner.temp }}/package
+
+      # No npm token: npm (11.5.1 or later, which Node 24 has) trades the job's identity
+      # for a short-lived one. A prerelease goes out under its own tag (`beta` for
+      # 4.13.0-beta.1), so `latest` stays a release.
+      - name: Publish to npm
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          DIST_TAG: ${{ steps.plan.outputs.dist_tag }}
+        run: |
+          echo "npm $(npm --version)"
+          TARBALL="$RUNNER_TEMP/package/nulib-clover-$VERSION.tgz"
+          if [ "$DIST_TAG" = "latest" ]; then
+            npm publish "$TARBALL"
+          else
+            npm publish "$TARBALL" --tag "$DIST_TAG"
+          fi
+
+      # npm says little where it refuses a publish. Why is in its log: the lines about the
+      # job's identity, most often a trusted publisher whose fields do not match.
+      - name: Say why npm refused
+        if: failure() && steps.plan.outputs.publish == 'true'
+        run: |
+          grep -hi "oidc" "$HOME"/.npm/_logs/*-debug-0.log 2>/dev/null ||
+            echo "npm's log has no line about the job's identity."
+
+      # The tag marks the commit npm's version was built from: this run's, where it
+      # published, else the one npm's record names (`commit`).
+      - name: Tag the release
+        if: steps.plan.outputs.tagging == 'true'
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          COMMIT: ${{ steps.plan.outputs.commit }}
+        run: |
+          COMMIT="${COMMIT:-$(git rev-parse HEAD)}"
+          git cat-file -e "$COMMIT^{commit}" 2>/dev/null || git fetch --depth 1 origin "$COMMIT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag --annotate "$TAG" --message "@nulib/clover $VERSION" "$COMMIT"
+          git push origin "refs/tags/$TAG"
+
+      # Its words are the version's section of the changelog.
+      - name: Publish the GitHub release
+        if: steps.plan.outputs.releasing == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          TITLE: ${{ steps.plan.outputs.title }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          PRERELEASE: ${{ steps.plan.outputs.prerelease }}
+        run: |
+          node packages/clover/build/release.mjs notes "$VERSION" > "$RUNNER_TEMP/notes.md"
+          if [ "$PRERELEASE" = "true" ]; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" \
+              --notes-file "$RUNNER_TEMP/notes.md" --verify-tag --prerelease --latest=false
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" \
+              --notes-file "$RUNNER_TEMP/notes.md" --verify-tag --latest
+          fi
+          echo "Released: https://www.npmjs.com/package/@nulib/clover/v/$VERSION" >> "$GITHUB_STEP_SUMMARY"
