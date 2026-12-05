@@ -31,3 +31,15 @@ export function isPainting(annotation: Json | undefined): boolean {
     motivations.some((motivation) => /^painting$/i.test(String(motivation)))
   );
 }
+
+/**
+ * A `SpecificResource`'s `ImageApiSelector`: the part of its source it shows (`region`,
+ * Cookbook 0299) and how it is turned (`rotation`, 0040), as the Image API writes them.
+ */
+export function imageApiSelector(
+  body: Json | undefined,
+): { region?: string; rotation?: string | number } | undefined {
+  return (asArray(body?.selector) as Json[]).find(
+    (each) => each?.type === "ImageApiSelector",
+  );
+}

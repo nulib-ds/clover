@@ -1,5 +1,5 @@
 import { isSound, parseAnnotationTarget } from "../../core/annotations";
-import { bodiesOf, isPainting } from "../../core/painting";
+import { bodiesOf, imageApiSelector, isPainting } from "../../core/painting";
 import type { Rect, SceneImage } from "../../lib/renderer";
 import { findImageServiceId } from "../../lib/renderer/sources/imageService";
 import { parseTime } from "../../lib/time";
@@ -685,9 +685,7 @@ export function resolveBody(raw: unknown, choice = 0): ResolvedBody | null {
   if (body.type === "SpecificResource" && body.source) {
     const source =
       typeof body.source === "string" ? { id: body.source } : body.source;
-    const selector = asArray(body.selector).find(
-      (s: any) => s?.type === "ImageApiSelector",
-    ) as { region?: string; rotation?: string | number } | undefined;
+    const selector = imageApiSelector(body);
     const inner = resolveBody({ type: "Image", ...source });
     if (!inner) return null;
     // Turned by the selector (Cookbook 0040), never by a stylesheet (0045's rule).

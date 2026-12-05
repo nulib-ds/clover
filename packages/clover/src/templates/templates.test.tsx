@@ -1828,6 +1828,81 @@ describe("templates", () => {
     expect(sheet()).not.toHaveAttribute("data-fill");
   });
 
+  it("Document: a page's still lays several images, or one on part of the page, where the Canvas paints them", async () => {
+    const at = (canvas: string, image: string, fragment = "") => ({
+      id: `${canvas}/painting/${image}`,
+      type: "Annotation",
+      motivation: "painting",
+      target: `${canvas}${fragment}`,
+      body: { id: `https://example.org/${image}.jpg`, type: "Image" },
+    });
+    const page = (id: string, paintings: unknown[]) => ({
+      id,
+      type: "Canvas",
+      width: 1000,
+      height: 2000,
+      items: [{ id: `${id}/page`, type: "AnnotationPage", items: paintings }],
+    });
+    const fragments = "https://example.org/canvas/fragments";
+    const whole = "https://example.org/canvas/whole";
+    // No observer of what is near: every still asks for its pictures at once.
+    vi.stubGlobal("IntersectionObserver", undefined);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    render(
+      <Templates.Document
+        iiifContent={{
+          "@context": "http://iiif.io/api/presentation/3/context.json",
+          id: "https://example.org/reconstruction",
+          type: "Manifest",
+          label: { en: ["A reconstruction"] },
+          items: [
+            // Two fragments set on a page far larger than either.
+            page(fragments, [
+              at(fragments, "first", "#xywh=0,500,250,500"),
+              at(fragments, "second", "#xywh=500,1000,500,1000"),
+            ]),
+            // One image over all of its page: the image itself, as ever.
+            page(whole, [at(whole, "leaf")]),
+          ],
+        }}
+      />,
+    );
+    await screen.findByRole("heading", { level: 2, name: "A reconstruction" });
+    const stills = () =>
+      document.querySelectorAll<HTMLElement>(
+        ".clover-template-document-frame > *",
+      );
+    await waitFor(() => expect(stills()).toHaveLength(2));
+    const [laid, single] = stills();
+    // The page's own shape, on its ground, each fragment in its place: never one of
+    // them stretched over the page.
+    expect(laid.tagName).toBe("SPAN");
+    expect(laid).toHaveAttribute("data-placed");
+    expect(laid.style.aspectRatio).toBe("0.5");
+    await waitFor(() => expect(laid.querySelectorAll("img")).toHaveLength(2));
+    const [first, second] = laid.querySelectorAll("img");
+    expect(first).toHaveAttribute("src", "https://example.org/first.jpg");
+    expect(first).toHaveAttribute("alt", "");
+    expect(first.style).toMatchObject({
+      left: "0%",
+      top: "25%",
+      width: "25%",
+      height: "25%",
+    });
+    expect(second).toHaveAttribute("src", "https://example.org/second.jpg");
+    expect(second.style).toMatchObject({
+      left: "50%",
+      top: "50%",
+      width: "50%",
+      height: "50%",
+    });
+    await waitFor(() => expect(single.tagName).toBe("IMG"));
+    expect(stills()[1]).toHaveAttribute("src", "https://example.org/leaf.jpg");
+    expect(stills()[1]).not.toHaveAttribute("data-placed");
+  });
+
   it("Document: a video showing its frames covers its sheet's still, which need not have its shape", async () => {
     render(<Templates.Document iiifContent={placeholderVideoJson} />);
     const column = document.querySelector<HTMLElement>(

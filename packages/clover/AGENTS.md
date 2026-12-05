@@ -845,8 +845,13 @@ every rule below.
   flow like Preview's continuous PDF view; it replaced `usePaging`, a page per wheel
   gesture). Every view is a sheet down one natively scrolling column
   (`.clover-template-document-column`), a still of its pictures (`stillSource`, the
-  painted image at about 1600px, never more than it has, not the small `thumbnail`,
-  its service read only within a column's height of view), each at most the column
+  painted image, or the region of it painted, at about 1600px, never more than it has,
+  not the small `thumbnail`,
+  its service read only within a column's height of view; a Canvas that sets several
+  images on it, or one on part of it, each where the Canvas paints it, at the size it
+  has there, on the ground a page keeps until its picture is in, `paintedSources` and
+  `Still`'s `Piece`, `data-placed`, 2026-12-05: Mat, of the first image stretched over
+  such a page, "looking a little goofy"), each at most the column
   less `2 × --clover-inset` tall, so the next one's picture shows under the one at rest.
   A Timeline's or a Scene's, with no width and height to fit, is that tall (`data-fill`;
   Mat, 2026-10-31: "handling as we do for default", where the Body takes the pane; a
@@ -1449,7 +1454,19 @@ every rule below.
   container paints is read one way (2026-10-27): the rules in `core/painting.ts`
   (`GROUPS`, `bodiesOf`, `isPainting`) and the walk in `core/painted-bodies.ts`
   (`paintedBodies`: groups, a `Choice`'s first, a `SpecificResource`'s source), apart so
-  a Canvas alone defers the walk with its thumbnail. One `asArray`, `lib/asArray.ts`.
+  a Canvas alone defers the walk with its thumbnail. The walk keeps the `region` of an
+  image a painting shows (2026-12-05: a `SpecificResource`'s `ImageApiSelector`'s, read by
+  `imageApiSelector` as the Canvas's `resolveBody` reads it, else the image's own), and
+  a thumbnail or a still asks for that region (`paintedSource`, `core/thumbnail.ts`), so
+  a Canvas that paints part of an image (Cookbook 0299) is pictured by that part, never
+  the whole image; where the server cannot cut it, the whole image at a size it lists
+  (`orWhole`). Where a Canvas sets several images on it, or one on part of it (`#xywh`:
+  Cookbook 0036, a manuscript's fragments on one page), `paintedSources`
+  (`core/painted-sources.ts`, public, apart from `thumbnail.ts` so a strip never carries
+  it) gives every image with its `place`, in shares of the Canvas, and Document's stills
+  lay each there (below). A thumbnail is still the first painting alone, shown as all of
+  its Canvas (Items, the `Thumbnail` part, a map's place picture, Document's step
+  previews): laying those too is Mat's call. One `asArray`, `lib/asArray.ts`.
   `isPainting` reads `painting` in any case (Mat, 2026-11-12: "lowercase the motivation
   as a workaround"), for a resource that writes `Painting` (#423); every other motivation
   is read as IIIF writes it.

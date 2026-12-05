@@ -1,6 +1,6 @@
 import { itemsOfManifest } from "./items";
 import { paintedBodies } from "./painted-bodies";
-import { bodiesOf, isPainting } from "./painting";
+import { bodiesOf, imageApiSelector, isPainting } from "./painting";
 import { stillSource } from "./thumbnail";
 
 const image = (id: string) => ({
@@ -77,6 +77,36 @@ describe("paintedBodies", () => {
       bodies({ type: "SpecificResource", source: "https://example.org/c" }),
     ).toEqual([{ id: "https://example.org/c" }]);
     expect(bodies({ type: "List", items: [a, b] })).toEqual([a, b]);
+  });
+
+  it("keeps the region of an image a painting shows, as the Canvas reads it", () => {
+    const a = image("https://example.org/a.jpg");
+    const regions = (body: unknown) =>
+      paintedBodies(canvas(body)).map(({ region }) => region);
+    const cut = {
+      type: "SpecificResource",
+      source: a,
+      selector: { type: "ImageApiSelector", region: "10,20,30,40" },
+    };
+    // A SpecificResource's Image API selector (Cookbook 0299), in a Choice too.
+    expect(regions(cut)).toEqual(["10,20,30,40"]);
+    expect(regions({ type: "Choice", items: [cut, a] })).toEqual([
+      "10,20,30,40",
+    ]);
+    // An image's own `region`; none where nothing cuts it, or the selector only turns it.
+    expect(regions({ ...a, region: "pct:0,0,50,50" })).toEqual([
+      "pct:0,0,50,50",
+    ]);
+    expect(regions(a)).toEqual([undefined]);
+    expect(
+      regions({
+        type: "SpecificResource",
+        source: a,
+        selector: { type: "ImageApiSelector", rotation: "90" },
+      }),
+    ).toEqual([undefined]);
+    expect(imageApiSelector(cut)).toEqual(cut.selector);
+    expect(imageApiSelector(a)).toBeUndefined();
   });
 
   it("leaves out what is not painted", () => {
