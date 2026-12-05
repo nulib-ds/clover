@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.13.0] - 2026-12-05
+
 ### Added
 
 - **A Split floats the panes that do not fit beside the others** (WCAG 1.4.10;
