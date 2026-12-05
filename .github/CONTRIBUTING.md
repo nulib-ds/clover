@@ -116,7 +116,7 @@ The workflow publishes with npm's trusted publishing: npm accepts the workflow's
 
 ### If a run fails
 
-- Before it publishes (the build, a budget, npm refusing the publish), nothing has gone out. Fix what the run names, then run it again from the Actions tab, or push the fix to `main`.
+- Before it publishes (the build, a budget, npm refusing the publish), nothing has gone out. Fix what the run names, then run it again from the Actions tab, or push the fix to `main`. Where npm refuses the publish, the run's "Say why npm refused" step quotes npm's log: a trusted publisher whose fields do not match is the usual cause, and one cannot be edited, so delete it on npmjs.com and add it again.
 - After it publishes, the next run finishes the release: it finds the version on npm, reads the commit it was built from in npm's provenance, and adds the tag and the GitHub release that are missing.
 - Don't publish a release from your own machine. A version published by hand has no provenance, so the workflow cannot tell which commit to tag and leaves the tag and the GitHub release to you:
 

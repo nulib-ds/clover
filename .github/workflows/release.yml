@@ -145,6 +145,14 @@ jobs:
             npm publish "$TARBALL" --tag "$DIST_TAG"
           fi
 
+      # npm says little where it refuses a publish. Why is in its log: the lines about the
+      # job's identity, most often a trusted publisher whose fields do not match.
+      - name: Say why npm refused
+        if: failure() && steps.plan.outputs.publish == 'true'
+        run: |
+          grep -hi "oidc" "$HOME"/.npm/_logs/*-debug-0.log 2>/dev/null ||
+            echo "npm's log has no line about the job's identity."
+
       # The tag marks the commit npm's version was built from: this run's, where it
       # published, else the one npm's record names (`commit`).
       - name: Tag the release
