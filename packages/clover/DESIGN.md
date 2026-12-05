@@ -117,6 +117,29 @@ schedule excuses a failure.
   the browser's font. The rule is type, so it ships in styles.css alone: with base.css,
   controls take whatever font the page gives them. It has no specificity, so any part's
   own size wins.
+- **A root is never wider than what holds it.** A Root (a template's too), and a Canvas,
+  Timeline, Scene, Items or Map by itself, takes `min-inline-size: 0`
+  (`src/styles/scale.css`, no specificity, so a page's own minimum wins), and so does its
+  element (`ELEMENT_CSS`, `src/web-components/base.ts`): in a page's grid track or flex
+  row it is as wide as the track, never as wide as what it holds, so a narrow page never
+  scrolls sideways for it (WCAG 1.4.10; Mat, 2026-12-03). In the page's flow it changes
+  nothing. It is a size, so base.css has it too. A new standalone root joins both lists
+  (`reflow.spec.ts`, `elements.test.tsx`).
+- **Panes never run past what holds them, and never stack** (Mat, 2026-12-04: "stacking
+  shold not be a thing. neither should a split that disappears completely"). A `Split`
+  goes by its own width, never the window's: where its panes do not fit side by side, a
+  side pane (one with a `size`, or the one that holds the Panel, unless its `float` says
+  otherwise) floats over the others from its own edge, shut until its toggle opens it,
+  and the panes left in the row share the width, their minimums given up. No pane is
+  left with no width, and none is shut with no toggle in sight: the page's own, else
+  among the Body's controls, else on the Split's edge. A floating pane is a drawer, as a
+  template's panel is: it takes focus as it opens, keeps what it covers out of reach
+  under a wash, always has a close button, and gives focus back to its toggle (WCAG
+  1.4.10, 2.4.3, 2.4.11). A bar with nothing to move is not shown (Mat, 2026-12-04: "we
+  should not see the split if it is closed/not moveable"): beside a pane that is shut or
+  floating it goes, and where its pane has no room to give or take it keeps its place,
+  out of sight and out of reach, so the panes never shift (`AGENTS.md`, "Split";
+  `components/Split/floating.ts`).
 - **Headings are the page's** (Mat, 2026-11-01: "all headings should behave like
   [this] throughout"). A title Clover draws in the page's outline, a resource's or a
   part's own (every template's title, the Gallery lightbox's, Items' standalone title, the
@@ -197,9 +220,10 @@ chapter's picture over the seek bar, and under the chapter playing in Contents a
 the chapters' menu.
 
 **One named step.** `--clover-inset` is a region's inset, `l`; on a small screen (under
-31rem) the Panel, Default's header and strip, and Document's toolbar and its thumbnails'
-toggle set it to `m` (Mat, 2026-10-31). It is a name for a step, not a new size, so a
-region's inset is set in one place and everything in a region steps down from it (§3).
+31rem) it is `m` (Mat, 2026-10-31), stepped once, on `:root`, so every region and the
+Body's controls step together (Mat, 2026-12-05). It is a name for a step, not a new size,
+so a region's inset is set in one place, the scale, and everything in a region steps down
+from it (§3). No part or template gives it a value of its own (`scale.test.ts`).
 
 **Derived places** are sums of steps, written out with `calc()` so the reasoning shows:
 
@@ -340,18 +364,18 @@ The stylesheet's size is part of the design.
 - **Families are written once**, as one `:is()` list over their members, and each member
   keeps only what is its own:
 
-  | Family               | Where              | Members                                                                                                           |
-  | -------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------- |
-  | Round controls       | `ui/Button.css`    | the Canvas's cluster, the media transport, Items' arrows, `Previous` and `Next` (Items' pager), the Panel's close |
-  | Field pills          | `ui/FieldPill.css` | Search's and the Transcript's find: the pill, what its query found, Clear and the submit                          |
-  | Rows and their lists | `Panel.css`        | annotations, Ranges, cues, search hits, places on the map (a Range's toggle takes their tint under the pointer)   |
-  | Disclosures          | `ui/Chevron.css`   | a section's button (a tab, or a box's heading), a Contents entry's toggle: their chevron and focus ring           |
-  | Fields               | `styles/scale.css` | a field pill's query (Search's and the Transcript's find), a Collection's menu                                    |
-  | Popovers             | `ui/Tip.css`       | every control that shows an icon alone (§7), the Canvas's hotspots, a split's handle                              |
-  | Pictures over words  | `ui/Tip.css`       | an annotation's image in a hotspot's popover, the Annotations list and the Canvas's menu (Cookbook 0377)          |
-  | Controls             | `Canvas.css`       | the Canvas's cluster, navigator, a placeholder's toggle, the media transport, its captions                        |
-  | Language codes       | `ui/Codes.css`     | an annotation set's languages, a Transcript's files, About's languages                                            |
-  | Panes over the page  | `Default.css`      | Default's panel, Document's panel and thumbnails, their washes (`clover-template-drawer`, `-scrim`)               |
+  | Family               | Where              | Members                                                                                                                           |
+  | -------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+  | Round controls       | `ui/Button.css`    | the Canvas's cluster, the media transport, Items' arrows, `Previous` and `Next` (Items' pager), the Panel's close                 |
+  | Field pills          | `ui/FieldPill.css` | Search's and the Transcript's find: the pill, what its query found, Clear and the submit                                          |
+  | Rows and their lists | `Panel.css`        | annotations, Ranges, cues, search hits, places on the map (a Range's toggle takes their tint under the pointer)                   |
+  | Disclosures          | `ui/Chevron.css`   | a section's button (a tab, or a box's heading), a Contents entry's toggle: their chevron and focus ring                           |
+  | Fields               | `styles/scale.css` | a field pill's query (Search's and the Transcript's find), a Collection's menu                                                    |
+  | Popovers             | `ui/Tip.css`       | every control that shows an icon alone (§7), the Canvas's hotspots, a split's handle                                              |
+  | Pictures over words  | `ui/Tip.css`       | an annotation's image in a hotspot's popover, the Annotations list and the Canvas's menu (Cookbook 0377)                          |
+  | Controls             | `Canvas.css`       | the Canvas's cluster, navigator, a placeholder's toggle, the media transport, its captions                                        |
+  | Language codes       | `ui/Codes.css`     | an annotation set's languages, a Transcript's files, About's languages                                                            |
+  | Panes over the page  | `Split.css`        | a pane a Split floats, Default's panel, Document's panel and thumbnails, their washes (`data-float="over"`, `clover-split-scrim`) |
 
   A family meant to be refined by its members is `:where()`, with no specificity. A
   family that sets a look its members keep is `:is()`.
@@ -442,9 +466,11 @@ Some values are not space between things, and stay as they are:
   the Body go by the Body, not the window: container queries on it
   (`.clover-canvas-media`), or, for a Scene's tools and pad, its size as the Scene
   measures it (`data-compact`, under 32rem wide or 24rem tall, gives them smaller cells). An
-  inset that steps on a small screen goes by the window instead (`width < 31rem`: the
-  Panel's, the Canvas's controls'), so every part, and a template's pieces beside them,
-  step at once (Mat, 2026-10-31: "at smaller viewports").
+  inset that steps on a small screen goes by the window instead (`width < 31rem`, once,
+  on `:root`, §2), so every part, and a template's pieces beside them, step at once (Mat,
+  2026-10-31: "at smaller viewports"). So does About's thumbnail, over its label rather
+  than beside it under a 24rem window (Mat, 2026-12-05), as About's width there is a
+  phone's less a floating pane's strip.
 
 ## 6. Adding or changing a style
 
@@ -466,7 +492,9 @@ Some values are not space between things, and stay as they are:
    in the sheet that loads with its code. A new property goes in its tier's list.
    Something positioned over other content and filled is a surface (`SURFACES`), or
    needs none (`UNDERLAID`); something over the picture that lets it show through is
-   `SEE_THROUGH`; a bar a press drags shows in the text's color (`BARS`);
+   `SEE_THROUGH`; a bar a press drags shows in the text's color, and keeps the room
+   its area to grab reaches into beside it (`BARS`, `--clover-bar-reach-start` and
+   `-end`), which spacing.css takes back;
    room kept for a control reads `--clover-control`, and a glyph's `fill` or `stroke` in
    the text's color (`currentColor`), `none` or `transparent` shows its shape, so base.css
    keeps a copy of each. Run `node --test build/tiers.test.mjs` after a build.

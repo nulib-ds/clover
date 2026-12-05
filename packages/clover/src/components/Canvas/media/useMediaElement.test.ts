@@ -119,6 +119,13 @@ describe("useMediaElement", () => {
     expect(result.current?.crossOrigin).toBeNull();
   });
 
+  it("is no stop of its own: the viewport is the recording's (Firefox tabs to any video)", () => {
+    const { result } = renderHook(() =>
+      useMediaElement(media("https://example.org/film.mp4", "video/mp4"), {}),
+    );
+    expect(result.current?.tabIndex).toBe(-1);
+  });
+
   it("names each caption track in the reader's language, of its kind, for the system player's menu", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("WEBVTT\n"));
     const { result } = renderHook(() =>

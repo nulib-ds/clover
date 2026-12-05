@@ -98,6 +98,26 @@ describe("the scale", () => {
     }
     expect(set).toEqual([]);
   });
+
+  it("sets a region's inset in one place, a small screen's too, so every part steps with it", () => {
+    /*
+     * A part or a template that stepped it on its own left its edges out of line with the
+     * rest (Document's aside, its close beside the page's controls; Mat, 2026-12-05: "make
+     * it easy/automatic to align things from the composable level"). Any stylesheet reads
+     * it; only the scale gives it a value.
+     */
+    const set: string[] = [];
+    for (const file of files)
+      for (const { property, value } of declarations(
+        readFileSync(file, "utf8"),
+      ))
+        if (property === "--clover-inset")
+          set.push(`${relative(SRC, file)}: ${value}`);
+    expect(set).toEqual([]);
+    expect(readFileSync(SCALE, "utf8")).toMatch(
+      /@media \(width < 31rem\) \{\s*:root \{\s*--clover-inset: var\(--clover-space-m\);/,
+    );
+  });
 });
 
 /*

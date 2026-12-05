@@ -460,7 +460,7 @@
 
 /*
  * Beside the page, it holds its close in place; over it, it floats as Default's panel
- * does, from the end, never wider than the layout less a strip of the page (`Default.css`;
+ * does, from the end, never wider than the layout less a strip of the page (`Split.css`;
  * Mat, 2026-11-11: "the right panel seems to overtake the full container").
  */
 .clover-template-panes:not([data-panel="over"])
@@ -493,8 +493,10 @@
  * Its close, across its inner edge by the golden ratio, 38.2% over it and 61.8% over the
  * page, level with its name, as the Panel's sits on a pane sliding over the page
  * (`Panel.css`; Mat, 2026-11-09: "add a close button on the left. like we do for the
- * dragtoclose on responsive size"), beside the page as over it. Over the bar between
- * them, above its grip.
+ * dragtoclose on responsive size"), beside the page as over it. The inset down, level
+ * with the page's controls and the thumbnails' toggle at every width, as the inset steps
+ * for all of them at once (Mat, 2026-12-05: "follow the same break points we do for
+ * default so buttons align"). Over the bar between them, above its grip.
  */
 .clover-template-document-aside > button.clover-template-document-aside-close {
   position: absolute;
@@ -817,7 +819,7 @@ button.clover-template-document-sidebar-toggle svg:dir(rtl) {
 /*
  * Over the page's top left (`Document.tsx`): the thumbnails' toggle while they are put
  * away, then the view's controls (`ViewControls.tsx`), `xs` apart, the inset in from the
- * corner, `m` on a small screen (below), over the full viewer too.
+ * corner, `m` on a small screen (`styles/scale.css`), over the full viewer too.
  */
 .clover-template-document-lead {
   position: absolute;
@@ -900,27 +902,14 @@ button.clover-template-document-sidebar-toggle svg:dir(rtl) {
   translate: none;
 }
 
-/*
- * On a small screen (under 31rem, a phone's), the toolbar's ends, the thumbnails' toggle
- * over the page and its spine are `m` in, in line with the Canvas's controls,
- * which step there (`Canvas.css`; Mat, 2026-10-31).
- */
-@media (width < 31rem) {
-  .clover-template-document-toolbar,
-  .clover-template-document-lead,
-  .clover-template-document-spine {
-    --clover-inset: var(--clover-space-m);
-  }
-}
-
 .clover-template-document-sidebar[hidden] {
   display: none;
 }
 
 /* The bar's grab area lies on the page's side, off the thumbnails' scrollbar. */
-.clover-template-document-sidebar + .clover-split-handle::before {
-  inset-inline-start: 0;
-  inset-inline-end: calc(3px - var(--clover-space-l));
+.clover-template-document-sidebar + .clover-split-handle {
+  --clover-bar-reach-start: 0px;
+  --clover-bar-reach-end: calc(var(--clover-space-l) - 3px);
 }
 
 /*
@@ -1863,12 +1852,12 @@ button.clover-template-document-live-play:focus-visible {
 
 /*
  * The information panel: beside the page where there is room for both, over it where
- * there is not, as every template's is (`shared/PanelPane.tsx`; its look, and the wash
- * beside it, written once in `templates/default/Default.css`, in `styles.css`).
+ * there is not, as every template's is: a pane its Split floats (`data-float="over"`),
+ * its look there, and the wash beside it, the Split's own (`components/Split/Split.css`).
  */
 
-/* Under the thumbnails, which sit lower than the panel. */
-.clover-template-document-scrim[data-for="sidebar"] {
+/* The thumbnails' wash, under them, who sit lower than the panel. */
+.clover-split-scrim[data-for="sidebar"] {
   z-index: 2;
 }
 
@@ -1876,7 +1865,9 @@ button.clover-template-document-live-play:focus-visible {
 
 /*
  * Narrow (the template measures its own width, `data-narrow`), the thumbnails float over
- * the page, with no bar: this wide, their spine at their edge.
+ * the page from its start, with no bar, as the Split floats a pane (`data-float="over"`,
+ * `Split.css`: their place, their edge, their grip and shadow, and the drag back off to
+ * the start): this wide, their spine at their edge, and under the panel.
  */
 .clover-template-document-panes[data-narrow] {
   --clover-template-sidebar-width: min(14rem, 80%);
@@ -1884,25 +1875,8 @@ button.clover-template-document-live-play:focus-visible {
 
 .clover-template-document-panes[data-narrow]
   > .clover-template-document-sidebar {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
   z-index: 3;
   width: var(--clover-template-sidebar-width);
-  border-inline-end: 1px solid var(--clover-color-secondary-muted, #e6e8eb);
-  /*
-   * Dragged back off to the start (`useDragToClose`): a pane over the page
-   * (`clover-template-float`, `Default.css`), its inner edge on the right, the left
-   * right to left.
-   */
-  --clover-template-inner: right;
-  --clover-template-toward: 1;
-}
-
-.clover-template-document-panes[data-narrow]
-  > .clover-template-document-sidebar:dir(rtl) {
-  --clover-template-inner: left;
-  --clover-template-toward: -1;
 }
 
 /*

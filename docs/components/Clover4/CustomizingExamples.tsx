@@ -110,6 +110,44 @@ export const SplitDemo = withMock(
   "28rem",
 );
 
+/**
+ * A pane that floats at every width (`float="always"`): the catalog's Items at the Body's
+ * start, shut until the toggle the Split adds to the Body's controls, named by the pane's
+ * `label`, opens them over it.
+ */
+export const FloatDemo = withMock(
+  dynamic(
+    () =>
+      import("@nulib/clover").then((Clover) => {
+        function FloatLayout({ url }: { url: string }) {
+          return (
+            <Clover.Root iiifContent={url}>
+              <Clover.Split style={{ height: "24rem" }}>
+                <Clover.SplitPane
+                  size="14rem"
+                  float="always"
+                  label="Pages"
+                  style={{
+                    overflowY: "auto",
+                    paddingInline: "var(--clover-space-xs)",
+                  }}
+                >
+                  <Clover.Items layout="list" />
+                </Clover.SplitPane>
+                <Clover.SplitPane>
+                  <Clover.Body style={{ height: "100%" }} />
+                </Clover.SplitPane>
+              </Clover.Split>
+            </Clover.Root>
+          );
+        }
+        return FloatLayout;
+      }),
+    { ssr: false, loading: () => <div style={{ minHeight: "24rem" }} /> },
+  ),
+  "24rem",
+);
+
 /** The Manifest's Summary cut to three lines, and a note of your own with ReadMore. */
 export const ReadMoreDemo = withMock(
   dynamic(

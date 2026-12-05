@@ -532,5 +532,21 @@ describe("Clover's elements", () => {
     expect(css).toMatch(
       /:is\(clover-label,[^)]*\):not\(\[hidden\]\)\{display:contents\}/,
     );
+    // A root (a root or a Viewer, or a Canvas, Timeline, Scene, Items or Map by itself) is
+    // never wider than a page's grid track or flex row that holds it (WCAG 1.4.10).
+    expect(
+      css
+        .match(/:is\(([^)]*)\)\{min-inline-size:0\}/)?.[1]
+        .split(",")
+        .sort(),
+    ).toEqual([
+      "clover-canvas",
+      "clover-items",
+      "clover-map",
+      "clover-root",
+      "clover-scene",
+      "clover-timeline",
+      "clover-viewer",
+    ]);
   });
 });

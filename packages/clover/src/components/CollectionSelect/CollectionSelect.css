@@ -16,8 +16,13 @@
   font-weight: 600;
 }
 
+/*
+ * At least 24px tall, in CSS px as the criterion is: with base.css alone, the browser's
+ * select is 18px to 22px, and the Body a press away under it (WCAG 2.5.8).
+ */
 .clover-collection-select-control {
   min-width: 0;
   max-width: 100%;
+  min-block-size: 24px;
   padding-inline-end: var(--clover-space-xl);
 }

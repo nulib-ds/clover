@@ -156,9 +156,25 @@ test("base.css holds the structure of styles.css, and of the rest only what is s
     bars.map(
       ({ rule, property, value }) => `${rule.prelude}{${property}:${value}}`,
     ),
-    [`:where(${BARS.map((name) => `.${name}`).join(",")}){background-color:currentColor}`],
-    "base.css paints each bar a press drags in the text's own color",
+    [
+      `:where(${BARS.map((name) => `.${name}`).join(",")}){background-color:currentColor}`,
+      `:where(${BARS.map((name) => `.${name}`).join(",")}){margin-inline:calc(var(--clover-bar-reach-start,0px) + var(--clover-bar-shift,0px)) calc(var(--clover-bar-reach-end,0px) - var(--clover-bar-shift,0px))}`,
+    ],
+    "base.css paints each bar a press drags in the text's own color, its reach's room beside it",
   );
+  // spacing.css takes the bars' room back, so base.css then spacing.css lay them out as
+  // styles.css does: the parts beside a bar keep clear of its reach by their own room.
+  const spacing = declarationsIn(parseCss(TIERED.spacing));
+  for (const name of BARS)
+    assert.ok(
+      spacing.some(
+        ({ rule, property, value }) =>
+          rule.prelude === `.${name}` &&
+          property === "margin-inline" &&
+          value.trim() === "0",
+      ),
+      `spacing.css takes back the room base.css keeps beside .${name}`,
+    );
   // Focus only the look draws, drawn by base.css in the page's own colors (WCAG 2.4.7).
   const focused = base.filter(
     ({ rule }) =>

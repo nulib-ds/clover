@@ -5,6 +5,19 @@
  * behave as one.
  */
 
+import type { SplitFloat } from "./floats";
+
+/** A pane's `float` as a prop or an attribute gives it. */
+export function floatOf(value: unknown): SplitFloat | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value === "boolean" || typeof value === "number") return value;
+  const text = String(value).trim().toLowerCase();
+  if (text === "" || text === "true" || text === "auto") return true;
+  if (text === "false" || text === "never") return false;
+  if (text === "always") return "always";
+  return /^\d+(\.\d+)?$/.test(text) ? Number(text) : text;
+}
+
 /** A length: pixels as a number, or a CSS length in `px`, `rem` or `%` of the split. */
 export type SplitLength = number | string;
 
@@ -62,6 +75,15 @@ export function toPixels(
 export const cssLength = (length: SplitLength | undefined) =>
   typeof length === "number" ? `${length}px` : length;
 
+/**
+ * A size that is a length of its own, never a share of the Split: the width a pane takes
+ * as it floats over the others (`--clover-split-over`).
+ */
+export const ownLength = (size: SplitLength | undefined) =>
+  typeof size === "string" && size.trim().endsWith("%")
+    ? undefined
+    : cssLength(size);
+
 /** The sizes remembered under a key, by pane. */
 export const readSizes = (storageKey?: string): Record<string, number> => {
   if (!storageKey || typeof localStorage === "undefined") return {};
@@ -114,6 +136,18 @@ export function neighbors(handle: HTMLElement) {
   return { sized, other };
 }
 
+/**
+ * Whether a handle has nothing to size: a pane beside it hidden (a panel shut), or lying
+ * over the others (`data-float="over"`). It goes with it, as a bar that sizes nothing is
+ * no stop for the keyboard.
+ */
+export function shutBeside(handle: HTMLElement) {
+  const { sized, other } = neighbors(handle);
+  return [sized, other].some(
+    (pane) => pane && (pane.hidden || pane.dataset.float === "over"),
+  );
+}
+
 /** The pane a handle sizes, and its limits in pixels. */
 export interface Limits {
   sized: HTMLElement;
@@ -153,6 +187,14 @@ export function limitsOf(
     handle.getBoundingClientRect().left - 1;
   return { sized, key, min, max, after };
 }
+
+/**
+ * Whether a handle has nothing to move: no sized pane beside it, or one with no room to
+ * give or take (its narrowest is its widest). It is then not shown, its place in the row
+ * kept, so the panes never shift as it comes and goes (`data-still`, `Split.css`).
+ */
+export const isStill = (found: Limits | null) =>
+  !found || found.max - found.min < 1;
 
 /**
  * A click's step: on to the next of the pane's narrowest, own and widest sizes. From the

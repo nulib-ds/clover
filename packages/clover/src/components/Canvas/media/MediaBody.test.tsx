@@ -542,9 +542,13 @@ describe("Canvas media", () => {
     render(<Canvas canvases={[captioned]} />);
     await transport();
     const button = screen.getByRole("button", { name: "Captions" });
+    // Closed, it names no menu, as none is on the page (WCAG 4.1.2).
+    expect(button).not.toHaveAttribute("aria-controls");
     act(() => button.focus());
     fireEvent.click(button);
     expect(button).toHaveAttribute("aria-expanded", "true");
+    const controlled = button.getAttribute("aria-controls");
+    expect(controlled && document.getElementById(controlled)).toBeTruthy();
 
     // Into the menu, and out of focus altogether (a press on an option's text, another
     // window): it stays open.

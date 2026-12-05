@@ -92,12 +92,14 @@ it("asks for the annotations menu's code only as its control is first used", asy
   const control = await screen.findByRole("button", { name: "Annotations" });
   expect(await screen.findByRole("radio", { name: "A fountain" })).toBeTruthy();
   expect(menu.loads).toBe(0);
+  // Closed, it names no menu, as none is on the page (WCAG 4.1.2).
+  expect(control).toHaveAttribute("aria-expanded", "false");
+  expect(control).not.toHaveAttribute("aria-controls");
 
   fireEvent.pointerEnter(control);
   await waitFor(() => expect(menu.loads).toBe(1));
   fireEvent.click(control);
-  expect(
-    await screen.findByTestId("clover-canvas-annotation-menu"),
-  ).toBeTruthy();
+  const opened = await screen.findByTestId("clover-canvas-annotation-menu");
   expect(control).toHaveAttribute("aria-expanded", "true");
+  expect(control).toHaveAttribute("aria-controls", opened.id);
 });

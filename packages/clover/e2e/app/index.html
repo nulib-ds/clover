@@ -9,6 +9,38 @@
       body {
         font-family: system-ui, sans-serif;
       }
+      /*
+       * The page's own layout around the scene (`&host=grid`, `&host=flex`): Clover's root
+       * is a grid item, or a flex item given the rest of the row, as a page gives its main
+       * column (a Viewer has no width of its own, so a row that gives it none leaves it
+       * none).
+       */
+      #app[data-host="grid"] {
+        display: grid;
+      }
+      #app[data-host="flex"] {
+        display: flex;
+      }
+      #app[data-host="flex"] > * {
+        flex: 1;
+      }
+      /*
+       * The `split` scene (`../split-layouts.ts`): its Split as wide as the page, so a
+       * width given the page is the Split's own, and a height of the page's choosing.
+       */
+      body[data-scene="split"] {
+        margin: 0;
+      }
+      .split-box {
+        height: 28rem;
+      }
+      .words {
+        padding: 1rem;
+      }
+      .above {
+        margin: 0;
+        padding: 0.5rem;
+      }
     </style>
     <script>
       /*

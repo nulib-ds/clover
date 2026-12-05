@@ -1,0 +1,97 @@
+/*
+ * The Split layouts' test page (`SplitLayouts.tsx`, `/test/split`): as the other test
+ * pages are, each layout in a box of the width chosen.
+ */
+.page {
+  padding: 2.618rem 1.618rem 4.236rem;
+}
+
+.title {
+  margin: 0 0 0.618rem;
+  font-size: 1.618rem;
+  font-weight: 700;
+}
+
+.lede {
+  margin: 0 0 1.618rem;
+  max-width: 48rem;
+}
+
+.switches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem 1.618rem;
+}
+
+/* Side by side here, so neither keeps the room a switch has over its example's card. */
+.switches > fieldset:global(.code-switch-frame) {
+  margin: 0;
+}
+
+.layout {
+  margin-block-start: 2.618rem;
+}
+
+.layout p {
+  margin: 0 0 0.382rem;
+  max-width: 48rem;
+}
+
+.heading {
+  margin: 0 0 0.382rem;
+  font-size: 1.236rem;
+  font-weight: 700;
+}
+
+.lies {
+  color: var(--gray-11);
+}
+
+/*
+ * The box a layout is in: as wide as the switch says, never wider than the page, and
+ * dragged by its corner to any width between (the switch is the way without a drag,
+ * WCAG 2.5.7). As tall as its Split, and its page's own toggle above it where it has
+ * one, so nothing moves as a layout mounts.
+ */
+.box {
+  box-sizing: content-box;
+  min-width: 12rem;
+  max-width: 100%;
+  min-height: 28rem;
+  margin-block-start: 0.618rem;
+  overflow: hidden;
+  resize: horizontal;
+  border-radius: var(--radius-4);
+  box-shadow: var(--card-shadow);
+  background: var(--color-background);
+}
+
+/* What the suite's pages give a layout's own markup (`e2e/elements/split.html`). */
+.box :global(.split-box) {
+  height: 28rem;
+}
+
+.box :global(.words) {
+  padding: 1rem;
+}
+
+.box :global(.above) {
+  margin: 0;
+  padding: 0.5rem;
+}
+
+/*
+ * As web components: a page of its own, as tall as its Split, and its page's own toggle
+ * above it where it has one (its row: the control and `0.5rem` either side).
+ */
+.frame {
+  display: block;
+  width: 100%;
+  height: 28rem;
+  border: 0;
+}
+
+.frame[data-above] {
+  height: 31.25rem;
+}

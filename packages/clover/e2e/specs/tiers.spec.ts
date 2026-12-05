@@ -324,3 +324,189 @@ for (const [what, content, section, row, time, words] of [
     expect(styled).toMatchObject({ shown: "0", inOrder: true, within: true });
     expect(styled.time).toBeLessThan(20);
   });
+
+const PAGED =
+  "https://clover.iiif.library.northwestern.edu/mocks/paged/manifest.json";
+
+/*
+ * Audit of 2026-12-03: a Split's bar is 3px, and the area it is grabbed by reaches about
+ * 11px past it on each side (its `::before`), over the panes' edges. With base.css alone
+ * that area lay over the control at a pane's edge and took its presses (the Default
+ * template's provider logo, a recording's Full screen): base.css keeps the room it
+ * reaches into beside the bar (`BARS`, `build/tiers.mjs`), and spacing.css takes it back,
+ * its own spacing keeping those controls clear.
+ */
+for (const [what, content, control] of [
+  ["the Default template's provider logo", PAGED, "link"],
+  [
+    "a recording's Full screen",
+    "https://fixtures.test/0074-multiple-language-captions.json",
+    "button",
+  ],
+] as const)
+  test(`no control lies under a Split's bar, with base.css alone, then spacing.css, then styles.css (${what}, WCAG 2.5.8)`, async ({
+    page,
+  }) => {
+    await serveIIIF(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    for (const css of ["css=base", "css=spacing", "css=1"]) {
+      await page.goto(`/?${css}&content=${content}`);
+      await expect(page.locator(".clover-split-handle")).toBeVisible();
+      await expect(
+        control === "link"
+          ? page.locator(".clover-template-default-provider a")
+          : page.getByRole("button", { name: "Full screen" }).last(),
+      ).toBeVisible();
+      /*
+       * Each control with a point where the bar lies over it, so a press there drags the
+       * bar. Only the points the control itself takes count: a round one, such as the
+       * PanelToggle on the Default template's spine, over the bar on purpose, is not hit
+       * at its box's corners. The rows and columns 2px in from its edges find a bar that
+       * reaches only a few pixels over it. A region a press focuses (the Body's
+       * viewport) runs to its pane's edge, under the area to grab with spacing.css as
+       * drawn, and is far larger than what the bar takes, so only controls count.
+       */
+      const covered = await page.evaluate(() => {
+        const bars = [...document.querySelectorAll(".clover-split-handle")];
+        const isBar = (hit: Element) =>
+          bars.some((bar) => bar === hit || bar.contains(hit));
+        return [
+          ...document.querySelectorAll<HTMLElement>(
+            "a[href], button, input, select, summary",
+          ),
+        ]
+          .filter((element) => !bars.includes(element))
+          .filter((element) => {
+            const box = element.getBoundingClientRect();
+            if (!box.width || !box.height) return false;
+            const along = (size: number) =>
+              [2, size * 0.25, size * 0.5, size * 0.75, size - 2].filter(
+                (at) => at > 0 && at < size,
+              );
+            return along(box.width).some((across) =>
+              along(box.height).some((down) => {
+                const stack = document.elementsFromPoint(
+                  box.left + across,
+                  box.top + down,
+                );
+                const own = stack.findIndex(
+                  (hit) => hit === element || element.contains(hit),
+                );
+                return own > 0 && stack.slice(0, own).some(isBar);
+              }),
+            );
+          })
+          .map(
+            (element) =>
+              (element.getAttribute("aria-label") ??
+                element.textContent!.trim().slice(0, 40)) ||
+              element.querySelector("img")?.alt ||
+              element.localName,
+          );
+      });
+      expect(covered, css).toEqual([]);
+    }
+  });
+
+/*
+ * Audit of 2026-12-03: with base.css alone, the Panel's section headings and the rows of
+ * a list (a press anywhere on a row picks it) were as tall as their text, under 24px,
+ * with no spacing.css to part them (WCAG 2.5.8).
+ */
+test("with base.css alone, the Panel's section headings and its rows are at least 24px tall (WCAG 2.5.8)", async ({
+  page,
+}) => {
+  await serveIIIF(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`/?css=base&content=${PAGED}`);
+  const heading = page.getByRole("button", { name: "Annotations" }).last();
+  await expect(heading).toBeVisible();
+  await heading.click();
+  await expect(page.locator(".clover-annotations-entry").first()).toBeVisible();
+  const heights = (selector: string) =>
+    page
+      .locator(selector)
+      .evaluateAll((elements) =>
+        elements
+          .map((element) => element.getBoundingClientRect().height)
+          .filter(Boolean),
+      );
+  const headings = await heights("button.clover-sections-button");
+  expect(headings.length).toBeGreaterThan(1);
+  expect(Math.min(...headings)).toBeGreaterThanOrEqual(24);
+  const rows = await heights(".clover-annotations-entry");
+  expect(rows.length).toBeGreaterThan(1);
+  expect(Math.min(...rows)).toBeGreaterThanOrEqual(24);
+});
+
+/*
+ * Audit of 2026-12-02: a cue and a Contents entry are each a radio's label. Base.css
+ * leaves the browser's radio in sight (`drawnByTheLook`), in a column of the row's grid
+ * that is its own, so it never takes the time's, which sent the time past the panel's
+ * edge.
+ */
+for (const [what, content, section, row, time, words] of [
+  [
+    "a Transcript's cue",
+    "https://clover.iiif.library.northwestern.edu/mocks/rudolf-hess-nuremberg/manifest.json",
+    "Transcript",
+    ".clover-transcript-cue > label",
+    ".clover-transcript-time",
+    ".clover-transcript-text",
+  ],
+  [
+    "a Contents entry on a recording's time",
+    "https://fixtures.test/0026-toc-opera.json",
+    "Contents",
+    '.clover-contents-entry[data-timed="true"]',
+    ".clover-contents-time",
+    ".clover-cue-text",
+  ],
+] as const)
+  test(`with base.css alone, ${what} keeps its radio, its time and its words on one line, inside the panel (WCAG 1.4.10)`, async ({
+    page,
+  }) => {
+    const read = async (css: string) => {
+      await serveIIIF(page);
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.goto(`/?${css}&content=${content}`);
+      await page.getByRole("button", { name: section }).last().click();
+      // The second: in Contents, one under an entry, its label two lines long.
+      const entry = page.locator(row).nth(1);
+      await expect(entry).toBeVisible();
+      return entry.evaluate(
+        (element, [time, words]) => {
+          const box = (selector: string) =>
+            element.querySelector(selector)!.getBoundingClientRect();
+          const [radio, at, text] = [box("input"), box(time), box(words)];
+          return {
+            shown: getComputedStyle(element.querySelector("input")!).opacity,
+            // The time, then the words, on one line.
+            inOrder:
+              at.right <= text.left + 1 && Math.abs(at.top - text.top) < 6,
+            // The radio before the time, on that line, as tall as the browser draws it.
+            radioFirst: radio.right <= at.left + 1 && radio.top < at.bottom,
+            radioHeight: Math.round(radio.height),
+            // Nothing past the row's own edge.
+            within: element.scrollWidth <= element.clientWidth,
+            // Where the time starts, from the row's edge.
+            time: Math.round(at.left - element.getBoundingClientRect().left),
+          };
+        },
+        [time, words] as const,
+      );
+    };
+    const plain = await read("css=base");
+    expect(plain).toMatchObject({
+      shown: "1",
+      inOrder: true,
+      radioFirst: true,
+      within: true,
+    });
+    expect(plain.radioHeight).toBeLessThan(20);
+    // With styles.css the radio is out of sight and its column nothing wide: the time
+    // starts the row, at the row's own inset.
+    const styled = await read("css=1");
+    expect(styled).toMatchObject({ shown: "0", inOrder: true, within: true });
+    expect(styled.time).toBeLessThan(20);
+  });

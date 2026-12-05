@@ -68,8 +68,9 @@ export interface PanelPaneOptions {
  * the Body's controls otherwise, which the template places (`toggle`, while `!docked`): a
  * press moves it, and focus follows it there. `PanelPane` draws the rest.
  *
- * The template's `Split` takes `splitProps`: where the panel is, Escape over the Body, and
- * the reach that loads its code and the drag's.
+ * The template's `Split` takes `splitProps`: the drawer it floats at the template's own
+ * width (`float`: its wash, Escape anywhere in it, the rest kept out of reach), where the
+ * panel is, and the reach that loads its code and the drag's.
  */
 export function usePanelPane({
   id,
@@ -140,8 +141,8 @@ export function usePanelPane({
     toggle,
     Part,
     splitProps: {
+      float: drawer,
       "data-panel": drawer.over ? "over" : "beside",
-      onKeyDown: drawer.onKeyDown,
       onPointerOver: reach,
       onFocus: reach,
     },
@@ -171,10 +172,12 @@ function PaneToggle({
 /**
  * The panel's side of a template's `Split`, after its main pane (before it, for the
  * start side): while docked, the bar and the spine holding the toggle, between the two;
- * the pane itself (`clover-template-panel`), its Panel given `onClose` and Escape while
- * it floats over the Body; and, over the Body, the wash beside it. Nothing at all where the resource has none of the panel's sections: a
- * template keeps no room, and no toggle, for a panel that would draw nothing. Its look is
- * written once, in `Default.css`, which `styles.css` carries.
+ * and the pane itself (`clover-template-panel`), its Panel given `onClose` and Escape
+ * while it floats over the Body, as the Split floats it (`data-float`; the wash beside it
+ * is the Split's, from `splitProps`). Nothing at all where the resource has none of the
+ * panel's sections: a template keeps no room, and no toggle, for a panel that would draw
+ * nothing. Its look beside the Body is written once, in `Default.css`, and over it in
+ * `Split.css`, both of which `styles.css` carries.
  */
 export function PanelPane({
   pane,
@@ -209,6 +212,7 @@ export function PanelPane({
         ref={pane.pane}
         id={id}
         data-spine={over || undefined}
+        data-float={over ? "over" : "beside"}
         data-side={side}
         name="panel"
         /*
@@ -217,7 +221,7 @@ export function PanelPane({
          * and a panel without it shows the provider nowhere.
          */
         data-about={offered.includes("about") || undefined}
-        className={["clover-template-panel clover-template-drawer", className]
+        className={["clover-template-panel", className]
           .filter(Boolean)
           .join(" ")}
         size="24rem"
@@ -234,7 +238,6 @@ export function PanelPane({
         )}
       </Clover.SplitPane>
       {side === "start" && bar}
-      {pane.scrim && <div className="clover-template-scrim" {...pane.scrim} />}
     </>
   );
 }

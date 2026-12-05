@@ -17,7 +17,8 @@
    * How far the controls (the cluster, a still's toggle, the navigator, a recording's
    * transport, a Scene's) sit in from the Body's edges: the region's inset, so they line
    * up with what is around the Body, a header's title or a strip's position; `m` on a
-   * small screen (below).
+   * small screen, as the inset is (`styles/scale.css`). A page's own, set on
+   * `.clover-canvas`, holds.
    */
   --clover-canvas-controls-inset: var(--clover-inset);
   /*
@@ -47,17 +48,6 @@
   min-height: inherit;
   overflow: hidden;
   isolation: isolate;
-}
-
-/*
- * On a small screen (under 31rem, a phone's), the controls sit `m` in, wherever the
- * Canvas is (Mat, 2026-10-31), as a Panel's content does there (`Panel.css`): a Canvas's,
- * a Timeline's and a Scene's. A page's own inset, set on `.clover-canvas`, still holds.
- */
-@media (width < 31rem) {
-  .clover-canvas {
-    --clover-canvas-controls-inset: var(--clover-space-m);
-  }
 }
 
 /*
@@ -387,8 +377,10 @@
 
 /* The panel's toggle, in its corner, as near as the rest of the row are. */
 .clover-canvas
-  > .clover-canvas-controls[data-fit]:has(> [data-button="panel"]) {
-  padding-right: calc(var(--clover-control) + var(--clover-space-xs));
+  > .clover-canvas-controls[data-fit]:has(
+    > [data-button="panel"]:not([data-side="start"])
+  ) {
+  padding-inline-end: calc(var(--clover-control) + var(--clover-space-xs));
 }
 
 /* Right to left, its row starts at the right, where the cluster is, all the same. */
@@ -704,16 +696,19 @@
  * it as the controls are, and a reader who cannot see the toggle cannot find the panel.
  * It keeps the corner at every size (Mat, 2026-10-19): out of the row, pinned to the
  * cluster's top end, with its room kept there, so however the other controls wrap onto
- * rows beside it, it stays top right.
+ * rows beside it, it stays top right; right to left, top left, the side its panel is on.
  */
-.clover-canvas > .clover-canvas-controls:has(> [data-button="panel"]) {
-  padding-right: calc(var(--clover-control) + var(--clover-space-s));
+.clover-canvas
+  > .clover-canvas-controls:has(
+    > [data-button="panel"]:not([data-side="start"])
+  ) {
+  padding-inline-end: calc(var(--clover-control) + var(--clover-space-s));
 }
 
 .clover-canvas > .clover-canvas-controls > [data-button="panel"] {
   position: absolute;
   top: 0;
-  right: 0;
+  inset-inline-end: 0;
   --clover-controls-shown: 1;
   --clover-controls-events: auto;
 }
@@ -721,22 +716,56 @@
 /*
  * A panel on the start side (`PanelToggle`'s `side`): its toggle keeps the start's top
  * corner instead, with its room kept there (Mat, 2026-11-04: "this should on the left").
+ * Each corner has its own room, so a Body with a pane on either side (`Split`) keeps
+ * both; and each is the corner on its pane's side, right to left too, where the end is
+ * the left.
  */
 .clover-canvas
-  > .clover-canvas-controls:has(> [data-button="panel"][data-side="start"]),
-.clover-canvas
-  > .clover-canvas-controls[data-fit]:has(
-    > [data-button="panel"][data-side="start"]
-  ) {
-  padding-right: 0;
+  > .clover-canvas-controls:has(> [data-button="panel"][data-side="start"]) {
   padding-inline-start: calc(var(--clover-control) + var(--clover-space-xs));
 }
 
 .clover-canvas
   > .clover-canvas-controls
   > [data-button="panel"][data-side="start"] {
-  right: auto;
-  inset-inline-start: 0;
+  inset-inline: 0 auto;
+}
+
+/*
+ * A second toggle on a side (a Split floating two panes from one edge, or a toggle of
+ * the page's own beside one of the Split's): the first keeps the corner, and each after
+ * it is in the row, so no toggle ever lies over another. At the end, it is the row's
+ * last, next to the corner; at the start, its first, with the row's free room after it,
+ * so it is next to that corner. The row is at the right in either direction, so right
+ * to left it is the end's that the free room follows.
+ */
+.clover-canvas
+  > .clover-canvas-controls
+  > [data-button="panel"]:not([data-side="start"])
+  ~ [data-button="panel"]:not([data-side="start"]),
+.clover-canvas
+  > .clover-canvas-controls
+  > [data-button="panel"][data-side="start"]
+  ~ [data-button="panel"][data-side="start"] {
+  position: static;
+}
+
+.clover-canvas
+  > .clover-canvas-controls
+  > [data-button="panel"][data-side="start"]
+  ~ [data-button="panel"][data-side="start"] {
+  order: -1;
+}
+
+.clover-canvas
+  > .clover-canvas-controls
+  > [data-button="panel"][data-side="start"]
+  ~ [data-button="panel"][data-side="start"]:dir(ltr),
+.clover-canvas
+  > .clover-canvas-controls
+  > [data-button="panel"]:not([data-side="start"])
+  ~ [data-button="panel"]:not([data-side="start"]):dir(rtl) {
+  margin-right: auto;
 }
 
 /*

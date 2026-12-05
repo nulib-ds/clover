@@ -112,6 +112,8 @@ describe("playerSurface", () => {
     );
     expect(element.parentElement).toBe(host);
     expect(element.style.objectFit).toBe("contain");
+    // A press goes to the viewport, which keeps focus: the video is no stop.
+    expect(element.style.pointerEvents).toBe("none");
     surface.clear();
     expect(element.isConnected).toBe(false);
   });

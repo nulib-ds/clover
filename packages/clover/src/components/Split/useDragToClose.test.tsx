@@ -80,7 +80,7 @@ describe("useDragToClose", () => {
     pointer(pane, "pointerup", 260, 0, { at: 420 });
     expect(onClose).toHaveBeenCalledTimes(1);
     // The rest of the way is its transform's, to where its own slide ends too.
-    const out = "var(--clover-template-out, translateX(100%))";
+    const out = "var(--clover-split-out, translateX(100%))";
     expect(pane.style.translate).toBe("");
     expect(pane.style.transform).toBe(out);
     expect(pane.style.transition).toMatch(/^transform \d+ms /);

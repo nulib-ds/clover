@@ -1171,17 +1171,20 @@ Call `usePanelPane` in your template with these options (`PanelPaneOptions`):
 
 It returns the Panel's state (`PanelPaneState`). A template uses these:
 
-| Name         | Type                      | Description                                                                                                                                                                               |
-| ------------ | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `open`       | `boolean`                 | Whether the Panel is open.                                                                                                                                                                |
-| `over`       | `boolean`                 | Whether the Panel is over the Body, as there's no room beside it.                                                                                                                         |
-| `docked`     | `boolean`                 | Whether the Panel is open beside the Body. Its PanelToggle then sits on the SplitHandle.                                                                                                  |
-| `toggle`     | `ReactElement`            | The PanelToggle. Put it in the Body while the Panel isn't open beside it: `{!pane.docked && pane.toggle}`.                                                                                |
-| `splitProps` | `object`                  | Spread on the Split. It tells the Split where the Panel is, closes the Panel with Escape while it's over the Body, and starts loading the Panel's code as its PanelToggle is reached for. |
-| `setOpen`    | `(open: boolean) => void` | Opens or closes the Panel.                                                                                                                                                                |
-| `close`      | `() => void`              | Closes the Panel.                                                                                                                                                                         |
+| Name         | Type                      | Description                                                                                                                                                                                                                                                     |
+| ------------ | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open`       | `boolean`                 | Whether the Panel is open.                                                                                                                                                                                                                                      |
+| `over`       | `boolean`                 | Whether the Panel is over the Body, as there's no room beside it.                                                                                                                                                                                               |
+| `docked`     | `boolean`                 | Whether the Panel is open beside the Body. Its PanelToggle then sits on the SplitHandle.                                                                                                                                                                        |
+| `toggle`     | `ReactElement`            | The PanelToggle. Put it in the Body while the Panel isn't open beside it: `{!pane.docked && pane.toggle}`.                                                                                                                                                      |
+| `splitProps` | `object`                  | Spread on the Split. It hands the Split the Panel (`float`), which the Split then floats over the Body where there's no room beside it, with a wash beside it and Escape to close it, and it starts loading the Panel's code as its PanelToggle is reached for. |
+| `main`       | `RefObject<HTMLElement>`  | Give it as the `ref` of the SplitPane the Panel covers over the Body. While the Panel is open there, nothing under it can take focus.                                                                                                                           |
+| `setOpen`    | `(open: boolean) => void` | Opens or closes the Panel.                                                                                                                                                                                                                                      |
+| `close`      | `() => void`              | Closes the Panel.                                                                                                                                                                                                                                               |
 
-Give the Split the class `clover-template-panes`, which styles the Panel over the Body.
+Give the Split the class `clover-template-panes`, which places the Panel's SplitHandle and the
+PanelToggle on it while the Panel is open beside the Body. The Split styles the Panel over
+the Body itself.
 
 #### `PanelPane` props
 
@@ -1206,7 +1209,7 @@ Body over a Map. Northwestern's slide of a Chicago bus gives the Map its point.
 <Example>
 <MyViewerDemo />
 
-```jsx react {14-21,35-47}
+```jsx react {14-21,33,35-47,49}
 import { useRef } from "react";
 import Viewer, * as Clover from "@nulib/clover";
 import {
@@ -1255,6 +1258,7 @@ export function MyCustomViewer({ headingLevel = 2, ...props }) {
           </Clover.Tab>
         </PanelPane>
         <Clover.SplitPane
+          ref={pane.main}
           min={pane.over ? undefined : PAGE_MIN}
           style={{
             display: "flex",
@@ -1329,6 +1333,12 @@ function Room() {
 
 ### More SplitPanes
 
+A Split floats a sized SplitPane over the others by itself where the panes don't fit
+([When the panes don't fit](/docs/composing/customizing#when-the-panes-dont-fit)).
+`useDrawer` is for a pane that floats at a width your layout measures, as Document's
+thumbnails do. Hand what it returns to the Split's `float`, and the Split draws the wash
+beside it and closes it with Escape.
+
 | Helper                     | Description                                                                                                                                                                                                                                                            |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `useDrawer(options)`       | Gives a SplitPane of your own the Panel's behavior, beside the Body or over it, as Document's thumbnails have. Give it an `id`, `beside`, `defaultOpen`, `followFocus`, and the `side` it slides in from (`"start"` or `"end"`).                                       |
@@ -1341,6 +1351,8 @@ function Room() {
 #### `useDrawer()` example
 
 Items in a SplitPane at the Body's start, with a button that collapses and expands it.
+Where the Split is narrower than 30rem, the Items float over the Body and take focus as
+they open.
 
 <Example>
 <ItemsDemo />
@@ -1364,8 +1376,10 @@ export function MyItemsViewer(props) {
     defaultOpen: true,
     side: "start",
     followFocus: useFollowFocus(),
+    focus: (pane) =>
+      pane.querySelector('[role="option"][aria-selected="true"]'),
   });
-  // { open, over, shown, opened, setOpen, close, pane, onKeyDown, scrim }
+  // { open, over, shown, opened, setOpen, close, pane, main, … }
 
   return (
     <Clover.Root {...props}>
@@ -1385,33 +1399,23 @@ export function MyItemsViewer(props) {
         {drawer.open ? "Collapse drawer" : "Expand drawer"}
       </button>
 
-      <Clover.Split
-        ref={split}
-        className="clover-template-panes"
-        data-panel={drawer.over ? "over" : "beside"}
-        onKeyDown={drawer.onKeyDown}
-        style={{ height: "24rem" }}
-      >
+      <Clover.Split ref={split} float={drawer} style={{ height: "24rem" }}>
         <Clover.SplitPane
           ref={drawer.pane}
           id="my-items"
-          className="clover-template-drawer"
+          data-float={drawer.over ? "over" : "beside"}
           data-side="start"
           data-open={drawer.opened}
           hidden={!drawer.shown}
           size="12rem"
-          style={{ overflowY: "auto" }}
+          style={{ overflowY: "auto", paddingInline: "var(--clover-space-xs)" }}
         >
           <Clover.Items layout="list" />
         </Clover.SplitPane>
 
-        <Clover.SplitPane>
+        <Clover.SplitPane ref={drawer.main}>
           <Clover.Body style={{ height: "100%" }} />
         </Clover.SplitPane>
-
-        {drawer.scrim && (
-          <div className="clover-template-scrim" {...drawer.scrim} />
-        )}
       </Clover.Split>
     </Clover.Root>
   );

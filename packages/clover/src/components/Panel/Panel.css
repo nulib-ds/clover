@@ -29,18 +29,6 @@
 }
 
 /*
- * On a small screen (under 31rem, a phone's), its inset is `m`, wherever it is (Mat,
- * 2026-10-31: "trim on phones"; every Panel, not one template's): it shares the width with
- * the page beside it. All in it steps from the inset (its sections' headings and rows,
- * the room over them, its close button).
- */
-@media (width < 31rem) {
-  .clover-panel {
-    --clover-inset: var(--clover-space-m);
-  }
-}
-
-/*
  * A closable panel (one floating over the page): the round close control `xs` in from
  * its top corner. It reaches `xs + control` (`xl`) in, `--clover-panel-clear` past the
  * panel's inset (`m`, past an inset of `l`), so the tab row keeps that clear for it;
@@ -365,6 +353,26 @@ button.clover-about-download-button:focus-visible {
   + *
   > :first-child::before {
   float: left;
+}
+
+/*
+ * On a very small screen (under 24rem, a phone held upright), the thumbnail is over the
+ * label, `m` above it, rather than beside it (Mat, 2026-12-05: "at very small widths, we
+ * should not float the thumb any more"): beside it, the line left for the label was
+ * narrower than a word, which broke mid-word ("Portfoli o"). The words after the label
+ * no longer wrap round it. By the window, as About's width there is a phone's less its
+ * pane's strip; a container on About would take its width from what holds it, and an
+ * About in a page's flex row would collapse.
+ */
+@media (width < 24rem) {
+  .clover-about-thumbnail {
+    float: none;
+    margin: 0 0 var(--clover-space-m);
+  }
+
+  .clover-about-head:has(.clover-about-thumbnail) + * > :first-child::before {
+    content: none;
+  }
 }
 
 .clover-about :is(p, ul) {

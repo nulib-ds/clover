@@ -48,7 +48,8 @@
  *     the page) is a surface in the page's own colors, `Canvas` and `CanvasText`, so no
  *     words show through it (`SURFACES`; WCAG 1.4.3). A page's look paints its own.
  *   - A bar a press drags, a split's handle between its panes, is painted in the text's
- *     own color, as a glyph is (`BARS`), so it is always there to find.
+ *     own color, as a glyph is (`BARS`), so it is always there to find, with the room its
+ *     area to grab reaches into kept beside it, clear of the controls there (WCAG 2.5.8).
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -137,10 +138,12 @@ export const SURFACES = [
   "clover-canvas-transport",
   "clover-canvas-transport-options",
   "clover-canvas-captions-cue",
-  // What sticks in a pane that scrolls under it.
+  // What sticks in a pane that scrolls under it, and the bar holding the close button of a
+  // pane its Split floats over the others.
   "clover-sections-heading",
   "clover-content-search-field",
   "clover-transcript-find",
+  "clover-split-close",
   // An item's whole label over the strip, and a recording's length over its picture.
   "clover-items-label-full",
   "clover-items-duration",
@@ -182,6 +185,9 @@ export const UNDERLAID = [
   "clover-canvas-player-ground",
   "clover-canvas-navigator",
   "clover-scene-rotate-disc",
+  // The wash beside a pane floating over the others, meant to be seen through: the
+  // Split's, and the name a layout's own had before the Split drew it.
+  "clover-split-scrim",
   "clover-template-scrim",
   // The play button over a video's or a sound's still in Document: a mark with no words.
   "clover-template-document-play",
@@ -198,18 +204,31 @@ export const UNDERLAID = [
   "clover-gesture-hint",
 ];
 
-const SURFACE_RULE = `:where(${SURFACES.map((name) => `.${name}`).join(",")}){background-color:Canvas;color:CanvasText}`;
+/**
+ * What is a surface only in a state, by its selector: a pane its Split floats over the
+ * others (`Split.css`), whatever it holds. Beside them the page shows through it, as it
+ * does through every part.
+ */
+export const FLOATING = ['.clover-split-pane[data-float="over"]'];
+
+const SURFACE_RULE = `:where(${[...SURFACES.map((name) => `.${name}`), ...FLOATING].join(",")}){background-color:Canvas;color:CanvasText}`;
 
 /**
  * The bars a press drags, which only the look paints: base.css paints each in the text's
  * own color, as it does a glyph, so a page with a look of its own still sees what to take
  * hold of (Mat, 2026-11-08: "the line running the complete top-to-bottom. the handle is
  * just aesthetic"). A split's handle: 3px wide, as tall as the panes; its grip is the
- * look's.
+ * look's. Each bar's area to grab reaches past it (`--clover-bar-reach-start`,
+ * `--clover-bar-reach-end`, from its own sheet), over what lies beside it, which keeps
+ * clear by the room spacing.css gives it; base.css, which has none of that room, keeps
+ * it beside the bar instead, so no control lies under the area (WCAG 2.5.8), and the
+ * bar's own sheet takes it back in spacing.css (`margin-inline: 0`). A bar drawn toward
+ * its start (`--clover-bar-shift`: the Default template's, over the Body's edge) keeps
+ * that much more room there, and that much less at its end.
  */
 export const BARS = ["clover-split-handle"];
 
-const BAR_RULE = `:where(${BARS.map((name) => `.${name}`).join(",")}){background-color:currentColor}`;
+const BAR_RULE = `:where(${BARS.map((name) => `.${name}`).join(",")}){background-color:currentColor;margin-inline:calc(var(--clover-bar-reach-start,0px) + var(--clover-bar-shift,0px)) calc(var(--clover-bar-reach-end,0px) - var(--clover-bar-shift,0px))}`;
 
 /**
  * Focus that only the look draws, where the browser's own ring cannot show (WCAG 2.4.7):

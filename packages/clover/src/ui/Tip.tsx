@@ -169,6 +169,18 @@ export function placeTipAgain(control: Element) {
   if (tip && isShown(tip)) keepInside(tip);
 }
 
+/*
+ * A focused control's popover placed again once a transition ends on what holds it: a
+ * drawer sliding in, focus already on its close button, which measured its popover
+ * mid-slide and kept it there, cut at the Viewer's edge (WCAG 1.4.10, 1.4.13). Any
+ * transition, its colors' too, as a popover not shown is left alone and one shown is
+ * only measured again: lighter than telling a move from the rest.
+ */
+function placeMoved({ target }: Event) {
+  const active = document.activeElement;
+  if (active && (target as Element).contains(active)) placeTipAgain(active);
+}
+
 /** A control's popover, if it has one. */
 function tipOf(control: Element) {
   return Array.from(control.children).find((child) =>
@@ -323,9 +335,9 @@ export function hideUntilBack(
 }
 
 /**
- * What every popover listens for, once per document: Escape, and the pointer or focus
- * coming to a control. Neither `pointerenter` nor `focus` bubbles, but both pass the
- * document as they capture.
+ * What every popover listens for, once per document: Escape, the pointer or focus coming
+ * to a control, and what holds a focused one ending a move. Neither `pointerenter` nor
+ * `focus` bubbles, but both pass the document as they capture.
  */
 function useTips() {
   useEffect(() => {
@@ -333,12 +345,14 @@ function useTips() {
       document.addEventListener("keydown", hideTips, true);
       document.addEventListener("pointerenter", placeTip, true);
       document.addEventListener("focus", placeTip, true);
+      document.addEventListener("transitionend", placeMoved, true);
     }
     return () => {
       if (--listening) return;
       document.removeEventListener("keydown", hideTips, true);
       document.removeEventListener("pointerenter", placeTip, true);
       document.removeEventListener("focus", placeTip, true);
+      document.removeEventListener("transitionend", placeMoved, true);
     };
   }, []);
 }

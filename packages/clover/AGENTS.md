@@ -531,8 +531,11 @@ every rule below.
   Body, or at a row's end, needs its selector there.
 - Placement listens once per document, in capture, beside Escape's listener (`useTips`):
   `pointerenter` and `focus` on a control measure its child `.clover-tip` against its
-  clipping ancestors and write `--clover-tip-room` / `--clover-tip-shift` inline. A
-  Tip's own effect measures again only when its words change while it shows.
+  clipping ancestors and write `--clover-tip-room` / `--clover-tip-shift` inline.
+  `transitionend` on what holds the focused control measures its Tip again, if shown: a
+  pane sliding in with focus already on its close button was measured mid-slide
+  (2026-12-05). Any transition, not only a move, as telling them apart weighed more. A Tip's own effect measures
+  again only when its words change while it shows.
 - A dismissed Tip (`data-tip-hidden`) takes no pointer. It comes back on its control's
   next `pointerenter`, or on blur, never on `pointerleave`: hidden from under a resting
   pointer, it causes that leave itself, so restoring on leave would bring it straight
@@ -593,16 +596,173 @@ every rule below.
 - The Tip (inside the handle, last) carries the name, from `splitHandle` or the handle's
   `aria-label`. Presses on it are ignored (`onTip`), and it has `cursor: default`
   (`ui/Tip.css`).
-- A template that snaps a split pane to an overlay keeps one tree (the Split stays, the
-  pane is positioned over by CSS), so crossing the snap point never remounts the Canvas.
-  `templates/shared/useSlide.ts` holds `useSlide`, `panelFocus` (where focus goes in an
-  opened panel) and `useWideEnough` (a layout's own width, not the window's, measured
-  before paint; `undefined` until measured, so arriving is never read as narrowing).
-- `Split` never stacks its panes: each holds its `min` at any width, and at 320px two
-  panes' minimums never fit side by side. A layout of its own stacks them there, or
-  floats one, as `Default` floats its panel on a phone, or the page scrolls across
-  (WCAG 1.4.10). `e2e/elements` stacks its `<clover-split>` under 40rem and hides the
-  handle.
+- A pane that goes from beside the others to over them keeps one tree (the Split stays,
+  the pane is positioned over by CSS), so crossing that width never remounts the Canvas.
+  The drawer's modules are the Split's own, in `components/Split/`, since the Split
+  floats panes itself (below): `useDrawer.ts`, `useSlide.ts` (`useSlide`, `panelFocus`,
+  where focus goes in an opened panel, and `useWideEnough`, a layout's own width, not
+  the window's, measured before paint; `undefined` until measured, so arriving is never
+  read as narrowing), `useFollowFocus.ts`, `useDragToClose.ts` and `dragToClose.ts`.
+  `templates/shared/` keeps each name as a one-line re-export, so the templates' imports
+  and `@nulib/clover/templates`' exports hold.
+- **A Split floats its panes** (Mat, 2026-12-04: "Split floats it"; "split should be the
+  smart floating device, not just a template. a template should be able to activate this
+  at a breakpoint"; "this is moving beyond being a WC problem"; then "stacking shold not
+  be a thing. neither should a split that disappears completely"). Until then a Split
+  kept each pane at its `min` at any width, so at 320px two panes' minimums ran past the
+  page (N60, WCAG 1.4.10), and `e2e/elements` stacked its `<clover-split>` under 40rem.
+  Now, where its panes do not fit side by side, measured on the Split's own width (never
+  the window's: a container's breakpoint), its side panes float over the others, each
+  from its own edge, as the templates' panels do: shut to start, opened by a toggle,
+  sliding in, taking focus, the rest of the Split `inert` under a wash
+  (`.clover-split-scrim`), and put away by Escape, its close button, a press on the
+  wash, a drag back off its edge or its toggle, focus handed back to the toggle. A Split
+  never stacks its panes, never leaves one with no width, and never leaves one shut with
+  no toggle. The rules are `components/Split/floating.ts`, apart from React (`arrange`,
+  `attach`), run by `Split` and `<clover-split>` alike:
+  - They load on demand (Mat, 2026-12-05: "Yes, try it"): `ownFloating.ts` (the rules,
+    the wash and a pane's close button, `FloatParts.tsx`) is a chunk of its own, loaded
+    once for the page by the first `Split` that floats panes of its own
+    (`loadFloating.ts`); a Split handed a layout's drawers (`float`, the templates')
+    never loads it, its panes put beside one another without it (`stand`). What a
+    floating pane draws reads it there (`ownFloating()`), as no pane floats until it has
+    come. Drawn in the page, such a Split holds still while it comes (`data-arranging`,
+    `visibility: hidden`, its room kept), then fades up (`data-arrived`,
+    `--clover-arrive`); hydrated from a server's markup, it is left as it is (a
+    `useSyncExternalStore` read, the server's answer while hydrating); where it never
+    comes, its panes stay beside one another. `<clover-split>` imports it statically, as
+    an element always floats its own. Keep what a Body, a Panel or a template reads out
+    of it (`build/bundle.test.mjs`'s `LAZY_MODULES` holds `floating.ts` and
+    `FloatParts.tsx` there).
+  - A pane is a side pane where its `float` says so (`SplitPane`'s prop, the element's
+    attribute, read by `floatOf`, `splitting.ts`: `true`, a bare attribute or `"auto"`; `false` or
+    `"never"`; `"always"`; a width, `"48rem"` or a bare number of pixels). Given none, it
+    is one where it holds a Panel or has a `size`, unless it holds a Body. Every other
+    pane is a main pane and stays in the row. One pane always stays: where every pane
+    would float, the widest that was not told to (else the first).
+  - A side pane floats at every width (`"always"`), while the Split is narrower than the
+    width it names, or where the panes do not fit: each needs its `min`, else its `size`,
+    else a page's or a panel's room (16rem and 14rem, the templates' `PAGE_MIN` and
+    `PANEL_MIN`), and each bar 3px. They give way one at a time, the one that needs the
+    most room first (of two alike, the later), until the rest fit, so a narrowing layout
+    puts its panel away before its thumbnails, as Document does.
+  - Where the panes left in the row still do not fit, they share its width in proportion
+    to the room each needs (`--clover-split-share`, inline; `data-tight` on the Split),
+    their minimums given up and the bars gone; one pane alone takes it all. No minimum
+    takes a pane past the Split.
+  - A pane the page hides (`hidden`) is out of the row, but a side pane counts shut or
+    not, so where it lies never changes as it opens. A pane the page hides stays hidden
+    over the others too, with no toggle of the Split's: only a `PanelToggle` of the
+    page's that names it opens it there.
+  - The edge a pane comes from is the start where the first main pane follows it, else
+    the end (`data-side`); `Split.css` mirrors each right to left (`:dir(rtl)`).
+  - A Split measures as it attaches (before paint, unless it has no width yet), a frame
+    after each resize (as the handle's value is: Preact renders at once, mid-report), as
+    a pane comes, goes or is hidden by the page, and whenever a pane or a part asks
+    (`floats.arrange`). Its panes are its children marked `clover-split-pane` and those
+    that have asked before they are marked, as a `<clover-split-pane>` asks while it is
+    still being drawn: counting only the marked, a `<clover-split>` with no handle
+    painted its first frame with every pane beside the others.
+- What a Split and the parts in it tell one another is kept by the Split's element
+  (`floats.ts`: a `Floats` in a `WeakMap`, found by `floatsOf`, `floatsAround` and
+  `floatsChain`), never React context, so `Split` and `SplitPane`, `<clover-split>` and
+  its panes, and a Body, a Panel and a `PanelToggle` inside (and their elements, which
+  share no component) work as one. It holds what each pane asks (`ask`), what it holds
+  at any depth, in a Split of its own too (`hold`: `panel`, `body`, and `closer`, the
+  Panel whose close button is the pane's), where the panes lie (`over`, `null` until
+  measured, on the server too, every pane beside the others until then; `shares`), each
+  floating pane's drawer (`report`, `floaters`), the Bodies that can draw toggles
+  (`claim`, `hosts`), and the panes a toggle of the page's names (`toggle`: `toggled`,
+  and `named` where it names the pane itself). React reads it with
+  `useSyncExternalStore` (`useFloats.ts`). A Body or a Panel outside a Split carries the
+  store and its hooks, never the rules.
+- Every floating pane has a toggle, so none is out of reach: the page's own
+  (`PanelToggle`, `<clover-panel-toggle>`, its `controls` naming the pane or what it
+  holds; the Split then draws none for it); else among the controls of the first Body in
+  the row that can draw them (`Body.tsx`: not with `controls={false}`, a resource that
+  failed, or a renderer of the page's), which draws those of the Splits around its own
+  too, out to the first that floats the pane the Body is in; else in a bar along the
+  Split's own top (`.clover-split-edge`; `data-edges` gives the bar its own room, so a
+  toggle never lies over what a pane holds). Each is the information panel's button
+  (`PanelToggleButton`; `FloatToggles.tsx` holds the toggles both flavors draw, and
+  `FloatParts.tsx` the wash and the close button), named by its pane's `label`, else "More information". A start
+  pane's keeps the Body's start corner and an end pane's its end corner, in every
+  direction of text; of several on a side, the outermost is nearest the edge. The Body
+  keys the toggles apart from the page's own controls, so neither remounts as the other
+  comes. A `<clover-split>` draws no toggle on its edge while a `<clover-body>` in the
+  row has still to draw its Body (`awaitsHost`), so a toggle never shows in one place
+  and then moves.
+- A floating pane always has a control that puts it away. A Panel in it (its nearest,
+  `closer`) closes it with its own close button and Escape, a page's `onClose` told
+  first and the pane left open where it answers `false`, as a canceled `clover-close`
+  leaves it; with no Panel, the pane has a bar along its top holding one
+  (`.clover-split-close`, `PaneClose`), sticky, taking its own room. `hold("closer")`
+  tells the store's readers of a pane's first Panel and of its last gone, so a Panel
+  drawn in a pane already over the others (its code or its resource came late) takes the
+  place of the pane's button: without that the pane showed two. Focus on the pane's
+  button then goes to the Panel's (`onOwnClose`, read as the render begins, while the
+  button is still there; `handOver`; WCAG 2.4.3).
+- A `PanelToggle` that names a Split's pane (`useFloaterFor`) opens it over the others
+  and puts it away whatever its `open` says, its `aria-controls` naming the pane's `id`
+  too, and tells `onOpenChange` (`clover-open-change`) however the pane is put away
+  there (Escape, its close button, the wash, a drag), never as the pane comes to float
+  or goes back beside the others (`useFloaterTold`). So a pane put away over the others
+  is hidden beside them too, as a template's panel is: the page's own state follows in
+  React; a `<clover-split-pane>` hides itself (`named`), and what a toggle names inside
+  a pane, the toggle hides.
+- The handle is not shown where it has nothing to move (Mat, 2026-12-04: "we should not
+  see the split if it is closed/not moveable"). Beside a pane that is `hidden` or floats
+  over the others it goes altogether: the handle sets its own `hidden` from `shutBeside`
+  (`splitting.ts`), watching its row, and never touches a `hidden` of the page's own;
+  `Split.css` hides it before the script has (the pane after it by `:has()`). Where its
+  sized pane has no room to give or take, or neither pane beside it has a size
+  (`isStill`), it is `data-still`: `visibility: hidden`, its place in the row kept so
+  the panes never shift as it comes and goes, out of reach of a pointer, the keyboard
+  and assistive technology. It reads its limits again after each render (React) and as a
+  pane's `size`, `min`, `max`, `hidden` or `data-float` changes, so it comes back as its
+  pane is given room.
+- Focus, over the others (`useDrawer.ts`, the rule every template's panel has): opening,
+  the pane takes focus (`into`: the Panel's selected tab or its open section's heading,
+  else its close button; tried for three commits, as the slide takes `hidden` off);
+  put away, focus in it goes to its toggle, and focus elsewhere is left. One follow for
+  all a Split's drawers (`floats.follow`, `following()` in `useFollowFocus.ts`). As a
+  floating pane goes back beside the others (the Split widened), focus in it stays, and
+  focus that was on what went with the floating (its close button) goes to the first
+  control in the pane, else the pane itself (`tabindex="-1"` until it blurs), never to
+  the page (WCAG 2.4.3). One Escape closes one thing: the first hides a Tip in sight on
+  the focused control (`hideTips`, `ui/Tip.tsx`), and the next puts the pane away; on a
+  control with no Tip, the first does.
+- A template floats its own drawers, at widths of its own: `Split`'s `float` takes a
+  drawer or several (`usePanelPane`'s `splitProps`, `useDrawer`), and the Split then
+  floats none of its own, washes the rest while one lies over it and puts each away on
+  Escape; the layout marks its panes (`data-float="over"`, `data-side`, `data-open`).
+  The look of a pane over the others (its slide, its grip, its shadow, the wash, their
+  reduced-motion rule) is `Split.css`'s, once, for every use; a floating pane is as wide
+  as its `size` (`--clover-split-over`, `24rem` with none) and never wider than the
+  Split less a strip, so some of what it covers stays in sight: the strip holds a control
+  the inset in from that edge (Document's thumbnails' toggle) and, `xs` clear of it, the
+  61.8% of a close button on the pane's inner edge (Mat, 2026-12-05: at 320px, Document's
+  close lay over the toggle beside it; `2xl` before). Names from before the
+  Split floated panes still read: `clover-template-panes` with `data-panel="over"`,
+  `clover-template-drawer` and `clover-template-scrim`.
+- Its tests. The rules and the store: `floating.test.ts`, `floats.test.ts`,
+  `splitting.test.ts`. React: `Split.test.tsx` (the handle, over a mocked layout) and
+  `Split.floating.test.tsx`; the elements, under Preact:
+  `web-components/elements/split-floating.test.tsx` and `containers.test.tsx`. jsdom has
+  no layout: mock `HTMLElement.prototype.clientWidth` (and restore that one spy:
+  `vi.restoreAllMocks()` undoes the `CanvasRenderer` mock), and since its
+  `ResizeObserver` never reports, measure again with `floatsOf(split).arrange?.()`, in
+  `act` for React, then `waitFor`, as Preact's updates are never synchronous. A pane
+  sliding out stays in the layout for `SLIDE_MS`: wait for `hidden`, never assert it at
+  once. In browsers, `e2e/specs/split-layouts.spec.ts` holds 21 layouts
+  (`e2e/split-layouts.ts`, plain data: panes at the end, the start and both, sizes,
+  minimums and maximums of every kind, `float` always, never and at a width, no Body, a
+  pane the page hides, a toggle of the page's, right to left, a Split in a Split) to
+  one set of rules at 320, 600 and 1024px, in both flavors, read by one reader
+  (`split-reader.ts`): React by `?scene=split&layout=<key>` (`e2e/SplitScene.tsx`), the
+  elements by `e2e/elements/split.html?layout=<key>` (`splitHtml`), on the elements'
+  server (port 4323, which the suite starts; restart it after changing a stylesheet).
+  The docs show them all at `/test/split`, from the same data.
 
 ## Templates
 
@@ -630,12 +790,19 @@ every rule below.
   template can be copied into an app with `../../parts` read as `@nulib/clover`. They
   import `parts`, not `index`: the index reaches `Default` through the Viewer, so
   importing it back would be a cycle. If a template needs something, export it from `parts` first.
+  One exception, held by the same test (`HANDED_ON`; 2026-12-04): `shared/useDrawer.ts`,
+  `useDragToClose.ts`, `useFollowFocus.ts` and `useSlide.ts` each hold one line, an
+  `export *` of the Split's module of that name (`components/Split/`), under the names
+  `@nulib/clover/templates` has always exported them by, and nothing else. A copied
+  template still imports them from `@nulib/clover/templates`.
 - Classes are `clover-template-<name>-*`. What every template shares has a shared class
   beside its own, its rules in `Default.css` (in `styles.css`, which every element page
   with a template loads): `clover-template-title` (every template's title: `text-l`, lines
   at 1.25, wrapped between letters where a word is longer than the line, WCAG 1.4.10;
-  each keeps its weight), `-panes`, `-drawer`, `-scrim` and `-float`. The panes' shared sizes, `PAGE_MIN`, `PANEL_MIN` and `BESIDE_REM`, are
-  exported once from `shared/useSlide.ts`, which both load.
+  each keeps its weight) and `-panes`; `-drawer` and `-scrim` are set still, and read
+  by `Split.css` as a pane over the others and its wash are ("The panel over the page").
+  The panes' shared sizes, `PAGE_MIN`, `PANEL_MIN` and `BESIDE_REM`, are exported once
+  from `components/Split/useSlide.ts` (through `shared/useSlide.ts`), which both load.
 - **Default's header collapses by its own width** (Mat, 2026-10-31: "a better job of
   collapsing this header … tuck the logo away"): its main pane is a size container,
   `clover-template-default-main` (an unsized split pane, `flex: 1 1 0`, so containment
@@ -740,7 +907,9 @@ every rule below.
   `translate` leaves free. Shut, or
   over the page, the toggle is back among the Canvas's controls (the panel's) or over
   the page's top left (the thumbnails'). Each press moves it, so focus follows with
-  `shared/useFollowFocus.ts`, frame by frame rather than after a render: React 19 can
+  `useFollowFocus` (`components/Split/useFollowFocus.ts`, the Split's own since
+  2026-12-04; `shared/useFollowFocus.ts` re-exports it), frame by frame rather than
+  after a render: React 19 can
   run a stale effect before committing the move (an effect-based version lost focus
   one time in five there), and a Canvas draws its controls a frame later. It focuses the
   control only once focus has gone (on `body`, or in something `hidden`), never taking
@@ -753,13 +922,18 @@ every rule below.
   commit takes the toggle off its spine); widening brings it back beside. Opened over the
   page, it takes focus (the panel's open section, the thumbnail of the page the reader is
   on); Escape anywhere, the wash, a drag or its toggle puts it away, focus in it to the
-  toggle and focus elsewhere left there (WCAG 2.4.11). The rule is `shared/useDrawer.ts`.
+  toggle and focus elsewhere left there (WCAG 2.4.11). The rule is `useDrawer`
+  (`components/Split/useDrawer.ts`, which a pane the Split floats itself runs too, "A
+  Split floats its panes"; `shared/useDrawer.ts` re-exports it): a template hands each
+  of its drawers to its Split (`Split`'s `float`, in `splitProps`), which washes the
+  page beside it and puts it away on Escape, and floats no pane of its own.
   The information panel is one pane for every template, Default's, Document's and the
   Gallery's lightbox's (Mat, 2026-11-01: "an abstracted pane and not recreating the wheel
   for every template"): `shared/PanelPane.tsx`, `usePanelPane` (on `useDrawer`: its toggle,
   the spine's place, its code loaded on reach where `load` is given, the Split's
-  `splitProps`) and `<PanelPane>` (the bar, the spine and its toggle, the pane holding the
-  Panel with its close and Escape while it floats, the wash), its look written once in
+  `splitProps`) and `<PanelPane>` (the bar, the spine and its toggle, and the pane
+  holding the Panel with its close and Escape while it floats, as wide there as its
+  `size`, `24rem` by default; the wash is its Split's), its look written once in
   `Default.css` (`clover-template-panel`, `-panel-handle`, `-spine`), in `styles.css`. A
   template places only the toggle among its Body's controls while the panel is not docked,
   and gives the hook its own width (`useWideEnough`) and Body. Document's thumbnails are
@@ -768,52 +942,64 @@ every rule below.
   Document's page and in `<clover-viewer>`'s entry, so what it takes from `shared/` lands
   there up front too: a helper the templates need goes in a module they all load anyway
   (`panelFocus` in `useSlide.ts`). Document decides where its thumbnails go by its own width
-  (`data-narrow` under 40rem), never the window's. The drag is `shared/useDragToClose.ts`,
-  its code `shared/dragToClose.ts`, loaded and attached the first time a drawer floats
+  (`data-narrow` under 40rem), never the window's. The drag is `useDragToClose`
+  (`components/Split/useDragToClose.ts`), its code `components/Split/dragToClose.ts`,
+  loaded and attached the first time a drawer floats
   (Mat, 2026-10-27: kept, loaded when needed): a wide layout never loads it. It starts
   loading as the reader reaches for a floating pane's toggle (`preloadDrag`: pointed at,
-  pressed or focused, read off the layout's `onPointerOver` and `onFocus`; Mat,
-  2026-10-31), so a swipe right after the pane opens is never missed. Let go to
+  pressed or focused, read off the layout's `onPointerOver` and `onFocus`, and off the
+  Split's own for a pane it floats; Mat, 2026-10-31), so a swipe right after the pane
+  opens is never missed. Let go to
   close (Mat, 2026-10-31: "that smooth app feel"), the pane goes the rest of the way at
   the finger's speed, slowing evenly (a quadratic ease out, twice the rest of the way over
   the finger's speed, 120ms to `SLIDE_MS`), on its own `transform`, from where it was let
-  go to where its slide ends (`--clover-template-out`), so the slide, as it closes, finds
+  go to where its slide ends (`--clover-split-out`), so the slide, as it closes, finds
   that motion running and leaves it be. Never clear the drag's `translate` under the
   slide (`reset` waits for a drag's way out to finish): it did, and the pane jumped back
   to where it opened before sliding away. A drag follows from where it is told to be one,
   never jumping the slop. `e2e` has no drag; the unit tests and a frame-by-frame log of a
   synthetic touch drag in Chromium, and a real one in the iOS Simulator, checked it.
-- **The panel over the page** (2026-10-27): Default's and Document's drawer, the wash
-  beside it and their reduced-motion rule are `Default.css`'s, in `styles.css`, on
-  `clover-template-panes`, `clover-template-drawer` and `clover-template-scrim`, which
-  both templates set beside their own classes. Not a sheet of their own
-  (`templates/shared/Drawer.css` was tried first): every `templates/` sheet but Default's
-  rides apart from the elements' shared styles, so it cost each element page more than it
-  saved. Never a `<dialog>` either: its top layer covers the window, not the Viewer's box,
-  and moving the pane into one remounts it at the snap point. Change them there, for both;
-  a template's own sheet keeps what is its alone. What floats lies over everything in the
-  page's pane: while anything floats, the pane is a stacking context (`isolation`, under
-  `data-panel="over"`, and Document's `data-narrow` too, each in its template's sheet), so
+- **The panel over the page** (2026-10-27; the Split's since 2026-12-04): a pane over
+  the others, the wash beside it and their reduced-motion rule are `Split.css`'s
+  (`components/Split/`, in `styles.css`), on `data-float="over"` and
+  `clover-split-scrim`, for Default's and Document's drawers and for every pane a Split
+  floats itself. They were `Default.css`'s until then, on `clover-template-panes`,
+  `clover-template-drawer` and `clover-template-scrim`, names `Split.css` still reads for
+  a layout written to the earlier Helpers (only where such a drawer is in it, so the
+  templates, which no longer set `clover-template-drawer`, draw nothing that only
+  another part's sheet styles: `build/styles.test.mjs`). Not a sheet of the templates'
+  own (`templates/shared/Drawer.css` was tried first): every `templates/` sheet but
+  Default's rides apart from the elements' shared styles, so it cost each element page
+  more than it saved. Never a `<dialog>` either: its top layer covers the window, not
+  the Viewer's box, and moving the pane into one remounts it at the snap point. Change
+  them there, for every use; a template's own sheet keeps what is its alone. What floats
+  lies over everything in the panes under it: while a pane lies over the others, each
+  pane under it is a stacking context (`isolation`, under the Split's
+  `data-float="over"`, in `Split.css`; Document's `data-narrow` in its own sheet), so
   nothing a part raises in it (the header's pager, at `z-index: 5`, drew over the panel;
   Mat, 2026-10-31) reaches over a drawer or its wash. Only then: docked, the pager's list
   still reaches over the bar beside it.
-  On a small screen (under 31rem, a phone's), every Panel's inset is `m` (`Panel.css`:
-  `--clover-inset`, which everything in it steps from; Mat, 2026-10-31: "trim on
-  phones"), as it shares the width with the page. The Canvas's controls step there too
-  (`Canvas.css`: `--clover-canvas-controls-inset`, a Canvas's, a Timeline's and a
-  Scene's, wherever it is). The templates' own pieces follow at the same breakpoint, so
-  their edges stay in line with the controls: Default's header and strip, and Document's
-  toolbar, its thumbnails' toggle over the page and the spines. It goes by the window,
-  never a part's own width (Mat, 2026-10-31: "at smaller viewports"; DESIGN.md §5). A
+  On a small screen (under 31rem, a phone's), a region's inset is `m` (Mat, 2026-10-31:
+  "trim on phones"), set once, on `:root` (`styles/scale.css`), so every Panel, the
+  Canvas's controls (`--clover-canvas-controls-inset`, a Canvas's, a Timeline's and a
+  Scene's), the templates' own pieces (Default's header and strip, Document's toolbar,
+  its thumbnails' toggle, the spines and the aside with its close) and whatever a page
+  composes from the inset step together, their edges in line (Mat, 2026-12-05: Document's
+  aside, left at `l`, put its close 10px under the thumbnails' toggle beside it: "make it
+  easy/automatic to align things from the composable level so this doesn't occur in the
+  future"). No other stylesheet gives `--clover-inset` a value (`scale.test.ts`), and a
+  page's own holds at every width. It goes by the window, never a part's own width (Mat,
+  2026-10-31: "at smaller viewports"; DESIGN.md §5). A
   container on the Body was tried: beside a docked panel, the Body can be under 31rem, and
   the controls then fell out of line with the panel's toggle on the spine beside them. The
-  drawer waits `xl` past its edge (`--clover-template-out`), so its close button,
+  drawer waits `xl` past its edge (`--clover-split-out`), so its close button,
   61.8% over the page (38.2% over the panel, so it keeps clear of the heading beside it;
   Mat, 2026-10-31), and its shadow leave with it. A pane over the page, the panel or
-  Document's thumbnails on a narrow page (`clover-template-float`, set while they float),
-  has one surface: a grip and a shadow on its inner edge, which it names by its side and
-  the page's direction (`--clover-template-inner`, `left` or `right`, and
-  `--clover-template-toward`, -1 or 1), so right to left needs only those two. The docs'
+  Document's thumbnails on a narrow page, or any pane a Split floats
+  (`data-float="over"`, `Split.css`), has one surface: a grip and a shadow on its inner
+  edge, which it names by its side and the page's direction (`--clover-split-inner`,
+  `left` or `right`, and `--clover-split-toward`, -1 or 1), so right to left needs only
+  those two. The docs'
   build rewrites `:dir(rtl)` as `:lang()` of right-to-left languages: try right to left
   there with `lang="ar"` as well as `dir`; the package's own build keeps `:dir()`.
 - **Closing the information panel** is `Panel`'s job, not a template's. Only
@@ -1019,7 +1205,9 @@ every rule below.
   server aliases React to an install of its own (`harness(react, port)` in
   `e2e/vite.config.mjs`). The main projects run React 18, from `e2e/react18` (port
   4321), and `react19` runs Chromium on React 19, from `e2e/react19` (a second server, on
-  port 4322). Run `npm ci` in both once; the config says which is missing. The unit
+  port 4322). A third serves the elements' page (`e2e/elements`, port 4323), which
+  `split-layouts.spec.ts` opens. Run `npm ci` in both once; the config says which is
+  missing. The unit
   tests' React 18 project uses `e2e/react18` too. Keep the package's peers in step: a
   React it supports is a React a project runs.
   `react.spec.ts` checks that each project runs the React it says. When the root's React
@@ -1035,6 +1223,10 @@ every rule below.
   (a host's `initCloverI18n({ lng })`, set before anything renders). `composed`
   puts the viewport channel on `window.__viewport`, for gesture specs, and takes
   `&navigator=1`; `items` takes `&perView=`, a slider of so many items to a view.
+  `?scene=split&layout=<key>` is one layout of a Split (`e2e/split-layouts.ts`, drawn by
+  `e2e/SplitScene.tsx`), the page with no margin of its own, so the Split is as wide as
+  the window; the elements' twin is `e2e/elements/split.html?layout=<key>` ("A Split
+  floats its panes").
 - `specs/fixtures.ts` serves everything from disk, so nothing reaches the network:
   - Cookbook fixtures as `https://fixtures.test/<name>.json`, with the request's Origin
     echoed so credentials work.
@@ -2072,7 +2264,12 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   as wide, cropped past that. `alt=""` beside the label, the label's name without it.
   Tried and taken out the same day ("too much movement"): the thumbnail on About's
   accordion heading, growing as it opened and scrolling back with the words; don't bring
-  it back unasked. The Default header has no thumbnail (title and provider). The head is
+  it back unasked. Under a 24rem window (Mat, 2026-12-05: "at very small widths, we
+  should not float the thumb any more"), the thumbnail sits over the label, `m` above it,
+  and the summary no longer wraps round it: beside it, a phone's line was narrower than
+  a word, which broke ("Portfoli o"). That one is by the window, as About's width there
+  is a phone's less a floating pane's strip, and a container query on About would take
+  its width from what holds it (`Panel.css`). The Default header has no thumbnail (title and provider). The head is
   a part of its own (`AboutHead`), which writes the label's height and the thumbnail's
   width to About in a layout effect, so before the summary's `ReadMore` counts its lines
   (layout effects run in the tree's order; About's own ran after the summary's, and its
@@ -3749,7 +3946,11 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
     `<clover-canvas>` are the box the Body fills, its height from `--clover-body-height`
     (default `60vh`) or its own `style`; `<clover-label>` and `<clover-panel-toggle>` are
     `display: contents`, so what they draw sits in the page as if written there; a tab and
-    a status's slots are not shown where written. Every rule is `:not([hidden])`: an
+    a status's slots are not shown where written. A root (`<clover-root>`,
+    `<clover-viewer>`, and `<clover-canvas>`, `<clover-timeline>`, `<clover-scene>`,
+    `<clover-items>` and `<clover-map>`, which stand alone) takes `min-inline-size: 0`, as
+    React's roots do (`DESIGN.md`, "A root is never wider than what holds it"). Every
+    rule is `:not([hidden])`: an
     author's style beats the browser's `[hidden]`, and `<clover-items hidden>` showed. Never let an attribute name a tag
     freely (`as` on `<clover-label>` is a list: `script` would write one).
   - **Styles, by part** (`build/clover-sheets.mjs`). Each sheet of the stylesheet
@@ -3867,8 +4068,12 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
     `e2e/elements` is a page of them (two roots, a layout of the containers, the
     standalone elements and templates, and parts of your own), served over the source as the element build makes
     them, by `e2e/vite.elements.config.mjs` (port 4323; `?many=N` adds N roots and
-    times them). It is checked by hand (keyboard, the accessibility tree, axe, 320px,
-    light and dark): no Playwright spec opens it, and CI runs no end-to-end tests. axe
+    times them). Its layout of the containers is a `<clover-split>` that floats its
+    panel's pane over the Body where they do not fit (it stacked them under 40rem until
+    2026-12-04). It is checked by hand (keyboard, the accessibility tree, axe, 320px,
+    light and dark); the one Playwright spec that opens the elements is
+    `split-layouts.spec.ts`, on `e2e/elements/split.html`, a page of one Split's layout,
+    and CI runs no end-to-end tests. axe
     reads a page that paints no ground as white, so the page paints its own
     (`background: Canvas`), or a dark mode's text reads as failing 1.4.3.
 - **Renderers** (`components/Body/renderers.ts`): `renderers` on `Root` go into the

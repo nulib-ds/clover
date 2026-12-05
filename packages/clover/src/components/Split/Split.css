@@ -11,6 +11,20 @@
 }
 
 /*
+ * A Split that floats panes of its own, drawn in the page, holds still while the rules
+ * that say where they lie come (`ownFloating.ts`): its room is kept, and its panes never
+ * show beside one another a moment before they float. Then it arrives as what Clover
+ * draws once its code comes does.
+ */
+.clover-split[data-arranging] {
+  visibility: hidden;
+}
+
+.clover-split[data-arrived] {
+  animation: var(--clover-arrive);
+}
+
+/*
  * Sizes are the pane's whole box, padding and border included, as a drag measures it.
  * Its minimum is set on it inline (`Split.tsx`), so it holds without this file too.
  */
@@ -25,18 +39,268 @@
 }
 
 /*
+ * Where the panes left in the row do not fit side by side (`floating.ts`; the Split
+ * measures its own width), with no side pane left to float over the others, they share
+ * its width, each in proportion to the room it needs (`--clover-split-share`, inline),
+ * so none runs past the Split and none is left with nothing. Their minimums are given up
+ * (inline), and the bars go, with no size left to set. A Split never stacks its panes.
+ */
+.clover-split[data-tight] > .clover-split-pane:not([data-float="over"]) {
+  flex: var(--clover-split-share, 1) 1 0%;
+  max-width: none;
+}
+
+.clover-split[data-tight] > .clover-split-handle {
+  display: none;
+}
+
+/*
+ * A pane over the others, where they do not fit side by side (`SplitPane`'s `float`, or
+ * a template's drawer; `data-float="over"`): it slides in from its side, as wide as its
+ * `size` (`--clover-split-over`; `24rem` with none, or with a share of the Split) and
+ * never wider than the Split less a strip, so some of what it covers stays in sight and
+ * a press there puts it away. The Split is what it is placed against, while a pane
+ * floats (`data-float`), and clips it as it slides off its edge (`over`), so the page
+ * never scrolls sideways; each pane under it is then a stacking context of its own, so
+ * nothing a part raises there (the header's pager) reaches over it or its wash.
+ *
+ * A layout written before the Split floated panes itself marked its own, and still may:
+ * `clover-template-panes` and `data-panel="over"` on its Split, `clover-template-drawer`
+ * on its pane and `clover-template-scrim` on its wash (`useDrawer`). Those names are read
+ * here as `data-float` and `clover-split-scrim` are. The templates mark theirs as the
+ * Split's own (`data-float` on the pane, handed to the Split's `float`).
+ */
+.clover-split[data-float] {
+  position: relative;
+}
+
+.clover-split[data-float="over"],
+.clover-template-panes[data-panel="over"]:has(> .clover-template-drawer) {
+  overflow: clip;
+}
+
+.clover-split[data-float="over"] > .clover-split-pane:not([data-float="over"]) {
+  isolation: isolate;
+}
+
+/*
+ * Its inner edge, the one toward what it covers, carries a grip that says it can be
+ * dragged back off (`useDragToClose`), 3px wide and as tall as a control (Mat,
+ * 2026-10-31: the close button's height), and its shadow falls on what it covers. A
+ * sideways drag is its own, not the page's; up and down still scroll it. Which edge is
+ * inner its side says, and the page's direction: `--clover-split-inner` (`left` or
+ * `right`), and its shadow's way along the row, `--clover-split-toward` (-1 or 1). Where
+ * it waits, off its edge, `xl` past it (`--clover-split-out`), so its close button and its
+ * shadow go out of sight with it; a drag let go goes there too (`dragToClose.ts`).
+ * Never wider than the Split less a strip of what it covers (Mat, 2026-11-11: "the right
+ * panel seems to overtake the full container"), the strip as wide as a control the inset
+ * in from that edge (Document's thumbnails' toggle, a Body's controls) and, `xs` clear of
+ * it, the 61.8% of a close button on its inner edge that lies over the page
+ * (`Panel.css`), so the two stand level, side by side, never one over the other.
+ */
+.clover-split-pane[data-float="over"],
+.clover-template-panes[data-panel="over"] > .clover-template-drawer {
+  --clover-split-inner: left;
+  --clover-split-toward: -1;
+  --clover-split-out: translateX(calc(100% + var(--clover-space-xl)));
+  --clover-grip: color-mix(
+    in srgb,
+    var(--clover-color-primary-muted, #26292b) 30%,
+    transparent
+  );
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 4;
+  width: min(
+    var(--clover-split-over, 24rem),
+    calc(
+      100% - var(--clover-inset) - 1.618 * var(--clover-control) -
+        var(--clover-space-xs)
+    )
+  );
+  max-width: none;
+  max-height: none;
+  border-inline-start: 1px solid var(--clover-color-secondary-muted, #e6e8eb);
+  background:
+    linear-gradient(var(--clover-grip), var(--clover-grip)) no-repeat
+      var(--clover-split-inner) var(--clover-space-2xs) center / 3px
+      var(--clover-control),
+    var(--clover-color-secondary, #fff);
+  box-shadow: calc(var(--clover-split-toward) * var(--clover-space-s)) 0
+    var(--clover-space-l) rgb(0 0 0 / 0.12);
+  touch-action: pan-y;
+  transform: var(--clover-split-out);
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/*
+ * What is taller than the Split scrolls in it, unless the pane says how it overflows
+ * itself (`:where()`: any rule of a pane's own outweighs this one): Document's
+ * thumbnails, whose list scrolls inside them, and its aside, its close button out over
+ * its edge. Not a pane with a spine either (`data-spine`, the templates' panel,
+ * `Panel.css`), whose Panel scrolls inside it.
+ */
+:where(.clover-split-pane[data-float="over"]:not([data-spine])) {
+  overflow-y: auto;
+}
+
+.clover-split-pane[data-float="over"]:dir(rtl),
+.clover-template-panes[data-panel="over"] > .clover-template-drawer:dir(rtl) {
+  --clover-split-inner: right;
+  --clover-split-toward: 1;
+  --clover-split-out: translateX(calc(-100% - var(--clover-space-xl)));
+}
+
+/* From the start: its inner edge on the right, the left right to left. */
+.clover-split-pane[data-float="over"][data-side="start"],
+.clover-template-panes[data-panel="over"]
+  > .clover-template-drawer[data-side="start"] {
+  --clover-split-inner: right;
+  --clover-split-toward: 1;
+  --clover-split-out: translateX(calc(-100% - var(--clover-space-xl)));
+  inset-inline: 0 auto;
+  border-inline-start: 0;
+  border-inline-end: 1px solid var(--clover-color-secondary-muted, #e6e8eb);
+}
+
+.clover-split-pane[data-float="over"][data-side="start"]:dir(rtl),
+.clover-template-panes[data-panel="over"]
+  > .clover-template-drawer[data-side="start"]:dir(rtl) {
+  --clover-split-inner: left;
+  --clover-split-toward: -1;
+  --clover-split-out: translateX(calc(100% + var(--clover-space-xl)));
+}
+
+.clover-split-pane[data-float="over"][data-open="true"],
+.clover-template-panes[data-panel="over"]
+  > .clover-template-drawer[data-open="true"] {
+  transform: none;
+}
+
+/*
+ * A pane over the others with no Panel in it, whose close button is its own, has a bar
+ * along its top that holds one (`SplitPane`), on its inner edge, the side of what it
+ * covers: it stays there as the pane scrolls, over what scrolls under it, and takes its
+ * own room, so it never lies over the pane's content. The room under it, `xs`, holds
+ * what reaches past the top of the content (a list of Items' ring around its first
+ * item), which the bar would cover at rest.
+ */
+.clover-split-close {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  display: flex;
+  margin-block-end: var(--clover-space-xs);
+  padding: var(--clover-space-xs);
+  background: var(--clover-color-secondary, #fff);
+}
+
+/*
+ * What scrolls into view in such a pane (an item focus moves to, a result chosen) stops
+ * below the bar, never under it (WCAG 2.4.11).
+ */
+.clover-split-pane[data-float="over"]:has(> .clover-split-close) {
+  scroll-padding-block-start: calc(
+    var(--clover-control) + 3 * var(--clover-space-xs)
+  );
+}
+
+[data-side="start"] > .clover-split-close {
+  justify-content: flex-end;
+}
+
+/*
+ * A pane's toggle, where the page has none for it and no Body in the row draws it among
+ * its controls (`Split`): in a bar along the Split's own top, at the pane's side. The
+ * bar takes its own room (`data-edges`), within the Split's height where it is given
+ * one, so a toggle never lies over what a pane holds. Under what floats over the panes,
+ * and its wash.
+ */
+.clover-split[data-edges] {
+  box-sizing: border-box;
+  padding-block-start: calc(var(--clover-control) + 2 * var(--clover-space-xs));
+}
+
+.clover-split-edge {
+  position: absolute;
+  inset-block-start: var(--clover-space-xs);
+  z-index: 2;
+  display: flex;
+  gap: var(--clover-space-xs);
+}
+
+.clover-split-edge[data-side="start"] {
+  inset-inline-start: var(--clover-space-xs);
+}
+
+.clover-split-edge[data-side="end"] {
+  inset-inline-end: var(--clover-space-xs);
+}
+
+/*
+ * The names of a pane's toggle on the Split's edge, and of its close button (`ui/Tip.css`),
+ * hang below them, from the outer end of the bar each is in, so none passes the Split's
+ * edge, shown or not: a hidden one that did would have the page scroll across (WCAG
+ * 1.4.10).
+ */
+.clover-split-edge > button > .clover-tip,
+.clover-split-close > button > .clover-tip {
+  top: calc(100% + var(--clover-space-xs));
+  bottom: auto;
+  inset-inline: 0 auto;
+  translate: none;
+}
+
+.clover-split-edge > button > .clover-tip::before,
+.clover-split-close > button > .clover-tip::before {
+  top: auto;
+  bottom: 100%;
+}
+
+.clover-split-edge[data-side="end"] > button > .clover-tip,
+[data-side="start"] > .clover-split-close > button > .clover-tip {
+  inset-inline: auto 0;
+}
+
+/* The wash over what it covers: a press there puts it away. */
+.clover-split-scrim,
+.clover-template-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background-color: rgb(0 0 0 / 0.2);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 240ms ease;
+}
+
+.clover-split-scrim[data-open="true"],
+.clover-template-scrim[data-open="true"] {
+  opacity: 1;
+}
+
+/*
  * The bar: a faint line between the panes, the muted secondary color at half strength,
  * as 3.x's Viewer draws it, with a grip at its middle in the muted primary (below). The
  * grip shows the bar can be taken hold of, so it keeps 3:1 beside either pane (WCAG
  * 1.4.11). Hovered, held or focused,
  * the bar and its grip turn the accent. 3px wide, centered in an area `l` wide (about
- * 26px, past the 24px a target needs) to grab that is not drawn.
+ * 26px, past the 24px a target needs) to grab that is not drawn: it reaches past the bar
+ * by `--clover-bar-reach-start` and `--clover-bar-reach-end`, over the panes' edges,
+ * which their parts keep clear by their own room (spacing.css). With base.css alone,
+ * which has none of that room, the bar keeps it beside itself (`BARS`,
+ * `build/tiers.mjs`), so no control at a pane's edge lies under the area (WCAG 2.5.8);
+ * spacing.css takes it back (`margin-inline: 0`), as styles.css lays it out.
  */
 .clover-split-handle {
+  --clover-bar-reach-start: calc((var(--clover-space-l) - 3px) / 2);
+  --clover-bar-reach-end: calc((var(--clover-space-l) - 3px) / 2);
   position: relative;
   z-index: 1;
   flex: 0 0 3px;
   align-self: stretch;
+  margin-inline: 0;
   background-color: color-mix(
     in srgb,
     var(--clover-color-secondary-alt, #c1c8cd) 50%,
@@ -53,7 +317,31 @@
   content: "";
   position: absolute;
   inset-block: 0;
-  inset-inline: calc((3px - var(--clover-space-l)) / 2);
+  inset-inline: calc(-1 * var(--clover-bar-reach-start))
+    calc(-1 * var(--clover-bar-reach-end));
+}
+
+/*
+ * A bar with nothing to move is not shown (Mat, 2026-12-04: "we should not see the split
+ * if it is closed/not moveable"). Beside a pane that is shut, or floats over the others,
+ * it goes altogether: its script hides it (`hidden`), and these rules do before the
+ * script has caught up (the second where `:has()` is read). Where its pane has no room
+ * to give or take, or neither pane beside it has a size (`data-still`), it keeps its
+ * place in the row, so the panes never shift as it comes and goes, out of sight and out
+ * of reach of a pointer, the keyboard and assistive technology.
+ */
+.clover-split-pane:is([hidden], [data-float="over"]) + .clover-split-handle {
+  display: none;
+}
+
+.clover-split-handle:has(
+  + .clover-split-pane:is([hidden], [data-float="over"])
+) {
+  display: none;
+}
+
+.clover-split-handle[data-still] {
+  visibility: hidden;
 }
 
 /*
@@ -80,7 +368,7 @@
  * Pointed at, focused or held, it rises over both panes, so its Tip, which hangs over the
  * pane after it, is over everything there: the Panel's stuck headings and its Close (Mat,
  * 2026-11-08: "the resize panels tooltip should be over everything"). Under what floats
- * over the panes (a floating Panel, its wash), as it is at rest.
+ * over the panes (a floating pane, `z-index: 4`, and its wash, 3), as it is at rest.
  */
 .clover-split-handle:is(:hover, :focus-visible, [data-dragging]) {
   z-index: 3;
@@ -140,7 +428,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   .clover-split-handle,
-  .clover-split-handle::after {
+  .clover-split-handle::after,
+  .clover-split-pane[data-float="over"],
+  .clover-template-panes[data-panel="over"] > .clover-template-drawer,
+  .clover-split-scrim,
+  .clover-template-scrim {
     transition: none;
   }
 }

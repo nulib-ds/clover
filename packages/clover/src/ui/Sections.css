@@ -10,12 +10,15 @@
 
 /*
  * `button.x`: one class ties with a reset's `[type="button"]`. See `ui/Button.css`.
- * Focused, the ring of the panel's disclosures (`ui/Chevron.css`).
+ * Focused, the ring of the panel's disclosures (`ui/Chevron.css`). At least 24px tall
+ * without its padding, which is spacing.css's, so base.css alone stacks no smaller
+ * targets (WCAG 2.5.8).
  */
 button.clover-sections-button {
   display: flex;
   align-items: center;
   gap: var(--clover-space-xs);
+  min-height: max(24px, var(--clover-space-l));
   margin: 0;
   padding: var(--clover-space-xs) var(--clover-space-s);
   border: 0;

@@ -37,7 +37,7 @@
    * home. The Body's controls sit as far in from its edges (`Canvas.css`). Everything
    * inside a region steps down from it, a step a level: its parts `m` apart (Default's
    * header and Document's toolbar `s`), what is within a part `s`, a thumbnail over its
-   * label `xs`.
+   * label `xs`. On a small screen it is `m` (below).
    */
   --clover-inset: var(--clover-space-l);
   /*
@@ -55,6 +55,20 @@
    * Reduced motion draws it at once, and a page can set its own, or none.
    */
   --clover-arrive: clover-arrive 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/*
+ * On a small screen (under 31rem, a phone's), a region's inset is `m` (Mat, 2026-10-31:
+ * "trim on phones"), by the window, never a part's own width (DESIGN.md §5). Here, once:
+ * every region, the Body's controls, a pane's close button and whatever a page composes
+ * from the inset step together, so their edges stay in line at every width (Mat,
+ * 2026-12-05: "make it easy/automatic to align things from the composable level"). A
+ * page's own inset, set anywhere, holds at every width.
+ */
+@media (width < 31rem) {
+  :root {
+    --clover-inset: var(--clover-space-m);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -94,6 +108,18 @@
 :where(.clover-root, .clover-canvas, .clover-items, .clover-geomap)
   :where(button, input, select, textarea) {
   font: inherit;
+}
+
+/*
+ * A root (a Root or a template's, or a Canvas, Items or Map by itself) is never wider
+ * than what holds it: in a page's grid track or flex row it is as wide as the track, not
+ * as its longest line that does not wrap, so a narrow page never scrolls sideways for it
+ * (WCAG 1.4.10; Mat, 2026-12-03). In the page's flow it changes nothing. No
+ * specificity, so a page's own minimum wins. The elements' own (`web-components/base.ts`)
+ * give their roots the same.
+ */
+:where(.clover-root, .clover-canvas, .clover-items, .clover-geomap) {
+  min-inline-size: 0;
 }
 
 /*

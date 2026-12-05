@@ -64,18 +64,6 @@
 }
 
 /*
- * On a small screen (under 31rem, a phone's), the header and the strip (below) are `m`
- * inside, so their edges stay in line with the Body's controls, which step there
- * (`Canvas.css`; Mat, 2026-10-31).
- */
-@media (width < 31rem) {
-  .clover-template-default-header,
-  .clover-template-default-rail {
-    --clover-inset: var(--clover-space-m);
-  }
-}
-
-/*
  * The header's pagers, small (`size="small"`): a content state's targets' after the
  * title, in its line, right after it on one baseline; on a line too short for both, under
  * the title, rather than past the header's inset (WCAG 1.4.10).
@@ -190,22 +178,18 @@
   position: relative;
 }
 
-/* Its own width, as a container, decides how its header collapses (above). */
+/*
+ * Its own width, as a container, decides how its header collapses (above). While the
+ * panel floats over it, it is a stacking context of its own (`Split.css`), so nothing a
+ * part raises inside it reaches over the panel or its wash (Mat, 2026-10-31: the header's
+ * pager, `z-index: 5`, drew over the panel); docked, a list the page opens (the pager's)
+ * still reaches over the bar beside it. (A container is no stacking context:
+ * `container-type` contains no layout.)
+ */
 .clover-template-default-main {
   display: flex;
   flex-direction: column;
   container: clover-template-default-main / inline-size;
-}
-
-/*
- * What floats over it lies over everything in it (Mat, 2026-10-31: the header's pager,
- * `z-index: 5`, drew over the panel): while the panel floats, it is a stacking context of
- * its own, so nothing a part raises inside it reaches over the panel or its wash. Only
- * then: docked, a list the page opens (the pager's) still reaches over the bar beside it.
- * (A container is no stacking context: `container-type` contains no layout.)
- */
-.clover-template-panes[data-panel="over"] > .clover-template-default-main {
-  isolation: isolate;
 }
 
 /*
@@ -218,7 +202,7 @@
  * it hits bottom. the window should begin to scroll"), so nothing contains its overscroll.
  * No ground of its own beside the rest (Mat, 2026-11-20: "don't set a default bg to the
  * panel"): the page's shows through, as it does around every part; only the Body has one.
- * Over the rest, as a drawer, it keeps Clover's (below), as it covers what is under it.
+ * Over the rest, as a drawer, it keeps Clover's (`Split.css`), as it covers what is under it.
  */
 .clover-template-panes {
   position: relative;
@@ -258,14 +242,16 @@
  * slightly … even on both sides"): drawn back half its width toward the main pane, so the
  * bar and its grip (6px, centered on the bar) are both 3px over each side, and stay
  * aligned as they light. A transform, so neither pane's size moves; its area to grab
- * moves with it.
+ * moves with it, and with base.css alone so does the room kept beside it
+ * (`--clover-bar-shift`, toward the inline start; `BARS`, `build/tiers.mjs`).
  */
 .clover-template-panes > .clover-template-panel-handle {
-  translate: -1.5px 0;
+  --clover-bar-shift: 1.5px;
+  translate: calc(-1 * var(--clover-bar-shift)) 0;
 }
 
 .clover-template-panes:dir(rtl) > .clover-template-panel-handle {
-  translate: 1.5px 0;
+  translate: var(--clover-bar-shift) 0;
 }
 
 /*
@@ -309,117 +295,10 @@
 }
 
 /*
- * Over the Body, when there is not: it slides in from the end, never wider than the
- * layout less a strip, so some of the page stays in sight and a click there closes it.
- * Document's panel too, and the wash beside it (`clover-template-panes`, `-drawer` and
- * `-scrim`, which both templates set): written once, here, in `styles.css`.
+ * Over the Body, when there is not, it is a pane the Split floats (`data-float="over"`):
+ * its slide, its grip and its shadow, and the wash beside it, are the Split's own
+ * (`components/Split/Split.css`), as are Document's aside's and its thumbnails'.
  */
-/* The panel waits off the end while it slides: never a sideways scroll for the page. */
-.clover-template-panes[data-panel="over"] {
-  overflow: clip;
-}
-
-.clover-template-panes[data-panel="over"] > .clover-template-drawer {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
-  z-index: 4;
-  width: min(24rem, calc(100% - var(--clover-space-2xl)));
-  max-width: none;
-  max-height: none;
-  border-inline-start: 1px solid var(--clover-color-secondary-muted, #e6e8eb);
-  /* At the page's end, its inner edge on the left (below), the right right to left. */
-  --clover-template-inner: left;
-  --clover-template-toward: -1;
-  /*
-   * Where it waits, off its edge: `xl` past it, so its close button, mostly over the page,
-   * and its shadow go out of sight with it, rather than linger at the layout's edge until
-   * it is hidden. A drag let go goes there too (`dragToClose.ts`), so the two meet.
-   */
-  --clover-template-out: translateX(calc(100% + var(--clover-space-xl)));
-  transform: var(--clover-template-out);
-  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.clover-template-panes[data-panel="over"] > .clover-template-drawer:dir(rtl) {
-  --clover-template-out: translateX(calc(-100% - var(--clover-space-xl)));
-  --clover-template-inner: right;
-  --clover-template-toward: 1;
-}
-
-/*
- * A panel on the start side (`usePanelPane`'s `side`) slides in from the start instead,
- * its inner edge on the right, the left right to left.
- */
-.clover-template-panes[data-panel="over"]
-  > .clover-template-drawer[data-side="start"] {
-  inset-inline: 0 auto;
-  border-inline-start: 0;
-  border-inline-end: 1px solid var(--clover-color-secondary-muted, #e6e8eb);
-  --clover-template-out: translateX(calc(-100% - var(--clover-space-xl)));
-  --clover-template-inner: right;
-  --clover-template-toward: 1;
-}
-
-.clover-template-panes[data-panel="over"]
-  > .clover-template-drawer[data-side="start"]:dir(rtl) {
-  --clover-template-out: translateX(calc(100% + var(--clover-space-xl)));
-  --clover-template-inner: left;
-  --clover-template-toward: -1;
-}
-
-/*
- * A pane over the page (the panel, and Document's thumbnails on a narrow page, which set
- * `clover-template-float` while they float), written once: its inner edge, the one
- * toward the page, carries a grip that says it can be dragged back off
- * (`useDragToClose`), 3px wide and no taller than a control (Mat, 2026-10-31: the close
- * button's height), and its shadow falls on the page. A sideways drag is its own, not
- * the page's; up and down still scroll it. Which edge is inner each pane says, by its
- * side and the page's direction: `--clover-template-inner` (`left` or `right`), and its
- * shadow's way along the row, `--clover-template-toward` (-1 or 1).
- */
-.clover-template-panes[data-panel="over"] > .clover-template-drawer,
-.clover-template-float {
-  --clover-grip: color-mix(
-    in srgb,
-    var(--clover-color-primary-muted, #26292b) 30%,
-    transparent
-  );
-  background:
-    linear-gradient(var(--clover-grip), var(--clover-grip)) no-repeat
-      var(--clover-template-inner) var(--clover-space-2xs) center / 3px
-      var(--clover-control),
-    var(--clover-color-secondary, #fff);
-  touch-action: pan-y;
-  box-shadow: calc(var(--clover-template-toward) * var(--clover-space-s)) 0
-    var(--clover-space-l) rgb(0 0 0 / 0.12);
-}
-
-.clover-template-panes[data-panel="over"]
-  > .clover-template-drawer[data-open="true"] {
-  transform: none;
-}
-
-.clover-template-scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  background-color: rgb(0 0 0 / 0.2);
-  opacity: 0;
-  cursor: pointer;
-  transition: opacity 240ms ease;
-}
-
-.clover-template-scrim[data-open="true"] {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .clover-template-panes[data-panel="over"] > .clover-template-drawer,
-  .clover-template-scrim {
-    transition: none;
-  }
-}
 
 /*
  * The strip under the Body, as 3.x's: its header carries the view's titles and "2 / 9".

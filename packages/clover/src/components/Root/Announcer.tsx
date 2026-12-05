@@ -62,7 +62,11 @@ export function Announcer({
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      style={visuallyHidden}
+      /*
+       * Within the Root's width: the pixel a hidden box hangs past its start would have a
+       * page that reads the other way than the Root scroll across (WCAG 1.4.10).
+       */
+      style={{ ...visuallyHidden, margin: "-1px 0" }}
     >
       {message?.label ? (
         <>

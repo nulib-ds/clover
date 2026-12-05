@@ -76,5 +76,13 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },
+    // The elements' page (`e2e/elements`), which `split-layouts.spec.ts` opens.
+    {
+      command: "npx vite --config e2e/vite.elements.config.mjs",
+      cwd: "..",
+      url: "http://localhost:4323",
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
   ],
 });

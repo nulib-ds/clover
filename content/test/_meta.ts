@@ -61,6 +61,22 @@ const meta: MetaRecord = {
       footer: false,
     },
   },
+  // Every layout of a Split the package's end-to-end suite holds (`docs/components/SplitLayouts`).
+  split: {
+    title: "Split layouts (test)",
+    display: "hidden",
+    theme: {
+      layout: "full",
+      sidebar: false,
+      toc: false,
+      breadcrumb: false,
+      pagination: false,
+      timestamp: false,
+      copyPage: false,
+      navbar: false,
+      footer: false,
+    },
+  },
 };
 
 export default meta;

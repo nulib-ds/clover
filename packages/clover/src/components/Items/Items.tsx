@@ -938,28 +938,33 @@ function DrawnItems({
 
 /**
  * Scroll the nearest scrolling ancestor, and only it, so `element` is within it. Never the
- * page: a list in a sidebar must not move the document as the reader moves.
+ * page: a list in a sidebar must not move the document as the reader moves. The room the
+ * box keeps clear at its edges (`scroll-padding`, under a floating pane's close button) is
+ * not in view (WCAG 2.4.11).
  */
 function keepInView(element: HTMLElement, instant: boolean) {
   let box = element.parentElement;
+  let style: CSSStyleDeclaration | undefined;
   while (box && box !== document.body) {
-    const { overflowY } = getComputedStyle(box);
+    style = getComputedStyle(box);
     if (
-      /(auto|scroll)/.test(overflowY) &&
+      /(auto|scroll)/.test(style.overflowY) &&
       box.scrollHeight > box.clientHeight
     ) {
       break;
     }
     box = box.parentElement;
   }
-  if (!box || box === document.body) return;
+  if (!box || box === document.body || !style) return;
   const outer = box.getBoundingClientRect();
+  const top = outer.top + (parseFloat(style.scrollPaddingTop) || 0);
+  const bottom = outer.bottom - (parseFloat(style.scrollPaddingBottom) || 0);
   const inner = element.getBoundingClientRect();
   const delta =
-    inner.top < outer.top
-      ? inner.top - outer.top
-      : inner.bottom > outer.bottom
-        ? inner.bottom - outer.bottom
+    inner.top < top
+      ? inner.top - top
+      : inner.bottom > bottom
+        ? inner.bottom - bottom
         : 0;
   if (delta) {
     const still = window.matchMedia?.(

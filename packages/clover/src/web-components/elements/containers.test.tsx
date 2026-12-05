@@ -341,6 +341,56 @@ describe("The Split, as elements", () => {
     await waitFor(() => expect(handle.hidden).toBe(false));
   });
 
+  it("is not shown where it has nothing to move, and comes back as its pane is given room", async () => {
+    document.body.innerHTML = `
+      <clover-split>
+        <clover-split-pane>One</clover-split-pane>
+        <clover-split-handle aria-label="Between two panes with no size"></clover-split-handle>
+        <clover-split-pane>Two</clover-split-pane>
+        <clover-split-handle aria-label="Beside a pane held to one width"></clover-split-handle>
+        <clover-split-pane id="held" size="12rem" min="12rem" max="12rem">Held</clover-split-pane>
+        <clover-split-handle aria-label="Beside a pane with room"></clover-split-handle>
+        <clover-split-pane size="12rem" min="8rem" max="16rem">Free</clover-split-pane>
+      </clover-split>`;
+    const named = (name: string) =>
+      document.querySelector(`[aria-label="${name}"]`) as HTMLElement;
+    // Neither pane beside it has a size: there is nothing for it to resize.
+    await waitFor(() =>
+      expect(named("Between two panes with no size")).toHaveAttribute(
+        "data-still",
+      ),
+    );
+    // Its pane's narrowest is its widest: no room to give or take.
+    const held = named("Beside a pane held to one width");
+    await waitFor(() => expect(held).toHaveAttribute("data-still"));
+    // Still in the row, never `hidden`: the panes do not shift as it goes.
+    expect(held.hidden).toBe(false);
+    // A pane with room either way keeps its bar, and its value.
+    const free = named("Beside a pane with room");
+    await waitFor(() => expect(free).toHaveAttribute("aria-valuemax", "19"));
+    expect(free).not.toHaveAttribute("data-still");
+    expect(free).toHaveAttribute("aria-valuemin", "13");
+
+    // The page gives the held pane room: its handle shows, and says how much.
+    document.getElementById("held")!.setAttribute("max", "20rem");
+    await waitFor(() => expect(held).not.toHaveAttribute("data-still"));
+    expect(held).toHaveAttribute("aria-valuemax", "32");
+    document.getElementById("held")!.setAttribute("max", "12rem");
+    await waitFor(() => expect(held).toHaveAttribute("data-still"));
+  });
+
+  it("keeps a hidden of the page's own on its handle, whatever its panes do", async () => {
+    const panel = layout(`<clover-split-handle hidden></clover-split-handle>`);
+    const handle = document.querySelector("clover-split-handle") as HTMLElement;
+    await waitFor(() => expect(handle).toHaveClass("clover-split-handle"));
+    panel.hidden = true;
+    await new Promise((done) => setTimeout(done, 0));
+    panel.hidden = false;
+    await new Promise((done) => setTimeout(done, 0));
+    // Never brought back by the split: the page hid it.
+    expect(handle.hidden).toBe(true);
+  });
+
   it("keeps the page's own name for its handle, unwarned", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     layout(

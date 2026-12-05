@@ -6,6 +6,7 @@ description: "Fit a layout to your page: the Panel's sections, panes side by sid
 import { Example } from "docs/components/Clover4/ViewerDocs";
 import {
   ControlDemo,
+  FloatDemo,
   HeadingsDemo,
   PanelTabsDemo,
   ReadMoreDemo,
@@ -104,6 +105,104 @@ import * as Clover from "@nulib/clover";
 ```
 
 </Example>
+
+### When the panes don't fit
+
+A Split never stacks its panes, and it never leaves one out of reach. When the panes don't
+fit side by side, a side pane floats over the others. It starts closed, and a toggle among
+the Body's controls opens it. Escape, its close button, or a press beside it closes it
+again. The Split measures its own width, not the window's, so a layout in a narrow column
+behaves as it does on a phone.
+
+A pane floats if it has a `size` or holds a Panel, and the pane that holds the Body stays
+in the row. To choose for yourself, set `float` on a `SplitPane`. With `"always"` it
+floats at every width, with a width such as `"48rem"` it floats while the Split is
+narrower than that, and with `false` it stays in the row, where the panes share the
+width. Its `label` names its toggle.
+
+<Example>
+<FloatDemo />
+
+```jsx {7-8}
+import * as Clover from "@nulib/clover";
+
+<Clover.Root iiifContent="https://clover.iiif.library.northwestern.edu/mocks/paged/manifest.json">
+  <Clover.Split style={{ height: "24rem" }}>
+    <Clover.SplitPane
+      size="14rem"
+      float="always"
+      label="Pages"
+      style={{ overflowY: "auto", paddingInline: "var(--clover-space-xs)" }}
+    >
+      <Clover.Items layout="list" />
+    </Clover.SplitPane>
+    <Clover.SplitPane>
+      <Clover.Body style={{ height: "100%" }} />
+    </Clover.SplitPane>
+  </Clover.Split>
+</Clover.Root>;
+```
+
+</Example>
+
+### Placing the toggle
+
+The Split adds a floating pane's toggle to the Body's controls, or along its own top edge
+where it holds no Body. To place the toggle yourself, add a `PanelToggle` and name the
+pane's `id` in its `controls`. Beside the Body, it shows and hides the pane. Over the
+Body, it opens the pane there, and `onOpenChange` tells you whenever the pane closes,
+whether by the toggle, Escape, its close button, or a press beside it.
+
+```jsx {11-15,19}
+import { useState } from "react";
+import * as Clover from "@nulib/clover";
+
+function Layout({ iiifContent }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <Clover.Root iiifContent={iiifContent}>
+      <Clover.Split style={{ height: "28rem" }}>
+        <Clover.SplitPane min="16rem">
+          <Clover.Body style={{ height: "100%" }}>
+            <Clover.PanelToggle
+              open={open}
+              onOpenChange={setOpen}
+              controls="about"
+            />
+          </Clover.Body>
+        </Clover.SplitPane>
+        <Clover.SplitHandle />
+        <Clover.SplitPane id="about" size="24rem" min="14rem" hidden={!open}>
+          <Clover.Panel />
+        </Clover.SplitPane>
+      </Clover.Split>
+    </Clover.Root>
+  );
+}
+```
+
+```html twin {12,16}
+<script type="module">
+  import "@nulib/clover/web-components";
+</script>
+
+<!-- The toggle follows the pane's own hidden: write hidden on it to start it shut. -->
+<clover-root
+  iiif-content="https://iiif.io/api/cookbook/recipe/0009-book-1/manifest.json"
+>
+  <clover-split style="height: 28rem">
+    <clover-split-pane min="16rem">
+      <clover-body style="height: 100%">
+        <clover-panel-toggle controls="about"></clover-panel-toggle>
+      </clover-body>
+    </clover-split-pane>
+    <clover-split-handle></clover-split-handle>
+    <clover-split-pane id="about" size="24rem" min="14rem">
+      <clover-panel></clover-panel>
+    </clover-split-pane>
+  </clover-split>
+</clover-root>
+```
 
 ## Long values
 
