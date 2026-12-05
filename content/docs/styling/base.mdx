@@ -268,9 +268,15 @@ than restyle what's already on the page. With a bundler, import
 - Margins and paddings that hold the layout stay: an `auto` margin that aligns a box, the
   room PanelToggle keeps in its corner, and Items' zero margins, which undo the 40px a
   browser puts on each side of a figure.
+- The Viewer, a Root, and a component placed by itself (a Canvas, Timeline, Scene,
+  Items, or Map) are never wider than the grid column or flex row that holds them, so a
+  narrow page never scrolls sideways for them. In a flex row, give each its room with
+  `flex: 1` or a width, as the Body has no width of its own.
 - A hotspot over the picture stays see-through, with its radio button in it.
 - SplitHandle, the bar you drag between the panes to resize the Panel, shows from top to
-  bottom in your text's color.
+  bottom in your text's color, with room on each side for the area you grab it by, so no
+  control at a pane's edge lies under that area. spacing.css takes that room back, as the
+  spacing it adds keeps those controls clear.
 
 Your look decides colors and focus. Check its colors in the
 [contrast guide](/docs/styling/colors#contrast-guide), keep a focus ring on every

@@ -911,15 +911,22 @@ function DocumentLayout({
         className="clover-template-document-panes clover-template-panes"
         data-sidebar={showSidebar ? "open" : "closed"}
         data-narrow={sidebar.over || undefined}
-        // Where the aside is: beside the page, or over it (`Default.css`'s drawer).
+        // Where the aside is: beside the page, or over it.
         data-panel={aside.over ? "over" : "beside"}
         storageKey={storageKey || undefined}
-        onKeyDown={(event: React.KeyboardEvent<HTMLElement>) => {
-          // Escape anywhere puts what floats over the page away, the aside first,
-          // uncovering a control focus reached under it, and leaves focus there.
-          aside.onKeyDown(event);
-          sidebar.onKeyDown(event);
-        }}
+        /*
+         * What floats over the page where there is no room beside it, as the Split floats
+         * it: Escape anywhere puts it away, the aside first, uncovering a control focus
+         * reached under it, and leaves focus there; the wash beside each, the thumbnails'
+         * under them, only while there are pages to show.
+         */
+        float={[
+          aside,
+          pages && {
+            ...sidebar,
+            scrim: sidebar.scrim && { ...sidebar.scrim, "data-for": "sidebar" },
+          },
+        ]}
         onPointerOver={reach}
         onFocus={reach}
       >
@@ -928,13 +935,11 @@ function DocumentLayout({
           as="aside"
           id={`${id}-sidebar`}
           name="sidebar"
-          // Floating over a narrow page, a pane over the page (`Default.css`).
-          className={[
-            "clover-template-document-sidebar",
-            sidebar.over && "clover-template-float",
-          ]
-            .filter(Boolean)
-            .join(" ")}
+          // Floating over a narrow page, a pane over the page (`Split.css`), not sliding.
+          className="clover-template-document-sidebar"
+          data-float={sidebar.over ? "over" : "beside"}
+          data-side="start"
+          data-open={sidebar.opened}
           aria-label={sidebarLang ? undefined : t("templateSidebar")}
           aria-labelledby={sidebarLang ? `${id}-sidebar-name` : undefined}
           size="13rem"
@@ -1037,7 +1042,8 @@ function DocumentLayout({
         {/*
          * The aside: the section its button chose, alone, under its name, a level under
          * the title, its close button on its inner edge (Escape too, over the page).
-         * Drawn as the Panel's pane is (`Default.css`), its content Clover's part for it.
+         * Drawn as the Panel's pane is (`Default.css`; over the page, as the Split floats
+         * a pane, `Split.css`), its content Clover's part for it.
          */}
         <Clover.SplitPane
           ref={aside.pane}
@@ -1046,12 +1052,8 @@ function DocumentLayout({
           name="panel"
           data-side="end"
           data-section={section}
-          className={[
-            "clover-template-document-aside clover-template-panel clover-template-drawer",
-            aside.over && "clover-template-float",
-          ]
-            .filter(Boolean)
-            .join(" ")}
+          className="clover-template-document-aside clover-template-panel"
+          data-float={aside.over ? "over" : "beside"}
           aria-labelledby={`${asideId}-title`}
           // A choice made in it, a press or Enter, as it bubbles (`found`, above).
           onClickCapture={() => {
@@ -1116,16 +1118,6 @@ function DocumentLayout({
             )}
           </div>
         </Clover.SplitPane>
-        {aside.scrim && (
-          <div className="clover-template-scrim" {...aside.scrim} />
-        )}
-        {pages && sidebar.scrim && (
-          <div
-            className="clover-template-document-scrim clover-template-scrim"
-            data-for="sidebar"
-            {...sidebar.scrim}
-          />
-        )}
       </Clover.Split>
     </>
   );

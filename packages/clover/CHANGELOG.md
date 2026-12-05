@@ -11,8 +11,165 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- **A Split floats the panes that do not fit beside the others** (WCAG 1.4.10;
+  `Clover.Split` and `<clover-split>`). A Split kept each pane at its `min` however
+  narrow it was, so on a phone two panes' minimums ran past the page, which scrolled
+  sideways. It goes by its own width now, never the window's: where its panes do not
+  fit side by side, a side pane floats over the others from its own edge, as the
+  templates' panels do. It starts shut, with a toggle that opens it: a `PanelToggle` of
+  the page's own that names it, else one among the controls of the `Body` in the row,
+  else one along the Split's top. Opened, it slides in and takes focus, the rest of the
+  Split under a wash and out of reach; Escape, its close button (its Panel's, or one of
+  its own), a press on the wash, a drag back off its edge or its toggle puts it away,
+  and focus goes back to its toggle. The panes left in the row share its width where
+  they still do not fit, so none runs past the Split and none is left with no room. A
+  Split never stacks its panes.
+  - `SplitPane`'s `float` (`float` on `<clover-split-pane>`) says whether a pane floats:
+    `true` (the bare attribute, or `"auto"`) where the panes do not fit; a width
+    (`"48rem"`, `768`) while the Split is narrower than that; `"always"` at every width;
+    `false` (`"false"` or `"never"`) never, so it stays in the row. By default a pane
+    with a `size`, or the one that holds the `Panel`, floats where the panes do not fit;
+    any other, and the one that holds the `Body`, stays.
+  - `SplitPane`'s `label` (`label` on the element) names the toggle the Split draws for
+    the pane ("Pages"). Default: "More information".
+  - `Split`'s `float` takes a layout's own drawers (`usePanelPane`'s `splitProps`, or
+    `useDrawer`'s), each floating at a width the layout measures: the Split draws the
+    wash beside each and puts it away on Escape, and floats no pane of its own. The
+    templates' panels and Document's thumbnails are such drawers.
+  - A floating pane's own close button sits in a bar along its top that holds as the
+    pane scrolls (`.clover-split-close`). What focus moves to in the pane comes to rest
+    below the bar, never under it (WCAG 2.4.11), and `Items` keeps its selection clear of
+    the room any box it scrolls in keeps at its edges (`scroll-padding`).
+  - A Split that floats panes of its own loads the rules for it as it mounts, a chunk of
+    their own, once for the page; a Split handed a layout's drawers, as the templates'
+    are, never loads them. Drawn in the page, it holds still until they come, its room
+    kept (`data-arranging`), so its panes never show beside one another a moment before
+    they float, then fades up as Clover's parts do as their code comes (`data-arrived`,
+    `--clover-arrive`). One hydrated from a server's markup is left as it is meanwhile.
+    Where they never come, its panes stay beside one another.
+- **`PanelToggle`'s `label`** (`label` on `<clover-panel-toggle>`), its name where it
+  shows something other than the information panel. And a `PanelToggle` whose `controls`
+  names a `SplitPane`, or what one holds, is that pane's toggle: the Split draws none of
+  its own for it, and while the pane floats over the others the toggle opens it there
+  and puts it away. `onOpenChange` (`clover-open-change`) is told however the pane is
+  put away there, so a pane put away over the others is hidden beside them too.
+
+### Changed
+
+- **A Split's handle is not shown where it has nothing to move.** Beside a pane that is
+  hidden, or floats over the others, it is hidden too, and comes back with the pane.
+  Where its pane has no room to give or take (its `min` is its `max`, or the row has no
+  more), or neither pane beside it has a `size`, it keeps its place in the row, out of
+  sight and out of reach of a pointer, the keyboard and assistive technology
+  (`data-still`), so the keyboard never stops on a bar that sizes nothing. It reads its
+  pane's `size`, `min` and `max` again as they change.
+- **A pane over the others is the Split's to style, for the templates too.** The
+  templates' panel and Document's thumbnails over a narrow page are panes their Split
+  floats: each carries `data-float="over"`, `data-side` and `data-open`, the Split
+  `data-float` (`shut` or `over`), and the wash beside them is `.clover-split-scrim`,
+  their rules in the Split's sheet (in `styles.css`). Their Split keeps
+  `clover-template-panes` and `data-panel`, but their panes no longer carry
+  `clover-template-drawer`: a rule of a page's own for them selects
+  `[data-float="over"]`. A layout of your own that still marks its drawer with
+  `clover-template-drawer` and its wash with `clover-template-scrim` is styled as
+  before. A floating pane is as wide as its `size` (`24rem` with none), never wider than
+  the Split less a strip. `useDrawer`, `useFollowFocus`, `useWideEnough`, `preloadDrag`,
+  `BESIDE_REM`, `PAGE_MIN` and `PANEL_MIN` are the Split's own now, and
+  `@nulib/clover/templates` exports them as before. A drawer handed to a Split's `float`
+  gets its wash and Escape from the Split, as `usePanelPane`'s `splitProps` hands it the
+  Panel.
+- **A region's inset is `m` on a small screen everywhere at once.** Under 31rem,
+  `--clover-inset` is `m` on `:root`, where the scale sets it, so every region and the
+  Body's controls stay in line: Document's aside, which kept `l`, has its close level
+  with the thumbnails' toggle beside it, and the Gallery, its lightbox, a Map's controls
+  and Document's page column are `m` in on a phone too. A page's own `--clover-inset`,
+  set anywhere, holds at every width, in the Panel and for the Canvas's controls too,
+  which set `m` for themselves before.
+- **A pane over the others leaves room for a control and a close button beside it.** The
+  strip of what it covers is as wide as a control the inset in, `xs`, and the 61.8% of
+  its close button that lies over the page (about 5rem on a phone; `2xl` before), so
+  Document's aside's close stands beside the thumbnails' toggle, never over it. On a
+  phone a floating pane is about 0.75rem narrower.
+- **Budgets raised for the Split's floating and the fixes below**
+  (`build/size-budget.json`), each to the next 50 B over what is measured: the Default,
+  Document and Gallery templates to first view 101,650, 108,650 and 54,700 B gzip, and
+  alone 86,000, 88,950 and 33,550; the Canvas's initial script 44,800; a Scene to first
+  view 30,750; a Map to first view 49,750 and before MapLibre 26,600; `styles.css`
+  12,900, `base.css` 17,200 and `spacing.css` 4,200; `<clover-viewer>` 136,750 and its
+  own entry 112,850; Document's and the Gallery's elements 155,900 and 140,150,
+  `<clover-canvas>` 95,700; labels alone 38,200, the composed and layout pages 111,850
+  and 135,000. A template's first view is about 4 kB gzip more than 4.12.7's, most of it
+  the Split's floating: what its panes, the Body and the Panel tell the Split, and each
+  pane's drawer. The rules that say where a Split's own panes lie, its wash and its
+  panes' close button (about 0.9 kB) load only with a Split that floats panes of its
+  own.
+
 ### Fixed
 
+- **About's title no longer breaks mid-word on a phone held upright.** Beside the
+  thumbnail, the line left for a long word was narrower than the word ("Portfoli o").
+  Under a 24rem window, About's thumbnail sits over its title, `m` above it, and the
+  summary no longer wraps round it. Wider, it floats beside the title as before.
+- **A focused control's name shows whole once what holds it stops moving** (WCAG 1.4.10,
+  1.4.13). A floating pane's close button, focused as the pane slid in, placed its name
+  mid-slide and kept it there, cut off at the Viewer's edge on a phone. Its name is
+  placed again as the slide ends.
+- **A right-to-left Root in a left-to-right page no longer scrolls the page sideways**
+  (WCAG 1.4.10). The Root's live region, out of sight, hung a pixel past the Root's
+  start, which such a page scrolled across to. It keeps within the Root's width now.
+- **A control names the menu it opens only while the menu is open** (WCAG 4.1.2). The
+  Canvas's Annotations, Chapters and Choice controls, its Map control and a recording's
+  Captions control gave `aria-controls` while closed, naming a menu, or the Map's box,
+  that is not on the page until it first opens. They give it only while open now.
+  Document's search, folded into its magnifier on a narrow page, says it is collapsed
+  and names nothing.
+- **Section headings, list rows and the Collection's member menu are 24px tall or more
+  with `base.css` alone** (WCAG 2.5.8). The Panel's section headings, the rows of
+  Annotations, Contents, Search's results, a Transcript's cues and the Canvas's Choice
+  menu, and `CollectionSelect`'s select (the browser's, 18px to 22px there) could sit
+  closer than 24px apart without `spacing.css`. With `styles.css` nothing changes.
+- **The Scene's rotate disc lies under its controls** (WCAG 2.5.8). With `base.css`
+  alone, the disc reached over half of Full screen and took its presses there. It is
+  under every control now (`z-index: -1`), as it was drawn to be; nothing changes with
+  `styles.css`.
+- **`base.css` keeps room beside a Split's bar for its area to grab** (WCAG 2.5.8). The
+  bar is 3px, and the area it is grabbed by reaches about 11px past it on each side,
+  over the panes' edges, which the parts keep clear by their own spacing. With
+  `base.css` alone it lay over a control there (the Default template's provider logo, a
+  recording's Full screen). `base.css` now keeps that room beside the bar, and
+  `spacing.css` takes it back (`margin-inline: 0` on `.clover-split-handle`), so a page
+  with `styles.css`, or `base.css` then `spacing.css`, lays it out as before. The reach
+  is `--clover-bar-reach-start` and `--clover-bar-reach-end` on the handle, and a bar
+  drawn toward its start by a translate, as the Default template's is, says how far in
+  `--clover-bar-shift`.
+- **Popovers on a Transcript's language codes and on a Contents entry's toggle hang from
+  the row's end** (WCAG 1.4.10). Hidden but laid out, they reached past the Panel's
+  edge, so a page 320px wide scrolled sideways. They open toward the row now, as the
+  Panel's Close does.
+- **A Thumbnail is never wider than what holds it** (WCAG 1.4.10). One with a `size`
+  wider than a narrow page pushed the page sideways; it now shrinks, at its own shape.
+  A part that sizes its thumbnail its own way (About's, the place box's) keeps it.
+- **A root is never wider than the grid column or flex row that holds it** (WCAG
+  1.4.10). A Root (a template's too), and a Canvas, Timeline, Scene, Items or Map by
+  itself, and their elements, kept `min-width: auto`, so in a page's grid or flex layout
+  each was as wide as what it held: with `base.css` alone, the Default template took a
+  320px page 194px past its edge. Each has `min-inline-size: 0` now, with no
+  specificity, so a page's own minimum wins. In the page's flow nothing changes.
+- **A recording's video is no tab stop of its own in Firefox** (WCAG 2.4.3, 2.4.7,
+  4.1.2). Firefox puts every `<video>` in the tab order, so after the Body's viewport
+  came a stop with no name and no ring. The Body's viewport is the recording's one stop,
+  and a press on a Timeline's video now goes to it, as on a Canvas, so focus stays where
+  it is drawn.
+- **A Map names its controls as soon as they are drawn, and says so when its basemap
+  cannot load** (WCAG 3.1.2, 4.1.2, 4.1.3). Clover's names, marked with their language,
+  and its popovers took the place of MapLibre's only once the basemap's style had
+  loaded: a style that never loaded (an address that answers none, a page's policy
+  refusing it) left MapLibre's `title` tooltips and unmarked names, and the Map loading
+  with no word. It is named at once now, and a style that fails shows "The map could not
+  be shown.", as a map that cannot start does. Clover now listens for MapLibre's errors,
+  so it prints each to the console as MapLibre did where nothing listened.
 - **An AnnotationCollection is read to its last page.** One given as the content, or as
   the Root's `annotations`, was followed from `first` through `next` for 100 pages at
   most, so a book's transcription with a page for each of its 188 pages lost the last 88.

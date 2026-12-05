@@ -218,9 +218,10 @@ test("on a short window the Lightbox scrolls rather than crushing its Body", asy
   await expect(dialog).toBeVisible();
   const body = dialog.locator(".clover-template-lightbox-body").first();
   await expect(body).toBeVisible();
-  // Read once its view, which loads apart, has laid out.
+  // Read once its view, which loads apart, has laid out: asked again while the Body has
+  // no box for a moment as its view loads, rather than failing on it.
   await expect
-    .poll(async () => (await body.boundingBox())!.height)
+    .poll(async () => (await body.boundingBox())?.height ?? 0)
     .toBeGreaterThan(120);
   // The panel scrolls, and what it holds is reached by scrolling to it.
   await expect

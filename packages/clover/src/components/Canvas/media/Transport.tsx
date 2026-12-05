@@ -249,7 +249,8 @@ function TransportMenu({
       }}
     >
       <button
-        aria-controls={id}
+        // Named only while it is drawn, open (WCAG 4.1.2), as every menu's control is.
+        aria-controls={open ? id : undefined}
         aria-describedby={current ? `${id}-current` : undefined}
         aria-expanded={open}
         aria-label={label}

@@ -5,6 +5,10 @@
  * only its own layout. A Contents entry's toggle, beside its row, takes the rows' tint
  * under the pointer. Loaded with the code of whichever section or menu draws them first,
  * as no first view draws any (`build/clover-sheets.mjs`, `SHARED`).
+ *
+ * A press anywhere on a row picks it, so the row is its target: at least 24px tall, in
+ * CSS px as the criterion is, so rows of one line do not touch with base.css alone,
+ * where the inset (spacing.css) is not there to part them (WCAG 2.5.8).
  */
 :is(
   .clover-annotations-entry,
@@ -16,6 +20,7 @@
   position: relative;
   box-sizing: border-box;
   width: 100%;
+  min-block-size: 24px;
   margin: 0;
   padding: var(--clover-space-xs) var(--clover-space-s);
   border: 0;

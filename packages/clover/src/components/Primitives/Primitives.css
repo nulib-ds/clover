@@ -12,6 +12,17 @@
 }
 
 /*
+ * A thumbnail (`Thumbnail`), its image or the room it holds for it, is as large as its
+ * `size` asks, but never wider than what holds it: on a narrow page it shrinks, at its
+ * own shape, rather than push the page sideways (WCAG 1.4.10). With no specificity, so
+ * a part that sizes one its own way (About's, the place box's) keeps it.
+ */
+:where(.clover-thumbnail) {
+  max-width: 100%;
+  height: auto;
+}
+
+/*
  * Metadata and the required statement (`Metadata`, `RequiredStatement`): each label over
  * its value, the pairs stacked `s` apart. Both in the text's color, as the summary is, at
  * the same size: the label medium, the value at the text's own weight.

@@ -2,7 +2,7 @@
  * The end-to-end harness: one scene of @nulib/clover, chosen by the query string, over
  * the package's source.
  *
- *   ?scene=viewer|items|document|gallery|composed|collection|map|panel|timeline|scene|search
+ *   ?scene=viewer|items|document|gallery|composed|collection|map|panel|timeline|scene|search|edge|split
  *                                          what to render (default
  *                                          viewer, in its Default template; document
  *                                          and gallery are the Viewer in those
@@ -20,7 +20,14 @@
  *                                          `compare` is the Scene twice, drawn by
  *                                          three.js and by Clover's own renderer;
  *                                          `search` is a Root's Search by itself, its
- *                                          field held as the page scrolls its results
+ *                                          field held as the page scrolls its results;
+ *                                          `edge` is a Root's Body, Thumbnail, Contents
+ *                                          and Transcript on the page itself, nothing
+ *                                          of the page's around them to clip them;
+ *                                          `split` is one of the twenty layouts of a
+ *                                          Split (`../split-layouts.ts`), as wide as
+ *                                          the page
+ *   &layout=<key>                          (split) which layout: `end`, `both`, `never`…
  *   &engine=clover|three                   (scene) what draws the Scene's models
  *   &model=<glTF url>                      (scene, compare) a Scene of this one model
  *   &navigator=1                           (composed) show the Canvas's navigator
@@ -37,6 +44,9 @@
  *   &sections=about,map,…                  (viewer) the panel's sections it may have
  *   &debug=1                               a fixed readout of the media element and the
  *                                          controls, for devices with no console at hand
+ *   &host=grid|flex                        the page lays the scene out in a grid track or
+ *                                          a flex row (given the rest of the row), as a
+ *                                          page's own layout may
  */
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -45,6 +55,8 @@ import Viewer, * as Clover from "../../src/index";
 import { Map, setMapWorkerUrl } from "../../src/map/index";
 import { registerThreeEngine } from "../../src/three/index";
 import * as Templates from "../../src/templates/index";
+import { splitScene } from "../SplitScene";
+import { layoutOf } from "../split-layouts";
 import mapWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
 const params = new URLSearchParams(location.search);
@@ -53,6 +65,13 @@ const params = new URLSearchParams(location.search);
 if (params.get("lng"))
   void Clover.initCloverI18n().chooseInterfaceLanguage(params.get("lng")!);
 const scene = params.get("scene") ?? "viewer";
+// The scene, for the page's own styles (`index.html`): the `split` scene has no margin.
+document.body.dataset.scene = scene;
+const SplitScene = splitScene(Clover);
+// The page's own layout around the scene (`&host=grid`, `&host=flex`; `index.html`).
+const host = params.get("host");
+if (host === "grid" || host === "flex")
+  document.getElementById("app")!.dataset.host = host;
 const perView = Number(params.get("perView")) || undefined;
 const headerParam = params.get("header");
 const header =
@@ -238,6 +257,21 @@ function Scene() {
           </div>
           <button type="button">After the panel</button>
         </Clover.Root>
+      );
+    case "edge":
+      // On the page itself: what reaches past a part, the page scrolls, as nothing clips it.
+      return (
+        <Clover.Root iiifContent={content} request={request}>
+          <Clover.Label as="h1" />
+          <Clover.Body style={{ height: "20rem" }} />
+          <Clover.Thumbnail />
+          <Clover.Contents />
+          <Clover.Transcript />
+        </Clover.Root>
+      );
+    case "split":
+      return (
+        <SplitScene layout={layoutOf(params.get("layout"))} content={content} />
       );
     case "search":
       // No box of its own to scroll in: the page scrolls its results under its field.

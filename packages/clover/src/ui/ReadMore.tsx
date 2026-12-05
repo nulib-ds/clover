@@ -79,7 +79,7 @@ export function useReadMore(ref: React.RefObject<HTMLElement | null>) {
     const node = ref.current;
     if (!node) return;
     // Resized or restyled, measured a frame later: a measure sets state, which Preact (the
-    // elements') renders at once, mid-report (`templates/shared/useSlide.ts`).
+    // elements') renders at once, mid-report (`components/Split/useSlide.ts`).
     let frame = 0;
     const again = () => {
       cancelAnimationFrame(frame);

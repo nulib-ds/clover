@@ -40,10 +40,20 @@ function sources(dir: string): string[] {
   });
 }
 
+/**
+ * The drawer a pane is over the others, its drag, its slide and the focus that follows
+ * its toggle are the Split's own (`components/Split/`), which floats panes itself. These
+ * modules of `shared/` only hand them on, under the names `@nulib/clover/templates` has
+ * always exported them by.
+ */
+const HANDED_ON =
+  /[\\/]shared[\\/](useDrawer|useDragToClose|useFollowFocus|useSlide)\.ts$/;
+
 describe("templates", () => {
   it("are built only from what @nulib/clover exports", () => {
     for (const file of sources(resolve(__dirname))) {
       const text = readFileSync(file, "utf8");
+      const handsOn = HANDED_ON.test(file);
       for (const [, specifier] of text.matchAll(
         /^(?:import|export)\b[^;]*?from "([^"]+)"/gm,
       )) {
@@ -51,9 +61,16 @@ describe("templates", () => {
           specifier === "react" ||
           specifier === "../../parts" ||
           specifier.startsWith("./") ||
-          specifier.startsWith("../shared/");
+          specifier.startsWith("../shared/") ||
+          (handsOn && specifier.startsWith("../../components/Split/"));
         expect(allowed, `${file} imports ${specifier}`).toBe(true);
       }
+      // Handing on is all such a module does: nothing of its own beside the Split's.
+      if (handsOn)
+        expect(
+          text.replace(/^\s*\/\/.*$/gm, "").trim(),
+          `${file} only hands on the Split's own`,
+        ).toMatch(/^export \* from "\.\.\/\.\.\/components\/Split\/\w+";$/);
     }
   });
 
@@ -1047,7 +1064,7 @@ describe("templates", () => {
       };
 
       await open();
-      fireEvent.click(document.querySelector(".clover-template-scrim")!);
+      fireEvent.click(document.querySelector(".clover-split-scrim")!);
       expect(toggle()).toHaveAttribute("aria-expanded", "false");
 
       await open();
@@ -1086,7 +1103,7 @@ describe("templates", () => {
       expect(panel()).not.toBeVisible();
       expect(toggle()).toHaveAttribute("aria-expanded", "false");
       // Nothing over the Body on arrival, nor a moment later.
-      expect(document.querySelector(".clover-template-scrim")).toBeNull();
+      expect(document.querySelector(".clover-split-scrim")).toBeNull();
       await act(() => new Promise((done) => setTimeout(done, SLIDE_MS + 60)));
       expect(panel()).not.toBeVisible();
       expect(document.body).toHaveFocus();
@@ -2132,7 +2149,7 @@ describe("templates", () => {
       expect(
         screen.getByRole("button", { name: /^Show items/ }),
       ).toHaveAttribute("aria-expanded", "false");
-      expect(document.querySelector(".clover-template-scrim")).toBeNull();
+      expect(document.querySelector(".clover-split-scrim")).toBeNull();
       await act(() => new Promise((done) => setTimeout(done, SLIDE_MS + 60)));
       expect(aside()).toHaveAttribute("hidden");
       expect(document.body).toHaveFocus();
@@ -2216,12 +2233,12 @@ describe("templates", () => {
       expect(items()).toHaveAttribute("aria-expanded", "true");
       // Over the page, with a wash beside them and no bar.
       expect(
-        document.querySelector(".clover-template-scrim[data-for='sidebar']"),
+        document.querySelector(".clover-split-scrim[data-for='sidebar']"),
       ).not.toBeNull();
       expect(screen.queryAllByRole("separator")).toHaveLength(0);
       // A press on the wash puts them away, focus to their toggle.
       fireEvent.click(
-        document.querySelector(".clover-template-scrim[data-for='sidebar']")!,
+        document.querySelector(".clover-split-scrim[data-for='sidebar']")!,
       );
       expect(sidebar).toHaveAttribute("hidden");
       await waitFor(() => expect(items()).toHaveFocus());

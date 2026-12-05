@@ -78,6 +78,12 @@ export function useMediaElement(
     video.playsInline = true;
     video.preload = "metadata";
     video.className = "clover-canvas-media-element";
+    /*
+     * No stop of its own: the Body's viewport is the recording's, named, ringed and
+     * keyed. Firefox puts every `<video>` in the tab order, controls or none, which was a
+     * stop with no name and no ring after the viewport's (WCAG 2.4.3, 2.4.7, 4.1.2).
+     */
+    video.tabIndex = -1;
     // The poster once its service's `info.json` is read, as every image is asked.
     const poster = media.poster;
     if (poster?.src) video.poster = poster.src;

@@ -17,10 +17,14 @@ export type LoadPart = () => Promise<React.ComponentType<HostedProps>>;
  * they draw sits in the page as if written there. What an element only reads (a tab, a
  * slot's children), or draws elsewhere (a tip, in its button), is not shown where it is
  * written. Each leaves an element `hidden` hidden, as the browser's own rule does, which
- * an author's rule beats. In `@layer clover`, so any rule of the page's wins.
+ * an author's rule beats. A root (a root or a Viewer, or a Canvas, Timeline, Scene, Items
+ * or Map by itself) is never wider than what holds it, as React's are (`styles/scale.css`):
+ * in a page's grid track or flex row, as wide as the track (WCAG 1.4.10). In
+ * `@layer clover`, so any rule of the page's wins.
  */
 const ELEMENT_CSS =
-  "@layer clover{:is(clover-root,clover-items,clover-viewer,clover-panel,clover-read-more,clover-inset):not([hidden]){display:block}" +
+  "@layer clover{:is(clover-root,clover-viewer,clover-items,clover-canvas,clover-timeline,clover-scene,clover-map){min-inline-size:0}" +
+  ":is(clover-root,clover-items,clover-viewer,clover-panel,clover-read-more,clover-inset):not([hidden]){display:block}" +
   ":is(clover-body,clover-canvas,clover-timeline,clover-scene):not([hidden]){display:block;height:var(--clover-body-height,60vh)}" +
   "clover-split:not([hidden]){display:flex}" +
   ":is(clover-label,clover-panel-toggle):not([hidden]){display:contents}" +

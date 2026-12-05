@@ -192,8 +192,16 @@ export const CAPABILITIES = {
     resource: "paged",
   },
   panes: {
-    says: "Panes side by side, resized by drag or keyboard.",
-    words: ["split", "side by side", "resizable", "columns"],
+    says: "Panes side by side, resized by drag or keyboard; a pane that doesn't fit floats over the others, opened by a toggle.",
+    words: [
+      "split",
+      "side by side",
+      "resizable",
+      "columns",
+      "drawer",
+      "floating",
+      "responsive",
+    ],
     parts: ["Split", "SplitPane", "SplitHandle"],
     resource: "paged",
   },

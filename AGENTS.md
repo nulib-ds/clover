@@ -1362,6 +1362,19 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
     `/test/dc-item` is a Digital Collections item page (`docs/components/DcItemMock/`),
     filled from the DC API, with the Viewer and `Items` where the site has 3.x's Viewer and
     Slider; `?id=<work id>` opens another work, and a row's works open in the mock.
+    `/test/split` (2026-12-04) shows every layout of a Split the package's end-to-end
+    suite holds to its rules (`packages/clover/e2e/split-layouts.ts`, 21 of them: panes
+    at the end, the start and both, floating where they do not fit, always, never or
+    under a width, with no Body, hidden by the page, right to left, one Split in
+    another), live, for trying by hand (`docs/components/SplitLayouts/`): each in a box
+    as wide as the switch over them says (320, 600 or 1024px, or as its corner is
+    dragged), since a Split goes by its own width, never the window's, and under each
+    how it should lie there. With React each is the suite's own scene
+    (`packages/clover/e2e/SplitScene.tsx`) over the docs' Clover; as web components each
+    is a page of its own in a frame (`app/examples/split/[page]`, written by the suite's
+    `splitHtml`, its elements the package's build's, so a change to the elements shows
+    there after `npm run build`). The docs import those two modules from the package's
+    `e2e/`, plain data and a scene, so the page and the suite never drift apart.
 - The package builds to `packages/clover/dist/`; the site's static assets are in `public/`.
 - Tests are colocated near code as `*.test.ts|tsx`: the package's, and the docs' own
   helpers in `docs/lib/` (the root `vitest.config.mjs`), run together through

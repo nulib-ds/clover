@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clover elements: a Split</title>
+    <link rel="icon" href="data:," />
+    <style>
+      /*
+       * One of the twenty layouts of a Split (`../split-layouts.ts`, `?layout=<key>`), as
+       * elements: its Split as wide as the page, so a width given the page is the Split's
+       * own, and a height of the page's choosing. The page's ground is its own, which axe
+       * reads.
+       */
+      body {
+        background: Canvas;
+        color: CanvasText;
+        margin: 0;
+        font-family: system-ui, sans-serif;
+      }
+      .split-box {
+        height: 28rem;
+      }
+      .words {
+        padding: 1rem;
+      }
+      .above {
+        margin: 0;
+        padding: 0.5rem;
+      }
+    </style>
+    <script>
+      // The harness never plays sound: every play() mutes first (as `app/index.html`).
+      (() => {
+        const play = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function () {
+          this.muted = true;
+          this.volume = 0;
+          return play.call(this);
+        };
+      })();
+    </script>
+  </head>
+  <body>
+    <main id="app"></main>
+    <script type="module" src="./split.ts"></script>
+  </body>
+</html>

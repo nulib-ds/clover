@@ -1,6 +1,10 @@
 import React, { useCallback, useSyncExternalStore } from "react";
 
-import { PanelToggle } from "../../components/Panel/PanelToggle";
+import { PanelToggleButton } from "../../components/Panel/PanelToggle";
+import {
+  useFloaterFor,
+  useFloaterTold,
+} from "../../components/Split/useFloats";
 import type { HostedProps } from "../host";
 
 type Props = Readonly<Record<string, unknown>>;
@@ -50,26 +54,58 @@ function useOpen(doc: Document, id: string | undefined) {
  * The `PanelToggle` a `<clover-panel-toggle>` is, wherever it is drawn: what it controls,
  * by its id, shown and hidden as the reader presses it, unless the page cancels its
  * `clover-open-change`. Its state is the target's: a page that hides the panel itself, or
- * writes it `hidden` to start shut, is followed.
+ * writes it `hidden` to start shut, is followed. Where it names a `<clover-split-pane>`,
+ * or what one holds, it is that pane's toggle: its split draws none of its own for the
+ * pane, and while the split floats the pane over the others, the toggle opens it there
+ * and puts it away, as `PanelToggle` does; put away there by anything else (Escape, its
+ * close button, a press beside it), the page hears `clover-open-change` too, which then
+ * has nothing to cancel.
  */
 export function Toggle({ element }: { element: HTMLElement }) {
   const props = useElementProps(element);
   const controls = (props.controls as string | undefined) ?? undefined;
   const side = props.side as "start" | "end" | undefined;
+  const label = (props.label as string | undefined) || undefined;
   const doc = element.ownerDocument;
-  const open = useOpen(doc, controls);
+  const shown = useOpen(doc, controls);
+  const floater = useFloaterFor(controls);
+  /*
+   * What it names inside a pane is shown and hidden with the pane over the others, as
+   * the toggle leaves it beside them; the pane itself, its split hides (`split.tsx`).
+   */
+  const inside = () => {
+    const target = controls ? doc.getElementById(controls) : null;
+    return target && !target.matches("clover-split-pane") ? target : null;
+  };
+  const set = useFloaterTold(floater, (open) => {
+    (props.onOpenChange as ((open: boolean) => unknown) | undefined)?.(open);
+    const target = inside();
+    if (target) target.hidden = !open;
+  });
   return (
-    <PanelToggle
-      open={open}
-      controls={controls}
+    <PanelToggleButton
+      open={floater ? floater.open : shown}
+      // The pane's own name too, which its drawer finds the toggle by.
+      controls={
+        floater && controls !== floater.id
+          ? `${controls} ${floater.id}`
+          : controls
+      }
       side={side}
+      label={label}
       onOpenChange={(next) => {
         const allowed =
           (props.onOpenChange as ((open: boolean) => boolean) | undefined)?.(
             next,
           ) ?? true;
         const target = controls ? doc.getElementById(controls) : null;
-        if (allowed && target) target.hidden = !next;
+        if (!allowed || !target) return;
+        if (!floater) target.hidden = !next;
+        else {
+          set(next);
+          const held = inside();
+          if (held) held.hidden = !next;
+        }
       }}
     />
   );

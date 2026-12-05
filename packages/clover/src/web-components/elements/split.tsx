@@ -1,10 +1,24 @@
 import React, {
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
+import { createPortal } from "react-dom";
 
+import { PaneClose, Wash } from "../../components/Split/FloatParts";
+import { FloatToggles } from "../../components/Split/FloatToggles";
+import {
+  attach,
+  awaitsHost,
+  coveredBy,
+  handOver,
+  into,
+  keepClearOfBar,
+  onOwnClose,
+} from "../../components/Split/floating";
+import { type Floats, floatsOf } from "../../components/Split/floats";
 import {
   handleGestures,
   type HandleActions,
@@ -12,15 +26,22 @@ import {
   type PaneSpec,
   type SplitLength,
   cssLength,
+  floatOf,
+  isStill,
   limitsOf,
-  neighbors,
   nextStop,
+  ownLength,
   readSizes,
+  shutBeside,
   toPixels,
   writeSizes,
 } from "../../components/Split/splitting";
+import { preloadDrag } from "../../components/Split/useDragToClose";
+import { useDrawer } from "../../components/Split/useDrawer";
+import { following } from "../../components/Split/useFollowFocus";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
 import { Tip } from "../../ui/Tip";
+import { useUniqueId } from "../../ui/useUniqueId";
 import type { HostedProps } from "../host";
 
 /*
@@ -28,7 +49,9 @@ import type { HostedProps } from "../host";
  * (`specs/containers.ts`): the Split's own boxes, so a handle's panes are its siblings,
  * as `SplitHandle`'s are, with nothing of Clover's between them. Each takes the classes,
  * attributes and inline styles `Split`, `SplitPane` and `SplitHandle` give their boxes,
- * and the handle runs the same logic (`components/Split/splitting.ts`).
+ * and runs the same logic: the handle's (`components/Split/splitting.ts`), and the
+ * floating of its panes over one another (`floating.ts`, what they tell one another kept
+ * by the split's element, `floats.ts`, where a Body or a Panel inside finds it too).
  */
 
 /** The sizes the reader has given a split's panes, remembered under its key. */
@@ -78,6 +101,7 @@ function sizesOf(split: HTMLElement): Sizes {
 
 const NO_SIZES: Record<string, number> = {};
 const unsubscribed = () => () => undefined;
+const zero = () => 0;
 
 /** The split a pane or a handle is in: its parent. */
 const splitOf = (element: HTMLElement) =>
@@ -112,9 +136,53 @@ const panesOf = (split: Element) =>
     (child): child is HTMLElement => child.localName === "clover-split-pane",
   );
 
-/** `<clover-split>`: the row, and the sizes its panes share. */
+/** Kept in step with a split's floating as it changes. */
+const useStep = (floats: Floats | null) =>
+  useSyncExternalStore(
+    floats?.subscribe ?? unsubscribed,
+    floats?.getVersion ?? zero,
+    floats?.getVersion ?? zero,
+  );
+
+/**
+ * A box of Clover's put first in an element, before what the page wrote there, while it
+ * is wanted: what the element draws by its portal comes last, and a toggle on the split's
+ * start edge, or a pane's close button, is met first.
+ */
+function useFirstBox(
+  element: HTMLElement,
+  wanted: boolean,
+  className: string,
+  side?: string,
+) {
+  const [box, setBox] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!wanted) return;
+    const made = element.ownerDocument.createElement("div");
+    made.className = className;
+    if (side) made.dataset.side = side;
+    element.prepend(made);
+    setBox(made);
+    return () => {
+      made.remove();
+      setBox(null);
+    };
+  }, [element, wanted, className, side]);
+  return box;
+}
+
+/** How long a split waits for a Body in it to draw before drawing its toggles itself. */
+const BODY_WAIT_MS = 4000;
+
+/**
+ * `<clover-split>`: the row, the sizes its panes share, and what `Split` draws for the
+ * panes it floats over the others: their wash, and the toggle of each that has none,
+ * along its top.
+ */
 export function SplitElement({ hosted, props }: HostedProps) {
   const element = hosted.element;
+  const floats = floatsOf(element);
+  useStep(floats);
   useLayoutEffect(() => {
     element.classList.add("clover-split");
     return () => element.classList.remove("clover-split");
@@ -122,10 +190,98 @@ export function SplitElement({ hosted, props }: HostedProps) {
   useLayoutEffect(() => {
     sizesOf(element).keyed(props.storageKey as string | undefined);
   }, [element, props.storageKey]);
-  return null;
+  // Measured on its own width, as `Split` is, from now on.
+  useLayoutEffect(() => attach(element, floats), [element, floats]);
+
+  const floaters = floats.drawers();
+  const open = floaters.some(([, floater]) => floater.shown);
+  const lying = open ? "over" : floaters.length ? "shut" : undefined;
+  const tight = floats.shares.size > 0;
+
+  /*
+   * A `<clover-body>` in the row draws the toggles among its controls once its code has
+   * come: until it has, the split draws none of its own, so a toggle never shows along
+   * its top and then moves. Not for ever: a Body that never draws leaves them to it.
+   */
+  const [patient, setPatient] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setPatient(false), BODY_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const edges =
+    floats.hosts.length || (patient && awaitsHost(element, floats))
+      ? []
+      : floats.untoggled();
+  const start = edges.filter((floater) => floater.side === "start");
+  const end = edges.filter((floater) => floater.side === "end");
+  const before = useFirstBox(
+    element,
+    start.length > 0,
+    "clover-split-edge",
+    "start",
+  );
+
+  useLayoutEffect(() => {
+    if (lying) element.dataset.float = lying;
+    else delete element.dataset.float;
+    element.toggleAttribute("data-tight", tight);
+    element.toggleAttribute("data-edges", edges.length > 0);
+  });
+
+  /*
+   * Escape anywhere in it puts what floats over the others away; reaching for a floating
+   * pane's toggle, the drag's code starts to load.
+   */
+  const latest = useRef(floaters);
+  latest.current = floaters;
+  useLayoutEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      const shown = latest.current.find(([, floater]) => floater.open);
+      if (!shown || event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      shown[1].close();
+    };
+    const reach = (event: Event) => {
+      const target = event.target as Element;
+      if (
+        latest.current.some(([, floater]) =>
+          target.closest?.(`[aria-controls~="${floater.id}"]`),
+        )
+      )
+        preloadDrag();
+    };
+    element.addEventListener("keydown", key);
+    element.addEventListener("pointerover", reach);
+    element.addEventListener("focusin", reach);
+    return () => {
+      element.removeEventListener("keydown", key);
+      element.removeEventListener("pointerover", reach);
+      element.removeEventListener("focusin", reach);
+    };
+  }, [element]);
+
+  return (
+    <>
+      {before && createPortal(<FloatToggles floaters={start} />, before)}
+      {end.length > 0 && (
+        <div className="clover-split-edge" data-side="end">
+          <FloatToggles floaters={end} />
+        </div>
+      )}
+      {floaters.map(
+        ([, floater]) =>
+          floater.shown && <Wash key={floater.id} floater={floater} />,
+      )}
+    </>
+  );
 }
 
-/** `<clover-split-pane>`: one side, at its size or the reader's, within its limits. */
+/**
+ * `<clover-split-pane>`: one side, at its size or the reader's, within its limits; and,
+ * where its split floats it over the others (`float`), a drawer, as `SplitPane` is: shut
+ * to start, opened by its toggle, taking focus, and put away by Escape, its close
+ * button, a press beside it or a drag back off its edge.
+ */
 export function SplitPaneElement({ hosted, props }: HostedProps) {
   const element = hosted.element;
   const split = splitOf(element);
@@ -139,9 +295,75 @@ export function SplitPaneElement({ hosted, props }: HostedProps) {
   const min = lengthOf(props.min as string | undefined);
   const max = lengthOf(props.max as string | undefined);
   const name = props.name as string | undefined;
+  const label = props.label as string | undefined;
   // Its key: the given name, or its place among the panes.
   const key = name || String(split ? panesOf(split).indexOf(element) : 0);
   const dragged = sizes[key];
+
+  /*
+   * It tells its split how it floats, and its size and limits, and reads back where it
+   * lies: beside the others, or over them, from which edge (`floats.ts`).
+   */
+  const floats = split ? floatsOf(split) : null;
+  useStep(floats);
+  const asked = floatOf(props.float);
+  useLayoutEffect(
+    () => floats?.ask(element, asked, { size, min, max }),
+    [floats, element, asked, size, min, max],
+  );
+  const mode = floats?.modeOf(element);
+  const over = mode === "over";
+  const side = floats?.over?.get(element) ?? "end";
+  const share = floats?.shares.get(element);
+  // A Panel of its own in it, whose close button puts the pane away.
+  const held = Boolean(floats?.holds.get(element)?.closer);
+
+  // Over the others it is named, for its toggle's `aria-controls`: the page's `id`, or one made.
+  const made = `split-pane-${useUniqueId().replace(/:/g, "")}`;
+  const written = useRef<string | null>(null);
+  const paneId =
+    element.id && element.id !== written.current ? element.id : made;
+
+  const drawer = useDrawer({
+    id: paneId,
+    beside: mode === undefined ? undefined : !over,
+    defaultOpen: true,
+    collapses: false,
+    side,
+    focus: into,
+    followFocus: (find) => floats && (floats.follow ??= following().to)(find),
+    cover: () => coveredBy(element),
+  });
+  drawer.pane.current = element;
+  const latest = useRef(drawer);
+  latest.current = drawer;
+
+  /*
+   * Beside the others its `hidden` is the page's; over them, the split's, which shows
+   * and hides it as its drawer opens and shuts. What the page said of it is kept
+   * meanwhile (`away`), and given back as it comes beside them again. A pane the page
+   * hides stays hidden over the others too, with no toggle of the split's: only a
+   * `<clover-panel-toggle>` that names it opens it there. Opened over them, it shows
+   * beside them too; and put away over them, a pane with such a toggle is hidden beside
+   * them, where the toggle shows it again, as a template's panel is.
+   */
+  const away = useRef(false);
+  /** The `hidden` the split last wrote: `null` beside the others. */
+  const ours = useRef<boolean | null>(null);
+  const pageHides = ours.current === null ? element.hidden : away.current;
+  const left = over && pageHides && !floats?.toggled.has(element);
+  const toggled = () => Boolean(floats?.named.has(element));
+  const [steady] = useState(() => ({
+    setOpen: (next: boolean) => {
+      if (next) away.current = false;
+      else if (toggled()) away.current = true;
+      latest.current.setOpen(next);
+    },
+    close: () => {
+      if (toggled()) away.current = true;
+      latest.current.close();
+    },
+  }));
 
   useLayoutEffect(() => {
     element.classList.add("clover-split-pane");
@@ -150,16 +372,112 @@ export function SplitPaneElement({ hosted, props }: HostedProps) {
   useLayoutEffect(() => {
     element.dataset.splitKey = key;
     element.toggleAttribute("data-sized", size !== undefined);
-    // Its minimum holds in the layout as well as while dragging, as `SplitPane`'s does.
-    element.style.minWidth = cssLength(min) ?? "0";
-    const width = dragged !== undefined ? `${dragged}px` : cssLength(size);
-    if (width) element.style.setProperty("--clover-split-size", width);
-    else element.style.removeProperty("--clover-split-size");
-    const most = cssLength(max);
-    if (most) element.style.setProperty("--clover-split-max", most);
-    else element.style.removeProperty("--clover-split-max");
-  }, [element, key, size, min, max, dragged]);
-  return null;
+    /*
+     * Its minimum holds in the layout as well as while dragging, as `SplitPane`'s does;
+     * over the others, or sharing a row too narrow for its panes, it has none to hold.
+     */
+    element.style.minWidth = over || share ? "0" : (cssLength(min) ?? "0");
+    const set = (property: string, value: string | number | undefined) =>
+      value === undefined
+        ? element.style.removeProperty(property)
+        : element.style.setProperty(property, String(value));
+    set(
+      "--clover-split-size",
+      dragged !== undefined ? `${dragged}px` : cssLength(size),
+    );
+    set("--clover-split-max", cssLength(max));
+    set("--clover-split-share", share);
+    set("--clover-split-over", over ? ownLength(size) : undefined);
+  }, [element, key, size, min, max, dragged, over, share]);
+
+  // Where it lies, and its drawer, as `SplitPane` writes them.
+  useLayoutEffect(() => {
+    if (over) {
+      if (ours.current === null) away.current = element.hidden;
+      element.hidden = ours.current = !drawer.shown;
+      element.dataset.float = "over";
+      element.dataset.side = side;
+      element.dataset.open = String(drawer.opened);
+      if (!element.id) element.id = written.current = made;
+    } else if (ours.current !== null) {
+      ours.current = null;
+      element.hidden = away.current;
+      delete element.dataset.float;
+      delete element.dataset.side;
+      delete element.dataset.open;
+      if (written.current && element.id === written.current)
+        element.removeAttribute("id");
+      written.current = null;
+    }
+    floats?.report(
+      element,
+      over && !left
+        ? {
+            id: paneId,
+            side,
+            label,
+            open: drawer.open,
+            shown: drawer.shown,
+            opened: drawer.opened,
+            panel: held,
+            scrim: drawer.wash,
+            ...steady,
+          }
+        : null,
+    );
+  });
+  useEffect(
+    () => () => {
+      floats?.report(element, null);
+    },
+    [floats, element],
+  );
+
+  /*
+   * Over the others, a script of the page's that shows or hides it itself is taken as
+   * opening it, or putting it away: never left out of step with its drawer, in the
+   * layout and out of sight.
+   */
+  useLayoutEffect(() => {
+    if (!over) return;
+    const watch = new MutationObserver(() => {
+      if (ours.current === null || element.hidden === ours.current) return;
+      away.current = ours.current = element.hidden;
+      if (element.hidden) latest.current.close();
+      else latest.current.setOpen(true);
+    });
+    watch.observe(element, { attributes: true, attributeFilter: ["hidden"] });
+    return () => watch.disconnect();
+  }, [element, over]);
+
+  /*
+   * Over the others with no Panel in it, whose close button is its own: a bar along its
+   * top holding one, so there is always a control that puts it away. A `<clover-panel>`
+   * drawn in it only now (its code, or its resource, had still to come) brings its own,
+   * and the pane's goes: focus on it is handed to the panel's, read as the render begins,
+   * while the button is still there, as `SplitPane` does (`handOver`).
+   */
+  const barred = over && !held && !left;
+  const wasBarred = useRef(barred);
+  const handing = useRef(false);
+  if (wasBarred.current && !barred && over)
+    handing.current = onOwnClose(element);
+  const bar = useFirstBox(element, barred, "clover-split-close");
+  // What focus moves to under the bar comes out from under it, as in `SplitPane`.
+  useLayoutEffect(() => {
+    if (!barred) return;
+    const clear = (event: FocusEvent) => keepClearOfBar(element, event.target);
+    element.addEventListener("focusin", clear);
+    return () => element.removeEventListener("focusin", clear);
+  }, [element, barred]);
+  // After the bar has gone, in the same commit: declared after what takes it away.
+  useLayoutEffect(() => {
+    wasBarred.current = barred;
+    if (!handing.current) return;
+    handing.current = false;
+    handOver(element);
+  }, [element, barred]);
+  return bar ? createPortal(<PaneClose onClose={steady.close} />, bar) : null;
 }
 
 /** The names Clover wrote on handles, told apart from a page's own. */
@@ -236,6 +554,8 @@ export function SplitHandleElement({ hosted }: HostedProps) {
     };
     const update = () => {
       const found = limits();
+      // With nothing to move it is not shown, as `SplitHandle` is not.
+      element.toggleAttribute("data-still", isStill(found));
       if (found) value(found.sized.getBoundingClientRect().width, found);
     };
     update();
@@ -245,13 +565,14 @@ export function SplitHandleElement({ hosted }: HostedProps) {
     const unsubscribe = shared.subscribe(() => requestAnimationFrame(update));
 
     /*
-     * Beside a pane the page hides (its panel shut by its toggle), the handle goes too, as
-     * `Default` draws none then: a bar that sizes nothing is no stop for the keyboard. It
-     * comes back with the pane, never from a `hidden` of the page's own.
+     * Beside a pane that is shut (the page hides it, its panel shut by its toggle), or
+     * lies over the others, the handle goes too, as `SplitHandle` does: a bar that sizes
+     * nothing is no stop for the keyboard. It comes back with the pane, never from a
+     * `hidden` of the page's own.
      */
     let hid = false;
     const follow = () => {
-      const shut = Boolean(neighbors(element).sized?.hidden);
+      const shut = shutBeside(element);
       if (shut && !element.hidden) {
         element.hidden = hid = true;
       } else if (!shut && hid) {
@@ -263,7 +584,8 @@ export function SplitHandleElement({ hosted }: HostedProps) {
     /*
      * A pane marked sized after the handle first measured (each element's effects run in
      * its own portal, in any order) is measured then: a separator always says where it is
-     * (WCAG 4.1.2).
+     * (WCAG 4.1.2). So is one the page gives another size or other limits, which changes
+     * what the handle can move.
      */
     const shown = new MutationObserver(() => {
       follow();
@@ -272,7 +594,14 @@ export function SplitHandleElement({ hosted }: HostedProps) {
     shown.observe(split, {
       attributes: true,
       subtree: true,
-      attributeFilter: ["hidden", "data-sized"],
+      attributeFilter: [
+        "hidden",
+        "data-sized",
+        "data-float",
+        "size",
+        "min",
+        "max",
+      ],
     });
 
     const gestures = handleGestures(

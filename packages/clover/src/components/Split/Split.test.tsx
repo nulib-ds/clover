@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 
 import { initCloverI18n } from "../../i18n";
+import { loadOwnFloating } from "./loadFloating";
 import { Split, SplitHandle, SplitPane, toPixels } from "./Split";
 
 /*
@@ -18,8 +19,10 @@ class PointerEventStandIn extends MouseEvent {
   }
 }
 const nativePointerEvent = window.PointerEvent;
-beforeAll(() => {
+beforeAll(async () => {
   window.PointerEvent ??= PointerEventStandIn as typeof PointerEvent;
+  // The rules a Split floats its own panes by, there before any (`Split.arriving.test.tsx`).
+  await loadOwnFloating();
 });
 afterAll(() => {
   window.PointerEvent = nativePointerEvent;
@@ -386,6 +389,159 @@ describe("Split", () => {
     unmount();
     render(<Layout storageKey="test-split" />);
     await waitFor(() => expect(size()).toBe("224px"));
+  });
+
+  it("is not shown where it has nothing to move, and keeps its place in the row", () => {
+    render(
+      <Split>
+        <SplitPane>One</SplitPane>
+        <SplitHandle aria-label="Between two panes with no size" />
+        <SplitPane>Two</SplitPane>
+        <SplitHandle aria-label="Beside a pane held to one width" />
+        <SplitPane size="12rem" min="12rem" max="12rem">
+          Held
+        </SplitPane>
+        <SplitHandle aria-label="Beside a pane with room" />
+        <SplitPane size="12rem" min="8rem" max="16rem">
+          Free
+        </SplitPane>
+      </Split>,
+    );
+    const named = (name: string) =>
+      document.querySelector(`[aria-label="${name}"]`) as HTMLElement;
+    // Neither pane beside it has a size: there is nothing for it to resize.
+    expect(named("Between two panes with no size")).toHaveAttribute(
+      "data-still",
+    );
+    // Its pane's narrowest is its widest: no room to give or take.
+    expect(named("Beside a pane held to one width")).toHaveAttribute(
+      "data-still",
+    );
+    // Still a child of the row, never `hidden`: the panes do not shift as it goes.
+    expect(named("Beside a pane held to one width").hidden).toBe(false);
+    // A pane with room either way keeps its bar, and its value.
+    const free = named("Beside a pane with room");
+    expect(free).not.toHaveAttribute("data-still");
+    expect(free).toHaveAttribute("aria-valuemin", "13");
+    expect(free).toHaveAttribute("aria-valuemax", "19");
+  });
+
+  it("comes back once its pane has room again, and goes as it loses it", () => {
+    function Scene({ max }: { max: string }) {
+      return (
+        <Split>
+          <SplitPane min="16rem">Body</SplitPane>
+          <SplitHandle />
+          <SplitPane size="14rem" min="14rem" max={max} data-testid="panel">
+            Panel
+          </SplitPane>
+        </Split>
+      );
+    }
+    const { rerender } = render(<Scene max="14rem" />);
+    const handle = document.querySelector(".clover-split-handle")!;
+    expect(handle).toHaveAttribute("data-still");
+    // A key moves nothing: its narrowest is its widest.
+    fireEvent.keyDown(handle, { key: "End" });
+    expect(size()).toBe("224px");
+
+    // The page gives its pane room: the handle shows, and says how much.
+    rerender(<Scene max="24rem" />);
+    expect(handle).not.toHaveAttribute("data-still");
+    expect(handle).toHaveAttribute("aria-valuemax", "38");
+    fireEvent.keyDown(handle, { key: "End" });
+    expect(size()).toBe("384px");
+
+    rerender(<Scene max="14rem" />);
+    expect(handle).toHaveAttribute("data-still");
+  });
+
+  it("goes with a pane the page hides, and comes back with it", async () => {
+    function Scene({ hidden }: { hidden?: boolean }) {
+      return (
+        <Split>
+          <SplitPane min="16rem">Body</SplitPane>
+          <SplitHandle />
+          <SplitPane size="24rem" min="14rem" hidden={hidden}>
+            Panel
+          </SplitPane>
+        </Split>
+      );
+    }
+    const { rerender } = render(<Scene hidden />);
+    const handle = document.querySelector(
+      ".clover-split-handle",
+    ) as HTMLElement;
+    // With its pane, before the page paints: never a bar beside nothing.
+    expect(handle.hidden).toBe(true);
+    expect(screen.queryByRole("separator")).not.toBeInTheDocument();
+
+    rerender(<Scene />);
+    await waitFor(() => expect(handle.hidden).toBe(false));
+    expect(screen.getByRole("separator")).toBe(handle);
+
+    rerender(<Scene hidden />);
+    await waitFor(() => expect(handle.hidden).toBe(true));
+  });
+
+  it("goes with the pane before it too, and with either of two", async () => {
+    function Scene({ start, end }: { start?: boolean; end?: boolean }) {
+      return (
+        <Split>
+          <SplitPane size="13rem" min="8rem" hidden={start}>
+            Thumbnails
+          </SplitPane>
+          <SplitHandle aria-label="Resize the thumbnails" />
+          <SplitPane min="16rem">Page</SplitPane>
+          <SplitHandle aria-label="Resize the panel" />
+          <SplitPane size="24rem" min="14rem" hidden={end}>
+            Panel
+          </SplitPane>
+        </Split>
+      );
+    }
+    const { rerender } = render(<Scene start />);
+    const bar = (name: string) =>
+      document.querySelector(`[aria-label="${name}"]`) as HTMLElement;
+    expect(bar("Resize the thumbnails").hidden).toBe(true);
+    expect(bar("Resize the panel").hidden).toBe(false);
+
+    rerender(<Scene end />);
+    await waitFor(() => expect(bar("Resize the panel").hidden).toBe(true));
+    expect(bar("Resize the thumbnails").hidden).toBe(false);
+
+    rerender(<Scene />);
+    await waitFor(() => expect(bar("Resize the panel").hidden).toBe(false));
+    expect(bar("Resize the thumbnails").hidden).toBe(false);
+  });
+
+  it("keeps a `hidden` of the page's own, whatever its panes do", async () => {
+    function Scene({ hidden, bar }: { hidden?: boolean; bar: boolean }) {
+      return (
+        <Split>
+          <SplitPane min="16rem">Body</SplitPane>
+          <SplitHandle hidden={bar} />
+          <SplitPane size="24rem" min="14rem" hidden={hidden}>
+            Panel
+          </SplitPane>
+        </Split>
+      );
+    }
+    const { rerender } = render(<Scene bar />);
+    const handle = document.querySelector(
+      ".clover-split-handle",
+    ) as HTMLElement;
+    expect(handle.hidden).toBe(true);
+    rerender(<Scene bar hidden />);
+    rerender(<Scene bar />);
+    // Never brought back by the Split: the page hid it.
+    await new Promise((done) => setTimeout(done, 0));
+    expect(handle.hidden).toBe(true);
+
+    // And one the page shows stays shown, as the page said.
+    rerender(<Scene bar={false} hidden />);
+    await new Promise((done) => setTimeout(done, 0));
+    expect(handle.hidden).toBe(false);
   });
 
   it("reads lengths in px, rem and percent of the split", () => {

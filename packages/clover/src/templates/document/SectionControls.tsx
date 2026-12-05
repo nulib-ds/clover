@@ -338,8 +338,11 @@ function SearchControl({
           type="button"
           className="clover-canvas-button clover-template-document-search-toggle"
           lang={label.lang}
+          /*
+           * The field takes its place as it unfolds, so it names no field: none is drawn
+           * while it shows (WCAG 4.1.2).
+           */
           aria-expanded={false}
-          aria-controls={`${id}-field`}
           onPointerEnter={() => void loadSearch()}
           onFocus={() => void loadSearch()}
           onClick={() => {

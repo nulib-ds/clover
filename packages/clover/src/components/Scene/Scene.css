@@ -159,7 +159,13 @@
   box-shadow: 0 0.236rem 0.618rem rgb(0 0 0 / 22%);
   color: var(--clover-color-control-glyph, #fff);
   cursor: grab;
-  isolation: isolate;
+  /*
+   * Under every control, the row's as the pad's: where it reaches one (with base.css
+   * alone, its rim still counting the gap spacing.css sets, it lay over half of full
+   * screen), the control takes the press (WCAG 2.5.8). Its own stacking context, for its
+   * lit face (`::before`).
+   */
+  z-index: -1;
   transition: scale 200ms ease;
 }
 

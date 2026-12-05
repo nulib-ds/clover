@@ -1,4 +1,11 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef } from "react";
+import React, {
+  Suspense,
+  lazy,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { BodyAlert } from "./BodyAlert";
 import { type BodyRenderer, paintingBodies, pickRenderer } from "./renderers";
@@ -11,6 +18,9 @@ import { useVisibleCanvases } from "../../react/hooks";
 import { useRootContentState } from "../../react/useContentStateOutput";
 import { Loading } from "../../ui/Loading";
 import { CanvasPending } from "./Pending";
+import { useIsomorphicLayoutEffect } from "../../hooks/useIsomorphicLayoutEffect";
+import { FloatToggles } from "../Split/FloatToggles";
+import { useFloatsChain } from "../Split/useFloats";
 
 /*
  * Presentation 4's other containers, each drawn by its own part, loaded the first time a
@@ -128,6 +138,64 @@ export function Body({
       if (body.get() === own) body.emit(boxes[boxes.length - 1] ?? null);
     };
   }, [root.clover]);
+  /*
+   * In a Split (`Split`), its pane stays in the row unless told otherwise, and the first
+   * Body there draws, among its controls, the toggle of each pane the Split floats over
+   * the others that has none of the page's own. So too for a Split around that one, a
+   * Split in a pane of a Split: each Split it is in, out to the first that floats the
+   * pane it is in, the Body with it. Not where it draws no controls of its host's
+   * (`controls={false}`, a resource that failed), nor where a renderer of the page's
+   * draws the view, which may not: the Split then draws them itself, along its top.
+   */
+  const chain = useFloatsChain(box);
+  const [self] = useState(() => ({}));
+  useIsomorphicLayoutEffect(() => {
+    const stops = chain.map(({ floats, pane }) => floats.hold(pane, "body"));
+    return () => stops.forEach((stop) => stop());
+  }, [chain]);
+  const away = chain.findIndex(
+    ({ floats, pane }) => floats.modeOf(pane) === "over",
+  );
+  const reach =
+    failing || Renderer || canvas.controls === false
+      ? 0
+      : away < 0
+        ? chain.length
+        : away;
+  useIsomorphicLayoutEffect(() => {
+    const stops = chain.slice(0, reach).map(({ floats }) => floats.claim(self));
+    return () => stops.forEach((stop) => stop());
+  }, [chain, reach, self]);
+  /*
+   * In the order they lie, from the start: each start pane's, the outermost first, then
+   * each end pane's, the outermost last. The first on a side keeps the Body's corner
+   * there, and the rest are in the row beside it (`Canvas.css`), so the outermost end
+   * pane's goes before the others'.
+   */
+  const hosted = chain
+    .slice(0, reach)
+    .filter(({ floats }) => floats.hosts[0] === self);
+  const from = (side: "start" | "end", levels: typeof hosted) =>
+    levels.flatMap(({ floats }) =>
+      floats.untoggled().filter((floater) => floater.side === side),
+    );
+  const ends = from("end", hosted);
+  const toggles = [
+    ...from("start", [...hosted].reverse()),
+    ...ends.slice(-1),
+    ...ends.slice(0, -1),
+  ];
+  const own = React.Children.toArray(children);
+  const controls =
+    toggles.length || own.length
+      ? [
+          toggles.length > 0 && (
+            <FloatToggles key="clover-float-toggles" floaters={toggles} />
+          ),
+          ...own,
+        ]
+      : undefined;
+
   return (
     <div
       ref={box}
@@ -145,16 +213,17 @@ export function Body({
           <BodyAlert error={failed} focusable />
         </CanvasPending>
       ) : Renderer ? (
+        // A renderer of the page's has the page's controls as they were given.
         <Renderer canvases={canvases} bodies={bodies}>
           {children}
         </Renderer>
       ) : kind === "Scene" ? (
         <Suspense fallback={<Loading overlay />}>
-          <ConnectedScene {...canvas}>{children}</ConnectedScene>
+          <ConnectedScene {...canvas}>{controls}</ConnectedScene>
         </Suspense>
       ) : kind === "Timeline" ? (
         <Suspense fallback={<Loading overlay />}>
-          <ConnectedTimeline {...canvas}>{children}</ConnectedTimeline>
+          <ConnectedTimeline {...canvas}>{controls}</ConnectedTimeline>
         </Suspense>
       ) : (
         // Canvas's alone: a Timeline's and a Scene's controls are their own (as yet).
@@ -163,7 +232,7 @@ export function Body({
           collapseControls={collapseControls}
           surface={rendererSurface}
         >
-          {children}
+          {controls}
         </ConnectedCanvas>
       )}
       {busy && <Loading overlay />}

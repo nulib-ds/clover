@@ -106,6 +106,7 @@ const MapTemplate = dynamic(
                 </Clover.Tab>
               </PanelPane>
               <Clover.SplitPane
+                ref={pane.main as React.RefObject<HTMLElement>}
                 min={pane.over ? undefined : PAGE_MIN}
                 style={{
                   display: "flex",
@@ -153,7 +154,8 @@ export function MyViewerDemo() {
  * The `useDrawer()` example (Mat, 2026-11-04: "like with panel example, show using a
  * manifest and rendered component"): the Manifest's Items in a SplitPane at the Body's
  * start, a button showing and hiding them, given to the Viewer over the `paged` mock, the
- * White catalog. The page's code is this, but for the mock's address.
+ * White catalog; the drawer handed to the Split's `float`, which floats it over the Body
+ * under 30rem. The page's code is this, but for the mock's address.
  */
 const ItemsTemplate = dynamic(
   () =>
@@ -171,6 +173,10 @@ const ItemsTemplate = dynamic(
           defaultOpen: true,
           side: "start",
           followFocus: useFollowFocus(),
+          focus: (pane) =>
+            pane.querySelector<HTMLElement>(
+              '[role="option"][aria-selected="true"]',
+            ),
         });
         return (
           <Clover.Root {...props}>
@@ -191,29 +197,29 @@ const ItemsTemplate = dynamic(
             </button>
             <Clover.Split
               ref={split}
-              className="clover-template-panes"
-              data-panel={drawer.over ? "over" : "beside"}
-              onKeyDown={drawer.onKeyDown}
+              float={drawer}
               style={{ height: "24rem" }}
             >
               <Clover.SplitPane
                 ref={drawer.pane as React.RefObject<HTMLElement>}
                 id="my-items"
-                className="clover-template-drawer"
+                data-float={drawer.over ? "over" : "beside"}
                 data-side="start"
                 data-open={drawer.opened}
                 hidden={!drawer.shown}
                 size="12rem"
-                style={{ overflowY: "auto" }}
+                style={{
+                  overflowY: "auto",
+                  paddingInline: "var(--clover-space-xs)",
+                }}
               >
                 <Clover.Items layout="list" />
               </Clover.SplitPane>
-              <Clover.SplitPane>
+              <Clover.SplitPane
+                ref={drawer.main as React.RefObject<HTMLElement>}
+              >
                 <Clover.Body style={{ height: "100%" }} />
               </Clover.SplitPane>
-              {drawer.scrim && (
-                <div className="clover-template-scrim" {...drawer.scrim} />
-              )}
             </Clover.Split>
           </Clover.Root>
         );

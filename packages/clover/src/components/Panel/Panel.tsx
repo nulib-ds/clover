@@ -26,6 +26,8 @@ import {
 } from "../../ui/Sections";
 import { useContainerName } from "../../i18n/useContainerName";
 import { languageProps } from "../../i18n/direction";
+import { useIsomorphicLayoutEffect } from "../../hooks/useIsomorphicLayoutEffect";
+import { useFloatsChain } from "../Split/useFloats";
 
 /*
  * The map, and MapLibre with it, load only when a Manifest with places or georeferences
@@ -410,12 +412,41 @@ export const Panel = forwardRef<HTMLElement, PanelProps>(function Panel(
     if (searchable) clover.setSetVisible(SEARCH_SET_ID, searchOpen);
   }, [clover, searchable, searchOpen]);
 
+  /*
+   * In a Split (`Split`), the pane it is in floats over the others where they do not fit,
+   * while it has a section to show, as does a pane of a Split around that one; over
+   * them, its close button and Escape put its own pane away, as a template's panel does.
+   */
+  const chain = useFloatsChain(element);
+  const shows = tabs.length > 0;
+  useIsomorphicLayoutEffect(() => {
+    if (!shows) return;
+    const stops = chain.flatMap(({ floats, pane }, index) => [
+      floats.hold(pane, "panel"),
+      // Its own pane's close button is the Panel's.
+      ...(index ? [] : [floats.hold(pane, "closer")]),
+    ]);
+    return () => stops.forEach((stop) => stop());
+  }, [chain, shows]);
+  const floating = chain[0]?.floats.floaters.get(chain[0].pane)?.close;
+  /*
+   * A page's `onClose` is told first, and the pane put away after it, unless it answers
+   * `false`, as `<clover-panel>` does where the page cancels its `clover-close`.
+   */
+  const closing =
+    onClose && floating
+      ? () => {
+          if ((onClose as () => unknown)() !== false) floating();
+        }
+      : (onClose ?? floating);
+  const escapes = closeOnEscape || Boolean(floating);
+
   if (!tabs.length) return null;
 
   const close = () => {
     const panel = element.current;
     if (panel?.contains(document.activeElement)) controlOf(panel)?.focus();
-    onClose?.();
+    closing?.();
   };
 
   return (
@@ -427,14 +458,14 @@ export const Panel = forwardRef<HTMLElement, PanelProps>(function Panel(
       }}
       className={join("clover-panel", className)}
       data-layout={layout}
-      data-closable={onClose ? "" : undefined}
-      data-floating={closeOnEscape ? "" : undefined}
+      data-closable={closing ? "" : undefined}
+      data-floating={escapes ? "" : undefined}
       {...name.props}
       onKeyDown={(event: React.KeyboardEvent<HTMLElement>) => {
         onKeyDown?.(event);
         if (
-          closeOnEscape &&
-          onClose &&
+          escapes &&
+          closing &&
           event.key === "Escape" &&
           !event.defaultPrevented
         ) {
@@ -445,7 +476,7 @@ export const Panel = forwardRef<HTMLElement, PanelProps>(function Panel(
       {...rest}
     >
       {name.node}
-      {onClose && (
+      {closing && (
         <button
           type="button"
           className="clover-panel-close"

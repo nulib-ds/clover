@@ -30,6 +30,9 @@ const BOOK = "https://fixtures.test/0009-book-1.json";
 /** Twelve single pages, portrait: room to scroll, every sheet as tall as the column allows. */
 const PAGES = "https://fixtures.test/generated/12.json";
 const VIDEO = "https://fixtures.test/0003-mvm-video.json";
+/** The bicycle catalog, its title long and its thumbnail its own. */
+const CATALOG =
+  "https://clover.iiif.library.northwestern.edu/mocks/paged/manifest.json";
 
 async function open(page: Page, content = PAGES) {
   await serveIIIF(page);
@@ -694,6 +697,147 @@ test("on a phone, one panel at a time, the aside over the page as Default's pane
     panes.boundingBox(),
   ]);
   expect(asideBox!.width).toBeLessThan(panesBox!.width - 16);
+});
+
+test("the aside's close stands level with the thumbnails' toggle at every width, and clear of it over the page", async ({
+  page,
+}) => {
+  await open(page, BOOK);
+  const panes = page.locator(".clover-template-document-panes");
+  const aside = page.locator(".clover-template-document-aside");
+  const close = aside.getByRole("button", { name: "Close information panel" });
+  const toggle = page
+    .getByRole("button", { name: /^(Show|Hide) items/ })
+    .filter({ visible: true })
+    .first();
+  const about = page
+    .locator(".clover-template-document-toolbar")
+    .getByRole("button", { name: "About" });
+  // Each side of the small screen's inset (31rem), beside the page and over it.
+  let was: string | undefined;
+  for (const [width, mode] of [
+    [1100, "beside"],
+    [600, "beside"],
+    [480, "over"],
+    [320, "over"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 760 });
+    await expect(panes).toHaveAttribute("data-panel", mode);
+    // Shut to start, and as it comes to float over the page: opened again.
+    if (mode !== was) {
+      await expect(aside).toBeHidden();
+      await about.click();
+    }
+    was = mode;
+    await expect(close).toBeVisible();
+    // Settled in its place, the drawer slid in: the same two readings running.
+    let last: number | undefined;
+    await expect
+      .poll(async () => {
+        const now = (await close.boundingBox())?.x;
+        const same = now !== undefined && now === last;
+        last = now;
+        return same;
+      })
+      .toBe(true);
+    const [closeBox, toggleBox] = await Promise.all([
+      close.boundingBox(),
+      toggle.boundingBox(),
+    ]);
+    expect(Math.abs(closeBox!.y - toggleBox!.y), `at ${width}px`).toBeLessThan(
+      1,
+    );
+    if ((await panes.getAttribute("data-panel")) === "over")
+      // `xs` (0.382rem) or more between them.
+      expect(
+        closeBox!.x - (toggleBox!.x + toggleBox!.width),
+        `at ${width}px`,
+      ).toBeGreaterThanOrEqual(6);
+  }
+});
+
+test("on a phone, the aside's close, focused as the aside slides in, shows its name whole", async ({
+  page,
+}) => {
+  await open(page, BOOK);
+  await page.setViewportSize({ width: 320, height: 760 });
+  const panes = page.locator(".clover-template-document-panes");
+  await expect(panes).toHaveAttribute("data-panel", "over");
+  // By the keyboard, so focus goes to the close as the aside opens, and its name shows.
+  await page
+    .locator(".clover-template-document-toolbar")
+    .getByRole("button", { name: "About" })
+    .focus();
+  await page.keyboard.press("Enter");
+  const close = page
+    .locator(".clover-template-document-aside")
+    .getByRole("button", { name: "Close information panel" });
+  await expect(close).toBeFocused();
+  const tip = close.locator(".clover-tip");
+  await expect(tip).toBeVisible();
+  // Once the aside has slid in, its name lies within the layout, which cuts it.
+  await expect
+    .poll(async () => {
+      const [box, within] = await Promise.all([
+        tip.boundingBox(),
+        panes.boundingBox(),
+      ]);
+      return (
+        box!.x >= within!.x - 0.5 &&
+        box!.x + box!.width <= within!.x + within!.width + 0.5
+      );
+    })
+    .toBe(true);
+});
+
+test("on a very small screen, About's thumbnail is over its label, every word of it whole; wider, beside it", async ({
+  page,
+}) => {
+  await open(page, CATALOG);
+  const aside = page.locator(".clover-template-document-aside");
+  const thumbnail = aside.locator(".clover-about-thumbnail");
+  const label = aside.locator(".clover-about-label");
+  // The label's words that run onto a second line.
+  const broken = () =>
+    label.evaluate((element) => {
+      const range = document.createRange();
+      const split: string[] = [];
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode())
+        for (const word of (node as Text).data.matchAll(/\S+/g)) {
+          range.setStart(node, word.index!);
+          range.setEnd(node, word.index! + word[0].length);
+          const tops = new Set(
+            [...range.getClientRects()].map(({ top }) => Math.round(top)),
+          );
+          if (tops.size > 1) split.push(word[0]);
+        }
+      return split;
+    });
+  for (const [width, over] of [
+    [320, true],
+    [400, false],
+  ] as const) {
+    await page.setViewportSize({ width, height: 760 });
+    if (!(await aside.isVisible()))
+      await page
+        .locator(".clover-template-document-toolbar")
+        .getByRole("button", { name: "About" })
+        .click();
+    await expect(label).toBeVisible();
+    await expect(thumbnail).toHaveCSS("float", over ? "none" : "right");
+    const [picture, title] = await Promise.all([
+      thumbnail.boundingBox(),
+      label.boundingBox(),
+    ]);
+    if (over)
+      expect(picture!.y + picture!.height, `at ${width}px`).toBeLessThanOrEqual(
+        title!.y,
+      );
+    else
+      expect(Math.abs(picture!.y - title!.y), `at ${width}px`).toBeLessThan(1);
+    expect(await broken(), `at ${width}px`).toEqual([]);
+  }
 });
 
 test("the column holds where it rests as it resizes", async ({ page }) => {

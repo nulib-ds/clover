@@ -7,26 +7,40 @@ import React, {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
+import { languageProps } from "../../i18n/direction";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
 import { Tip } from "../../ui/Tip";
+import { useUniqueId } from "../../ui/useUniqueId";
+import { FloatToggles } from "./FloatToggles";
+import { type Floats, type SplitFloat, floatsOf } from "./floats";
+import { loadOwnFloating, ownFloating } from "./loadFloating";
 import {
   handleGestures,
   type HandleActions,
   type PaneSpec,
   type SplitLength,
   cssLength,
+  floatOf,
+  isStill,
   limitsOf,
   nextStop,
+  ownLength,
   paneElements,
   readSizes,
+  shutBeside,
   toPixels,
   writeSizes,
 } from "./splitting";
-import { languageProps } from "../../i18n/direction";
+import { preloadDrag } from "./useDragToClose";
+import { type Drawer, useDrawer } from "./useDrawer";
+import { useFloatsOf } from "./useFloats";
+import { following } from "./useFollowFocus";
+import { useIsomorphicLayoutEffect } from "./useSlide";
 
-export { toPixels, type SplitLength };
+export { toPixels, type SplitFloat, type SplitLength };
 
 interface SplitContextValue {
   /** Each sized pane's width in pixels, once the reader has moved its handle. */
@@ -35,6 +49,8 @@ interface SplitContextValue {
   /** What each pane asked for, by key, for the handle to clamp against. */
   specs: React.MutableRefObject<Record<string, PaneSpec>>;
   element: React.MutableRefObject<HTMLElement | null>;
+  /** Held still while the rules that float its panes come: its panes hold no minimum. */
+  arranging: boolean;
 }
 
 const SplitContext = createContext<SplitContextValue | null>(null);
@@ -45,6 +61,33 @@ function assign<T>(ref: React.ForwardedRef<T>, node: T | null) {
   else if (ref) ref.current = node;
 }
 
+type Wash = Exclude<Drawer["scrim"], false>;
+
+/**
+ * A drawer a layout hands its Split (`useDrawer`, `usePanelPane`), as much as the Split
+ * reads of it. Its wash may carry the layout's own marks (`data-for`).
+ */
+export type SplitDrawer = Pick<Drawer, "over" | "shown" | "onKeyDown"> & {
+  scrim: false | (Wash & Record<`data-${string}`, unknown>);
+};
+
+type GivenDrawer = SplitDrawer | false | null | undefined;
+
+/**
+ * Every pane beside the others, as a Split handed a layout's own drawers has them: it
+ * floats none of its own, so it needs no rules to say where they lie (`floating.ts`).
+ */
+function stand(floats: Floats) {
+  if (floats.over?.size === 0 && !floats.shares.size) return;
+  floats.over = new Map();
+  floats.shares = new Map();
+  floats.changed();
+}
+
+const idle = () => () => undefined;
+const yes = () => true;
+const no = () => false;
+
 export type SplitProps = React.HTMLAttributes<HTMLElement> & {
   as?: React.ElementType;
   /**
@@ -52,6 +95,13 @@ export type SplitProps = React.HTMLAttributes<HTMLElement> & {
    * same layout opens at them next time.
    */
   storageKey?: string;
+  /**
+   * A layout's own drawers (`usePanelPane`, `useDrawer`), each floating at the width the
+   * layout measures for it, as a template's panel does: the Split washes the rest while
+   * one lies over it, and puts each away on Escape. Given them, it floats no pane of its
+   * own; the layout sets its panes' minimums as it floats them.
+   */
+  float?: GivenDrawer | readonly GivenDrawer[];
 };
 
 /**
@@ -68,16 +118,48 @@ export type SplitProps = React.HTMLAttributes<HTMLElement> & {
  * </Clover.Split>
  * ```
  *
+ * Where its panes do not fit side by side, measured on the Split's own width (never the
+ * window's), its side panes float over the others, each from its own edge (`SplitPane`'s
+ * `float`; by default a pane with a `size`, or one that holds the `Panel`), as the
+ * templates' panels do: shut to start, opened by a toggle among the Body's controls (on
+ * the Split's edge where it holds no Body), sliding in, taking focus, and put away by
+ * Escape, its close button, a press beside it or a drag back off its edge. The panes
+ * left in the row share its width where they still do not fit. It never stacks its
+ * panes, and leaves none without room or without a way to it (`floating.ts`). A template
+ * floats its own drawers, at widths of its own (`float`).
+ *
  * Without the stylesheet the panes still sit side by side (that much is inline); the
- * sizes, the bar and its grip are the stylesheet's.
+ * sizes, the bar and its grip, and a pane floating over the others, are the stylesheet's.
  */
 export const Split = forwardRef<HTMLElement, SplitProps>(function Split(
-  { as: Tag = "div", storageKey, className, style, children, ...rest },
+  {
+    as: Tag = "div",
+    storageKey,
+    float: given,
+    className,
+    style,
+    children,
+    onKeyDown,
+    onPointerOver,
+    onFocus,
+    ...rest
+  },
   ref,
 ) {
   const element = useRef<HTMLElement | null>(null);
   const specs = useRef<Record<string, PaneSpec>>({});
   const [sizes, setSizes] = useState<Record<string, number>>({});
+  /*
+   * A layout's own drawers: the Split floats none of its own. So too where the layout
+   * says where its drawer is (`data-panel`), as the helpers' drawers did before they were
+   * handed to the Split.
+   */
+  const layoutOwn =
+    given !== undefined ||
+    (rest as Record<string, unknown>)["data-panel"] !== undefined;
+  const drawers = ([] as GivenDrawer[])
+    .concat(given ?? [])
+    .filter((drawer): drawer is SplitDrawer => Boolean(drawer));
 
   // Stored sizes arrive after the first render, so the server's markup and the first
   // client render agree.
@@ -95,9 +177,92 @@ export const Split = forwardRef<HTMLElement, SplitProps>(function Split(
     [storageKey],
   );
 
+  /*
+   * Its floating (`floats.ts`), kept by its element, where its panes and the parts in
+   * them find it: measured on its own width as it mounts, before paint, and from then on
+   * as it resizes or its panes change (`attach`). The rules load the first time a Split
+   * floats panes of its own (`ownFloating.ts`). Handed a layout's drawers, it floats none
+   * and loads none: its panes stay beside one another, as the layout sets them.
+   */
+  const floats = useFloatsOf(() => element.current);
+  const [failed, setFailed] = useState(false);
+  const [, setCame] = useState(false);
+  useIsomorphicLayoutEffect(() => {
+    const node = element.current;
+    if (!node || !floats) return;
+    if (layoutOwn) return stand(floats);
+    const rules = ownFloating();
+    if (rules) return rules.attach(node, floats);
+    let live = true;
+    let detach: (() => void) | undefined;
+    loadOwnFloating().then(
+      (loaded) => {
+        if (!live) return;
+        detach = loaded.attach(node, floats);
+        setCame(true);
+      },
+      // Not come: its panes stay beside one another, as on the server.
+      () => live && setFailed(true),
+    );
+    return () => {
+      live = false;
+      detach?.();
+    };
+  }, [floats, layoutOwn]);
+  /*
+   * Drawn in the page, not hydrated from a server's markup (which is in sight already), it
+   * holds still while its rules come, so its panes never show beside one another a moment
+   * before they float, and arrives once they lie where they will (`Split.css`).
+   */
+  const fresh = useSyncExternalStore(idle, yes, no);
+  const [drawnHere] = useState(fresh);
+  const arranging =
+    !layoutOwn && Boolean(floats) && !ownFloating() && drawnHere && !failed;
+  const held = useRef(false);
+  if (arranging) held.current = true;
+  // A pane's size or minimum given anew changes the room they need: measured as it renders.
+  useIsomorphicLayoutEffect(() => floats?.arrange?.());
+
+  /*
+   * The panes it floats now, each with its drawer, in their order. Each has its toggle,
+   * so none is ever out of reach: the page's own (`PanelToggle`, its `controls` naming
+   * the pane); else among the controls of the first Body in the row that can draw them
+   * (`hosts`); else in a bar along the Split's own top, at the pane's side. While a pane
+   * is open the rest is under its wash, every toggle with it, where focus goes back to.
+   */
+  const rules = ownFloating();
+  const floaters = floats?.drawers() ?? [];
+  const open = floaters.some(([, floater]) => floater.shown);
+  const edges = floats && !floats.hosts.length ? floats.untoggled() : [];
+  const edge = (side: "start" | "end") => {
+    const here = edges.filter((floater) => floater.side === side);
+    return here.length ? (
+      <div className="clover-split-edge" data-side={side}>
+        <FloatToggles floaters={here} />
+      </div>
+    ) : null;
+  };
+  const lying =
+    open || drawers.some((each) => each.over && each.shown)
+      ? "over"
+      : floaters.length || drawers.some((each) => each.over)
+        ? "shut"
+        : undefined;
+
+  // Reaching for a floating pane's toggle, the drag's code starts to load.
+  const reach = (event: React.SyntheticEvent) => {
+    const target = event.target as Element;
+    if (
+      floaters.some(([, floater]) =>
+        target.closest?.(`[aria-controls~="${floater.id}"]`),
+      )
+    )
+      preloadDrag();
+  };
+
   const value = useMemo(
-    () => ({ sizes, setSize, specs, element }),
-    [sizes, setSize],
+    () => ({ sizes, setSize, specs, element, arranging }),
+    [sizes, setSize, arranging],
   );
 
   return (
@@ -108,10 +273,60 @@ export const Split = forwardRef<HTMLElement, SplitProps>(function Split(
           assign(ref, node);
         }}
         className={["clover-split", className].filter(Boolean).join(" ")}
+        /*
+         * Whether a pane floats: `shut`, out of sight until its toggle opens it, or
+         * `over`, lying over the rest or sliding there, which is held under it.
+         */
+        data-float={lying}
+        // The panes left in the row do not fit: they share its width, and the bars go.
+        data-tight={floats?.shares.size ? "" : undefined}
+        // Its own toggles, in a bar along its top (`Split.css`).
+        data-edges={edges.length ? "" : undefined}
+        // Holding still while its rules come, and come since.
+        data-arranging={arranging ? "" : undefined}
+        data-arrived={held.current && !arranging ? "" : undefined}
         style={{ display: "flex", ...style }}
         {...rest}
+        onKeyDown={(event: React.KeyboardEvent<HTMLElement>) => {
+          // Escape anywhere puts what floats over the others away, a layout's first.
+          for (const each of drawers) each.onKeyDown(event);
+          const shown = floaters.find(([, floater]) => floater.open);
+          if (shown && event.key === "Escape" && !event.defaultPrevented) {
+            event.preventDefault();
+            shown[1].close();
+          }
+          onKeyDown?.(event);
+        }}
+        onPointerOver={(event: React.PointerEvent<HTMLElement>) => {
+          reach(event);
+          onPointerOver?.(event);
+        }}
+        onFocus={(event: React.FocusEvent<HTMLElement>) => {
+          reach(event);
+          onFocus?.(event);
+        }}
       >
+        {/* Before the panes, as it is before them on the screen: focus reaches it first. */}
+        {edge("start")}
         {children}
+        {edge("end")}
+        {/*
+         * The wash beside what floats over the others: a press on it puts that away, and
+         * takes no focus, so focus in the pane is still there to hand back (WCAG 2.4.3).
+         */}
+        {rules &&
+          floaters.map(
+            ([, floater]) =>
+              floater.shown && (
+                <rules.Wash key={floater.id} floater={floater} />
+              ),
+          )}
+        {drawers.map(
+          (each, index) =>
+            each.scrim && (
+              <div key={index} className="clover-split-scrim" {...each.scrim} />
+            ),
+        )}
       </Tag>
     </SplitContext.Provider>
   );
@@ -130,6 +345,16 @@ export type SplitPaneProps = React.HTMLAttributes<HTMLElement> & {
    * place among the Split's panes.
    */
   name?: string;
+  /**
+   * Whether it floats over the Split's other panes, from its own edge, shut until its
+   * toggle opens it: `true` where the panes do not fit side by side; a width (`"48rem"`,
+   * `768`) while the Split is narrower than that; `"always"` at every width; `false`
+   * never, so it stays in the row. Default: `true` for a pane with a `size`, or one that
+   * holds the `Panel`; `false` for any other, and for the pane that holds the `Body`.
+   */
+  float?: SplitFloat;
+  /** What it is, for its toggle's name while it floats ("Pages"). Default: Clover's "More information". */
+  label?: string;
 };
 
 /** One side of a `Split`. */
@@ -141,9 +366,14 @@ export const SplitPane = forwardRef<HTMLElement, SplitPaneProps>(
       min,
       max,
       name,
+      float,
+      label,
+      id,
+      hidden,
       className,
       style,
       children,
+      onFocus,
       ...rest
     },
     ref,
@@ -162,12 +392,117 @@ export const SplitPane = forwardRef<HTMLElement, SplitPaneProps>(
     if (split && key) split.specs.current[key] = { min, max, size };
     const dragged = split && key ? split.sizes[key] : undefined;
 
+    /*
+     * It tells its Split how it floats, and its size and limits (`floats.ts`), and reads
+     * back where it lies: beside the others, or over them, from which edge.
+     */
+    const asked = floatOf(float);
+    const inSplit = Boolean(split);
+    useIsomorphicLayoutEffect(() => {
+      const node = self.current;
+      const parent = node?.parentElement;
+      if (!inSplit || !node || !parent) return;
+      return floatsOf(parent).ask(node, asked, { size, min, max });
+    }, [inSplit, asked, size, min, max]);
+    const floats = useFloatsOf(() =>
+      inSplit ? self.current?.parentElement : null,
+    );
+    const mode = floats?.modeOf(self.current);
+    const over = mode === "over";
+    const side = (self.current && floats?.over?.get(self.current)) || "end";
+    const share = self.current ? floats?.shares.get(self.current) : undefined;
+    // A Panel of its own in it, whose close button puts the pane away.
+    const held = Boolean(
+      self.current && floats?.holds.get(self.current)?.closer,
+    );
+    /*
+     * A pane the page hides stays hidden over the others too, with no toggle of the
+     * Split's: only a toggle of the page's own for it (`PanelToggle`) opens it there.
+     */
+    const away =
+      Boolean(hidden) && !(self.current && floats?.toggled.has(self.current));
+
+    /*
+     * Its drawer, the one every template's panel is (`useDrawer`): beside the others it
+     * always shows; over them it starts shut, takes focus as it opens, and keeps the rest
+     * of the Split out of reach until it is put away.
+     */
+    const ownId = useUniqueId().replace(/:/g, "");
+    const paneId = id ?? `split-pane-${ownId}`;
+    const drawer = useDrawer({
+      id: paneId,
+      beside: mode === undefined ? undefined : !over,
+      defaultOpen: true,
+      collapses: false,
+      side,
+      // Each only while it floats, once the rules that float it have come.
+      focus: (pane) => ownFloating()?.into(pane),
+      followFocus: (find) => floats && (floats.follow ??= following().to)(find),
+      cover: () =>
+        (self.current && ownFloating()?.coveredBy(self.current)) || [],
+    });
+    const latest = useRef(drawer);
+    latest.current = drawer;
+    const [steady] = useState(() => ({
+      setOpen: (next: boolean) => latest.current.setOpen(next),
+      close: () => latest.current.close(),
+    }));
+    // What the Split draws for it, and a Body: its wash, and its toggle.
+    useIsomorphicLayoutEffect(() => {
+      const node = self.current;
+      if (!floats || !node) return;
+      floats.report(
+        node,
+        over && !away
+          ? {
+              id: paneId,
+              side,
+              label,
+              open: drawer.open,
+              shown: drawer.shown,
+              opened: drawer.opened,
+              panel: held,
+              scrim: drawer.wash,
+              ...steady,
+            }
+          : null,
+      );
+    });
+    useEffect(() => {
+      const node = self.current;
+      return () => {
+        if (node) floats?.report(node, null);
+      };
+    }, [floats]);
+
+    /*
+     * Over the others with no Panel in it, whose close button is its own, it has one of
+     * its own (below). A Panel drawn in it only now (its resource had still to come)
+     * brings its own, and the pane's goes: focus on it is handed to the Panel's, read as
+     * the render begins, while the button is still there (`handOver`).
+     */
+    const rules = ownFloating();
+    const barred = over && !held && !away && Boolean(rules);
+    const wasBarred = useRef(barred);
+    const handing = useRef(false);
+    if (wasBarred.current && !barred && over)
+      handing.current = Boolean(ownFloating()?.onOwnClose(self.current));
+    useIsomorphicLayoutEffect(() => {
+      wasBarred.current = barred;
+      if (!handing.current) return;
+      handing.current = false;
+      if (self.current) ownFloating()?.handOver(self.current);
+    }, [barred]);
+
     return (
       <Tag
         ref={(node: HTMLElement | null) => {
           self.current = node;
+          drawer.pane.current = node;
           assign(ref, node);
         }}
+        // Over the others it is named, for its toggle's `aria-controls`.
+        id={id ?? (over ? paneId : undefined)}
         className={["clover-split-pane", className].filter(Boolean).join(" ")}
         data-split-key={key || undefined}
         data-sized={size !== undefined ? "" : undefined}
@@ -176,17 +511,51 @@ export const SplitPane = forwardRef<HTMLElement, SplitPaneProps>(
             /*
              * Its minimum holds in the layout as well as while dragging: inline, so it
              * holds without the stylesheet, and 0 without one, so a pane can shrink past
-             * its content. Beside a sized pane, it is the sized pane that gives way.
+             * its content. Beside a sized pane, it is the sized pane that gives way. Over
+             * the others, or sharing a row too narrow for them, it has none to hold; nor
+             * while its Split holds still for its rules, so the page never scrolls
+             * sideways meanwhile.
              */
-            minWidth: cssLength(min) ?? 0,
+            minWidth:
+              over || share || split?.arranging ? 0 : (cssLength(min) ?? 0),
             "--clover-split-size":
               dragged !== undefined ? `${dragged}px` : cssLength(size),
             "--clover-split-max": cssLength(max),
+            // Its share of a row too narrow for its panes (`Split.css`).
+            "--clover-split-share": share,
+            // Over the others (a layout's own drawer too, which marks it), as wide as
+            // its size, where that is a length of its own.
+            "--clover-split-over":
+              over || (rest as Record<string, unknown>)["data-float"] === "over"
+                ? ownLength(size)
+                : undefined,
             ...style,
           } as React.CSSProperties
         }
+        // Over the others the Split shows and hides it; beside them, the page.
+        hidden={over ? !drawer.shown : hidden}
+        // What focus moves to under its close button's bar comes out from under it.
+        onFocus={(event: React.FocusEvent<HTMLElement>) => {
+          if (barred && self.current)
+            ownFloating()?.keepClearOfBar(self.current, event.target);
+          onFocus?.(event);
+        }}
         {...rest}
+        {...(over && {
+          "data-float": "over",
+          "data-side": side,
+          "data-open": drawer.opened,
+        })}
       >
+        {/*
+         * Over the others with no Panel in it, whose close button is its own: a bar along
+         * its top holding one, so there is always a control that puts it away.
+         */}
+        {barred && rules && (
+          <div className="clover-split-close">
+            <rules.PaneClose onClose={steady.close} />
+          </div>
+        )}
         {children}
       </Tag>
     );
@@ -236,20 +605,35 @@ export const SplitHandle = forwardRef<HTMLDivElement, SplitHandleProps>(
       [limits, split],
     );
 
-    // The separator's value, for assistive technology: refreshed as the split resizes.
+    /*
+     * The separator's value, for assistive technology. And whether it has anything to
+     * move: with no sized pane beside it, or none that has room to give or take, it is
+     * not shown (`data-still`). Each is set only as it changes, so it can be read often.
+     */
+    const [still, setStill] = useState(false);
     const update = useCallback(() => {
       const found = limits();
-      if (found)
-        setValue({
-          now: found.sized.getBoundingClientRect().width,
-          min: found.min,
-          max: found.max,
-        });
+      setStill(isStill(found));
+      if (!found) return;
+      const now = found.sized.getBoundingClientRect().width;
+      setValue((was) =>
+        was && was.now === now && was.min === found.min && was.max === found.max
+          ? was
+          : { now, min: found.min, max: found.max },
+      );
     }, [limits]);
+    const latest = useRef(update);
+    latest.current = update;
+    /*
+     * Read after each render: the Split's sizes have changed (a drag, a key, a click), or
+     * the page has given a pane beside it another size or other limits, so what the
+     * handle can move has changed. And as the Split resizes, below.
+     */
+    useEffect(update);
+    const container = split?.element;
     useEffect(() => {
-      const container = split?.element.current;
-      update();
-      if (!container || typeof ResizeObserver === "undefined") return;
+      const node = container?.current;
+      if (!node || typeof ResizeObserver === "undefined") return;
       /*
        * A frame after each resize, not as the observer reports: the value is state, and
        * Preact (the elements') renders it at once, which changes the layout mid-report,
@@ -259,14 +643,14 @@ export const SplitHandle = forwardRef<HTMLDivElement, SplitHandleProps>(
       let frame = 0;
       const observer = new ResizeObserver(() => {
         cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(update);
+        frame = requestAnimationFrame(() => latest.current());
       });
-      observer.observe(container);
+      observer.observe(node);
       return () => {
         cancelAnimationFrame(frame);
         observer.disconnect();
       };
-    }, [update, split, split?.sizes]);
+    }, [container]);
 
     const percent = (px: number) =>
       Math.round((px / (split?.element.current?.clientWidth || 1)) * 100);
@@ -296,6 +680,43 @@ export const SplitHandle = forwardRef<HTMLDivElement, SplitHandleProps>(
     useEffect(() => () => gestures.dispose(), [gestures]);
     const label = rest["aria-label"] ?? t("splitHandle");
 
+    /*
+     * Beside a pane that is shut, or lies over the others, the handle goes too (Mat,
+     * 2026-12-04: "we should not see the split if it is closed/not moveable"): a bar that
+     * sizes nothing is nothing to see, and no stop for the keyboard. It comes back with
+     * the pane, never from a `hidden` of the page's own. The Split is its parent, read
+     * from the handle: the Split's own ref is not set again yet as a child's effect runs.
+     * A pane that comes or goes, or floats, by its Split's doing renders no handle: what
+     * the handle can move is read again here, as `<clover-split-handle>` does.
+     */
+    const ownHidden = rest.hidden !== undefined;
+    const hid = useRef(false);
+    useIsomorphicLayoutEffect(() => {
+      const handle = self.current;
+      const row = handle?.parentElement;
+      if (!handle || !row) return;
+      const follow = () => {
+        if (ownHidden) return;
+        const shut = shutBeside(handle);
+        if (shut && !handle.hidden) handle.hidden = hid.current = true;
+        else if (!shut && hid.current) {
+          hid.current = false;
+          handle.hidden = false;
+        }
+      };
+      follow();
+      const watch = new MutationObserver(() => {
+        follow();
+        latest.current();
+      });
+      watch.observe(row, {
+        attributes: true,
+        subtree: true,
+        attributeFilter: ["hidden", "data-sized", "data-float"],
+      });
+      return () => watch.disconnect();
+    }, [ownHidden]);
+
     return (
       <div
         ref={(node) => {
@@ -313,6 +734,8 @@ export const SplitHandle = forwardRef<HTMLDivElement, SplitHandleProps>(
         aria-valuemax={value ? percent(value.max) : undefined}
         tabIndex={0}
         className={["clover-split-handle", className].filter(Boolean).join(" ")}
+        // Nothing to move: out of sight and out of reach, its place in the row kept.
+        data-still={still ? "" : undefined}
         onPointerDown={(event) => {
           onPointerDown?.(event);
           gestures.down(event);

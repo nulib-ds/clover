@@ -139,6 +139,7 @@ export const panelToggle: ElementSpec = {
   attributes: {
     controls: { prop: "controls", type: "string" },
     side: { prop: "side", type: ["start", "end"] },
+    label: { prop: "label", type: "string" },
   },
   events: {
     "clover-open-change": {
@@ -151,7 +152,7 @@ export const panelToggle: ElementSpec = {
 export const panelToggleDocs: ElementDocs = {
   name: "CloverPanelToggleElement",
   description:
-    "A button that shows and hides an element, the information panel's or any, by its id: open while it is not hidden. In a clover-body, it is one of the Body's controls; elsewhere, a button where it is.",
+    "A button that shows and hides an element, the information panel's or any, by its id: open while it is not hidden. In a clover-body, it is one of the Body's controls; elsewhere, a button where it is. Where it names a clover-split-pane, or what one holds, it is that pane's toggle: its clover-split draws none of its own for the pane, and while the split floats the pane over the others, the toggle opens it there and puts it away.",
   attributes: {
     controls: {
       description: "The id of what it shows and hides.",
@@ -160,12 +161,16 @@ export const panelToggleDocs: ElementDocs = {
       description:
         "The side of the Body the panel is on: end (the default) or start. Among the Body's controls it keeps that side's top corner, and its glyph draws the panel there.",
     },
+    label: {
+      description:
+        'Its name, where it shows something other than the information panel ("Pages"). Clover\'s "More information", by default.',
+    },
   },
   events: {
     "clover-open-change": {
       detail: "{ open: boolean }",
       description:
-        "It was pressed, to show (open) or hide what it controls. Cancel it (preventDefault) to leave that as it is.",
+        "It was pressed, to show (open) or hide what it controls. Cancel it (preventDefault) to leave that as it is. Sent too, with nothing to cancel, as a pane it names, floating over the others of its clover-split, is put away by Escape, its close button or a press beside it.",
     },
   },
 };
@@ -179,7 +184,7 @@ export const split: ElementSpec = {
 export const splitDocs: ElementDocs = {
   name: "CloverSplitElement",
   description:
-    "Panes side by side, its clover-split-pane children, divided by clover-split-handle bars that share the width, dragged, clicked or moved by keyboard.",
+    "Panes side by side, its clover-split-pane children, divided by clover-split-handle bars that share the width, dragged, clicked or moved by keyboard. Where the panes do not fit side by side, on the split's own width, its side panes float over the others, each from its own edge, shut until a toggle opens it (a clover-split-pane's float); the panes left in the row share its width. It never stacks its panes, and leaves none without room or without a toggle.",
   attributes: {
     "storage-key": {
       description:
@@ -197,6 +202,8 @@ export const splitPane: ElementSpec = {
     min: { prop: "min", type: "string" },
     max: { prop: "max", type: "string" },
     name: { prop: "name", type: "string" },
+    float: { prop: "float", type: "string" },
+    label: { prop: "label", type: "string" },
   },
 };
 export const splitPaneDocs: ElementDocs = {
@@ -208,11 +215,24 @@ export const splitPaneDocs: ElementDocs = {
       description:
         "Its width to start with: pixels, or a length in px, rem or % of the split.",
     },
-    min: { description: "The narrowest it may be." },
+    min: {
+      description:
+        "The narrowest it may be, beside the others and under a handle.",
+    },
     max: { description: "The widest a handle may make it." },
     name: {
       description:
         "The name its size is remembered under (with the split's storage-key). Its place among the panes, by default.",
+    },
+    float: {
+      description:
+        'Whether it floats over the split\'s other panes, from its own edge, shut until its toggle opens it: present or "auto", where the panes do not fit side by side; a width ("48rem", "768"), while the split is narrower than that; "always", at every width; "false" or "never", so it stays in the row. Its toggle is a clover-panel-toggle that names it, else one the split draws: among the controls of a clover-body in the row, or along its own top.',
+      default:
+        "auto for a pane with a size, or one that holds a clover-panel; never for any other, and for the pane that holds a clover-body",
+    },
+    label: {
+      description:
+        'What it is, for the name of the toggle the split draws for it while it floats ("Pages"). Clover\'s "More information", by default.',
     },
   },
 };
@@ -226,6 +246,6 @@ export const splitHandle: ElementSpec = {
 export const splitHandleDocs: ElementDocs = {
   name: "CloverSplitHandleElement",
   description:
-    "The bar between two clover-split-panes, a focusable separator with a grip at its middle: drag it; click or tap it to step the pane through its narrowest, own and widest widths; or move it with the arrow keys, Home and End. Named Resize panels, or by its aria-label.",
+    "The bar between two clover-split-panes, a focusable separator with a grip at its middle: drag it; click or tap it to step the pane through its narrowest, own and widest widths; or move it with the arrow keys, Home and End. Named Resize panels, or by its aria-label. Not shown, and out of the tab order, where it has nothing to move: beside a pane that is hidden or floats over the others, or one with no room to resize.",
   attributes: {},
 };

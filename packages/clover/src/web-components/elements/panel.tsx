@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { Panel, type PanelProps, Tab } from "../../components/Panel/Panel";
+import { floaterAround } from "../../components/Split/floats";
 import type { HostedProps } from "../host";
 import { Copy, Moved, slotOf, useWatched } from "./nodes";
 
@@ -76,7 +77,9 @@ function hideClosed(panel: HTMLElement) {
  * moved into its section when the section first opens, and its label is its `label`, or a
  * copy of its `slot="label"` child. `value` is where it opens, and shows another tab when
  * it changes; the reader's choice is told by `clover-value-change`. Closable, it closes as
- * `clover-close` lets it: what its toggle shows, or itself, hidden.
+ * `clover-close` lets it: what its toggle shows, or itself, hidden. In a
+ * `<clover-split-pane>` its split floats over the others, it has its close button
+ * without `closable`, and closing puts the pane away, as the split does.
  */
 export function PanelElement({ hosted, props }: HostedProps) {
   const element = hosted.element;
@@ -109,7 +112,10 @@ export function PanelElement({ hosted, props }: HostedProps) {
       onClose={
         closable
           ? () => {
-              if (onClose()) hideClosed(element);
+              // Canceled, it stays: `Panel` leaves a pane its split floats open too.
+              if (!onClose()) return false;
+              // In a pane its split floats over the others, the split puts it away.
+              if (!floaterAround(element)) hideClosed(element);
             }
           : undefined
       }

@@ -319,7 +319,8 @@ const Controls: React.FC<CanvasControlsProps> = ({
       onClick={() => setAnnotationsOpen((open) => !open)}
       onPrepare={() => setAnnotationsWanted(true)}
       expanded={annotationsOpen}
-      controls={annotationsMenuId}
+      // Named only while it is drawn, open (WCAG 4.1.2), as every menu's control is.
+      controls={annotationsOpen ? annotationsMenuId : undefined}
     >
       <Comment />
     </Button>
@@ -405,7 +406,7 @@ const Controls: React.FC<CanvasControlsProps> = ({
         glyph: <Choice />,
         onClick: () => setChoiceOpen((open) => !open),
         expanded: choiceOpen,
-        controls: menuId,
+        controls: choiceOpen ? menuId : undefined,
       });
     }
     return specs;
@@ -432,7 +433,7 @@ const Controls: React.FC<CanvasControlsProps> = ({
           lang={langOf("playerChapters")}
           onClick={() => setChaptersOpen((open) => !open)}
           expanded={chaptersOpen}
-          controls={chaptersMenuId}
+          controls={chaptersOpen ? chaptersMenuId : undefined}
         >
           <Chapters />
         </Button>
@@ -454,7 +455,8 @@ const Controls: React.FC<CanvasControlsProps> = ({
           lang={langOf("mapLabel")}
           onClick={onPlaceToggle}
           expanded={placeOpen}
-          controls={placeId}
+          // The place's box is drawn once it first opens.
+          controls={placeOpen ? placeId : undefined}
         >
           <Place />
         </Button>

@@ -451,6 +451,12 @@ export function MapView({
   const [hint, showHint] = useGestureHint();
   const near = useNearViewport(box);
   const [map, setMap] = useState<any>(null);
+  /*
+   * The map as soon as MapLibre has made it and its controls, before its basemap's style
+   * has loaded (`map`): what names them reads it, so they are Clover's, marked with their
+   * language, even where the style never loads (WCAG 3.1.2, 4.1.2).
+   */
+  const [made, setMade] = useState<any>(null);
   // MapLibre's controls, each with Clover's glyph and popover in it.
   const [tips, setTips] = useState<{ element: Element; key: string }[]>([]);
   const [failed, setFailed] = useState(false);
@@ -672,8 +678,27 @@ export function MapView({
          */
         instance.touchZoomRotate?.disableRotation?.();
         instance.keyboard?.disableRotation?.();
+        setMade(instance);
+        /*
+         * A basemap's style that never loads (the address answers no style, or the page's
+         * policy refuses it) leaves no map to load: said, as a map that cannot start is,
+         * rather than left loading. Only the style's own failure: a tile's or a sprite's
+         * leaves the map. MapLibre prints an error only where nothing listens for one, so
+         * this prints each, as it would have.
+         */
+        let loaded = false;
+        const style = new URL(styleUrl ?? DEFAULT_STYLE_URL, location.href)
+          .href;
+        instance.on("error", (event: any) => {
+          console.error(event?.error ?? event);
+          const url = event?.error?.url;
+          if (!live || loaded || event?.sourceId || typeof url !== "string")
+            return;
+          if (new URL(url, location.href).href === style) setFailed(true);
+        });
         instance.on("load", () => {
           if (!live) return;
+          loaded = true;
           if (!styleUrl) applyDefaultBasemap(instance);
           /*
            * Credits behind their ⓘ, one press away, as the Canvas's information is: closed
@@ -1059,6 +1084,7 @@ export function MapView({
       reread.current = null;
       framed.current = "";
       setMap(null);
+      setMade(null);
     };
     // Style, worker and wheel are read once: a new map would be a new viewer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1147,8 +1173,8 @@ export function MapView({
   // MapLibre's canvas is the map's one region (in a panel, a group in its section's):
   // named in the reader's language, and described by how many places follow it.
   useEffect(() => {
-    if (!map) return;
-    const canvas = map.getCanvas();
+    if (!made) return;
+    const canvas = made.getCanvas();
     canvas.setAttribute("role", landmark ? "region" : "group");
     // Each name carries its language where it is not the page's (WCAG 3.1.2).
     const mark = (element: Element, lang: string | undefined) => {
@@ -1183,7 +1209,7 @@ export function MapView({
     // The credits are the basemap's: English for Clover's own, unknown for yours.
     const words = part?.querySelector(".maplibregl-ctrl-attrib-inner");
     if (words) mark(words, styleUrl ? undefined : "en");
-  }, [map, t, langOf, described, aboutId, landmark, styleUrl]);
+  }, [made, t, langOf, described, aboutId, landmark, styleUrl]);
 
   // The overlays: one canvas source each, under the places.
   const drawn = useRef<Record<string, string>>({});

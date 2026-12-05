@@ -97,7 +97,13 @@ const LAZY_MODULES = [
   // Items' masonry layout, which spans each item over the rows its height needs.
   "/components/Items/masonry.ts",
   // A floating drawer's drag, loaded as one first floats.
-  "/templates/shared/dragToClose.ts",
+  "/components/Split/dragToClose.ts",
+  /*
+   * A Split's own floating: its rules, its wash and its panes' close button, loaded as a
+   * Split that floats panes of its own mounts. A template's Split never loads them.
+   */
+  "/components/Split/floating.ts",
+  "/components/Split/FloatParts.tsx",
   // Every language but English, the first time Clover is to speak it.
   ...[
     "es",

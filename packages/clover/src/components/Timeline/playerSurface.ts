@@ -30,9 +30,7 @@ export const playerSurface: MakeSurface = (host) => {
   };
   const onDown = (event: PointerEvent) => {
     down =
-      event.isPrimary &&
-      event.button === 0 &&
-      (event.target === host || event.target === video)
+      event.isPrimary && event.button === 0 && event.target === host
         ? {
             x: event.clientX,
             y: event.clientY,
@@ -58,12 +56,18 @@ export const playerSurface: MakeSurface = (host) => {
     video?.remove();
     video = next;
     if (!video) return;
+    /*
+     * The pointer passes through to the viewport, as on a Canvas (`DomLayers`), so a
+     * press never puts focus on the video, which is no stop of its own
+     * (`useMediaElement`): the viewport keeps it, named and ringed (WCAG 2.4.7).
+     */
     Object.assign(video.style, {
       position: "absolute",
       inset: "0",
       width: "100%",
       height: "100%",
       objectFit: "contain",
+      pointerEvents: "none",
     });
     video.classList.add("clover-canvas-dom-media");
     host.append(video);

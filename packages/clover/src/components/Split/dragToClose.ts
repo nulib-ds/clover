@@ -138,7 +138,7 @@ export function attach(element: HTMLElement, latest: Latest): () => void {
         return;
       }
       /*
-       * Its own slide out ends where this does, off its edge (`--clover-template-out`, the
+       * Its own slide out ends where this does, off its edge (`--clover-split-out`, the
        * drawer's, else a whole width), so the drag hands the rest of the way to its
        * `transform`, from where it was let go: the slide, as it closes, finds the same
        * motion already running and leaves it be, and nothing jumps back to where it
@@ -149,7 +149,7 @@ export function attach(element: HTMLElement, latest: Latest): () => void {
       element.style.transform = `translateX(${offset * toward}px)`;
       element.getBoundingClientRect();
       element.style.transition = `transform ${exit}`;
-      element.style.transform = `var(--clover-template-out, translateX(${toward * 100}%))`;
+      element.style.transform = `var(--clover-split-out, translateX(${toward * 100}%))`;
       move(
         [latest.current.alongside?.current],
         `${width * toward}px 0`,

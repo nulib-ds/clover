@@ -42,6 +42,8 @@ import { stubViewport } from "../Canvas/testing/viewport";
 /** A MapLibre that records what is asked of it, and loads at once. */
 const maps: FakeMap[] = [];
 let failNext = false;
+// The next map's basemap never loads, until a test fires its `load` (or its style fails).
+let holdNext = false;
 
 function toggled() {
   const handler = {
@@ -91,7 +93,8 @@ class FakeMap {
     credits.setAttribute("aria-label", label);
     attrib.append(credits);
     options.container?.append?.(this.canvas, attrib);
-    queueMicrotask(() => this.fire("load", {}));
+    if (holdNext) holdNext = false;
+    else queueMicrotask(() => this.fire("load", {}));
   }
   on(event: string, layer: any, fn?: any) {
     if (typeof layer === "function") this.handlers.push({ event, fn: layer });
@@ -1919,6 +1922,57 @@ describe("Map", () => {
     expect(
       await screen.findByRole("option", { name: "Place 1" }),
     ).toBeInTheDocument();
+  });
+
+  it("names its controls in Clover's words, and says so, where its basemap's style never loads", async () => {
+    holdNext = true;
+    const printed = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { container } = render(
+      <CloverMap navPlace={{ type: "Point", coordinates: [0, 0] }} />,
+    );
+    await waitFor(() => expect(maps).toHaveLength(1));
+    // Clover's names and popovers before the style is in, never MapLibre's tooltips.
+    const credits = container.querySelector(".maplibregl-ctrl-attrib-button")!;
+    await waitFor(() => expect(credits).not.toHaveAttribute("title"));
+    expect(credits).toHaveAttribute("aria-label", "Map credits");
+    // As MapLibre fails a style it cannot read: an error with its address, and no load.
+    act(() =>
+      maps[0].fire("error", {
+        error: Object.assign(new Error("Not Found"), {
+          status: 404,
+          url: maps[0].options.style,
+        }),
+      }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The map could not be shown.",
+    );
+    // Printed, as MapLibre prints an error nothing listens for.
+    expect(printed).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the map where a tile or a sprite fails before its style loads", async () => {
+    holdNext = true;
+    const printed = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<CloverMap navPlace={{ type: "Point", coordinates: [0, 0] }} />);
+    await waitFor(() => expect(maps).toHaveLength(1));
+    const failure = (url: string) =>
+      Object.assign(new Error("Not Found"), { status: 404, url });
+    act(() => {
+      maps[0].fire("error", {
+        sourceId: "openmaptiles",
+        error: failure(maps[0].options.style),
+      });
+      maps[0].fire("error", {
+        error: failure("https://tiles.openfreemap.org/sprites/liberty.json"),
+      });
+      maps[0].fire("load", {});
+    });
+    expect(
+      await screen.findByRole("option", { name: "Place 1" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(printed).toHaveBeenCalledTimes(2);
   });
 
   // Mat, 2026-11-13: a place asked for from Annotations is framed in the Body's map, and

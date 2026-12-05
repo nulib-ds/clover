@@ -205,8 +205,15 @@ button.clover-canvas-button[data-button="rotate-left"] svg {
   scale: -1 1;
 }
 
-/* The panel's toggle for a panel on the start side: its glyph's panel on the left. */
+/*
+ * The panel's toggle for a panel on the left: its glyph's panel on the left. That is a
+ * panel on the start side, or right to left, one at the end.
+ */
 button.clover-canvas-button[data-button="panel"][data-side="start"]:dir(ltr)
+  svg,
+button.clover-canvas-button[data-button="panel"]:not([data-side="start"]):dir(
+    rtl
+  )
   svg {
   scale: -1 1;
 }

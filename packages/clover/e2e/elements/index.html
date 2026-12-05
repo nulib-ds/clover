@@ -49,7 +49,12 @@
         display: grid;
         gap: 1rem;
       }
-      /* The containers' layout: the split as tall as a Body, the panel's pane scrolling. */
+      /*
+       * The containers' layout: the split as tall as a Body, the panel's pane scrolling.
+       * Where the two do not fit side by side (a phone's width), the split floats the
+       * panel's pane over the Body, shut until the Body's toggle opens it: the page
+       * writes no rule of its own for that (WCAG 1.4.10).
+       */
       .containers clover-split {
         height: 70vh;
       }
@@ -76,20 +81,6 @@
         justify-content: center;
         margin: 0;
         padding: 1rem;
-      }
-      /*
-       * A phone's width holds neither pane's minimum beside the other: the page stacks
-       * them, as Default floats its panel there, and drops the bar, which only resizes
-       * side by side (WCAG 1.4.10).
-       */
-      @media (max-width: 40rem) {
-        .containers clover-split {
-          flex-direction: column;
-          height: auto;
-        }
-        .containers clover-split-handle {
-          display: none;
-        }
       }
     </style>
   </head>

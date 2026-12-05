@@ -4,6 +4,7 @@ import { useUniqueId } from "../../ui/useUniqueId";
 
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
 import Button from "../../ui/Button";
+import { useFloaterFor, useFloaterTold } from "../Split/useFloats";
 
 export interface PanelToggleProps {
   /** Whether the panel is showing. */
@@ -16,6 +17,12 @@ export interface PanelToggleProps {
    * Body's controls it keeps that side's top corner, and its glyph draws the panel there.
    */
   side?: "start" | "end";
+  /**
+   * Its name, where it shows something other than the information panel ("Pages"): a
+   * `SplitPane`'s `label`, for the toggle its Split draws. Default: Clover's "More
+   * information".
+   */
+  label?: string;
 }
 
 /**
@@ -28,20 +35,58 @@ export interface PanelToggleProps {
  * </Clover.Body>
  * <Clover.Panel id="panel" hidden={!open} />
  * ```
+ *
+ * Where `controls` names a `SplitPane`, or what one holds, it is that pane's toggle: its
+ * `Split` draws none of its own for the pane, and while the Split floats the pane over
+ * the others, the toggle opens it there and puts it away, whatever `open` says, and
+ * still tells `onOpenChange`. It tells it too as the pane is put away there by anything
+ * else (Escape, its close button, a press beside it), so a pane put away over the others
+ * is hidden beside them as well, as a template's panel is.
  */
 export function PanelToggle({
   open,
   onOpenChange,
   controls,
+  ...rest
+}: PanelToggleProps) {
+  const floater = useFloaterFor(controls);
+  const set = useFloaterTold(floater, onOpenChange);
+  return (
+    <PanelToggleButton
+      {...rest}
+      open={floater ? floater.open : open}
+      // The pane's own name too, which its drawer finds the toggle by.
+      controls={
+        floater && controls !== floater.id
+          ? `${controls} ${floater.id}`
+          : controls
+      }
+      onOpenChange={(next) => {
+        if (floater) set(next);
+        onOpenChange(next);
+      }}
+    />
+  );
+}
+
+/**
+ * The button itself, apart from what it opens: `PanelToggle`'s, a Split's own toggles
+ * (`FloatToggles.tsx`) and `<clover-panel-toggle>`'s.
+ */
+export function PanelToggleButton({
+  open,
+  onOpenChange,
+  controls,
   side,
+  label,
 }: PanelToggleProps) {
   const { t, langOf } = useCloverTranslation();
   const id = useUniqueId().replace(/:/g, "");
   return (
     <Button
       id={`panel-${id}`}
-      label={t("informationPanelToggle")}
-      lang={langOf("informationPanelToggle")}
+      label={label ?? t("informationPanelToggle")}
+      lang={label ? undefined : langOf("informationPanelToggle")}
       expanded={open}
       controls={controls}
       side={side === "start" ? side : undefined}

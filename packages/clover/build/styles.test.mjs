@@ -392,7 +392,9 @@ test("what a sheet loaded with its code styles fades up as it arrives", () => {
       (part) =>
         !ARRIVES_INSIDE.includes(part) &&
         !rulesIn(read(`styles/${part}.css`)).some(arrives),
-    ).map((part) => `${part}.css: animation: var(--clover-arrive) on its roots`),
+    ).map(
+      (part) => `${part}.css: animation: var(--clover-arrive) on its roots`,
+    ),
     [],
   );
 });
@@ -682,14 +684,23 @@ const sourcesOf = (dir) =>
       ? [path]
       : [];
   });
+/*
+ * What only reads a class, or an element's name, draws nothing: a query
+ * (`closest(".clover-split-pane, clover-split-pane")`), `classList.contains(…)` or a
+ * `localName` compared. A part that finds the Split around it (the Panel, a Body) never
+ * draws what the Split's sheet styles.
+ */
+const READS =
+  /\b(?:closest|matches|querySelector(?:All)?|contains)(?:<[^>()]*>)?\(\s*(["'`])[^"'`]*\1\s*,?\s*\)|\blocalName\s*===\s*(["'`])[^"'`]*\2/g;
+
 /** The classes each part's code writes, whole words in its strings, by `drawing`. */
 function writtenBy(drawing) {
   const written = new Map();
   for (const file of sourcesOf(resolve(root, "src"))) {
     const classes = [
-      ...readFileSync(file, "utf8").matchAll(
-        /(?<=["'` ])clover-[\w-]+(?=["'` ])/g,
-      ),
+      ...readFileSync(file, "utf8")
+        .replace(READS, "")
+        .matchAll(/(?<=["'` ])clover-[\w-]+(?=["'` ])/g),
     ].map(([name]) => name);
     for (const part of drawing(file))
       written.set(part, new Set([...(written.get(part) ?? []), ...classes]));

@@ -15,46 +15,47 @@ description: "Every component's class and the data-* states to select in your CS
 The web components render the same classes, with no shadow root, so one stylesheet serves
 both flavors.
 
-| Component                     | Class                                                                                                      |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Root                          | `.clover-root`                                                                                             |
-| The Viewer                    | `.clover-root`, with `.clover-template-default`, `.clover-template-document` or `.clover-template-gallery` |
-| Body                          | `.clover-body`                                                                                             |
-| Canvas                        | `.clover-canvas`                                                                                           |
-| Timeline                      | `.clover-canvas` and `.clover-timeline`                                                                    |
-| Scene                         | `.clover-canvas` and `.clover-scene`                                                                       |
-| Items                         | `.clover-items`, and `.clover-pager` as a pager                                                            |
-| Previous, Next, Position      | `.clover-pager-previous`, `.clover-pager-next`, `.clover-pager-position`                                   |
-| Status                        | `.clover-status`                                                                                           |
-| Panel                         | `.clover-panel`                                                                                            |
-| PanelToggle                   | `.clover-canvas-button` with `data-button="panel"`: every round control in the Body has the class          |
-| PanelPane                     | `.clover-template-panel`                                                                                   |
-| About                         | `.clover-about`, which Collection has too                                                                  |
-| Annotations                   | `.clover-annotations`                                                                                      |
-| Collection                    | `.clover-collection`                                                                                       |
-| CollectionSelect              | `.clover-collection-select`                                                                                |
-| Contents                      | `.clover-contents`                                                                                         |
-| Download                      | `.clover-download`                                                                                         |
-| Search                        | `.clover-content-search`                                                                                   |
-| Transcript                    | `.clover-transcript`                                                                                       |
-| Map                           | `.clover-geomap`                                                                                           |
-| Split, SplitPane, SplitHandle | `.clover-split`, `.clover-split-pane`, `.clover-split-handle`                                              |
-| ReadMore                      | `.clover-read-more`                                                                                        |
-| Label                         | `.clover-label`                                                                                            |
-| Thumbnail                     | `.clover-thumbnail`                                                                                        |
-| Summary                       | `.clover-summary`                                                                                          |
-| Metadata                      | `.clover-metadata`                                                                                         |
-| RequiredStatement             | `.clover-required-statement`                                                                               |
-| Rights                        | `.clover-rights`                                                                                           |
-| Homepage                      | `.clover-homepage`                                                                                         |
-| SeeAlso                       | `.clover-see-also`                                                                                         |
-| Rendering                     | `.clover-rendering`                                                                                        |
-| PartOf                        | `.clover-part-of`                                                                                          |
-| Id                            | `.clover-id`                                                                                               |
-| Provider                      | `.clover-provider`                                                                                         |
-| Logo                          | `.clover-logo`                                                                                             |
-| Value                         | `.clover-value`                                                                                            |
-| Every title                   | `.clover-title`                                                                                            |
+| Component                     | Class                                                                                                                            |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Root                          | `.clover-root`                                                                                                                   |
+| The Viewer                    | `.clover-root`, with `.clover-template-default`, `.clover-template-document` or `.clover-template-gallery`                       |
+| Body                          | `.clover-body`                                                                                                                   |
+| Canvas                        | `.clover-canvas`                                                                                                                 |
+| Timeline                      | `.clover-canvas` and `.clover-timeline`                                                                                          |
+| Scene                         | `.clover-canvas` and `.clover-scene`                                                                                             |
+| Items                         | `.clover-items`, and `.clover-pager` as a pager                                                                                  |
+| Previous, Next, Position      | `.clover-pager-previous`, `.clover-pager-next`, `.clover-pager-position`                                                         |
+| Status                        | `.clover-status`                                                                                                                 |
+| Panel                         | `.clover-panel`                                                                                                                  |
+| PanelToggle                   | `.clover-canvas-button` with `data-button="panel"`: every round control in the Body has the class                                |
+| PanelPane                     | `.clover-template-panel`                                                                                                         |
+| About                         | `.clover-about`, which Collection has too                                                                                        |
+| Annotations                   | `.clover-annotations`                                                                                                            |
+| Collection                    | `.clover-collection`                                                                                                             |
+| CollectionSelect              | `.clover-collection-select`                                                                                                      |
+| Contents                      | `.clover-contents`                                                                                                               |
+| Download                      | `.clover-download`                                                                                                               |
+| Search                        | `.clover-content-search`                                                                                                         |
+| Transcript                    | `.clover-transcript`                                                                                                             |
+| Map                           | `.clover-geomap`                                                                                                                 |
+| Split, SplitPane, SplitHandle | `.clover-split`, `.clover-split-pane`, `.clover-split-handle`                                                                    |
+| A pane over the others        | `.clover-split-edge`, its toggles' bar; `.clover-split-close`, its close button's bar; `.clover-split-scrim`, the wash beside it |
+| ReadMore                      | `.clover-read-more`                                                                                                              |
+| Label                         | `.clover-label`                                                                                                                  |
+| Thumbnail                     | `.clover-thumbnail`                                                                                                              |
+| Summary                       | `.clover-summary`                                                                                                                |
+| Metadata                      | `.clover-metadata`                                                                                                               |
+| RequiredStatement             | `.clover-required-statement`                                                                                                     |
+| Rights                        | `.clover-rights`                                                                                                                 |
+| Homepage                      | `.clover-homepage`                                                                                                               |
+| SeeAlso                       | `.clover-see-also`                                                                                                               |
+| Rendering                     | `.clover-rendering`                                                                                                              |
+| PartOf                        | `.clover-part-of`                                                                                                                |
+| Id                            | `.clover-id`                                                                                                                     |
+| Provider                      | `.clover-provider`                                                                                                               |
+| Logo                          | `.clover-logo`                                                                                                                   |
+| Value                         | `.clover-value`                                                                                                                  |
+| Every title                   | `.clover-title`                                                                                                                  |
 
 Add a state to the class to style that state alone:
 
@@ -90,7 +91,14 @@ Add a state to the class to style that state alone:
 | `.clover-content-search`                       | `data-status`        | `idle`, `loading`, `ready`, `error`                                                               |
 | `.clover-content-search`, `.clover-transcript` | `data-sticky`        | Present when its field holds at the top as it scrolls                                             |
 | `.clover-geomap`                               | `data-status`        | `loading`, `ready`, `error`                                                                       |
+| `.clover-split`                                | `data-float`         | `shut` while a pane floats out of sight, `over` while one is open over the others                 |
+| `.clover-split`                                | `data-tight`         | Present when the panes left in the row share a width too narrow for them                          |
+| `.clover-split`                                | `data-edges`         | Present when it has a bar of toggles along its top                                                |
+| `.clover-split-pane`                           | `data-float`         | `over` while it floats over the others                                                            |
+| `.clover-split-pane`, `.clover-split-edge`     | `data-side`          | `start`, `end`: the edge it floats from                                                           |
+| `.clover-split-pane`                           | `data-open`          | `true` while it is open over the others, `false`                                                  |
 | `.clover-split-handle`                         | `data-dragging`      | Present while held                                                                                |
+| `.clover-split-handle`                         | `data-still`         | Present where it has no room to resize a pane; it isn't shown                                     |
 | `.clover-summary`                              | `data-read-more`     | `open`, once Read more shows it whole                                                             |
 
 Here a grid's [`--clover-items-size`](/docs/styling/variables#items-summary-logo-map-and-search):

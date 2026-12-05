@@ -87,12 +87,13 @@ One section of a `Panel`: a tab, or a heading in an accordion. It renders nothin
 A round button that shows and hides the panel. As a child of `Body`, it sits among the
 Canvas's controls.
 
-| Prop           | Type                      | Default  | Description                                                                                                                           |
-| -------------- | ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `open`         | `boolean`                 | Required | Whether the panel is showing.                                                                                                         |
-| `onOpenChange` | `(open: boolean) => void` | Required | Called with `!open` when pressed.                                                                                                     |
-| `controls`     | `string`                  | —        | The panel's `id`, for `aria-controls`.                                                                                                |
-| `side`         | `"start" \| "end"`        | `"end"`  | The side of the Body the panel is on. Among the Body's controls it keeps that side's top corner, and its glyph draws the panel there. |
+| Prop           | Type                      | Default            | Description                                                                                                                                                                                                              |
+| -------------- | ------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `open`         | `boolean`                 | Required           | Whether the panel is showing.                                                                                                                                                                                            |
+| `onOpenChange` | `(open: boolean) => void` | Required           | Called with `!open` when pressed, and with `false` when a SplitPane it names closes over the Body by Escape, its close button or a press beside it.                                                                      |
+| `controls`     | `string`                  | —                  | The panel's `id`, for `aria-controls`. Where it names a SplitPane, or what one holds, it opens that pane over the Body while the Split floats it ([Placing the toggle](/docs/composing/customizing#placing-the-toggle)). |
+| `side`         | `"start" \| "end"`        | `"end"`            | The side of the Body the panel is on. Among the Body's controls it keeps that side's top corner, and its glyph draws the panel there.                                                                                    |
+| `label`        | `string`                  | "More information" | Its name, where it shows something other than the Panel ("Pages").                                                                                                                                                       |
 
 ### About
 
