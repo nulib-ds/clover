@@ -14,7 +14,9 @@ import { asArray } from "../lib/asArray";
  * A small picture of a IIIF resource, for a list or a strip of them.
  *
  * - The resource's own `thumbnail` comes first; then, for a Canvas, the first image it
- *   paints; then its placeholder or accompanying Canvas's (video and sound).
+ *   paints, cut to the region of it the painting shows where it shows only part (an
+ *   `ImageApiSelector`'s, Cookbook 0299); then its placeholder or accompanying Canvas's
+ *   (video and sound).
  * - An image service is asked for nothing until its own `info.json` has been read (the
  *   renderer's cached fetch, so a Canvas shown later does not ask again), and then only
  *   as strictly as it says it can answer (`sizedImageUrl`): never more than the image has,
@@ -50,11 +52,31 @@ export interface ThumbnailSource {
 
 type Json = Record<string, any>;
 
-/** The first image a Canvas paints: a `Choice`'s first item, a SpecificResource's source. */
-function firstPaintedImage(container: Json | undefined): Json | undefined {
-  return paintedBodies(container).find(
-    ({ body }) => body.type === "Image" || (body.id && !body.type),
-  )?.body;
+/**
+ * A painted body (`paintedBodies`) as a source, where it is an image (`Image`, or a bare
+ * address with no type): all of it, or only the region of it the painting shows (an
+ * `ImageApiSelector`'s, Cookbook 0299), as the Canvas cuts it. A server that cannot cut
+ * the region gives the whole image at a size it lists (`orWhole`), never nothing.
+ */
+export function paintedImage({
+  body,
+  region,
+}: {
+  body: Json;
+  region?: string;
+}): ThumbnailSource | null {
+  if (body.type ? body.type !== "Image" : !body.id) return null;
+  const source = imageSource(body, region);
+  return source?.region === undefined ? source : { ...source, orWhole: true };
+}
+
+/** The first image a Canvas paints (a `Choice`'s first item, a SpecificResource's source). */
+function paintedSource(container: Json | undefined): ThumbnailSource | null {
+  for (const painted of paintedBodies(container)) {
+    const source = paintedImage(painted);
+    if (source) return source;
+  }
+  return null;
 }
 
 /**
@@ -111,9 +133,9 @@ export function thumbnailSource(resource: unknown): ThumbnailSource | null {
       "full",
       true,
     ) ??
-    imageSource(firstPaintedImage(value)) ??
-    imageSource(firstPaintedImage(value.placeholderContainer)) ??
-    imageSource(firstPaintedImage(value.accompanyingContainer))
+    paintedSource(value) ??
+    paintedSource(value.placeholderContainer) ??
+    paintedSource(value.accompanyingContainer)
   );
 }
 
@@ -152,9 +174,9 @@ export function stillSource(resource: unknown): ThumbnailSource | null {
   const value = resource as Json | undefined;
   if (!value) return null;
   return (
-    imageSource(firstPaintedImage(value)) ??
-    imageSource(firstPaintedImage(value.placeholderContainer)) ??
-    imageSource(firstPaintedImage(value.accompanyingContainer)) ??
+    paintedSource(value) ??
+    paintedSource(value.placeholderContainer) ??
+    paintedSource(value.accompanyingContainer) ??
     imageSource(asArray(value.thumbnail)[0] as Json | undefined, "full", true)
   );
 }
@@ -184,10 +206,13 @@ export async function resolveThumbnail(
       typeof source.region === "string"
         ? regionShare(source.region, info)
         : source.region;
-    if (share === null) return source.fallback;
+    // All of the image, where that is wanted in the region's place.
+    const whole = () => (source.orWhole ? sizedImageUrl(info, size) : null);
+    // A region this cannot read (`square`): the Canvas shows the whole image for it too.
+    if (share === null) return whole() ?? source.fallback;
     return (
       sizedImageUrl(info, size, share) ??
-      (share && source.orWhole ? sizedImageUrl(info, size) : null) ??
+      (share ? whole() : null) ??
       source.fallback
     );
   } catch {

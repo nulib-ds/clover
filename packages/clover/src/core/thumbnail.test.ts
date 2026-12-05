@@ -7,6 +7,7 @@ import {
   pictureShape,
   resolveThumbnail,
   type ThumbnailSource,
+  stillSource,
   thumbnailSource,
 } from "./thumbnail";
 
@@ -279,6 +280,141 @@ describe("resolveThumbnail", () => {
  * where it is painted, then asked as the server's info.json allows, and never of a server
  * that cannot cut it.
  */
+// A Canvas that paints only part of an image (Cookbook 0299): its pictures are that part.
+describe("a painting that shows a region of its image", () => {
+  const SERVICE = "https://example.org/iiif/newspaper";
+  /** Cookbook 0299's shape: a SpecificResource cut by an `ImageApiSelector`. */
+  const canvas = (
+    region: string | null = "1768,2423,1768,2080",
+    extra: Record<string, unknown> = {},
+  ) => ({
+    id: "https://example.org/canvas/1",
+    type: "Canvas",
+    width: 1768,
+    height: 2080,
+    items: [
+      {
+        type: "AnnotationPage",
+        items: [
+          {
+            type: "Annotation",
+            motivation: "painting",
+            target: "https://example.org/canvas/1",
+            body: {
+              type: "SpecificResource",
+              source: {
+                id: `${SERVICE}/full/max/0/default.jpg`,
+                type: "Image",
+                width: 3536,
+                height: 4999,
+                service: [
+                  { id: SERVICE, type: "ImageService3", profile: "level1" },
+                ],
+              },
+              ...(region
+                ? { selector: { type: "ImageApiSelector", region } }
+                : {}),
+            },
+          },
+        ],
+      },
+    ],
+    ...extra,
+  });
+  const cut = { service: SERVICE, region: "1768,2423,1768,2080" };
+
+  it("pictures the region, as a thumbnail and as a still, never the whole image", async () => {
+    for (const sourceOf of [thumbnailSource, stillSource]) {
+      const source = sourceOf(canvas());
+      expect(source).toMatchObject(cut);
+      expect(
+        await resolveThumbnail(source!, 200, {
+          fetch: serving(level2(SERVICE, 3536, 4999)),
+        }),
+      ).toBe(`${SERVICE}/1768,2423,1768,2080/170,200/0/default.jpg`);
+    }
+  });
+
+  it("reads the region of a Choice's first item, and an image's own", () => {
+    const [page] = canvas().items;
+    const [annotation] = page.items;
+    const choice = {
+      ...canvas(),
+      items: [
+        {
+          ...page,
+          items: [
+            {
+              ...annotation,
+              body: { type: "Choice", items: [annotation.body] },
+            },
+          ],
+        },
+      ],
+    };
+    expect(thumbnailSource(choice)).toMatchObject(cut);
+    const own = {
+      ...canvas(),
+      items: [
+        {
+          ...page,
+          items: [
+            {
+              ...annotation,
+              body: { ...annotation.body.source, region: "pct:50,50,50,50" },
+            },
+          ],
+        },
+      ],
+    };
+    expect(thumbnailSource(own)).toMatchObject({
+      service: SERVICE,
+      region: "pct:50,50,50,50",
+    });
+  });
+
+  it("pictures all of the image where the selector cuts nothing", () => {
+    for (const region of [null, "full"])
+      expect(thumbnailSource(canvas(region))).toEqual({
+        service: SERVICE,
+        fallback: `${SERVICE}/full/max/0/default.jpg`,
+      });
+  });
+
+  it("keeps a Canvas's own thumbnail first, but a still's painted region", () => {
+    const own = canvas("1768,2423,1768,2080", {
+      thumbnail: [{ id: "https://example.org/t.jpg", type: "Image" }],
+    });
+    expect(thumbnailSource(own)).toEqual({ src: "https://example.org/t.jpg" });
+    expect(stillSource(own)).toMatchObject(cut);
+  });
+
+  it("gives the whole image, at a size it lists, from a server that cannot cut", async () => {
+    const info = {
+      ...level2(SERVICE, 3536, 4999),
+      profile: "level0",
+      sizes: [
+        { width: 221, height: 312 },
+        { width: 442, height: 625 },
+      ],
+    };
+    expect(
+      await resolveThumbnail(thumbnailSource(canvas())!, 200, {
+        fetch: serving(info),
+      }),
+    ).toBe(`${SERVICE}/full/221,312/0/default.jpg`);
+  });
+
+  it("gives the whole image, sized, for a region it cannot read, as the Canvas does", async () => {
+    // `square` is the Image API's own, but names no part of the image by itself.
+    expect(
+      await resolveThumbnail(thumbnailSource(canvas("square"))!, 200, {
+        fetch: serving(level2(SERVICE, 3536, 4999)),
+      }),
+    ).toBe(`${SERVICE}/full/141,200/0/default.jpg`);
+  });
+});
+
 describe("regionSource", () => {
   const SERVICE = "https://example.org/iiif/page";
   const canvas = (

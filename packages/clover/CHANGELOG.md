@@ -55,6 +55,12 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   its own for it, and while the pane floats over the others the toggle opens it there
   and puts it away. `onOpenChange` (`clover-open-change`) is told however the pane is
   put away there, so a pane put away over the others is hidden beside them too.
+- **`paintedSources(canvas)`**, from `@nulib/clover` and `@nulib/clover/helpers`, lists
+  every image a Canvas paints, in painting order, each as a source for
+  `resolveThumbnail`, cut to the region of it the Canvas shows, and with its `place`: the
+  part of the Canvas it is painted on (its target's `xywh`), in shares of the Canvas
+  from 0 to 1, and none where it covers all of it. A layout of your own can picture a
+  Canvas that sets several images on one page with it, as Document's pages do (below).
 
 ### Changed
 
@@ -92,22 +98,43 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   its close button that lies over the page (about 5rem on a phone; `2xl` before), so
   Document's aside's close stands beside the thumbnails' toggle, never over it. On a
   phone a floating pane is about 0.75rem narrower.
-- **Budgets raised for the Split's floating and the fixes below**
-  (`build/size-budget.json`), each to the next 50 B over what is measured: the Default,
-  Document and Gallery templates to first view 101,650, 108,650 and 54,700 B gzip, and
-  alone 86,000, 88,950 and 33,550; the Canvas's initial script 44,800; a Scene to first
-  view 30,750; a Map to first view 49,750 and before MapLibre 26,600; `styles.css`
-  12,900, `base.css` 17,200 and `spacing.css` 4,200; `<clover-viewer>` 136,750 and its
-  own entry 112,850; Document's and the Gallery's elements 155,900 and 140,150,
-  `<clover-canvas>` 95,700; labels alone 38,200, the composed and layout pages 111,850
-  and 135,000. A template's first view is about 4 kB gzip more than 4.12.7's, most of it
-  the Split's floating: what its panes, the Body and the Panel tell the Split, and each
-  pane's drawer. The rules that say where a Split's own panes lie, its wash and its
-  panes' close button (about 0.9 kB) load only with a Split that floats panes of its
-  own.
+- **Budgets raised for the Split's floating, the pictures of what a Canvas paints and
+  the fixes below** (`build/size-budget.json`), each to the next 50 B over what is
+  measured: the Default, Document and Gallery templates to first view 101,800, 109,150
+  and 54,850 B gzip, and alone 86,100, 89,450 and 33,650; the Canvas's initial script
+  44,850, and a Canvas to first view 52,000; a Scene to first view 30,750; a Map to
+  first view 49,850 and before MapLibre 26,650; `styles.css` 12,900, `base.css` 17,250
+  and `spacing.css` 4,200; `<clover-viewer>` 136,750 and its own entry 112,950;
+  Document's and the Gallery's elements 156,400 and 140,150, `<clover-canvas>` 95,700;
+  labels alone 38,250, the composed and layout pages 111,900 and 135,000. A template's
+  first view is about 4 kB gzip more than 4.12.7's, most of it the Split's floating: what
+  its panes, the Body and the Panel tell the Split, and each pane's drawer. The rules
+  that say where a Split's own panes lie, its wash and its panes' close button (about
+  0.9 kB) load only with a Split that floats panes of its own. Picturing a Canvas by the
+  region of an image it paints is about 0.1 kB of that, in every template, and laying
+  each image of a page in its place about 0.4 kB more in Document alone.
 
 ### Fixed
 
+- **A Canvas that paints part of an image is pictured by that part** (Cookbook 0299).
+  Where a painting is a `SpecificResource` cut by an `ImageApiSelector`'s `region`, the
+  Canvas showed the region, but its pictures elsewhere were the whole image: Items'
+  thumbnails, the `Thumbnail` part, a map's place pictures, and Document's pages, where
+  the whole image was stretched to the Canvas's shape. They are the region now, cut by
+  the image server only as its `info.json` allows; a server that cannot cut a region
+  gives the whole image at a size it lists, as before. A Canvas's own `thumbnail` still
+  comes first where it has one. `thumbnailSource` and `stillSource` give the region in
+  what they return (`region`, with `orWhole`), and `resolveThumbnail` gives the whole
+  image, sized, for a region it cannot read (`square`) where `orWhole` is set, rather
+  than the image at full size.
+- **Document's pages show every image a Canvas sets on a page, each in its place**
+  (Cookbook 0036; a manuscript's fragments set on one page). A page's picture was the
+  Canvas's first image stretched over the whole page, so a Canvas that paints several
+  images, or one on part of it, showed one of them filling the page, under the Canvas's
+  own view of it once the page was the current one. Each image is now where the Canvas
+  paints it, asked for at the size it has there, on the page's ground, which shows
+  wherever nothing is painted. A Canvas painted by one image over all of it is pictured
+  as before.
 - **About's title no longer breaks mid-word on a phone held upright.** Beside the
   thumbnail, the line left for a long word was narrower than the word ("Portfoli o").
   Under a 24rem window, About's thumbnail sits over its title, `m` above it, and the

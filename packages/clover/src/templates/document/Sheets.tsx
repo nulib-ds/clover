@@ -1174,27 +1174,64 @@ function useNearColumn(element: Element | null): boolean {
   return near;
 }
 
-/** A Canvas's still: its picture at about the column's size, or an empty page until then. */
-function Still({ canvas }: { canvas: Canvas }) {
+/**
+ * A source's URL at about `size` pixels on its longer side, once it is `near`: an image's
+ * own at once, a service's once its `info.json` is read (`resolveThumbnail`).
+ */
+function usePicture(
+  source: Clover.PaintedSource | null,
+  size: number,
+  near: boolean,
+) {
   const { clover } = Clover.useClover("Document");
-  const source = useMemo(() => Clover.stillSource(canvas), [canvas]);
-  const [page, setPage] = useState<HTMLElement | null>(null);
-  const near = useNearColumn(page);
   const [src, setSrc] = useState(source?.src);
   useEffect(() => {
     if (!source || source.src) return setSrc(source?.src);
     if (!near) return;
     let current = true;
-    void Clover.resolveThumbnail(source, STILL_SIZE, clover.request).then(
+    void Clover.resolveThumbnail(source, size, clover.request).then(
       (url) => current && setSrc(url),
     );
     return () => {
       current = false;
     };
-  }, [source, clover, near]);
+  }, [source, size, clover, near]);
+  return src;
+}
+
+/**
+ * A Canvas's still: its picture at about the column's size, or an empty page until then.
+ * A Canvas that paints several images, or one on part of it, is pictured as it lays them
+ * (Cookbook 0036; a manuscript's fragments set on one page): each in its place (`Piece`)
+ * on the page's ground, which shows where nothing is painted, as the live Canvas over it
+ * shows them. One image stretched over the page is not what such a Canvas shows.
+ */
+function Still({ canvas }: { canvas: Canvas }) {
+  const painted = useMemo(() => Clover.paintedSources(canvas), [canvas]);
   // Its Canvas's shape; a Timeline's or a Scene's picture is fitted whole in the sheet.
   const ratio = ratioOf(canvas);
+  // A page that plays keeps its one still, on black, as its player's poster is.
+  const placed =
+    Boolean(ratio) &&
+    mediaOf([canvas]) === null &&
+    (painted.length > 1 || !!painted[0]?.place);
+  const source = useMemo(
+    () => (placed ? null : Clover.stillSource(canvas)),
+    [canvas, placed],
+  );
+  const [page, setPage] = useState<HTMLElement | null>(null);
+  const near = useNearColumn(page);
+  const src = usePicture(source, STILL_SIZE, near);
   const style = ratio ? { aspectRatio: String(ratio) } : undefined;
+  if (placed)
+    return (
+      <span ref={setPage} data-placed="" style={style}>
+        {near &&
+          painted.map((picture, index) => (
+            <Piece key={index} canvas={canvas} picture={picture} />
+          ))}
+      </span>
+    );
   return src ? (
     <img
       alt=""
@@ -1208,4 +1245,43 @@ function Still({ canvas }: { canvas: Canvas }) {
   ) : (
     <span ref={setPage} style={style} />
   );
+}
+
+/** All of the Canvas: where an image with no place of its own is painted. */
+const WHOLE = { x: 0, y: 0, width: 1, height: 1 };
+
+/**
+ * One image of a still that lays several: where the Canvas paints it, in shares of the
+ * page, and asked for at about the size it is there, the page's longer side `STILL_SIZE`.
+ */
+function Piece({
+  canvas,
+  picture,
+}: {
+  canvas: Canvas;
+  picture: Clover.PaintedSource;
+}) {
+  const { x, y, width, height } = picture.place ?? WHOLE;
+  const size = Math.max(
+    1,
+    Math.ceil(
+      (STILL_SIZE * Math.max(width * canvas.width, height * canvas.height)) /
+        Math.max(canvas.width, canvas.height),
+    ),
+  );
+  const src = usePicture(picture, size, true);
+  return src ? (
+    <img
+      alt=""
+      decoding="async"
+      loading="lazy"
+      src={src}
+      style={{
+        left: `${x * 100}%`,
+        top: `${y * 100}%`,
+        width: `${width * 100}%`,
+        height: `${height * 100}%`,
+      }}
+    />
+  ) : null;
 }

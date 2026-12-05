@@ -1345,6 +1345,21 @@ button.clover-template-document-live-play:focus-visible {
 }
 
 /*
+ * A page whose Canvas paints several images, or one on part of it (Cookbook 0036; a
+ * manuscript's fragments set on one page): each where the Canvas paints it (`Sheets`'
+ * `Still`), cut at the page's edge, over the ground above, which such a page keeps: it
+ * shows wherever nothing is painted, as on a page that paints nothing.
+ */
+.clover-template-document-frame > [data-placed] {
+  position: relative;
+  overflow: clip;
+}
+
+.clover-template-document-frame > [data-placed] > img {
+  position: absolute;
+}
+
+/*
  * A Timeline's or a Scene's sheet has no shape of its own: its still fills it, fitted
  * whole inside.
  */

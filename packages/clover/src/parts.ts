@@ -224,6 +224,8 @@ export {
   thumbnailSource,
 } from "./core/thumbnail";
 export { regionSource } from "./core/region";
+export { paintedSources } from "./core/painted-sources";
+export type { PaintedSource } from "./core/painted-sources";
 export type { LocalizedValue } from "./core/value";
 export { groupViews, resolveBehavior, resolveDirection } from "./core/sequence";
 export type { SequenceBehavior, View, ViewingDirection } from "./core/sequence";

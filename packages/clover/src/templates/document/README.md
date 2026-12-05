@@ -24,7 +24,9 @@ aside; the field's X clears it and puts both away.
 
 The pages scroll freely, with the wheel, a trackpad, a finger or the scrollbar; past the
 first or last, the web page scrolls on. The page most in view is the active one, its
-thumbnail chosen, and its Canvas is live, the others stills of their pictures. A press on
+thumbnail chosen, and its Canvas is live, the others stills of their pictures. A page whose
+Canvas sets several images on it, or one on part of it, shows each where the Canvas paints
+it (`paintedSources`). A press on
 a page, the pointer a magnifier over it, or a zoom opens it as the full viewer: a
 keyboard's way in is the page's Canvas, which takes focus, and its Plus. Among the
 pages, Tab reaches the page in view (its Canvas, or its Play), and from there Up and Down

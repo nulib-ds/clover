@@ -30,6 +30,8 @@ export {
   thumbnailSource,
 } from "../core/thumbnail";
 export { regionSource } from "../core/region";
+export { paintedSources } from "../core/painted-sources";
+export type { PaintedSource } from "../core/painted-sources";
 export { buildContentState, encodeContentState } from "../core/content-state";
 export type { ContentStateOutput, Target } from "../core/content-state";
 export { decodeContentState } from "../core/content-state-reader";
