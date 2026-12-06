@@ -6,7 +6,7 @@
   "sceneCloverOnDemandGzip": 8300,
   "viewerShellGzip": 1150,
   "defaultTemplateGzip": 86150,
-  "documentTemplateGzip": 89450,
+  "documentTemplateGzip": 89500,
   "galleryTemplateGzip": 33650,
   "defaultTemplateFirstViewGzip": 101800,
   "documentTemplateFirstViewGzip": 109200,
@@ -29,7 +29,7 @@
   "composedPageGzip": 111900,
   "layoutPageGzip": 135000,
   "canvasElementGzip": 95700,
-  "documentElementGzip": 156400,
+  "documentElementGzip": 156450,
   "galleryElementGzip": 140150,
   "viewerEntryGzip": 112950
 }

@@ -13,17 +13,37 @@ import type { PanelSection } from "../../parts";
 /*
  * Search's field and Download's links, each loaded as it is wanted, never with the
  * template: the field as its magnifier is pointed at, focused or pressed, the links as
- * the toolbar first draws, beside the page's first view.
+ * the Download button first draws, which it does only where there is something to
+ * download (`useOffersDownloads`). A resource with nothing to download never loads them.
  */
 let searchField: React.ComponentType | undefined;
 const loadSearch = () =>
   import("./SearchField").then((module) => (searchField = module.default));
 // Pressed before its code has come: React reveals it once it comes.
 const Search = lazy(() => import("./SearchField"));
-const Download = lazy(() => import("./DownloadLinks"));
+let downloadLinks: React.ComponentType<{ headingLevel: number }> | undefined;
+const loadDownload = () =>
+  import("./DownloadLinks").then((module) => (downloadLinks = module.default));
 
 const useIsomorphicLayoutEffect =
   typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+/** Whether a resource names a file to download: a `rendering` with an address. */
+const offers = (resource: Record<string, any> | null | undefined): boolean =>
+  ([] as Array<Record<string, any>>)
+    .concat(resource?.rendering ?? [])
+    .some((item) => typeof (item?.id ?? item?.["@id"]) === "string");
+
+/**
+ * Whether there is anything to download, the Manifest's or a Canvas's in view: what
+ * Clover's Download lists, asked of the resource itself, so the links' code waits for
+ * something to list (`templates.test.tsx` holds the two together).
+ */
+function useOffersDownloads(): boolean {
+  const manifest = Clover.useManifest();
+  const shown = Clover.useVisibleCanvases();
+  return offers(manifest) || shown.some(offers);
+}
 
 /**
  * The toolbar's controls at its top end, as a Mac's Preview groups its own (Mat,
@@ -90,10 +110,11 @@ export function SectionControls({
   provider?: React.ReactNode;
 }) {
   // Whether there is anything to download, for the view in sight or the whole.
-  const [downloads, setDownloads] = useState(false);
+  const offered = useOffersDownloads();
+  const downloads = download && offered;
   // Whether the globe shows: `Clover.Language` draws nothing with nothing to choose.
   const [languages, setLanguages] = useState(false);
-  const bar = languages || sections.length > 0 || (download && downloads);
+  const bar = languages || sections.length > 0 || downloads;
   const t = Clover.useT();
   const langOf = Clover.useLangOf();
   // What a dot says, for each section it marks.
@@ -172,12 +193,7 @@ export function SectionControls({
               {t("downloadPage")}
             </span>
           )}
-          {download && (
-            <DownloadControl
-              headingLevel={downloadHeadingLevel}
-              onOffered={setDownloads}
-            />
-          )}
+          {downloads && <DownloadControl headingLevel={downloadHeadingLevel} />}
         </div>
         {search && (
           <SearchControl
@@ -449,38 +465,28 @@ const GLYPHS: Record<PanelSection, React.ReactNode> = {
  * Clover's Download part, the `rendering` of the page in view ("This page") and of the
  * whole ("All pages"), each a link. Focus stays on the button as it opens, the links next
  * in the tab order; Escape closes it, focus back on the button, and a press outside it or
- * focus moving on past it closes it too. It shows only while there is something to
- * download: Download draws nothing when there is not, which the popover, always there
- * and hidden while closed, is watched for.
+ * focus moving on past it closes it too. It is drawn only while there is something to
+ * download (`useOffersDownloads`), and the links' code comes as it first draws, so a
+ * press shows them at once: the popover, always there and hidden while closed, holds
+ * them from then on. Pressed before they have come, it opens as they do.
  */
-function DownloadControl({
-  headingLevel,
-  onOffered,
-}: {
-  headingLevel: number;
-  onOffered: (offered: boolean) => void;
-}) {
+function DownloadControl({ headingLevel }: { headingLevel: number }) {
   const t = Clover.useT();
   const langOf = Clover.useLangOf();
   const id = Clover.useUniqueId().replace(/:/g, "");
   const [open, setOpen] = useState(false);
-  const [offered, setOffered] = useState(false);
+  const [Links, setLinks] = useState(() => downloadLinks);
   const holder = useRef<HTMLDivElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
+  // Open, with its links to show: `aria-expanded` says what is in sight (WCAG 4.1.2).
+  const shown = open && Boolean(Links);
 
   useEffect(() => {
-    const element = menu.current;
-    if (!element) return;
-    const check = () => setOffered(element.childElementCount > 0);
-    check();
-    const observer = new MutationObserver(check);
-    observer.observe(element, { childList: true });
-    return () => observer.disconnect();
+    let current = true;
+    void loadDownload().then((links) => current && setLinks(() => links));
+    return () => {
+      current = false;
+    };
   }, []);
-  useEffect(() => {
-    onOffered(offered);
-    if (!offered) setOpen(false);
-  }, [offered, onOffered]);
 
   // A press anywhere outside it closes it.
   useEffect(() => {
@@ -496,7 +502,6 @@ function DownloadControl({
     <div
       ref={holder}
       className="clover-template-document-download"
-      hidden={!offered}
       onKeyDown={(event) => {
         if (!open || event.key !== "Escape" || event.defaultPrevented) return;
         event.preventDefault();
@@ -514,7 +519,7 @@ function DownloadControl({
         type="button"
         className="clover-canvas-button clover-template-document-download-button"
         lang={langOf("download")}
-        aria-expanded={open}
+        aria-expanded={shown}
         aria-controls={`${id}-menu`}
         onClick={() => setOpen((was) => !was)}
       >
@@ -532,14 +537,11 @@ function DownloadControl({
         <Clover.Tip label={t("download")} />
       </button>
       <div
-        ref={menu}
         id={`${id}-menu`}
         className="clover-template-document-download-menu"
-        hidden={!open}
+        hidden={!shown}
       >
-        <Suspense fallback={null}>
-          <Download headingLevel={headingLevel} />
-        </Suspense>
+        {Links && <Links headingLevel={headingLevel} />}
       </div>
     </div>
   );

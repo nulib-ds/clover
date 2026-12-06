@@ -18,6 +18,7 @@ import { bundleAsConsumer, gzipSize } from "./consumer-bundle.mjs";
 import {
   PAGES,
   elementAdds,
+  lazyKeys,
   pageGzip,
   viewerEntryGzip,
 } from "./element-size.mjs";
@@ -310,27 +311,16 @@ const PARTS = [
  * `Scene` and `Map` are already measured so (`BUNDLES`); `Value`, which loads nothing as
  * it draws, is measured here. Recorded as `partsAlone`, and as elements
  * `elementPartsAlone`, each element with the modules it loads as it draws, its sheets
- * among them, by their keys in the elements' chunk map.
+ * among them: the same ones as its part (`FIRST_VIEW`), found by their keys in the
+ * elements' chunk map (`lazyKeys`, `build/element-size.mjs`). A list kept by hand for
+ * the elements once left out the map's own list (`MapItems`), 11.9 kB a browser fetched.
  */
 const ALONE = [
-  ["Canvas", "canvasFirstViewGzip", "canvasElementGzip", []],
-  [
-    "Timeline",
-    "timelineFirstViewGzip",
-    null,
-    [
-      "src/components/Canvas/LoadedCanvas.tsx",
-      "src/components/Canvas/media/MediaBody.tsx",
-    ],
-  ],
-  [
-    "Scene",
-    "sceneFirstViewGzip",
-    null,
-    ["src/components/Scene/Loaded.tsx", "src/components/Scene/cloverEngine.ts"],
-  ],
-  ["Map", "mapFirstViewGzip", null, ["src/components/Map/LoadedMap.tsx"]],
-  ["Value", null, null, []],
+  ["Canvas", "canvasFirstViewGzip", "canvasElementGzip"],
+  ["Timeline", "timelineFirstViewGzip"],
+  ["Scene", "sceneFirstViewGzip"],
+  ["Map", "mapFirstViewGzip"],
+  ["Value"],
 ];
 
 const STYLES = [
@@ -401,11 +391,17 @@ export async function measure() {
   }
   sizes.partsAlone = {};
   sizes.elementPartsAlone = {};
-  for (const [part, reactKey, elementKey, draws] of ALONE) {
+  for (const [part, reactKey, elementKey] of ALONE) {
     const tag = `clover-${part.toLowerCase()}`;
     sizes.partsAlone[part] = reactKey
       ? sizes[reactKey]
       : (await initialGzip(part)).size;
+    const draws = lazyKeys(FIRST_VIEW[part] ?? []);
+    // A part that loads as it draws, and an element that loads none of it: a lighter page.
+    if (FIRST_VIEW[part] && !draws.length)
+      throw new Error(
+        `<${tag}> has no lazy chunk for what ${part} loads as it draws`,
+      );
     sizes.elementPartsAlone[part] = elementKey
       ? sizes[elementKey]
       : pageGzip([tag, ...draws]);

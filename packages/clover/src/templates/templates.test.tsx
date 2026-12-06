@@ -27,6 +27,7 @@ import monumentsJson from "../fixtures/iiif-cookbook/0540-link-for-opening-multi
 import colosseumJson from "../fixtures/iiif-cookbook/0540-link-for-opening-multiple-canvases-manifest-2.json";
 import { initCloverI18n } from "../i18n";
 import { getCloverRoot } from "../lib/fullscreen";
+import * as Clover from "../parts";
 import * as Templates from "./index";
 import { SLIDE_MS } from "./shared/useSlide";
 
@@ -2074,7 +2075,10 @@ describe("templates", () => {
       within(toolbar).queryByRole("link", { name: /PDF version/ }),
     ).toBeNull();
     fireEvent.click(button);
-    expect(button).toHaveAttribute("aria-expanded", "true");
+    // Open once its links are there to show: their code comes as the button first draws.
+    await waitFor(() =>
+      expect(button).toHaveAttribute("aria-expanded", "true"),
+    );
     const menu = document.getElementById(
       button.getAttribute("aria-controls")!,
     )!;
@@ -2111,9 +2115,69 @@ describe("templates", () => {
     expect(
       within(aside).queryByRole("heading", { name: "Download" }),
     ).toBeNull();
-    expect(
-      screen.getAllByRole("link", { name: /PDF version/, hidden: true }),
-    ).toHaveLength(1);
+    // The toolbar's, behind its button, once their code has come.
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("link", { name: /PDF version/, hidden: true }),
+      ).toHaveLength(1),
+    );
+  });
+
+  /*
+   * Document's toolbar asks the resource itself whether there is anything to download
+   * (`useOffersDownloads`, `SectionControls.tsx`), so the links' code waits for something
+   * to list. It must agree with what Clover's Download lists, for any `rendering`.
+   */
+  it("Document: its Download button shows exactly where Download lists a file", async () => {
+    const { rendering, ...plain } = renderingJson;
+    const [file] = rendering;
+    const onCanvas = (index: number) => ({
+      ...plain,
+      items: plain.items.map((canvas, at) =>
+        at === index ? { ...canvas, rendering: [file] } : canvas,
+      ),
+    });
+    const cases: Array<[string, Record<string, unknown>, boolean]> = [
+      ["no rendering", plain, false],
+      ["the Manifest's", { ...plain, rendering: [file] }, true],
+      ["the Manifest's, one alone", { ...plain, rendering: file }, true],
+      ["the Canvas's in view", onCanvas(0), true],
+      ["a Canvas's out of view", onCanvas(plain.items.length - 1), false],
+      [
+        "one that names no file",
+        { ...plain, rendering: [{ type: "Text", label: file.label }] },
+        false,
+      ],
+      ["an empty list", { ...plain, rendering: [] }, false],
+    ];
+    for (const [name, json, expected] of cases) {
+      const part = render(
+        <Clover.Root iiifContent={json}>
+          <Clover.Label as="h2" />
+          <Clover.Download />
+        </Clover.Root>,
+      );
+      await screen.findByRole("heading", { level: 2 });
+      const listed = part.container.querySelector(".clover-download") !== null;
+      part.unmount();
+      expect(listed, `Download, ${name}`).toBe(expected);
+
+      const template = render(<Templates.Document iiifContent={json} />);
+      const toolbar = await waitFor(() => {
+        const found = document.querySelector<HTMLElement>(
+          ".clover-template-document-toolbar",
+        );
+        expect(
+          within(found!).getByRole("button", { name: "About" }),
+        ).toBeInTheDocument();
+        return found!;
+      });
+      expect(
+        within(toolbar).queryByRole("button", { name: "Download" }) !== null,
+        `Document's button, ${name}`,
+      ).toBe(listed);
+      template.unmount();
+    }
   });
 
   it("Default: About's titles a level under it, its downloads behind its heading's button", async () => {

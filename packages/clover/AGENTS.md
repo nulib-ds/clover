@@ -1104,7 +1104,11 @@ every rule below.
   fetches until it draws the plainest resource of its kind, each `*FirstViewGzip` key
   and the elements' pages. `sizes.mjs` adds the lazy chunks that view loads (`draws`:
   `FIRST_VIEW`, `UPGRADER`; the elements' module keys in `element-size.mjs`), and fails
-  if one is gone. React, MapLibre and its worker, hls.js and three.js are never counted;
+  if one is gone. An element alone counts the lazy modules its part does, one list for
+  both (`FIRST_VIEW`, found in the elements' chunk map by `lazyKeys`): a list of its own
+  left out the map's `MapItems` from 2026-11-12 until 2026-12-05, 11.9 kB a browser
+  fetched and `<clover-map>`'s figure did not say. React, MapLibre and its worker,
+  hls.js and three.js are never counted;
   the upgrader and React's stylesheets count for the templates only. The up-front keys
   stay, as budgets on what a page imports. After a change to what a view loads, run
   `npm run check:first-view -w @nulib/clover` (Chrome and the network, locally): it
@@ -1168,6 +1172,13 @@ every rule below.
   `lib/videoFullscreen.ts`, `math/cssMatrix.ts`, `Download/hasDownloads.ts` the first
   view's check apart from the list), and where a first-view part only asks whether there
   is any, it asks that alone (`hasContents`, `useHasDownloads`), held to the whole by a test.
+  A template asks it of the parts' own hooks, as it imports nothing else: Document's
+  toolbar draws its Download button by `useOffersDownloads` (`SectionControls.tsx`: the
+  Manifest's `rendering`, or a Canvas's in view), and loads the links' code as the
+  button first draws, so a resource with nothing to download never loads it. Until
+  2026-12-05 it drew the links, hidden, to see whether there were any, 2 kB gzip that
+  every Document's first view fetched and its figure did not count, and its button came
+  after the toolbar. Never learn whether a part has anything to show by loading it.
   Where two lazy parts share one, it rides in a chunk they share already
   (`Map/overlayItems.ts`'s `pointing`), or the elements' build keeps it with its old
   module (`text` in `build/web-components.config.mjs`).
