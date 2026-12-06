@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.13.1] - 2026-12-06
+
 ### Fixed
 
 - **About's language toggle marks the interface language in use where the resource has
