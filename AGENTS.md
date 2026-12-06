@@ -1540,6 +1540,12 @@ this clean going forward and resolve as they occur").
   of what it is, then sections (`##`) of bullets, each item one line, conversational, no
   fluff, and no "Generated with Claude Code" or other agent line at the bottom. Commits
   carry no `Co-Authored-By` trailer for an agent either.
+- Every PR's description has a `## Release` section (Mat, 2026-12-06: "when I ask for you
+  to release a patch. include that information in the PR under a release section.", then
+  "this rule should be all PRs (no release, patch, minor). major must be done manually."):
+  what merging it releases. That is no release, or the patch or the minor Mat asked for,
+  by its version, which the PR then holds as the commit "Release x.y.z" ("Packages",
+  Releasing). A major is Mat's to make by hand, never an agent's in a PR.
 - Required: `npm run lint`, `npm run typecheck`, `npm run test:ci`, `npm run build` and
   `npm run test:build` must pass, clean ("Keep the checks clean").
 - Update docs (`docs/` or `content/`) when changing public APIs or behavior.
@@ -1630,7 +1636,13 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   failed run is run again. On npmjs.com the package names the workflow as its trusted
   publisher (`release.yml`; `.github/CONTRIBUTING.md`, "Releasing", has the fields, which
   are Mat's to set). The version stays Mat's: an agent runs `npm run version:packages`
-  only on his word, with the bump he names.
+  only on his word, with the bump he names. A patch or a minor he asks for is part of the
+  pull request that holds the work (Mat, 2026-12-06: "we should release 4.13.1. make it
+  part of the PR."): "Release x.y.z" is a commit of its own there, after the work, so the
+  changelog it dates holds all of it, the checks run again on it, and the PR's description
+  says so under `## Release`, as every PR's says what it releases ("Commit & Pull Request
+  Guidelines"). Merging that PR is the release, and stays Mat's. A major he makes by hand
+  ("major must be done manually").
 - The package never imports the docs or 3.x (`@samvera/clover-iiif`): ESLint forbids it,
   and the package's build rejects undeclared imports. Only the 3.x docs pages import 3.x.
 - 3.x is kept on this repository's `v3` branch (3.17.0, `d0f457f`; it was
