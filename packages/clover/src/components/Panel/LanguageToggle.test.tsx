@@ -72,6 +72,14 @@ const french = {
   metadata: [],
 };
 
+/** A Manifest in English and Japanese only, as the i18n page's Great Wave is. */
+const wave = {
+  ...multilingual,
+  id: "https://example.org/manifest/wave",
+  label: { en: ["The great wave"], ja: ["神奈川沖浪裏"] },
+  metadata: [],
+};
+
 function visitor(...languages: string[]) {
   vi.spyOn(navigator, "languages", "get").mockReturnValue(languages);
   vi.spyOn(navigator, "language", "get").mockReturnValue(languages[0] ?? "");
@@ -244,6 +252,53 @@ describe("About's language toggle", () => {
     expect(
       within(await toggle("Kieli")).getByRole("radio", { name: /suomi/i }),
     ).toBeChecked();
+  });
+
+  /*
+   * Mat, 2026-12-03 ("Yes, mark FR"): the interface language in use is the one marked
+   * where the resource has none of it, by default as when chosen, never the values'
+   * language, which then took one press to do nothing and a second to move the interface.
+   */
+  it("marks the interface language in use, by default, where the resource has none of it", async () => {
+    visitor("fr-FR", "fr");
+    initCloverI18n({ languages: ["fr", "en", "ja"] });
+    draw(wave);
+    // No French in the resource: it reads in English, the interface in French.
+    expect(await title("The great wave")).toHaveAttribute("lang", "en");
+    expect(
+      await screen.findByRole("button", { name: "À propos" }),
+    ).toBeVisible();
+    const group = await toggle("Langue");
+    expect(codes(group)).toEqual(["EN", "JA", "FR"]);
+    expect(
+      within(group).getByRole("radio", { name: /français/ }),
+    ).toBeChecked();
+    // English in one press, the interface with the values.
+    act(() => {
+      fireEvent.click(within(group).getByRole("radio", { name: /English/ }));
+    });
+    expect(await screen.findByRole("button", { name: "About" })).toBeVisible();
+    expect(
+      within(await toggle()).getByRole("radio", { name: /English/ }),
+    ).toBeChecked();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "The great wave",
+    );
+  });
+
+  it("keeps the language read marked where Clover has no strings for it", async () => {
+    visitor("de-DE", "de");
+    initCloverI18n({ languages: ["fr", "en"] });
+    draw(german);
+    // German values, a French interface: with no German strings, a press on DE would
+    // change nothing, as one on FR would, and the language read keeps the mark.
+    expect(await title("Ein Brief")).toHaveAttribute("lang", "de");
+    expect(
+      await screen.findByRole("button", { name: "À propos" }),
+    ).toBeVisible();
+    const group = await toggle("Langue");
+    expect(codes(group)).toEqual(["DE", "EN", "FR"]);
+    expect(within(group).getByRole("radio", { name: /Deutsch/ })).toBeChecked();
   });
 
   it("shows a visitor their own language in the values where Clover has no strings for it", async () => {
