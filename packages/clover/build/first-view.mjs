@@ -4,10 +4,16 @@
  * lazy chunks it says that view loads (`FIRST_VIEW`, `UPGRADER`, the elements' module
  * keys); this builds each page as an app would, opens it in Chrome until it draws, gzips
  * every file of Clover's it fetched, as `sizes.mjs` counts them, and fails where the two
- * disagree, naming what was fetched. Locally only: it needs Chrome and the network (the
- * resources' images). The mocks it opens are the docs' own, answered from `public/mocks`
- * at their published addresses (`MOCKS`), as the package's end-to-end suite answers its
- * copies (Mat, 2026-10-28: "lean on local mocks"): what is deployed is no part of it.
+ * disagree, naming what was fetched. It needs Chrome and nothing beyond this machine, so
+ * CI runs it too (`.github/workflows/test.yml`; 2026-12-06, after three figures fell under
+ * what a browser fetches while it ran by hand alone). The mocks it opens are the docs'
+ * own, answered from `public/mocks` at their published addresses (`MOCKS`), and the
+ * Cookbook's recording from the package's copy (`RECIPE`), as the package's end-to-end
+ * suite answers its copies (Mat, 2026-10-28: "lean on local mocks"): what is deployed is
+ * no part of it. What those name on other hosts gets a stand-in (`answer`): one
+ * description for every image service, one small picture for every image and tile, a
+ * second of silence for a recording, a basemap of one color. The browser finds no host
+ * but this machine (`ARGS`), so a request `answer` does not know fails here as in CI.
  *
  *     npm run build -w @nulib/clover && npm run check:first-view -w @nulib/clover
  */
@@ -38,6 +44,10 @@ const HERE = `http://localhost:${PORT}`;
 const MOCKS = "https://clover.iiif.library.northwestern.edu/mocks";
 /** The mocks' files, as `npm run build:mocks` writes them for the docs. */
 const LOCAL_MOCKS = resolve(root, "../../public/mocks");
+/** A Cookbook recipe's Manifest, by its folder's name: the package's copy answers it. */
+const RECIPE =
+  /^https:\/\/iiif\.io\/api\/cookbook\/recipe\/([^/]+)\/manifest\.json$/;
+const LOCAL_RECIPES = join(root, "src/fixtures/iiif-cookbook");
 
 /** The plainest resources: an image (written here), MP4 audio, a model, a navPlace point. */
 const IMAGE = `${HERE}/image.json`;
@@ -49,6 +59,7 @@ const PLACE = `${MOCKS}/navplace/manifest.json`;
 const PAGES_OF = `${MOCKS}/paged/manifest.json`;
 const IMAGE_SERVICE =
   "https://iiif.dc.library.northwestern.edu/iiif/3/1ece48b0-8a49-491d-9f3f-90dc8bcca1ac";
+const [WIDTH, HEIGHT] = [3968, 2685];
 const image = {
   "@context": "http://iiif.io/api/presentation/3/context.json",
   id: IMAGE,
@@ -58,8 +69,8 @@ const image = {
     {
       id: `${HERE}/canvas/1`,
       type: "Canvas",
-      width: 3968,
-      height: 2685,
+      width: WIDTH,
+      height: HEIGHT,
       items: [
         {
           id: `${HERE}/canvas/1/page`,
@@ -74,8 +85,8 @@ const image = {
                 id: `${IMAGE_SERVICE}/full/600,/0/default.jpg`,
                 type: "Image",
                 format: "image/jpeg",
-                width: 3968,
-                height: 2685,
+                width: WIDTH,
+                height: HEIGHT,
                 service: [
                   {
                     id: IMAGE_SERVICE,
@@ -213,6 +224,128 @@ const MOCK_TYPES = {
   ".vtt": "text/vtt",
 };
 
+/**
+ * Any image service's description of itself: the one Northwestern's server gives for this
+ * script's image (`IMAGE_SERVICE`, 2026-12-06), under the id asked for, so each page asks
+ * for the sizes it asks that server for.
+ */
+const described = (id) => ({
+  "@context": "http://iiif.io/api/image/3/context.json",
+  id,
+  type: "ImageService3",
+  protocol: "http://iiif.io/api/image",
+  profile: "level2",
+  width: WIDTH,
+  height: HEIGHT,
+  sizes: [1, 2, 4, 8, 16].map((by) => ({
+    width: Math.floor(WIDTH / by),
+    height: Math.floor(HEIGHT / by),
+  })),
+  tiles: [{ width: 256, height: 256, scaleFactors: [1, 2, 4, 8, 16] }],
+  extraFeatures: [
+    "canonicalLinkHeader",
+    "mirroring",
+    "profileLinkHeader",
+    "rotationArbitrary",
+    "sizeByDistortedWh",
+    "sizeByForcedWh",
+    "sizeByWhListed",
+    "sizeUpscaling",
+  ],
+  extraFormats: ["gif", "tif", "webp"],
+  extraQualities: ["color", "gray", "bitonal"],
+});
+/** A 64 × 64 gray PNG, for every image and tile. */
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAAAAACPAi4CAAAAKUlEQVR42u3MQREAAAwCIKMb3RD77SAA6VEEAoFAIBAIBAKBQCAQfA8G320AeXC6efoAAAAASUVORK5CYII=",
+  "base64",
+);
+/** A second of silence, as a WAV, for a recording. */
+const SILENCE = (() => {
+  const rate = 8000;
+  const head = Buffer.alloc(44);
+  head.write("RIFF", 0);
+  head.writeUInt32LE(36 + rate, 4);
+  head.write("WAVEfmt ", 8);
+  head.writeUInt32LE(16, 16);
+  // PCM, one channel, 8 bits a sample.
+  head.writeUInt16LE(1, 20);
+  head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(rate, 24);
+  head.writeUInt32LE(rate, 28);
+  head.writeUInt16LE(1, 32);
+  head.writeUInt16LE(8, 34);
+  head.write("data", 36);
+  head.writeUInt32LE(rate, 40);
+  return Buffer.concat([head, Buffer.alloc(rate, 128)]);
+})();
+/** The Map's default basemap (`DEFAULT_STYLE_URL`, `src/components/Map/basemap.ts`), as one color. */
+const BASEMAP = "tiles.openfreemap.org";
+const STYLE = {
+  version: 8,
+  sources: {},
+  layers: [
+    {
+      id: "ground",
+      type: "background",
+      paint: { "background-color": "#e6e8eb" },
+    },
+  ],
+};
+
+/** The file that answers a mock's address, or a Cookbook recipe's Manifest. */
+function fileOf(url) {
+  if (url.href.startsWith(`${MOCKS}/`))
+    return join(
+      LOCAL_MOCKS,
+      decodeURIComponent(
+        url.pathname.slice(new URL(MOCKS).pathname.length + 1),
+      ),
+    );
+  const recipe = RECIPE.exec(url.href)?.[1];
+  return recipe ? join(LOCAL_RECIPES, `${recipe}.json`) : undefined;
+}
+
+/** A picture by its address, where the page fetches it as data (a tile, a size of an image). */
+const PICTURE = /\.(jpe?g|png|webp|gif)$/i;
+
+/**
+ * Answers a request to another host from this machine, and notes in `strays` one it has
+ * no stand-in for, which fails the check: give it one here, never the network.
+ */
+function answer(route, strays) {
+  const url = new URL(route.request().url());
+  const type = route.request().resourceType();
+  const send = (contentType, body) =>
+    route.fulfill({
+      status: 200,
+      contentType,
+      headers: { "access-control-allow-origin": "*" },
+      body,
+    });
+  // A mock or a recipe, from its file: its Manifest and everything it names under its address.
+  const file = fileOf(url);
+  if (file)
+    return existsSync(file)
+      ? send(
+          MOCK_TYPES[extname(file)] ?? "application/octet-stream",
+          readFileSync(file),
+        )
+      : route.fulfill({ status: 404 });
+  if (url.pathname.endsWith("/info.json"))
+    return send(
+      TYPES[".json"],
+      JSON.stringify(described(url.href.slice(0, -"/info.json".length))),
+    );
+  if (url.hostname === BASEMAP)
+    return send(TYPES[".json"], JSON.stringify(STYLE));
+  if (type === "media") return send("audio/wav", SILENCE);
+  if (type === "image" || PICTURE.test(url.pathname))
+    return send("image/png", PNG);
+  strays.add(url.href);
+  return route.fulfill({ status: 404 });
+}
+
 const server = createServer((request, response) => {
   const path = decodeURIComponent(request.url.split("?")[0]);
   if (path === "/image.json") {
@@ -239,33 +372,39 @@ const server = createServer((request, response) => {
   response.end(readFileSync(file));
 }).listen(PORT);
 
+/**
+ * No host but this machine, so nothing a page asks for is left to a server that is not
+ * here; and WebGL in software where there is no GPU, as in CI.
+ */
+const ARGS = [
+  "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost",
+  "--enable-unsafe-swiftshader",
+];
 const browser = await chromium
-  .launch({ channel: "chrome" })
-  .catch(() => chromium.launch());
+  .launch({ channel: "chrome", args: ARGS })
+  .catch(() => chromium.launch({ args: ARGS }));
+
+const failures = [];
 
 /** Opens the page until it draws, and resolves to the files of ours it fetched. */
-async function fetched(prefix) {
+async function fetched(name, prefix) {
   const context = await browser.newContext({
     viewport: { width: 1400, height: 900 },
   });
   const page = await context.newPage();
-  // A mock, from its file: its Manifest and everything it names under its address.
-  await page.route(`${MOCKS}/**`, async (route) => {
-    const path = new URL(route.request().url()).pathname.slice(
-      new URL(MOCKS).pathname.length + 1,
-    );
-    const file = join(LOCAL_MOCKS, decodeURIComponent(path));
-    if (!existsSync(file)) return route.fulfill({ status: 404 });
-    return route.fulfill({
-      status: 200,
-      contentType: MOCK_TYPES[extname(file)] ?? "application/octet-stream",
-      headers: { "access-control-allow-origin": "*" },
-      body: readFileSync(file),
-    });
-  });
+  const strays = new Set();
+  await page.route(
+    (url) => /^https?:$/.test(url.protocol) && url.origin !== HERE,
+    (route) => answer(route, strays),
+  );
   const files = new Set();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  // A request no route met looks for its host, and finds none (`ARGS`).
+  page.on("requestfailed", (request) => {
+    if (/NAME_NOT_RESOLVED/.test(request.failure()?.errorText ?? ""))
+      strays.add(request.url());
+  });
   page.on("requestfinished", (request) => {
     const url = new URL(request.url());
     if (url.origin === HERE && url.pathname.startsWith(prefix))
@@ -276,10 +415,14 @@ async function fetched(prefix) {
   await page.waitForTimeout(10_000);
   await context.close();
   if (errors.length) throw new Error(errors.join("\n"));
+  if (strays.size)
+    failures.push(
+      `${name}: asked another host for what this check has no stand-in for: ${[...strays].join(", ")}. ` +
+        `Give it one in answer() (build/first-view.mjs), never the network.`,
+    );
   return files;
 }
 
-const failures = [];
 const report = (name, stated, counted, files, css = 0) => {
   const kB = (bytes) => (bytes / 1000).toFixed(1);
   const off = counted - stated;
@@ -350,7 +493,7 @@ try {
     const outDir = await buildApp(code);
     // Its entry counts: what a page imports statically of Clover's is bundled into it.
     serving = { dir: outDir, page: "" };
-    const files = [...(await fetched("/"))].filter(
+    const files = [...(await fetched(name, "/"))].filter(
       (file) => /\.(js|css)$/.test(file) && !/^assets\/react-/.test(file),
     );
     const counted = files.filter((file) => {
@@ -382,7 +525,7 @@ try {
       dir: app,
       page: `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>First view</title><script type="module" src="/wc/${entry}"></script></head><body>${markup}</body></html>`,
     };
-    const files = [...(await fetched("/wc/"))].filter((file) =>
+    const files = [...(await fetched(name, "/wc/"))].filter((file) =>
       /\.(m?js|css)$/.test(file),
     );
     const counted = files.filter((file) => {

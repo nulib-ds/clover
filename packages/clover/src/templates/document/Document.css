@@ -583,7 +583,6 @@
 
 :is(
   .clover-template-document-bar,
-  .clover-template-document-download,
   .clover-template-document-download-menu
 )[hidden] {
   display: none;

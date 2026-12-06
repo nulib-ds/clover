@@ -49,3 +49,29 @@ jobs:
 
       - name: Check the build
         run: npm run test:build
+
+  # The sizes the site states for each page's first view, held to what Chrome fetches
+  # (`packages/clover/build/first-view.mjs`). The runner's own Chrome opens each page,
+  # and every request is answered from the checkout, so no other server is part of it.
+  first-view:
+    name: Sizes to first view
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build the package
+        run: npm run build
+
+      - name: Check the sizes against a browser
+        run: npm run check:first-view -w @nulib/clover

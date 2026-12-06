@@ -79,6 +79,26 @@ const keysOf = (map, tag) =>
   map[tag] ? [tag] : (LOADED[tag] ?? [elementKey(map, tag)]);
 
 /**
+ * The elements' lazy chunks that hold what a part loads as it first draws, by their keys
+ * in the chunk map, from the patterns `build/sizes.mjs` counts React's first view by
+ * (`FIRST_VIEW`): each names a built module (`/components/Map/MapItems.mjs`), which the
+ * elements build from the same source (`src/components/Map/MapItems.tsx`) and load at
+ * the same moment. One list for both, so an element's page never counts less than its
+ * part's. A module the elements keep in a chunk the page loads anyway has no key of its
+ * own, and needs none.
+ */
+export function lazyKeys(patterns, dir = ELEMENT_DIR) {
+  const map = readMap(dir);
+  const built = (key) =>
+    `/${key.replace(/^src\//, "").replace(/\.tsx?$/, ".mjs")}`;
+  return Object.keys(map).filter(
+    (key) =>
+      map[key].isDynamicEntry &&
+      patterns.some((pattern) => pattern.test(built(key))),
+  );
+}
+
+/**
  * The files a page loads, with the given elements on it: the entry and what it imports,
  * and once one connects, the host and each element's chunk, with theirs and their sheets.
  */

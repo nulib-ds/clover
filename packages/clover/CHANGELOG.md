@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.13.1] - 2026-12-06
+
 ### Fixed
 
 - **About's language toggle marks the interface language in use where the resource has
@@ -21,6 +23,29 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   German sees DE marked. Budgets raised to the next 50 B over what is measured
   (`build/size-budget.json`): the Default template's, 86,150 B gzip, and the Document
   template's to first view, 109,200 B.
+- **Document loads its downloads' links only where there is something to download.**
+  Every page in Document fetched Clover's Download as it opened, with nothing to
+  download too, about 2 kB gzip (1.5 kB as `<clover-viewer>`) that the sizes given for
+  its first view left out: the toolbar found whether to show its Download button by
+  loading the links, hidden, and watching whether any came. It asks the resource itself
+  now, as About does in Default: a `rendering` with an address, the Manifest's or a
+  Canvas's in view. With nothing to download, nothing of Download loads. Where there is
+  something, the button comes with the toolbar's other controls, no longer a moment
+  after them, and its links load as it first shows, so a press opens them at once;
+  pressed before they have come, it opens as they do. Its holder,
+  `.clover-template-document-download`, is in the page only while there is something to
+  download, where it was `hidden` before. Nothing to change. Budgets raised to the next
+  50 B over what is measured (`build/size-budget.json`), for the toolbar's own look at
+  the resource: the Document template's, 89,500 B gzip, and its element's, 156,450 B.
+
+### Documentation
+
+- **A `<clover-map>` alone is given at what a page loads, 98 kB gzip.** The docs gave
+  87 kB since 4.10.0 (86,510 B, where a browser fetches 98,439): that figure left out a
+  map's list of its places and georeferenced images, which loads with a map that has
+  any to list, and which the figure for React's `Map` counts. Nothing loads
+  differently. An element alone is now measured from the same list of modules as its
+  part (`build/sizes.mjs`), so the two cannot drift apart.
 
 ## [4.13.0] - 2026-12-05
 
