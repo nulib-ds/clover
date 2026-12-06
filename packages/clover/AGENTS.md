@@ -1111,11 +1111,20 @@ every rule below.
   hls.js and three.js are never counted;
   the upgrader and React's stylesheets count for the templates only. The up-front keys
   stay, as budgets on what a page imports. After a change to what a view loads, run
-  `npm run check:first-view -w @nulib/clover` (Chrome and the network, locally): it
-  builds and opens each page and fails, naming what it fetched, where a figure differs.
-  The mocks it opens are answered from `public/mocks` at their published addresses, as
-  the end-to-end suite answers its copies, never from the deployed site (Mat, 2026-10-28:
-  "lean on local mocks"); after `npm run build:mocks`, it measures what was written.
+  `npm run check:first-view -w @nulib/clover` (it needs Chrome, and nothing beyond the
+  machine): it builds and opens each page and fails, naming what it fetched, where a
+  figure differs. CI runs it too, on every pull request and on `main`, a job of the
+  Tests workflow (2026-12-06: run by hand alone, it had let three figures fall under
+  what a browser fetches), so a release waits for it. The mocks it opens are answered
+  from `public/mocks` at their published addresses, and the Cookbook's recording from
+  the package's copy, as the end-to-end suite answers its copies, never from the
+  deployed site (Mat, 2026-10-28: "lean on local mocks"); after `npm run build:mocks`,
+  it measures what was written. What they name on other hosts gets a stand-in (`answer`,
+  `build/first-view.mjs`: one description for every image service, one small picture
+  for every image and tile, a second of silence for a recording, a basemap of one
+  color), and the browser is started with no way to find another host. A page that asks
+  another host for anything else fails the check, which names it: give it a stand-in
+  there, never the network.
 - The sizes are measured as a Vite app for Clover's browsers (`build/browsers.mjs`) builds
   for production (`build/consumer-bundle.mjs`: Rollup, minified, React bundled in a chunk
   of its own and never counted), not with esbuild. React is bundled, not left external,

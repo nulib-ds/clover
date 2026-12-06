@@ -1383,7 +1383,11 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
   `packages/clover/e2e/react18`; the root's React is 19, the docs') and the web
   components' under Preact, as they ship (`packages/clover/vitest.preact.config.mjs`).
   CI also builds the package and runs `npm run test:build`, the build's own checks and
-  budgets. The end-to-end suites run locally only (`npm run e2e`): the package's
+  budgets, and in a job of its own `npm run check:first-view -w @nulib/clover`, the sizes
+  the site states held to what Chrome fetches (2026-12-06; `packages/clover/AGENTS.md`,
+  "Build and test"): both are jobs of the Tests workflow, so a release and the docs'
+  deploy wait for each.
+  The end-to-end suites run locally only (`npm run e2e`): the package's
   (`packages/clover/e2e/`), then the docs site's (`e2e/` at the root, `npm run e2e:docs`,
   Chromium over `npm run dev`, a running one reused), which checks the agent tools with a
   stand-in `document.modelContext`. Against a build instead: `npm run build:docs` (in a
