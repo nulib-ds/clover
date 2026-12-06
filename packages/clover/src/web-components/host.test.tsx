@@ -5,11 +5,18 @@
  */
 import type { Hosted } from "./host";
 
+/*
+ * An element's props: one object until they change, as `Hosted` asks. The host reads them
+ * through `useSyncExternalStore`, and a new object at every read has it draw the element
+ * again without end, in a worker that then never finishes, which hangs the whole run.
+ */
+const PROPS = {};
+
 const hosted = (element: HTMLElement): Hosted => ({
   element,
   kind: "alone",
   Component: () => null,
-  getProps: () => ({}),
+  getProps: () => PROPS,
   subscribe: () => () => undefined,
 });
 
@@ -36,4 +43,10 @@ it("counts the page's elements with another copy of Clover's, and says it is the
   expect(warn).toHaveBeenCalledTimes(1);
   expect(warn.mock.calls[0][0]).toMatch(/loaded twice on this page/);
   warn.mockRestore();
+
+  // Off the page again: neither host has anything left to draw once the test is over.
+  first.hostOf(document).disconnect(one);
+  second.hostOf(document).disconnect(two);
+  one.remove();
+  two.remove();
 });
