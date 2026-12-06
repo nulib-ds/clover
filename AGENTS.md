@@ -1689,8 +1689,13 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   (`useReadingLanguages`), then the interface languages it does not name (`zh-CN` names
   `zh-Hans`), each once; a language the resource has sets the values and the interface
   where Clover has strings for it ("toggling to `es` … should import the `i18n` language
-  code map for UI"), one only the site offers the interface alone; a language chosen for a
-  resource goes when the Root is given another, the interface it moved too ("the
+  code map for UI"), one only the site offers the interface alone; the one marked is the
+  one a press would leave as it is: the interface language in use where the resource has
+  none of it, chosen, or by default where Clover has strings for the language read (Mat,
+  2026-12-03: "Yes, mark FR", as a French visitor to an English and Japanese resource saw
+  EN marked over a French interface, and EN did nothing), else the language read (a German
+  visitor reading German keeps DE); a language chosen for a resource goes when the Root is
+  given another, the interface it moved too ("the
   languages set for old resource did not reset"). A choice that changes one section stays
   in it ("in cases where language changes can be isolated to a section. only show the
   lang option to that section"): an annotation set, or a Transcript's caption files,

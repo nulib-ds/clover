@@ -41,8 +41,12 @@ export function useInterfaceLanguages() {
  * not already name (`zh-CN` names `zh-Hans`, `en-GB` names `en`), each once. A language
  * the resource has sets the Root's reading (`chooseLanguage`), which moves Clover's
  * interface language with it where Clover has strings for it; one only the site offers
- * sets the interface language alone. The one shown chosen is the Root's reading, or an
- * interface language chosen that the resource has none of. Null under two languages.
+ * sets the interface language alone. The one shown chosen is the one a press would leave
+ * as it is: the interface language in use where the resource has none of it, chosen, or
+ * by default where Clover has strings for the language read (Mat, 2026-12-03: "Yes, mark
+ * FR"; a French visitor to an English and Japanese resource saw EN marked over a French
+ * interface, and EN did nothing); else the Root's reading (a German visitor reading
+ * German keeps DE, as Clover has no German strings). Null under two languages.
  * `values` and `interfaceLanguages` leave either set out (the Panel's `languages` and
  * `interfaceLanguages`).
  */
@@ -62,14 +66,19 @@ export function useLanguageToggle({
     ),
   ];
   if (languages.length < 2) return null;
-  const picked = cloverI18n.chosenLanguage;
-  const pickedTag = picked && cloverI18n.stringsFor(picked);
+  // The interface language in use, marked where the resource has none of it: one chosen,
+  // or the default where a press on the language read would move the interface. Where
+  // Clover has no strings for the language read, a press on it changes nothing either,
+  // and the language read keeps the mark.
+  const read = values && reading?.chosen;
+  const inUse =
+    !read || cloverI18n.chosenLanguage || cloverI18n.stringsFor(read)
+      ? spoken?.chosen
+      : undefined;
   const chosen =
-    pickedTag && languages.includes(pickedTag) && !names(pickedTag)
-      ? pickedTag
-      : values && reading
-        ? reading.chosen
-        : (spoken?.chosen ?? languages[0]);
+    inUse && languages.includes(inUse) && !names(inUse)
+      ? inUse
+      : read || spoken?.chosen || languages[0];
   const onChange = (tag: string) =>
     own.includes(tag) && reading ? reading.onChange(tag) : chooseInterface(tag);
   return { languages, chosen, onChange };

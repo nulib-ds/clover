@@ -11,6 +11,17 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **About's language toggle marks the interface language in use where the resource has
+  none of it.** A French visitor to a resource in English and Japanese saw EN marked over
+  a French interface, and a press on EN did nothing. FR is marked now, as it was once
+  chosen, and EN turns the interface English in one press. Where Clover has no strings
+  for the language read, that one keeps the mark, as before: a German visitor reading
+  German sees DE marked. Budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`): the Default template's, 86,150 B gzip, and the Document
+  template's to first view, 109,200 B.
+
 ## [4.13.0] - 2026-12-05
 
 ### Added
