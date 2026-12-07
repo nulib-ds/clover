@@ -11,7 +11,9 @@ import type { PartDemoResource } from "docs/lib/part-demo-resources";
  * It grows with Clover: `catalog.test.ts` fails while a part is in no capability, or a
  * capability names a part or a sample Clover does not have. A new part gets a line here,
  * in an entry it belongs to or a new one; a new format or feature, an entry, with the
- * words a reader would ask for it by.
+ * words a reader would ask for it by. A word is found in its inflections too ("zoomed",
+ * "zooming" and "zooms" are "zoom"; `suggest.ts`), so each is written once, in its plain
+ * form; what is said only in words apart ("tick up to four … to compare") is `together`.
  *
  * Two groups lead what an agent is told first (`overview` in `suggest.ts`, and
  * `llms.txt`): the formats Clover shows with nothing to set up (`modality`: images, video,
@@ -51,6 +53,14 @@ export interface Capability {
    * name, lowercase: what `suggest.ts` matches a need against.
    */
   words?: readonly string[];
+  /**
+   * Words that mean it only together, wherever each is in a need: one from each list, so
+   * "tick up to four in a gallery to compare" is choosing to compare, where no phrase of
+   * `words` is in it. Each a single lowercase word, found in its inflections as `words`
+   * are; a word that means something else beside another ("check whether Clover can
+   * compare") stays out.
+   */
+  together?: readonly (readonly string[])[];
   /** The parts that handle it, by their names (`Body`), the one to show it with first. */
   parts: readonly string[];
   /**
@@ -249,6 +259,13 @@ export const CAPABILITIES = {
       "aggregation",
       "aggregator",
       "results grid",
+      // A collection as a field of the index, never a IIIF Collection to step through.
+      "by collection",
+      "collection facet",
+      "collection facets",
+      "collection filter",
+      // The index's terms, never the Body's controls.
+      "controlled vocabulary",
     ],
     parts: ["Items"],
     code: { Items: ["items", "renderItem", "onSelect"] },
@@ -270,8 +287,27 @@ export const CAPABILITIES = {
       "selected items",
       "checkbox",
       "checkboxes",
+      "check box",
+      "check boxes",
+      "tick box",
+      "tick boxes",
+      "select several",
+      "pick several",
+      "choose several",
+      "add to compare",
+      "add to comparison",
+      "compare list",
+      "comparison list",
       "comparison tray",
       "shortlist",
+    ],
+    /*
+     * "Check" and "mark" stay out: a need checks whether Clover compares, and marks a
+     * region to compare. "Chose" and "chosen" are no inflection `suggest.ts` finds.
+     */
+    together: [
+      ["select", "pick", "choose", "chose", "chosen", "tick"],
+      ["compare", "comparison"],
     ],
     parts: ["Thumbnail", "Label"],
     group: "research",
@@ -283,6 +319,7 @@ export const CAPABILITIES = {
       "synchronized",
       "synchronize",
       "synchronised",
+      "synchronise",
       "synced",
       "sync zoom",
       "sync views",
@@ -290,8 +327,27 @@ export const CAPABILITIES = {
       "zoom lock",
       "linked views",
       "linked zoom",
+      "locked together",
+      "same zoom",
+      "same region",
+      "same area",
       "lockstep",
       "in step",
+      "in tandem",
+      "in unison",
+      // Never "mirrored" alone, which an image flipped is.
+      "mirrored views",
+      "mirrored zoom",
+    ],
+    /*
+     * A view's own moves, never a page's: a transcript scrolls with its recording, and
+     * pages are stepped through together, neither of which is a view kept in step.
+     * "Follow" stays out too, as a transcript follows its video. "Moving" and "moved" are
+     * written out, as no word is cut to fewer than four letters (`suggest.ts`).
+     */
+    together: [
+      ["zoom", "pan", "move", "moving", "moved"],
+      ["together", "lock", "tandem", "unison", "mirror"],
     ],
     parts: ["Body", "Canvas"],
     code: { Body: ["onReady"] },
