@@ -11,6 +11,19 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- **A guide for coding agents comes with the package.** `llms.txt`, beside the package's
+  `package.json` (`node_modules/@nulib/clover/llms.txt`, exported as
+  `@nulib/clover/llms.txt`), is written at each build for the version being published:
+  what Clover handles, by format and for research, how to use the Viewer and its
+  templates, and how to compose a layout of your own, each with its code in React and as
+  web components, then where that version's types and its Custom Elements Manifest are.
+  To have a coding agent read it first, add a line to your project's `AGENTS.md` or
+  `CLAUDE.md`: "Before writing code with `@nulib/clover`, read
+  `node_modules/@nulib/clover/llms.txt`." Nothing to change, and nothing more for a page
+  to load.
+
 ## [4.13.1] - 2026-12-06
 
 ### Fixed

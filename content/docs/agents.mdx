@@ -102,3 +102,18 @@ Working on Clover itself?
 The repository's
 [AGENTS.md](https://github.com/nulib-ds/clover/blob/main/AGENTS.md#agent-tools-webmcp)
 explains how these tools are built and how they grow with Clover.
+
+## With a coding agent
+
+An agent that works in your project's code, in your editor or your terminal, has no page
+to show a preview on, so Clover brings it a guide instead. The package comes with
+`llms.txt`, written for the version you installed. It says what Clover shows, how to use
+the Viewer and its templates, and how to compose a layout of your own, with code in React
+and as web components.
+
+Tell your agent to read it first, with a line in your project's `AGENTS.md` or
+`CLAUDE.md`:
+
+```md
+Before writing code with `@nulib/clover`, read `node_modules/@nulib/clover/llms.txt`.
+```

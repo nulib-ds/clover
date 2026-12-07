@@ -116,7 +116,8 @@ export default function Item() {
 
 [Composing layouts](https://clover.iiif.library.northwestern.edu/docs/composing) says what
 goes where. For AI agents, the docs are Markdown too, starting from
-[`llms.txt`](https://clover.iiif.library.northwestern.edu/llms.txt).
+[`llms.txt`](https://clover.iiif.library.northwestern.edu/llms.txt), and the package
+comes with a guide for the version installed, `node_modules/@nulib/clover/llms.txt`.
 
 ## Contributing
 

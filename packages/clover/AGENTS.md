@@ -1062,6 +1062,20 @@ every rule below.
   from either). The root `npm run build` runs it. A new entry goes in `ENTRIES`,
   `package.json`'s `exports` and `build:types`; `bundle.test.mjs` fails on one `exports`
   does not name, and `types.test.mjs` on declarations not written.
+- **The guide for coding agents** (2026-12-06): the build's last step, `build:guide`,
+  writes `llms.txt` beside `package.json`, which the package publishes (`files`) and
+  exports (`@nulib/clover/llms.txt`): what this version handles and how to build with it,
+  then its types and its Custom Elements Manifest by their paths in the package. Its
+  words are the docs' (`scripts/build-package-guide.mjs` at the repository's root, which
+  loads `packageGuide` from `docs/lib/agents.ts`; the root `AGENTS.md`, "What agents and
+  crawlers read"), the one step of the build that reads outside the package, and after
+  `build:sizes`, so its sizes are that build's. The source still imports nothing of the
+  docs. It is not kept in Git, `clean` removes it, and `build/guide.test.mjs` holds it to
+  the build: written, for this version, every file it names there. A new entry point with
+  types, or a stylesheet, is named in it with no more; an export of another kind fails
+  `docs/lib/agents.test.ts` until the guide names it or leaves it out on purpose. It is
+  kept up with what it describes, in the same change (Mat, 2026-12-06: "the guide should
+  be maintained like docs and webmcp and seo"; the root `AGENTS.md` says how).
 - **A part at a time** (2026-11-13, for Canopy, bundled by esbuild): each part entry
   re-exports what `index` exports of its part, from the same modules, so a page importing
   from both has one copy and one React context (`consumer.test.mjs` holds each value to

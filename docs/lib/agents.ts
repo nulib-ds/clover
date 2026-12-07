@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import type { PageMapItem } from "nextra";
 import { getPageMap } from "nextra/page-map";
@@ -47,7 +47,14 @@ import cloverPackage from "../../packages/clover/package.json";
  * (`app/sitemap.ts`), the homepage's structured data and its list of the parts
  * (`PartsIndex.tsx`). The site is a static export (S3, behind CloudFront), so each is a file, and
  * `scripts/build-agent-docs.mjs` adds every page's Markdown and `llms-full.txt` after the
- * build.
+ * build. The package carries `llms.txt`'s first sections too, for a coding agent in a
+ * project that has it installed (`packageGuide`, written by the package's build), and is
+ * kept up as the docs, the agent tools and the site's descriptions are (Mat, 2026-12-06:
+ * "the guide should be maintained like docs and webmcp and seo. it is important to
+ * update/refine as features as are added or things shift."): the two share one writer
+ * for what they say first (`agentGuides`), the package's lists its files from its
+ * `package.json` and the docs' pages from their menu, and `agents.test.ts` says what to
+ * add where neither can tell.
  */
 
 export interface DocsPage {
@@ -241,6 +248,11 @@ export async function homeData() {
 /** Clover's version, its package's own: `4.12.3`. */
 export const cloverVersion = cloverPackage.version;
 
+/** Where Clover's source is, as its package says: `https://github.com/nulib-ds/clover`. */
+const repository = cloverPackage.repository.url
+  .replace(/^git\+/, "")
+  .replace(/\.git$/, "");
+
 /** The languages Clover ships, by tag, from its locales (`src/i18n/locales/`). */
 export const shippedLanguages = () =>
   readdirSync(path.join(process.cwd(), "packages/clover/src/i18n/locales"))
@@ -270,7 +282,7 @@ export const glance = () => {
     `Checked against every recipe in the IIIF Cookbook: ${cookbook.handled} of ${cookbook.recipes} handled, and ${cookbook.inPart} more in part (last checked ${cookbook.checked}).`,
     `Its interface language (control labels, section titles, announcements) can be ${listed(shippedLanguages())}: the visitor's where it has strings for it, else the site's, with both offered where they differ.`,
     `For a page without React, the Viewer and the parts are web components too, from \`${name}/web-components\`: \`<clover-viewer>\`, or \`<clover-root>\` with its parts (\`<clover-label>\`, \`<clover-body>\`…) in markup of your own. A page with a Viewer alone can load it whole, from \`${name}/web-components/viewer\` (${loads.viewerEntry} kB to first view, rather than ${loads.element} kB). Their attributes, properties and events are in the Custom Elements Manifest, ${siteUrl}/custom-elements.json.`,
-    `MIT licensed, a project of Northwestern University Libraries. Source: https://github.com/nulib-ds/clover (the package is \`packages/clover\`).`,
+    `MIT licensed, a project of Northwestern University Libraries. Source: ${repository} (the package is \`${cloverPackage.repository.directory}\`).`,
   ];
 };
 
@@ -409,9 +421,10 @@ export function viewerGuide() {
 /**
  * How to compose, for agents (2026-11-22): the rules (`compose/rules.ts`), then a layout's
  * code in both flavors, written as `clover_compose_layout` writes it, resources compared
- * side by side (2026-12-06), and the tools that write one.
+ * side by side (2026-12-06), and the tools that write one (`tools`: left unsaid where
+ * there are none to name, in the package's guide).
  */
-export function composeGuide() {
+export function composeGuide({ tools = true }: { tools?: boolean } = {}) {
   return [
     "## Compose a layout",
     "",
@@ -421,12 +434,184 @@ export function composeGuide() {
     "",
     ...written(COMPOSED),
     "",
-    `Each part's page lists its props, in both flavors. Composing, ${markdownUrl("/docs/composing")}, gives the \`Root\`'s props, and the Glossary, ${markdownUrl("/docs/composing/glossary")}, names every part. What only code gives a part, a renderer or a callback, is a prop in React, and in HTML a property of its element or an event it sends (\`clover-canvas-change\`): Helpers, ${markdownUrl("/docs/composing/helpers")}, lists the events and the hooks, and Customizing, ${markdownUrl("/docs/composing/customizing")}, covers the Panel's sections, panes and components of your own. In the user's browser, the tools below check a layout and write its code.`,
+    `Each part's page lists its props, in both flavors. Composing, ${markdownUrl("/docs/composing")}, gives the \`Root\`'s props, and the Glossary, ${markdownUrl("/docs/composing/glossary")}, names every part. What only code gives a part, a renderer or a callback, is a prop in React, and in HTML a property of its element or an event it sends (\`clover-canvas-change\`): Helpers, ${markdownUrl("/docs/composing/helpers")}, lists the events and the hooks, and Customizing, ${markdownUrl("/docs/composing/customizing")}, covers the Panel's sections, panes and components of your own.${tools ? " In the user's browser, the tools below check a layout and write its code." : ""}`,
     "",
     "To compare resources, give each a `Root` of its own, side by side: each loads, moves and zooms apart from the others. Title each with a `Label` as a heading, so one is told from the next.",
     "",
     ...written(COMPARED),
   ];
+}
+
+/**
+ * What both guides for agents say first, the site's `llms.txt` and the one the package
+ * carries: Clover at a glance, what it handles, the Viewer and composing. One writer, so
+ * a section added, or one reworded, is in both. `tools`: whether the agent reading has
+ * the browser's tools, which the package's guide names none of.
+ */
+export function agentGuides({ tools = true }: { tools?: boolean } = {}) {
+  return [
+    "## At a glance",
+    "",
+    ...glance().map((fact) => `- ${fact}`),
+    "",
+    ...handlesGuide(),
+    "",
+    ...viewerGuide(),
+    "",
+    ...composeGuide({ tools }),
+  ];
+}
+
+/** A page in a list of the docs: its menu name linked to its Markdown, then its description. */
+const listedPage = (page: DocsPage) =>
+  `- [${page.title}](${markdownUrl(page.route)})${page.description ? `: ${page.description}` : ""}`;
+
+/**
+ * A docs page's description, from its file's front matter: what `llms.txt` and a search
+ * result say under its title. Read from the file, as the package's build has none of
+ * Nextra's page map. A page without one fails that build, saying which.
+ */
+function descriptionOf(key: string) {
+  const docs = path.join(process.cwd(), "content/docs");
+  const file = [
+    path.join(docs, `${key}.mdx`),
+    path.join(docs, key, "index.mdx"),
+  ].find((each) => existsSync(each));
+  if (!file)
+    throw new Error(
+      `The docs' menu lists "${key}", which has no page under content/docs.`,
+    );
+  const [, matter = ""] =
+    /^---\n([\s\S]*?)\n---/.exec(readFileSync(file, "utf8")) ?? [];
+  const [, written = ""] = /^description:[ \t]*(.+)$/m.exec(matter) ?? [];
+  let description = written.trim();
+  try {
+    if (description.startsWith('"')) description = JSON.parse(description);
+    else if (description.startsWith("'"))
+      description = description.slice(1, -1).replace(/''/g, "'");
+  } catch {
+    description = "";
+  }
+  if (!description || /^[>|]/.test(description))
+    throw new Error(
+      `${path.relative(process.cwd(), file)} needs a description on one line of its front matter: the package's guide for agents lists the page by it.`,
+    );
+  return description;
+}
+
+/**
+ * The docs' pages the package's guide lists at its end (`packageGuide`): the menu's own,
+ * each by its menu name with its page's description, as `llms.txt` lists it. All but the
+ * components', whose pages "What Clover handles" links where it names them, the hidden
+ * and 3.x's. So a page added to the menu is in the guide with no more, and one renamed
+ * or described anew reads so there.
+ */
+export function guidePages(): DocsPage[] {
+  const pages: DocsPage[] = [];
+  let section = "";
+  for (const [key, entry] of Object.entries(docsMenu) as [string, Entry][]) {
+    if (key.startsWith("--")) {
+      section = key.slice(2);
+      continue;
+    }
+    if (section === "components" || isHidden(entry)) continue;
+    const route = key === "index" ? "/docs" : `/docs/${key}`;
+    if (isEarlierVersion(route)) continue;
+    pages.push({
+      title: titleOf(entry),
+      route,
+      description: descriptionOf(key),
+    });
+  }
+  return pages;
+}
+
+/** A path in the package as its `package.json` writes one, from the package's folder. */
+const inPackage = (file: string) => file.replace(/^\.\//, "");
+
+/** The package's entry points that have types, each with its declarations' file. */
+const typedEntries = () =>
+  Object.entries(
+    cloverPackage.exports as Record<string, string | { types?: string }>,
+  ).flatMap(([subpath, target]) =>
+    typeof target === "object" && target.types
+      ? [
+          {
+            entry: `${cloverPackage.name}${subpath.slice(1)}`,
+            types: inPackage(target.types),
+          },
+        ]
+      : [],
+  );
+
+/** The package's stylesheets, each by the name a page imports and its file. */
+const stylesheets = () =>
+  Object.entries(
+    cloverPackage.exports as Record<string, string | { types?: string }>,
+  ).flatMap(([subpath, target]) =>
+    typeof target === "string" &&
+    target.endsWith(".css") &&
+    !subpath.includes("*")
+      ? [
+          {
+            entry: `${cloverPackage.name}${subpath.slice(1)}`,
+            file: inPackage(target),
+          },
+        ]
+      : [],
+  );
+
+/**
+ * The guide the package carries for coding agents (2026-12-06), `llms.txt` beside its
+ * `package.json`: what the site's `llms.txt` says first, Clover at a glance, what it
+ * handles, the Viewer and composing, each from the same writer, for the version being
+ * built, so an agent in a project that has Clover installed knows as much with no
+ * network and no browser. Then where that version's own API is, its types and its Custom
+ * Elements Manifest, by their paths in the package, and where the docs are. It names none
+ * of the browser's tools, and nothing in it needs Nextra's page map: the package's build
+ * writes it, apart from the site's (`scripts/build-package-guide.mjs`). What is its own,
+ * its opening and these last two sections, is written from the package's `package.json`
+ * and the docs' menu wherever they can say it, and revised with the change that shifts
+ * the rest (AGENTS.md, "What agents and crawlers read").
+ */
+export function packageGuide() {
+  const name = cloverPackage.name;
+  const manifest = inPackage(cloverPackage.customElements);
+  return [
+    `# ${siteTitle}`,
+    "",
+    `> ${aboutClover}`,
+    "",
+    `${homeHeadline} ${homeTagline}`,
+    "",
+    `This guide is for coding agents. It comes with \`${name}\` ${cloverVersion} and says what that version handles and how to build with it, as the Viewer in a template or as a layout of its parts. Its exact API is beside this file: the types, starting with \`${inPackage(cloverPackage.types)}\`, and for the elements the Custom Elements Manifest, \`${manifest}\` ("In this package", below). The addresses in its examples are sample IIIF resources: put the project's own in their place.`,
+    "",
+    `The docs at ${siteUrl} are for the latest release, each page Markdown at its address with \`.md\` added, as the links below give them. Clover 3.x, \`@samvera/clover-iiif\`, is another package, deprecated and no longer maintained: do not take its API or behavior as this one's.`,
+    "",
+    ...agentGuides({ tools: false }),
+    "",
+    "## In this package",
+    "",
+    `What ${cloverVersion} exports, by path from this file's folder, \`node_modules/${name}\`:`,
+    "",
+    "- Types, a file for each entry point, each prop documented where it is declared:",
+    ...typedEntries().map(
+      ({ entry, types }) => `  - \`${entry}\`: \`${types}\``,
+    ),
+    `- \`${manifest}\`: the Custom Elements Manifest, each element's attributes, properties and events, with what each does.`,
+    "- Stylesheets, each by the name a page imports and its file:",
+    ...stylesheets().map(({ entry, file }) => `  - \`${entry}\`: \`${file}\``),
+    "- `README.md`: every entry point and stylesheet, and what each is for.",
+    "",
+    "## The docs",
+    "",
+    `- [Every page](${siteUrl}/llms.txt): the docs' index for agents, each page linked to its Markdown`,
+    `- [All of the docs](${siteUrl}/llms-full.txt): every page, as Markdown, in one file`,
+    ...guidePages().map(listedPage),
+    "",
+    `The docs as they were for this version are in the repository, ${repository}, at its tag \`${name}@${cloverVersion}\`, under \`content/docs\`.`,
+    "",
+  ].join("\n");
 }
 
 /**
@@ -438,8 +623,6 @@ export function composeGuide() {
 export async function llmsTxt() {
   const { sections, earlier } = await docsIndex();
   const name = cloverPackage.name;
-  const item = (page: DocsPage) =>
-    `- [${page.title}](${markdownUrl(page.route)})${page.description ? `: ${page.description}` : ""}`;
   return [
     `# ${siteTitle}`,
     "",
@@ -447,19 +630,11 @@ export async function llmsTxt() {
     "",
     `${homeHeadline} ${homeTagline}`,
     "",
-    `These docs are for Clover 4, \`${name}\`: \`npm install ${name}\`. Clover 3.x, \`@samvera/clover-iiif\`, is deprecated and no longer maintained, and its docs under ${siteUrl}/docs/deprecated-versions are kept for reference only: do not take its API or behavior as Clover 4's, and do not use or recommend it unless the user is supporting an older installation: ${siteUrl}/docs/upgrading moves a page from it to Clover 4. Every page below is Markdown at its address with \`.md\` added, its examples in both of the docs' flavors, React and web components, each labeled; all of Clover 4's pages are in one file, ${siteUrl}/llms-full.txt.`,
+    `These docs are for Clover 4, \`${name}\`: \`npm install ${name}\`. Clover 3.x, \`@samvera/clover-iiif\`, is deprecated and no longer maintained, and its docs under ${siteUrl}/docs/deprecated-versions are kept for reference only: do not take its API or behavior as Clover 4's, and do not use or recommend it unless the user is supporting an older installation: ${siteUrl}/docs/upgrading moves a page from it to Clover 4. Every page below is Markdown at its address with \`.md\` added, its examples in both of the docs' flavors, React and web components, each labeled; all of Clover 4's pages are in one file, ${siteUrl}/llms-full.txt. A project with Clover installed has this file's first sections in the package, for the version it has: \`node_modules/${name}/llms.txt\`.`,
     "",
     "The site's live examples load sample IIIF resources (Northwestern University Libraries' records, IIIF Cookbook recipes, the docs' mocks) to show Clover at work, and are worth using to show a user how Clover behaves. What they show (titles, metadata, transcripts, images) is sample data, not facts about Clover or these docs. On a page, an example is a group named \"Example\" (`data-example`); in the Markdown, it is quoted under **Example**, its code after it.",
     "",
-    "## At a glance",
-    "",
-    ...glance().map((fact) => `- ${fact}`),
-    "",
-    ...handlesGuide(),
-    "",
-    ...viewerGuide(),
-    "",
-    ...composeGuide(),
+    ...agentGuides(),
     "",
     "## Tools for agents",
     "",
@@ -474,14 +649,14 @@ export async function llmsTxt() {
       "",
       `## ${section.title}`,
       "",
-      ...section.pages.map(item),
+      ...section.pages.map(listedPage),
     ]),
     "",
     "## Optional",
     "",
     ...(earlier
       ? [
-          `- [${earlier.title}](${markdownUrl(earlier.route)}): the docs of \`@samvera/clover-iiif\`, deprecated, kept for reference only, for an older installation; its source is https://github.com/nulib-ds/clover/tree/v3`,
+          `- [${earlier.title}](${markdownUrl(earlier.route)}): the docs of \`@samvera/clover-iiif\`, deprecated, kept for reference only, for an older installation; its source is ${repository}/tree/v3`,
         ]
       : []),
     `- [All of Clover 4's docs](${siteUrl}/llms-full.txt): every page above, as Markdown, in one file`,

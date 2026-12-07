@@ -155,6 +155,10 @@ const PACKAGE: Entry = {
       name: "spacing.css",
       note: "Margins, paddings and gaps, after base.css.",
     },
+    {
+      name: "llms.txt",
+      note: "A guide for coding agents, for the version installed: what Clover handles, and how to build with it.",
+    },
   ],
 };
 

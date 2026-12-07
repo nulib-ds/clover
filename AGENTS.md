@@ -515,7 +515,9 @@ deadline.
     ask, what happens on the page, what it reads and never sends, and what they need, with
     an example of its own (under the lede, so a preview there sits under the page's title)
     for an agent's preview to take the place of. It never names the tools or says how they
-    work ("Agent tools (WebMCP)", below, does).
+    work ("Agent tools (WebMCP)", below, does). Its last section, With a coding agent
+    (2026-12-06), is for an agent that works in a project's code, with no page to preview
+    on: the guide the package carries, and the line that points an agent at it.
   - Get started (Mat, 2026-10-26) is a quick start: its title, a lede of two lines (what
     Clover is: no renderer named), then Install, in steps (`<div className="docs-steps">`,
     numbered by `layout.css`; not Nextra's `Steps`, which numbers every heading in it, an
@@ -1362,6 +1364,47 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
     sight and out of search) until the live parts take its place, for a reader without
     the page's scripts. Agent-facing words say what Clover does as released
     (`npm install @nulib/clover`; Mat, 2026-10-21: "assume my product will be live").
+  - The package carries a guide for coding agents too (Mat, 2026-12-06: "Include an agent
+    guide in @nulib/clover"), for an agent in a project that has Clover installed, with
+    no browser and no network: `llms.txt` beside its `package.json`
+    (`node_modules/@nulib/clover/llms.txt`), `packageGuide` in `docs/lib/agents.ts`. It is
+    the site's `llms.txt`'s first sections, from one writer for both (`agentGuides`), so
+    the two never disagree: Clover at a glance, what it handles, the Viewer and
+    composing, for the version being built; then that version's own API by its paths in
+    the package, each entry point's types, the Custom Elements Manifest and the
+    stylesheets (read from `exports`, so a new one is named with no more); then the docs'
+    own pages, each by its menu name and its page's description, as `llms.txt` lists it
+    (`guidePages`: the menu's, but the components', which the guide links where it names
+    their parts, the hidden and 3.x's), and the tag that holds the docs as they were for
+    that version. It names none of the browser's tools. The package's build
+    writes it last (`build:guide`, `scripts/build-package-guide.mjs`, after
+    `build/sizes.mjs`, so its sizes are that build's), loading the docs' modules through
+    Vite as Vitest does, with no dependency added; the package's source still imports
+    nothing of the docs. It is never kept in Git (`.gitignore`), `clean` removes it, and
+    `files` and `exports` name it (`@nulib/clover/llms.txt`). Held by
+    `docs/lib/agents.test.ts` (its sections, the same as `llms.txt`'s, no tool named,
+    every part named and linked, every export named or left out on purpose, every page it
+    links one the docs have) and by `packages/clover/build/guide.test.mjs` (written by
+    the build, for its version, every file it names in the build). The package's README
+    says how a project points its agent at it, a line in its `AGENTS.md` or `CLAUDE.md`,
+    as Build with an agent does.
+  - The guide is kept up as the docs, the agent tools and the site's descriptions are
+    (Mat, 2026-12-06: "the guide should be maintained like docs and webmcp and seo. it is
+    important to update/refine as features as are added or things shift."), in the change
+    that adds the feature or shifts the thing, never after. Most of it follows by itself:
+    a part, a template, a format or a feature added as "Built to grow" says ("Agent tools
+    (WebMCP)") is in `llms.txt` and the guide alike, a page added to the menu, renamed or
+    described anew is listed so, and an entry point or stylesheet added to `exports` is
+    named. `agents.test.ts` says what to add where it cannot tell: a part the guide never
+    names (its capability), an export it neither names nor leaves out on purpose
+    (`LEFT_OUT`, in the test), and a page of the menu with no description, which the
+    guide's writer refuses, there and in the package's build. What is written by hand is
+    revised with what it describes: `glance()` when how Clover is used, installed, styled
+    or loaded changes; the guide's opening and its "In this package" when what the
+    package gives an agent to read does; the line that points an agent at it, in the
+    package's README and on Build with an agent, when its path does. After a change to
+    what it says, build it (`npm run build:guide -w @nulib/clover`) and read
+    `packages/clover/llms.txt` through, as a page is read after its words change.
   - Agents' helpers (WebMCP; Mat, 2026-10-25 and 2026-10-26): three tools every docs page
     offers an agent in the reader's browser, about Clover and never the examples' sample
     material, one of them drawing a preview in the page's first example frame. Readers meet
@@ -1560,7 +1603,9 @@ this clean going forward and resolve as they occur").
   Releasing). A major is Mat's to make by hand, never an agent's in a PR.
 - Required: `npm run lint`, `npm run typecheck`, `npm run test:ci`, `npm run build` and
   `npm run test:build` must pass, clean ("Keep the checks clean").
-- Update docs (`docs/` or `content/`) when changing public APIs or behavior.
+- Update docs (`docs/` or `content/`) when changing public APIs or behavior, and with
+  them what agents read of it: `llms.txt`, the guide the package carries and the agent
+  tools ("What agents and crawlers read", "Built to grow").
 
 ## Agents: scope of work
 
@@ -1620,7 +1665,8 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   `@samvera/clover-iiif`'s release candidates (`v4.0.0-rc.0`, `v4.0.0-rc.2`) left; the
   betas have none. `prepublishOnly`
   builds from clean and runs `test:build`, so no stale `dist/` ships, and `files` leaves
-  out the build's chunk maps (`.vite/`). Its README (`packages/clover/README.md`) is the
+  out the build's chunk maps (`.vite/`) and names `llms.txt`, the guide for coding agents
+  the build writes last ("What agents and crawlers read"). Its README (`packages/clover/README.md`) is the
   npm page, its links absolute; its `LICENSE` is a copy of the root's, kept the same.
 - Releasing (Mat, 2026-12-05: "look into how Canopy handles automated releases. let's do
   something the same here"): a release is a version of the package on `main` that npm
@@ -1968,8 +2014,10 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   template, what it is for and what it loads ("Use the Viewer", `viewerGuide`), and a
   layout of parts in a Root ("Compose a layout", `composeGuide`). A coding agent with no
   browser (Claude Code, Codex) has `llms.txt`, each page's Markdown and
-  `custom-elements.json`; with Chrome DevTools' MCP server it can call a page's tools
-  too, where the browser offers WebMCP.
+  `custom-elements.json`, and, in a project with Clover installed, the guide the package
+  carries, `node_modules/@nulib/clover/llms.txt` ("What agents and crawlers read"); with
+  Chrome DevTools' MCP server it can call a page's tools too, where the browser offers
+  WebMCP.
 - `clover_suggest_layout` finds the parts for needs, in a reader's words or by name ("3d",
   "captions", "Items"), for a resource's address, or both: each part with its props and
   docs, and a layout to start from; it answers "does Clover handle…?" too. A need may
@@ -2118,7 +2166,8 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   only on its origin and until it expires, so a move to another host, or a trial
   extended, needs one of its own.
 - Built to grow (Mat, 2026-10-26). When Clover grows, the tests named fail until each step
-  is done:
+  is done, and what a step adds reaches the tools, `llms.txt` and the guide the package
+  carries alike, from the same tables ("What agents and crawlers read"):
   - A new part: its element spec, as every part has, puts it in the catalog. Then a page in
     the docs' menu, or a line in `DOCUMENTED_ON`, and a line in `capabilities.ts`; in
     `INSIDE` if it sits only inside another part; in `ENTRY`, with its entry point's source

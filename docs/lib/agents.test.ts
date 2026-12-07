@@ -1,14 +1,31 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { composeGuide, folderKeys, handlesGuide, viewerGuide } from "./agents";
+import docsMenu from "../../content/docs/_meta";
+import cloverPackage from "../../packages/clover/package.json";
+import {
+  agentGuides,
+  cloverVersion,
+  composeGuide,
+  folderKeys,
+  glance,
+  guidePages,
+  handlesGuide,
+  llmsTxt,
+  packageGuide,
+  viewerGuide,
+} from "./agents";
 import { GROUPS } from "./compose/capabilities";
 import { catalog } from "./compose/catalog";
 import { overview } from "./compose/suggest";
 import { publishedAddress } from "./live-code";
 import { RESOURCES } from "./part-demo-resources";
 import { siteUrl } from "./site";
+
+// Nextra's page map is the site's build's: here `llms.txt` is written from the menu alone,
+// its pages without their descriptions, which is all these tests read of them.
+vi.mock("nextra/page-map", () => ({ getPageMap: async () => [] }));
 
 const DOCS = resolve(__dirname, "../../content/docs");
 
@@ -157,5 +174,233 @@ describe("llms.txt's guide to the Viewer", () => {
       /<clover-viewer\n  iiif-content="[^"]+"\n  template="document">/,
     );
     expect(guide).toContain("With no `template`, the Viewer is in Default");
+  });
+});
+
+describe("what both guides for agents say first", () => {
+  // One writer for the site's `llms.txt` and the package's guide (Mat, 2026-12-06: "the
+  // guide should be maintained like docs and webmcp and seo"), so a section added to it,
+  // or one reworded, is in both.
+  it("is Clover at a glance, what it handles, the Viewer and composing, in that order", () => {
+    expect(agentGuides().join("\n")).toBe(
+      [
+        "## At a glance",
+        "",
+        ...glance().map((fact) => `- ${fact}`),
+        "",
+        ...handlesGuide(),
+        "",
+        ...viewerGuide(),
+        "",
+        ...composeGuide(),
+      ].join("\n"),
+    );
+  });
+
+  it("is in llms.txt and in the package's guide alike, but for the browser's tools", async () => {
+    const site = await llmsTxt();
+    const carried = packageGuide();
+    expect(
+      site,
+      "llms.txt no longer takes its first sections from agentGuides",
+    ).toContain(`\n${agentGuides().join("\n")}\n\n## Tools for agents\n`);
+    expect(
+      carried,
+      "the package's guide no longer takes its sections from agentGuides",
+    ).toContain(
+      `\n${agentGuides({ tools: false }).join("\n")}\n\n## In this package\n`,
+    );
+    // The one difference: the sentence that points at the tools.
+    const lines = (text: string[]) => new Set(text);
+    const [withTools, without] = [agentGuides(), agentGuides({ tools: false })];
+    expect(withTools.length).toBe(without.length);
+    expect(withTools.filter((line) => !lines(without).has(line))).toHaveLength(
+      1,
+    );
+  });
+});
+
+describe("the guide the package carries", () => {
+  // Written into the package at its build (`scripts/build-package-guide.mjs`), for a
+  // coding agent in a project that has Clover installed.
+  const guide = packageGuide();
+  const specifier = (subpath: string) =>
+    `${cloverPackage.name}${subpath.slice(1)}`;
+  const inPackage = (file: string) => file.replace(/^\.\//, "");
+
+  it("says what llms.txt says first, in its order, for the package's version", () => {
+    const order = [
+      "# Clover IIIF\n",
+      `It comes with \`${cloverPackage.name}\` ${cloverVersion} `,
+      "## At a glance",
+      "## What Clover handles",
+      "## Use the Viewer",
+      "## Compose a layout",
+      "## In this package",
+      "## The docs",
+      `at its tag \`${cloverPackage.name}@${cloverVersion}\``,
+    ];
+    let from = 0;
+    for (const each of order) {
+      const at = guide.indexOf(each, from);
+      expect(
+        at,
+        `"${each}" is out of place, or missing`,
+      ).toBeGreaterThanOrEqual(from);
+      from = at + each.length;
+    }
+    expect(guide.endsWith("\n")).toBe(true);
+  });
+
+  it("names none of the browser's tools, which a coding agent does not have", () => {
+    // llms.txt's own guide points at them; the package's leaves the sentence out.
+    expect(composeGuide().join("\n")).toContain("the tools below");
+    expect(guide).not.toContain("the tools below");
+    expect(guide).not.toMatch(/WebMCP|modelContext|clover_\w+_layout/);
+  });
+
+  // A part is in the guide through what Clover handles: a new one with no capability is
+  // one an agent with the package alone never hears of.
+  it("names every part, and links each to its page's Markdown", () => {
+    for (const part of catalog().parts) {
+      expect(
+        guide,
+        `the package's guide does not name ${part.name}: give it a capability in docs/lib/compose/capabilities.ts, which "What Clover handles" is written from`,
+      ).toContain(`\`${part.name}\``);
+      if (!part.docs) continue;
+      const [route, anchor] = part.docs.split("#");
+      expect(
+        guide,
+        `the package's guide names ${part.name} without its page, ${part.docs}`,
+      ).toContain(
+        `[\`${part.name}\`](${siteUrl}${route}.md${anchor ? `#${anchor}` : ""})`,
+      );
+    }
+    for (const template of catalog().templates)
+      expect(guide).toContain(
+        `- [${template.name}](${siteUrl}${template.docs}.md)`,
+      );
+  });
+
+  it("names the package's own files for its API, each one the package exports", () => {
+    const exported = new Set(
+      Object.values(cloverPackage.exports)
+        .flatMap((target) =>
+          typeof target === "string" ? [target] : Object.values(target),
+        )
+        .map(inPackage),
+    );
+    const named = [...guide.matchAll(/`(dist\/[^`\s]+)`/g)].map(
+      ([, file]) => file,
+    );
+    expect(named).toContain("dist/index.d.mts");
+    expect(named).toContain("dist/web-components/custom-elements.json");
+    for (const file of named)
+      expect(
+        exported.has(file),
+        `the guide names ${file}, which package.json's exports do not`,
+      ).toBe(true);
+  });
+
+  /*
+   * What the package exports that the guide leaves unnamed, each with why. Anything else
+   * it exports is named under "In this package", by what `packageGuide` reads of
+   * `exports`: an entry point with types, a stylesheet, the Custom Elements Manifest.
+   */
+  const LEFT_OUT: Record<string, string> = {
+    "./web-components/three":
+      "a script with no types of its own: the README says when to load it",
+    "./styles/*.css": "each part's own sheet, which its code loads",
+    "./llms.txt": "the guide itself",
+    "./package.json": "the package's own record",
+  };
+
+  it("accounts for everything the package exports, so a new export is named or left out on purpose", () => {
+    const exportsOf = cloverPackage.exports as Record<
+      string,
+      string | { types?: string }
+    >;
+    for (const [subpath, target] of Object.entries(exportsOf)) {
+      if (subpath in LEFT_OUT) continue;
+      const file = typeof target === "string" ? target : target.types;
+      expect(
+        file,
+        `package.json exports ${subpath} with no types: say in LEFT_OUT here why the guide leaves it out, or give it types`,
+      ).toBeDefined();
+      const named =
+        inPackage(file ?? "") === inPackage(cloverPackage.customElements)
+          ? `- \`${inPackage(file ?? "")}\`: the Custom Elements Manifest`
+          : `  - \`${specifier(subpath)}\`: \`${inPackage(file ?? "")}\``;
+      expect(
+        guide,
+        `package.json exports ${subpath}, which the guide for agents does not name: have packageGuide name it under "In this package" (docs/lib/agents.ts), or add it to LEFT_OUT here, saying why`,
+      ).toContain(named);
+    }
+    for (const subpath of Object.keys(LEFT_OUT))
+      expect(
+        exportsOf[subpath],
+        `LEFT_OUT names ${subpath}, which package.json no longer exports`,
+      ).toBeDefined();
+  });
+
+  // The docs' own pages, as their menu names them and each page describes itself, which
+  // `llms.txt` lists them by too: a page added, renamed or described anew is so here.
+  it("lists the docs' pages by the menu's name and each page's own description", () => {
+    const pages = guidePages();
+    const routes = pages.map((page) => page.route);
+    for (const route of ["/docs", "/docs/viewer", "/docs/composing"])
+      expect(routes).toContain(route);
+    // Not the hidden, a component's (linked where the guide names its part), or 3.x's.
+    for (const route of [
+      "/docs/agents",
+      "/docs/mocks",
+      "/docs/body",
+      "/docs/primitives",
+      "/docs/deprecated-versions",
+    ])
+      expect(routes).not.toContain(route);
+    const menu = docsMenu as Record<string, string | { title?: string }>;
+    for (const page of pages) {
+      const key =
+        page.route === "/docs" ? "index" : page.route.slice("/docs/".length);
+      const entry = menu[key];
+      expect(page.title).toBe(typeof entry === "string" ? entry : entry?.title);
+      const file = [
+        join(DOCS, `${key}.mdx`),
+        join(DOCS, key, "index.mdx"),
+      ].find((each) => existsSync(each));
+      expect(file, `${page.route} has no page`).toBeDefined();
+      // Its description is its page's, word for word.
+      expect(page.description?.length).toBeGreaterThan(20);
+      const [matter] = readFileSync(file ?? "", "utf8").split("\n---");
+      expect(
+        matter.includes(page.description ?? "\0"),
+        `${page.route}'s description is not its page's own`,
+      ).toBe(true);
+      expect(guide).toContain(
+        `- [${page.title}](${siteUrl}${page.route}.md): ${page.description}\n`,
+      );
+    }
+  });
+
+  it("links only pages the docs have, each as Markdown", () => {
+    const site = siteUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const routes = new Set(
+      [
+        ...guide.matchAll(new RegExp(`${site}(/docs(?:/[\\w-]+)*)\\.md`, "g")),
+      ].map(([, route]) => route),
+    );
+    expect(routes.size).toBeGreaterThan(20);
+    for (const route of routes) {
+      const file = route === "/docs" ? "index" : route.slice("/docs/".length);
+      expect(
+        existsSync(join(DOCS, `${file}.mdx`)) ||
+          existsSync(join(DOCS, file, "index.mdx")),
+        `the guide links ${route}, which is not a page of the docs`,
+      ).toBe(true);
+    }
+    // The docs' index for agents, and all of them in one file.
+    for (const file of ["llms.txt", "llms-full.txt"])
+      expect(guide).toContain(`(${siteUrl}/${file})`);
   });
 });
