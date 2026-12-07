@@ -44,6 +44,11 @@ export interface Structure {
   };
   /** Captions: supplementing annotations in WebVTT. */
   captions: number;
+  /**
+   * Supplementing annotations of text, other than captions: a page's words, as OCR, a
+   * transcription or a translation gives them.
+   */
+  texts: number;
   /** Containers with a plain-text rendering: a transcript. */
   transcripts: number;
   /** Containers with a rendering of their own: a download for the page. */
@@ -277,6 +282,7 @@ export function structureOf(json: unknown): Structure | undefined {
     services: [],
     annotations: { embedded: 0, referenced: 0, motivations: [] },
     captions: 0,
+    texts: 0,
     transcripts: 0,
     renderings: 0,
     ranges: 0,
@@ -339,12 +345,11 @@ export function structureOf(json: unknown): Structure | undefined {
     if (said.includes("painting")) return;
     structure.annotations.embedded++;
     for (const motivation of said) motivations.add(motivation);
+    if (!said.includes("supplementing")) return;
     const bodies = resourcesOf(annotation.body ?? annotation.resource);
-    if (
-      said.includes("supplementing") &&
-      bodies.some((body) => mediaType(body.format) === "text/vtt")
-    )
+    if (bodies.some((body) => mediaType(body.format) === "text/vtt"))
       structure.captions++;
+    else if (bodies.some((body) => kindOf(body) === "text")) structure.texts++;
   };
 
   /** A container: what paints it, its annotations, its renderings. */

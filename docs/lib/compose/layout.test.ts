@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { checkLayout, closest, layoutSchema } from "./layout";
+import {
+  MOST_BESIDE,
+  TITLE_EACH,
+  checkLayout,
+  closest,
+  layoutSchema,
+  titled,
+} from "./layout";
 import { catalog } from "./catalog";
 
 const errors = (input: unknown) =>
@@ -154,6 +161,110 @@ describe("checkLayout", () => {
     );
   });
 
+  it("takes resources to compare, two to four, in place of the one", () => {
+    const [a, b] = ["https://example.org/a.json", "https://example.org/b.json"];
+    const parts = [{ part: "Label", props: { as: "h2" } }, { part: "Body" }];
+    const checked = checkLayout({ resources: [a, b], parts });
+    expect(checked.issues).toEqual([]);
+    expect(checked.layout).toEqual({ resources: [a, b], parts });
+    // The Viewer too, each in a Viewer of its own.
+    expect(
+      checkLayout({ resources: [a, b], viewer: { template: "Document" } })
+        .layout,
+    ).toEqual({ resources: [a, b], viewer: { template: "Document" } });
+    // One address is the layout's resource; with the one too, the several stand.
+    const one = checkLayout({ resources: [a], parts: [{ part: "Body" }] });
+    expect(one.layout).toEqual({ resource: a, parts: [{ part: "Body" }] });
+    expect(one.issues).toEqual([
+      expect.objectContaining({
+        level: "note",
+        at: "resources",
+        says: "Read the one address in `resources` as the layout's `resource`.",
+      }),
+    ]);
+    const both = checkLayout({ resource: a, resources: [a, b], parts });
+    expect(both.layout).toEqual({ resources: [a, b], parts });
+    expect(both.issues).toEqual([
+      expect.objectContaining({
+        level: "note",
+        says: "Left out `resource`: `resources` takes its place.",
+      }),
+    ]);
+    // The Root's own address gives way to them as well.
+    expect(
+      checkLayout({
+        resources: [a, b],
+        root: { iiifContent: a, language: "fr" },
+        parts: [{ part: "Body" }],
+      }).layout,
+    ).toMatchObject({ resources: [a, b], root: { language: "fr" } });
+  });
+
+  it("asks that each of several resources be titled, by a Label as a heading", () => {
+    const resources = [
+      "https://example.org/a.json",
+      "https://example.org/b.json",
+    ];
+    const note = { level: "note", at: "resources", says: TITLE_EACH };
+    // A Label that is no heading, or none: the code is written, with what to add.
+    const plain = checkLayout({
+      resources,
+      parts: [{ part: "Label" }, { part: "Body" }],
+    });
+    expect(plain).toMatchObject({ ok: true, issues: [note] });
+    expect(
+      checkLayout({ resources, parts: [{ part: "Body" }] }).issues,
+    ).toEqual([note]);
+    // Titled, at any depth, there is nothing to add.
+    expect(
+      checkLayout({
+        resources,
+        parts: [
+          {
+            element: "header",
+            children: [{ part: "Label", props: { as: "h3" } }],
+          },
+          { part: "Body" },
+        ],
+      }).issues,
+    ).toEqual([]);
+    // The Viewer titles itself, and one resource has no other to be told from.
+    expect(checkLayout({ resources, viewer: {} }).issues).toEqual([]);
+    expect(
+      checkLayout({ resource: resources[0], parts: [{ part: "Body" }] }).issues,
+    ).toEqual([]);
+    // Parts alone have no Root for a Label to read.
+    expect(
+      checkLayout({ resources, root: false, parts: [{ part: "Canvas" }] })
+        .issues,
+    ).toEqual([]);
+    expect(titled([{ part: "Label", props: { as: "span" } }])).toBe(false);
+    expect(titled([{ part: "Label", props: { as: "h6" } }])).toBe(true);
+  });
+
+  it("says what resources are when they are not, and how many it holds", () => {
+    expect(
+      errors({ resources: "https://example.org/a.json", parts: [] })[0],
+    ).toMatchObject({
+      at: "resources",
+      says: "Resources are a list of addresses, or content states, as text: two to four, shown side by side.",
+    });
+    expect(errors({ resources: [1, 2], parts: [{ part: "Body" }] })[0].at).toBe(
+      "resources",
+    );
+    expect(
+      errors({
+        resources: Array.from(
+          { length: MOST_BESIDE + 1 },
+          (_, at) => `https://example.org/${at}.json`,
+        ),
+        parts: [{ part: "Body" }],
+      })[0].says,
+    ).toBe(
+      `Side by side holds ${MOST_BESIDE} resources at most: each loads and draws apart.`,
+    );
+  });
+
   it("says what a layout is when it is not one", () => {
     expect(errors(null)[0].says).toBe("A layout is an object.");
     expect(errors({})[0].says).toMatch(/Give `parts`/);
@@ -190,5 +301,11 @@ describe("layoutSchema", () => {
       "Document",
       "Gallery",
     ]);
+    // Loose in the schema, strict in the check, which says what is wrong.
+    expect(schema.properties.resources).toEqual({
+      type: "array",
+      items: { type: "string" },
+      description: expect.stringMatching(/two to four addresses/),
+    });
   });
 });

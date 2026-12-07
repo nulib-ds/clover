@@ -5,7 +5,11 @@ import { compose } from "docs/lib/compose/write";
 import { pageAddress } from "docs/lib/live-code";
 import { basePath } from "docs/lib/router";
 import { earlierPackage, isEarlierVersion } from "docs/lib/site";
-import { firstHost, showPreview } from "docs/lib/webmcp/preview-store";
+import {
+  type Drawn,
+  firstHost,
+  showPreview,
+} from "docs/lib/webmcp/preview-store";
 import type { ToolName } from "docs/lib/webmcp/tools";
 
 /** The page the user has open, as the docs route it: its base path and `.html` off. */
@@ -31,13 +35,22 @@ const EARLIER_PAGE = {
   upgrading: pageAddress("/docs/upgrading"),
 };
 
+/** What a preview's answer adds where it was not drawn whole as its tool answered. */
+const UNDRAWN: Partial<Record<Drawn, string>> = {
+  unread:
+    "A resource could not be loaded: the preview says why. Check its address, and that its server lets this site read it (CORS).",
+  loading: "The preview is still loading: look again in a moment.",
+  gone: "The preview was put away, or another took its place, before it loaded.",
+};
+
 /**
  * What each agent tool does (`tools.ts`), loaded by the page the first time one is called
  * (`AgentTools.tsx`), with the compose engine behind it: no page loads either until an
  * agent asks. Each answers with plain data, which WebMCP serializes as JSON; a layout that
  * does not hold, or a resource that cannot be read, is an answer too (`ok: false`), never
- * a thrown error. The caller's cancel (`signal`) stops a resource being read. On a 3.x
- * page, each answer says it is deprecated (`deprecated`).
+ * a thrown error. The caller's cancel (`signal`) stops a resource being read. A preview is
+ * answered for once the page has drawn it (`showPreview`). On a 3.x page, each answer says
+ * it is deprecated (`deprecated`).
  */
 export async function run(
   name: ToolName,
@@ -82,17 +95,26 @@ async function answerOf(
       const planned = planPreview(given, host.route, host.level);
       if (!planned.ok) return planned;
       const { plan } = planned;
-      showPreview(plan, host.key, given.reveal === true);
+      // Answered once the page has drawn it, so what the agent looks at next is this.
+      const drawn = await showPreview(plan, host.key, given.reveal === true);
+      if (drawn === "failed")
+        return {
+          ok: false,
+          says: "This layout could not be drawn: the page's first example says so. Its code is under it; check its props with clover_compose_layout.",
+        };
+      const undrawn = UNDRAWN[drawn];
       return {
         ok: true,
         shows: plan.shows,
-        // The resource it is drawn over: the layout's, or a sample's published address.
-        over: plan.address,
+        // What it is drawn over: the layout's own, the one or the several side by side,
+        // or a sample's published address.
+        over: plan.addresses ?? plan.address,
+        ...(drawn === "unread" && { loaded: false }),
         ...(plan.sample && { sample: plan.sample }),
         ...(plan.page && { page: plan.page }),
         where:
           "In the page's first example, in place of its own, its code under it in the chosen flavor. Show this page's example brings the page's own back.",
-        notes: plan.notes,
+        notes: undrawn ? [...plan.notes, undrawn] : plan.notes,
       };
     }
   }

@@ -68,15 +68,20 @@ describe("registerTools", () => {
   it("registers each tool until the signal aborts", async () => {
     const { context, tools } = draftContext();
     const controller = new AbortController();
-    registerTools(context, TOOLS, vi.fn(), controller.signal);
-    await settled();
+    const registered = registerTools(
+      context,
+      TOOLS,
+      vi.fn(),
+      controller.signal,
+    );
+    await expect(registered).resolves.toBe(true);
     expect([...tools.keys()]).toEqual([
       "clover_suggest_layout",
       "clover_compose_layout",
     ]);
     expect(context.registerTool).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Suggest a Clover layout" }),
-      { signal: controller.signal },
+      { signal: expect.any(AbortSignal) },
     );
     controller.abort();
     expect(tools.size).toBe(0);
@@ -106,18 +111,53 @@ describe("registerTools", () => {
   it("registers nothing once the page has gone", async () => {
     const { context, tools } = draftContext();
     const controller = new AbortController();
-    registerTools(context, TOOLS, vi.fn(), controller.signal);
+    const registered = registerTools(
+      context,
+      TOOLS,
+      vi.fn(),
+      controller.signal,
+    );
     controller.abort();
-    await settled();
+    await expect(registered).resolves.toBe(false);
+    expect(context.registerTool).not.toHaveBeenCalled();
     expect(tools.size).toBe(0);
+    // Nor for a page already gone.
+    await expect(
+      registerTools(context, TOOLS, vi.fn(), controller.signal),
+    ).resolves.toBe(false);
+    expect(context.registerTool).not.toHaveBeenCalled();
   });
 
-  it("goes on quietly past a tool the context refuses", async () => {
+  it("registers every tool or none: one refused takes the rest back", async () => {
     const { context, tools } = draftContext();
-    tools.set("clover_suggest_layout", {});
-    registerTools(context, TOOLS, vi.fn(), new AbortController().signal);
-    await settled();
-    expect(tools.has("clover_compose_layout")).toBe(true);
+    // A name an extension took already.
+    const theirs = {};
+    tools.set("clover_compose_layout", theirs);
+    const controller = new AbortController();
+    await expect(
+      registerTools(context, TOOLS, vi.fn(), controller.signal),
+    ).resolves.toBe(false);
+    expect(context.registerTool).toHaveBeenCalledTimes(TOOLS.length);
+    // Ours are gone, theirs is as it was, and the page's own signal is untouched.
+    expect([...tools]).toEqual([["clover_compose_layout", theirs]]);
+    expect(controller.signal.aborted).toBe(false);
+  });
+
+  it("takes none where the context throws rather than rejects", async () => {
+    const tools = new Set<string>();
+    const context: ModelContextLike = {
+      registerTool: vi.fn((tool, options) => {
+        if (tool.name === "clover_compose_layout") throw new Error("refused");
+        tools.add(tool.name as string);
+        options?.signal?.addEventListener("abort", () =>
+          tools.delete(tool.name as string),
+        );
+      }),
+    };
+    await expect(
+      registerTools(context, TOOLS, vi.fn(), new AbortController().signal),
+    ).resolves.toBe(false);
+    expect(tools.size).toBe(0);
   });
 
   it("unregisters by the handle an earlier draft's polyfill gives back", async () => {
@@ -126,10 +166,26 @@ describe("registerTools", () => {
       registerTool: vi.fn(() => ({ unregister })),
     };
     const controller = new AbortController();
-    registerTools(context, TOOLS, vi.fn(), controller.signal);
-    await settled();
+    await expect(
+      registerTools(context, TOOLS, vi.fn(), controller.signal),
+    ).resolves.toBe(true);
     expect(unregister).not.toHaveBeenCalled();
     controller.abort();
     expect(unregister).toHaveBeenCalledTimes(2);
+  });
+
+  it("takes back by its handle a tool registered beside one refused", async () => {
+    const unregister = vi.fn();
+    const context: ModelContextLike = {
+      registerTool: vi.fn((tool) => {
+        if (tool.name === "clover_compose_layout")
+          return Promise.reject(new DOMException("taken", "InvalidStateError"));
+        return { unregister };
+      }),
+    };
+    await expect(
+      registerTools(context, TOOLS, vi.fn(), new AbortController().signal),
+    ).resolves.toBe(false);
+    expect(unregister).toHaveBeenCalledTimes(1);
   });
 });

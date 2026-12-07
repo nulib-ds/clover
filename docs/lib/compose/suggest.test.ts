@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { CAPABILITIES } from "./capabilities";
-import { checkLayout } from "./layout";
+import { CAPABILITIES, GROUPS } from "./capabilities";
+import { catalog } from "./catalog";
+import { checkLayout, isViewer } from "./layout";
 import { structureOf } from "./structure";
-import { MOST_NEEDS, suggest } from "./suggest";
+import { MOST_NEEDS, needWords, overview, suggest } from "./suggest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -156,26 +157,293 @@ describe("suggest", () => {
     expect(viewer.templates).toEqual([
       {
         name: "Default",
+        says: expect.stringMatching(/^The title over the Body/),
         use: expect.stringMatching(/item pages in a digital collection/),
         docs: expect.stringMatching(/\/docs\/viewer\/default$/),
         loads: expect.stringMatching(/ kB$/),
       },
       {
         name: "Document",
+        says: expect.stringMatching(/^A PDF reader's pages/),
         use: expect.stringMatching(/books/),
         docs: expect.stringMatching(/\/docs\/viewer\/document$/),
         loads: expect.stringMatching(/ kB$/),
       },
       {
         name: "Gallery",
+        says: expect.stringMatching(/^A grid/),
         use: expect.stringMatching(/exhibits and Collection landing pages/),
         docs: expect.stringMatching(/\/docs\/viewer\/gallery$/),
         loads: expect.stringMatching(/ kB$/),
       },
     ]);
+    // Beside a layout of parts, the Viewer is offered, not given whole.
+    expect(viewer).not.toHaveProperty("props");
     const all = suggest({});
-    if (!("capabilities" in all)) throw new Error("no capabilities");
+    if (!("modalities" in all)) throw new Error("no overview");
     expect(all.viewer).toEqual(viewer);
+  });
+
+  it("gives the Viewer whole where a need names it, and its layout", () => {
+    const { handled, layout, viewer, parts } = suggested(["Viewer"]);
+    expect(handled).toEqual([
+      {
+        need: "Viewer",
+        viewer: true,
+        says: expect.stringMatching(/^Clover's Viewer/),
+        parts: [],
+      },
+    ]);
+    expect(layout).toEqual({ viewer: {} });
+    expect(checkLayout(layout).ok).toBe(true);
+    expect(parts).toEqual([]);
+    expect(viewer.props?.map((prop) => prop.prop)).toEqual(
+      catalog().viewer.map((prop) => prop.prop),
+    );
+    // What only code gives it: a property, and a callback with its element's event.
+    expect(viewer.code).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ prop: "request" }),
+        expect.objectContaining({
+          prop: "onCanvasChange",
+          event: "clover-canvas-change",
+        }),
+      ]),
+    );
+    // Each template's props by name: a template named gives them whole.
+    for (const template of viewer.templates) {
+      expect(template).not.toHaveProperty("props");
+      expect(template.propNames?.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("gives a template whole by its name, alone or with the word, and its layout", () => {
+    for (const need of [
+      "Document",
+      "document template",
+      "the Document viewer",
+    ]) {
+      const { handled, layout, viewer } = suggested([need]);
+      expect(handled[0], need).toMatchObject({
+        template: "Document",
+        says: expect.stringMatching(/^The Viewer's Document template: /),
+      });
+      expect(layout, need).toEqual({ viewer: { template: "Document" } });
+      expect(checkLayout(layout).ok).toBe(true);
+      const [first, document, gallery] = viewer.templates;
+      expect(document.props?.length, need).toBeGreaterThan(0);
+      expect(document.props?.[0]).toEqual({
+        prop: expect.any(String),
+        type: expect.any(String),
+        says: expect.stringMatching(/Document/),
+        ...(document.props?.[0].default !== undefined && {
+          default: expect.any(String),
+        }),
+      });
+      expect(first.propNames?.length).toBeGreaterThan(0);
+      expect(gallery).not.toHaveProperty("props");
+    }
+    // The word inside a need is an ordinary one: documents are books, not the template.
+    expect(
+      suggested(["documents"]).handled.map((each) => each.capability),
+    ).toEqual(["paged"]);
+    expect(suggested(["default"]).handled[0].template).toBe("Default");
+  });
+
+  it("keeps the parts for a layout of your own where a need names the Viewer too", () => {
+    const { layout, parts, notes } = suggested(["Gallery", "captions"]);
+    expect(layout).toEqual({ viewer: { template: "Gallery" } });
+    expect(parts.map((part) => part.name)).toEqual(["Body", "Transcript"]);
+    expect(notes).toContainEqual(
+      expect.stringMatching(/^The Viewer lays out its parts itself/),
+    );
+  });
+
+  it("gives the Root whole where a need names it", () => {
+    const { handled, root, layout } = suggested(["Root"]);
+    expect(handled[0]).toMatchObject({ root: true, parts: [] });
+    expect(layout).toBeUndefined();
+    expect(root).toMatchObject({
+      says: expect.any(String),
+      use: "Use it to start any layout you compose.",
+      docs: expect.stringMatching(/\/docs\/root$/),
+    });
+    expect(root?.props.map((prop) => prop.prop)).toEqual(
+      catalog().root.map((prop) => prop.prop),
+    );
+    expect(root?.code).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ prop: "renderers" }),
+        expect.objectContaining({
+          prop: "onContentStateChange",
+          event: "clover-content-state-change",
+        }),
+      ]),
+    );
+    // Not asked for, not given.
+    expect(suggested(["captions"])).not.toHaveProperty("root");
+  });
+
+  it("gives a part named outright what only code gives it, whole", () => {
+    const [items] = suggested(["Items"]).parts;
+    expect(items.name).toBe("Items");
+    expect(items).not.toHaveProperty("codeOnly");
+    expect(items.code).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          prop: "renderItem",
+          says: expect.any(String),
+        }),
+      ]),
+    );
+    // A callback comes with the event its element sends for it.
+    const body = suggested(["Body"]).parts.find((part) => part.name === "Body");
+    expect(
+      body?.code?.filter((each) => each.event).map((each) => each.event),
+    ).toEqual(expect.arrayContaining(["clover-content-state-change"]));
+    for (const each of body?.code ?? [])
+      if (each.event) expect(each.event).toMatch(/^clover-[a-z-]+$/);
+    // Plain words for what it handles place it, by name alone.
+    const placed = suggested(["thumbnails"]).parts.find(
+      (part) => part.name === "Items",
+    );
+    expect(placed).not.toHaveProperty("code");
+    expect(placed?.codeOnly).toContain("renderItem");
+  });
+
+  it("starts a comparison from titled resources, side by side", () => {
+    for (const need of ["compare", "comparison", "collation", "x-ray"]) {
+      const { handled, layout, notes } = suggested([need]);
+      expect(
+        handled.map((each) => each.capability),
+        need,
+      ).toEqual(["compare"]);
+      expect(layout, need).toEqual({
+        parts: [{ part: "Label" }, { part: "Body" }],
+      });
+      expect(notes, need).toContainEqual(
+        expect.stringMatching(/give the layout `resources`, two to four/),
+      );
+    }
+  });
+
+  it("reads every phrase of a need, the longest first", () => {
+    const { handled, layout } = suggested([
+      "compare two manuscripts side by side",
+    ]);
+    expect(handled.map((each) => each.capability)).toEqual([
+      "compare",
+      "paged",
+      "text",
+      "panes",
+    ]);
+    expect(handled.every((each) => each.need.startsWith("compare two"))).toBe(
+      true,
+    );
+    // The title stays over the panes; the manuscript's text is its annotations.
+    expect(layout).toEqual({
+      parts: [
+        { part: "Label" },
+        {
+          part: "Split",
+          children: [
+            {
+              part: "SplitPane",
+              props: { min: "16rem" },
+              children: [{ part: "Body" }],
+            },
+            { part: "SplitHandle" },
+            {
+              part: "SplitPane",
+              props: { size: "24rem", min: "14rem" },
+              children: [{ part: "Annotations" }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(checkLayout(layout).ok).toBe(true);
+    // One phrase, not its words apart: a search, never an image's "text".
+    expect(
+      suggested(["full text search"]).handled.map((each) => each.capability),
+    ).toEqual(["search"]);
+    expect(
+      suggested(["cite a region"]).handled.map((each) => each.capability),
+    ).toEqual(["content-state"]);
+  });
+
+  it("takes a kind of material for all it is, its sections in a Panel", () => {
+    const { handled, layout, notes } = suggested(["newspaper"]);
+    expect(handled.map((each) => each.capability)).toEqual([
+      "paged",
+      "search",
+      "text",
+      "contents",
+    ]);
+    expect(layout).toEqual({ parts: [{ part: "Body" }, { part: "Panel" }] });
+    expect(notes).toContainEqual(
+      '"newspaper" is several things: a Panel shows a section for each the resource has (Search, Annotations and Contents).',
+    );
+    // One section is placed itself.
+    expect(suggested(["oral history"]).layout).toEqual({
+      parts: [{ part: "Body" }, { part: "Transcript" }],
+    });
+    expect(suggested(["manuscript"]).layout).toEqual({
+      parts: [{ part: "Body" }, { part: "Annotations" }],
+    });
+  });
+
+  it("answers for a group by what it covers, each to ask for by name", () => {
+    const asked = (Object.keys(GROUPS) as (keyof typeof GROUPS)[]).flatMap(
+      (group) =>
+        [group, ...GROUPS[group].words].map((need) => [need, group] as const),
+    );
+    for (const [need, group] of [
+      ...asked,
+      ["for researchers", "research"],
+    ] as const) {
+      const { handled, layout } = suggested([need]);
+      expect(handled, need).toEqual([
+        {
+          need,
+          group,
+          says: `${GROUPS[group].says} Ask for any by its name.`,
+          parts: [],
+          covers: expect.any(Array),
+        },
+      ]);
+      expect(layout, need).toBeUndefined();
+      const names = handled[0].covers!.map((each) => each.name);
+      expect(names, need).toEqual(
+        Object.entries(CAPABILITIES)
+          .filter(([, each]) => "group" in each && each.group === group)
+          .map(([name]) => name),
+      );
+      // Each is a need of its own.
+      for (const name of names)
+        expect(suggested([name]).handled[0].capability, name).toBe(name);
+    }
+  });
+
+  it("knows every modality and what is for research by a reader's words", () => {
+    for (const [need, capability] of [
+      ["photograph", "image"],
+      ["film", "video"],
+      ["podcast", "audio"],
+      ["sculpture", "3d"],
+      ["ocr", "text"],
+      ["transcription", "text"],
+      ["multispectral", "compare"],
+      ["layers", "annotationCollections"],
+      ["citation", "content-state"],
+      ["georeferenced", "maps"],
+      ["fullscreen", "controls"],
+      ["markdown", "values"],
+    ] as const)
+      expect(
+        suggested([need]).handled.map((each) => each.capability),
+        need,
+      ).toContain(capability);
   });
 
   it("says what a need it does not know might be", () => {
@@ -184,13 +452,81 @@ describe("suggest", () => {
     expect(unknown?.[0].says).toMatch(/Did you mean "thumbnails"/);
   });
 
-  it("lists everything Clover handles, with no needs", () => {
+  it("lists everything Clover handles, with no needs: its formats, then what is for research", () => {
     const result = suggest({});
     expect(result.ok).toBe(true);
-    if (!("capabilities" in result)) throw new Error("no capabilities");
-    const names = result.capabilities.map((each) => each.name);
-    expect(names).toEqual(expect.arrayContaining(Object.keys(CAPABILITIES)));
-    expect(names).toContain("seeAlso");
+    if (!("modalities" in result)) throw new Error("no overview");
+    expect(result.says).toMatch(/the Viewer, ready-made in a template/);
+    expect(result.next).toMatch(/Ask again with `needs`/);
+    // The formats: images, video, sound, 3D models and text.
+    expect(result.modalities.map((each) => each.name)).toEqual([
+      "image",
+      "video",
+      "audio",
+      "3d",
+      "text",
+    ]);
+    expect(result.research.map((each) => each.name)).toEqual(
+      expect.arrayContaining([
+        "annotations",
+        "annotationCollections",
+        "compare",
+        "transcripts",
+        "search",
+        "maps",
+        "content-state",
+      ]),
+    );
+    // Each of the table's entries once, in a group or the rest.
+    const names = [
+      ...result.modalities,
+      ...result.research,
+      ...result.more,
+    ].map((each) => each.name);
+    expect([...names].sort()).toEqual(Object.keys(CAPABILITIES).sort());
+    for (const each of [
+      ...result.modalities,
+      ...result.research,
+      ...result.more,
+    ]) {
+      expect(each.says, each.name).toMatch(/\.$/);
+      expect(each.parts.length, each.name).toBeGreaterThan(0);
+    }
+    // The IIIF properties, each by the part named for it.
+    expect(result.properties).toMatchObject({
+      seeAlso: "SeeAlso",
+      requiredStatement: "RequiredStatement",
+    });
+    expect(result).toMatchObject(overview());
+    // Plain data, as WebMCP serializes it.
+    expect(JSON.parse(JSON.stringify(result))).toEqual(result);
+  });
+
+  it("gives the tools' schema the words a need may be, the formats first", () => {
+    const words = needWords();
+    expect(words.slice(0, 5)).toEqual([
+      "image",
+      "video",
+      "audio",
+      "3d",
+      "text",
+    ]);
+    expect(words).toEqual(
+      expect.arrayContaining([
+        ...Object.keys(CAPABILITIES),
+        "metadata",
+        "Viewer",
+        "Document",
+        "Root",
+      ]),
+    );
+    expect(new Set(words).size).toBe(words.length);
+    // Each is a need it knows.
+    for (const word of words) {
+      const { handled, unknown } = suggested([word]);
+      expect(unknown, word).toBeUndefined();
+      expect(handled.length, word).toBeGreaterThan(0);
+    }
   });
 
   it("takes a list of words, and only so many", () => {
@@ -222,10 +558,50 @@ describe("suggest", () => {
     expect(checkLayout(result.layout).ok).toBe(true);
   });
 
+  it("says a resource has text where its pages' words are annotations, not captions", () => {
+    // A page with its transcription and its translation, as a manuscript's are.
+    const words = (language: string) => ({
+      type: "Annotation",
+      motivation: "supplementing",
+      body: { type: "TextualBody", language, value: "…" },
+      target: "https://example.org/canvas/1",
+    });
+    const result = suggest(
+      {},
+      {
+        address: "https://example.org/manuscript.json",
+        structure: structureOf({
+          "@context": "http://iiif.io/api/presentation/3/context.json",
+          id: "https://example.org/manuscript.json",
+          type: "Manifest",
+          items: [
+            {
+              id: "https://example.org/canvas/1",
+              type: "Canvas",
+              annotations: [
+                { type: "AnnotationPage", items: [words("ar"), words("en")] },
+              ],
+            },
+          ],
+        })!,
+      },
+    );
+    if (!result.ok || !("handled" in result)) throw new Error("no suggestion");
+    expect(result.has).toContainEqual({
+      capability: "text",
+      evidence: "2 supplementing annotations of text",
+    });
+    // A film's captions are its transcript, not its text.
+    const film = suggest({}, read("rudolf-hess-nuremberg"));
+    if (!film.ok || !("handled" in film)) throw new Error("no suggestion");
+    expect(film.has?.map((each) => each.capability)).not.toContain("text");
+  });
+
   it("adds what was asked for to what a resource has", () => {
     const result = suggest({ needs: ["map"] }, read("paged"));
     if (!result.ok || !("handled" in result)) throw new Error("no suggestion");
-    expect(result.layout?.parts).toEqual([
+    if (!result.layout || isViewer(result.layout)) throw new Error("no parts");
+    expect(result.layout.parts).toEqual([
       { part: "Label" },
       { part: "Body" },
       { part: "Items" },
@@ -234,12 +610,23 @@ describe("suggest", () => {
     ]);
   });
 
+  it("starts the Viewer over a resource where a need names a template", () => {
+    const result = suggest({ needs: ["Document"] }, read("paged"));
+    if (!result.ok || !("handled" in result)) throw new Error("no suggestion");
+    expect(result.layout).toEqual({
+      resource: "https://example.org/paged/manifest.json",
+      viewer: { template: "Document" },
+    });
+    expect(checkLayout(result.layout).ok).toBe(true);
+  });
+
   it("opens a Collection's first member in the Body", () => {
     const result = suggest({}, read("cookbook", "collection.json"));
     if (!result.ok || !("handled" in result)) throw new Error("no suggestion");
     expect(result.has?.map((each) => each.capability)).toEqual(["collections"]);
+    if (!result.layout || isViewer(result.layout)) throw new Error("no parts");
     expect(
-      result.layout?.parts.map((node) => "part" in node && node.part),
+      result.layout.parts.map((node) => "part" in node && node.part),
     ).toEqual(["Label", "Body", "Panel"]);
     expect(result.notes[0]).toMatch(/members were not read/);
   });

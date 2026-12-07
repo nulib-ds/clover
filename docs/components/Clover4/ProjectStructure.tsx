@@ -155,6 +155,10 @@ const PACKAGE: Entry = {
       name: "spacing.css",
       note: "Margins, paddings and gaps, after base.css.",
     },
+    {
+      name: "llms.txt",
+      note: "A guide for coding agents, for the version installed: what Clover handles, and how to build with it.",
+    },
   ],
 };
 
@@ -163,7 +167,10 @@ function Item({ entry }: { entry: Entry }) {
     <li className={styles.item}>
       <span className={styles.row}>
         <code className={styles.name}>{entry.name}</code>
-        <span className={styles.note}>{entry.note}</span>
+        {/* Marked for the agents' Markdown, which sets it off from the name. */}
+        <span className={styles.note} data-entry-note="">
+          {entry.note}
+        </span>
       </span>
       {entry.entries ? (
         <ul role="list" className={styles.list}>
@@ -180,7 +187,8 @@ function Item({ entry }: { entry: Entry }) {
  * The package's structure, as a file tree (Mat, 2026-11-05: "make this look more like a
  * file tree. let's call it Structure of Project"): a nested list, so its nesting is read
  * as well as seen (WCAG 1.3.1), `role="list"` kept where Safari would drop it for a list
- * drawn without markers, each name in the code's face and its note beside it.
+ * drawn without markers, each name in the code's face and its note beside it. In the
+ * agents' Markdown a note follows its name after a colon (`scripts/build-agent-docs.mjs`).
  *
  * ```mdx
  * <ProjectStructure />

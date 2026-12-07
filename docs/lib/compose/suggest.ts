@@ -1,17 +1,20 @@
-import { CAPABILITIES, type Capability } from "docs/lib/compose/capabilities";
+import {
+  CAPABILITIES,
+  type Capability,
+  type CapabilityGroup,
+  GROUPS,
+} from "docs/lib/compose/capabilities";
 import {
   BODY_DRAWS,
+  type CodeInfo,
   type PartInfo,
   type PropInfo,
   capabilities,
   catalog,
   findPart,
+  findTemplate,
 } from "docs/lib/compose/catalog";
-import {
-  type ComposedLayout,
-  type LayoutNode,
-  closest,
-} from "docs/lib/compose/layout";
+import { type Layout, type LayoutNode, closest } from "docs/lib/compose/layout";
 import type { Structure } from "docs/lib/compose/structure";
 import { USE_CASES } from "docs/lib/compose/use-cases";
 import { pageAddress } from "docs/lib/live-code";
@@ -20,23 +23,34 @@ import { pageAddress } from "docs/lib/live-code";
  * What a page needs, in a reader's words ("3D", "captions", "a map", "metadata"), as
  * Clover's parts (AGENTS.md, "Agent tools (WebMCP)"): which part handles each need,
  * each part's props and docs, and a layout to start from, which `compose` checks and
- * writes as code. With no needs, everything Clover handles. Its words are
- * `capabilities.ts`', and the parts' and IIIF properties' names, so a capability or
- * part Clover gains is one a need can name.
+ * writes as code. With no needs, everything Clover handles, the formats it shows and
+ * what it has for research first (`overview`). Its words are `capabilities.ts`', and the
+ * names of the parts, the IIIF properties, the Viewer, its templates and the Root, so a
+ * capability, part or template Clover gains is one a need can name. A need may mean
+ * several things (a newspaper: its pages, their text, a search, its articles), and gets
+ * them all. What a need names comes whole: a part's props and what only code gives it,
+ * the Viewer's and a template's props, the Root's.
  *
  * Given a resource's structure (`read-resource.ts`), it says what the resource
  * has, in Clover's terms, each with its evidence in counts and checked tokens, and starts
  * the layout from it. The resource is untrusted, and said so: its words never reach here.
  */
 
-/** A need, matched: what handles it. */
+/** A need, matched: what handles it. A need that means several things has one of each. */
 export interface Handled {
   need: string;
   /** The capability it named, or the part. */
   capability?: string;
   part?: string;
+  /** Or the Viewer, one of its templates, or the Root: each comes whole (`viewer`, `root`). */
+  template?: string;
+  viewer?: true;
+  root?: true;
+  /** Or a group of capabilities ("research"), each to ask for by its name (`covers`). */
+  group?: CapabilityGroup;
   says: string;
   parts: string[];
+  covers?: Listed[];
 }
 
 /** A prop, as a suggestion lists it. */
@@ -45,6 +59,19 @@ export interface PropSummary {
   /** As TypeScript writes it: `"slider" | "list" | "grid" | "pager"`. */
   type: string;
   default?: string;
+  says: string;
+}
+
+/**
+ * What only code gives a part, never a layout's plain values: a property (a function, an
+ * object the page builds) or a callback, with the event its element sends for it.
+ */
+export interface CodeOnly {
+  prop: string;
+  /** A callback's event, for a page of web components: `clover-canvas-change`. */
+  event?: string;
+  /** As TypeScript writes it: a property's type, or the event's `detail`. */
+  type?: string;
   says: string;
 }
 
@@ -57,21 +84,70 @@ export interface PartSummary {
   use?: string;
   /** Its props: for a part the layout places, or one asked for by its name. */
   props?: PropSummary[];
-  /** What only code gives it. */
+  /** What only code gives it, by name: for a part the layout places. */
   codeOnly?: string[];
+  /** The same, whole, in its place: for a part a need named. */
+  code?: CodeOnly[];
   docs: string;
   /** What it adds to a page, gzipped, in either flavor. */
   loads?: { react?: string; html?: string };
 }
 
+/** A template, as an answer gives it: what it lays out, what it is for, and its docs. */
+export interface TemplateSummary {
+  name: string;
+  /** What it lays out. */
+  says: string;
+  use?: string;
+  docs: string;
+  /** What a page with the Viewer in it loads to its first view. */
+  loads?: string;
+  /** Its own props, besides the Viewer's: where a need named it. */
+  props?: PropSummary[];
+  /** Or by name, where a need named the Viewer: ask for the template for each whole. */
+  propNames?: string[];
+}
+
 /**
  * The Viewer, the other way to start: ready-made, in one of its templates, each with
- * what it is for, so an agent can tell whether a template fits before it composes.
+ * what it lays out and is for, so an agent can tell whether a template fits before it
+ * composes. Where a need named the Viewer or a template, its own props too, which every
+ * template reads, and what only code gives it.
  */
 export interface ViewerSummary {
   use?: string;
   docs: string;
-  templates: { name: string; use?: string; docs: string; loads?: string }[];
+  props?: PropSummary[];
+  code?: CodeOnly[];
+  templates: TemplateSummary[];
+}
+
+/** The Root, where a need named it: what it is, its props and what only code gives it. */
+export interface RootSummary {
+  says: string;
+  use?: string;
+  docs: string;
+  props: PropSummary[];
+  code?: CodeOnly[];
+}
+
+/** A capability, as the overview lists it. */
+export interface Listed {
+  name: string;
+  says: string;
+  parts: string[];
+}
+
+/**
+ * Everything Clover handles, what an agent is told first: the formats it shows, what it
+ * has for research, the rest, and the IIIF properties, each by the part named for it.
+ * `llms.txt` says the same (`docs/lib/agents.ts`).
+ */
+export interface Overview {
+  modalities: Listed[];
+  research: Listed[];
+  more: Listed[];
+  properties: Record<string, string>;
 }
 
 export type Suggested =
@@ -85,19 +161,26 @@ export type Suggested =
       /** Needs it could not match, each with what it might have meant. */
       unknown?: { need: string; says: string }[];
       parts: PartSummary[];
-      /** A start: pass it to `compose` (the `clover_compose_layout` tool). */
-      layout?: ComposedLayout;
+      /**
+       * A start: pass it to `compose` (the `clover_compose_layout` tool). The Viewer's,
+       * where a need named it or one of its templates.
+       */
+      layout?: Layout;
+      /** The Root, whole, where a need named it. */
+      root?: RootSummary;
       /** Or the Viewer in a template: `{ "viewer": { "template": … } }` to `compose`. */
       viewer: ViewerSummary;
       notes: string[];
     }
-  | {
+  | ({
       ok: true;
-      /** With no needs: everything Clover handles, and the parts that do. */
-      capabilities: { name: string; says?: string; parts: string[] }[];
-      /** The Viewer and its templates, each with what it is for. */
+      /** With no needs: what Clover is, then everything it handles (`Overview`). */
+      says: string;
+      /** The Viewer and its templates, each with what it lays out and is for. */
       viewer: ViewerSummary;
-    }
+      /** How to go on. */
+      next: string;
+    } & Overview)
   | { ok: false; says: string };
 
 /** A resource as a suggestion gives it back: where it is, and its structure. */
@@ -132,40 +215,125 @@ const singular = (word: string) =>
 const spelled = (name: string) =>
   plainly(name.replace(/([a-z])([A-Z])/g, "$1 $2"));
 
-type Meaning = { capability: string } | { part: string };
+type Meaning =
+  | { capability: string }
+  | { part: string }
+  | { template: string }
+  | { viewer: true }
+  | { root: true }
+  | { group: CapabilityGroup };
 
-/** Every word a need may say, and what it means: capabilities first, then parts. */
-function vocabulary() {
-  const words = new Map<string, Meaning>();
-  const add = (word: string, meaning: Meaning) => {
-    for (const each of [plainly(word), singular(plainly(word))])
-      if (each && !words.has(each)) words.set(each, meaning);
+interface Vocabulary {
+  /** Every word a need may say, and what it means, found anywhere in the need. */
+  words: Map<string, Meaning[]>;
+  /** Words that mean it only as the whole need: a template's bare name ("document"). */
+  whole: Map<string, Meaning[]>;
+}
+
+const same = (a: Meaning) => (b: Meaning) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+/** The longest phrase of a need matched against the vocabulary, in words. */
+const MOST_WORDS = 4;
+
+/**
+ * Every word a need may say, and what it means: capabilities first, then the parts, the
+ * Viewer and its templates, the Root, and the groups. The first to take a word keeps it,
+ * but among `capabilities.ts`' own entries, where a word may be several of them (a
+ * newspaper). A template's bare name means it only as the whole need, as "document" and
+ * "default" are ordinary words inside one.
+ */
+function vocabularyOf(): Vocabulary {
+  const words = new Map<string, Meaning[]>();
+  const whole = new Map<string, Meaning[]>();
+  const add = (
+    into: Map<string, Meaning[]>,
+    word: string,
+    meaning: Meaning,
+    shared = false,
+  ) => {
+    for (const each of new Set([plainly(word), singular(plainly(word))])) {
+      if (!each) continue;
+      const held = into.get(each);
+      if (!held) into.set(each, [meaning]);
+      else if (shared && !held.some(same(meaning))) held.push(meaning);
+    }
   };
   for (const [name, capability] of Object.entries(capabilities())) {
-    add(spelled(name), { capability: name });
-    add(name, { capability: name });
-    for (const word of capability.words ?? []) add(word, { capability: name });
+    const meaning = { capability: name };
+    const own = name in CAPABILITIES;
+    add(words, spelled(name), meaning, own);
+    add(words, name, meaning, own);
+    for (const word of capability.words ?? []) add(words, word, meaning, own);
   }
   for (const part of catalog().parts) {
-    add(spelled(part.name), { part: part.name });
-    add(part.name, { part: part.name });
+    add(words, spelled(part.name), { part: part.name });
+    add(words, part.name, { part: part.name });
   }
-  return words;
+  for (const template of catalog().templates) {
+    const meaning = { template: template.name };
+    add(whole, template.word, meaning);
+    add(words, `${template.word} template`, meaning);
+    add(words, `${template.word} viewer`, meaning);
+  }
+  for (const word of ["viewer", "template", "templates"])
+    add(words, word, { viewer: true });
+  add(words, "root", { root: true });
+  for (const [group, { words: said }] of Object.entries(GROUPS) as [
+    CapabilityGroup,
+    { words: readonly string[] },
+  ][])
+    for (const word of [group, ...said]) add(words, word, { group });
+  return { words, whole };
 }
 
-/** What a need means: its words whole, or the longest of the vocabulary's inside them. */
-function meaningOf(need: string, words: Map<string, Meaning>) {
+/**
+ * What a need means: its words whole, else every phrase of the vocabulary inside them,
+ * the longest first from each word on, so "compare two manuscripts" is comparing and a
+ * manuscript, and "full text search" is one thing, not three. A list for each phrase
+ * found, as one phrase may be several things (a manuscript: its pages and their text).
+ */
+function meaningsOf(need: string, { words, whole }: Vocabulary): Meaning[][] {
   const plain = plainly(need);
-  const whole = words.get(plain) ?? words.get(singular(plain));
-  if (whole) return whole;
-  let found: Meaning | undefined;
-  let longest = 0;
-  const padded = ` ${plain} `;
-  for (const [word, meaning] of words)
-    if (word.length > longest && padded.includes(` ${word} `))
-      [found, longest] = [meaning, word.length];
+  const exact =
+    whole.get(plain) ?? words.get(plain) ?? words.get(singular(plain));
+  if (exact) return [exact];
+  const tokens = plain.split(" ").filter(Boolean);
+  const seen: Meaning[] = [];
+  const found: Meaning[][] = [];
+  for (let at = 0; at < tokens.length; ) {
+    let taken = 0;
+    for (
+      let length = Math.min(MOST_WORDS, tokens.length - at);
+      length > 0 && !taken;
+      length--
+    ) {
+      const phrase = tokens.slice(at, at + length);
+      const last = singular(phrase[length - 1]);
+      const meanings =
+        words.get(phrase.join(" ")) ??
+        words.get([...phrase.slice(0, -1), last].join(" "));
+      if (!meanings) continue;
+      const fresh = meanings.filter((meaning) => !seen.some(same(meaning)));
+      seen.push(...fresh);
+      if (fresh.length) found.push(fresh);
+      taken = length;
+    }
+    at += taken || 1;
+  }
   return found;
 }
+
+/**
+ * The part a need names outright, as it is written: `Annotations`, `Clover.Items`,
+ * `clover-required-statement`, in any case. Not plain words that happen to be a part's
+ * name ("a map"), which ask for what it handles.
+ */
+const partNamed = (need: string) =>
+  findPart(need.trim())?.name ??
+  catalog().parts.find(
+    (part) => part.name.toLowerCase() === need.trim().toLowerCase(),
+  )?.name;
 
 /** A prop's type, as TypeScript writes it. */
 function typeOf(info: PropInfo) {
@@ -178,38 +346,135 @@ function typeOf(info: PropInfo) {
     .join(" | ");
 }
 
-/** A part as an answer gives it: what it is, each prop with what it does, and its docs. */
-export function summary(part: PartInfo): PartSummary {
+const propsOf = (infos: PropInfo[]): PropSummary[] =>
+  infos.map((info) => ({
+    prop: info.prop,
+    type: typeOf(info),
+    ...(info.default !== undefined && { default: info.default }),
+    says: info.description,
+  }));
+
+const codeOf = (infos: CodeInfo[]): CodeOnly[] =>
+  infos.map((info) => ({
+    prop: info.prop,
+    ...(info.event && { event: info.event }),
+    ...(info.type && { type: info.type }),
+    says: info.description,
+  }));
+
+/**
+ * A part as an answer gives it: what it is, each prop with what it does, and its docs.
+ * What only code gives it is by name, or whole (`whole`) for a part a need named: each
+ * property and callback, with the event its element sends.
+ */
+export function summary(part: PartInfo, whole = false): PartSummary {
   return {
     name: part.name,
     element: part.tag,
     says: part.description,
     ...(part.use && { use: part.use }),
-    props: part.props.map((info) => ({
-      prop: info.prop,
-      type: typeOf(info),
-      ...(info.default !== undefined && { default: info.default }),
-      says: info.description,
-    })),
-    ...(part.codeProps.length && { codeOnly: part.codeProps }),
+    props: propsOf(part.props),
+    ...(part.code.length &&
+      (whole ? { code: codeOf(part.code) } : { codeOnly: part.codeProps })),
     docs: pageAddress(part.docs),
     ...(part.loads && { loads: part.loads }),
   };
 }
 
-/** The Viewer and its templates, as an answer gives them: what each is for, and its docs. */
-export function viewerSummary(): ViewerSummary {
+/**
+ * The Viewer and its templates, as an answer gives them: what each lays out and is for,
+ * and its docs. Whole (`named`) where a need named the Viewer or a template: the Viewer's
+ * own props and what only code gives it, and each template named with its props.
+ */
+export function viewerSummary(
+  named: { viewer?: boolean; templates?: readonly string[] } = {},
+): ViewerSummary {
+  const { viewer, viewerCode, templates } = catalog();
+  const whole = named.viewer || Boolean(named.templates?.length);
   return {
     ...(USE_CASES.Viewer && { use: USE_CASES.Viewer }),
     docs: pageAddress("/docs/viewer"),
-    templates: catalog().templates.map((template) => ({
+    ...(whole && { props: propsOf(viewer), code: codeOf(viewerCode) }),
+    templates: templates.map((template) => ({
       name: template.name,
+      says: sentence(template.description),
       ...(template.use && { use: template.use }),
       docs: pageAddress(template.docs),
       ...(template.loads && { loads: `${template.loads} kB` }),
+      // A template named has its props whole; the others by name, with the Viewer's.
+      ...(named.templates?.includes(template.name)
+        ? { props: propsOf(template.props) }
+        : whole && { propNames: template.props.map((each) => each.prop) }),
     })),
   };
 }
+
+/** The Root, whole: what it is, its props and what only code gives it. */
+export function rootSummary(): RootSummary {
+  const { root, rootCode, describes } = catalog();
+  return {
+    says: describes.root,
+    ...(USE_CASES.Root && { use: USE_CASES.Root }),
+    docs: pageAddress("/docs/root"),
+    props: propsOf(root),
+    ...(rootCode.length && { code: codeOf(rootCode) }),
+  };
+}
+
+/** A fragment as a sentence: "a grid, each item opening in a lightbox" capitalized, closed. */
+const sentence = (text: string) =>
+  text ? `${text[0].toUpperCase()}${text.slice(1).replace(/\.$/, "")}.` : "";
+
+/** Everything Clover handles, grouped as an agent is told of it first. */
+export function overview(): Overview {
+  const groups: Record<CapabilityGroup | "more", Listed[]> = {
+    modality: [],
+    research: [],
+    more: [],
+  };
+  for (const [name, capability] of Object.entries(CAPABILITIES) as [
+    string,
+    Capability,
+  ][])
+    groups[capability.group ?? "more"].push({
+      name,
+      says: capability.says,
+      parts: [...capability.parts],
+    });
+  // A IIIF property's capability is its part's, said once there: by its name alone.
+  const properties: Record<string, string> = {};
+  for (const [name, capability] of Object.entries(capabilities()))
+    if (!(name in CAPABILITIES)) properties[name] = capability.parts[0];
+  return {
+    modalities: groups.modality,
+    research: groups.research,
+    more: groups.more,
+    properties,
+  };
+}
+
+/**
+ * Words a need may be, as the tools' schema gives them for examples (`tools.ts`), so an
+ * agent that has read only the schema knows what Clover handles: each capability by its
+ * name, the formats first, then what is for research, then the rest; the IIIF properties;
+ * and the Viewer, its templates and the Root.
+ */
+export function needWords(): string[] {
+  const { modalities, research, more, properties } = overview();
+  return [
+    ...[...modalities, ...research, ...more].map((each) => each.name),
+    ...Object.keys(properties),
+    "Viewer",
+    ...catalog().templates.map((template) => template.name),
+    "Root",
+  ];
+}
+
+/** What Clover is, opening the overview, and how to go on from it. */
+const CLOVER_IS =
+  "Clover (@nulib/clover) shows IIIF resources in React or as web components: the Viewer, ready-made in a template, or its parts in a Root, in a layout of your own. Every format under `modalities` is ready in either, with nothing to set up.";
+const NEXT =
+  'Ask again with `needs` (these names, a part\'s, a template\'s, "Viewer", "Root", or plain words) or a `resource`, for props and a layout to start from. What a need names comes whole.';
 
 const counted = (n: number, one: string, many = `${one}s`) =>
   `${n} ${n === 1 ? one : many}`;
@@ -295,6 +560,19 @@ export function hasOf(structure: Structure) {
   const search = services.filter((kind) => kind.startsWith("search-"));
   if (search.length)
     add("search", `a Content Search service (${search.join(", ")})`);
+  // A page's words: annotations of text that are no captions, and painted text.
+  if (structure.texts || painting.text)
+    add(
+      "text",
+      [
+        ...(structure.texts
+          ? [`${counted(structure.texts, "supplementing annotation")} of text`]
+          : []),
+        ...(painting.text
+          ? [`${counted(painting.text, "view")} painted with text`]
+          : []),
+      ].join(", "),
+    );
   if (structure.ranges) add("contents", counted(structure.ranges, "Range"));
   if (structure.members)
     add(
@@ -332,6 +610,19 @@ export function hasOf(structure: Structure) {
 const SHOWN_BY_LAYOUT = new Set(["Label", "Thumbnail", "Body", "Items"]);
 
 /**
+ * The parts a Panel shows as its own sections, each where the resource has data for it
+ * (`content/docs/panel.mdx`, "Sections"; the Map where `sections` names it).
+ */
+export const PANEL_SECTIONS: readonly string[] = [
+  "About",
+  "Collection",
+  "Contents",
+  "Search",
+  "Transcript",
+  "Annotations",
+];
+
+/**
  * The part a capability is placed by: its first, or Body for one Body draws with, as Body
  * draws every container.
  */
@@ -339,6 +630,11 @@ function leadOf(capability: Capability) {
   const first = capability.parts[0];
   return BODY_DRAWS.includes(first) ? "Body" : first;
 }
+
+const listedAs = (names: string[]) =>
+  names.length > 1
+    ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
+    : (names[0] ?? "");
 
 /**
  * Needs, and what a resource read has, as Clover's parts, and a layout to start from.
@@ -356,13 +652,10 @@ export function suggest(
   if (!read && (given === undefined || (Array.isArray(given) && !given.length)))
     return {
       ok: true,
-      // A IIIF property's capability is its part's, said once there: by its name alone.
-      capabilities: Object.entries(all).map(([name, capability]) => ({
-        name,
-        ...(name in CAPABILITIES && { says: capability.says }),
-        parts: [...capability.parts],
-      })),
+      says: CLOVER_IS,
+      ...overview(),
       viewer: viewerSummary(),
+      next: NEXT,
     };
   if (!Array.isArray(given) || given.some((need) => typeof need !== "string"))
     return {
@@ -372,73 +665,169 @@ export function suggest(
   if (given.length > MOST_NEEDS)
     return { ok: false, says: `Give ${MOST_NEEDS} needs at most.` };
 
-  const words = vocabulary();
+  const vocabulary = vocabularyOf();
   const handled: Handled[] = [];
   const unknown: { need: string; says: string }[] = [];
+  const notes: string[] = [];
+  const placed: string[] = [];
+  const listed = new Set<string>();
+  // What a need named outright, which comes whole: parts, templates, the Viewer, the Root.
+  const named = new Set<string>();
+  const templates: string[] = [];
+  // Set as each need is read (`meant`, below), so held as booleans, not as `false`.
+  let viewer = false as boolean;
+  let root = false as boolean;
+  let beside = false as boolean;
+
+  /*
+   * A part into the layout: Body first, where it follows or moves what Body draws. What
+   * needs the page's own content (a capability with no sample: Value's text, a Tip's
+   * button) is listed, not placed; a part that only sits in another (a Tab) is placed by
+   * its own.
+   */
+  const place = (
+    lead: string,
+    parts: readonly string[],
+    ownContent: boolean,
+    viewed: boolean,
+  ) => {
+    if (ownContent) {
+      notes.push(
+        `${parts.join(" and ")} take${parts.length > 1 ? "" : "s"} your page's own content: add ${parts.length > 1 ? "them" : "it"} to the code by hand, as ${parts.length > 1 ? "their" : "its"} docs show.`,
+      );
+      return;
+    }
+    const part = findPart(lead)!;
+    if (part.inside) {
+      notes.push(`${part.name} sits in ${part.inside.join(" or ")}.`);
+      if (!placed.includes(part.inside[0])) placed.push(part.inside[0]);
+      return;
+    }
+    // A part that follows or moves the view comes with the Body it follows.
+    if (viewed && !placed.includes("Body")) placed.unshift("Body");
+    if (!placed.includes(lead)) placed.push(lead);
+  };
+
   for (const need of given as string[]) {
-    const meaning = meaningOf(need, words);
-    if (!meaning) {
-      const near = closest(plainly(need), [...words.keys()]);
+    const phrases = meaningsOf(need, vocabulary);
+    if (!phrases.length) {
+      const near = closest(plainly(need), [...vocabulary.words.keys()]);
       unknown.push({
         need,
         says: `Clover has nothing by that name.${near ? ` Did you mean "${near}"?` : ""} Ask with no needs for everything it handles.`,
       });
       continue;
     }
-    if ("capability" in meaning) {
-      const capability = all[meaning.capability];
-      handled.push({
-        need,
-        capability: meaning.capability,
-        says: capability.says,
-        parts: [...capability.parts],
-      });
-    } else {
-      const part = findPart(meaning.part)!;
-      handled.push({
-        need,
-        part: part.name,
-        says: part.description,
-        parts: [part.name],
-      });
+    const outright = partNamed(need);
+    if (outright) named.add(outright);
+    for (const meanings of phrases) meant(need, meanings);
+  }
+
+  /*
+   * What one phrase of a need means, handled and placed. A phrase that is several
+   * capabilities is a kind of material (a newspaper: its pages, their text, a search, its
+   * articles): what a Panel shows as its own sections goes in one, which shows a section
+   * for each the resource has, where there are two or more.
+   */
+  function meant(need: string, meanings: Meaning[]) {
+    const material =
+      meanings.filter((meaning) => "capability" in meaning).length > 1;
+    const sections: string[] = [];
+    for (const meaning of meanings) {
+      if ("capability" in meaning) {
+        const capability = all[meaning.capability];
+        handled.push({
+          need,
+          capability: meaning.capability,
+          says: capability.says,
+          parts: [...capability.parts],
+        });
+        for (const part of capability.parts) listed.add(part);
+        if (capability.beside) beside = true;
+        const lead = leadOf(capability);
+        const viewed = capability.parts.some(
+          (name) => name === "Body" || BODY_DRAWS.includes(name),
+        );
+        const sectioned = material && PANEL_SECTIONS.includes(lead);
+        if (!sectioned) {
+          place(lead, capability.parts, !capability.resource, viewed);
+          continue;
+        }
+        if (viewed && !placed.includes("Body")) placed.unshift("Body");
+        if (!sections.includes(lead)) sections.push(lead);
+      } else if ("part" in meaning) {
+        const part = findPart(meaning.part)!;
+        handled.push({
+          need,
+          part: part.name,
+          says: part.description,
+          parts: [part.name],
+        });
+        listed.add(part.name);
+        named.add(part.name);
+        // A part named for itself takes the page's own content where all it handles does.
+        place(
+          part.name,
+          [part.name],
+          part.capabilities.every((name) => !all[name]?.resource),
+          false,
+        );
+      } else if ("template" in meaning) {
+        const template = findTemplate(meaning.template)!;
+        handled.push({
+          need,
+          template: template.name,
+          says: `The Viewer's ${template.name} template: ${template.description}.`,
+          parts: [],
+        });
+        if (!templates.includes(template.name)) templates.push(template.name);
+      } else if ("viewer" in meaning) {
+        handled.push({
+          need,
+          viewer: true,
+          says: catalog().describes.viewer,
+          parts: [],
+        });
+        viewer = true;
+      } else if ("root" in meaning) {
+        handled.push({
+          need,
+          root: true,
+          says: catalog().describes.root,
+          parts: [],
+        });
+        root = true;
+      } else {
+        const lists = overview();
+        handled.push({
+          need,
+          group: meaning.group,
+          says: `${GROUPS[meaning.group].says} Ask for any by its name.`,
+          parts: [],
+          covers:
+            meaning.group === "modality" ? lists.modalities : lists.research,
+        });
+      }
+    }
+    if (sections.length === 1) {
+      if (!placed.includes(sections[0])) placed.push(sections[0]);
+    } else if (sections.length) {
+      if (!placed.includes("Panel")) placed.push("Panel");
+      notes.push(
+        `"${need}" is several things: a Panel shows a section for each the resource has (${listedAs(sections)}).`,
+      );
     }
   }
 
   /*
-   * The layout: Body first, where a need is for what it draws, then each need's part.
-   * What needs the page's own content (a capability with no sample: Value's text, a
-   * Tip's button) is listed, not placed; a part that only sits in another (a Tab) is
-   * placed by its own.
+   * Comparing is two resources or more, side by side: each is titled, so they are told
+   * apart, and the layout takes their addresses (`resources`).
    */
-  const notes: string[] = [];
-  const placed: string[] = [];
-  const listed = new Set<string>();
-  for (const each of handled) {
-    const capability = each.capability ? all[each.capability] : undefined;
-    const lead = capability ? leadOf(capability) : each.part!;
-    for (const part of each.parts) listed.add(part);
-    // A part named for itself takes the page's own content where all it handles does.
-    const ownContent = capability
-      ? !capability.resource
-      : findPart(lead)!.capabilities.every((name) => !all[name]?.resource);
-    if (ownContent) {
-      notes.push(
-        `${each.parts.join(" and ")} take${each.parts.length > 1 ? "" : "s"} your page's own content: add ${each.parts.length > 1 ? "them" : "it"} to the code by hand, as ${each.parts.length > 1 ? "their" : "its"} docs show.`,
-      );
-      continue;
-    }
-    const part = findPart(lead)!;
-    if (part.inside) {
-      notes.push(`${part.name} sits in ${part.inside.join(" or ")}.`);
-      if (!placed.includes(part.inside[0])) placed.push(part.inside[0]);
-      continue;
-    }
-    // A part that follows or moves the view comes with the Body it follows.
-    const viewed = capability?.parts.some(
-      (name) => name === "Body" || BODY_DRAWS.includes(name),
+  if (beside) {
+    if (!placed.includes("Label")) placed.unshift("Label");
+    notes.push(
+      "To compare resources side by side, give the layout `resources`, two to four addresses, in place of `resource`: each is shown in a Root, or a Viewer, of its own. Give its Label `as`, a heading, so each is titled.",
     );
-    if (viewed && !placed.includes("Body")) placed.unshift("Body");
-    if (!placed.includes(lead)) placed.push(lead);
   }
   /*
    * From a resource: its title, its Body and its views first, then what was asked for,
@@ -487,6 +876,21 @@ export function suggest(
       );
   }
   const nodes = arranged(placed);
+  /*
+   * The layout to start from: the Viewer's, where a need named it or a template, as the
+   * Viewer lays out its parts itself; else the parts placed, in a Root.
+   */
+  const ready = viewer || templates.length > 0;
+  const resource = read && { resource: read.address };
+  const layout: Layout | undefined = ready
+    ? { ...resource, viewer: templates[0] ? { template: templates[0] } : {} }
+    : nodes.length
+      ? { ...resource, parts: nodes }
+      : undefined;
+  if (ready && nodes.length)
+    notes.push(
+      "The Viewer lays out its parts itself, in its template: the parts here are for a layout of your own, given as `parts`.",
+    );
   return {
     ok: true,
     ...(read && {
@@ -502,43 +906,45 @@ export function suggest(
     ...(unknown.length && { unknown }),
     /*
      * Each part the layout places, or a need named, whole: an agent sets its props from
-     * this one answer. What else handles a need is named, with what it is and its docs,
-     * its props there or a call away (2026-11-22).
+     * this one answer, and one named has what only code gives it too. What else handles
+     * a need is named, with what it is and its docs, its props there or a call away
+     * (2026-11-22).
      */
     parts: [
-      ...[
-        ...new Set([...placed, ...handled.flatMap((each) => each.part ?? [])]),
-      ].map((name) => summary(findPart(name)!)),
+      ...[...new Set([...placed, ...named])].map((name) =>
+        summary(findPart(name)!, named.has(name)),
+      ),
       ...[...listed]
-        .filter(
-          (name) =>
-            !placed.includes(name) &&
-            !handled.some((each) => each.part === name),
-        )
+        .filter((name) => !placed.includes(name) && !named.has(name))
         .map((name) => {
           const { says, use, docs } = summary(findPart(name)!);
           return { name, says, ...(use && { use }), docs };
         }),
     ],
-    ...(nodes.length && {
-      layout: { ...(read && { resource: read.address }), parts: nodes },
-    }),
-    viewer: viewerSummary(),
+    ...(layout && { layout }),
+    ...(root && { root: rootSummary() }),
+    viewer: viewerSummary({ viewer, templates }),
     notes,
   };
 }
 
 /**
  * The parts placed, as nodes: in order, but for `Split`, which arranges the rest, as
- * Composing's example does, Body in its first pane, the rest in its second.
+ * Composing's example does, Body in its first pane, the rest in its second, a title over
+ * both.
  */
 function arranged(placed: string[]): LayoutNode[] {
   const plain = (name: string): LayoutNode => ({ part: name });
   if (!placed.includes("Split")) return placed.map(plain);
   const rest = placed.filter((name) => name !== "Split");
   const body = rest.includes("Body") ? [plain("Body")] : [];
-  const others = rest.filter((name) => name !== "Body").map(plain);
+  // The title stays over the panes, as Composing's header does, where a Body is in them.
+  const over = body.length && rest.includes("Label") ? [plain("Label")] : [];
+  const others = rest
+    .filter((name) => name !== "Body" && !(over.length && name === "Label"))
+    .map(plain);
   return [
+    ...over,
     {
       part: "Split",
       children: [

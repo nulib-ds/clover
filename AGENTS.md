@@ -515,7 +515,9 @@ deadline.
     ask, what happens on the page, what it reads and never sends, and what they need, with
     an example of its own (under the lede, so a preview there sits under the page's title)
     for an agent's preview to take the place of. It never names the tools or says how they
-    work ("Agent tools (WebMCP)", below, does).
+    work ("Agent tools (WebMCP)", below, does). Its last section, With a coding agent
+    (2026-12-06), is for an agent that works in a project's code, with no page to preview
+    on: the guide the package carries, and the line that points an agent at it.
   - Get started (Mat, 2026-10-26) is a quick start: its title, a lede of two lines (what
     Clover is: no renderer named), then Install, in steps (`<div className="docs-steps">`,
     numbered by `layout.css`; not Nextra's `Steps`, which numbers every heading in it, an
@@ -1315,10 +1317,17 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
     already holds (`docs/lib/agents.ts`: the docs' menu, each page's front matter, and
     `figures.ts`), and, the site being a static export, each is a file:
     `llms.txt` (`app/llms.txt/route.ts`; what Clover is, at a glance with its figures,
-    then how to compose a layout (`composeGuide`, 2026-11-22: the rules of
+    then what it handles (`handlesGuide`, 2026-12-06: the formats it shows, what it has
+    for research and the rest, each with its parts, a part linked to its Markdown where it
+    is first named, then each IIIF property with its primitive, as the first agent tool
+    answers given nothing), how to use the Viewer (`viewerGuide`: each template with what
+    it lays out, what it is for and what it loads, and its code), then how to compose a
+    layout (`composeGuide`, 2026-11-22: the rules of
     `docs/lib/compose/rules.ts`, read from the catalog where it says them, and a layout's
     code in both flavors, written by `clover_compose_layout`'s own writer, the build
-    failing, saying why, if the layout no longer holds), then the docs as their menu lists
+    failing, saying why, if the layout no longer holds; where what only code gives a part
+    is documented, Helpers' events and hooks and Customizing; and resources compared, each
+    in a Root of its own, side by side), then the docs as their menu lists
     them, each linked to its Markdown, 3.x under "Optional"), `sitemap.xml` (`app/sitemap.ts`, every page but the unlisted and
     `/test/`, with its file's last commit's time, from Git, `docs/lib/last-changed.ts`, as
     the pages' `dateModified` is: Nextra's own `timestamp` was not always the file's, and
@@ -1329,8 +1338,13 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
     examples' code and tables included, each fence with its language, from its block's
     `data-lang`, and each link's words without the space Nextra's arrow left, front
     matter giving its title, description, address, version and the docs' index,
-    `llms.txt`) and `llms-full.txt` (Clover 4's pages, in `llms.txt`'s order),
-    and fails the build if `llms.txt` links to a page it could not write. So an agent can
+    `llms.txt`) and `llms-full.txt` (`llms.txt`'s head, every section of it that says
+    something, then Clover 4's pages as its menu lists them, each once, in its order:
+    `docs/lib/llms-full.mjs`, 2026-12-06, where a section is a list of pages only when
+    every line under its title is a link, so one that links pages as it goes, as "What
+    Clover handles" and "Use the Viewer" do, is head, and its links add no page),
+    and fails the build if `llms.txt` links to a page it could not write, an anchor
+    aside. So an agent can
     browse them as it began, in Markdown (2026-11-22: "docs that are easy for agents to
     browse and utilize … a huge priority"), a link to a docs page goes to its Markdown
     (`llms.txt` for the homepage), its anchor kept, but a link with a query (a demo); a
@@ -1350,6 +1364,47 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
     sight and out of search) until the live parts take its place, for a reader without
     the page's scripts. Agent-facing words say what Clover does as released
     (`npm install @nulib/clover`; Mat, 2026-10-21: "assume my product will be live").
+  - The package carries a guide for coding agents too (Mat, 2026-12-06: "Include an agent
+    guide in @nulib/clover"), for an agent in a project that has Clover installed, with
+    no browser and no network: `llms.txt` beside its `package.json`
+    (`node_modules/@nulib/clover/llms.txt`), `packageGuide` in `docs/lib/agents.ts`. It is
+    the site's `llms.txt`'s first sections, from one writer for both (`agentGuides`), so
+    the two never disagree: Clover at a glance, what it handles, the Viewer and
+    composing, for the version being built; then that version's own API by its paths in
+    the package, each entry point's types, the Custom Elements Manifest and the
+    stylesheets (read from `exports`, so a new one is named with no more); then the docs'
+    own pages, each by its menu name and its page's description, as `llms.txt` lists it
+    (`guidePages`: the menu's, but the components', which the guide links where it names
+    their parts, the hidden and 3.x's), and the tag that holds the docs as they were for
+    that version. It names none of the browser's tools. The package's build
+    writes it last (`build:guide`, `scripts/build-package-guide.mjs`, after
+    `build/sizes.mjs`, so its sizes are that build's), loading the docs' modules through
+    Vite as Vitest does, with no dependency added; the package's source still imports
+    nothing of the docs. It is never kept in Git (`.gitignore`), `clean` removes it, and
+    `files` and `exports` name it (`@nulib/clover/llms.txt`). Held by
+    `docs/lib/agents.test.ts` (its sections, the same as `llms.txt`'s, no tool named,
+    every part named and linked, every export named or left out on purpose, every page it
+    links one the docs have) and by `packages/clover/build/guide.test.mjs` (written by
+    the build, for its version, every file it names in the build). The package's README
+    says how a project points its agent at it, a line in its `AGENTS.md` or `CLAUDE.md`,
+    as Build with an agent does.
+  - The guide is kept up as the docs, the agent tools and the site's descriptions are
+    (Mat, 2026-12-06: "the guide should be maintained like docs and webmcp and seo. it is
+    important to update/refine as features as are added or things shift."), in the change
+    that adds the feature or shifts the thing, never after. Most of it follows by itself:
+    a part, a template, a format or a feature added as "Built to grow" says ("Agent tools
+    (WebMCP)") is in `llms.txt` and the guide alike, a page added to the menu, renamed or
+    described anew is listed so, and an entry point or stylesheet added to `exports` is
+    named. `agents.test.ts` says what to add where it cannot tell: a part the guide never
+    names (its capability), an export it neither names nor leaves out on purpose
+    (`LEFT_OUT`, in the test), and a page of the menu with no description, which the
+    guide's writer refuses, there and in the package's build. What is written by hand is
+    revised with what it describes: `glance()` when how Clover is used, installed, styled
+    or loaded changes; the guide's opening and its "In this package" when what the
+    package gives an agent to read does; the line that points an agent at it, in the
+    package's README and on Build with an agent, when its path does. After a change to
+    what it says, build it (`npm run build:guide -w @nulib/clover`) and read
+    `packages/clover/llms.txt` through, as a page is read after its words change.
   - Agents' helpers (WebMCP; Mat, 2026-10-25 and 2026-10-26): three tools every docs page
     offers an agent in the reader's browser, about Clover and never the examples' sample
     material, one of them drawing a preview in the page's first example frame. Readers meet
@@ -1548,7 +1603,9 @@ this clean going forward and resolve as they occur").
   Releasing). A major is Mat's to make by hand, never an agent's in a PR.
 - Required: `npm run lint`, `npm run typecheck`, `npm run test:ci`, `npm run build` and
   `npm run test:build` must pass, clean ("Keep the checks clean").
-- Update docs (`docs/` or `content/`) when changing public APIs or behavior.
+- Update docs (`docs/` or `content/`) when changing public APIs or behavior, and with
+  them what agents read of it: `llms.txt`, the guide the package carries and the agent
+  tools ("What agents and crawlers read", "Built to grow").
 
 ## Agents: scope of work
 
@@ -1608,7 +1665,8 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   `@samvera/clover-iiif`'s release candidates (`v4.0.0-rc.0`, `v4.0.0-rc.2`) left; the
   betas have none. `prepublishOnly`
   builds from clean and runs `test:build`, so no stale `dist/` ships, and `files` leaves
-  out the build's chunk maps (`.vite/`). Its README (`packages/clover/README.md`) is the
+  out the build's chunk maps (`.vite/`) and names `llms.txt`, the guide for coding agents
+  the build writes last ("What agents and crawlers read"). Its README (`packages/clover/README.md`) is the
   npm page, its links absolute; its `LICENSE` is a copy of the root's, kept the same.
 - Releasing (Mat, 2026-12-05: "look into how Canopy handles automated releases. let's do
   something the same here"): a release is a version of the package on `main` that npm
@@ -1940,9 +1998,36 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   sample material. They are lean (Mat, 2026-10-26: "let's also try to be lean and not
   overload tools") and written to grow with Clover ("Built to grow", below).
   `nulib-labs/clover-mcp`, 3.x's MCP server, is context only; updating it is separate work.
+- What an agent is told first is what Clover handles (Mat, 2026-12-06: "I want agents
+  immediately aware of capability", "both about composability but also domain focused
+  research and comparison of documents/annotations", "ready to go comprehensive modality
+  -- image, audio, video, models, text"): the formats it shows with nothing to set up
+  (images, video, sound, 3D models and text), then what it has for research (annotations
+  and their layers, comparing, transcripts, search, contents, maps, a view to cite), then
+  the rest. It is said in that order in the first tool's description, in the words its
+  `needs` gives as examples (`needWords`), in what that tool answers given nothing
+  (`overview`: `modalities`, `research`, `more`, each IIIF property with its primitive,
+  and the Viewer's templates) and in `llms.txt` ("What Clover handles", `handlesGuide`),
+  all from one table (`capabilities.ts`, each entry's `group`, `GROUPS`), so an agent
+  that has read only a schema, or only `llms.txt`, knows as much. Both ways in are told
+  alike (Mat, the same day: "both templates and composing things"): the Viewer with each
+  template, what it is for and what it loads ("Use the Viewer", `viewerGuide`), and a
+  layout of parts in a Root ("Compose a layout", `composeGuide`). A coding agent with no
+  browser (Claude Code, Codex) has `llms.txt`, each page's Markdown and
+  `custom-elements.json`, and, in a project with Clover installed, the guide the package
+  carries, `node_modules/@nulib/clover/llms.txt` ("What agents and crawlers read"); with
+  Chrome DevTools' MCP server it can call a page's tools too, where the browser offers
+  WebMCP.
 - `clover_suggest_layout` finds the parts for needs, in a reader's words or by name ("3d",
   "captions", "Items"), for a resource's address, or both: each part with its props and
-  docs, and a layout to start from; it answers "does Clover handle…?" too.
+  docs, and a layout to start from; it answers "does Clover handle…?" too. A need may
+  name the Viewer, a template, the Root or a part, and what it names comes whole
+  (2026-12-06): the Viewer's props, a template's own, the Root's, and a part's with what
+  only code gives it (`code`: a renderer or a callback, a prop in React, and in HTML a
+  property of its element or an event it sends). A need that is several things
+  ("research", "media", a group's name or one of its `words`) is answered with what it
+  covers, each to ask for by name (`covers`), and a kind of material in several entries
+  ("newspaper": pages, their text, a search) with each.
   `clover_compose_layout` checks a layout (the Viewer in a template, or parts in a Root, in
   the page's own `div`, `section`, `aside`, `header`, `footer` and `nav`) and writes it as
   a whole module, with its install and each part's docs and size, one flavor a call, React
@@ -1953,6 +2038,19 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   nothing, a part's page shows its part, and the Viewer's page the Viewer (Mat,
   2026-10-26). It changes that page and nothing else (`readOnlyHint: false`), and a page
   with no frame (Styling) is refused, naming pages that have one.
+- Comparing is resources side by side (2026-12-06): a layout takes `resources`, two to
+  four addresses (`MOST_BESIDE`: each loads apart, and a browser keeps only so many WebGL
+  contexts), in place of `resource`, and is written once for each, in a Root or a Viewer
+  of its own, in a grid that stacks where the page is narrow (`BESIDE`, `write.ts`; WCAG
+  1.4.10), each moved and zoomed apart. `compare` in `capabilities.ts` says what else
+  comparing is in Clover (Canvases side by side in one view, a Choice's images, annotation
+  sets shown or hidden) and names two samples (`resource` and `beside`, Hokusai's Great
+  Wave and Fine Wind, Clear Morning, as Understory publishes them), which a preview of it
+  shows. Each is titled, so one is told from the next: side by side, two views read alike
+  to assistive technology (each a figure, its controls named the same) until a heading
+  tells them apart. A layout of several in Roots with no Label as a heading gets a note
+  saying so with its code (`TITLE_EACH`, `layout.ts`); a preview gives its Label a heading
+  at its frame's level and says so; the Viewer titles itself.
 - Cut, and kept out (Mat, 2026-10-26): searching or fetching the docs (`llms.txt`,
   `llms-full.txt` and each page's Markdown give them), listing parts, checking support and
   describing a resource (`clover_suggest_layout` answers all three, and
@@ -1964,13 +2062,21 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   a new input or a new answer; a new tool needs Mat's agreement.
 - Every agent on the page reads every tool's schema, so each stays small: part, template
   and capability names, never every prop (props come back from `clover_suggest_layout`, or
-  in `clover_compose_layout`'s errors). Each description says what its tool is for, when
-  to call it and the order the three go in (suggest, compose, preview), and a layout's
-  shape and how it nests (2026-11-22), within what Chrome advises an agent take (its
-  "Secure tools" guide: 500 characters a description, 150 a parameter's; past them,
-  agents' guardrails may cut them), held by `tools.test.ts` (`DESCRIPTION_MOST`,
-  `PARAMETER_MOST`). Answers are clear before they are small (2026-11-22: "clarity and
-  efficiency", over size): a suggestion gives each part it places whole, every prop with
+  in `clover_compose_layout`'s errors). Each description says what its tool is for and
+  when to call it, in plain, positive words, and leaves each parameter to its own
+  description, as Chrome's best practices for WebMCP advise (as updated 2026-10-30, read
+  2026-12-06: precise verbs, raw user input taken as given, checked strictly in code and
+  loosely in the schema, the agent trusted rather than walked through steps). The order
+  the three go in (suggest, compose, preview) is "Start here" on the first, and each
+  parameter that takes another tool's shape names that tool. The first opens with what
+  Clover shows and what it has for research (2026-12-06), and the second gives a layout's
+  shape and how it nests (2026-11-22), all within what Chrome advises an agent take (its
+  "Secure tools" guide: 500 characters a description, 150 a parameter's, 30 a name; past
+  them, agents' guardrails may cut them), held by `tools.test.ts` (`DESCRIPTION_MOST`,
+  `PARAMETER_MOST`, `NAME_MOST`). That guide's 1,500 characters an answer is not kept: a
+  suggestion runs from about 2,000 characters to 15,000 (2026-12-06), by Mat's own rule.
+  Answers are clear before they are small (2026-11-22: "clarity and efficiency", over
+  size): a suggestion gives each part it places whole, every prop with
   what it does, so one call is enough to set them, and names what else handles a need
   with its docs; it never says a thing twice (a IIIF property's capability is its part's).
   Each part comes with what it is for (`use`, the use case its docs page's lede ends on),
@@ -1987,8 +2093,9 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   handles, in a reader's words, the parts for each, and a sample from
   `part-demo-resources.ts`), `use-cases.ts` (what each component, template, the Viewer
   and the Root is for, each the sentence its page's lede ends on, which
-  `use-cases.test.ts` reads from the page) and, in `catalog.ts`, `ENTRY`, `INSIDE` and
-  `DOCUMENTED_ON`.
+  `use-cases.test.ts` reads from the page), in `catalog.ts`, `ENTRY`, `INSIDE` and
+  `DOCUMENTED_ON`, and in `suggest.ts`, `PANEL_SECTIONS`, the sections a Panel shows by
+  itself, held to the package's `PanelSection` (`catalog.test.ts`).
 - The engine, `docs/lib/compose/`, is plain modules, no React and no DOM. A page carries
   only the tools' definitions, written on the server from the catalog (`agentTools()`,
   which `app/layout.tsx` hands to `AgentTools.tsx`, and `llms.txt` lists under "Tools for
@@ -2005,8 +2112,11 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   the caller's cancel. `structure.ts` is a reader of its own, by `type` and `motivation` in
   Presentation 2, 3 and 4, not `@iiif/parser`: only counts, and tokens checked against
   what IIIF defines, come through, never a string the resource wrote, and past its
-  `LIMITS` it says so (`truncated`). The answer marks the resource `untrusted: true` and
-  says what it did not read.
+  `LIMITS` it says so (`truncated`). Its text is counted too (2026-12-06): captions, and
+  the other `supplementing` annotations of text (`texts`: a page's words, a transcription,
+  a translation), which with a search service or a plain-text rendering are what `hasOf`
+  calls text. The answer marks the resource `untrusted: true` and says what it did not
+  read.
 - A preview is an example, held to WCAG 2.2 AA as every example is. It takes the place of
   the first example frame the page shows, in document order, never one it hides, as Get
   started hides the setups not chosen (`preview-store.ts`), until the reader presses "Show
@@ -2018,13 +2128,29 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   layout that throws as it is drawn says so rather than taking the page with it. Its
   titles, the Viewer's too, take the level one below the heading its frame sits under
   (`levelUnder`), as the docs' demos take theirs (1.3.1), and the answer says which.
-- WebMCP is as the W3C Web Machine Learning Community Group's draft of 2026-11-19 has it,
-  checked on 2026-11-22 (`register.ts`, and the e2e suite's stand-in,
-  `e2e/specs/stand-in.ts`; check both against a later draft): `document.modelContext`
+  The tool answers once the page shows what it says (2026-12-06; Chrome's best practices:
+  "Only resolve a tool execution with success when the output matches the application
+  state"): `showPreview` gives a promise the frame settles (`previewDrawn`) in the effect
+  after each Root or Viewer has said its resource loaded or could not (`onStatusChange`),
+  so the page holds it by then; parts alone, which have no such word, as they mount. A
+  resource that could not be loaded is `loaded: false`, with why to look for; a layout
+  that threw, `ok: false`; one still loading after `DRAWN_WAIT` (4 seconds) or put away
+  first is said in a note, the preview left where it is.
+- WebMCP is as the W3C Web Machine Learning Community Group's draft has it, which gives
+  no date of its own, checked on 2026-12-06 (2026-11-22 before; `register.ts`, and the
+  e2e suite's stand-in, `e2e/specs/stand-in.ts`; check both against a later draft):
+  `document.modelContext`
   (`navigator`'s left the draft on 2026-05-27; both are looked for, for the polyfills
   written to it), whose `registerTool(tool, { signal })` returns a promise, keeps a tool
-  until the signal aborts and rejects a name already taken (the page then leaves that tool
-  out, quietly). A name is 1 to 128 of ASCII letters, digits, `_`, `-` and `.`, unique in
+  until the signal aborts and rejects a name already taken. The page offers all three or
+  none (2026-12-06; Chrome's best practices: "The page must expose either the complete
+  tool surface or none of it"; one refused was left out quietly before): they share one
+  signal, and a tool refused takes the others back (`registerTools`, which says whether
+  all three are there). An agent is kept from them until then, where the browser can
+  (`waitForToolsUntil`, in the draft, Chrome from 160, for 10 seconds at the most): a
+  script in the page's head asks for the hold as the page is parsed (`TOOLS_READY_SCRIPT`,
+  `ready.ts`), and `AgentTools.tsx` lets it go once they are registered or refused
+  (`toolsReady`). A name is 1 to 128 of ASCII letters, digits, `_`, `-` and `.`, unique in
   a document (`tools.test.ts`). It needs a secure context, and its `tools` Permissions
   Policy is `'self'` by default. Its hints are `readOnlyHint` and `untrustedContentHint`
   (`consequentialHint` and `debugging` besides, which no tool here needs); a tool's
@@ -2040,7 +2166,8 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   only on its origin and until it expires, so a move to another host, or a trial
   extended, needs one of its own.
 - Built to grow (Mat, 2026-10-26). When Clover grows, the tests named fail until each step
-  is done:
+  is done, and what a step adds reaches the tools, `llms.txt` and the guide the package
+  carries alike, from the same tables ("What agents and crawlers read"):
   - A new part: its element spec, as every part has, puts it in the catalog. Then a page in
     the docs' menu, or a line in `DOCUMENTED_ON`, and a line in `capabilities.ts`; in
     `INSIDE` if it sits only inside another part; in `ENTRY`, with its entry point's source
@@ -2059,8 +2186,16 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   - A new prop: its spec's attribute is enough; its description opens "Alone:" or "Inside a
     root:" where it is read in one place only. A prop only code can give (a function) goes
     in the spec's `properties`, and a layout leaves it out with a note.
-  - A new format or feature: an entry in `capabilities.ts`, with a sample that has it. A
-    new word for a need: its capability's `words`.
+  - A new format or feature: an entry in `capabilities.ts`, with a sample that has it, and
+    its `group` where it is a format Clover shows (`modality`) or is for research
+    (`research`): the first tool's examples, its answer given nothing and `llms.txt` then
+    name it with no more; a new format is named in that tool's description too, by hand,
+    within its 500 characters. An entry goes after those that already name its parts, as a
+    part's own sample is its first entry's. A new word for a need: its capability's
+    `words`, or a group's, in `GROUPS`. What is two resources at once names a second
+    sample (`beside`), by an address of its own.
+  - A new section a Panel shows by itself: its word in `PANEL_SECTIONS` (`suggest.ts`),
+    which `catalog.test.ts` holds to the package's `PanelSection`.
   - Something new to find in a resource (a format, a service, a motivation): a count in
     `structure.ts`, or a token checked against what IIIF defines, never a string as the
     resource wrote it, and in `hasOf` (`suggest.ts`) the capability it shows, with its
@@ -2071,7 +2206,8 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
     written into it, and a case in `run.ts` that works through the engine
     (`tools.test.ts` fails while a name has no runner). It registers itself, and
     `llms.txt` lists it. The e2e stand-in's `open` waits for the tools by count (three),
-    and the suite's first test lists their names, titles and hints.
+    and the suite's first test lists their names, titles and hints, and how many the page
+    had as its hold on them ended.
   - A new tool or answer: check it in `e2e/specs/agent-tools.spec.ts`, and say what a
     reader can now ask, in a reader's words, on Build with an agent, which never names the
     tools or says how they work.

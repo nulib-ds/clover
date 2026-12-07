@@ -34,10 +34,19 @@ Ask your agent to show you something here, and its preview takes this example's 
 Ask in your own words, as you would ask a colleague. Your agent finds what these pages
 offer it by itself.
 
+**"What can Clover show?"** It knows every format Clover shows with nothing to set up:
+images, video, sound, 3D models, and text. It also knows what Clover has for research,
+such as annotations, comparing, transcripts, search, maps, and a link to a view.
+
 **"What would show my film, with its captions?"** Your agent finds the parts of Clover
 that handle what you describe, what each one is for and can do, and its page in these
 docs. Give it the address of your IIIF resource, and it looks at what the resource has
-(images, sound, video, 3D, annotations, a search service) and suggests a layout that fits.
+(images, sound, video, 3D, text, annotations, a search service) and suggests a layout
+that fits.
+
+**"Put these two manuscripts side by side."** It writes a layout that shows two to four
+resources next to each other, each under its title, and each moved and zoomed apart from
+the others.
 
 **"Would a template do?"** It knows what each of the Viewer's templates is for, such as
 Document for long books and Gallery for exhibits, and can tell you whether one suits your
@@ -50,7 +59,8 @@ so and suggests what will.
 
 **"Show me."** It draws the layout here, live, over your resource or one of these docs'
 examples, with its code under it. On a component's page, ask to see the component, and
-it shows you that one.
+it shows you that one. It waits for the preview to load before it answers you, and tells
+you if your resource could not be loaded.
 
 ## What happens on the page
 
@@ -92,3 +102,18 @@ Working on Clover itself?
 The repository's
 [AGENTS.md](https://github.com/nulib-ds/clover/blob/main/AGENTS.md#agent-tools-webmcp)
 explains how these tools are built and how they grow with Clover.
+
+## With a coding agent
+
+An agent that works in your project's code, in your editor or your terminal, has no page
+to show a preview on, so Clover brings it a guide instead. The package comes with
+`llms.txt`, written for the version you installed. It says what Clover shows, how to use
+the Viewer and its templates, and how to compose a layout of your own, with code in React
+and as web components.
+
+Tell your agent to read it first, with a line in your project's `AGENTS.md` or
+`CLAUDE.md`:
+
+```md
+Before writing code with `@nulib/clover`, read `node_modules/@nulib/clover/llms.txt`.
+```

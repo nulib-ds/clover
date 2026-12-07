@@ -108,6 +108,7 @@
     "./templates.css": "./dist/templates.css",
     "./base.css": "./dist/base.css",
     "./spacing.css": "./dist/spacing.css",
+    "./llms.txt": "./llms.txt",
     "./package.json": "./package.json"
   },
   "module": "./dist/index.mjs",
@@ -115,15 +116,16 @@
   "types": "./dist/index.d.mts",
   "files": [
     "dist",
-    "!dist/**/.vite"
+    "!dist/**/.vite",
+    "llms.txt"
   ],
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
     "prepublishOnly": "npm run build && npm run test:build",
-    "clean": "rimraf dist",
-    "build": "npm run clean && vite build && node build/styles.mjs && npm run build:types && npm run build:web-components && npm run build:sizes",
+    "clean": "rimraf dist llms.txt",
+    "build": "npm run clean && vite build && node build/styles.mjs && npm run build:types && npm run build:web-components && npm run build:sizes && npm run build:guide",
     "test": "vitest",
     "test:ci": "vitest run && vitest run --config vitest.preact.config.mjs",
     "test:build": "node --test build/*.test.mjs",
@@ -131,6 +133,7 @@
     "build:types": "dts-bundle-generator --project tsconfig.json --out-file dist/index.d.mts src/index.ts --no-check && dts-bundle-generator --project tsconfig.json --out-file dist/templates/index.d.mts src/templates/index.ts --no-check && dts-bundle-generator --project tsconfig.json --out-file dist/map/index.d.mts src/map/index.ts --no-check && dts-bundle-generator --project tsconfig.json --out-file dist/three/index.d.mts src/three/index.ts --no-check && dts-bundle-generator --project tsconfig.json --out-file dist/helpers/index.d.mts src/helpers/index.ts --no-check && node build/entry-types.mjs",
     "build:web-components": "vite build --config build/web-components.config.mjs && cp build/web-components-loader.js dist/web-components/index.umd.js && vite build --config build/web-components-viewer.config.mjs && node build/dedupe-viewer.mjs && cp build/web-components-loader.js dist/web-components/viewer/index.umd.js && node build/custom-elements.mjs",
     "build:sizes": "node build/sizes.mjs",
+    "build:guide": "node ../../scripts/build-package-guide.mjs",
     "check:first-view": "node build/first-view.mjs",
     "e2e": "playwright test --config=e2e/playwright.config.ts"
   },

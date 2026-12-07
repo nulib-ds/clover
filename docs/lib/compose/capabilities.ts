@@ -12,7 +12,37 @@ import type { PartDemoResource } from "docs/lib/part-demo-resources";
  * capability names a part or a sample Clover does not have. A new part gets a line here,
  * in an entry it belongs to or a new one; a new format or feature, an entry, with the
  * words a reader would ask for it by.
+ *
+ * Two groups lead what an agent is told first (`overview` in `suggest.ts`, and
+ * `llms.txt`): the formats Clover shows with nothing to set up (`modality`: images, video,
+ * sound, 3D models and text), and what it has for research (`research`: annotations and
+ * their layers, comparing, transcripts, search, contents, maps, a view to cite). A word
+ * may be in several entries, where a kind of material means several things (a newspaper
+ * is pages, their text, a search and its articles): a need by that word gets them all.
+ * Its order is kept: a part's own sample is its first entry's (`sampleOfPart`), so a new
+ * entry goes after those that already name its parts.
  */
+export type CapabilityGroup = "modality" | "research";
+
+/**
+ * Each group, as an agent is told of it, and the words a need asks for all of it by
+ * ("research", "media"), besides its own name. `catalog.test.ts` holds each to a
+ * capability or more.
+ */
+export const GROUPS = {
+  modality: {
+    says: "The formats Clover shows, each ready in the Viewer, or in a Body in a layout of your own, with nothing to set up.",
+    words: ["modalities", "media", "media types", "formats"],
+  },
+  research: {
+    says: "What Clover has for research: annotating and comparing, reading and searching text, mapping, and citing a view.",
+    words: ["researchers", "scholarship", "scholarly", "close reading"],
+  },
+} as const satisfies Record<
+  CapabilityGroup,
+  { says: string; words: readonly string[] }
+>;
+
 export interface Capability {
   /** What it is, in one sentence a reader could have asked for. */
   says: string;
@@ -28,6 +58,14 @@ export interface Capability {
    * where a preview shows it. None for what needs the page's own code (a tooltip).
    */
   resource?: PartDemoResource;
+  /** Where an agent is told of it first: a format Clover shows, or what it has for research. */
+  group?: CapabilityGroup;
+  /**
+   * A second sample, shown beside the first, each in a Root of its own: for what is two
+   * resources at once (comparing). An address of its own, never a mock's path, as a
+   * preview reads the pair as it is written.
+   */
+  beside?: PartDemoResource;
 }
 
 export const CAPABILITIES = {
@@ -43,9 +81,12 @@ export const CAPABILITIES = {
       "iiif image api",
       "image service",
       "info.json",
+      "artwork",
+      "scan",
     ],
     parts: ["Body", "Canvas"],
     resource: "paged",
+    group: "modality",
   },
   paged: {
     says: "Books: pages one at a time or facing, in any viewing direction.",
@@ -58,27 +99,53 @@ export const CAPABILITIES = {
       "viewing direction",
       "right to left",
       "top to bottom",
+      "manuscript",
+      "newspaper",
+      "documents",
     ],
     parts: ["Body", "Canvas", "Items"],
     resource: "paged",
   },
   video: {
     says: "Video, with its captions, chapters and annotations on its time.",
-    words: ["film", "movie", "moving image"],
+    words: ["film", "movie", "moving image", "footage", "hls", "streaming"],
     parts: ["Body", "Canvas", "Transcript"],
     resource: "footage",
+    group: "modality",
   },
   audio: {
     says: "Sound on a timeline, with its captions, chapters and the Canvas that accompanies it.",
-    words: ["sound", "recording", "music", "podcast", "timeline"],
+    words: [
+      "sound",
+      "recording",
+      "music",
+      "podcast",
+      "timeline",
+      "oral history",
+      "interview",
+      "broadcast",
+      "radio",
+    ],
     parts: ["Body", "Timeline", "Transcript"],
     resource: "audio",
+    group: "modality",
   },
   "3d": {
     says: "3D: glTF models in a IIIF Presentation 4 Scene, turned and zoomed by pointer, key or control.",
-    words: ["3d model", "model", "gltf", "glb", "scene", "three dimensional"],
+    words: [
+      "3d model",
+      "3d object",
+      "model",
+      "gltf",
+      "glb",
+      "scene",
+      "three dimensional",
+      "sculpture",
+      "artifact",
+    ],
     parts: ["Body", "Scene"],
     resource: "model",
+    group: "modality",
   },
   navigation: {
     says: "Moving between views: thumbnails as a slider, across or down, a list, a grid or masonry, or a pager.",
@@ -109,6 +176,7 @@ export const CAPABILITIES = {
     ],
     parts: ["Annotations", "Body"],
     resource: "tagging",
+    group: "research",
   },
   annotationCollections: {
     says: "AnnotationCollections: annotation pages across Canvases read as one named layer, their annotations stepped and listed as a Collection's members are.",
@@ -122,23 +190,74 @@ export const CAPABILITIES = {
     ],
     parts: ["Items", "Annotations", "Body"],
     resource: "layers",
+    group: "research",
+  },
+  compare: {
+    says: "Comparing: resources side by side, each in a Root of its own, moved and zoomed apart; Canvases painted side by side in one view; one image of a Choice at a time (an X-ray, then the natural light); and annotation sets shown or hidden over the view.",
+    words: [
+      "comparison",
+      "comparing",
+      "collate",
+      "collation",
+      "versions",
+      "variants",
+      "juxtapose",
+      "before and after",
+      "choice",
+      "multispectral",
+      "x-ray",
+    ],
+    parts: ["Body", "Annotations", "Canvas"],
+    resource: "wave",
+    beside: "fuji",
+    group: "research",
   },
   transcripts: {
     says: "Captions and plain-text transcripts, following a recording as it plays.",
-    words: ["transcript", "captions", "subtitles", "webvtt", "vtt"],
+    words: [
+      "transcript",
+      "captions",
+      "subtitles",
+      "webvtt",
+      "vtt",
+      "oral history",
+      "interview",
+      "lecture",
+    ],
     parts: ["Transcript", "Body"],
     resource: "transcripts",
+    group: "research",
   },
   search: {
-    says: "Content Search: a field, and its hits by Canvas, from the resource's search service.",
+    says: "Content Search: a field, and its results by Canvas, from the resource's search service.",
     words: [
       "content search",
       "full text search",
       "search inside",
       "find in text",
+      "newspaper",
     ],
     parts: ["Search", "Body"],
     resource: "search",
+    group: "research",
+  },
+  text: {
+    says: "Text: a transcription and its translation, each language to choose; OCR to select and copy over the page's image; a page's plain text beside it; and its words found through a Content Search service.",
+    words: [
+      "ocr",
+      "transcription",
+      "full text",
+      "fulltext",
+      "select text",
+      "copy text",
+      "reading",
+      "handwriting",
+      "manuscript",
+      "newspaper",
+    ],
+    parts: ["Annotations", "Transcript", "Search", "Body"],
+    resource: "manuscript",
+    group: "modality",
   },
   contents: {
     says: "A table of contents from the resource's Ranges, the section in view marked.",
@@ -149,13 +268,15 @@ export const CAPABILITIES = {
       "structures",
       "sections",
       "chapters",
+      "newspaper",
     ],
     parts: ["Contents", "Body"],
     resource: "paged",
+    group: "research",
   },
   collections: {
     says: "Collections: their members to pick, step through or list.",
-    words: ["collection", "members", "many manifests"],
+    words: ["collection", "members", "many manifests", "exhibit", "exhibition"],
     parts: ["Collection", "CollectionSelect", "Items"],
     resource: "collection",
   },
@@ -171,6 +292,7 @@ export const CAPABILITIES = {
     ],
     parts: ["Map"],
     resource: "navplace",
+    group: "research",
   },
   downloads: {
     says: "Downloads: a resource's renderings (a PDF, a text), for the page in view and for all pages.",
@@ -228,11 +350,36 @@ export const CAPABILITIES = {
   },
   "content-state": {
     says: "IIIF content states: open a resource at a Canvas, a region or a time, and report the view as one, as an object or encoded for a link.",
-    words: ["deep link", "share link", "permalink", "bookmark", "start time"],
+    words: [
+      "deep link",
+      "share link",
+      "permalink",
+      "bookmark",
+      "start time",
+      "cite",
+      "citation",
+      "share a view",
+      "link to a region",
+    ],
     parts: ["Body", "Items"],
     resource: "paged",
+    group: "research",
   },
-  text: {
+  controls: {
+    says: "The Body's controls: zoom, rotation, reset and full screen, with its captions and annotations menus, each shown or hidden, or replaced by a button of the page's own.",
+    words: [
+      "zoom controls",
+      "fullscreen",
+      "full screen",
+      "rotate",
+      "rotation",
+      "toolbar",
+      "buttons",
+    ],
+    parts: ["Body", "Canvas", "Scene", "Timeline"],
+    resource: "paged",
+  },
+  values: {
     says: "Any IIIF language map as text, HTML or Markdown, in the defined language.",
     words: ["language map", "markdown", "html"],
     parts: ["Value"],

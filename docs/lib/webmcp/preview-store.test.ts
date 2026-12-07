@@ -1,10 +1,12 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { PreviewPlan } from "docs/lib/compose/preview";
 import {
+  DRAWN_WAIT,
   closePreview,
   firstHost,
   levelUnder,
+  previewDrawn,
   registerHost,
   showPreview,
   snapshot,
@@ -93,6 +95,64 @@ describe("the preview store", () => {
       announcement: "The page's own example is back.",
     });
     gone.forEach((each) => each());
+  });
+
+  it("answers once the frame has drawn the preview, as it stood", async () => {
+    const { keys, gone } = frames(1);
+    for (const how of ["drawn", "unread", "failed"] as const) {
+      const drawn = showPreview(PLAN, keys[0]);
+      previewDrawn(snapshot().shown!.id, how);
+      await expect(drawn).resolves.toBe(how);
+      // Heard once: what the frame says of it later changes nothing.
+      previewDrawn(snapshot().shown!.id, "failed");
+    }
+    // Another preview's word is not this one's.
+    const drawn = showPreview(PLAN, keys[0]);
+    previewDrawn(snapshot().shown!.id - 1);
+    let answered = false;
+    void drawn.then(() => (answered = true));
+    await Promise.resolve();
+    expect(answered).toBe(false);
+    previewDrawn(snapshot().shown!.id);
+    await expect(drawn).resolves.toBe("drawn");
+    gone.forEach((each) => each());
+  });
+
+  it("answers for a preview put away, replaced or gone with its page before it was drawn", async () => {
+    const { keys, gone } = frames(2);
+    const closed = showPreview(PLAN, keys[0]);
+    closePreview();
+    await expect(closed).resolves.toBe("gone");
+    const replaced = showPreview(PLAN, keys[0]);
+    const next = showPreview(PLAN, keys[1]);
+    await expect(replaced).resolves.toBe("gone");
+    gone[1]();
+    await expect(next).resolves.toBe("gone");
+    gone[0]();
+  });
+
+  it("answers that a preview is still loading, past its wait", async () => {
+    vi.useFakeTimers();
+    try {
+      const { keys, gone } = frames(1);
+      const slow = showPreview(PLAN, keys[0]);
+      let answer: string | undefined;
+      void slow.then((how) => (answer = how));
+      await vi.advanceTimersByTimeAsync(DRAWN_WAIT - 1);
+      expect(answer).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(answer).toBe("loading");
+      // It stays in the page, to be looked at again.
+      expect(snapshot().shown).toMatchObject({ host: keys[0] });
+      // Drawn in time, its wait is over: no timer is left.
+      const quick = showPreview(PLAN, keys[0]);
+      previewDrawn(snapshot().shown!.id);
+      await expect(quick).resolves.toBe("drawn");
+      expect(vi.getTimerCount()).toBe(0);
+      gone.forEach((each) => each());
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("lets a preview go with its page, unannounced", () => {
