@@ -135,6 +135,80 @@ describe("structureOf", () => {
     });
   });
 
+  it("counts a page's words, as annotations of text, apart from a recording's captions", () => {
+    const supplementing = (body: unknown) => ({
+      type: "Annotation",
+      motivation: "supplementing",
+      body,
+      target: "https://example.org/canvas/1",
+    });
+    const structure = structureOf({
+      "@context": "http://iiif.io/api/presentation/3/context.json",
+      id: "https://example.org/manifest.json",
+      type: "Manifest",
+      items: [
+        {
+          id: "https://example.org/canvas/1",
+          type: "Canvas",
+          annotations: [
+            {
+              type: "AnnotationPage",
+              items: [
+                // A transcription and its translation, one annotation each.
+                supplementing({
+                  type: "TextualBody",
+                  language: "ar",
+                  value: "…",
+                }),
+                supplementing({
+                  type: "TextualBody",
+                  language: "en",
+                  value: "…",
+                }),
+                // The same words in two languages at once, a Choice: one annotation.
+                supplementing({
+                  type: "Choice",
+                  items: [
+                    { type: "TextualBody", language: "en", value: "…" },
+                    { type: "TextualBody", language: "fr", value: "…" },
+                  ],
+                }),
+                // A page's text as a file of its own.
+                supplementing({
+                  id: "https://example.org/page.txt",
+                  type: "Text",
+                  format: "text/plain",
+                }),
+                // Captions are a recording's transcript, counted there.
+                supplementing({
+                  id: "https://example.org/captions.vtt",
+                  type: "Text",
+                  format: "text/vtt",
+                }),
+                // A comment is no page's text.
+                {
+                  type: "Annotation",
+                  motivation: "commenting",
+                  body: { type: "TextualBody", value: "…" },
+                  target: "https://example.org/canvas/1",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })!;
+    expect(structure).toMatchObject({
+      texts: 4,
+      captions: 1,
+      annotations: {
+        embedded: 6,
+        motivations: ["supplementing", "commenting"],
+      },
+    });
+    expect(structureOf(mock("transcripts"))).toMatchObject({ texts: 0 });
+  });
+
   it("reads a resource by its type and Presentation's context, whatever other APIs it lists", () => {
     const api = (path: string) => `http://iiif.io/api/${path}/context.json`;
     const navPlace = api("extension/navplace");

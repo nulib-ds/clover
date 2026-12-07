@@ -70,6 +70,14 @@ export const RESOURCES = {
    */
   layers:
     "https://iiif.io/api/cookbook/recipe/0309-annotation-collection/manifest.json",
+  /**
+   * Two of Hokusai's Thirty-six Views of Mount Fuji, as Understory publishes them (not
+   * mocks): The Great Wave off Kanagawa and Fine Wind, Clear Morning, each a Manifest
+   * labeled in English and Japanese, for two resources shown side by side, as an agent's
+   * preview of comparing shows them (`capabilities.ts`).
+   */
+  wave: "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json",
+  fuji: "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/f786eb4d-7260-4d4d-adfd-12b2598c4cfc/manifest.json",
 } as const;
 
 export type PartDemoResource = keyof typeof RESOURCES;

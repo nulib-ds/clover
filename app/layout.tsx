@@ -38,6 +38,7 @@ import {
   WEBMCP_EDGE_ORIGIN_TRIAL,
   WEBMCP_ORIGIN_TRIAL,
 } from "docs/lib/webmcp/origin-trial";
+import { TOOLS_READY_SCRIPT } from "docs/lib/webmcp/ready";
 import { agentTools } from "docs/lib/webmcp/tools";
 
 export const metadata: Metadata = {
@@ -100,6 +101,11 @@ export default async function RootLayout({
           .map((token) => (
             <meta key={token} httpEquiv="origin-trial" content={token} />
           ))}
+        {/*
+         * An agent is asked to wait for the tools, which the page registers once it has
+         * hydrated (`docs/lib/webmcp/ready.ts`): after the tokens, which turn WebMCP on.
+         */}
+        <script dangerouslySetInnerHTML={{ __html: TOOLS_READY_SCRIPT }} />
       </Head>
       <body>
         {process.env.NODE_ENV === "production" && containerId && (

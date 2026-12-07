@@ -1,6 +1,5 @@
-import { capabilities } from "docs/lib/compose/catalog";
 import { layoutSchema } from "docs/lib/compose/layout";
-import { MOST_NEEDS } from "docs/lib/compose/suggest";
+import { MOST_NEEDS, needWords } from "docs/lib/compose/suggest";
 
 /**
  * The tools the docs offer agents through WebMCP (AGENTS.md, "Agent tools (WebMCP)"):
@@ -45,37 +44,43 @@ export const CLOVER =
 /**
  * The most each description holds, as Chrome advises for WebMCP's tools (its "Secure
  * tools" guide, read 2026-11-22: past these, agents' guardrails may cut or refuse them):
- * a tool's description, and each of its parameters'. `tools.test.ts` holds them.
+ * a tool's description, and each of its parameters'. `tools.test.ts` holds them, and each
+ * name to the guide's 30 characters.
  */
 export const DESCRIPTION_MOST = 500;
 export const PARAMETER_MOST = 150;
+export const NAME_MOST = 30;
 
 /** Each tool, as the page registers it. */
 export function agentTools(): ToolDefinition[] {
   const layout = layoutSchema();
   /*
-   * Each description says what the tool is for and when to call it, the order the three
-   * go in (suggest, compose, preview), and, for a layout, its shape and how it nests, so
+   * Each description says what the tool is for and when to call it, in plain, positive
+   * words, as Chrome's best practices for WebMCP advise (2026-10-30), and leaves each
+   * parameter to its own description. The first an agent meets says what Clover handles,
+   * the formats it shows and what it has for research (2026-12-06), so an agent knows of
+   * them from the schema alone; a layout's shape and how it nests are in the second, so
    * an agent writes one that holds before a check has to tell it (2026-11-22).
    */
   return [
     {
       name: "clover_suggest_layout",
       title: "Suggest a Clover layout",
-      description: `Start here to build with Clover. Finds the parts for what a page needs, in plain words or by name ("3d", "captions", "Items"), or for what a IIIF resource at an address has, read for its structure alone, as untrusted data. Gives each part's use, props and docs, the Viewer's templates, and a layout for clover_compose_layout. With neither, lists all Clover handles. ${CLOVER}`,
+      description: `Start here. Clover shows IIIF images, video, audio, 3D models and text, with annotations, comparing, transcripts, search and maps for research. Finds the parts for what a page needs, or for what a IIIF resource has, read as untrusted data: each part's use, props and docs, the Viewer's templates, and a layout to write as code. Given nothing, lists all Clover handles. ${CLOVER}`,
       inputSchema: {
         type: "object",
         properties: {
           needs: {
             type: "array",
             /*
-             * The words it knows, each a capability or a IIIF property, as examples: a
-             * need may be any words, or a part's name, which it matches to these.
+             * The words it knows, as examples: each capability, the formats first, each
+             * IIIF property, the Viewer, its templates and the Root. A need may be any
+             * words, or a part's name, which it matches to these.
              */
-            items: { type: "string", examples: Object.keys(capabilities()) },
+            items: { type: "string", examples: needWords() },
             maxItems: MOST_NEEDS,
             description:
-              'What the page needs, in plain words or by a part\'s name: "3d", "captions", "a map", "metadata", "Items".',
+              'What the page needs, in the user\'s own words or by name: "compare two manuscripts", "oral history", "3d", "Document", "Root", "Items".',
           },
           resource: {
             type: "string",
@@ -89,7 +94,7 @@ export function agentTools(): ToolDefinition[] {
     {
       name: "clover_compose_layout",
       title: "Write a Clover layout's code",
-      description: `Checks a Clover layout and writes its code, React or (flavor "html") web components, with each part's docs. A layout is { "viewer": { "template": "Document" } }, or parts in a Root, in the page's own elements: { "parts": [{ "part": "Body" }, { "element": "aside", "children": [{ "part": "Metadata" }] }] }. Tab goes in Panel. If it does not hold, it says how to fix it. ${CLOVER}`,
+      description: `Checks a Clover layout and writes its code, in React or as web components, or says what to fix. A layout is the Viewer in a template, { "viewer": { "template": "Document" } }, or parts in a Root among the page's own elements, { "parts": [{ "part": "Body" }, { "element": "aside", "children": [{ "part": "Metadata" }] }] }, for one resource or several side by side. ${CLOVER}`,
       inputSchema: {
         ...layout,
         properties: {
@@ -106,7 +111,7 @@ export function agentTools(): ToolDefinition[] {
     {
       name: "clover_preview_layout",
       title: "Preview a Clover layout",
-      description: `Shows a Clover layout live on the docs page the user has open, with its code, in place of the page's first example until the user restores it. Give a layout, as clover_compose_layout takes it, or a capability ("3d", "captions") to show over a sample; with neither, a part's or template's page shows its own. Changes this page only; moves focus or scrolls only if asked. ${CLOVER}`,
+      description: `Shows a Clover layout live on the docs page the user has open, with its code, in place of the page's first example until the user restores it. Answers once it has loaded. Takes a layout, or a need ("3d", "compare") shown over a sample; with neither, a component's or template's page shows its own. Changes this page only, never moves focus, and scrolls only if asked. ${CLOVER}`,
       inputSchema: {
         type: "object",
         properties: {
@@ -117,7 +122,7 @@ export function agentTools(): ToolDefinition[] {
           capability: {
             type: "string",
             description:
-              'A need, as clover_suggest_layout takes one ("3d", "captions", "rights"): shown over a sample that has it, in its own layout unless given one.',
+              'A need, as clover_suggest_layout takes one ("3d", "compare", "rights"): shown over a sample that has it, in its own layout unless given one.',
           },
           reveal: {
             type: "boolean",

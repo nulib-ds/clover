@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_URL, jsxToHtml } from "docs/lib/jsx-to-html.mjs";
-import { DEFAULT_RESOURCE, compose } from "./write";
+import { BESIDE, DEFAULT_RESOURCE, compose } from "./write";
 import { SPECS } from "../../../packages/clover/src/web-components/specs";
 
 const URL = "https://example.org/iiif/manifest.json";
+const OTHER = "https://example.org/iiif/other.json";
 
 /** A layout's code, which must hold. */
 function code(input: unknown, flavor: "react" | "html" = "react") {
@@ -132,12 +133,66 @@ describe("compose", () => {
       { viewer: { template: "Gallery", props: { size: "12rem" } } },
       { viewer: { props: { items: false, headingLevel: 3 } } },
       { root: false, parts: [{ part: "Map", props: { overlayOpacity: 0.5 } }] },
+      // Resources to compare: parts in a Root each, the Viewer each, a part alone each.
+      { resources: [URL, OTHER], parts: [{ part: "Label" }, { part: "Body" }] },
+      { resources: [URL, OTHER], viewer: { template: "Document" } },
+      { resources: [URL, OTHER], root: false, parts: [{ part: "Canvas" }] },
     ];
     for (const layout of layouts) {
       const turned = jsxToHtml(code(layout).code, { specs: SPECS });
       expect(turned.reason).toBeUndefined();
       expect(flat(code(layout, "html").code)).toBe(flat(turned.html!));
     }
+  });
+
+  it("writes resources to compare side by side, each in a Root of its own", () => {
+    const written = code({
+      resources: [URL, OTHER],
+      parts: [{ part: "Label", props: { as: "h3" } }, { part: "Body" }],
+    });
+    expect(written.code).toBe(
+      [
+        'import * as Clover from "@nulib/clover";',
+        'import "@nulib/clover/styles.css";',
+        "",
+        "<div",
+        "  style={{",
+        '    display: "grid",',
+        `    gridTemplateColumns: "${BESIDE.gridTemplateColumns}",`,
+        '    gap: "1rem",',
+        "  }}",
+        ">",
+        "  <div>",
+        `    <Clover.Root iiifContent="${URL}">`,
+        '      <Clover.Label as="h3" />',
+        "      <Clover.Body />",
+        "    </Clover.Root>",
+        "  </div>",
+        "  <div>",
+        `    <Clover.Root iiifContent="${OTHER}">`,
+        '      <Clover.Label as="h3" />',
+        "      <Clover.Body />",
+        "    </Clover.Root>",
+        "  </div>",
+        "</div>;",
+      ].join("\n"),
+    );
+    // Each part once, however many resources show it.
+    expect(written.parts.map((part) => part.name)).toEqual(["Label", "Body"]);
+    const html = code(
+      { resources: [URL, OTHER], viewer: { template: "Gallery" } },
+      "html",
+    ).code;
+    expect(html).toContain(
+      `style="display: grid; grid-template-columns: ${BESIDE.gridTemplateColumns}; gap: 1rem">`,
+    );
+    expect(html.match(/<clover-viewer/g)).toHaveLength(2);
+    expect(html).toContain(`iiif-content="${URL}"`);
+    expect(html).toContain(`iiif-content="${OTHER}"`);
+    // A column never narrower than a phone's width, nor wider than its page (1.4.10).
+    expect(BESIDE.gridTemplateColumns).toBe(
+      "repeat(auto-fit, minmax(min(100%, 20rem), 1fr))",
+    );
   });
 
   it("reads, with no resource, the book the docs' examples read", () => {

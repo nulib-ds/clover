@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import docsMenu from "content/docs/_meta";
 import primitivesMenu from "content/docs/primitives/_meta";
 import { RESOURCES } from "docs/lib/part-demo-resources";
-import { CAPABILITIES } from "./capabilities";
+import { CAPABILITIES, type Capability, GROUPS } from "./capabilities";
 import {
   attributeFor,
   capabilities,
@@ -16,6 +16,7 @@ import {
   templateDescriptions,
   templatesOf,
 } from "./catalog";
+import { PANEL_SECTIONS } from "./suggest";
 import { SPECS } from "../../../packages/clover/src/web-components/specs";
 
 /*
@@ -132,6 +133,43 @@ describe("catalog", () => {
     expect(rootProps.map((prop) => prop.prop)).toContain("iiifContent");
   });
 
+  it("reads what only code gives a part, a callback with the event its element sends", () => {
+    const { rootCode, viewerCode, describes } = catalog();
+    const items = findPart("Items")!;
+    expect(items.code.map((each) => each.prop)).toEqual(items.codeProps);
+    expect(items.code.find((each) => each.prop === "renderItem")).toEqual({
+      prop: "renderItem",
+      type: expect.any(String),
+      description: expect.stringMatching(/\w/),
+    });
+    // Every part's, the Root's and the Viewer's: each said, each event an element's own.
+    for (const [name, code] of [
+      ...parts.map((part) => [part.name, part.code] as const),
+      ["Root", rootCode] as const,
+      ["Viewer", viewerCode] as const,
+    ])
+      for (const each of code) {
+        expect(each.description, `${name}'s ${each.prop}`).toMatch(/\w/);
+        if (each.event) {
+          expect(each.event, `${name}'s ${each.prop}`).toMatch(
+            /^clover-[a-z-]+$/,
+          );
+          expect(each.prop, `${name}'s ${each.event}`).toMatch(/^on[A-Z]/);
+        }
+      }
+    expect(rootCode.map((each) => each.prop)).toEqual(
+      expect.arrayContaining(["request", "renderers", "onCanvasChange"]),
+    );
+    expect(rootCode.find((each) => each.prop === "onCanvasChange")?.event).toBe(
+      "clover-canvas-change",
+    );
+    expect(viewerCode.map((each) => each.prop)).toEqual(
+      expect.arrayContaining(["request", "onContentStateChange"]),
+    );
+    expect(describes.root).toMatch(/\w/);
+    expect(describes.viewer).toMatch(/^Clover's Viewer/);
+  });
+
   it("finds a part by any name its code gives it", () => {
     expect(findPart("Clover.SeeAlso")?.tag).toBe("clover-see-also");
     expect(findPart("clover-split-pane")?.name).toBe("SplitPane");
@@ -202,12 +240,78 @@ describe("catalog", () => {
 });
 
 describe("capabilities", () => {
+  const all = Object.entries(CAPABILITIES) as [string, Capability][];
+
   it("names only parts Clover has, and samples the docs have", () => {
-    for (const [name, capability] of Object.entries(CAPABILITIES)) {
+    for (const [name, capability] of all) {
       for (const part of capability.parts)
         expect(findPart(part), `${name}: ${part}`).toBeDefined();
-      if ("resource" in capability)
+      if (capability.resource)
         expect(RESOURCES, name).toHaveProperty(capability.resource);
     }
+  });
+
+  it("says each in a sentence, and by lowercase words", () => {
+    for (const [name, capability] of all) {
+      expect(capability.says, name).toMatch(/^[A-Z0-9].*\.$/);
+      for (const word of capability.words ?? [])
+        expect(word, `${name}: "${word}"`).toBe(word.toLowerCase());
+    }
+  });
+
+  it("gives each group what an agent is told of first: a capability or more, each with a sample to show it on", () => {
+    for (const group of Object.keys(GROUPS)) {
+      const grouped = all.filter(
+        ([, capability]) => capability.group === group,
+      );
+      expect(
+        grouped.length,
+        `${group}: a group in GROUPS has a capability in capabilities.ts`,
+      ).toBeGreaterThan(0);
+      for (const [name, capability] of grouped)
+        expect(
+          capability.resource,
+          `${name}: a ${group} capability has a sample, so a preview shows it`,
+        ).toBeDefined();
+    }
+    for (const [name, capability] of all)
+      if (capability.group)
+        expect(GROUPS, name).toHaveProperty(capability.group);
+    // The formats Clover shows: images, video, sound, 3D models and text.
+    expect(
+      all
+        .filter(([, capability]) => capability.group === "modality")
+        .map(([name]) => name),
+    ).toEqual(["image", "video", "audio", "3d", "text"]);
+  });
+
+  it("shows a second sample beside the first only by addresses of their own, never a mock's path", () => {
+    const beside = all.filter(([, capability]) => capability.beside);
+    expect(beside.map(([name]) => name)).toContain("compare");
+    for (const [name, capability] of beside) {
+      expect(capability.resource, name).toBeDefined();
+      for (const sample of [capability.resource!, capability.beside!]) {
+        expect(RESOURCES, name).toHaveProperty(sample);
+        expect(RESOURCES[sample], `${name}: ${sample}`).toMatch(/^https:\/\//);
+      }
+      expect(capability.beside, name).not.toBe(capability.resource);
+    }
+  });
+
+  it("names the sections a Panel shows by itself as the package lists them", () => {
+    // `PanelSection`'s words, in the order a Panel draws them.
+    const words = [
+      ...source("components/Panel/sections.ts")
+        .match(/export type PanelSection =([^;]+);/)![1]
+        .matchAll(/"([a-z]+)"/g),
+    ].map((match) => match[1]);
+    expect(words).toContain("about");
+    // Each that is a part, but the Map, which a page names to have (`sections`).
+    expect([...PANEL_SECTIONS]).toEqual(
+      words
+        .filter((word) => word !== "map")
+        .map((word) => `${word[0].toUpperCase()}${word.slice(1)}`)
+        .filter((name) => findPart(name)),
+    );
   });
 });

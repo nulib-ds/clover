@@ -63,19 +63,35 @@ function attrsOf(tag: string, props: Props = {}): CodeAttr[] {
   return attrs;
 }
 
-const url = (tag: string): CodeAttr => ({
+/**
+ * How resources side by side are laid out, in the code and in a preview: columns as wide
+ * as they fit, none narrower than 20rem, and one under another where there is no room
+ * for two, so nothing scrolls sideways on a narrow page (WCAG 1.4.10).
+ */
+export const BESIDE = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 20rem), 1fr))",
+  gap: "1rem",
+} as const;
+
+/**
+ * What an element reads: the layout's one resource, which the code says once, or, of
+ * several side by side, its own (`written`), said where it is read.
+ */
+const url = (tag: string, written?: string): CodeAttr => ({
   prop: "iiifContent",
   attribute: attributeFor(tag, "iiifContent")!,
-  url: true,
+  ...(written ? { value: written } : { url: true }),
 });
 
 function nodeOf(
   node: LayoutNode,
   inRoot: boolean,
   used: Set<PartInfo>,
+  written?: string,
 ): CodeNode {
   const children = (node.children ?? []).map((child) =>
-    nodeOf(child, inRoot, used),
+    nodeOf(child, inRoot, used, written),
   );
   if ("element" in node)
     return {
@@ -93,14 +109,18 @@ function nodeOf(
     jsx: part.jsx,
     html: part.tag,
     attrs: [
-      ...(reads ? [url(part.tag)] : []),
+      ...(reads ? [url(part.tag, written)] : []),
       ...attrsOf(part.tag, node.props),
     ],
     ...(children.length && { children }),
   };
 }
 
-function viewerTree(layout: ViewerLayout, resource: string): CodeTree {
+function viewerTree(
+  layout: ViewerLayout,
+  resource: string,
+  written?: string,
+): CodeTree {
   const template = findTemplate(layout.viewer.template ?? "Default")!;
   const own = template.name !== "Default";
   return {
@@ -118,7 +138,7 @@ function viewerTree(layout: ViewerLayout, resource: string): CodeTree {
         jsx: "Viewer",
         html: "clover-viewer",
         attrs: [
-          url("clover-viewer"),
+          url("clover-viewer", written),
           ...(own
             ? [
                 {
@@ -139,9 +159,10 @@ function composedTree(
   layout: ComposedLayout,
   resource: string,
   used: Set<PartInfo>,
+  written?: string,
 ): CodeTree {
   const alone = layout.root === false;
-  const nodes = layout.parts.map((node) => nodeOf(node, !alone, used));
+  const nodes = layout.parts.map((node) => nodeOf(node, !alone, used, written));
   const froms = new Set([...used].map((part) => part.from));
   const imports = [
     ...(froms.has("@nulib/clover") || !alone
@@ -162,7 +183,7 @@ function composedTree(
             jsx: "Clover.Root",
             html: "clover-root",
             attrs: [
-              url("clover-root"),
+              url("clover-root", written),
               ...attrsOf("clover-root", layout.root || undefined),
             ],
             children: nodes,
@@ -193,10 +214,29 @@ export interface Written {
  * example draws in both flavors, and an agent's preview (`AgentPreview.tsx`).
  */
 export function treeOf(layout: Layout, used = new Set<PartInfo>()): CodeTree {
-  const resource = layout.resource ?? DEFAULT_RESOURCE;
-  return isViewer(layout)
-    ? viewerTree(layout, resource)
-    : composedTree(layout, resource, used);
+  const tree = (resource: string, written?: string) =>
+    isViewer(layout)
+      ? viewerTree(layout, resource, written)
+      : composedTree(layout, resource, used, written);
+  if (!layout.resources) return tree(layout.resource ?? DEFAULT_RESOURCE);
+  // Several to compare: the layout once for each, in a box of its own, side by side.
+  const copies = layout.resources.map((resource) => tree(resource, resource));
+  return {
+    ...copies[0],
+    nodes: [
+      {
+        jsx: "div",
+        html: "div",
+        attrs: attrsOf("div", { style: BESIDE }),
+        children: copies.map((copy) => ({
+          jsx: "div",
+          html: "div",
+          attrs: [],
+          children: copy.nodes,
+        })),
+      },
+    ],
+  };
 }
 
 /** A checked layout's code in one flavor, with what it uses. */

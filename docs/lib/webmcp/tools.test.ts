@@ -1,14 +1,47 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { catalog } from "docs/lib/compose/catalog";
-import { closePreview, registerHost, snapshot } from "./preview-store";
+import { needWords } from "docs/lib/compose/suggest";
+import {
+  DRAWN_WAIT,
+  closePreview,
+  previewDrawn,
+  registerHost,
+  snapshot,
+  subscribe,
+} from "./preview-store";
 import { run } from "./run";
 import {
   DESCRIPTION_MOST,
+  NAME_MOST,
   PARAMETER_MOST,
   TOOL_NAMES,
   agentTools,
 } from "./tools";
+
+/**
+ * A frame on the page at `route`, which says of each preview it is shown, as the page's
+ * own does once it has drawn one (`AgentPreview.tsx`), how it stood: nothing, where it is
+ * still loading.
+ */
+function frame(route: string, how?: "drawn" | "unread" | "failed") {
+  const element = document.body.appendChild(document.createElement("figure"));
+  const key = Symbol("frame");
+  const gone = registerHost(key, () => element, route);
+  const heard = subscribe(() => {
+    const { shown } = snapshot();
+    if (shown && how) previewDrawn(shown.id, how);
+  });
+  return {
+    key,
+    remove() {
+      heard();
+      closePreview();
+      gone();
+      element.remove();
+    },
+  };
+}
 
 describe("agentTools", () => {
   const tools = agentTools();
@@ -55,6 +88,49 @@ describe("agentTools", () => {
           `${at}: say it in ${PARAMETER_MOST} characters`,
         ).toBeLessThanOrEqual(PARAMETER_MOST);
     }
+  });
+
+  it("keeps each tool's name, and each parameter's, within what agents take", () => {
+    const named = (schema: unknown): string[] => {
+      if (!schema || typeof schema !== "object") return [];
+      const { properties } = schema as { properties?: unknown };
+      return [
+        ...(properties && typeof properties === "object"
+          ? Object.keys(properties)
+          : []),
+        ...Object.values(schema).flatMap(named),
+      ];
+    };
+    for (const tool of tools)
+      for (const name of [tool.name, ...named(tool.inputSchema)])
+        expect(
+          name.length,
+          `${tool.name}'s ${name}: name it in ${NAME_MOST} characters`,
+        ).toBeLessThanOrEqual(NAME_MOST);
+  });
+
+  it("says what Clover handles in the first tool an agent meets, and in its words for a need", () => {
+    const suggest = tools.find(
+      (tool) => tool.name === "clover_suggest_layout",
+    )!;
+    // The formats, then what is for research.
+    for (const word of [
+      "images",
+      "video",
+      "audio",
+      "3D models",
+      "text",
+      "annotations",
+      "comparing",
+      "transcripts",
+      "search",
+      "maps",
+    ])
+      expect(suggest.description, word).toContain(word);
+    const schema = suggest.inputSchema as {
+      properties: { needs: { items: { examples: string[] } } };
+    };
+    expect(schema.properties.needs.items.examples).toEqual(needWords());
   });
 
   it("names the parts and templates Clover has today, from the catalog", () => {
@@ -105,18 +181,80 @@ describe("agentTools", () => {
       ok: false,
       says: expect.stringMatching(/no example to draw in/),
     });
-    const frame = document.body.appendChild(document.createElement("figure"));
-    const key = Symbol("frame");
-    const gone = registerHost(key, () => frame, "/docs/primitives/rights");
-    await expect(run("clover_preview_layout", {})).resolves.toMatchObject({
+    const page = frame("/docs/primitives/rights", "drawn");
+    const answer = await run("clover_preview_layout", {});
+    expect(answer).toMatchObject({
       ok: true,
       shows: "Rights",
       page: "Rights",
+      sample: "paged",
+      over: expect.stringMatching(/\/mocks\/paged\/manifest\.json$/),
     });
-    expect(snapshot().shown).toMatchObject({ host: key, reveal: false });
-    closePreview();
-    gone();
-    frame.remove();
+    expect(answer).not.toHaveProperty("loaded");
+    expect(snapshot().shown).toMatchObject({ host: page.key, reveal: false });
+    page.remove();
+  });
+
+  it("previews resources side by side, and says what each is drawn over", async () => {
+    const page = frame("/docs/composing", "drawn");
+    await expect(
+      run("clover_preview_layout", { capability: "compare" }),
+    ).resolves.toMatchObject({
+      ok: true,
+      shows: "Label and Body, for 2 resources side by side",
+      over: [
+        expect.stringMatching(/^https:/),
+        expect.stringMatching(/^https:/),
+      ],
+    });
+    const own = ["https://example.org/a.json", "https://example.org/b.json"];
+    await expect(
+      run("clover_preview_layout", {
+        layout: { resources: own, viewer: { template: "Document" } },
+      }),
+    ).resolves.toMatchObject({ ok: true, over: own });
+    page.remove();
+  });
+
+  it("answers for a preview as the page drew it: a resource not loaded, a layout that failed", async () => {
+    const unread = frame("/docs/composing", "unread");
+    await expect(
+      run("clover_preview_layout", { capability: "3d" }),
+    ).resolves.toMatchObject({
+      ok: true,
+      loaded: false,
+      notes: expect.arrayContaining([
+        expect.stringMatching(/^A resource could not be loaded/),
+      ]),
+    });
+    unread.remove();
+    const failed = frame("/docs/composing", "failed");
+    await expect(
+      run("clover_preview_layout", { capability: "3d" }),
+    ).resolves.toEqual({
+      ok: false,
+      says: expect.stringMatching(/^This layout could not be drawn/),
+    });
+    failed.remove();
+  });
+
+  it("answers that a preview is still loading, rather than keep an agent waiting", async () => {
+    vi.useFakeTimers();
+    const slow = frame("/docs/composing");
+    try {
+      const answer = run("clover_preview_layout", { capability: "3d" });
+      await vi.advanceTimersByTimeAsync(DRAWN_WAIT);
+      await expect(answer).resolves.toMatchObject({
+        ok: true,
+        shows: "Body",
+        notes: expect.arrayContaining([
+          "The preview is still loading: look again in a moment.",
+        ]),
+      });
+    } finally {
+      slow.remove();
+      vi.useRealTimers();
+    }
   });
 
   it("says in each tool's description that 3.x is deprecated", () => {

@@ -7,6 +7,11 @@ import type { PreviewPlan } from "docs/lib/compose/preview";
  * draws the preview in place of its own example until the reader brings that back, or
  * leaves the page. Plain, with no React, so the tool's chunk and the page's frames share
  * the one store.
+ *
+ * The tool answers once the frame has drawn the preview, its resources loaded
+ * (`showPreview`'s promise, which the frame settles, `previewDrawn`), so what an agent
+ * looks at next is what it was told of, as Chrome advises for a tool that changes the
+ * page; a preview slow to load answers as loading, past `DRAWN_WAIT`.
  */
 
 export interface Shown {
@@ -30,10 +35,34 @@ interface Host {
   route: string;
 }
 
+/**
+ * How a preview stood as its tool answered: drawn, its resources loaded; unread, drawn
+ * but for a resource that could not be loaded, which the preview says; failed, its
+ * layout throwing as it was drawn; still loading, past the wait; or gone, put away or
+ * replaced before it was drawn.
+ */
+export type Drawn = "drawn" | "unread" | "failed" | "loading" | "gone";
+
+/** How long a preview is waited for, in milliseconds, before its tool answers without it. */
+export const DRAWN_WAIT = 4000;
+
 const hosts = new Map<symbol, Host>();
 const listeners = new Set<() => void>();
+/** The previews shown and not yet drawn, each with what settles its tool's answer. */
+const waiting = new Map<number, (how: Drawn) => void>();
 let state: PreviewState = { shown: null, announcement: "" };
 let count = 0;
+
+const settle = (id: number, how: Drawn) => {
+  const answer = waiting.get(id);
+  waiting.delete(id);
+  answer?.(how);
+};
+
+/** The preview shown before, if it is not drawn yet, is gone: its tool hears so. */
+const supersede = () => {
+  if (state.shown) settle(state.shown.id, "gone");
+};
 
 const emit = (next: PreviewState) => {
   state = next;
@@ -57,7 +86,9 @@ export function registerHost(
   return () => {
     hosts.delete(key);
     // Its page gone, its preview goes with it, unannounced.
-    if (state.shown?.host === key) emit({ shown: null, announcement: "" });
+    if (state.shown?.host !== key) return;
+    supersede();
+    emit({ shown: null, announcement: "" });
   };
 }
 
@@ -121,16 +152,42 @@ export function firstHost() {
   return first && { ...first, level: levelUnder(first.element) };
 }
 
-/** A preview, drawn by the host. */
-export function showPreview(plan: PreviewPlan, host: symbol, reveal = false) {
+/**
+ * A preview, drawn by the host: how it stood once drawn, or `wait` milliseconds on.
+ */
+export function showPreview(
+  plan: PreviewPlan,
+  host: symbol,
+  reveal = false,
+  wait = DRAWN_WAIT,
+): Promise<Drawn> {
+  supersede();
+  const id = ++count;
+  const drawn = new Promise<Drawn>((resolve) => {
+    const timer = setTimeout(() => settle(id, "loading"), wait);
+    waiting.set(id, (how) => {
+      clearTimeout(timer);
+      resolve(how);
+    });
+  });
   emit({
-    shown: { plan, host, reveal, id: ++count },
+    shown: { plan, host, reveal, id },
     announcement: `Your agent's preview, ${plan.shows}, is in the page's first example.`,
   });
+  return drawn;
+}
+
+/** The frame has drawn a preview, by its id, or failed to: its tool answers. */
+export function previewDrawn(
+  id: number,
+  how: "drawn" | "unread" | "failed" = "drawn",
+) {
+  settle(id, how);
 }
 
 /** The page's own example back. */
 export function closePreview() {
   if (!state.shown) return;
+  supersede();
   emit({ shown: null, announcement: "The page's own example is back." });
 }

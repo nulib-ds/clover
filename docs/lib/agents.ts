@@ -27,8 +27,14 @@ import {
   siteTitle,
   siteUrl,
 } from "docs/lib/site";
+import { GROUPS } from "docs/lib/compose/capabilities";
+import { catalog, findPart } from "docs/lib/compose/catalog";
 import { composeRules } from "docs/lib/compose/rules";
+import { type Listed, overview } from "docs/lib/compose/suggest";
+import { USE_CASES } from "docs/lib/compose/use-cases";
 import { compose } from "docs/lib/compose/write";
+import { publishedAddress } from "docs/lib/live-code";
+import { RESOURCES } from "docs/lib/part-demo-resources";
 import { CLOVER, agentTools } from "docs/lib/webmcp/tools";
 import cloverPackage from "../../packages/clover/package.json";
 
@@ -290,27 +296,34 @@ const COMPOSED = {
   ],
 };
 
-/**
- * How to compose, for agents (2026-11-22): the rules (`compose/rules.ts`), then a layout's
- * code in both flavors, written as `clover_compose_layout` writes it, and the tools that
- * write one. A layout that no longer holds fails the build, saying why.
+/*
+ * The Viewer `llms.txt` shows, over the same resource, in a template named, so its code
+ * shows where a template comes from; and the two resources it shows compared, the pair an
+ * agent's preview of comparing shows (`capabilities.ts`).
  */
-export function composeGuide() {
+const VIEWER = {
+  resource: COMPOSED.resource,
+  viewer: { template: "Document" },
+};
+const COMPARED = {
+  resources: [RESOURCES.wave, RESOURCES.fuji].map(publishedAddress),
+  parts: [{ part: "Label", props: { as: "h3" } }, { part: "Body" }],
+};
+
+/**
+ * A layout's code in both flavors, as `clover_compose_layout` writes it. A layout that no
+ * longer holds fails the build, saying why.
+ */
+function written(layout: unknown) {
   const code = (flavor: "react" | "html") => {
-    const written = compose(COMPOSED, flavor);
-    if (!written.ok)
+    const answer = compose(layout, flavor);
+    if (!answer.ok)
       throw new Error(
-        `llms.txt's layout no longer holds: ${written.issues.map((issue) => `${issue.at}: ${issue.says}`).join(" ")}`,
+        `llms.txt's layout no longer holds: ${answer.issues.map((issue) => `${issue.at}: ${issue.says}`).join(" ")}`,
       );
-    return written.code;
+    return answer.code;
   };
   return [
-    "## Compose a layout",
-    "",
-    "Use the Viewer where one of its templates fits. For a layout of your own, place Clover's parts, its components and primitives, in a `Root`, among your own markup:",
-    "",
-    ...composeRules().map((rule) => `- ${rule}`),
-    "",
     "React:",
     "",
     "```jsx",
@@ -322,15 +335,105 @@ export function composeGuide() {
     "```html",
     code("html"),
     "```",
+  ];
+}
+
+/** A page's Markdown by its route, its anchor kept: `/docs/panel#sections`. */
+const markdownOf = (docs: string) => {
+  const [route, anchor] = docs.split("#");
+  return `${markdownUrl(route)}${anchor ? `#${anchor}` : ""}`;
+};
+
+/**
+ * What Clover handles, for agents (2026-12-06): the formats it shows, what it has for
+ * research, and the rest, each with the parts for it, as `clover_suggest_layout` answers
+ * given nothing (`overview`, `compose/suggest.ts`), so an agent that reads this file alone
+ * knows as much. A part is linked to its docs where the section first names it.
+ */
+export function handlesGuide() {
+  const { modalities, research, more, properties } = overview();
+  const linked = new Set<string>();
+  const part = (name: string) => {
+    const docs = findPart(name)?.docs;
+    if (!docs || linked.has(name)) return `\`${name}\``;
+    linked.add(name);
+    return `[\`${name}\`](${markdownOf(docs)})`;
+  };
+  const item = (each: Listed) =>
+    `- ${each.says} Parts: ${each.parts.map(part).join(", ")}.`;
+  return [
+    "## What Clover handles",
     "",
-    `Each part's page lists its props, in both flavors. Composing, ${markdownUrl("/docs/composing")}, gives the \`Root\`'s props, and the Glossary, ${markdownUrl("/docs/composing/glossary")}, names every part. In the user's browser, the tools below check a layout and write its code.`,
+    `${GROUPS.modality.says} A part is linked to its docs where it is first named.`,
+    "",
+    ...modalities.map(item),
+    "",
+    GROUPS.research.says,
+    "",
+    ...research.map(item),
+    "",
+    "Besides those:",
+    "",
+    ...more.map(item),
+    "",
+    `IIIF's descriptive properties, each shown by the primitive named for it: ${Object.entries(
+      properties,
+    )
+      .map(([property, name]) => `\`${property}\` (${part(name)})`)
+      .join(", ")}.`,
   ];
 }
 
 /**
- * `llms.txt` (llmstxt.org): what Clover is, at a glance, how to compose a layout, then
- * the docs as their menu lists them, each linked to its Markdown, and 3.x and the whole
- * docs in one file under "Optional", which an agent short of room may skip.
+ * The Viewer, for agents (2026-12-06): what it is for, each template with what it lays
+ * out, what it is for and what it loads, and its code in both flavors.
+ */
+export function viewerGuide() {
+  const name = cloverPackage.name;
+  return [
+    "## Use the Viewer",
+    "",
+    `The Viewer is Clover ready-made: one component, or one element, which lays out its parts itself, in a template. ${USE_CASES.Viewer} Its templates, each loaded when used:`,
+    "",
+    ...catalog().templates.map(
+      (template) =>
+        `- [${template.name}](${markdownOf(template.docs)}): ${template.description}. ${template.use ?? ""}${template.loads ? ` A page with it loads ${template.loads} kB gzipped to first view, its styles included.` : ""}`,
+    ),
+    "",
+    ...written(VIEWER),
+    "",
+    `With no \`template\`, the Viewer is in Default; a template is imported from \`${name}/templates\`, or named by its word in HTML. The Viewer's props, and each template's own, are on ${markdownUrl("/docs/viewer")} and each template's page.`,
+  ];
+}
+
+/**
+ * How to compose, for agents (2026-11-22): the rules (`compose/rules.ts`), then a layout's
+ * code in both flavors, written as `clover_compose_layout` writes it, resources compared
+ * side by side (2026-12-06), and the tools that write one.
+ */
+export function composeGuide() {
+  return [
+    "## Compose a layout",
+    "",
+    "Use the Viewer where one of its templates fits. For a layout of your own, place Clover's parts, its components and primitives, in a `Root`, among your own markup:",
+    "",
+    ...composeRules().map((rule) => `- ${rule}`),
+    "",
+    ...written(COMPOSED),
+    "",
+    `Each part's page lists its props, in both flavors. Composing, ${markdownUrl("/docs/composing")}, gives the \`Root\`'s props, and the Glossary, ${markdownUrl("/docs/composing/glossary")}, names every part. What only code gives a part, a renderer or a callback, is a prop in React, and in HTML a property of its element or an event it sends (\`clover-canvas-change\`): Helpers, ${markdownUrl("/docs/composing/helpers")}, lists the events and the hooks, and Customizing, ${markdownUrl("/docs/composing/customizing")}, covers the Panel's sections, panes and components of your own. In the user's browser, the tools below check a layout and write its code.`,
+    "",
+    "To compare resources, give each a `Root` of its own, side by side: each loads, moves and zooms apart from the others. Title each with a `Label` as a heading, so one is told from the next.",
+    "",
+    ...written(COMPARED),
+  ];
+}
+
+/**
+ * `llms.txt` (llmstxt.org): what Clover is, at a glance, what it handles, how to use the
+ * Viewer and how to compose a layout, then the docs as their menu lists them, each linked
+ * to its Markdown, and 3.x and the whole docs in one file under "Optional", which an agent
+ * short of room may skip.
  */
 export async function llmsTxt() {
   const { sections, earlier } = await docsIndex();
@@ -352,11 +455,15 @@ export async function llmsTxt() {
     "",
     ...glance().map((fact) => `- ${fact}`),
     "",
+    ...handlesGuide(),
+    "",
+    ...viewerGuide(),
+    "",
     ...composeGuide(),
     "",
     "## Tools for agents",
     "",
-    "Every page of these docs offers its tools to an agent in the user's browser, through WebMCP (`document.modelContext`), where the browser supports it. They answer about Clover itself, never the examples' sample data; only a preview changes anything, and only the page the user has open.",
+    "Every page of these docs offers its tools to an agent in the user's browser, through WebMCP (`document.modelContext`), where the browser supports it. They answer about Clover itself, never the examples' sample data, with what this file and the pages' Markdown say; only a preview changes anything, and only the page the user has open.",
     "",
     // What Clover is, said above, is left off each description.
     ...agentTools().map(

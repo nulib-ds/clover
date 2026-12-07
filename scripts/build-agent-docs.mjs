@@ -16,6 +16,8 @@ import { toMdast } from "hast-util-to-mdast";
 import { gfmToMarkdown } from "mdast-util-gfm";
 import { toMarkdown } from "mdast-util-to-markdown";
 
+import { fullParts, linkedPages } from "../docs/lib/llms-full.mjs";
+
 const out = path.resolve("out");
 const read = (file) => readFileSync(path.join(out, file), "utf8");
 
@@ -197,6 +199,15 @@ function clean(node) {
     child.children = child.children.filter((each) => each !== note);
     return [child, { type: "text", value: ": " }, ...note.children];
   });
+  /*
+   * An entry of the package's tree (`ProjectStructure.tsx`): its note after its name,
+   * "`templates.css`: The other templates' styles.", never run into the name.
+   */
+  node.children = node.children.flatMap((child) =>
+    child.type === "element" && child.properties?.dataEntryNote !== undefined
+      ? [{ type: "text", value: ": " }, child]
+      : [child],
+  );
   // A link's words end where its words do: not on the space before Nextra's arrow for
   // another site, which is gone with its icon.
   if (node.tagName === "a")
@@ -327,28 +338,19 @@ for (const url of urls) {
 
 /*
  * `llms-full.txt`: `llms.txt`'s head, what Clover is, and each section of it that is no
- * list of pages (At a glance, Compose a layout, the tools), so an agent that reads this
- * file alone knows them too (2026-11-22); then each of Clover 4's pages it lists, before
- * its "Optional" section, in its order, each with its address under its title.
+ * list of pages (At a glance, What Clover handles, Use the Viewer, Compose a layout, the
+ * tools), so an agent that reads this file alone knows them too (2026-11-22); then each
+ * of Clover 4's pages its menu lists, before its "Optional" section, once, in its order,
+ * each with its address under its title (`docs/lib/llms-full.mjs`).
  */
 const llms = read("llms.txt");
-const [main] = llms.split(/^## Optional$/m);
-const linked = [...llms.matchAll(/\]\((https?:\/\/[^)\s]+\.md)\)/g)].map(
-  (m) => m[1],
-);
-const missing = linked.filter((link) => !written.has(link));
+const missing = linkedPages(llms).filter((link) => !written.has(link));
 if (missing.length)
   throw new Error(
     `build-agent-docs: llms.txt links to pages with no Markdown: ${missing.join(", ")}`,
   );
-const head = llms
-  .split(/^(?=## )/m)
-  .filter((section) => !/^- \[/m.test(section))
-  .join("")
-  .trim();
-const pages = [...main.matchAll(/\]\((https?:\/\/[^)\s]+\.md)\)/g)].map((m) =>
-  written.get(m[1]),
-);
+const { head, pages: listed } = fullParts(llms);
+const pages = listed.map((link) => written.get(link));
 const full = [
   head,
   ...pages.map(({ url, body, title }) => {

@@ -2,7 +2,9 @@ import { createRequire } from "node:module";
 
 import { expect, test } from "@playwright/test";
 
-import { call, described, open, standIn } from "./stand-in";
+import type { Page } from "@playwright/test";
+
+import { call, described, holds, open, standIn } from "./stand-in";
 
 /*
  * The docs' tools for agents (AGENTS.md, "Agent tools (WebMCP)"): registered on every
@@ -13,6 +15,27 @@ import { call, described, open, standIn } from "./stand-in";
  */
 
 const axePath = createRequire(__filename).resolve("axe-core/axe.min.js");
+
+/** axe, on the page's first example frame: its serious and critical violations, by rule. */
+async function violations(page: Page) {
+  await page.addScriptTag({ path: axePath });
+  return page.evaluate(async () => {
+    const frame = document.querySelector("article figure");
+    const result = await (
+      window as unknown as {
+        axe: {
+          run: (
+            context: Element | null,
+            options: object,
+          ) => Promise<{ violations: { id: string; impact: string }[] }>;
+        };
+      }
+    ).axe.run(frame, { resultTypes: ["violations"] });
+    return result.violations
+      .filter((each) => each.impact === "serious" || each.impact === "critical")
+      .map((each) => each.id);
+  });
+}
 
 test.beforeEach(async ({ page }) => {
   await standIn(page);
@@ -44,6 +67,32 @@ test("registers each tool as the draft has it, read-only but the preview", async
   ]);
   for (const tool of tools)
     expect(tool.name).toMatch(/^[A-Za-z0-9_.-]{1,128}$/);
+  // The first an agent meets says what Clover shows, and what it has for research.
+  expect(tools[0].description).toMatch(
+    /^Start here\. Clover shows IIIF images, video, audio, 3D models and text, with annotations, comparing/,
+  );
+  // Kept from an agent until all three were there, the hold let go once (`ready.ts`).
+  await expect.poll(() => holds(page)).toEqual([{ settled: true, tools: 3 }]);
+});
+
+test("tells agents what Clover handles in llms.txt, ahead of the docs' menu", async ({
+  request,
+}) => {
+  const text = await (await request.get("/llms.txt")).text();
+  const sections = [...text.matchAll(/^## (.+)$/gm)].map(([, title]) => title);
+  expect(sections.slice(0, 5)).toEqual([
+    "At a glance",
+    "What Clover handles",
+    "Use the Viewer",
+    "Compose a layout",
+    "Tools for agents",
+  ]);
+  for (const name of [
+    "clover_suggest_layout",
+    "clover_compose_layout",
+    "clover_preview_layout",
+  ])
+    expect(text).toContain(`- \`${name}\` (`);
 });
 
 test("loads what the tools do only when an agent first calls one", async ({
@@ -171,6 +220,200 @@ test("suggests from a resource's structure, never its words, marked untrusted", 
   ).toMatchObject({ ok: false, says: expect.stringMatching(/on the web/) });
 });
 
+test("lists all Clover handles, given nothing: the formats, then what is for research", async ({
+  page,
+}) => {
+  await open(page, "/docs/composing");
+  const all = await call(page, "clover_suggest_layout");
+  const names = (list: unknown) =>
+    (list as { name: string }[]).map((each) => each.name);
+  expect(all).toMatchObject({ ok: true, properties: { label: "Label" } });
+  expect(names(all.modalities)).toEqual([
+    "image",
+    "video",
+    "audio",
+    "3d",
+    "text",
+  ]);
+  expect(names(all.research)).toEqual(
+    expect.arrayContaining([
+      "annotations",
+      "compare",
+      "transcripts",
+      "search",
+      "maps",
+    ]),
+  );
+  // Each with what it is and the parts for it; the Viewer's templates beside them.
+  expect(all.modalities).toContainEqual(
+    expect.objectContaining({
+      name: "3d",
+      says: expect.stringMatching(/^3D: glTF models/),
+      parts: ["Body", "Scene"],
+    }),
+  );
+  expect(names((all.viewer as { templates: unknown }).templates)).toEqual([
+    "Default",
+    "Document",
+    "Gallery",
+  ]);
+  // A need that is several things names them, each to ask for.
+  const group = await call(page, "clover_suggest_layout", {
+    needs: ["research"],
+  });
+  expect(names((group.handled as { covers: unknown }[])[0].covers)).toEqual(
+    names(all.research),
+  );
+});
+
+test("compares resources side by side: suggested, written and previewed, each titled", async ({
+  page,
+  baseURL,
+}) => {
+  await open(page, "/docs/composing");
+  expect(
+    await call(page, "clover_suggest_layout", {
+      needs: ["compare two manuscripts"],
+    }),
+  ).toMatchObject({
+    ok: true,
+    handled: expect.arrayContaining([
+      expect.objectContaining({ capability: "compare" }),
+    ]),
+    notes: expect.arrayContaining([
+      expect.stringMatching(/give the layout `resources`, two to four/),
+    ]),
+  });
+
+  const resources = [
+    `${baseURL}/mocks/paged/manifest.json`,
+    `${baseURL}/mocks/navplace/manifest.json`,
+  ];
+  const layout = {
+    resources,
+    parts: [{ part: "Label" }, { part: "Body" }],
+  };
+  // Written, a Root for each, with what the layout would do well to add.
+  const written = await call(page, "clover_compose_layout", layout);
+  expect(written).toMatchObject({
+    ok: true,
+    notes: [
+      {
+        level: "note",
+        at: "resources",
+        says: expect.stringMatching(/^Side by side, title each resource/),
+      },
+    ],
+  });
+  for (const address of resources)
+    expect(written.code).toContain(`<Clover.Root iiifContent="${address}">`);
+
+  // Previewed, the answer says what it is over, and what it gave each for a title.
+  expect(await call(page, "clover_preview_layout", { layout })).toEqual({
+    ok: true,
+    shows: "Label and Body, for 2 resources side by side",
+    over: resources,
+    where: expect.stringMatching(/^In the page's first example/),
+    notes: [
+      "Gave Label `as` h3: side by side, a heading titles each resource, under the level 2 heading before its frame.",
+    ],
+  });
+  const preview = page.getByRole("group", { name: "Preview from your agent" });
+  const example = preview.getByRole("group", { name: "Example" });
+  // It answered once both had loaded: each is there already, with no wait.
+  const titles = example.getByRole("heading", { level: 3 });
+  expect(await titles.allInnerTexts()).toEqual([
+    expect.stringMatching(/White bicycles/),
+    expect.stringMatching(/Michigan & Washington/),
+  ]);
+  const figures = example.getByRole("figure");
+  await expect(figures).toHaveCount(2);
+  await expect(figures.nth(0).getByRole("img").first()).toBeVisible();
+  await expect(figures.nth(1).getByRole("img").first()).toBeVisible();
+  // Its code is what was drawn, each address where it is read.
+  await expect(preview.locator("code").first()).toContainText(
+    '<Clover.Label as="h3" />',
+  );
+
+  // By keyboard: into the first resource's Body, then the second's, as they are shown.
+  await preview
+    .getByRole("button", { name: "Show this page's example" })
+    .focus();
+  const order: number[] = [];
+  for (let tab = 0; tab < 60 && order.length < 2; tab++) {
+    await page.keyboard.press("Tab");
+    for (const at of [0, 1])
+      if (
+        order.at(-1) !== at &&
+        (await figures
+          .nth(at)
+          .evaluate((figure) => figure.contains(document.activeElement)))
+      )
+        order.push(at);
+  }
+  expect(order).toEqual([0, 1]);
+
+  // Side by side while there is room, one under the other on a narrow page (WCAG 1.4.10).
+  const boxes = async () =>
+    Promise.all(
+      [0, 1].map(async (at) => (await figures.nth(at).boundingBox())!),
+    );
+  const [first, second] = await boxes();
+  expect(second.x).toBeGreaterThan(first.x + first.width - 1);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect
+    .poll(async () => {
+      const [upper, lower] = await boxes();
+      return lower.y >= upper.y + upper.height && lower.x === upper.x;
+    })
+    .toBe(true);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  expect(await violations(page)).toEqual([]);
+});
+
+test("says when a preview's resource could not be loaded, or its layout does not hold", async ({
+  page,
+  baseURL,
+}) => {
+  await open(page, "/docs/composing");
+  const address = `${baseURL}/mocks/none/manifest.json`;
+  expect(
+    await call(page, "clover_preview_layout", {
+      layout: { resource: address, parts: [{ part: "Body" }] },
+    }),
+  ).toMatchObject({
+    ok: true,
+    over: address,
+    loaded: false,
+    notes: [expect.stringMatching(/^A resource could not be loaded/)],
+  });
+  // The preview is there all the same, saying why, for the user to see.
+  await expect(
+    page.getByRole("group", { name: "Preview from your agent" }),
+  ).toBeVisible();
+  expect(
+    await call(page, "clover_preview_layout", {
+      layout: { parts: [{ part: "Itms" }] },
+    }),
+  ).toMatchObject({
+    ok: false,
+    issues: [{ at: "parts[0].part" }],
+  });
+  // A need that is several things is asked for by one of them.
+  expect(
+    await call(page, "clover_preview_layout", { capability: "research" }),
+  ).toMatchObject({
+    ok: false,
+    says: expect.stringMatching(/^"research" is several things\. Give one: /),
+  });
+});
+
 test("previews a part's page's own part, and gives the page's example back by keyboard", async ({
   page,
 }) => {
@@ -253,24 +496,7 @@ test("previews an agent's layout, brought into view without moving focus", async
   );
 
   // axe, on the preview: no serious or critical violations.
-  await page.addScriptTag({ path: axePath });
-  const violations = await page.evaluate(async () => {
-    const frame = document.querySelector("article figure");
-    const result = await (
-      window as unknown as {
-        axe: {
-          run: (
-            context: Element | null,
-            options: object,
-          ) => Promise<{ violations: { id: string; impact: string }[] }>;
-        };
-      }
-    ).axe.run(frame, { resultTypes: ["violations"] });
-    return result.violations
-      .filter((each) => each.impact === "serious" || each.impact === "critical")
-      .map((each) => each.id);
-  });
-  expect(violations).toEqual([]);
+  expect(await violations(page)).toEqual([]);
 });
 
 test("previews on Build with an agent, in the page's own example", async ({

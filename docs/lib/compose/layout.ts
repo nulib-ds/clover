@@ -17,6 +17,9 @@ import {
  * { "resource": "https://…/manifest.json",
  *   "parts": [{ "part": "Body" }, { "part": "Items", "props": { "layout": "grid" } }] }
  * ```
+ *
+ * To compare, it takes `resources` in place of `resource`, two to four: the layout is
+ * written once for each, in a Root or a Viewer of its own, side by side.
  */
 
 export type Props = Record<string, unknown>;
@@ -52,11 +55,15 @@ export type LayoutNode = PartNode | ElementNode;
 export interface ViewerLayout {
   /** What to show: a Manifest, Collection or Canvas by its address, or a content state. */
   resource?: string;
+  /** Or several to compare, each in a Viewer of its own, side by side. */
+  resources?: string[];
   viewer: { template?: string; props?: Props };
 }
 
 export interface ComposedLayout {
   resource?: string;
+  /** Or several to compare, each in a Root of its own (or, alone, its own parts), side by side. */
+  resources?: string[];
   /** The Root's props; `false` for parts drawn alone, with no Root (`Canvas`, `Map`). */
   root?: Props | false;
   parts: LayoutNode[];
@@ -67,13 +74,40 @@ export type Layout = ViewerLayout | ComposedLayout;
 export const isViewer = (layout: Layout): layout is ViewerLayout =>
   "viewer" in layout;
 
-/** Something a check found: an error stops the code; a note says what was changed. */
+/**
+ * Something a check found: an error stops the code; a note says what was changed, or
+ * what the layout would do well to add.
+ */
 export interface Issue {
   level: "error" | "note";
   /** Where: `parts[1].props.layout`. */
   at: string;
   says: string;
 }
+
+/**
+ * The most resources a layout shows side by side: each loads and draws apart, and a
+ * browser keeps only so many of the WebGL contexts the views draw with.
+ */
+export const MOST_BESIDE = 4;
+
+/**
+ * What a layout of several resources is told, where none of its parts titles each: side
+ * by side, two views read alike to assistive technology (each a figure, its controls
+ * named the same) until a heading tells one from the next (WCAG 1.3.1, 2.4.6).
+ */
+export const TITLE_EACH =
+  "Side by side, title each resource so they are told apart: a Label given `as`, a heading that fits the page's outline (`h2`).";
+
+/** Whether a layout titles what it shows: a Label drawn as a heading. */
+export const titled = (nodes: LayoutNode[]): boolean =>
+  nodes.some(
+    (node) =>
+      ("part" in node &&
+        node.part === "Label" &&
+        /^h[1-6]$/.test(String(node.props?.as ?? ""))) ||
+      titled(node.children ?? []),
+  );
 
 /** Props any part or element takes as the page's own: written as HTML writes them. */
 export const OWN_PROPS = ["id", "className", "style"] as const;
@@ -450,6 +484,47 @@ export function checkLayout(input: unknown): Checked {
       at: "resource",
       says: "The resource is an address, or a content state, as text.",
     });
+  // Resources to compare, side by side: two to four, in place of the one.
+  let resources: string[] | undefined;
+  if (input.resources !== undefined) {
+    const given = Array.isArray(input.resources)
+      ? input.resources.map((each) =>
+          typeof each === "string" ? each.trim() : "",
+        )
+      : undefined;
+    if (!given || given.some((each) => !each))
+      issues.push({
+        level: "error",
+        at: "resources",
+        says: "Resources are a list of addresses, or content states, as text: two to four, shown side by side.",
+      });
+    else if (given.length > MOST_BESIDE)
+      issues.push({
+        level: "error",
+        at: "resources",
+        says: `Side by side holds ${MOST_BESIDE} resources at most: each loads and draws apart.`,
+      });
+    else if (given.length === 1) {
+      issues.push({
+        level: "note",
+        at: "resources",
+        says: "Read the one address in `resources` as the layout's `resource`.",
+      });
+      resource ??= given[0];
+    } else if (given.length) {
+      if (resource)
+        issues.push({
+          level: "note",
+          at: "resource",
+          says: "Left out `resource`: `resources` takes its place.",
+        });
+      resources = given;
+      resource = undefined;
+    }
+  }
+  // What the layout shows, as its code reads it: the several, else the one.
+  const shown = () =>
+    resources ? { resources } : { ...(resource && { resource }) };
   const {
     parts: allParts,
     root,
@@ -496,9 +571,10 @@ export function checkLayout(input: unknown): Checked {
       issues,
     });
     const iiifContent = isObject(given.props) && given.props.iiifContent;
-    if (!resource && typeof iiifContent === "string") resource = iiifContent;
+    if (!resource && !resources && typeof iiifContent === "string")
+      resource = iiifContent;
     return done({
-      ...(resource && { resource }),
+      ...shown(),
       viewer: {
         ...(template.name !== "Default" && { template: template.name }),
         ...(Object.keys(props).length && { props }),
@@ -526,7 +602,8 @@ export function checkLayout(input: unknown): Checked {
         issues,
       });
   const iiifContent = isObject(input.root) && input.root.iiifContent;
-  if (!resource && typeof iiifContent === "string") resource = iiifContent;
+  if (!resource && !resources && typeof iiifContent === "string")
+    resource = iiifContent;
   const parts = checkNodes(input.parts, "parts", !alone, undefined, issues);
   if (!parts.length && !issues.length)
     issues.push({
@@ -534,8 +611,11 @@ export function checkLayout(input: unknown): Checked {
       at: "parts",
       says: `Name a part or more: ${allParts.map((each) => each.name).join(", ")}.`,
     });
+  // In Roots side by side, each is titled: the Viewer titles itself.
+  if (resources && !alone && parts.length && !titled(parts))
+    issues.push({ level: "note", at: "resources", says: TITLE_EACH });
   return done({
-    ...(resource && { resource }),
+    ...shown(),
     ...(alone
       ? { root: false as const }
       : Object.keys(rootProps).length && { root: rootProps }),
@@ -562,9 +642,16 @@ export function layoutSchema() {
         description:
           "What to show: a IIIF Manifest, Collection or Canvas by its address, or a content state.",
       },
+      resources: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "To compare: two to four addresses in place of resource, each shown in a Root or Viewer of its own, side by side.",
+      },
       viewer: {
         type: "object",
-        description: "The Viewer, in one of its templates. Give this or parts.",
+        description:
+          'The Viewer, ready-made in a template: { "template": "Document", "props": { … } }. Give this, or parts.',
         properties: {
           template: { enum: templates.map((each) => each.name) },
           props,
@@ -578,7 +665,7 @@ export function layoutSchema() {
       parts: {
         type: "array",
         description:
-          "A layout of your own: parts in a Root, in elements of the page's where it needs them.",
+          'A layout of your own, in a Root: nodes, each { "part": "Body" } or { "element": "aside", "children": [ … ] }. Tab goes in Panel.',
         items: { $ref: "#/$defs/node" },
       },
     },

@@ -8,8 +8,10 @@ import {
   type Issue,
   type Layout,
   type LayoutNode,
+  TITLE_EACH,
   checkLayout,
   isViewer,
+  titled,
 } from "docs/lib/compose/layout";
 import { suggest } from "docs/lib/compose/suggest";
 import { treeOf } from "docs/lib/compose/write";
@@ -33,6 +35,8 @@ export interface PreviewPlan {
   sample?: PartDemoResource;
   /** The resource it is drawn over, as a page would read it: a sample's published address. */
   address: string;
+  /** Or the several it is drawn over, side by side, each in a Root or a Viewer of its own. */
+  addresses?: string[];
   /** Its code, over that resource. */
   tree: CodeTree;
   /** What it shows, by name: `Label, Body and Items`, or `the Viewer (Document)`. */
@@ -101,7 +105,9 @@ const under = (level: number) =>
  * The layout as the page draws it: a part that titles what it holds, and the Viewer, take
  * the level one below the heading the preview's frame sits under (`level`, 2 under the
  * page's title; `levelUnder`, `preview-store.ts`), so the page's outline stays true
- * (AGENTS.md; WCAG 1.3.1), unless the layout set it.
+ * (AGENTS.md; WCAG 1.3.1), unless the layout set it. Side by side, each resource's Label
+ * is a heading at that level, unless the layout chose its element, so one is told from
+ * the next (`TITLE_EACH`, `layout.ts`).
  */
 function outlined(layout: Layout, notes: string[], level: number): Layout {
   if (isViewer(layout)) {
@@ -121,12 +127,29 @@ function outlined(layout: Layout, notes: string[], level: number): Layout {
   }
   const inRoot = layout.root !== false;
   const set: string[] = [];
+  // The first Label of the Manifest's with no element of its own titles each resource.
+  let titles = Boolean(layout.resources && inRoot && !titled(layout.parts));
   const walk = (nodes: LayoutNode[]): LayoutNode[] =>
     nodes.map((node) => {
       if ("element" in node)
         return node.children
           ? { ...node, children: walk(node.children) }
           : node;
+      if (
+        titles &&
+        node.part === "Label" &&
+        node.props?.as === undefined &&
+        (node.props?.of ?? "manifest") === "manifest"
+      ) {
+        titles = false;
+        // What the check said to add is added: its note gives way to this one.
+        const told = notes.findIndex((note) => note.endsWith(TITLE_EACH));
+        if (told >= 0) notes.splice(told, 1);
+        notes.push(
+          `Gave Label \`as\` h${level}: side by side, a heading titles each resource, under ${under(level)}.`,
+        );
+        return { ...node, props: { ...node.props, as: `h${level}` } };
+      }
       const info = findPart(node.part)?.props.find(
         (prop) => prop.prop === "headingLevel",
       );
@@ -157,6 +180,8 @@ export function planPreview(input: unknown, route: string, level = 2): Planned {
   const all = capabilities();
   let layout: Layout | undefined;
   let sample: PartDemoResource | undefined;
+  // Two samples, for what is two resources at once (comparing), shown side by side.
+  let pair: PartDemoResource[] | undefined;
   let page: string | undefined;
 
   if (given.capability !== undefined && typeof given.capability !== "string")
@@ -173,9 +198,18 @@ export function planPreview(input: unknown, route: string, level = 2): Planned {
         ok: false,
         says: asked.unknown?.[0]?.says ?? "Clover has nothing by that name.",
       };
-    sample = handled.capability
-      ? all[handled.capability].resource
-      : sampleOfPart(handled.part!);
+    if (handled.covers)
+      return {
+        ok: false,
+        says: `"${given.capability}" is several things. Give one: ${handled.covers.map((each) => each.name).join(", ")}.`,
+      };
+    // The Viewer, a template and the Root are shown over the book, as their pages are.
+    const capability = handled.capability ? all[handled.capability] : undefined;
+    sample =
+      capability?.resource ??
+      (handled.part ? sampleOfPart(handled.part) : undefined);
+    if (capability?.resource && capability.beside)
+      pair = [capability.resource, capability.beside];
     if (given.layout === undefined) {
       if (!asked.layout)
         return {
@@ -226,25 +260,37 @@ export function planPreview(input: unknown, route: string, level = 2): Planned {
     }
   }
 
-  // Drawn over the agent's resource, else a sample that has what it shows.
-  if (!layout.resource && !sample) {
+  // Drawn over the agent's own, the one or the several; else a sample that has what it
+  // shows, or the two that comparing shows side by side.
+  const own = Boolean(layout.resource || layout.resources);
+  if (!own && pair)
+    layout = {
+      ...layout,
+      resources: pair.map((each) => publishedAddress(RESOURCES[each])),
+    };
+  const addresses = layout.resources;
+  if (!own && !addresses && !sample) {
     const placed = isViewer(layout) ? [] : partsOf(layout.parts);
     sample = placed.map(sampleOfPart).find(Boolean);
   }
-  if (!layout.resource) sample ??= "paged";
+  if (!own && !addresses) sample ??= "paged";
   const drawn = outlined(layout, notes, level);
-  const address = layout.resource ?? publishedAddress(RESOURCES[sample!]);
-  const shows = isViewer(drawn)
+  const address =
+    addresses?.[0] ?? layout.resource ?? publishedAddress(RESOURCES[sample!]);
+  const names = isViewer(drawn)
     ? `the Viewer${drawn.viewer.template ? ` (${drawn.viewer.template})` : ""}`
     : listed([...new Set(partsOf(drawn.parts))]);
   return {
     ok: true,
     plan: {
       layout: drawn,
-      ...(!layout.resource && { sample }),
+      ...(!own && !addresses && { sample }),
       address,
-      tree: treeOf({ ...drawn, resource: address }),
-      shows,
+      ...(addresses && { addresses }),
+      tree: treeOf(addresses ? drawn : { ...drawn, resource: address }),
+      shows: addresses
+        ? `${names}, for ${addresses.length} resources side by side`
+        : names,
       ...(page && { page }),
       notes,
     },

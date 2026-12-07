@@ -44,6 +44,21 @@ export interface PropInfo {
   default?: string;
 }
 
+/**
+ * What only code can give an element, never a layout's plain values: a property an
+ * attribute cannot carry (a function, an object the page builds), or a callback, with the
+ * event its element sends for it.
+ */
+export interface CodeInfo {
+  /** Its name in React, and the element's property: `renderers`, `onCanvasChange`. */
+  prop: string;
+  /** A callback's event, as its element sends it: `clover-canvas-change`. */
+  event?: string;
+  /** As TypeScript writes it: a property's type, or an event's `detail`. */
+  type: string;
+  description: string;
+}
+
 export interface PartInfo {
   /** As `@nulib/clover` exports it: `RequiredStatement`. */
   name: string;
@@ -67,6 +82,8 @@ export interface PartInfo {
    * an object the page builds (`renderers`, `onCanvasChange`).
    */
   codeProps: string[];
+  /** The same, each with its type, its event and what it is. */
+  code: CodeInfo[];
   /** Its page in the docs, under the site: `/docs/primitives/rights`; "" for none. */
   docs: string;
   /** The page is its own, in the docs' menu, not one it shares with another part. */
@@ -179,12 +196,26 @@ function propsOf(spec: ElementSpec, docs: ElementDocs): PropInfo[] {
   }));
 }
 
-/** What only code can give an element: its properties no attribute carries, its callbacks. */
-function codePropsOf(spec: ElementSpec) {
+/**
+ * What only code can give an element: its properties no attribute carries, then its
+ * callbacks, each with the event its element sends, as its docs describe them.
+ */
+function codeOf(spec: ElementSpec, docs: ElementDocs): CodeInfo[] {
   const carried = new Set(Object.values(spec.attributes).map((a) => a.prop));
   return [
-    ...(spec.properties ?? []).filter((prop) => !carried.has(prop)),
-    ...Object.values(spec.events ?? {}).map((event) => event.prop),
+    ...(spec.properties ?? [])
+      .filter((prop) => !carried.has(prop))
+      .map((prop) => ({
+        prop,
+        type: docs.properties?.[prop]?.type ?? "",
+        description: docs.properties?.[prop]?.description ?? "",
+      })),
+    ...Object.entries(spec.events ?? {}).map(([event, { prop }]) => ({
+      prop,
+      event,
+      type: docs.events?.[event]?.detail ?? "",
+      description: docs.events?.[event]?.description ?? "",
+    })),
   ];
 }
 
@@ -221,10 +252,14 @@ export interface Catalog {
   /** The Root's props. */
   root: PropInfo[];
   rootCodeProps: string[];
+  rootCode: CodeInfo[];
   /** The Viewer's own props, which every template reads. */
   viewer: PropInfo[];
   viewerCodeProps: string[];
+  viewerCode: CodeInfo[];
   templates: TemplateInfo[];
+  /** What the Root and the Viewer are, as their elements' docs say it. */
+  describes: { root: string; viewer: string };
 }
 
 /** Clover's parts, Root, Viewer and templates, as the compose helpers know them. */
@@ -243,6 +278,7 @@ export function catalog(): Catalog {
       const name = partName(spec.tag);
       const from = ENTRY[name] ?? "@nulib/clover";
       const property = propertyOf(name, spec);
+      const code = codeOf(spec, docs[spec.tag]);
       return {
         name,
         tag: spec.tag,
@@ -254,7 +290,8 @@ export function catalog(): Catalog {
         description: docs[spec.tag].description,
         ...(USE_CASES[name] && { use: USE_CASES[name] }),
         props: propsOf(spec, docs[spec.tag]),
-        codeProps: codePropsOf(spec),
+        codeProps: code.map((each) => each.prop),
+        code,
         docs: pages[name] ?? DOCUMENTED_ON[name] ?? "",
         ownPage: Boolean(pages[name]),
         ...(loads(name) && { loads: loads(name) }),
@@ -297,15 +334,23 @@ export function catalog(): Catalog {
       ...(size !== undefined && { loads: kB(size) }),
     };
   });
+  const rootCode = codeOf(spec("clover-root"), docs["clover-root"]);
+  const viewerCode = codeOf(viewerSpec, docs["clover-viewer"]);
   built = {
     parts,
     root: propsOf(spec("clover-root"), docs["clover-root"]),
-    rootCodeProps: codePropsOf(spec("clover-root")),
+    rootCodeProps: rootCode.map((each) => each.prop),
+    rootCode,
     viewer: owned
       .filter(({ owners, prop }) => !owners && prop.prop !== "template")
       .map(({ prop }) => prop),
-    viewerCodeProps: codePropsOf(viewerSpec),
+    viewerCodeProps: viewerCode.map((each) => each.prop),
+    viewerCode,
     templates,
+    describes: {
+      root: docs["clover-root"].description,
+      viewer: docs["clover-viewer"].description,
+    },
   };
   return built;
 }

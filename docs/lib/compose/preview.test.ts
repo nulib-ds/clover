@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { textOf, codeLines, publishedAddress } from "docs/lib/live-code";
 import { RESOURCES } from "docs/lib/part-demo-resources";
+import { TITLE_EACH } from "./layout";
 import { pageSubject, planPreview } from "./preview";
 import { compose } from "./write";
 
@@ -106,6 +107,140 @@ describe("planPreview", () => {
     });
   });
 
+  it("shows comparing over two samples, side by side, each titled", () => {
+    const pair = [RESOURCES.wave, RESOURCES.fuji].map(publishedAddress);
+    const plan = planned({ capability: "compare" });
+    expect(plan).toMatchObject({
+      layout: {
+        resources: pair,
+        // Each titled by a heading, a level under the page's title.
+        parts: [{ part: "Label", props: { as: "h2" } }, { part: "Body" }],
+      },
+      address: pair[0],
+      addresses: pair,
+      shows: "Label and Body, for 2 resources side by side",
+    });
+    expect(plan.notes).toContain(
+      "Gave Label `as` h2: side by side, a heading titles each resource, under the page's title.",
+    );
+    // No one sample: it is the pair's.
+    expect(plan).not.toHaveProperty("sample");
+    expect(plan.layout).not.toHaveProperty("resource");
+    // Its code is compose's, each address written where it is read.
+    const composed = compose(plan.layout);
+    expect(composed.ok && composed.code).toBe(code(plan));
+    for (const address of pair)
+      expect(code(plan)).toContain(`iiifContent="${address}"`);
+    // In a layout of the agent's own, too: the Viewer, each in a Viewer of its own.
+    expect(
+      planned({
+        capability: "compare",
+        layout: { viewer: { template: "Document" } },
+      }),
+    ).toMatchObject({
+      layout: { resources: pair, viewer: { template: "Document" } },
+      shows: "the Viewer (Document), for 2 resources side by side",
+    });
+  });
+
+  it("draws a layout over the resources it gives, never a sample's", () => {
+    const own = ["https://example.org/a.json", "https://example.org/b.json"];
+    const plan = planned({
+      capability: "compare",
+      layout: { resources: own, parts: [{ part: "Body" }] },
+    });
+    expect(plan).toMatchObject({
+      layout: { resources: own },
+      addresses: own,
+      shows: "Body, for 2 resources side by side",
+    });
+    expect(plan).not.toHaveProperty("sample");
+    // With no Label to title each, it says what to add.
+    expect(plan.notes).toContain(`resources: ${TITLE_EACH}`);
+    // One of its own stays the one.
+    const one = planned({
+      capability: "compare",
+      layout: {
+        resource: "https://example.org/a.json",
+        parts: [{ part: "Body" }],
+      },
+    });
+    expect(one).not.toHaveProperty("addresses");
+    expect(one.address).toBe("https://example.org/a.json");
+  });
+
+  it("titles each resource side by side with a heading, at its frame's level", () => {
+    const resources = [
+      "https://example.org/a.json",
+      "https://example.org/b.json",
+    ];
+    const result = planPreview(
+      {
+        layout: {
+          resources,
+          parts: [
+            { element: "header", children: [{ part: "Label" }] },
+            { part: "Label", props: { of: "canvas" } },
+            { part: "Body" },
+          ],
+        },
+      },
+      "/docs/composing",
+      3,
+    );
+    if (!result.ok) throw new Error(result.says);
+    // The Manifest's Label, once: the Canvas's stays as it was.
+    expect(result.plan.layout).toMatchObject({
+      parts: [
+        {
+          element: "header",
+          children: [{ part: "Label", props: { as: "h3" } }],
+        },
+        { part: "Label", props: { of: "canvas" } },
+        { part: "Body" },
+      ],
+    });
+    // The check's own note gives way to what was done.
+    expect(result.plan.notes).toEqual([
+      "Gave Label `as` h3: side by side, a heading titles each resource, under the level 2 heading before its frame.",
+    ]);
+    expect(code(result.plan)).toContain('<Clover.Label as="h3" />');
+    // An element the layout chose stands, and one resource is left as given.
+    const chosen = planned({
+      layout: {
+        resources,
+        parts: [{ part: "Label", props: { as: "p" } }, { part: "Body" }],
+      },
+    });
+    expect(chosen.layout).toMatchObject({
+      parts: [{ part: "Label", props: { as: "p" } }, { part: "Body" }],
+    });
+    expect(chosen.notes).toEqual([`resources: ${TITLE_EACH}`]);
+    const one = planned({
+      layout: {
+        resource: resources[0],
+        parts: [{ part: "Label" }, { part: "Body" }],
+      },
+    });
+    expect(one.layout).toEqual({
+      resource: resources[0],
+      parts: [{ part: "Label" }, { part: "Body" }],
+    });
+  });
+
+  it("shows the Viewer, a template or the Root's parts by name, over the book", () => {
+    expect(planned({ capability: "Viewer" })).toMatchObject({
+      layout: { viewer: {} },
+      sample: "paged",
+      shows: "the Viewer",
+    });
+    expect(planned({ capability: "gallery" })).toMatchObject({
+      layout: { viewer: { template: "Gallery" } },
+      sample: "paged",
+      shows: "the Viewer (Gallery)",
+    });
+  });
+
   it("draws a layout over its own resource, else a sample that has its parts", () => {
     const own = planned({
       layout: {
@@ -147,6 +282,17 @@ describe("planPreview", () => {
       ],
     });
     expect(planPreview({ capability: "zebra" }, "/docs")).toMatchObject({
+      ok: false,
+    });
+    // A group is several things: one of them is asked for.
+    expect(planPreview({ capability: "research" }, "/docs")).toEqual({
+      ok: false,
+      says: expect.stringMatching(
+        /^"research" is several things\. Give one: annotations, .*compare/,
+      ),
+    });
+    // The Root is shown by the parts in it.
+    expect(planPreview({ capability: "Root" }, "/docs")).toMatchObject({
       ok: false,
     });
     expect(planPreview({}, "/docs/primitives/value")).toMatchObject({
