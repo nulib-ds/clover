@@ -5,6 +5,8 @@ import { catalog } from "./catalog";
 import { checkLayout, isViewer } from "./layout";
 import { structureOf } from "./structure";
 import { MOST_NEEDS, needWords, overview, suggest } from "./suggest";
+import { publishedAddress } from "docs/lib/live-code";
+import { RESOURCES } from "docs/lib/part-demo-resources";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -19,6 +21,9 @@ const read = (name: string, file = "manifest.json") => ({
     ),
   )!,
 });
+
+/** The two samples a comparison is started from, by their addresses. */
+const PAIR = [RESOURCES.wave, RESOURCES.fuji].map(publishedAddress);
 
 /** A suggestion that matched, which must hold. */
 function suggested(needs: string[]) {
@@ -318,13 +323,102 @@ describe("suggest", () => {
         handled.map((each) => each.capability),
         need,
       ).toEqual(["compare"]);
+      // In the shape comparing takes: two samples, for the addresses chosen to replace.
       expect(layout, need).toEqual({
+        resources: PAIR,
         parts: [{ part: "Label" }, { part: "Body" }],
       });
+      expect(checkLayout(layout).ok, need).toBe(true);
       expect(notes, need).toContainEqual(
         expect.stringMatching(/give the layout `resources`, two to four/),
       );
+      expect(notes, need).toContainEqual(
+        expect.stringMatching(/two of the docs' samples/),
+      );
     }
+    // A resource read is the one compared from: its own address, never the samples'.
+    const own = suggest({ needs: ["compare"] }, read("paged"));
+    expect(own.ok && "layout" in own && own.layout).toMatchObject({
+      resource: "https://example.org/paged/manifest.json",
+    });
+    expect(own.ok && "layout" in own && own.layout).not.toHaveProperty(
+      "resources",
+    );
+  });
+
+  it("answers a research tool's needs with what Clover takes from the page, and what is the page's", () => {
+    const { handled, unknown, layout, parts, notes } = suggested([
+      "compare multiple manifests side by side",
+      "gallery to select items to compare",
+      "faceted filtering by metadata across collections",
+      "sync zoom",
+    ]);
+    expect(unknown).toBeUndefined();
+    const by = (need: RegExp) =>
+      handled
+        .filter((each) => need.test(each.need))
+        .map((each) => each.capability);
+    expect(by(/^compare/)).toEqual(["compare", "panes"]);
+    expect(by(/^gallery/)).toContain("selection");
+    // Facets are the page's index, its results Items': never the Metadata part alone.
+    expect(by(/^faceted/)[0]).toBe("discovery");
+    expect(by(/^sync/)).toEqual(["sync"]);
+    const discovery = handled.find((each) => each.capability === "discovery")!;
+    expect(discovery.page).toMatch(/the page's own index/);
+    expect(discovery.parts).toEqual(["Items"]);
+    expect(discovery.code?.map((each) => `${each.part}.${each.prop}`)).toEqual([
+      "Items.items",
+      "Items.renderItem",
+      "Items.onSelect",
+    ]);
+    expect(
+      discovery.code?.find((each) => each.prop === "onSelect"),
+    ).toMatchObject({ event: "clover-select" });
+    const selection = handled.find((each) => each.capability === "selection")!;
+    expect(selection.page).toMatch(/a checkbox on each card/);
+    const sync = handled.find((each) => each.capability === "sync")!;
+    expect(sync.code).toEqual([
+      expect.objectContaining({
+        part: "Body",
+        prop: "onReady",
+        event: "clover-ready",
+      }),
+    ]);
+    // The layout is the comparison, each resource in a Root of its own: no Split.
+    expect(layout).toMatchObject({ resources: PAIR });
+    expect(JSON.stringify(layout)).not.toContain("Split");
+    expect(checkLayout(layout).ok).toBe(true);
+    expect(notes).toContainEqual(expect.stringMatching(/has no Split/));
+    // What takes the page's own content is listed, with why, never placed.
+    expect(notes).toContainEqual(
+      expect.stringMatching(/^Items takes your page's own content/),
+    );
+    expect(parts.map((part) => part.name)).toEqual(
+      expect.arrayContaining(["Items", "Thumbnail", "Label", "Body"]),
+    );
+  });
+
+  it("knows browsing, choosing and views in step by a reader's words", () => {
+    const first = (need: string) => suggested([need]).handled[0]?.capability;
+    for (const need of [
+      "facets",
+      "faceted search",
+      "search across collections",
+      "browse across institutions",
+      "filters",
+    ])
+      expect(first(need), need).toBe("discovery");
+    for (const need of [
+      "multi-select",
+      "select items to compare",
+      "checkboxes",
+    ])
+      expect(first(need), need).toBe("selection");
+    for (const need of ["lock zoom", "synchronized", "linked views"])
+      expect(first(need), need).toBe("sync");
+    // A search inside one resource is still Content Search.
+    expect(first("full text search")).toBe("search");
+    expect(first("content search")).toBe("search");
   });
 
   it("reads every phrase of a need, the longest first", () => {
@@ -340,27 +434,11 @@ describe("suggest", () => {
     expect(handled.every((each) => each.need.startsWith("compare two"))).toBe(
       true,
     );
-    // The title stays over the panes; the manuscript's text is its annotations.
+    // Each resource in a Root of its own, titled, so no Split: the manuscript's text is
+    // its annotations, under its Body.
     expect(layout).toEqual({
-      parts: [
-        { part: "Label" },
-        {
-          part: "Split",
-          children: [
-            {
-              part: "SplitPane",
-              props: { min: "16rem" },
-              children: [{ part: "Body" }],
-            },
-            { part: "SplitHandle" },
-            {
-              part: "SplitPane",
-              props: { size: "24rem", min: "14rem" },
-              children: [{ part: "Annotations" }],
-            },
-          ],
-        },
-      ],
+      resources: PAIR,
+      parts: [{ part: "Label" }, { part: "Body" }, { part: "Annotations" }],
     });
     expect(checkLayout(layout).ok).toBe(true);
     // One phrase, not its words apart: a search, never an image's "text".

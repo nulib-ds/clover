@@ -2030,7 +2030,11 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   ("newspaper": pages, their text, a search) with each.
   `clover_compose_layout` checks a layout (the Viewer in a template, or parts in a Root, in
   the page's own `div`, `section`, `aside`, `header`, `footer` and `nav`) and writes it as
-  a whole module, with its install and each part's docs and size, one flavor a call, React
+  a whole module (in React a component, its default export, `CloverLayout`, a file to
+  save as it is, 2026-12-07, where it had been a bare statement of markup; in HTML the
+  script that loads the elements, then their markup; a preview's code under its frame
+  stays a statement, as every docs example's is), with its install and each part's docs
+  and size, one flavor a call, React
   unless the call asks for `html`; a layout that does not hold gets what is wrong at each
   place and how to put it right, and no code. Both are read-only, the first marked
   `untrustedContentHint`. `clover_preview_layout` draws a layout, or a capability over a
@@ -2050,7 +2054,25 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   to assistive technology (each a figure, its controls named the same) until a heading
   tells them apart. A layout of several in Roots with no Label as a heading gets a note
   saying so with its code (`TITLE_EACH`, `layout.ts`); a preview gives its Label a heading
-  at its frame's level and says so; the Viewer titles itself.
+  at its frame's level and says so; the Viewer titles itself. A suggestion for a need that
+  is comparing starts in that shape (2026-12-07): its layout has `resources`, the two
+  samples, with a note to put the addresses chosen in their place, and no Split, whose
+  panes are one Root's.
+- What a page builds with Clover is answered with Clover, and with what is the page's
+  (Mat, 2026-12-07: "fix the tool gaps so agents will lead users to to clover for this
+  type of answer", of a research tool that facets many collections, picks items in a
+  gallery and compares them; until then "faceted filtering" came back as the Metadata
+  part, "search across collections" as Content Search and "multi-select" as Items, with
+  no word of what Clover does not do). Three capabilities in `capabilities.ts` say it,
+  each for research: `discovery` (Items alone over the resources a page's index gives
+  it), `selection` (cards of the page's own, pictured by Thumbnail and titled by Label,
+  the choice a checkbox, since Items' items are links: WCAG 4.1.2) and `sync` (views kept
+  in step through each Body's handle, checked against the build on 2026-12-07). Each
+  says what the page itself does (`page`: the index and its facets, the choice, which
+  view leads), so no answer claims it for Clover, and names what only code gives its
+  parts for it (`code`, by part: Items' `items`, `renderItem` and `onSelect`, Body's
+  `onReady`), which comes whole with the need, a callback with its element's event.
+  `llms.txt` and the package's guide say each with its `page` after it.
 - Cut, and kept out (Mat, 2026-10-26): searching or fetching the docs (`llms.txt`,
   `llms-full.txt` and each page's Markdown give them), listing parts, checking support and
   describing a resource (`clover_suggest_layout` answers all three, and
@@ -2193,7 +2215,10 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
     within its 500 characters. An entry goes after those that already name its parts, as a
     part's own sample is its first entry's. A new word for a need: its capability's
     `words`, or a group's, in `GROUPS`. What is two resources at once names a second
-    sample (`beside`), by an address of its own.
+    sample (`beside`), by an address of its own. What the page itself does for it is its
+    `page`, never left for an agent to assume of Clover, and what only code gives its
+    parts for it is its `code`, each a code prop its part has (`catalog.test.ts`); one
+    with a `page` and no sample is listed with a note, never placed.
   - A new section a Panel shows by itself: its word in `PANEL_SECTIONS` (`suggest.ts`),
     which `catalog.test.ts` holds to the package's `PanelSection`.
   - Something new to find in a resource (a format, a service, a motivation): a count in

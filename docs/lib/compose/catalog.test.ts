@@ -107,7 +107,7 @@ describe("catalog", () => {
       "requiredStatement",
     );
     expect(findPart("PartOf")?.capabilities).toContain("partOf");
-    expect(findPart("Label")?.capabilities).toEqual(["label"]);
+    expect(findPart("Label")?.capabilities).toContain("label");
     expect(capabilities().seeAlso.parts).toEqual(["SeeAlso"]);
   });
 
@@ -259,7 +259,7 @@ describe("capabilities", () => {
     }
   });
 
-  it("gives each group what an agent is told of first: a capability or more, each with a sample to show it on", () => {
+  it("gives each group what an agent is told of first: a capability or more, each with a sample to show it on, or what the page does for it", () => {
     for (const group of Object.keys(GROUPS)) {
       const grouped = all.filter(
         ([, capability]) => capability.group === group,
@@ -270,8 +270,8 @@ describe("capabilities", () => {
       ).toBeGreaterThan(0);
       for (const [name, capability] of grouped)
         expect(
-          capability.resource,
-          `${name}: a ${group} capability has a sample, so a preview shows it`,
+          capability.resource ?? capability.page,
+          `${name}: a ${group} capability has a sample, so a preview shows it, or says what the page does for it (\`page\`)`,
         ).toBeDefined();
     }
     for (const [name, capability] of all)
@@ -283,6 +283,26 @@ describe("capabilities", () => {
         .filter(([, capability]) => capability.group === "modality")
         .map(([name]) => name),
     ).toEqual(["image", "video", "audio", "3d", "text"]);
+  });
+
+  it("names, for what only code gives a capability's parts, props those parts have", () => {
+    const coded = all.filter(([, capability]) => capability.code);
+    expect(coded.map(([name]) => name)).toEqual(
+      expect.arrayContaining(["discovery", "sync"]),
+    );
+    for (const [name, capability] of coded)
+      for (const [part, props] of Object.entries(capability.code!)) {
+        expect(
+          capability.parts,
+          `${name}: ${part} is one of its parts`,
+        ).toContain(part);
+        const has = findPart(part)?.code.map((each) => each.prop) ?? [];
+        for (const prop of props)
+          expect(
+            has,
+            `${name}: ${part} has no \`${prop}\` that only code gives it (its element's spec)`,
+          ).toContain(prop);
+      }
   });
 
   it("shows a second sample beside the first only by addresses of their own, never a mock's path", () => {

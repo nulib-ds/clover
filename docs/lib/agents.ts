@@ -372,7 +372,7 @@ export function handlesGuide() {
     return `[\`${name}\`](${markdownOf(docs)})`;
   };
   const item = (each: Listed) =>
-    `- ${each.says} Parts: ${each.parts.map(part).join(", ")}.`;
+    `- ${each.says}${each.page ? ` ${each.page}` : ""} Parts: ${each.parts.map(part).join(", ")}.`;
   return [
     "## What Clover handles",
     "",

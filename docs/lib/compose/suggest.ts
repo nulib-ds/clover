@@ -17,7 +17,8 @@ import {
 import { type Layout, type LayoutNode, closest } from "docs/lib/compose/layout";
 import type { Structure } from "docs/lib/compose/structure";
 import { USE_CASES } from "docs/lib/compose/use-cases";
-import { pageAddress } from "docs/lib/live-code";
+import { pageAddress, publishedAddress } from "docs/lib/live-code";
+import { type PartDemoResource, RESOURCES } from "docs/lib/part-demo-resources";
 
 /**
  * What a page needs, in a reader's words ("3D", "captions", "a map", "metadata"), as
@@ -49,7 +50,11 @@ export interface Handled {
   /** Or a group of capabilities ("research"), each to ask for by its name (`covers`). */
   group?: CapabilityGroup;
   says: string;
+  /** What the page itself does, which Clover takes from it (`capabilities.ts`' `page`). */
+  page?: string;
   parts: string[];
+  /** What only code gives its parts for it, each whole, by part. */
+  code?: (CodeOnly & { part: string })[];
   covers?: Listed[];
 }
 
@@ -135,6 +140,8 @@ export interface RootSummary {
 export interface Listed {
   name: string;
   says: string;
+  /** What the page itself does for it. */
+  page?: string;
   parts: string[];
 }
 
@@ -439,6 +446,7 @@ export function overview(): Overview {
     groups[capability.group ?? "more"].push({
       name,
       says: capability.says,
+      ...(capability.page && { page: capability.page }),
       parts: [...capability.parts],
     });
   // A IIIF property's capability is its part's, said once there: by its name alone.
@@ -631,6 +639,17 @@ function leadOf(capability: Capability) {
   return BODY_DRAWS.includes(first) ? "Body" : first;
 }
 
+/** What only code gives a capability's parts for it, each whole (`capabilities.ts`' `code`). */
+const codeFor = (capability: Capability) =>
+  Object.entries(capability.code ?? {}).flatMap(([name, props]) =>
+    codeOf(
+      findPart(name)!.code.filter((info) => props.includes(info.prop)),
+    ).map((each) => ({ part: name, ...each })),
+  );
+
+/** The parts a Split lays out, the panes of one Root. */
+const SPLIT = new Set(["Split", "SplitPane", "SplitHandle"]);
+
 const listedAs = (names: string[]) =>
   names.length > 1
     ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
@@ -677,7 +696,8 @@ export function suggest(
   // Set as each need is read (`meant`, below), so held as booleans, not as `false`.
   let viewer = false as boolean;
   let root = false as boolean;
-  let beside = false as boolean;
+  // Two samples to compare, where a need is two resources at once (`beside`).
+  let pair: [PartDemoResource, PartDemoResource] | undefined;
 
   /*
    * A part into the layout: Body first, where it follows or moves what Body draws. What
@@ -736,14 +756,18 @@ export function suggest(
     for (const meaning of meanings) {
       if ("capability" in meaning) {
         const capability = all[meaning.capability];
+        const code = codeFor(capability);
         handled.push({
           need,
           capability: meaning.capability,
           says: capability.says,
+          ...(capability.page && { page: capability.page }),
           parts: [...capability.parts],
+          ...(code.length && { code }),
         });
         for (const part of capability.parts) listed.add(part);
-        if (capability.beside) beside = true;
+        if (capability.beside)
+          pair ??= [capability.resource!, capability.beside];
         const lead = leadOf(capability);
         const viewed = capability.parts.some(
           (name) => name === "Body" || BODY_DRAWS.includes(name),
@@ -823,7 +847,18 @@ export function suggest(
    * Comparing is two resources or more, side by side: each is titled, so they are told
    * apart, and the layout takes their addresses (`resources`).
    */
-  if (beside) {
+  if (pair) {
+    // Each resource is in a Root of its own, in the code's grid: a Split is one Root's.
+    if (placed.some((name) => SPLIT.has(name))) {
+      placed.splice(
+        0,
+        placed.length,
+        ...placed.filter((name) => !SPLIT.has(name)),
+      );
+      notes.push(
+        "Side by side, each resource is in a Root of its own, in a grid that stacks where the page is narrow, so the layout has no Split: a Split's panes are one Root's.",
+      );
+    }
     if (!placed.includes("Label")) placed.unshift("Label");
     notes.push(
       "To compare resources side by side, give the layout `resources`, two to four addresses, in place of `resource`: each is shown in a Root, or a Viewer, of its own. Give its Label `as`, a heading, so each is titled.",
@@ -881,7 +916,19 @@ export function suggest(
    * Viewer lays out its parts itself; else the parts placed, in a Root.
    */
   const ready = viewer || templates.length > 0;
-  const resource = read && { resource: read.address };
+  /*
+   * The resource it reads: the one read, else, to compare, two samples side by side, so
+   * the layout is written as comparing is, for the addresses chosen to take their place.
+   */
+  const resource = read
+    ? { resource: read.address }
+    : pair && {
+        resources: pair.map((name) => publishedAddress(RESOURCES[name])),
+      };
+  if (!read && pair)
+    notes.push(
+      "The layout's `resources` are two of the docs' samples: put the addresses chosen in their place.",
+    );
   const layout: Layout | undefined = ready
     ? { ...resource, viewer: templates[0] ? { template: templates[0] } : {} }
     : nodes.length

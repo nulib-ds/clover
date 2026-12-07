@@ -266,6 +266,59 @@ test("lists all Clover handles, given nothing: the formats, then what is for res
   );
 });
 
+test("answers a research tool's needs with Clover's parts, what is the page's, and a component to save", async ({
+  page,
+}) => {
+  await open(page, "/docs/composing");
+  const answer = await call(page, "clover_suggest_layout", {
+    needs: [
+      "compare multiple iiif manifests",
+      "gallery to select items to compare",
+      "faceted controls for metadata across collections",
+      "lock zoom",
+    ],
+  });
+  expect(answer).toMatchObject({ ok: true });
+  expect(answer).not.toHaveProperty("unknown");
+  const handled = answer.handled as {
+    capability?: string;
+    page?: string;
+    parts: string[];
+    code?: { part: string; prop: string; event?: string }[];
+  }[];
+  const of = (name: string) =>
+    handled.find((each) => each.capability === name)!;
+  // Facets are the page's index, their results what Items lays out.
+  expect(of("discovery")).toMatchObject({
+    page: expect.stringMatching(/the page's own index/),
+    parts: ["Items"],
+    code: [
+      expect.objectContaining({ part: "Items", prop: "items" }),
+      expect.objectContaining({ part: "Items", prop: "renderItem" }),
+      expect.objectContaining({ prop: "onSelect", event: "clover-select" }),
+    ],
+  });
+  // Never the Body's controls, for a facet's.
+  expect(handled.map((each) => each.capability)).not.toContain("controls");
+  expect(of("selection").page).toMatch(/a checkbox on each card/);
+  expect(of("sync").code).toEqual([
+    expect.objectContaining({ part: "Body", prop: "onReady" }),
+  ]);
+  // The layout is the comparison, a Root for each, to write as it is.
+  const layout = answer.layout as { resources: string[] };
+  expect(layout.resources).toHaveLength(2);
+  expect(JSON.stringify(layout)).not.toContain("Split");
+  const written = await call(page, "clover_compose_layout", layout);
+  expect(written).toMatchObject({ ok: true, flavor: "react" });
+  // React's code is a component, its default export, a file as it is.
+  const code = written.code as string;
+  expect(code).toMatch(/^import \* as Clover from "@nulib\/clover";\n/);
+  expect(code).toContain("\nexport default function CloverLayout() {\n");
+  expect(code.trimEnd().endsWith("\n}")).toBe(true);
+  for (const address of layout.resources)
+    expect(code).toContain(`<Clover.Root iiifContent="${address}">`);
+});
+
 test("compares resources side by side: suggested, written and previewed, each titled", async ({
   page,
   baseURL,

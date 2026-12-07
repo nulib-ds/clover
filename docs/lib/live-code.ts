@@ -214,6 +214,13 @@ export interface CodeTree {
    * `<!-- … -->`); `""` is a line left empty. With them, React's markup is a statement.
    */
   before?: string[];
+  /**
+   * React's markup as the default export of a component by this name, returned from it,
+   * so the module is a file to save as it is (`clover_compose_layout`'s code): several
+   * nodes in a fragment. Without it, the markup is the module's last statement, as the
+   * docs' examples write it.
+   */
+  component?: string;
 }
 
 export type Flavor = "react" | "html";
@@ -853,6 +860,46 @@ export function codeLines(
       depth: Math.floor(line.match(/^ */)![0].length / 2),
       tokens: line.trim() ? scriptTokens(line.trim()) : [],
     });
+  if (tree.component && flavor === "react") {
+    // A component returning its markup, as a file of the page's own is written.
+    lines.push({
+      depth: 0,
+      tokens: [
+        keyword("export"),
+        plain(" "),
+        keyword("default"),
+        plain(" "),
+        keyword("function"),
+        plain(` ${tree.component}() `),
+        punct("{"),
+      ],
+    });
+    const several = tree.nodes.length > 1;
+    const markup: Line[] = [];
+    tree.nodes.forEach((node) =>
+      nodeLines(node, several ? 3 : 2, context, flavor, markup),
+    );
+    const [only] = markup;
+    // One element on one line is returned on it, as Prettier writes it.
+    const short =
+      markup.length === 1 &&
+      2 + "return ;".length + width(only.tokens, context) <= WIDTH;
+    if (short)
+      lines.push({
+        depth: 1,
+        tokens: [keyword("return"), plain(" "), ...only.tokens, punct(";")],
+      });
+    else
+      lines.push(
+        { depth: 1, tokens: [keyword("return"), plain(" "), punct("(")] },
+        ...(several ? [{ depth: 2, tokens: [punct("<>")] }] : []),
+        ...markup,
+        ...(several ? [{ depth: 2, tokens: [punct("</>")] }] : []),
+        { depth: 1, tokens: [punct(");")] },
+      );
+    lines.push({ depth: 0, tokens: [punct("}")] });
+    return lines;
+  }
   tree.nodes.forEach((node) => nodeLines(node, 0, context, flavor, lines));
   // A module's markup is a statement, as is markup after script: it ends in a semicolon,
   // as Prettier writes it.
