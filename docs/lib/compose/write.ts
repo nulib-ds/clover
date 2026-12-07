@@ -28,8 +28,13 @@ import {
  * A checked layout's code, in React or as HTML (AGENTS.md, "Agent tools (WebMCP)"),
  * written by the docs' own writer (`live-code.ts`), as every live example's code is:
  * what an agent is handed is what a reader copies from the docs. A whole module, its
- * imports and its resource's address written out, so it runs as it is.
+ * imports and its resource's address written out, so it runs as it is: in React, a
+ * component, its default export (`COMPONENT`), to save as a file and render; in HTML, the
+ * script that loads the elements, then their markup.
  */
+
+/** The component React's code exports, which a page renders: `<CloverLayout />`. */
+export const COMPONENT = "CloverLayout";
 
 /**
  * The resource a layout without one reads, as the docs' examples do: the IIIF Cookbook's
@@ -248,7 +253,8 @@ export function writeLayout(layout: Layout, flavor: Flavor = "react"): Written {
     : undefined;
   return {
     flavor,
-    code: textOf(codeLines(tree, [], {}, flavor)),
+    // React's, a component to save as a file and render (`<CloverLayout />`).
+    code: textOf(codeLines({ ...tree, component: COMPONENT }, [], {}, flavor)),
     install: "npm install @nulib/clover",
     ...(template && {
       template: {

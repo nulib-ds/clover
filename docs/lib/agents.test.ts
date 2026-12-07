@@ -89,7 +89,9 @@ describe("llms.txt's account of what Clover handles", () => {
   // alone knows as much: a capability added to `capabilities.ts` is here with no more.
   it("leads with the formats, then what is for research, then the rest, each said once", () => {
     const { modalities, research, more } = overview();
-    const item = (each: { says: string }) => `- ${each.says} Parts: `;
+    // What the page itself does for it follows what Clover does.
+    const item = (each: { says: string; page?: string }) =>
+      `- ${each.says}${each.page ? ` ${each.page}` : ""} Parts: `;
     const order = [
       "## What Clover handles",
       GROUPS.modality.says,

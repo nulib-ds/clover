@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_URL, jsxToHtml } from "docs/lib/jsx-to-html.mjs";
-import { BESIDE, DEFAULT_RESOURCE, compose } from "./write";
+import { codeLines, textOf } from "docs/lib/live-code";
+import { checkLayout } from "./layout";
+import { BESIDE, COMPONENT, DEFAULT_RESOURCE, compose, treeOf } from "./write";
 import { SPECS } from "../../../packages/clover/src/web-components/specs";
 
 const URL = "https://example.org/iiif/manifest.json";
@@ -42,15 +44,20 @@ describe("compose", () => {
         'import * as Clover from "@nulib/clover";',
         'import "@nulib/clover/styles.css";',
         "",
-        `<Clover.Root iiifContent="${URL}">`,
-        "  <Clover.Body />",
-        '  <aside className="side">',
-        '    <Clover.Label as="h2" />',
-        '    <Clover.Items layout="grid" />',
-        "  </aside>",
-        "</Clover.Root>;",
+        "export default function CloverLayout() {",
+        "  return (",
+        `    <Clover.Root iiifContent="${URL}">`,
+        "      <Clover.Body />",
+        '      <aside className="side">',
+        '        <Clover.Label as="h2" />',
+        '        <Clover.Items layout="grid" />',
+        "      </aside>",
+        "    </Clover.Root>",
+        "  );",
+        "}",
       ].join("\n"),
     );
+    expect(COMPONENT).toBe("CloverLayout");
     expect(written.install).toBe("npm install @nulib/clover");
     expect(written.parts.map((part) => part.name)).toEqual([
       "Body",
@@ -75,11 +82,15 @@ describe("compose", () => {
         'import "@nulib/clover/styles.css";',
         'import "@nulib/clover/templates.css";',
         "",
-        "<Viewer",
-        `  iiifContent="${URL}"`,
-        "  template={Document}",
-        "  defaultSidebarOpen={false}",
-        "/>;",
+        "export default function CloverLayout() {",
+        "  return (",
+        "    <Viewer",
+        `      iiifContent="${URL}"`,
+        "      template={Document}",
+        "      defaultSidebarOpen={false}",
+        "    />",
+        "  );",
+        "}",
       ].join("\n"),
     );
     expect(written.template).toMatchObject({
@@ -98,9 +109,31 @@ describe("compose", () => {
         'import * as Clover from "@nulib/clover";',
         'import "@nulib/clover/styles.css";',
         "",
-        `<Clover.Map iiifContent="${URL}" />;`,
+        "export default function CloverLayout() {",
+        `  return <Clover.Map iiifContent="${URL}" />;`,
+        "}",
       ].join("\n"),
     );
+    // Several parts alone are one component's fragment.
+    expect(
+      code({
+        resource: URL,
+        root: false,
+        parts: [{ part: "Canvas" }, { part: "Map" }],
+      }).code.split("\n"),
+    ).toEqual([
+      'import * as Clover from "@nulib/clover";',
+      'import "@nulib/clover/styles.css";',
+      "",
+      "export default function CloverLayout() {",
+      "  return (",
+      "    <>",
+      `      <Clover.Canvas iiifContent="${URL}" />`,
+      `      <Clover.Map iiifContent="${URL}" />`,
+      "    </>",
+      "  );",
+      "}",
+    ]);
   });
 
   it("writes HTML as the docs turn React into it", () => {
@@ -139,9 +172,26 @@ describe("compose", () => {
       { resources: [URL, OTHER], root: false, parts: [{ part: "Canvas" }] },
     ];
     for (const layout of layouts) {
-      const turned = jsxToHtml(code(layout).code, { specs: SPECS });
+      // The markup React's component returns, as a docs example writes it: a statement.
+      const markup = textOf(
+        codeLines(treeOf(checkLayout(layout).layout!), [], {}, "react"),
+      );
+      const turned = jsxToHtml(markup, { specs: SPECS });
       expect(turned.reason).toBeUndefined();
       expect(flat(code(layout, "html").code)).toBe(flat(turned.html!));
+      // The component returns that markup, whole, and nothing else.
+      const [imports, returned] = code(layout).code.split(
+        `\nexport default function ${COMPONENT}() {\n`,
+      );
+      expect(markup.startsWith(imports)).toBe(true);
+      expect(
+        returned
+          .replace(/^\s*return \(?/, "")
+          .replace(/\)?;\n\}$/, "")
+          .replace(/\s+/g, ""),
+      ).toBe(
+        markup.slice(imports.length).replace(/;$/, "").replace(/\s+/g, ""),
+      );
     }
   });
 
@@ -155,26 +205,30 @@ describe("compose", () => {
         'import * as Clover from "@nulib/clover";',
         'import "@nulib/clover/styles.css";',
         "",
-        "<div",
-        "  style={{",
-        '    display: "grid",',
-        `    gridTemplateColumns: "${BESIDE.gridTemplateColumns}",`,
-        '    gap: "1rem",',
-        "  }}",
-        ">",
-        "  <div>",
-        `    <Clover.Root iiifContent="${URL}">`,
-        '      <Clover.Label as="h3" />',
-        "      <Clover.Body />",
-        "    </Clover.Root>",
-        "  </div>",
-        "  <div>",
-        `    <Clover.Root iiifContent="${OTHER}">`,
-        '      <Clover.Label as="h3" />',
-        "      <Clover.Body />",
-        "    </Clover.Root>",
-        "  </div>",
-        "</div>;",
+        "export default function CloverLayout() {",
+        "  return (",
+        "    <div",
+        "      style={{",
+        '        display: "grid",',
+        `        gridTemplateColumns: "${BESIDE.gridTemplateColumns}",`,
+        '        gap: "1rem",',
+        "      }}",
+        "    >",
+        "      <div>",
+        `        <Clover.Root iiifContent="${URL}">`,
+        '          <Clover.Label as="h3" />',
+        "          <Clover.Body />",
+        "        </Clover.Root>",
+        "      </div>",
+        "      <div>",
+        `        <Clover.Root iiifContent="${OTHER}">`,
+        '          <Clover.Label as="h3" />',
+        "          <Clover.Body />",
+        "        </Clover.Root>",
+        "      </div>",
+        "    </div>",
+        "  );",
+        "}",
       ].join("\n"),
     );
     // Each part once, however many resources show it.

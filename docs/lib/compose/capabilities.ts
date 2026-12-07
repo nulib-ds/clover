@@ -11,7 +11,9 @@ import type { PartDemoResource } from "docs/lib/part-demo-resources";
  * It grows with Clover: `catalog.test.ts` fails while a part is in no capability, or a
  * capability names a part or a sample Clover does not have. A new part gets a line here,
  * in an entry it belongs to or a new one; a new format or feature, an entry, with the
- * words a reader would ask for it by.
+ * words a reader would ask for it by. A word is found in its inflections too ("zoomed",
+ * "zooming" and "zooms" are "zoom"; `suggest.ts`), so each is written once, in its plain
+ * form; what is said only in words apart ("tick up to four … to compare") is `together`.
  *
  * Two groups lead what an agent is told first (`overview` in `suggest.ts`, and
  * `llms.txt`): the formats Clover shows with nothing to set up (`modality`: images, video,
@@ -51,6 +53,14 @@ export interface Capability {
    * name, lowercase: what `suggest.ts` matches a need against.
    */
   words?: readonly string[];
+  /**
+   * Words that mean it only together, wherever each is in a need: one from each list, so
+   * "tick up to four in a gallery to compare" is choosing to compare, where no phrase of
+   * `words` is in it. Each a single lowercase word, found in its inflections as `words`
+   * are; a word that means something else beside another ("check whether Clover can
+   * compare") stays out.
+   */
+  together?: readonly (readonly string[])[];
   /** The parts that handle it, by their names (`Body`), the one to show it with first. */
   parts: readonly string[];
   /**
@@ -66,6 +76,18 @@ export interface Capability {
    * preview reads the pair as it is written.
    */
   beside?: PartDemoResource;
+  /**
+   * What the page itself does, for what Clover takes from it (an index's results, the
+   * resources chosen): said with the capability, so an agent builds it with Clover and
+   * knows what is the page's. One with no sample takes the page's own content, as its
+   * note says, and is listed rather than placed.
+   */
+  page?: string;
+  /**
+   * What only code gives its parts for it, by part: `{ Items: ["items", "onSelect"] }`,
+   * each a code prop the part has (`catalog.test.ts`), answered whole with the need.
+   */
+  code?: Readonly<Record<string, readonly string[]>>;
 }
 
 export const CAPABILITIES = {
@@ -208,6 +230,127 @@ export const CAPABILITIES = {
       "x-ray",
     ],
     parts: ["Body", "Annotations", "Canvas"],
+    resource: "wave",
+    beside: "fuji",
+    group: "research",
+  },
+  discovery: {
+    says: "Browsing resources from many collections and institutions at once: Items, alone, lays out the resources a page gives it (`items`) as a grid, masonry or a list, each item's figure the page's own where it wants (`renderItem`), and says which is chosen (`onSelect`); a chosen one opens in a Root, or several side by side.",
+    page: "Facets, and search across collections, come from the page's own index of the resources' metadata (their `metadata`, `navDate`, `navPlace`, `provider` and `rights`, and records their `seeAlso` links to): its results are what Items is given.",
+    words: [
+      "facets",
+      "faceted",
+      "faceted search",
+      "faceted controls",
+      "facet controls",
+      "faceted browse",
+      "faceting",
+      "filters",
+      "filtering",
+      "refine",
+      "browse",
+      "browsing",
+      "discovery",
+      "search across collections",
+      "search across institutions",
+      "across collections",
+      "across institutions",
+      "cross collection",
+      "aggregation",
+      "aggregator",
+      "results grid",
+      // A collection as a field of the index, never a IIIF Collection to step through.
+      "by collection",
+      "collection facet",
+      "collection facets",
+      "collection filter",
+      // The index's terms, never the Body's controls.
+      "controlled vocabulary",
+    ],
+    parts: ["Items"],
+    code: { Items: ["items", "renderItem", "onSelect"] },
+    group: "research",
+  },
+  selection: {
+    says: "Choosing resources to compare: a card of the page's own for each, pictured by Thumbnail and titled by Label, each given its resource outside a Root (`value`, `label`); the addresses chosen, two to four, are then a layout's `resources`, each shown in a Root of its own.",
+    page: "The choice is the page's to keep, a checkbox on each card: Items' items are links, and a checkbox cannot sit in a link.",
+    words: [
+      "selection",
+      "multi select",
+      "multiselect",
+      "select items",
+      "select multiple",
+      "select to compare",
+      "choose to compare",
+      "pick to compare",
+      "compare selected",
+      "selected items",
+      "checkbox",
+      "checkboxes",
+      "check box",
+      "check boxes",
+      "tick box",
+      "tick boxes",
+      "select several",
+      "pick several",
+      "choose several",
+      "add to compare",
+      "add to comparison",
+      "compare list",
+      "comparison list",
+      "comparison tray",
+      "shortlist",
+    ],
+    /*
+     * "Check" and "mark" stay out: a need checks whether Clover compares, and marks a
+     * region to compare. "Chose" and "chosen" are no inflection `suggest.ts` finds.
+     */
+    together: [
+      ["select", "pick", "choose", "chose", "chosen", "tick"],
+      ["compare", "comparison"],
+    ],
+    parts: ["Thumbnail", "Label"],
+    group: "research",
+  },
+  sync: {
+    says: 'Views kept in step, as when comparing: each Body hands its view\'s handle to `onReady` (`clover-ready` as an element), so as one moves (`on("viewport")`, `getBounds()`) the page frames the same part of the others (`fitBounds()`), each as a share of its own image (`getHomeBounds()`).',
+    page: "Which view leads is the page's to say, the one pressed, scrolled or focused, so the views never follow one another round.",
+    words: [
+      "synchronized",
+      "synchronize",
+      "synchronised",
+      "synchronise",
+      "synced",
+      "sync zoom",
+      "sync views",
+      "lock zoom",
+      "zoom lock",
+      "linked views",
+      "linked zoom",
+      "locked together",
+      "same zoom",
+      "same region",
+      "same area",
+      "lockstep",
+      "in step",
+      "in tandem",
+      "in unison",
+      // Never "mirrored" alone, which an image flipped is.
+      "mirrored views",
+      "mirrored zoom",
+    ],
+    /*
+     * A view's own moves, never a page's: a transcript scrolls with its recording, and
+     * pages are stepped through together, neither of which is a view kept in step.
+     * "Follow" stays out too, as a transcript follows its video. "Moving" and "moved" are
+     * written out, as no word is cut to fewer than four letters (`suggest.ts`).
+     */
+    together: [
+      ["zoom", "pan", "move", "moving", "moved"],
+      ["together", "lock", "tandem", "unison", "mirror"],
+    ],
+    parts: ["Body", "Canvas"],
+    code: { Body: ["onReady"] },
     resource: "wave",
     beside: "fuji",
     group: "research",

@@ -219,6 +219,11 @@ export function planPreview(input: unknown, route: string, level = 2): Planned {
       layout = asked.layout;
       notes.push(...asked.notes);
     }
+    // What only code gives it is the page's to add: a preview draws the layout alone.
+    if (handled.code?.length)
+      notes.push(
+        `A preview shows the layout alone: ${listed([...new Set(handled.code.map((each) => `${each.part}'s \`${each.prop}\``))])}, which only code gives, ${handled.code.length > 1 ? "are" : "is"} the page's to add.`,
+      );
   }
 
   if (given.layout !== undefined) {

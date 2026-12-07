@@ -16,6 +16,26 @@ function planned(input: unknown, route = "/docs/composing") {
 const code = (plan: ReturnType<typeof planned>) =>
   textOf(codeLines(plan.tree, [], {}, "react"));
 
+/** Code without its spaces and breaks, and without the semicolon ending a statement. */
+const packed = (text: string) => text.replace(/\s+/g, "").replace(/;$/, "");
+
+/**
+ * Whether compose's code is a preview's: the same imports, then a component returning
+ * the markup the preview writes as a statement under its frame, as a docs example does.
+ */
+function sameCode(composed: ReturnType<typeof compose>, plan: string) {
+  if (!composed.ok) return false;
+  const [imports, markup] = plan.split("\n\n");
+  const [head, returned] = composed.code.split(
+    "\nexport default function CloverLayout() {\n",
+  );
+  return (
+    head.trim() === imports &&
+    packed(returned.replace(/^\s*return \(?/, "").replace(/\)?;\n\}$/, "")) ===
+      packed(markup)
+  );
+}
+
 describe("pageSubject", () => {
   it("knows a part's own page, and the Viewer's", () => {
     expect(pageSubject("/docs/primitives/rights")).toBe("Rights");
@@ -127,8 +147,7 @@ describe("planPreview", () => {
     expect(plan).not.toHaveProperty("sample");
     expect(plan.layout).not.toHaveProperty("resource");
     // Its code is compose's, each address written where it is read.
-    const composed = compose(plan.layout);
-    expect(composed.ok && composed.code).toBe(code(plan));
+    expect(sameCode(compose(plan.layout), code(plan))).toBe(true);
     for (const address of pair)
       expect(code(plan)).toContain(`iiifContent="${address}"`);
     // In a layout of the agent's own, too: the Viewer, each in a Viewer of its own.
@@ -255,6 +274,21 @@ describe("planPreview", () => {
     expect(code(map)).toContain(publishedAddress(RESOURCES.navplace));
   });
 
+  it("shows views in step as the comparison, and says what only code adds", () => {
+    const plan = planned({ capability: "sync" });
+    expect(plan.addresses).toEqual(
+      [RESOURCES.wave, RESOURCES.fuji].map(publishedAddress),
+    );
+    expect(plan.notes).toContain(
+      "A preview shows the layout alone: Body's `onReady`, which only code gives, is the page's to add.",
+    );
+    // What is the page's own content has nothing to draw, and says why.
+    expect(planPreview({ capability: "facets" }, "/docs/composing")).toEqual({
+      ok: false,
+      says: expect.stringMatching(/^Items takes your page's own content/),
+    });
+  });
+
   it("writes the code compose writes for what it draws", () => {
     const plan = planned({
       layout: { parts: [{ part: "Label" }, { part: "Body" }] },
@@ -265,7 +299,7 @@ describe("planPreview", () => {
       ...plan.layout,
       resource: publishedAddress(RESOURCES.footage),
     });
-    expect(composed.ok && composed.code).toBe(code(plan));
+    expect(sameCode(composed, code(plan))).toBe(true);
   });
 
   it("says why it cannot show what it was given", () => {

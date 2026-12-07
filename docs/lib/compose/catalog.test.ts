@@ -13,6 +13,7 @@ import {
   findPart,
   findTemplate,
   partName,
+  reactCall,
   templateDescriptions,
   templatesOf,
 } from "./catalog";
@@ -107,7 +108,7 @@ describe("catalog", () => {
       "requiredStatement",
     );
     expect(findPart("PartOf")?.capabilities).toContain("partOf");
-    expect(findPart("Label")?.capabilities).toEqual(["label"]);
+    expect(findPart("Label")?.capabilities).toContain("label");
     expect(capabilities().seeAlso.parts).toEqual(["SeeAlso"]);
   });
 
@@ -168,6 +169,112 @@ describe("catalog", () => {
     );
     expect(describes.root).toMatch(/\w/);
     expect(describes.viewer).toMatch(/^Clover's Viewer/);
+  });
+
+  it("says what React's callback is given, as its part's own props declare it", () => {
+    /*
+     * Where each element's part declares its callbacks, in the package's source. A new
+     * element with an event gets its part's here.
+     */
+    const DECLARED_IN: Record<string, string> = {
+      "clover-viewer": "components/Root/Root.tsx",
+      "clover-root": "components/Root/Root.tsx",
+      "clover-body": "components/Canvas/Canvas.types.ts",
+      "clover-canvas": "components/Canvas/Canvas.types.ts",
+      "clover-timeline": "components/Canvas/Canvas.types.ts",
+      "clover-scene": "components/Scene/SceneView.tsx",
+      "clover-items": "components/Items/Items.tsx",
+      "clover-collection-select":
+        "components/CollectionSelect/CollectionSelect.tsx",
+      "clover-map": "components/Map/MapView.tsx",
+      "clover-panel": "components/Panel/Panel.tsx",
+      "clover-panel-toggle": "components/Panel/PanelToggle.tsx",
+      "clover-inset": "ui/Inset.tsx",
+    };
+    /** A callback's parameters, by name, as its type declares them: `(item: …, event: …) =>`. */
+    const declared = (file: string, prop: string) => {
+      const found = source(file).match(
+        new RegExp(`\\b${prop}\\??:\\s*\\(([^)]*)\\)\\s*=>`),
+      );
+      if (!found) return undefined;
+      // Commas inside a parameter's own type (`{ id: string; … }`, `Record<a, b>`) aside.
+      const names: string[] = [];
+      let depth = 0;
+      let each = "";
+      for (const letter of `${found[1]},`) {
+        if ("{<[".includes(letter)) depth++;
+        if ("}>]".includes(letter)) depth--;
+        if (letter === "," && !depth) {
+          if (each.trim()) names.push(each.trim().split(/[?:]/)[0]);
+          each = "";
+        } else each += letter;
+      }
+      return names;
+    };
+    const { rootCode, viewerCode } = catalog();
+    const codeOf = (tag: string) =>
+      tag === "clover-root"
+        ? rootCode
+        : tag === "clover-viewer"
+          ? viewerCode
+          : findPart(partName(tag))!.code;
+    let callbacks = 0;
+    for (const spec of SPECS)
+      for (const [event, { prop, detail }] of Object.entries(
+        spec.events ?? {},
+      )) {
+        callbacks++;
+        const which = `${spec.tag}'s ${prop}`;
+        const { react } = codeOf(spec.tag).find(
+          (each) => each.event === event,
+        )!;
+        expect(react, which).toBeDefined();
+        expect(
+          DECLARED_IN[spec.tag],
+          `${spec.tag}: where its part declares its callbacks`,
+        ).toBeDefined();
+        const names = declared(DECLARED_IN[spec.tag], prop);
+        const call = react!.match(/^(on[A-Z]\w*)\(([\w, ]*)\)$/);
+        if (!call) {
+          // A sentence: React has no such callback (`IN_REACT`), and its part declares none.
+          expect(react, which).toMatch(/^[A-Z].*\.$/);
+          expect(
+            names,
+            `${which}: its part declares it now, so its line in IN_REACT goes`,
+          ).toBeUndefined();
+          continue;
+        }
+        const given = call[2] ? call[2].split(", ") : [];
+        expect(call[1], which).toBe(prop);
+        expect(
+          names,
+          `${which}: ${DECLARED_IN[spec.tag]} declares no such callback (IN_REACT says what React has instead)`,
+        ).toBeDefined();
+        // As many as its part hands it: one more (an event to cancel) is said in IN_REACT.
+        expect(
+          given.length,
+          `${which}: React's is handed (${names!.join(", ")}), so IN_REACT says its call`,
+        ).toBe(names!.length);
+        // By its event's names, or, said by hand, the part's own.
+        if (react !== reactCall(prop, detail))
+          expect(given, which).toEqual(names);
+      }
+    expect(callbacks).toBeGreaterThan(20);
+    expect(
+      findPart("Body")!.code.find((each) => each.prop === "onReady")?.react,
+    ).toBe("onReady(handle)");
+    expect(
+      findPart("Items")!.code.find((each) => each.prop === "onSelect")?.react,
+    ).toBe("onSelect(item, event)");
+    expect(rootCode.find((each) => each.prop === "onStatusChange")?.react).toBe(
+      "onStatusChange(status, error)",
+    );
+    expect(findPart("Inset")!.code.find((each) => each.event)?.react).toBe(
+      "onExpand()",
+    );
+    // A property is no callback.
+    for (const each of rootCode)
+      if (!each.event) expect(each, each.prop).not.toHaveProperty("react");
   });
 
   it("finds a part by any name its code gives it", () => {
@@ -259,7 +366,7 @@ describe("capabilities", () => {
     }
   });
 
-  it("gives each group what an agent is told of first: a capability or more, each with a sample to show it on", () => {
+  it("gives each group what an agent is told of first: a capability or more, each with a sample to show it on, or what the page does for it", () => {
     for (const group of Object.keys(GROUPS)) {
       const grouped = all.filter(
         ([, capability]) => capability.group === group,
@@ -270,8 +377,8 @@ describe("capabilities", () => {
       ).toBeGreaterThan(0);
       for (const [name, capability] of grouped)
         expect(
-          capability.resource,
-          `${name}: a ${group} capability has a sample, so a preview shows it`,
+          capability.resource ?? capability.page,
+          `${name}: a ${group} capability has a sample, so a preview shows it, or says what the page does for it (\`page\`)`,
         ).toBeDefined();
     }
     for (const [name, capability] of all)
@@ -283,6 +390,49 @@ describe("capabilities", () => {
         .filter(([, capability]) => capability.group === "modality")
         .map(([name]) => name),
     ).toEqual(["image", "video", "audio", "3d", "text"]);
+  });
+
+  it("names, for what only code gives a capability's parts, props those parts have", () => {
+    const coded = all.filter(([, capability]) => capability.code);
+    expect(coded.map(([name]) => name)).toEqual(
+      expect.arrayContaining(["discovery", "sync"]),
+    );
+    for (const [name, capability] of coded)
+      for (const [part, props] of Object.entries(capability.code!)) {
+        expect(
+          capability.parts,
+          `${name}: ${part} is one of its parts`,
+        ).toContain(part);
+        const has = findPart(part)?.code.map((each) => each.prop) ?? [];
+        for (const prop of props)
+          expect(
+            has,
+            `${name}: ${part} has no \`${prop}\` that only code gives it (its element's spec)`,
+          ).toContain(prop);
+      }
+  });
+
+  it("lists what means a capability only together as single lowercase words, in two lists or more", () => {
+    const apart = all.filter(([, capability]) => capability.together);
+    expect(apart.map(([name]) => name)).toEqual(
+      expect.arrayContaining(["selection", "sync"]),
+    );
+    for (const [name, capability] of apart) {
+      const lists = capability.together!;
+      // One list alone is `words`: a word is in one list, and each list has one.
+      expect(lists.length, name).toBeGreaterThan(1);
+      const every = lists.flat();
+      expect(new Set(every).size, `${name}: a word is in one list only`).toBe(
+        every.length,
+      );
+      for (const list of lists) {
+        expect(list.length, name).toBeGreaterThan(0);
+        for (const word of list)
+          expect(word, `${name}: "${word}" is one lowercase word`).toMatch(
+            /^[a-z0-9]+$/,
+          );
+      }
+    }
   });
 
   it("shows a second sample beside the first only by addresses of their own, never a mock's path", () => {

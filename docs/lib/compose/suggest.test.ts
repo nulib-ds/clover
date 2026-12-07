@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { CAPABILITIES, GROUPS } from "./capabilities";
+import { CAPABILITIES, type Capability, GROUPS } from "./capabilities";
 import { catalog } from "./catalog";
 import { checkLayout, isViewer } from "./layout";
 import { structureOf } from "./structure";
 import { MOST_NEEDS, needWords, overview, suggest } from "./suggest";
+import { publishedAddress } from "docs/lib/live-code";
+import { RESOURCES } from "docs/lib/part-demo-resources";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -19,6 +21,9 @@ const read = (name: string, file = "manifest.json") => ({
     ),
   )!,
 });
+
+/** The two samples a comparison is started from, by their addresses. */
+const PAIR = [RESOURCES.wave, RESOURCES.fuji].map(publishedAddress);
 
 /** A suggestion that matched, which must hold. */
 function suggested(needs: string[]) {
@@ -200,16 +205,22 @@ describe("suggest", () => {
     expect(viewer.props?.map((prop) => prop.prop)).toEqual(
       catalog().viewer.map((prop) => prop.prop),
     );
-    // What only code gives it: a property, and a callback with its element's event.
+    // What only code gives it: a property, and a callback with its element's event and
+    // what React's is given, where the event carries the same by name (`{ canvasId }`).
     expect(viewer.code).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ prop: "request" }),
         expect.objectContaining({
           prop: "onCanvasChange",
           event: "clover-canvas-change",
+          type: "{ canvasId: string }",
+          react: "onCanvasChange(canvasId)",
         }),
       ]),
     );
+    expect(
+      viewer.code?.find((each) => each.prop === "request"),
+    ).not.toHaveProperty("react");
     // Each template's props by name: a template named gives them whole.
     for (const template of viewer.templates) {
       expect(template).not.toHaveProperty("props");
@@ -274,9 +285,22 @@ describe("suggest", () => {
     expect(root?.code).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ prop: "renderers" }),
+        // Its event's detail is what React's callback is given, whole.
         expect.objectContaining({
           prop: "onContentStateChange",
           event: "clover-content-state-change",
+          react: "onContentStateChange(detail)",
+        }),
+        expect.objectContaining({
+          prop: "onStatusChange",
+          react: "onStatusChange(status, error)",
+        }),
+        // Its element's alone: React reads a Root's Clover with a hook.
+        expect.objectContaining({
+          event: "clover-ready",
+          react: expect.stringMatching(
+            /^React's Root has no such prop.*useClover/,
+          ),
         }),
       ]),
     );
@@ -318,13 +342,231 @@ describe("suggest", () => {
         handled.map((each) => each.capability),
         need,
       ).toEqual(["compare"]);
+      // In the shape comparing takes: two samples, for the addresses chosen to replace.
       expect(layout, need).toEqual({
+        resources: PAIR,
         parts: [{ part: "Label" }, { part: "Body" }],
       });
+      expect(checkLayout(layout).ok, need).toBe(true);
       expect(notes, need).toContainEqual(
         expect.stringMatching(/give the layout `resources`, two to four/),
       );
+      expect(notes, need).toContainEqual(
+        expect.stringMatching(/two of the docs' samples/),
+      );
     }
+    // A resource read is the one compared from: its own address, never the samples'.
+    const own = suggest({ needs: ["compare"] }, read("paged"));
+    expect(own.ok && "layout" in own && own.layout).toMatchObject({
+      resource: "https://example.org/paged/manifest.json",
+    });
+    expect(own.ok && "layout" in own && own.layout).not.toHaveProperty(
+      "resources",
+    );
+  });
+
+  it("answers a research tool's needs with what Clover takes from the page, and what is the page's", () => {
+    const { handled, unknown, layout, parts, notes } = suggested([
+      "compare multiple manifests side by side",
+      "gallery to select items to compare",
+      "faceted filtering by metadata across collections",
+      "sync zoom",
+    ]);
+    expect(unknown).toBeUndefined();
+    const by = (need: RegExp) =>
+      handled
+        .filter((each) => need.test(each.need))
+        .map((each) => each.capability);
+    expect(by(/^compare/)).toEqual(["compare", "panes"]);
+    expect(by(/^gallery/)).toContain("selection");
+    // Facets are the page's index, its results Items': never the Metadata part alone.
+    expect(by(/^faceted/)[0]).toBe("discovery");
+    expect(by(/^sync/)).toEqual(["sync"]);
+    const discovery = handled.find((each) => each.capability === "discovery")!;
+    expect(discovery.page).toMatch(/the page's own index/);
+    expect(discovery.parts).toEqual(["Items"]);
+    expect(discovery.code?.map((each) => `${each.part}.${each.prop}`)).toEqual([
+      "Items.items",
+      "Items.renderItem",
+      "Items.onSelect",
+    ]);
+    // React's is handed the event too, the one a page cancels.
+    expect(
+      discovery.code?.find((each) => each.prop === "onSelect"),
+    ).toMatchObject({ event: "clover-select", react: "onSelect(item, event)" });
+    const selection = handled.find((each) => each.capability === "selection")!;
+    expect(selection.page).toMatch(/a checkbox on each card/);
+    const sync = handled.find((each) => each.capability === "sync")!;
+    // React's `onReady` is given the handle itself, where the event carries `{ handle }`.
+    expect(sync.code).toEqual([
+      {
+        part: "Body",
+        prop: "onReady",
+        event: "clover-ready",
+        type: "{ handle: CloverCanvasHandle }",
+        react: "onReady(handle)",
+        says: expect.any(String),
+      },
+    ]);
+    // The layout is the comparison, each resource in a Root of its own: no Split.
+    expect(layout).toMatchObject({ resources: PAIR });
+    expect(JSON.stringify(layout)).not.toContain("Split");
+    expect(checkLayout(layout).ok).toBe(true);
+    expect(notes).toContainEqual(expect.stringMatching(/has no Split/));
+    // What takes the page's own content is listed, with why, never placed.
+    expect(notes).toContainEqual(
+      expect.stringMatching(/^Items takes your page's own content/),
+    );
+    expect(parts.map((part) => part.name)).toEqual(
+      expect.arrayContaining(["Items", "Thumbnail", "Label", "Body"]),
+    );
+  });
+
+  it("knows browsing, choosing and views in step by a reader's words", () => {
+    const first = (need: string) => suggested([need]).handled[0]?.capability;
+    for (const need of [
+      "facets",
+      "faceted search",
+      "search across collections",
+      "browse across institutions",
+      "filters",
+    ])
+      expect(first(need), need).toBe("discovery");
+    for (const need of [
+      "multi-select",
+      "select items to compare",
+      "checkboxes",
+    ])
+      expect(first(need), need).toBe("selection");
+    for (const need of ["lock zoom", "synchronized", "linked views"])
+      expect(first(need), need).toBe("sync");
+    // A search inside one resource is still Content Search.
+    expect(first("full text search")).toBe("search");
+    expect(first("content search")).toBe("search");
+  });
+
+  it("reads a user's own clauses, their words inflected or apart", () => {
+    // As an agent passed a research tool's needs on (a mock session, 2026-12-07).
+    const { handled, unknown, layout } = suggested([
+      "filter works by collection and subject",
+      "tick up to four in a gallery to compare",
+      "compare side by side",
+      "zoom locked together",
+    ]);
+    expect(unknown).toBeUndefined();
+    const by = (need: RegExp) =>
+      handled
+        .filter((each) => need.test(each.need))
+        .map((each) => each.capability);
+    // A collection there is a field of the page's index, never a IIIF Collection.
+    expect(by(/^filter/)).toEqual(["discovery"]);
+    // Choosing to compare, by words apart, and no template for "a gallery".
+    expect(by(/^tick/)).toEqual(["compare", "selection"]);
+    expect(by(/^compare/)).toEqual(["compare", "panes"]);
+    // Views kept in step ("zoom lock"), before "zoom" is an image's.
+    expect(by(/^zoom/)).toEqual(["sync"]);
+    expect(handled.every((each) => each.capability)).toBe(true);
+    expect(layout).toEqual({
+      resources: PAIR,
+      parts: [{ part: "Label" }, { part: "Body" }],
+    });
+    expect(checkLayout(layout).ok).toBe(true);
+  });
+
+  it("finds a word in its inflections, and a phrase by its words'", () => {
+    const all = (need: string) =>
+      suggested([need]).handled.map((each) => each.capability);
+    for (const need of [
+      "filtered by collection",
+      "faceted by collection and subject",
+      "browsed by collection",
+      "collection filters",
+      "refined results",
+      "facets from controlled vocabularies",
+    ])
+      expect(all(need), need).toEqual(["discovery"]);
+    for (const need of [
+      "ticking items to compare",
+      "pick the ones I want compared",
+      "choosing which works to compare",
+      "selected works go into a comparison",
+      "users tick boxes on the cards",
+      "add to a comparison list",
+      "select several manifests",
+    ])
+      expect(all(need), need).toContain("selection");
+    for (const need of [
+      "zooming locked across views",
+      "pan and zoom together",
+      "the two views move together",
+      "moving one view moves the other in unison",
+      "scrolling in tandem",
+      "keep both images at the same zoom",
+      "views mirrored as I pan",
+      "link views",
+      "synchronise the views",
+    ])
+      expect(all(need), need).toContain("sync");
+    for (const [need, capability] of [
+      ["tagged regions", "annotations"],
+      ["captioned video", "transcripts"],
+      ["oral histories", "audio"],
+      ["scanned books", "image"],
+      ["collated witnesses", "compare"],
+      ["bookmarked views", "content-state"],
+      ["searching inside a book", "search"],
+    ] as const)
+      expect(all(need), need).toContain(capability);
+  });
+
+  it("finds each word of a capability's `together`, said with one from each other list", () => {
+    for (const [name, capability] of Object.entries(CAPABILITIES) as [
+      string,
+      Capability,
+    ][])
+      (capability.together ?? []).forEach((list, at, lists) => {
+        for (const word of list) {
+          const need = lists
+            .map((other, index) => (index === at ? word : other[0]))
+            .join(" and ");
+          // A word no need's stem meets (an inflection, "linked") is written plain.
+          expect(
+            suggested([need]).handled.map((each) => each.capability),
+            `${name}: "${need}"`,
+          ).toContain(name);
+        }
+      });
+  });
+
+  it("takes no word for another: a plain word is no inflection of it, nor words apart a phrase", () => {
+    const all = (need: string) => {
+      const result = suggest({ needs: [need] });
+      if (!result.ok || !("handled" in result)) throw new Error(need);
+      return result.handled.map((each) => each.capability);
+    };
+    for (const [need, never] of [
+      ["zoom into an image", "sync"],
+      ["a mirrored image", "sync"],
+      // A transcript scrolls with, and follows, its recording: no view in step.
+      ["scroll the transcript and follow the video", "sync"],
+      ["transcript and video scroll together", "sync"],
+      // "Together with" is "along with".
+      ["deep zoom images together with metadata", "sync"],
+      ["compare two manuscripts", "selection"],
+      ["pick a member of a collection", "selection"],
+      ["check whether Clover can compare two images", "selection"],
+      ["mark a region and compare", "selection"],
+      // No word is cut to fewer than four letters.
+      ["do not zoom", "annotations"],
+      // "Recording", "loading", "renderings" and "reading" are in the vocabulary.
+      ["show the catalog record", "audio"],
+      ["load a manifest from its address", "status"],
+      ["render an image", "downloads"],
+      ["read the label", "text"],
+    ] as const)
+      expect(all(need), need).not.toContain(never);
+    expect(all("not sure")).toEqual([]);
+    expect(all("render an image")).toEqual(["image"]);
   });
 
   it("reads every phrase of a need, the longest first", () => {
@@ -340,27 +582,11 @@ describe("suggest", () => {
     expect(handled.every((each) => each.need.startsWith("compare two"))).toBe(
       true,
     );
-    // The title stays over the panes; the manuscript's text is its annotations.
+    // Each resource in a Root of its own, titled, so no Split: the manuscript's text is
+    // its annotations, under its Body.
     expect(layout).toEqual({
-      parts: [
-        { part: "Label" },
-        {
-          part: "Split",
-          children: [
-            {
-              part: "SplitPane",
-              props: { min: "16rem" },
-              children: [{ part: "Body" }],
-            },
-            { part: "SplitHandle" },
-            {
-              part: "SplitPane",
-              props: { size: "24rem", min: "14rem" },
-              children: [{ part: "Annotations" }],
-            },
-          ],
-        },
-      ],
+      resources: PAIR,
+      parts: [{ part: "Label" }, { part: "Body" }, { part: "Annotations" }],
     });
     expect(checkLayout(layout).ok).toBe(true);
     // One phrase, not its words apart: a search, never an image's "text".

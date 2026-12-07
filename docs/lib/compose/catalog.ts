@@ -56,6 +56,13 @@ export interface CodeInfo {
   event?: string;
   /** As TypeScript writes it: a property's type, or an event's `detail`. */
   type: string;
+  /**
+   * A callback as React calls it, its arguments by name (`onStatusChange(status, error)`):
+   * what its element's event carries as its `detail`'s properties (`{ status, error }`),
+   * so React's `onReady` is given the handle itself, where the event has `{ handle }`. A
+   * sentence instead, where React has no such callback (`IN_REACT`).
+   */
+  react?: string;
   description: string;
 }
 
@@ -154,6 +161,21 @@ const DOCUMENTED_ON: Record<string, string> = {
   Tip: "/docs/composing/customizing#controls-of-your-own",
 };
 
+/**
+ * What React's callback is given, where it is not its event's `detail` by its names, by
+ * element (`catalog.test.ts` reads each from its part's own props): Items' `onSelect` is
+ * handed the event after the item, the one a page cancels (`event.preventDefault()`), as
+ * it cancels the element's; and a root's `clover-ready` is its element's alone, as React
+ * reads a Root's Clover with its hooks.
+ */
+const IN_REACT: Record<string, Record<string, string>> = {
+  "clover-items": { onSelect: "onSelect(item, event)" },
+  "clover-root": {
+    onReady:
+      "React's Root has no such prop: a component inside it reads its Clover with a hook, as `useClover()`.",
+  },
+};
+
 /** An element's part: `clover-required-statement` is `RequiredStatement`. */
 export const partName = (tag: string) =>
   tag
@@ -197,8 +219,16 @@ function propsOf(spec: ElementSpec, docs: ElementDocs): PropInfo[] {
 }
 
 /**
+ * A callback as React calls it: its event's `detail` names its arguments in order, or is
+ * its first as it is (`"first"`), which React is then given whole.
+ */
+export const reactCall = (prop: string, detail: readonly string[] | "first") =>
+  `${prop}(${detail === "first" ? "detail" : detail.join(", ")})`;
+
+/**
  * What only code can give an element: its properties no attribute carries, then its
- * callbacks, each with the event its element sends, as its docs describe them.
+ * callbacks, each with the event its element sends, as its docs describe them, and what
+ * React's is given.
  */
 function codeOf(spec: ElementSpec, docs: ElementDocs): CodeInfo[] {
   const carried = new Set(Object.values(spec.attributes).map((a) => a.prop));
@@ -210,10 +240,11 @@ function codeOf(spec: ElementSpec, docs: ElementDocs): CodeInfo[] {
         type: docs.properties?.[prop]?.type ?? "",
         description: docs.properties?.[prop]?.description ?? "",
       })),
-    ...Object.entries(spec.events ?? {}).map(([event, { prop }]) => ({
+    ...Object.entries(spec.events ?? {}).map(([event, { prop, detail }]) => ({
       prop,
       event,
       type: docs.events?.[event]?.detail ?? "",
+      react: IN_REACT[spec.tag]?.[prop] ?? reactCall(prop, detail),
       description: docs.events?.[event]?.description ?? "",
     })),
   ];

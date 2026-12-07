@@ -17,7 +17,8 @@ import {
 import { type Layout, type LayoutNode, closest } from "docs/lib/compose/layout";
 import type { Structure } from "docs/lib/compose/structure";
 import { USE_CASES } from "docs/lib/compose/use-cases";
-import { pageAddress } from "docs/lib/live-code";
+import { pageAddress, publishedAddress } from "docs/lib/live-code";
+import { type PartDemoResource, RESOURCES } from "docs/lib/part-demo-resources";
 
 /**
  * What a page needs, in a reader's words ("3D", "captions", "a map", "metadata"), as
@@ -28,8 +29,11 @@ import { pageAddress } from "docs/lib/live-code";
  * names of the parts, the IIIF properties, the Viewer, its templates and the Root, so a
  * capability, part or template Clover gains is one a need can name. A need may mean
  * several things (a newspaper: its pages, their text, a search, its articles), and gets
- * them all. What a need names comes whole: a part's props and what only code gives it,
- * the Viewer's and a template's props, the Root's.
+ * them all. A need is as often a clause of a user's own ("zoom locked together", "tick up
+ * to four in a gallery to compare"), so a word is found in its inflections (`stem`), and
+ * what is said only in words apart by those words (`together`). What a need names comes
+ * whole: a part's props and what only code gives it, the Viewer's and a template's props,
+ * the Root's.
  *
  * Given a resource's structure (`read-resource.ts`), it says what the resource
  * has, in Clover's terms, each with its evidence in counts and checked tokens, and starts
@@ -49,7 +53,11 @@ export interface Handled {
   /** Or a group of capabilities ("research"), each to ask for by its name (`covers`). */
   group?: CapabilityGroup;
   says: string;
+  /** What the page itself does, which Clover takes from it (`capabilities.ts`' `page`). */
+  page?: string;
   parts: string[];
+  /** What only code gives its parts for it, each whole, by part. */
+  code?: (CodeOnly & { part: string })[];
   covers?: Listed[];
 }
 
@@ -72,6 +80,11 @@ export interface CodeOnly {
   event?: string;
   /** As TypeScript writes it: a property's type, or the event's `detail`. */
   type?: string;
+  /**
+   * A callback as React calls it, its arguments by name: `onReady(handle)`, where its
+   * element's event carries `{ handle }`. A sentence, where React has no such callback.
+   */
+  react?: string;
   says: string;
 }
 
@@ -135,6 +148,8 @@ export interface RootSummary {
 export interface Listed {
   name: string;
   says: string;
+  /** What the page itself does for it. */
+  page?: string;
   parts: string[];
 }
 
@@ -211,6 +226,39 @@ const singular = (word: string) =>
     ? word.slice(0, -1)
     : word;
 
+/**
+ * A word with its ending off, so the ways one word is said meet: its plural ("galleries"
+ * is "gallery"), and, of a word in use (`inflected`), its "-ing" and "-ed" ("locked" is
+ * "lock", "comparing" "compare", "panning" "pan"). An "-ing" or "-ed" comes off only where
+ * four letters or more are left, so "moved" and "paged" stay whole, and a final "e" the
+ * same, so "not" never meets "notes".
+ */
+function baseOf(word: string, inflected: boolean) {
+  let cut =
+    word.length > 4 && word.endsWith("ies")
+      ? `${word.slice(0, -3)}y`
+      : singular(word);
+  if (inflected) cut = cut.replace(/^(.{4,})(?:ing|ed)$/, "$1");
+  if (cut.length > 4 && cut.endsWith("e")) cut = cut.slice(0, -1);
+  // A plural in "-es" meets its word ("canvases", "canvas"), and "pann", of "panning", "pan".
+  return singular(cut).replace(/([b-df-hj-np-tv-z])\1$/, "$1");
+}
+
+/** A word of a need, its inflection off: "zoomed", "zooming" and "zooms" are "zoom". */
+const stem = (word: string) => baseOf(word, true);
+
+/**
+ * A phrase of the vocabulary, as a need's stems find it. In a phrase of two words or
+ * more, each word's inflection is off, as a need's are, so "link views" is "linked
+ * views". One word alone keeps its "-ing" or "-ed": an inflection is read as its plain
+ * word ("zoomed" is "zoom"), never a plain word as an inflection of it, or "record" would
+ * be a recording, "load" loading and "render" a rendering.
+ */
+const stemmed = (phrase: string) => {
+  const said = phrase.split(" ");
+  return said.length > 1 ? said.map(stem).join(" ") : baseOf(phrase, false);
+};
+
 /** A name's words: `requiredStatement` is "required statement", `own-controls` "own controls". */
 const spelled = (name: string) =>
   plainly(name.replace(/([a-z])([A-Z])/g, "$1 $2"));
@@ -228,6 +276,10 @@ interface Vocabulary {
   words: Map<string, Meaning[]>;
   /** Words that mean it only as the whole need: a template's bare name ("document"). */
   whole: Map<string, Meaning[]>;
+  /** The same words by their stems (`stemmed`), for a need that says one another way. */
+  stems: Map<string, Meaning[]>;
+  /** Capabilities by words apart, one from each list (`capabilities.ts`' `together`). */
+  together: [capability: string, lists: string[][]][];
 }
 
 const same = (a: Meaning) => (b: Meaning) =>
@@ -241,23 +293,28 @@ const MOST_WORDS = 4;
  * Viewer and its templates, the Root, and the groups. The first to take a word keeps it,
  * but among `capabilities.ts`' own entries, where a word may be several of them (a
  * newspaper). A template's bare name means it only as the whole need, as "document" and
- * "default" are ordinary words inside one.
+ * "default" are ordinary words inside one, so it has no stem either.
  */
 function vocabularyOf(): Vocabulary {
   const words = new Map<string, Meaning[]>();
   const whole = new Map<string, Meaning[]>();
+  const stems = new Map<string, Meaning[]>();
+  const together: Vocabulary["together"] = [];
   const add = (
     into: Map<string, Meaning[]>,
     word: string,
     meaning: Meaning,
     shared = false,
   ) => {
-    for (const each of new Set([plainly(word), singular(plainly(word))])) {
-      if (!each) continue;
-      const held = into.get(each);
-      if (!held) into.set(each, [meaning]);
+    const keep = (kept: Map<string, Meaning[]>, each: string) => {
+      if (!each) return;
+      const held = kept.get(each);
+      if (!held) kept.set(each, [meaning]);
       else if (shared && !held.some(same(meaning))) held.push(meaning);
-    }
+    };
+    for (const each of new Set([plainly(word), singular(plainly(word))]))
+      keep(into, each);
+    if (into === words) keep(stems, stemmed(plainly(word)));
   };
   for (const [name, capability] of Object.entries(capabilities())) {
     const meaning = { capability: name };
@@ -265,6 +322,13 @@ function vocabularyOf(): Vocabulary {
     add(words, spelled(name), meaning, own);
     add(words, name, meaning, own);
     for (const word of capability.words ?? []) add(words, word, meaning, own);
+    if (capability.together)
+      together.push([
+        name,
+        capability.together.map((list) =>
+          list.map((word) => baseOf(word, false)),
+        ),
+      ]);
   }
   for (const part of catalog().parts) {
     add(words, spelled(part.name), { part: part.name });
@@ -284,23 +348,33 @@ function vocabularyOf(): Vocabulary {
     { words: readonly string[] },
   ][])
     for (const word of [group, ...said]) add(words, word, { group });
-  return { words, whole };
+  return { words, whole, stems, together };
 }
 
 /**
  * What a need means: its words whole, else every phrase of the vocabulary inside them,
  * the longest first from each word on, so "compare two manuscripts" is comparing and a
- * manuscript, and "full text search" is one thing, not three. A list for each phrase
- * found, as one phrase may be several things (a manuscript: its pages and their text).
+ * manuscript, and "full text search" is one thing, not three. A phrase is found as it is
+ * written, then by its stems, so "zoom locked" is views kept in step ("zoom lock") before
+ * "zoom" is an image's. Then what its words mean only together, wherever they are in it
+ * ("tick up to four in a gallery to compare"). A list for each phrase found, as one
+ * phrase may be several things (a manuscript: its pages and their text).
  */
-function meaningsOf(need: string, { words, whole }: Vocabulary): Meaning[][] {
-  const plain = plainly(need);
-  const exact =
-    whole.get(plain) ?? words.get(plain) ?? words.get(singular(plain));
+function meaningsOf(
+  need: string,
+  { words, whole, stems, together }: Vocabulary,
+): Meaning[][] {
+  const said = plainly(need);
+  const exact = whole.get(said) ?? words.get(said) ?? words.get(singular(said));
   if (exact) return [exact];
-  const tokens = plain.split(" ").filter(Boolean);
+  const tokens = said.split(" ").filter(Boolean);
   const seen: Meaning[] = [];
   const found: Meaning[][] = [];
+  const take = (meanings: Meaning[]) => {
+    const fresh = meanings.filter((meaning) => !seen.some(same(meaning)));
+    seen.push(...fresh);
+    if (fresh.length) found.push(fresh);
+  };
   for (let at = 0; at < tokens.length; ) {
     let taken = 0;
     for (
@@ -312,15 +386,23 @@ function meaningsOf(need: string, { words, whole }: Vocabulary): Meaning[][] {
       const last = singular(phrase[length - 1]);
       const meanings =
         words.get(phrase.join(" ")) ??
-        words.get([...phrase.slice(0, -1), last].join(" "));
+        words.get([...phrase.slice(0, -1), last].join(" ")) ??
+        stems.get(phrase.map(stem).join(" "));
       if (!meanings) continue;
-      const fresh = meanings.filter((meaning) => !seen.some(same(meaning)));
-      seen.push(...fresh);
-      if (fresh.length) found.push(fresh);
+      take(meanings);
       taken = length;
     }
     at += taken || 1;
   }
+  // "Together with" is "along with", never "in step": that "together" is no word of it.
+  const apart = new Set(
+    tokens
+      .filter((word, at) => word !== "together" || tokens[at + 1] !== "with")
+      .map(stem),
+  );
+  for (const [capability, lists] of together)
+    if (lists.every((list) => list.some((word) => apart.has(word))))
+      take([{ capability }]);
   return found;
 }
 
@@ -359,13 +441,14 @@ const codeOf = (infos: CodeInfo[]): CodeOnly[] =>
     prop: info.prop,
     ...(info.event && { event: info.event }),
     ...(info.type && { type: info.type }),
+    ...(info.react && { react: info.react }),
     says: info.description,
   }));
 
 /**
  * A part as an answer gives it: what it is, each prop with what it does, and its docs.
  * What only code gives it is by name, or whole (`whole`) for a part a need named: each
- * property and callback, with the event its element sends.
+ * property and callback, with the event its element sends and what React's is given.
  */
 export function summary(part: PartInfo, whole = false): PartSummary {
   return {
@@ -439,6 +522,7 @@ export function overview(): Overview {
     groups[capability.group ?? "more"].push({
       name,
       says: capability.says,
+      ...(capability.page && { page: capability.page }),
       parts: [...capability.parts],
     });
   // A IIIF property's capability is its part's, said once there: by its name alone.
@@ -631,6 +715,17 @@ function leadOf(capability: Capability) {
   return BODY_DRAWS.includes(first) ? "Body" : first;
 }
 
+/** What only code gives a capability's parts for it, each whole (`capabilities.ts`' `code`). */
+const codeFor = (capability: Capability) =>
+  Object.entries(capability.code ?? {}).flatMap(([name, props]) =>
+    codeOf(
+      findPart(name)!.code.filter((info) => props.includes(info.prop)),
+    ).map((each) => ({ part: name, ...each })),
+  );
+
+/** The parts a Split lays out, the panes of one Root. */
+const SPLIT = new Set(["Split", "SplitPane", "SplitHandle"]);
+
 const listedAs = (names: string[]) =>
   names.length > 1
     ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
@@ -677,7 +772,8 @@ export function suggest(
   // Set as each need is read (`meant`, below), so held as booleans, not as `false`.
   let viewer = false as boolean;
   let root = false as boolean;
-  let beside = false as boolean;
+  // Two samples to compare, where a need is two resources at once (`beside`).
+  let pair: [PartDemoResource, PartDemoResource] | undefined;
 
   /*
    * A part into the layout: Body first, where it follows or moves what Body draws. What
@@ -736,14 +832,18 @@ export function suggest(
     for (const meaning of meanings) {
       if ("capability" in meaning) {
         const capability = all[meaning.capability];
+        const code = codeFor(capability);
         handled.push({
           need,
           capability: meaning.capability,
           says: capability.says,
+          ...(capability.page && { page: capability.page }),
           parts: [...capability.parts],
+          ...(code.length && { code }),
         });
         for (const part of capability.parts) listed.add(part);
-        if (capability.beside) beside = true;
+        if (capability.beside)
+          pair ??= [capability.resource!, capability.beside];
         const lead = leadOf(capability);
         const viewed = capability.parts.some(
           (name) => name === "Body" || BODY_DRAWS.includes(name),
@@ -823,7 +923,18 @@ export function suggest(
    * Comparing is two resources or more, side by side: each is titled, so they are told
    * apart, and the layout takes their addresses (`resources`).
    */
-  if (beside) {
+  if (pair) {
+    // Each resource is in a Root of its own, in the code's grid: a Split is one Root's.
+    if (placed.some((name) => SPLIT.has(name))) {
+      placed.splice(
+        0,
+        placed.length,
+        ...placed.filter((name) => !SPLIT.has(name)),
+      );
+      notes.push(
+        "Side by side, each resource is in a Root of its own, in a grid that stacks where the page is narrow, so the layout has no Split: a Split's panes are one Root's.",
+      );
+    }
     if (!placed.includes("Label")) placed.unshift("Label");
     notes.push(
       "To compare resources side by side, give the layout `resources`, two to four addresses, in place of `resource`: each is shown in a Root, or a Viewer, of its own. Give its Label `as`, a heading, so each is titled.",
@@ -881,7 +992,19 @@ export function suggest(
    * Viewer lays out its parts itself; else the parts placed, in a Root.
    */
   const ready = viewer || templates.length > 0;
-  const resource = read && { resource: read.address };
+  /*
+   * The resource it reads: the one read, else, to compare, two samples side by side, so
+   * the layout is written as comparing is, for the addresses chosen to take their place.
+   */
+  const resource = read
+    ? { resource: read.address }
+    : pair && {
+        resources: pair.map((name) => publishedAddress(RESOURCES[name])),
+      };
+  if (!read && pair)
+    notes.push(
+      "The layout's `resources` are two of the docs' samples: put the addresses chosen in their place.",
+    );
   const layout: Layout | undefined = ready
     ? { ...resource, viewer: templates[0] ? { template: templates[0] } : {} }
     : nodes.length
