@@ -24,6 +24,20 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `node_modules/@nulib/clover/llms.txt`." Nothing to change, and nothing more for a page
   to load.
 
+### Fixed
+
+- **A stream that cannot be loaded says so in the Body.** Where hls.js could not load
+  an HLS stream (its playlist or segments answering 401, 403 or 404, as media behind
+  access control answers until access is granted, or refused by CORS), the Body stayed
+  empty and said nothing: hls.js plays a stream through Media Source Extensions, so the
+  element sent no `error` of its own. Once hls.js gives up on the stream, the Body says
+  "This video could not be loaded." (or "This audio could not be loaded.") in its
+  middle, in the same status it gives when the browser cannot load a video or audio
+  file, until another source takes its place. Errors hls.js recovers from are still
+  left to it. Nothing to change. Budget raised to the next 50 B over what is measured
+  (`build/size-budget.json`): the Document template's to first view, 109,250 B gzip. It
+  loads none of this, but the names of the chunks it loads change with it.
+
 ## [4.13.1] - 2026-12-06
 
 ### Fixed

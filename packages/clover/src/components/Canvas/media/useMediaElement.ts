@@ -34,6 +34,20 @@ export interface MediaElementOptions {
 }
 
 /**
+ * Sent at the element when hls.js gives up on its stream (a playlist or segment that
+ * answers 401, 403 or 404, or that CORS refuses, with no other to try), as the element
+ * itself says nothing: hls.js feeds it through Media Source Extensions, so no `error` of
+ * its own comes. `streamFailed` says so from then on.
+ */
+export const STREAM_FAILED = "clover-stream-failed";
+
+const failedStreams = new WeakSet<HTMLMediaElement>();
+
+/** Whether hls.js gave up on the element's stream, for as long as the element lasts. */
+export const streamFailed = (element: HTMLMediaElement): boolean =>
+  failedStreams.has(element);
+
+/**
  * The media element for a Canvas's video or sound, made imperatively.
  *
  * Not JSX: the renderer moves the element into its DOM layer, and React must not try to
@@ -43,7 +57,8 @@ export interface MediaElementOptions {
  * - HLS plays through `hls.js` wherever Media Source Extensions let it run, imported only
  *   for an HLS source. Native HLS is the fallback where they cannot (older iOS). A native
  *   `canPlayType` no longer means Safari: Chromium plays HLS natively too, and there a
- *   video can stall at its first frame.
+ *   video can stall at its first frame. A stream hls.js gives up on is said at the
+ *   element (`STREAM_FAILED`), as the element says nothing of it.
  * - Each WebVTT caption file becomes a `<track>`, `hidden`: Clover draws the cues itself,
  *   so they stay readable at any zoom. Which track shows, and how, is
  *   `useCaptionTracks`' to keep, with those the media carries itself.
@@ -117,6 +132,17 @@ export function useMediaElement(
                 xhr.setRequestHeader(name, value);
               }
             },
+          });
+          /*
+           * A fatal error is hls.js giving up, its own recovery spent: it loads no more.
+           * One it recovers from is left to it. hls.js settles `fatal` before any listener
+           * added after the instance is made, and this one listens before the playlist is
+           * asked for.
+           */
+          instance.on(Hls.Events.ERROR, (_event, { fatal }) => {
+            if (!fatal) return;
+            failedStreams.add(video);
+            video.dispatchEvent(new Event(STREAM_FAILED));
           });
           instance.loadSource(media.src);
           instance.attachMedia(video);

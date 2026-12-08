@@ -19,7 +19,12 @@ import Transport, { type TransportChapter } from "./Transport";
 import type { SeekMark } from "./SeekMarks";
 import { type CaptionOption, useCaptionTracks } from "./useCaptionTracks";
 import { useMediaController } from "./useMediaController";
-import { captionName, useMediaElement } from "./useMediaElement";
+import {
+  STREAM_FAILED,
+  captionName,
+  streamFailed,
+  useMediaElement,
+} from "./useMediaElement";
 import { cueText } from "../../../core/vtt";
 import { type CanvasSurface, hasCamera } from "../surface";
 import type { Rect } from "../../../lib/renderer";
@@ -524,23 +529,25 @@ const MediaBody: React.FC<MediaBodyProps> = ({
 
 export default MediaBody;
 
+/** What changes whether the element failed; a new source (`loadstart`) clears its `error`. */
+const FAILURES = ["error", "loadstart", STREAM_FAILED];
+
 /**
- * Whether the element could not load what it was given (its `error`, a source that
- * answers with an error or that the browser cannot play), until it is given another.
+ * Whether the element could not load what it was given: its `error` (a source that
+ * answers with an error, or that the browser cannot play), until it is given another;
+ * or hls.js gave up on its stream (`streamFailed`), for the element's life, as another
+ * stream comes with another element.
  */
 function useMediaFailed(element: HTMLVideoElement | null) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    setFailed(Boolean(element?.error));
+    const read = () =>
+      setFailed(Boolean(element && (element.error || streamFailed(element))));
+    read();
     if (!element) return;
-    const fail = () => setFailed(Boolean(element.error));
-    const retry = () => setFailed(false);
-    element.addEventListener("error", fail);
-    element.addEventListener("loadstart", retry);
-    return () => {
-      element.removeEventListener("error", fail);
-      element.removeEventListener("loadstart", retry);
-    };
+    FAILURES.forEach((type) => element.addEventListener(type, read));
+    return () =>
+      FAILURES.forEach((type) => element.removeEventListener(type, read));
   }, [element]);
   return failed;
 }

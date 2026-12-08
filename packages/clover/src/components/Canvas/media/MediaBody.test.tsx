@@ -14,6 +14,7 @@ import { fillRect } from "./MediaBody";
 import { chapterAt } from "./Transport";
 import { alongBar, gapsOf, lengthOnBar } from "./seekGaps";
 import { type FakeTrack, FakeTrackList } from "../testing/textTracks";
+import { hls, sendHlsError } from "../testing/hls";
 import { stubViewport } from "../testing/viewport";
 import { formatTime } from "./useMediaController";
 import audioJson from "../../../fixtures/iiif-cookbook/0002-mvm-audio.json";
@@ -45,6 +46,9 @@ vi.mock("../../../lib/renderer", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../lib/renderer")>()),
   CanvasRenderer: vi.fn().mockImplementation(() => renderer),
 }));
+
+// A stream (HLS) plays through hls.js, which jsdom cannot run: a stand-in for it.
+vi.mock("hls.js", () => import("../testing/hls"));
 
 let paused = true;
 const play = vi.fn(function (this: HTMLMediaElement) {
@@ -1433,6 +1437,70 @@ describe("Canvas media", () => {
     expect(screen.getByTestId("clover-canvas")).not.toHaveAttribute(
       "data-controls",
     );
+  });
+});
+
+/*
+ * A stream whose playlist answers 401, 403 or 404, or that CORS refuses: hls.js plays it
+ * through Media Source Extensions, so the element fires no `error`, and hls.js gives up.
+ * The Body says so, as it says of a film the browser cannot load (WCAG 4.1.3).
+ */
+describe("a stream hls.js gives up on", () => {
+  /** A Canvas's recording as a stream: Cookbook 0003's film, or 0002's sound. */
+  const stream = (resource: any, src: string) => {
+    const canvas = structuredClone(resource.items[0]);
+    Object.assign(canvas.items[0].items[0].body, {
+      id: src,
+      format: "application/vnd.apple.mpegurl",
+    });
+    return [canvas];
+  };
+  const NOTE = "This video could not be loaded.";
+
+  it("says in the middle of the Body that its video could not be loaded, until another comes", async () => {
+    const onMediaElement = vi.fn();
+    const { rerender } = render(
+      <Canvas
+        canvases={stream(video, "https://example.org/a/master.m3u8")}
+        onMediaElement={onMediaElement}
+      />,
+    );
+    await transport();
+    const element = onMediaElement.mock.calls.at(-1)?.[0];
+    await waitFor(() => expect(hls.attachMedia).toHaveBeenCalledWith(element));
+
+    // One it recovers from is hls.js's own: nothing said.
+    act(() => sendHlsError({ fatal: false, details: "fragLoadError" }));
+    expect(screen.queryByText(NOTE)).toBeNull();
+
+    act(() => sendHlsError({ fatal: true, details: "manifestLoadError" }));
+    const note = await screen.findByText(NOTE);
+    expect(note.closest("[role]")).toHaveAttribute("role", "status");
+    // The element's `loadstart` as hls.js attaches, even after, starts no new source.
+    fireEvent(element, new Event("loadstart"));
+    expect(screen.getByText(NOTE)).toBeInTheDocument();
+
+    // Another source, on another element: nothing failed there.
+    rerender(
+      <Canvas
+        canvases={stream(video, "https://example.org/b/master.m3u8")}
+        onMediaElement={onMediaElement}
+      />,
+    );
+    await waitFor(() => expect(screen.queryByText(NOTE)).toBeNull());
+    expect(onMediaElement.mock.calls.at(-1)?.[0]).not.toBe(element);
+  });
+
+  it("says so of a stream of sound, in its player", async () => {
+    render(
+      <Canvas canvases={stream(audio, "https://example.org/a/master.m3u8")} />,
+    );
+    await transport();
+    expect(screen.getByTestId("clover-canvas")).toHaveAttribute("data-player");
+    await waitFor(() => expect(hls.attachMedia).toHaveBeenCalled());
+    act(() => sendHlsError({ fatal: true, details: "manifestLoadError" }));
+    const note = await screen.findByText("This audio could not be loaded.");
+    expect(note.closest("[role]")).toHaveAttribute("role", "status");
   });
 });
 
