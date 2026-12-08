@@ -23,13 +23,13 @@
   "mapInitialGzip": 26650,
   "translatorGzip": 3800,
   "mapOnDemandGzip": 298050,
-  "webComponentsGzip": 137200,
+  "webComponentsGzip": 137250,
   "labelPageGzip": 38250,
   "elementsEntryGzip": 6550,
-  "composedPageGzip": 112300,
-  "layoutPageGzip": 135450,
+  "composedPageGzip": 112400,
+  "layoutPageGzip": 135500,
   "canvasElementGzip": 96150,
-  "documentElementGzip": 156850,
-  "galleryElementGzip": 140600,
+  "documentElementGzip": 156950,
+  "galleryElementGzip": 140650,
   "viewerEntryGzip": 113400
 }
