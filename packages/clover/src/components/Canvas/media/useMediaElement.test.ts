@@ -1,26 +1,14 @@
 import { renderHook, waitFor } from "@testing-library/react";
 
 import type { MediaPlacement } from "../layout";
-import { useMediaElement } from "./useMediaElement";
+import { hls, sendHlsError } from "../testing/hls";
+import {
+  STREAM_FAILED,
+  streamFailed,
+  useMediaElement,
+} from "./useMediaElement";
 
-const hls = vi.hoisted(() => ({
-  supported: true,
-  loadSource: vi.fn(),
-  attachMedia: vi.fn(),
-  destroy: vi.fn(),
-}));
-
-// A class, not `vi.fn()`: `restoreAllMocks` after each test would strip a mocked
-// constructor's implementation, and the next `new Hls()` would have no methods.
-vi.mock("hls.js", () => {
-  class Hls {
-    static isSupported = () => hls.supported;
-    loadSource = hls.loadSource;
-    attachMedia = hls.attachMedia;
-    destroy = hls.destroy;
-  }
-  return { default: Hls };
-});
+vi.mock("hls.js", () => import("../testing/hls"));
 
 const media = (src: string, format?: string): MediaPlacement => ({
   id: src,
@@ -61,6 +49,50 @@ describe("useMediaElement", () => {
     expect(hls.loadSource).toHaveBeenCalledWith(STREAM);
     expect(hls.attachMedia).toHaveBeenCalledWith(result.current);
     expect(result.current?.getAttribute("src")).toBeNull();
+  });
+
+  /*
+   * A stream plays through Media Source Extensions, so the element fires no `error` of
+   * its own when its playlist answers 401, 403 or 404, or CORS refuses it: hls.js gives
+   * up, and the element is told, and marked, from then on.
+   */
+  it("says at the element when hls.js gives up on its stream, and nothing of what it recovers from", async () => {
+    const { result } = renderHook(() => useMediaElement(media(STREAM), {}));
+    await waitFor(() => expect(hls.attachMedia).toHaveBeenCalled());
+    // Heard from before the playlist is asked for.
+    expect(hls.on).toHaveBeenCalledWith("hlsError", expect.any(Function));
+    expect(hls.on.mock.invocationCallOrder[0]).toBeLessThan(
+      hls.loadSource.mock.invocationCallOrder[0],
+    );
+    const video = result.current!;
+    const sent = vi.fn();
+    video.addEventListener(STREAM_FAILED, sent);
+
+    // A segment it may try again, or find in another rendition: hls.js's own.
+    sendHlsError({ fatal: false, details: "fragLoadError" });
+    expect(sent).not.toHaveBeenCalled();
+    expect(streamFailed(video)).toBe(false);
+
+    sendHlsError({ fatal: true, details: "manifestLoadError" });
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(streamFailed(video)).toBe(true);
+  });
+
+  it("starts another source on another element, which nothing has failed", async () => {
+    const { result, rerender } = renderHook(
+      ({ src }) => useMediaElement(media(src), {}),
+      { initialProps: { src: STREAM } },
+    );
+    await waitFor(() => expect(hls.attachMedia).toHaveBeenCalled());
+    const failed = result.current!;
+    sendHlsError({ fatal: true, details: "manifestLoadError" });
+    expect(streamFailed(failed)).toBe(true);
+
+    rerender({ src: "https://example.org/stream/other.m3u8" });
+    await waitFor(() => expect(hls.attachMedia).toHaveBeenCalledTimes(2));
+    expect(hls.destroy).toHaveBeenCalledTimes(1);
+    expect(result.current).not.toBe(failed);
+    expect(streamFailed(result.current!)).toBe(false);
   });
 
   it("falls back to native HLS where hls.js cannot run", async () => {

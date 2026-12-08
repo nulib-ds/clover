@@ -1246,8 +1246,8 @@ every rule below.
   `e2e/vite.config.mjs`). The main projects run React 18, from `e2e/react18` (port
   4321), and `react19` runs Chromium on React 19, from `e2e/react19` (a second server, on
   port 4322). A third serves the elements' page (`e2e/elements`, port 4323), which
-  `split-layouts.spec.ts` opens. Run `npm ci` in both once; the config says which is
-  missing. The unit
+  `split-layouts.spec.ts` and `stream.spec.ts` open. Run `npm ci` in both once; the
+  config says which is missing. The unit
   tests' React 18 project uses `e2e/react18` too. Keep the package's peers in step: a
   React it supports is a React a project runs.
   `react.spec.ts` checks that each project runs the React it says. When the root's React
@@ -4123,9 +4123,10 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
     times them). Its layout of the containers is a `<clover-split>` that floats its
     panel's pane over the Body where they do not fit (it stacked them under 40rem until
     2026-12-04). It is checked by hand (keyboard, the accessibility tree, axe, 320px,
-    light and dark); the one Playwright spec that opens the elements is
+    light and dark); the Playwright specs that open the elements are
     `split-layouts.spec.ts`, on `e2e/elements/split.html`, a page of one Split's layout,
-    and CI runs no end-to-end tests. axe
+    and `stream.spec.ts`, which puts a `<clover-viewer>`, `<clover-canvas>` or
+    `<clover-timeline>` in place of the page's own, and CI runs no end-to-end tests. axe
     reads a page that paints no ground as white, so the page paints its own
     (`background: Canvas`), or a dark mode's text reads as failing 1.4.3.
 - **Renderers** (`components/Body/renderers.ts`): `renderers` on `Root` go into the

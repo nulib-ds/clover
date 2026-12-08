@@ -2,7 +2,7 @@
  * The end-to-end harness: one scene of @nulib/clover, chosen by the query string, over
  * the package's source.
  *
- *   ?scene=viewer|items|document|gallery|composed|collection|map|panel|timeline|scene|search|edge|split
+ *   ?scene=viewer|items|document|gallery|composed|collection|map|panel|canvas|timeline|scene|search|edge|split
  *                                          what to render (default
  *                                          viewer, in its Default template; document
  *                                          and gallery are the Viewer in those
@@ -15,8 +15,9 @@
  *                                          links, in a narrow scrolling pane;
  *                                          `collection` is a Root's title, its
  *                                          CollectionSelect, its Status and the Canvas;
- *                                          `timeline` and `scene` are a Timeline and a
- *                                          Scene alone, loading the content themselves;
+ *                                          `canvas`, `timeline` and `scene` are a
+ *                                          Canvas, a Timeline and a Scene alone,
+ *                                          loading the content themselves;
  *                                          `compare` is the Scene twice, drawn by
  *                                          three.js and by Clover's own renderer;
  *                                          `search` is a Root's Search by itself, its
@@ -280,6 +281,12 @@ function Scene() {
           <Clover.Label as="h1" />
           <Clover.Search sticky />
         </Clover.Root>
+      );
+    case "canvas":
+      return (
+        <div style={{ height: "60vh" }}>
+          <Clover.Canvas iiifContent={content} options={{ request }} />
+        </div>
       );
     case "timeline":
       return (
