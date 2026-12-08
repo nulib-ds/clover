@@ -190,7 +190,8 @@
   touch-action: pan-x pan-y;
 }
 
-:fullscreen .clover-canvas-viewport[data-cooperative] {
+:fullscreen .clover-canvas-viewport[data-cooperative],
+[data-fill-screen] .clover-canvas-viewport[data-cooperative] {
   touch-action: none;
 }
 

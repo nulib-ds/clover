@@ -26,6 +26,13 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Full screen on iPhone.** An image's or a Scene's Full screen control was hidden on
+  iPhone Safari, which allows full screen on a video alone. It shows there now, and where
+  an element cannot go full screen the Viewer, Root or Canvas fills the window instead,
+  page scroll locked, until Exit full screen or Escape. The same in React and as web
+  components. A page styling `:fullscreen` can style `[data-fill-screen]` the same way.
+  Nothing to change.
+
 - **Exit full screen no longer lies under the Canvas's controls on a phone.** The row of
   controls started clear of a round button where the way out of full screen is a labelled
   pill, so on a narrow Body (a phone in full screen) Zoom in and Zoom out covered it. The

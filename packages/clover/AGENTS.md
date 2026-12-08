@@ -271,10 +271,16 @@ every rule below.
   (`env(safe-area-inset-*)`, Mat, 2026-10-31: so an iPad's home indicator never covers
   the strip; nothing where a screen keeps nothing); the Default template
   fills the screen as `fill` fills its box.
-- **Full screen** is offered only where `isFullscreenSupported()` says an element can have
-  it. Read it with `useFullscreenSupported()`, which assumes support on the server, so
-  hydration matches. Where elements cannot go full screen (iPhone), a video goes to the
-  system player: pass `toggleFullscreen(from, (at) => enterNativeFullscreen(video, at))`,
+- **Full screen** on an image or a Scene is always offered (Mat, 2026-12-03, #472).
+  Where `isFullscreenSupported()` says an element cannot have it (iPhone Safari, a frame
+  not allowed it), the root fills the window in its place, as OpenSeadragon's full page
+  does: `data-fill-screen`, fixed over the window, the page's scroll locked, Escape and
+  the way out undoing it (`fillWindow`, `lib/fullscreen.ts`). It fires
+  `fullscreenchange` and `getFullscreenElement()` returns it, so everything that follows
+  full screen follows it; a rule written for `:fullscreen` takes `[data-fill-screen]`
+  too. A recording's transport offers full screen only where `useFullscreenSupported()`
+  says so, or for a video, which assumes support on the server, so hydration matches.
+  Where elements cannot go full screen (iPhone), a video goes to the system player: pass `toggleFullscreen(from, (at) => enterNativeFullscreen(video, at))`,
   `lib/videoFullscreen.ts`, which loads with the transport alone. Sound's `<video>` is
   never on the page (the scene does not place it), so `enterNativeFullscreen` places it
   first in its Canvas at full size, under the viewport, until `webkitendfullscreen`. The player is

@@ -18,6 +18,7 @@ import {
   FOCUSED_VIEWS,
   MARK,
   SEE_THROUGH,
+  FLOATING,
   SURFACES,
   UNDERLAID,
   baseReaders,
@@ -342,10 +343,12 @@ test("what lies over other content has a surface in base.css, or needs none", ()
           filled.add(classesOf(selector.trim()).join("."));
     }
   const listed = new Set([...SURFACES, ...UNDERLAID]);
+  const floating = new Set(FLOATING.map((selector) => classesOf(selector).join(".")));
   for (const compound of positioned)
     if (compound && filled.has(compound))
       assert.ok(
-        compound.split(".").some((name) => listed.has(name)),
+        floating.has(compound) ||
+          compound.split(".").some((name) => listed.has(name)),
         `.${compound} is positioned over other content and filled: add it to SURFACES or UNDERLAID (build/tiers.mjs)`,
       );
   for (const name of listed)

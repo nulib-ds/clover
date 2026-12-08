@@ -686,7 +686,7 @@ button.clover-template-document-sidebar-toggle:focus-visible {
 }
 
 /* Full screen, the template fills the screen. */
-.clover-template-document:fullscreen {
+.clover-template-document:is(:fullscreen, [data-fill-screen]) {
   height: 100%;
 }
 
@@ -1731,12 +1731,13 @@ button.clover-template-document-live-play:focus-visible {
  * figure clips in its own inline style, which only `!important` outweighs. Full
  * screen, the whole screen.
  */
-.clover-template-document-body .clover-canvas:not(:fullscreen) {
+.clover-template-document-body
+  .clover-canvas:not(:fullscreen, [data-fill-screen]) {
   overflow: visible !important;
 }
 
 .clover-template-document-body
-  .clover-canvas:not(:fullscreen)
+  .clover-canvas:not(:fullscreen, [data-fill-screen])
   > :is(
     .clover-canvas-controls,
     .clover-canvas-navigator,
@@ -1757,11 +1758,11 @@ button.clover-template-document-live-play:focus-visible {
  */
 .clover-template-document-column:not([data-expanded])
   .clover-template-document-body
-  .clover-canvas:not(:fullscreen)
+  .clover-canvas:not(:fullscreen, [data-fill-screen])
   > .clover-canvas-viewport,
 .clover-template-document-column:not([data-expanded])
   .clover-template-document-body
-  .clover-canvas:not(:fullscreen)
+  .clover-canvas:not(:fullscreen, [data-fill-screen])
   > .clover-canvas-viewport
   > .clover-canvas-overlays {
   overflow: visible !important;

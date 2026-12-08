@@ -15,11 +15,17 @@ type PrefixedDocument = Document & {
   webkitExitFullscreen?: () => Promise<void> | void;
 };
 
-/** The element currently full screen, if any. */
+/** The root filling the window where the Fullscreen API is missing (`fillWindow`). */
+let filled: HTMLElement | null = null;
+let restoreOverflow = "";
+let madeInert: Element[] = [];
+let removal: MutationObserver | null = null;
+
+/** The element currently full screen, or filling the window in its place. */
 export const getFullscreenElement = (): Element | null => {
   if (typeof document === "undefined") return null;
   const doc = document as PrefixedDocument;
-  return doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+  return doc.fullscreenElement ?? doc.webkitFullscreenElement ?? filled;
 };
 
 /**
@@ -47,6 +53,52 @@ export const getCloverRoot = (from: Element | null): HTMLElement | null => {
   return (from?.closest(".clover-canvas") as HTMLElement | null) ?? null;
 };
 
+const onKeyDown = (event: KeyboardEvent) => {
+  if (event.key === "Escape" && !event.defaultPrevented) leaveWindow();
+};
+
+/**
+ * Full screen's stand-in where an element cannot have it (iPhone Safari, a frame not
+ * allowed it), as OpenSeadragon's full page is: the root fixed over the window
+ * (`data-fill-screen`, styled with `:fullscreen`) and the page under it kept from
+ * scrolling. Under an ancestor with a `transform`, `filter` or `contain`, `fixed` fills
+ * that ancestor instead of the window. It announces itself with `fullscreenchange`, so everything that follows
+ * full screen follows this too.
+ */
+const fillWindow = (root: HTMLElement) => {
+  filled = root;
+  root.setAttribute("data-fill-screen", "");
+  restoreOverflow = document.documentElement.style.overflow;
+  document.documentElement.style.overflow = "hidden";
+  // What it covers is out of reach, so focus and a screen reader stay in it (2.4.3).
+  for (let at: Element = root; at.parentElement; at = at.parentElement)
+    for (const sibling of at.parentElement.children)
+      if (sibling !== at && !sibling.hasAttribute("inert")) {
+        sibling.setAttribute("inert", "");
+        madeInert.push(sibling);
+      }
+  // A root taken off the page while it fills the window gives the page back.
+  removal = new MutationObserver(() => {
+    if (!root.isConnected) leaveWindow();
+  });
+  removal.observe(document, { childList: true, subtree: true });
+  document.addEventListener("keydown", onKeyDown);
+  document.dispatchEvent(new Event("fullscreenchange"));
+};
+
+const leaveWindow = () => {
+  if (!filled) return;
+  filled.removeAttribute("data-fill-screen");
+  filled = null;
+  document.documentElement.style.overflow = restoreOverflow;
+  for (const element of madeInert) element.removeAttribute("inert");
+  madeInert = [];
+  removal?.disconnect();
+  removal = null;
+  document.removeEventListener("keydown", onKeyDown);
+  document.dispatchEvent(new Event("fullscreenchange"));
+};
+
 /**
  * Enter or leave full screen for the Clover root containing `from`.
  *
@@ -62,7 +114,8 @@ export const toggleFullscreen = async (
   /**
    * What may go full screen instead where the root cannot (iPhone Safari), called within
    * the same press: a transport hands its video to the system player
-   * (`enterNativeFullscreen`, `lib/videoFullscreen.ts`).
+   * (`enterNativeFullscreen`, `lib/videoFullscreen.ts`). Without it, the root fills the
+   * window (`fillWindow`).
    */
   alone?: (from: Element) => void,
 ) => {
@@ -70,6 +123,10 @@ export const toggleFullscreen = async (
   if (!root) return;
 
   try {
+    if (filled) {
+      leaveWindow();
+      return;
+    }
     if (getFullscreenElement()) {
       const doc = document as PrefixedDocument;
       await (doc.exitFullscreen?.() ?? doc.webkitExitFullscreen?.());
@@ -77,8 +134,10 @@ export const toggleFullscreen = async (
     }
 
     if (!isFullscreenSupported()) {
-      // iPhone: the video alone, in the system player. It leaves by its own Done button.
+      // iPhone: a video alone, in the system player, which it leaves by its own Done
+      // button; anything else fills the window.
       if (alone && from) alone(from);
+      else fillWindow(root);
       return;
     }
     const element = root as PrefixedElement;

@@ -1460,17 +1460,23 @@ describe("Canvas", () => {
       expect(buttons[0]).toHaveAttribute("id", "zoomIn-x");
     });
 
-    it("offers no full screen where an element cannot have it (iPhone Safari)", () => {
+    it("fills the window where an element cannot have full screen (iPhone Safari)", async () => {
       Object.defineProperty(document, "fullscreenEnabled", {
         configurable: true,
         value: undefined,
       });
       try {
-        render(<Canvas src="a.jpg" />);
-        expect(
-          screen.queryByRole("button", { name: "Full screen" }),
-        ).toBeNull();
-        expect(screen.getByRole("button", { name: "Zoom in" })).toBeVisible();
+        const { container } = render(<Canvas src="a.jpg" />);
+        const figure = container.querySelector(".clover-canvas");
+        fireEvent.click(screen.getByRole("button", { name: "Full screen" }));
+        expect(figure).toHaveAttribute("data-fill-screen");
+        await waitFor(() =>
+          expect(figure).toHaveAttribute("data-fullscreen", "true"),
+        );
+        fireEvent.click(
+          screen.getAllByRole("button", { name: "Exit full screen" })[0],
+        );
+        expect(figure).not.toHaveAttribute("data-fill-screen");
       } finally {
         Object.defineProperty(document, "fullscreenEnabled", {
           configurable: true,
