@@ -26,6 +26,12 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Exit full screen no longer lies under the Canvas's controls on a phone.** The row of
+  controls started clear of a round button where the way out of full screen is a labelled
+  pill, so on a narrow Body (a phone in full screen) Zoom in and Zoom out covered it. The
+  row now starts clear of the pill's own width, and the controls that no longer fit wait
+  behind More. Nothing to change.
+
 - **A stream that cannot be loaded says so in the Body.** Where hls.js could not load
   an HLS stream (its playlist or segments answering 401, 403 or 404, as media behind
   access control answers until access is granted, or refused by CORS), the Body stayed

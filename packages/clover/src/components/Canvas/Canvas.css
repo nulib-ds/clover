@@ -390,7 +390,8 @@
 
 .clover-canvas[data-exit] > .clover-canvas-controls[data-fit] {
   left: calc(
-    var(--clover-canvas-controls-inset) + var(--clover-control) +
+    var(--clover-canvas-controls-inset) +
+      var(--clover-canvas-exit-width, var(--clover-control)) +
       var(--clover-space-s)
   );
 }
