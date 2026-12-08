@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.13.2] - 2026-12-08
+
 ### Added
 
 - **A guide for coding agents comes with the package.** `llms.txt`, beside the package's
