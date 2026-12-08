@@ -1101,6 +1101,10 @@ every rule below.
   consumer ships against `build/size-budget.json`. Raise a budget only on purpose, and
   say so in the changelog. Lower one a change shrinks to its measured size and about 250 B
   more, so the win holds, and say so too.
+- `npm run budgets -w @nulib/clover` sets every budget beside the size the last build
+  recorded in `build/sizes.json`, to the byte, and says which are over, where the test
+  stops at the first and rounds to a tenth of a kB. `-- --raise` sets each one over to
+  the next 50 B past its size (`build/budgets.mjs`). Build first.
 - After the budgets, the test prints what each `<Viewer template={X} />` page is made
   of: the Viewer shell, the parts the template uses, and the template's own code. The
   total is exact; gzip does not add up module by module, so it is split by each group's
