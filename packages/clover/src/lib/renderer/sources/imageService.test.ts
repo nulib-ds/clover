@@ -7,11 +7,13 @@ import {
   RECIPE_0005_MANIFEST,
 } from "../../../fixtures/iiif-image/info";
 import {
+  ImageServiceError,
   clearInfoCache,
   fetchInfo,
   findImageServiceId,
   imageRequestUrl,
   parseInfo,
+  protectedInfo,
   serviceBase,
 } from "./imageService";
 
@@ -180,5 +182,57 @@ describe("fetchInfo", () => {
     await expect(fetchInfo("https://example.org/a")).resolves.toMatchObject({
       version: 2,
     });
+  });
+});
+
+describe("a service that controls access", () => {
+  const id = "https://example.org/image/page-1";
+  const probe = {
+    id: "https://example.org/auth/v2/probe/page-1",
+    type: "AuthProbeService2",
+  };
+  const described = { ...GOTTINGEN_V2_1, "@id": id, service: [probe] };
+
+  afterEach(() => {
+    clearInfoCache();
+    vi.unstubAllGlobals();
+  });
+
+  it("names the probes its info.json declares", () => {
+    expect(parseInfo(described).probes).toEqual([probe]);
+    expect(parseInfo(GOTTINGEN_V2_1).probes).toBeUndefined();
+  });
+
+  it("keeps the info.json a refusal carries, read once", async () => {
+    // As Wellcome answers until access is granted: 401, and the info.json itself.
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      json: () => Promise.resolve(described),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const first = await fetchInfo(id).catch((error) => error);
+    expect(protectedInfo(first)).toMatchObject({
+      id,
+      width: 4032,
+      probes: [probe],
+    });
+    const second = await fetchInfo(id).catch((error) => error);
+    expect(protectedInfo(second)).toBe(protectedInfo(first));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks again after a refusal that describes nothing", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      json: () => Promise.resolve({ error: "Unauthorized" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const first = await fetchInfo(id).catch((error) => error);
+    expect(first).toBeInstanceOf(ImageServiceError);
+    expect(protectedInfo(first)).toBeUndefined();
+    await fetchInfo(id).catch(() => null);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

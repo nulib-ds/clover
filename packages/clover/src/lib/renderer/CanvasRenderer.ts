@@ -1,3 +1,4 @@
+import { accessTo, isAccessError } from "../../core/auth/access";
 import type { CloverRequest } from "../../core/request";
 import type { Backend, BackendKind, DrawSource } from "./backends/backend";
 import {
@@ -491,8 +492,12 @@ export class CanvasRenderer implements GestureTarget {
       .map((r) => r.reason);
     if (errors.length) this.emit("error", errors);
     // Nothing to draw at all where every image failed to prepare (an address that answers
-    // with an error, before its size is known).
-    this.setUnloadable(images.length > 0 && !items.length && errors.length > 0);
+    // with an error, before its size is known). One waiting for access has not failed.
+    this.setUnloadable(
+      images.length > 0 &&
+        !items.length &&
+        errors.some((error) => !isAccessError(error)),
+    );
     // Up an image at a time, it was framed with the first, and the reader's view stays.
     this.place(items, world, fit, !framed, true);
   }
@@ -572,10 +577,11 @@ export class CanvasRenderer implements GestureTarget {
    * A tile was refused. Where it is one Clover joined or cut itself and the server says it
    * will not make that size, every image of that host is asked for its own grid from the
    * next frame, as the tiles still on their way would be refused too, and the host is
-   * remembered for the visit (`sources/refusals.ts`).
+   * remembered for the visit (`sources/refusals.ts`). A server that controls access to
+   * the image (a probe covers it) refuses for want of access, never for a size.
    */
   private refused(url: string, status?: number): void {
-    if (!isSizeRefusal(status)) return;
+    if (!isSizeRefusal(status) || accessTo(url)) return;
     let swapped = false;
     for (const item of this.items) {
       const { listed, service } = item.pyramid;

@@ -15,6 +15,7 @@ import ttbJson from "../../fixtures/iiif-cookbook/0010-book-2-viewing-direction-
 import romeJson from "../../fixtures/iiif-cookbook/0318-navPlace-navDate-collection.json";
 import { initCloverI18n } from "../../i18n";
 import * as Clover from "../../index";
+import { stubViewport } from "../Canvas/testing/viewport";
 
 const canvasIds = bookJson.items.map((canvas) => canvas.id);
 
@@ -631,6 +632,72 @@ describe("Items standalone", () => {
     expect(
       screen.getByText("custom https://example.org/m2"),
     ).toBeInTheDocument();
+  });
+
+  // Wellcome's `thumbs` services give the protected image service as their `@id`, which
+  // answers their full size with 401 (2026-12-07).
+  it("falls back to a thumbnail's own URL where the one made from its service fails", async () => {
+    const thumbs = "https://example.org/thumbs/advisory";
+    const own = `${thumbs}/full/67,100/0/default.jpg`;
+    const fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            "@context": "http://iiif.io/api/image/2/context.json",
+            "@id": "https://example.org/image/advisory",
+            protocol: "http://iiif.io/api/image",
+            profile: ["http://iiif.io/api/image/2/level0.json"],
+            width: 133,
+            height: 200,
+            sizes: [
+              { width: 67, height: 100 },
+              { width: 133, height: 200 },
+            ],
+          }),
+        ),
+    );
+    const item = {
+      id: "https://example.org/advisory",
+      type: "Manifest",
+      label: { en: ["Advisory"] },
+      thumbnail: [
+        {
+          id: own,
+          type: "Image",
+          width: 67,
+          height: 100,
+          service: [
+            {
+              "@id": thumbs,
+              "@type": "ImageService2",
+              profile: "http://iiif.io/api/image/2/level0.json",
+            },
+          ],
+        },
+      ],
+    };
+    const viewport = stubViewport();
+    try {
+      render(
+        <Clover.Items items={[item]} thumbnailSize={200} request={{ fetch }} />,
+      );
+      const image = await waitFor(() => {
+        const found = document.querySelector<HTMLImageElement>(
+          ".clover-items-picture img",
+        );
+        expect(found?.getAttribute("src")).toMatch(
+          /^https:\/\/example\.org\/image\/advisory\//,
+        );
+        return found!;
+      });
+      fireEvent.error(image);
+      expect(image).toHaveAttribute("src", own);
+      // Its own failing too, it is left as it is, never asked for again.
+      fireEvent.error(image);
+      expect(image).toHaveAttribute("src", own);
+    } finally {
+      viewport.restore();
+    }
   });
 
   it("lazy-loads each thumbnail at the size asked, alt left to the label", () => {

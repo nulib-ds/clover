@@ -356,6 +356,7 @@ const ConnectedCanvas: React.FC<CanvasViewProps> = ({
       {...rest}
       manifestId={manifestId}
       navPlace={(manifest as { navPlace?: unknown } | null)?.navPlace}
+      services={(manifest as { services?: unknown } | null)?.services}
       canvases={canvases}
       ahead={ahead}
       viewingDirection={direction}

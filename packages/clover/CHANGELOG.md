@@ -11,6 +11,52 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- **Images whose provider controls access show once access is granted, as IIIF
+  Authorization Flow 2.0 defines it.** Where an image service names a probe service, the
+  Body holds the image back, as it does behind a placeholder, and shows the provider's
+  prompt in its place: its heading, its note, its lists and links kept, and a button
+  with its label, which opens the provider's page in a new tab and says so. Clover asks
+  again as the user comes back, and says why a try failed in the provider's words. The
+  `active`, `kiosk` and `external` profiles are read, with one prompt for each access
+  service, so one press is enough for every page of a book, and Document's other pages
+  then show their own images in place of what the provider leaves open, asked about
+  quietly with the token the page holds, never with a prompt of their own; tokens are
+  kept in memory, and asked for again quietly before they expire. A picture of your own
+  that stays on the page does the same with `useThumbnail(source, size)`, a hook from
+  `@nulib/clover`: it gives the URL `resolveThumbnail` gives, then gives it again as
+  access to the image is granted or let go. As web components, the root's
+  `clover.thumbnail(source, size, onPicture)` does the same, and returns a function that
+  stops it. Where the access service has a logout service, the Body's controls offer Log
+  out (`.clover-canvas-button` with `data-button="log-out"`), named as the provider
+  names it. Every template has it, and every layout with a Body, with nothing to set.
+  Its styles are `styles/access.css`, which `styles.css` includes and the Canvas loads
+  with the prompt; its control labels and announcements are in every language Clover
+  includes. A page with a Content Security Policy lets the token service's origin
+  through in `frame-src`, and the probe service's in `connect-src` ([IIIF
+  Authorization](https://clover.iiif.library.northwestern.edu/docs/authorization)).
+  Access to sound, video, text and 3D models, and Authorization 1.0, are not read yet.
+  The prompt, the flow and Log out's glyph load only with the first image found under a
+  probe; what finds one, and holds the view back, loads with every Canvas, about 1.3 kB
+  gzip. Budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`): the Default, Document and Gallery templates to first view
+  103,700, 111,350 and 55,750 B gzip, and alone 87,950, 91,500 and 34,450; the Canvas's
+  initial script 46,450, and a Canvas to first view 53,600; a Timeline's 30,200 and
+  56,650; a Scene's 20,800 and 31,200; a Map to first view 50,550 and before MapLibre
+  26,800; the translator 3,950, with its English; `base.css` 17,450 and `spacing.css`
+  4,400; `<clover-viewer>` 139,050 and its own entry 114,950; Document's and the
+  Gallery's elements 158,950 and 142,450, `<clover-canvas>` 97,800; labels alone 38,500,
+  the composed and layout pages 114,150 and 137,300.
+
+### Fixed
+
+- **Items and Thumbnail show a picture's own image where the one Clover asked its service
+  for does not load.** A service can say more than its server answers: Wellcome
+  Collection's thumbnails name their protected image service, which refuses their full
+  size. The `thumbnail`'s own address, or the image's, shows in its place, where a broken
+  image showed before.
+
 ## [4.13.2] - 2026-12-08
 
 ### Added

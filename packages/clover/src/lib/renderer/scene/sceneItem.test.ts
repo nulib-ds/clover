@@ -1,6 +1,9 @@
+import { AccessError, resetAccess, setAccess } from "../../../core/auth/access";
+import { GOTTINGEN_V2_1 } from "../../../fixtures/iiif-image/info";
 import type { LoadedImage } from "../io/decode";
 import type { TileCache } from "../io/TileCache";
 import { apply } from "../math/affine";
+import { clearInfoCache } from "../sources/imageService";
 import {
   type SceneImage,
   itemToWorld,
@@ -90,6 +93,79 @@ describe("layoutItems", () => {
       y: 0,
       width: 8000,
       height: 6000,
+    });
+  });
+});
+
+describe("an image whose access is controlled", () => {
+  const service = "https://example.org/image/page-1";
+  const url = `${service}/full/133,200/0/default.jpg`;
+  const probe = {
+    id: "https://example.org/auth/v2/probe/page-1",
+    type: "AuthProbeService2",
+  };
+  const answer = (body: unknown, status: number) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: status === 200,
+        status,
+        json: () => Promise.resolve(body),
+      }),
+    );
+
+  afterEach(() => {
+    resetAccess();
+    clearInfoCache();
+    vi.unstubAllGlobals();
+  });
+
+  it("waits for access, having asked for nothing but its info.json", async () => {
+    answer({ ...GOTTINGEN_V2_1, "@id": service, service: [probe] }, 401);
+    const loadStatic = vi.fn(async () => photo(133, 200));
+    const spec = { id: "page-1", service, url };
+    const context = {
+      cache: { seed: () => {} } as unknown as TileCache,
+      loadStatic,
+    };
+    const error = await resolveItem(spec, context).catch((each) => each);
+    expect(error).toBeInstanceOf(AccessError);
+    expect(error).toMatchObject({
+      address: service,
+      probes: [probe],
+      image: "page-1",
+    });
+    // Never the static image in its place: that is the image too.
+    expect(loadStatic).not.toHaveBeenCalled();
+
+    setAccess(service, { granted: true, credentials: true });
+    const item = await resolveItem(spec, context);
+    expect(item.pyramid.width).toBe(4032);
+    expect(loadStatic).not.toHaveBeenCalled();
+  });
+
+  it("waits on what its resource says, where its info.json says nothing", async () => {
+    answer({ ...GOTTINGEN_V2_1, "@id": service }, 200);
+    const spec = { id: "page-1", service, url, probes: [probe] };
+    await expect(resolve(spec, photo(133, 200))).rejects.toMatchObject({
+      name: "AccessError",
+      address: service,
+    });
+  });
+
+  it("waits on a static image under a probe, by its own address", async () => {
+    const spec = {
+      id: "photo",
+      url: "https://example.org/files/photo.jpg",
+      probes: [probe],
+    };
+    await expect(resolve(spec, photo(800, 600))).rejects.toMatchObject({
+      name: "AccessError",
+      address: spec.url,
+    });
+    setAccess(spec.url, { granted: true, credentials: true });
+    await expect(resolve(spec, photo(800, 600))).resolves.toMatchObject({
+      size: { width: 800, height: 600 },
     });
   });
 });

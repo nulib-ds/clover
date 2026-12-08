@@ -515,6 +515,19 @@ export const LangOfDemo = hookDemo(
     },
 );
 
+export const ThumbnailDemo = hookDemo(
+  (Clover) =>
+    function CurrentPage() {
+      const canvas = Clover.useActiveCanvas();
+      const { text, lang } = Clover.useLocalized(canvas?.label);
+      const src = Clover.useThumbnail(Clover.stillSource(canvas), 200);
+      return src ? (
+        <img src={src} alt={text} lang={lang} style={{ height: "2rem" }} />
+      ) : null;
+    },
+  true,
+);
+
 /** The IIIF Cookbook's book with a table of contents (0024), Ethiopic Ms 10. */
 const TABLE_OF_CONTENTS =
   "https://iiif.io/api/cookbook/recipe/0024-book-4-toc/manifest.json";

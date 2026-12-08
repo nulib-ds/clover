@@ -8,7 +8,7 @@ import {
 } from "../../../core/thumbnail";
 import { type LanguageMapLike, localize } from "../../../core/value";
 import type { IIIFCanvas } from "../layout";
-import { useThumbnail } from "../../../ui/EntryThumbnail";
+import { useEntryThumbnail } from "../../../ui/EntryThumbnail";
 import { languageProps } from "../../../i18n/direction";
 import { SpeakerGlyph } from "../../../ui/glyphs/Speaker";
 
@@ -112,8 +112,13 @@ export function PlayerFace({
    * recording's own, as it turns from its placeholder to its accompanying Canvas. Another
    * recording's goes at once.
    */
-  const src = useThumbnail(art?.source, ART_SIZE, request, canvas.id);
-  const ground = useThumbnail(art?.source, GROUND_SIZE, request, canvas.id);
+  const src = useEntryThumbnail(art?.source, ART_SIZE, request, canvas.id);
+  const ground = useEntryThumbnail(
+    art?.source,
+    GROUND_SIZE,
+    request,
+    canvas.id,
+  );
   const [loaded, setLoaded] = useState<string>();
   return (
     <>

@@ -1,3 +1,4 @@
+import { resetAccess, setAccess } from "../../../core/auth/access";
 import { loadImage } from "./decode";
 
 describe("loadImage", () => {
@@ -32,6 +33,30 @@ describe("loadImage", () => {
       credentials: "include",
       headers: { Authorization: "Bearer t" },
     });
+  });
+
+  it("asks for a tile with the browser's cookies once a token granted access to it", async () => {
+    const service = "https://example.org/image/page-1";
+    const fetch = vi.fn(
+      async () => new Response(new Blob(["x"], { type: "image/jpeg" })),
+    );
+    try {
+      setAccess(service, { granted: true, credentials: true });
+      await loadImage(`${service}/0,0,512,512/512,/0/default.jpg`, {
+        request: { fetch },
+      });
+      const init = (fetch.mock.calls[0] as unknown as [string, RequestInit])[1];
+      expect(init).toMatchObject({ mode: "cors", credentials: "include" });
+      // Granted with no token, a resource needs no cookies.
+      setAccess(service, { granted: true, credentials: false });
+      await loadImage(`${service}/full/max/0/default.jpg`, {
+        request: { fetch },
+      });
+      const open = (fetch.mock.calls[1] as unknown as [string, RequestInit])[1];
+      expect(open.credentials).toBe("same-origin");
+    } finally {
+      resetAccess();
+    }
   });
 
   it("lets a refused tile's body go, so the browser closes its request", async () => {

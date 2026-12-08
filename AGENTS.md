@@ -1984,7 +1984,15 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   `commenting`, one an English and Spanish Choice, `tagging` printed words and a GeoJSON
   Feature point, Cookbook 0139, and `linking` to the volume at the Library of Congress),
   every region read from the image; a navPlace on the Manifest and on Sheet 115's Canvas,
-  worked out from the fits. The package's tests use copies of `page-transcript`, `paged`,
+  worked out from the fits; `auth` (2026-12-07), IIIF Authorization Flow 2.0 as a
+  provider offers it, live only (a session needs a server, so no static files): four ways
+  in, `clickthrough`, `login` (no credentials: a button logs in as the test reader),
+  `kiosk` and `external` (granted on the mock's `network` page), each a Manifest of two of
+  `paged`'s pages under the mock's own image services, which answer `info.json` with 401
+  and its probe in full until the way in's cookie is set, then fetch the tiles from
+  Northwestern; its services described once in the Manifest's `services` and named by
+  each probe, as Wellcome Collection's are, its thumbnails open (`pages/api/mocks/auth/`,
+  walked by `e2e/specs/access.spec.ts`). The package's tests use copies of `page-transcript`, `paged`,
   `rudolf-hess-nuremberg`, `sanborn` and `transcripts`, in
   `packages/clover/src/fixtures/mocks/<name>/`.
 

@@ -46,8 +46,8 @@ interface PlaceholderProps {
  * A still's URL: the image itself, or its service's, made once its `info.json` is read
  * (`resolveThumbnail`), never written from the service's id. The resolver is loaded with
  * the first placeholder that needs it, so a Canvas with none never carries it. Apart from
- * `useThumbnail` (`ui/EntryThumbnail.tsx`) for that reason: every Canvas draws this up
- * front, and that hook imports the resolver.
+ * `useEntryThumbnail` (`ui/EntryThumbnail.tsx`) for that reason: every Canvas draws this
+ * up front, and that hook imports the resolver.
  */
 function useStill(
   source: ThumbnailSource,

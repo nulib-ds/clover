@@ -249,6 +249,8 @@ const LAZY_PARTS = new Set([
   "text",
   "hotspots",
   "placeholder",
+  // What waits for access (IIIF Authorization Flow 2.0), drawn for a resource under a probe.
+  "access",
   "map",
   "collection-select",
 ]);
@@ -593,6 +595,8 @@ export const PART_SHEETS = {
   hotspots: ["components/Canvas/Annotations"],
   // A Canvas's placeholder still and its toggle, which it loads where it has one.
   placeholder: ["components/Canvas/Placeholder"],
+  // What waits for access to a resource under a probe, which the Canvas loads for one.
+  access: ["components/Canvas/AccessGate"],
   map: ["components/Map"],
   split: ["components/Split"],
   "collection-select": ["components/CollectionSelect"],
@@ -639,11 +643,12 @@ function importersOf() {
 /**
  * The part sheets a page of a part needs besides core's and its own, for the parts it
  * draws inside it, where it draws them: a Canvas's recordings and their chapters,
- * animations, hotspots, placeholder, map of a place and annotations menu, and a Body's
- * Scene; the Panel's sections, its Views section's items and its Map section; a
- * Transcript's find field, Search's; and a Map's list of places, drawn by Items. Styling's
- * table says the same. `build/styles.test.mjs` fails on a part that draws what another
- * part's sheet styles unnamed here, and on a name here it never needs.
+ * animations, hotspots, placeholder, what waits for access, map of a place and
+ * annotations menu, and a Body's Scene; the Panel's sections, its Views section's items
+ * and its Map section; a Transcript's find field, Search's; and a Map's list of places,
+ * drawn by Items. Styling's table says the same. `build/styles.test.mjs` fails on a part
+ * that draws what another part's sheet styles unnamed here, and on a name here it never
+ * needs.
  */
 export const DRAWN_INSIDE = {
   core: [
@@ -653,6 +658,7 @@ export const DRAWN_INSIDE = {
     "text",
     "hotspots",
     "placeholder",
+    "access",
     "annotations",
   ],
   panel: [

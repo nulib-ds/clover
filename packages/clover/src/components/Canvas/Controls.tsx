@@ -19,7 +19,7 @@ import { ExitFullScreenGlyph } from "../../ui/glyphs/ExitFullScreen";
 import { FullScreenGlyph } from "../../ui/glyphs/FullScreen";
 import type { ControlButtons } from "../../ui/controlButtons";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
-import { localize } from "../../core/value";
+import { type LanguageMapLike, localize } from "../../core/value";
 import { toggleFullscreen } from "../../lib/fullscreen";
 import useWithinFullscreen from "../../hooks/useWithinFullscreen";
 import { useLoaded } from "../../hooks/useLoaded";
@@ -56,6 +56,18 @@ const VIEW = new Set<ControlSpec["key"]>([
   "reset",
   "fullPage",
 ]);
+
+/**
+ * Log out of an access service that let the view show (IIIF Authorization Flow 2.0), where
+ * it has a logout service (`AccessGate`): its `label`, else Clover's words, the press,
+ * which must open its page in the click itself, and its glyph, from the gate's own chunk,
+ * so a Canvas that never meets a probe loads none of it.
+ */
+export interface LogOutControl {
+  label?: LanguageMapLike;
+  onLogOut: () => void;
+  glyph: React.ReactElement;
+}
 
 export interface ViewLimits {
   atMax: boolean;
@@ -148,6 +160,8 @@ interface CanvasControlsProps {
   away: boolean;
   /** The language to read the Choices' labels in. The reader's, by default. */
   language?: string;
+  /** Log out of each access service that let the view show, where it can be. */
+  logOuts?: LogOutControl[];
   /** One row, the rest behind More: a Canvas's. A Timeline's wraps onto rows, as yet. */
   fit: boolean;
   /** When the view's controls wait behind More: where the row is full, or always. */
@@ -198,6 +212,7 @@ const Controls: React.FC<CanvasControlsProps> = ({
   placeOpen,
   onPlaceToggle,
   language,
+  logOuts = [],
   fit,
   more: moreWhen,
   children,
@@ -419,6 +434,29 @@ const Controls: React.FC<CanvasControlsProps> = ({
    * controls are Canvas's alone, so they are not replaceable through `controlButtons`.
    */
   const own = [
+    /*
+     * Log out first of the Canvas's own, after the view's: a session's, not the view's,
+     * and seldom pressed, so never where the `i` and annotations are looked for.
+     */
+    ...logOuts.map(({ label, onLogOut, glyph }, index) => {
+      const id = `logOut-${instance}${index ? `-${index}` : ""}`;
+      const named = localize(label, language);
+      return {
+        id,
+        view: false,
+        node: (
+          <Button
+            key={id}
+            id={id}
+            label={named.text || t("logOut")}
+            lang={named.text ? named.lang : langOf("logOut")}
+            onClick={onLogOut}
+          >
+            {glyph}
+          </Button>
+        ),
+      };
+    }),
     showChapters && {
       id: chaptersId,
       view: false,

@@ -10,8 +10,15 @@
  * Canvas2D can draw it, but WebGL cannot upload it, so the renderer presents it as a DOM
  * layer. The verdict is remembered per origin so later images skip a fetch the browser
  * is guaranteed to block.
+ *
+ * An image whose access a token granted (IIIF Authorization Flow 2.0) is asked for with
+ * the browser's cookies, which the token stands for (`core/auth/access.ts`). A server
+ * that answers any origin (`Access-Control-Allow-Origin: *`), as Wellcome's does, will
+ * not let the page read such a request: the image then loads as an element, which sends
+ * the cookies too.
  */
 
+import { accessTo } from "../../../core/auth/access";
 import {
   type CloverRequest,
   cloverFetch,
@@ -80,7 +87,10 @@ export async function loadImage(
   url: string,
   options: LoadImageOptions = {},
 ): Promise<LoadedImage> {
-  const { signal, maxTextureSize, request } = options;
+  const { signal, maxTextureSize } = options;
+  const request: CloverRequest | undefined = accessTo(url)?.credentials
+    ? { ...options.request, credentials: "include" }
+    : options.request;
   const withCredentials = sendsCredentials(request);
   const origin = originOf(url);
 

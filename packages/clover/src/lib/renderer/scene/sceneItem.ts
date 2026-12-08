@@ -10,10 +10,14 @@ import {
 } from "../math/affine";
 import { type Rect, containAspect, transformRect, union } from "../math/rect";
 import { type Rotation, parseRegion, parseRotation } from "./regions";
+import { AccessError, accessTo } from "../../../core/auth/access";
+import type { ProbeEntry } from "../../../core/auth/probes";
 import {
   type FetchInfoOptions,
+  type ImageServiceInfo,
   type RegionRect,
   fetchInfo,
+  protectedInfo,
 } from "../sources/imageService";
 import { prefersGrid } from "../sources/hostTiles";
 import { refusesDerivedTiles } from "../sources/refusals";
@@ -74,6 +78,13 @@ export interface SceneImage {
    * again; the frame is ready the instant it shows.
    */
   hidden?: boolean;
+  /**
+   * Where access to it is controlled: the probe services its resource declares (IIIF
+   * Authorization Flow 2.0, `probesOf` on a painting body's `service`). Nothing of it is
+   * asked for until a probe grants access (`core/auth/access.ts`), nor of an image whose
+   * `info.json` declares probes of its own: `resolveItem` rejects with an `AccessError`.
+   */
+  probes?: ProbeEntry[];
 }
 
 /** A scene image, resolved: its pyramid, its clip, and where it sits in the world. */
@@ -120,7 +131,9 @@ export interface PrepareContext {
 
 /**
  * Resolve an image: its pyramid (an image service's `info.json`, or a static image's own
- * size), clip and turn. Its tiles are not asked for yet.
+ * size), clip and turn. Its tiles are not asked for yet. Where access to it is controlled
+ * and not granted, it rejects with an `AccessError`, having asked for nothing but the
+ * `info.json`, which says so.
  */
 export async function resolveItem(
   spec: SceneImage,
@@ -132,16 +145,28 @@ export async function resolveItem(
   let serviceError: unknown = null;
 
   if (spec.service) {
+    let info: ImageServiceInfo | undefined;
     try {
-      const info = await fetchInfo(spec.service, context.infoOptions);
-      // A host that refused a tile Clover joined or cut, or answers its own grid far
-      // faster, is asked for its own grid.
-      pyramid = servicePyramid(info);
-      if (
-        pyramid.listed &&
-        (refusesDerivedTiles(info.id) || prefersGrid(info.id, pyramid.join))
-      )
-        pyramid = pyramid.listed();
+      info = await fetchInfo(spec.service, context.infoOptions);
+    } catch (error) {
+      // A refusal that described the image: its probe says whether it may be shown.
+      info = protectedInfo(error);
+      if (!info) serviceError = error;
+    }
+    const probes = info?.probes ?? spec.probes;
+    if (info && probes?.length && !accessTo(info.id)?.granted)
+      throw new AccessError(info.id, probes, spec.id);
+    try {
+      if (info) {
+        // A host that refused a tile Clover joined or cut, or answers its own grid far
+        // faster, is asked for its own grid.
+        pyramid = servicePyramid(info);
+        if (
+          pyramid.listed &&
+          (refusesDerivedTiles(info.id) || prefersGrid(info.id, pyramid.join))
+        )
+          pyramid = pyramid.listed();
+      }
     } catch (error) {
       serviceError = error;
     }
@@ -149,6 +174,8 @@ export async function resolveItem(
 
   if (!pyramid) {
     if (!spec.url) throw serviceError ?? new Error("Image has no source");
+    if (spec.probes?.length && !accessTo(spec.url)?.granted)
+      throw new AccessError(spec.url, spec.probes, spec.id);
     const image = await context.loadStatic(spec.url);
     context.cache.seed(spec.url, image);
     pyramid = staticPyramid(spec.url, image.naturalWidth, image.naturalHeight);

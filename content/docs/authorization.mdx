@@ -1,0 +1,94 @@
+---
+title: IIIF Authorization
+description: "How Clover shows images whose provider controls access, as IIIF Authorization Flow 2.0 defines it, and what a page and a provider need for it."
+---
+
+# IIIF Authorization
+
+<div className="docs-lede">
+  Some providers control who may see an image: they ask first that terms be
+  accepted, that someone log in, or that they be in a reading room. Clover asks
+  for access as IIIF Authorization Flow 2.0 defines it, in the provider's own
+  words, and shows the image once access is granted. There is nothing to set.
+</div>
+
+Clover reads the [IIIF Authorization Flow API 2.0](https://iiif.io/api/auth/2.0/)
+wherever a Body shows an image, in every template and in a layout of your own. An image
+service that names a probe service (`AuthProbeService2`) is asked whether its image can
+be shown before any of it is requested.
+
+## The prompt
+
+Until access is granted, the Body holds the image back, as it does behind a placeholder,
+and shows the provider's prompt in its place: its heading, its note, and a button with
+its label, which opens the provider's page in a new tab. Items and the templates'
+thumbnails show what the provider leaves open: the Canvas's `thumbnail`, else the
+image's own address.
+
+Each way in the specification defines is read, by the access service's `profile`:
+
+| Profile    | What Clover does                                                                                                                                                                                                                         |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `active`   | Asks quietly first, in case the user has been through the provider's page already. Then shows the prompt, whose button opens the provider's page, where the user accepts its terms or logs in. Clover asks again as the user comes back. |
+| `kiosk`    | Opens the provider's page at once, with no press, as a reading room's computer allows. Where the browser blocks it, the prompt says so, and its button opens the page.                                                                   |
+| `external` | Asks at once, as access comes from somewhere else, a network or a session. Without it, Clover says why access was not granted.                                                                                                           |
+
+A resource whose images share one access service asks once: one press is enough for
+every page of a book, and Document's other pages then show their own images in place of
+what the provider leaves open. Where a probe describes its access service in full, as an
+`info.json` does, Clover reads that description; else the one the Manifest's `services`
+gives. The provider's words are shown in the defined language, their lists and links
+kept, and nothing in the prompt is timed: it waits as long as the user takes. After a
+try that fails, the prompt says why, in the provider's words, before its button. Once
+access is granted, the view takes the prompt's place, and focus moves to the view if it
+was on the prompt.
+
+## Log out
+
+Where the access service has a logout service, the Body's controls offer Log out, named
+as the provider names it ("Log out of …"), else "Log out". Pressed, it opens the
+provider's logout page in a new tab, lets go of the access Clover was given, and shows
+the prompt again, with focus on it.
+
+## Tokens
+
+Clover keeps each access token in memory for as long as the page is open, sends it only
+to the probes its access service serves, and asks for another quietly before it expires.
+Nothing is stored.
+
+## What a page needs
+
+Clover asks for a token in a hidden frame, and opens the provider's pages in new tabs. A
+page that sets these headers lets them through:
+
+- **`Content-Security-Policy`**: `frame-src` the token service's origin, and
+  `connect-src` the probe service's, beside the image services' that a page lists already.
+  A frame the policy blocks is taken as no token, and the prompt is shown.
+- **`Cross-Origin-Opener-Policy`**: `same-origin` cuts the page's link to the provider's
+  tab, so Clover takes the tab to be closed as soon as the user comes back to the page,
+  even while it is still open. `same-origin-allow-popups` keeps the link.
+
+```txt
+Content-Security-Policy: frame-src https://auth.example.org; connect-src https://auth.example.org https://images.example.org
+Cross-Origin-Opener-Policy: same-origin-allow-popups
+```
+
+## What a provider needs
+
+The token service and the images need the cookie the provider's page sets. A browser
+sends a site's cookies into another site's page only after the user has acted on that
+site, so the provider's page asks for a press, as the specification's
+[Appendix A](https://iiif.io/api/auth/2.0/#user-interaction-at-access-service)
+describes. A browser that blocks third-party cookies outright does not send them, and
+access is not granted there unless the page and the provider are on the same site.
+
+Once access is granted, Clover asks for the images with the browser's cookies. An image
+server that answers with the page's origin in `Access-Control-Allow-Origin`, and with
+`Access-Control-Allow-Credentials: true`, lets Clover read each tile as it reads an open
+image. One that answers any origin (`*`) still shows, each tile loaded as an image element.
+
+## What Clover does not read yet
+
+Access to sound, video, text and 3D models, a probe's `location` and `substitute`, and
+IIIF Authorization 1.0 (`AuthCookieService1`) are not read. A resource that offers both
+versions, as many do, is read by its 2.0 services.

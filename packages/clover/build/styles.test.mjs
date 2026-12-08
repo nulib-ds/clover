@@ -246,6 +246,7 @@ test("the part sheets together, but those loaded with their code, declare what s
  */
 test("each part sheet loaded with its code is its file's, adopted where it draws", async () => {
   assert.deepEqual(LAZY.sort(), [
+    "access",
     "annotations",
     "codes",
     "collection-select",

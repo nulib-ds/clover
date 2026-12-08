@@ -1913,7 +1913,7 @@ selector(:has(*))`, `Map.css`), as the field's pill has its query's own ring
   `canvasKey` changes (a layout effect, before the next scene is asked for), and stays
   mounted, empty, once it has drawn, while `manifestId` is `"loading"`, so focus on it
   stays (2.4.3). A placeholder still is keyed by its picture, and the player's artwork
-  is held only within one recording (`useThumbnail`'s `hold`, a key). A Choice or an
+  is held only within one recording (`useEntryThumbnail`'s `hold`, a key). A Choice or an
   animation's frame is the same Canvas, and stays a swap. A standalone part loading its
   own `iiifContent` (`LoadedCanvas`, `LoadedScene`, `StandaloneItems`) drops the last
   one in the render that receives the new one.
@@ -2202,7 +2202,7 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   upgrader turns a Presentation 2 range's `canvases` strings into objects, and no rewrite
   before it (as `keepFragments` does for targets) can say that in Presentation 2's shape
   (checked 2026-10-27). Drop it once the parser is fixed.
-- **Resolving a picture** (Mat, 2026-10-28: "make this one dry too"). `useThumbnail`
+- **Resolving a picture** (Mat, 2026-10-28: "make this one dry too"). `useEntryThumbnail`
   (`ui/EntryThumbnail.tsx`) is the one hook where an entry's picture loads: an entry's
   (`EntryThumbnail`: Annotations' regions, Contents' current chapter, the chapters'
   menu), a chapter's in the seek bar's popover (`Tip`'s `image`), and a player's artwork
@@ -2214,9 +2214,11 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   Items and the `Thumbnail` part (they load where no entry's picture does, and as
   elements a shared hook became a chunk of its own: 180 B more on a page with Items,
   171 B on each primitive's), a Canvas's placeholder stills (every Canvas draws them up
-  front, and they load the resolver only when a still needs it), and Document's sheets
-  (a template imports only the parts; exporting the hook would make it public API, Mat's
-  call). The merge took a recording's first view 45 B down, 123 B as an element.
+  front, and they load the resolver only when a still needs it), and Document's sheets,
+  which follow access with the public `useThumbnail` (`react/useThumbnail.ts`; Mat,
+  2026-12-08: "Yes, a hook"), as a template imports only the parts. The two are named
+  apart, so neither is imported in place of the other. The merge took a recording's
+  first view 45 B down, 123 B as an element.
 - **Items** (`components/Items/`) lists `core/items.ts` models, never resources: one
   item per view of a Manifest (a spread is one item), or one per Collection member.
   Inside a `Root` it is a listbox (`ui/useRovingFocus.ts`): its views' selection follows
@@ -3808,6 +3810,69 @@ Presentation 4's other containers (2026-10-23), documented on `content/docs/time
     Pressed, it goes from one place to the other, and focus it had follows it there
     (WCAG 2.4.3). Safari may refuse
     the deferred `play()`; it is swallowed, leaving the transport ready.
+- **IIIF Authorization Flow 2.0** (2026-12-07; images only so far). `src/core/auth/`
+  reads it, loading only where a Canvas finds a probe: `probes.ts` and `describe.ts` read
+  the services (a probe that names its access service by reference takes the Manifest's
+  `services` description, one described in full its own), `flow.ts` makes their requests
+  (the probe, the token service in a hidden frame, the access and logout tabs), `check.ts`
+  runs the algorithm, one check per probe for the page, and `access.ts` keeps what each
+  image's address may show. The renderer finds a probe in an image's `info.json`, read
+  from a 401 too where it describes the image (`refusedInfo`, `protectedInfo`), or in the
+  body's `service` (`probesOf`, `layout.ts`), and `resolveItem` throws an `AccessError`
+  until `accessTo(address)` is granted. The Canvas gathers them (`found`) and is `held`
+  while any image it shows waits (a `useSyncExternalStore` of the registry), as behind a
+  placeholder: no `setImages`, pan or zoom, hotspots, Choice or `MediaBody`, and no
+  controls but its information. It is a part's rule, the Body's, so every template has it.
+  - `AccessGate.tsx`, lazy in `CanvasView`, shows one prompt per access service: its
+    heading and note before anything opens (the specification's must), in the provider's
+    words and languages (`localize`, `languageProps`), its HTML through `Markup` with
+    `lists`, so its lists stay; why a try failed only after one; and a button that opens
+    the access page in the press itself (`confirm()`, from the loaded chunk, as a browser
+    opens a tab only in a gesture), described by "Opens in a new tab.".
+  - Nothing in it is timed (WCAG 2.2.1); each step is said in its status but a quiet
+    check (4.1.3); granted while focus was on it, focus goes to the view (`onGranted`,
+    2.4.3); taller than the Body, its box scrolls and is a tab stop (1.4.10, 2.1.1); its
+    keys stop at it, so none moves the view behind it.
+  - Log out: the services that granted access by a token and have a logout service are
+    reported up (`onLogOuts`) to `Controls`, first of the Canvas's own, `data-button`
+    `log-out`, named by the logout service's label. Pressed, `logOut()` runs in the click,
+    the token goes, its token service is not asked quietly again until a press
+    (`loggedOut`), and the gate takes focus as it asks again.
+  - Granted, tiles are asked for with the browser's cookies (`decode.ts`), as an element
+    where the server answers any origin; an image refused under a probe is no size
+    refusal (`refused()`, `CanvasRenderer.ts`) and no unloadable body. A thumbnail or a
+    still from a service under a probe is its fallback, the resource's own picture, until
+    access is granted (`resolveThumbnail`), and a URL that fails gives way to it
+    (`thumbnailFallback`, in Items and Thumbnail; `usePicture`'s `failed` in Document).
+  - A picture made again as access changes (`watchThumbnail`, `core/watch-thumbnail.ts`;
+    Document's stills, Mat, 2026-12-07: "yes, fix it here", as its other pages kept their
+    fallback after the user was let in): its image's probes are waiting (`awaitAccess`),
+    which the flow reads from the first probe a Body watches (`askAwaiting`), each a quiet
+    check (`Check.quiet`, `awaitPicture`): its probe asked only with a token the page
+    holds for one of its access services (`tryHeld`), now and as one is had (`keep`), or
+    with none where a Body's probe of the same services was granted with none (`openTo`),
+    never an access service's page and never the user, so a book of many pages asks
+    nothing until the user is let in to one. Let go on logout, kept through a token's
+    renewal (`expire`), and asked in full once a Body shows its image. Public as a hook,
+    `useThumbnail(source, size)` (`react/useThumbnail.ts`), as a template imports only the
+    parts, and as web components as the root's `clover.thumbnail(source, size, onPicture)`
+    (`elements/api.ts`), its code loaded at its first call (Mat, 2026-12-08: "Yes, a
+    hook"): never a function of `@nulib/clover/helpers`, as the elements carry their own
+    copy of the authorization state, so a function from that entry would never hear of
+    their grants. The hook reads a source by what it holds, so a new object for the same
+    image each render asks nothing again, and another image's puts the last one's URL away
+    at once. Each in a module of its own (`core/watch-thumbnail.ts`,
+    `core/auth/awaiting.ts`, `react/useThumbnail.ts`), never in `thumbnail.ts`,
+    `access.ts` or `hooks.ts`, which every page loads: a bundler keeps a module's code
+    wherever the module goes, so there they cost Default and every Canvas about 185 B gzip
+    that only Document and the flow use.
+  - Tested with the flow mocked (`AccessGate.test.tsx`, `core/auth/*.test.ts`), and
+    against the docs' mock provider (`docs/mocks/auth/`), which only `npm run dev`
+    serves, in the docs' end-to-end suite (`e2e/specs/access.spec.ts`).
+  - Not yet: sound, video, text and models (`location`, `substitute`); Items' and
+    Thumbnail's pictures made again once granted (each shows a Canvas's `thumbnail`
+    first, which a provider leaves open, as Wellcome's is, so only a Canvas with none
+    keeps its fallback); and Authorization 1.0.
 - **Web components** (`src/web-components/`, `@nulib/clover/web-components`; built
   2026-10-21 to 2026-10-22, its plan and what each phase found in Git's history,
   `WEB-COMPONENTS.md`). Mat, 2026-10-21: React or web components at every level, every
@@ -3942,7 +4007,11 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
     runs `ReadMore`'s measuring (`useReadMore`, shared, as `ReadMore` cannot clone the
     page's node) on its first child, marking it and drawing the button after it.
     `root.clover.oneOpen(close)` is `useOneOpen` without React (`openOne`, shared): call
-    it as a popup of the page's opens; it returns what to call as it closes. `controls` is
+    it as a popup of the page's opens; it returns what to call as it closes.
+    `root.clover.thumbnail(source, size, onPicture)` is `useThumbnail` without React: it
+    hands `onPicture` each URL as access to the image changes, and returns what to call to
+    stop (Mat, 2026-12-08: "whatever is most efficient"; kept, as the rule above asks, at
+    about 70 B gzip on a page of elements). `controls` is
     a property of `<clover-body>`, `<clover-canvas>`, `<clover-timeline>` and
     `<clover-scene>` too (Canvas's object form), and `<clover-viewer>` takes `annotations`
     and `request`. The docs' transformer (`docs/lib/jsx-to-html.mjs`) refuses a React prop

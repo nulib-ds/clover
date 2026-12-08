@@ -113,6 +113,7 @@ import "@nulib/clover/styles/items.css";
 | `styles/text.css`              | The text a `Body` or a `Canvas` reads from its picture, to select and copy                                  |
 | `styles/hotspots.css`          | The annotations a `Body` or a `Canvas` marks on its picture, and their popovers                             |
 | `styles/placeholder.css`       | The still a `Body` or a `Canvas` shows until it is opened, and its toggle                                   |
+| `styles/access.css`            | What a `Body` or a `Canvas` shows while it waits for access to a resource under IIIF's authorization flow   |
 | `styles/split.css`             | `Split`                                                                                                     |
 | `styles/collection-select.css` | `CollectionSelect`                                                                                          |
 | `styles/default.css`           | The `Default` template, and `PanelPane`, the information panel every template shares                        |
@@ -120,8 +121,8 @@ import "@nulib/clover/styles/items.css";
 For Document or Gallery, add `styles/default.css` and `templates.css`. The sheets that load
 with their code (`pager`, `items-vertical`, `annotations`, `contents`, `download`,
 `search`, `rows`, `codes`, `transcript`, `media`, `scene`, `map`, `text`,
-`hotspots`, `placeholder` and `collection-select`) need importing only where a server
-renders their component, to style its first paint.
+`hotspots`, `placeholder`, `access` and `collection-select`) need importing only where a
+server renders their component, to style its first paint.
 
 </div>
 

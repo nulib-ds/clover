@@ -6,8 +6,10 @@ import React, {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
+import type { Guarded } from "./AccessGate";
 import type { CanvasAnnotation } from "./Annotations";
 import type { AnnotationModel } from "./AnnotationState";
 import Caption, { captionLabelId, hasInformation } from "../Body/Caption";
@@ -17,7 +19,7 @@ import type {
   CloverCanvasOptions,
   CloverCanvasProps,
 } from "./Canvas.types";
-import Controls, { NO_LIMITS } from "./Controls";
+import Controls, { type LogOutControl, NO_LIMITS } from "./Controls";
 import type { PlaceholderStill } from "./Placeholder";
 import {
   type AnimationFrame,
@@ -51,6 +53,11 @@ import { useUniqueId } from "../../ui/useUniqueId";
 import { visuallyHidden } from "../../ui/visuallyHidden";
 import { join } from "../../lib/classnames";
 import { type LanguageMapLike, localize } from "../../core/value";
+import {
+  accessTo,
+  isAccessError,
+  subscribeAccess,
+} from "../../core/auth/access";
 import { isGeoreferenced } from "../../core/geo-detect";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
 import { BodyNote, BodyUnloadable } from "../../ui/BodyUnloadable";
@@ -148,6 +155,15 @@ const PlaceholderToggle = lazy(() =>
     default: PlaceholderToggle,
   })),
 );
+/*
+ * What waits for access to a resource under a probe (IIIF Authorization Flow 2.0), and
+ * the flow that grants it: only a Canvas that shows such a resource loads them.
+ */
+const AccessGate = lazy(() => import("./AccessGate"));
+/** A resource found under a probe, by the image of the scene it is. */
+type Found = Guarded & { image?: string };
+const NO_FOUND: Found[] = [];
+const NO_LOG_OUTS: LogOutControl[] = [];
 
 const ALL_CONTROLS: Required<CanvasControlsConfig> = {
   zoom: true,
@@ -224,6 +240,11 @@ export type CanvasViewProps = CloverCanvasProps & {
   askedPlace?: { key: string; n: number } | null;
   /** The map asked for is put away: its Close, Escape, or another popup opening. */
   onAskedPlaceClose?: () => void;
+  /**
+   * The Manifest's `services` (Presentation 3), where a probe's access service may be
+   * described once for every resource that uses it (IIIF Authorization Flow 2.0).
+   */
+  services?: unknown;
 };
 
 /**
@@ -286,6 +307,7 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
     onChapterHighlight,
     placeholder = true,
     ahead,
+    services,
     children,
   } = props;
   const { t } = useCloverTranslation();
@@ -346,6 +368,21 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
   const [status, setStatus] = useState<CanvasStatus>("loading");
   // Nothing it paints could be loaded (an image's address answers with an error).
   const [unloadable, setUnloadable] = useState(false);
+  /*
+   * The resources the renderer found under a probe (IIIF Authorization Flow 2.0), by the
+   * image of the scene each is: nothing more of one is asked for until access to it is
+   * granted (`core/auth/access.ts`), and the gate says what that takes (`AccessGate`).
+   */
+  const [found, setFound] = useState<Found[]>(NO_FOUND);
+  // The gate shows its words, in place of the loading mark.
+  const [gateShown, setGateShown] = useState(false);
+  // What the controls' Log out offers: the access services that let the view show.
+  const [logOuts, setLogOuts] = useState<LogOutControl[]>(NO_LOG_OUTS);
+  const reportLogOuts = useCallback(
+    (next: LogOutControl[]) =>
+      setLogOuts((last) => (!last.length && !next.length ? last : next)),
+    [],
+  );
   /** Bumped whenever the scene is laid out, so world-pinned overlays re-place. */
   const [sceneVersion, setSceneVersion] = useState(0);
   /*
@@ -653,6 +690,25 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
     onMediaElementRef.current?.(element);
   }, []);
   const baseImages = scene ? scene.images : bodyImages;
+  // Those of the images shown now: another view's, or another image of a Choice, are not.
+  const guarded = useMemo(
+    () =>
+      found.filter(({ image }) => baseImages.some((each) => each.id === image)),
+    [found, baseImages],
+  );
+  /*
+   * Held behind the gate while access to any of them is not granted, as behind a
+   * placeholder: nothing of the view is drawn or asked for, and none of its controls but
+   * its information is offered. Read from where each stands, as the flow grants access or
+   * lets it go (a logout, a token's life over).
+   */
+  const held = useSyncExternalStore(
+    subscribeAccess,
+    () => guarded.some(({ address }) => !accessTo(address)?.granted),
+    () => false,
+  );
+  // Granted, focus the gate had goes to the view it opened (WCAG 2.4.3).
+  const focusView = useCallback(() => hostRef.current?.focus(), []);
   /*
    * A lone video or sound Canvas is a player, not a picture to explore: it is always
    * fitted to the Body, the camera stays put, and only full screen is offered from the
@@ -764,9 +820,9 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
       : null;
   }, [ahead, direction, selections, placeholder, imagesOpen]);
   useEffect(() => {
-    if (status !== "ready" || showPlaceholder || !aheadScene) return;
+    if (status !== "ready" || showPlaceholder || held || !aheadScene) return;
     surface?.prefetch?.(aheadScene.images, { world: aheadScene.world });
-  }, [surface, status, showPlaceholder, aheadScene]);
+  }, [surface, status, showPlaceholder, held, aheadScene]);
   /*
    * A lone media Canvas carries all its controls in the transport at the bottom: full
    * screen moves there, and the top cluster (and the scrim behind it) is shown only for a
@@ -813,9 +869,10 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
    * `controls={false}` too: it is the way in.
    */
   const cornerToggle = stills.length > 0 && !player && !media;
+  // Behind the gate, the controls a placeholder leaves: there is nothing to move.
   const shownControls = !controlsConfig
     ? null
-    : showPlaceholder
+    : showPlaceholder || held
       ? captioned.length ||
         hostControls ||
         listedCount ||
@@ -846,6 +903,7 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
   const showNavigator =
     navigator &&
     !showPlaceholder &&
+    !held &&
     (media
       ? media.kind === "audio" && !mediaOnly && baseImages.length > 0
       : true);
@@ -953,28 +1011,32 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
     text: t(description),
     lang: root.langOf(description),
   });
-  const viewportKeys = showPlaceholder
-    ? []
-    : [
-        // A layout's own keys in place of the camera's (`viewportKeys`).
-        ...(layoutKeys
-          ? [
-              {
-                keys: layoutKeys.shortcuts,
-                text: layoutKeys.description,
-                lang: layoutKeys.lang,
-              },
-            ]
-          : navigable
-            ? [said(CAMERA_KEYS)]
-            : []),
-        ...(media ? [said(MEDIA_KEYS)] : []),
-        ...(hasAnnotations ? [said(ANNOTATION_KEYS)] : []),
-        ...(model.hasText ? [said(TEXT_KEYS)] : []),
-      ];
+  const viewportKeys =
+    showPlaceholder || held
+      ? []
+      : [
+          // A layout's own keys in place of the camera's (`viewportKeys`).
+          ...(layoutKeys
+            ? [
+                {
+                  keys: layoutKeys.shortcuts,
+                  text: layoutKeys.description,
+                  lang: layoutKeys.lang,
+                },
+              ]
+            : navigable
+              ? [said(CAMERA_KEYS)]
+              : []),
+          ...(media ? [said(MEDIA_KEYS)] : []),
+          ...(hasAnnotations ? [said(ANNOTATION_KEYS)] : []),
+          ...(model.hasText ? [said(TEXT_KEYS)] : []),
+        ];
   const keysId = `keys-${instance}`;
   const roleDescription =
-    navigable && !showPlaceholder && !root.langOf("canvasRoleDescription")
+    navigable &&
+    !showPlaceholder &&
+    !held &&
+    !root.langOf("canvasRoleDescription")
       ? t("canvasRoleDescription")
       : undefined;
   const hasCaption = Boolean(shownControls) && captioned.length > 0;
@@ -1109,8 +1171,25 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
       setStatus("ready");
       setSceneVersion((v) => v + 1);
     });
-    const offError = surface.on("error", () => {
-      if (!surface.isOpen) setStatus("error");
+    /*
+     * An image under a probe waits for access (`AccessError`, which carries what the gate
+     * reads), which is no failure: the gate says what it takes. Any other error is one.
+     */
+    const offError = surface.on("error", (errors) => {
+      const reasons: unknown[] = Array.isArray(errors) ? errors : [errors];
+      const waiting = reasons.filter(isAccessError);
+      if (waiting.length)
+        setFound((last) => {
+          const added = waiting.filter(
+            ({ address, image }) =>
+              !last.some(
+                (each) => each.address === address && each.image === image,
+              ),
+          );
+          return added.length ? [...last, ...added] : last;
+        });
+      if (waiting.length < reasons.length && !surface.isOpen)
+        setStatus("error");
     });
     const offUnloadable = surface.on("unloadable", (failed) =>
       setUnloadable(Boolean(failed)),
@@ -1187,13 +1266,29 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
     surfaceRef.current?.clear();
     drawnScene.current = null;
     flushed.current = true;
+    setFound(NO_FOUND);
     setStatus("loading");
   }, [canvasKey]);
+
+  /*
+   * Access let go (a logout, a token's life over): what was drawn goes at once, as for
+   * another view, and nothing more is asked for until it is granted again.
+   */
+  const wasHeld = useRef(held);
+  useIsomorphicLayoutEffect(() => {
+    if (held === wasHeld.current) return;
+    wasHeld.current = held;
+    if (!held) return;
+    surfaceRef.current?.clear();
+    drawnScene.current = null;
+    flushed.current = true;
+    setStatus("loading");
+  }, [held]);
 
   useEffect(() => {
     const surface = surfaceRef.current;
     if (showPlaceholder) placeholderShown.current = true;
-    if (!surface || !nearViewport || showPlaceholder) return;
+    if (!surface || !nearViewport || showPlaceholder || held) return;
     const moved =
       flushed.current ||
       (shownCanvases.current !== null && shownCanvases.current !== canvasKey);
@@ -1216,7 +1311,14 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
     surface.setImages(images, { world: world ?? undefined, fit });
     // `imagesKey` stands in for `images`, whose identity changes on every parent render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [imagesKey, instanceId, mediaElement, nearViewport, showPlaceholder]);
+  }, [
+    imagesKey,
+    instanceId,
+    mediaElement,
+    nearViewport,
+    showPlaceholder,
+    held,
+  ]);
 
   // Another Manifest: the last one's images go at once, before the next is drawn.
   const shownManifest = useRef(manifestId);
@@ -1227,6 +1329,7 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
     shownManifest.current = manifestId;
     surfaceRef.current?.clear();
     setCleared(true);
+    setFound(NO_FOUND);
     setStatus("loading");
   }, [manifestId]);
 
@@ -1239,7 +1342,8 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
     status === "loading" &&
     (images.length > 0 || manifestId === "loading") &&
     nearViewport &&
-    !showPlaceholder;
+    !showPlaceholder &&
+    !(held && gateShown);
 
   return (
     <HostLanguageContext.Provider value={root.hostLanguage}>
@@ -1373,7 +1477,7 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
             }
             fit={!surfaceFades}
             more={collapseControls}
-            choices={showPlaceholder ? [] : choices}
+            choices={showPlaceholder || held ? [] : choices}
             selections={selections}
             onSelect={selectChoice}
             annotations={model.menu}
@@ -1398,6 +1502,7 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
               setPlaceOpen((open) => !open);
             }}
             language={language}
+            logOuts={showPlaceholder || held ? undefined : logOuts}
           >
             {shownControls && children}
           </Controls>
@@ -1451,7 +1556,10 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
           </span>
         )}
         {/* Nothing it paints could be loaded: said in the middle of the Body. */}
-        <BodyUnloadable kind="image" shown={unloadable && !showPlaceholder} />
+        <BodyUnloadable
+          kind="image"
+          shown={unloadable && !showPlaceholder && !held}
+        />
         <GestureHint kind={hint} />
         {/*
          * A Canvas that paints nothing shows its name in the middle of its Body, as a Body
@@ -1495,7 +1603,7 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
             />
           </Suspense>
         )}
-        {surface && media && nearViewport && !showPlaceholder && (
+        {surface && media && nearViewport && !showPlaceholder && !held && (
           <Suspense fallback={null}>
             {/*
              * Not keyed by the media: from one recording to the next (auto-advance), the
@@ -1545,7 +1653,8 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
         {renderer &&
           animated &&
           scene?.frames[frameKey(animated)] &&
-          !showPlaceholder && (
+          !showPlaceholder &&
+          !held && (
             <Suspense fallback={null}>
               <FrameAnimation
                 key={animated.id}
@@ -1576,7 +1685,7 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
             drawn={drawn}
             media={media}
             mediaElement={mediaElement}
-            showPlaceholder={showPlaceholder}
+            showPlaceholder={showPlaceholder || held}
             canvasKey={canvasKey}
             openImages={setImagesOpen}
             openMedia={setMediaOpenedFor}
@@ -1586,6 +1695,24 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
           />
         )}
         {loading && <Loading overlay />}
+        {/*
+         * What access to its images takes, over the Body, while it is held for it (IIIF
+         * Authorization Flow 2.0): loaded with the first image found under a probe.
+         */}
+        {guarded.length > 0 && (
+          <Suspense fallback={null}>
+            <AccessGate
+              guarded={guarded}
+              services={services}
+              request={options?.request}
+              shown={!showPlaceholder && held}
+              language={language}
+              onShown={setGateShown}
+              onGranted={focusView}
+              onLogOuts={reportLogOuts}
+            />
+          </Suspense>
+        )}
         {/*
          * A place asked for from Annotations, else the picked annotation's place: one box,
          * so its map stays as one gives way to the other, only what is chosen changing (Mat,

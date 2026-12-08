@@ -1,0 +1,203 @@
+/*
+ * What waits for access (`AccessGate.tsx`): over the Body, in its middle, a box in the
+ * menus' look (`ControlMenu.css`) of the access service's words and its button, which
+ * scrolls within the Body where they are long, as at 320px (WCAG 1.4.10). Its status,
+ * always there, is out of sight.
+ *
+ * On the scale: `m` inside the box, and between two prompts; a prompt's title, its name,
+ * its note and why a try failed `s` apart, its button `m` under them, and what happens
+ * now `xs` under that. It fades up as it arrives, as every sheet loaded with its code
+ * does (`--clover-arrive`), at once where motion is reduced.
+ */
+.clover-access[data-shown] {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  box-sizing: border-box;
+  padding: var(--clover-inset);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+  animation: var(--clover-arrive);
+}
+
+/* Focused to scroll by keyboard, where its words are taller than the Body. */
+.clover-access[data-shown]:focus-visible {
+  outline: 2px solid var(--clover-color-accent, #0065c3);
+  outline-offset: -2px;
+}
+
+/* In the middle, and from its top where it is taller than the Body (`margin: auto`). */
+.clover-access-box {
+  box-sizing: border-box;
+  margin: auto;
+  max-inline-size: 30rem;
+  padding: var(--clover-space-m);
+  border-radius: var(--clover-radius, 6px);
+  background: var(--clover-color-secondary, #fff);
+  color: var(--clover-color-primary, #1a1d1e);
+  box-shadow: 0 4px 16px #0001;
+}
+
+.clover-access-prompt + .clover-access-prompt {
+  margin-top: var(--clover-space-m);
+  padding-top: var(--clover-space-m);
+  border-top: 1px solid var(--clover-color-secondary-muted, #e6e8eb);
+}
+
+.clover-access-prompt p {
+  margin: 0;
+}
+
+.clover-access-prompt > :not(:first-child) {
+  margin-top: var(--clover-space-s);
+}
+
+.clover-access-title {
+  font-size: var(--clover-text-m);
+  font-weight: 600;
+}
+
+.clover-access-label,
+.clover-access-hint {
+  color: var(--clover-color-primary-muted, #26292b);
+  font-size: var(--clover-text-s);
+}
+
+/* The provider's note: its paragraphs and lists `xs` apart. */
+.clover-access-prompt
+  :is(.clover-access-note, .clover-access-failure)
+  :is(p, ul, ol) {
+  margin: var(--clover-space-xs) 0 0;
+}
+
+.clover-access-prompt
+  :is(.clover-access-note, .clover-access-failure)
+  > :first-child {
+  margin-top: 0;
+}
+
+/* Its lists' markers in `l`, set as a list's own, as a page's reset may take them off. */
+.clover-access-prompt :is(ul, ol) {
+  padding-inline-start: var(--clover-space-l);
+}
+
+.clover-access-prompt ul {
+  list-style-type: disc;
+}
+
+.clover-access-prompt :is(ul, ol) ul {
+  list-style-type: circle;
+}
+
+.clover-access-prompt ol {
+  list-style-type: decimal;
+}
+
+.clover-access-prompt li + li {
+  margin-top: var(--clover-space-3xs);
+}
+
+.clover-access-prompt a {
+  color: var(
+    --clover-color-accent-text,
+    var(--clover-accent-text-fallback, var(--clover-color-accent, #0065c3))
+  );
+}
+
+/* Why the last try failed: set off by a rule at its start, its heading semibold. */
+.clover-access-failure {
+  padding-inline-start: var(--clover-space-s);
+  border-inline-start: 2px solid var(--clover-color-primary, #1a1d1e);
+}
+
+.clover-access-failure > p:first-child {
+  font-weight: 600;
+}
+
+/*
+ * The button that opens the service's page: a control over the Body, as the way out of
+ * full screen is (`ui/ExitFullscreen.css`), the controls' fill under its words and the
+ * glyph of a page that opens apart, the accent's fill under the pointer or focused. Its
+ * words wrap where the service's are long. `button.x`, as one class ties with a reset's
+ * `[type="button"]`.
+ */
+button.clover-access-open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--clover-space-xs);
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--clover-control);
+  padding: var(--clover-space-xs) var(--clover-space-m);
+  border: none;
+  border-radius: var(--clover-radius-pill, 2rem);
+  background-color: var(--clover-color-control, #1a1d1e);
+  color: var(--clover-color-control-glyph, #fff);
+  font: inherit;
+  font-size: var(--clover-text-s);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: start;
+  cursor: pointer;
+  transition: var(--clover-transition, all 200ms cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.clover-access-prompt > button.clover-access-open {
+  margin-top: var(--clover-space-m);
+}
+
+button.clover-access-open svg {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+}
+
+button.clover-access-open:hover,
+button.clover-access-open:focus-visible {
+  background-color: var(
+    --clover-accent-fill,
+    var(--clover-color-accent, #0065c3)
+  );
+}
+
+button.clover-access-open:focus-visible {
+  outline: 2px solid var(--clover-color-accent, #0065c3);
+  outline-offset: 2px;
+}
+
+.clover-access-prompt > .clover-access-hint {
+  margin-top: var(--clover-space-xs);
+}
+
+/*
+ * In the higher-contrast mode (`styles/contrast.css`), the controls' dark fill, ringed in
+ * the accent under the pointer, 1px clear, at half strength. Focused, its own ring.
+ */
+:where([data-high-contrast])
+  button.clover-access-open:hover:not(:focus-visible) {
+  outline: var(--clover-accent-ring-hover);
+  outline-offset: 1px;
+}
+
+@media (forced-colors: active) {
+  .clover-access-box {
+    border: 1px solid CanvasText;
+  }
+
+  button.clover-access-open {
+    border: 1px solid ButtonText;
+  }
+
+  button.clover-access-open:is(:hover, :focus-visible) {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.clover-access-open {
+    transition: none;
+  }
+}

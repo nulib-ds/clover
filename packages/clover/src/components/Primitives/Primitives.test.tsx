@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import React from "react";
@@ -20,6 +20,58 @@ describe("Thumbnail", () => {
     expect(
       screen.getByRole("img", { name: "Carte d'Evanston" }),
     ).toHaveAttribute("lang", "fr");
+  });
+
+  it("falls back to its thumbnail's own URL where the one made from its service fails", async () => {
+    const thumbs = "https://example.org/thumbs/primitive";
+    const own = `${thumbs}/full/67,100/0/default.jpg`;
+    const fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            "@context": "http://iiif.io/api/image/2/context.json",
+            "@id": "https://example.org/image/primitive",
+            protocol: "http://iiif.io/api/image",
+            profile: ["http://iiif.io/api/image/2/level0.json"],
+            width: 133,
+            height: 200,
+            sizes: [{ width: 133, height: 200 }],
+          }),
+        ),
+    );
+    const onError = vi.fn();
+    const resource = {
+      ...manifest,
+      thumbnail: [
+        {
+          id: own,
+          type: "Image",
+          width: 67,
+          height: 100,
+          service: [
+            {
+              "@id": thumbs,
+              "@type": "ImageService2",
+              profile: "http://iiif.io/api/image/2/level0.json",
+            },
+          ],
+        },
+      ],
+    };
+    render(
+      <Clover.Root iiifContent={manifest} request={{ fetch }}>
+        <Thumbnail value={resource} size={200} onError={onError} />
+      </Clover.Root>,
+    );
+    const image = await screen.findByRole("img", { name: "Carte d'Evanston" });
+    await waitFor(() =>
+      expect(image.getAttribute("src")).toMatch(
+        /^https:\/\/example\.org\/image\/primitive\//,
+      ),
+    );
+    fireEvent.error(image);
+    expect(image).toHaveAttribute("src", own);
+    expect(onError).toHaveBeenCalledTimes(1);
   });
 
   it("leaves a consumer's own alt unmarked", () => {

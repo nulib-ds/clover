@@ -706,6 +706,45 @@ from iiif.io (leaving out, and saying, one that no longer answers) and says whic
 iiif.io's index or matrix lists that the docs' own list (`cookbookSections.ts`) does not. When the Cookbook
 changes, run `npm run build:cookbook`, then `npm run build:mocks`.
 
+## Authorization: a catalog behind access, live only
+
+Pages of the [Paged](#paged-a-catalog-in-spreads) catalog behind IIIF Authorization Flow
+2.0, two under each way in a provider offers, for trying Clover's prompt
+([IIIF Authorization](/docs/authorization)). A session needs a server, so the mock
+answers only in `npm run dev`, and has no static files.
+
+| Way in       | Manifest (live, `npm run dev`)               | What it asks                                                                                                                                              |
+| ------------ | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Clickthrough | `/api/mocks/auth/clickthrough/manifest.json` | An `active` service, whose page asks for its terms to be accepted.                                                                                        |
+| Login        | `/api/mocks/auth/login/manifest.json`        | An `active` service, whose page stands in for a library's login: it asks for no name or password, and its button logs in as the test reader.              |
+| Kiosk        | `/api/mocks/auth/kiosk/manifest.json`        | A `kiosk` service, opened with no press, whose page lets anyone in at once.                                                                               |
+| External     | `/api/mocks/auth/external/manifest.json`     | An `external` service, which grants access only to a browser on the mock's network: `/api/mocks/auth/external/network?join=1` joins it, `?join=0` leaves. |
+
+Each image is served under the mock's own image service, whose `info.json` answers 401,
+describing the image and its probe in full, until the browser has the cookie the way in's
+access page sets; then its tiles are fetched from Northwestern's IIIF Image API. The
+active and kiosk services are described once, in the Manifest's `services`, and named by
+each image's probe, as Wellcome Collection's are; the external service, which has no page
+and so no `id`, is described in full in each probe. Each Canvas's `thumbnail`, and each
+image's own address, are Northwestern's, and open. Every way in but the external one has
+a logout service, and each token lasts an hour. A probe without access answers:
+
+```json
+{
+  "@context": "http://iiif.io/api/auth/2/context.json",
+  "type": "AuthProbeResult2",
+  "status": 401,
+  "heading": { "en": ["The terms were not accepted"] },
+  "note": { "en": ["Accept the terms in the new tab, then come back here."] }
+}
+```
+
+To try one, open its Manifest in the homepage's playground in `npm run dev`
+(`/?iiif-content=http://localhost:3000/api/mocks/auth/clickthrough/manifest.json`). The
+docs' end-to-end suite walks each way in (`e2e/specs/access.spec.ts`). Its generator is
+`docs/mocks/auth/index.mjs`, which `pages/api/mocks/auth/[...path].ts` serves: a change to
+either answers at once.
+
 ## Esu Shrine: a 3D model
 
 Northwestern University's Material History Lab's scan of an Esu shrine, an altar piece

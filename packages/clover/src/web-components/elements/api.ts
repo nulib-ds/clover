@@ -12,6 +12,7 @@ import {
   selectSequence,
   selectVisibleCanvases,
 } from "../../core/selectors";
+import type { ThumbnailSource } from "../../core/thumbnail";
 import { type LanguageMapLike, localize } from "../../core/value";
 import { CLOVER_I18N_NAMESPACE, cloverI18n } from "../../i18n/config";
 import { openOne } from "../../ui/useOneOpen";
@@ -102,6 +103,29 @@ function own(
     /** A popup of the page's joined to Clover's, which open one at a time (`useOneOpen`). */
     oneOpen(close: () => void) {
       return openOne(close);
+    },
+    /**
+     * `useThumbnail`, for a picture of the page's own: the URL `resolveThumbnail` gives
+     * for `source` at about `size` pixels, handed to `onPicture` and handed again as
+     * access to the image is granted or let go (IIIF Authorization Flow 2.0), so it shows
+     * the image itself once the user is let in. Its code loads when it is first called.
+     * Returns the way to stop.
+     */
+    thumbnail(
+      source: ThumbnailSource,
+      size: number,
+      onPicture: (url: string | undefined) => void,
+    ) {
+      let stop: (() => void) | undefined;
+      let stopped = false;
+      void import("../../core/watch-thumbnail").then(({ watchThumbnail }) => {
+        if (!stopped)
+          stop = watchThumbnail(source, size, clover.request, onPicture);
+      });
+      return () => {
+        stopped = true;
+        stop?.();
+      };
     },
   };
 }

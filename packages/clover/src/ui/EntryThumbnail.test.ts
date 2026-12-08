@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 
 import type { ThumbnailSource } from "../core/thumbnail";
-import { useThumbnail } from "./EntryThumbnail";
+import { useEntryThumbnail } from "./EntryThumbnail";
 
 const resolved = vi.hoisted(() => vi.fn());
 vi.mock("../core/thumbnail", () => ({ resolveThumbnail: resolved }));
@@ -18,17 +18,17 @@ beforeEach(() => {
   );
 });
 
-describe("useThumbnail", () => {
+describe("useEntryThumbnail", () => {
   it("gives an image of its own at once, with nothing to read", () => {
     const { result } = renderHook(() =>
-      useThumbnail({ src: "https://example.org/a.jpg" }, 200),
+      useEntryThumbnail({ src: "https://example.org/a.jpg" }, 200),
     );
     expect(result.current).toBe("https://example.org/a.jpg");
     expect(resolved).not.toHaveBeenCalled();
   });
 
   it("makes a service's from its info.json, at the size asked for", async () => {
-    const { result } = renderHook(() => useThumbnail(service("a"), 336));
+    const { result } = renderHook(() => useEntryThumbnail(service("a"), 336));
     await waitFor(() =>
       expect(result.current).toBe(
         "https://example.org/iiif/a/full/336,/0/default.jpg",
@@ -40,10 +40,10 @@ describe("useThumbnail", () => {
   it("holds the last picture while the next is made, or lets it go at once", async () => {
     const waiting: ((url: string) => void)[] = [];
     const held = renderHook(
-      ({ source }) => useThumbnail(source, 200, undefined, "canvas-1"),
+      ({ source }) => useEntryThumbnail(source, 200, undefined, "canvas-1"),
       { initialProps: { source: service("a") } },
     );
-    const freed = renderHook(({ source }) => useThumbnail(source, 200), {
+    const freed = renderHook(({ source }) => useEntryThumbnail(source, 200), {
       initialProps: { source: service("a") },
     });
     await waitFor(() => expect(held.result.current).toMatch(/\/a\//));
@@ -65,7 +65,7 @@ describe("useThumbnail", () => {
   it("holds only for the same key: another recording's artwork goes at once", async () => {
     const waiting: ((url: string) => void)[] = [];
     const player = renderHook(
-      ({ source, canvas }) => useThumbnail(source, 200, undefined, canvas),
+      ({ source, canvas }) => useEntryThumbnail(source, 200, undefined, canvas),
       { initialProps: { source: service("a"), canvas: "canvas-1" } },
     );
     await waitFor(() => expect(player.result.current).toMatch(/\/a\//));

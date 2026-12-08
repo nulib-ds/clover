@@ -26,6 +26,8 @@ both flavors.
 | Items                         | `.clover-items`, and `.clover-pager` as a pager                                                                                  |
 | Previous, Next, Position      | `.clover-pager-previous`, `.clover-pager-next`, `.clover-pager-position`                                                         |
 | Status                        | `.clover-status`                                                                                                                 |
+| The prompt for access         | `.clover-access` over the Body, and `.clover-access-prompt` for each access service ([IIIF Authorization](/docs/authorization))  |
+| The Body's Log out            | `.clover-canvas-button` with `data-button="log-out"`                                                                             |
 | Panel                         | `.clover-panel`                                                                                                                  |
 | PanelToggle                   | `.clover-canvas-button` with `data-button="panel"`: every round control in the Body has the class                                |
 | PanelPane                     | `.clover-template-panel`                                                                                                         |
@@ -74,6 +76,7 @@ Add a state to the class to style that state alone:
 | `.clover-canvas`                               | `data-placeholder`   | `true` while its `placeholderCanvas` shows, `false` once opened                                   |
 | `.clover-canvas`                               | `data-fullscreen`    | `true`, `false`                                                                                   |
 | `.clover-canvas`                               | `data-controls`      | `visible`, `hidden`, where the controls come and go                                               |
+| `.clover-access`                               | `data-shown`         | Present while it shows a prompt, or why access was not granted                                    |
 | `.clover-items`                                | `data-layout`        | `slider`, `list`, `grid`, `masonry`, `pager`                                                      |
 | `.clover-items`                                | `data-orientation`   | `vertical`, on a vertical slider                                                                  |
 | `.clover-items`                                | `data-navigation`    | `id`, `homepage`                                                                                  |
