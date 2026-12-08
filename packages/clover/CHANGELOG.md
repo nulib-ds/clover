@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.14.0] - 2026-12-08
+
 ### Added
 
 - **Images whose provider controls access show once access is granted, as IIIF
