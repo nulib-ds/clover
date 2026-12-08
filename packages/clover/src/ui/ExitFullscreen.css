@@ -74,7 +74,8 @@ button.clover-canvas-exit-full-screen {
  * a template's Viewer or a page's own layout; Mat, 2026-10-29): on Clover's ground, and
  * scrolling where the screen is too short for what it holds.
  */
-.clover-root:fullscreen {
+.clover-root:fullscreen,
+.clover-root[data-fill-screen] {
   overflow: auto;
   background-color: var(--clover-color-secondary, #fff);
   color: var(--clover-color-primary, #1a1d1e);
@@ -86,4 +87,23 @@ button.clover-canvas-exit-full-screen {
    */
   padding: env(safe-area-inset-top) env(safe-area-inset-right)
     env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/*
+ * Full screen's stand-in where an element cannot have it (`fillWindow`,
+ * `lib/fullscreen.ts`): what a browser gives `:fullscreen`, fixed over the window. `dvh`,
+ * so Safari's toolbars never cover its foot.
+ */
+.clover-root[data-fill-screen],
+.clover-canvas[data-fill-screen] {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
 }

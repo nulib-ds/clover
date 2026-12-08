@@ -34,18 +34,18 @@
  * that, the layout grows past the box, for the box to scroll. Full screen, the Viewer
  * fills the screen so (`lib/fullscreen.ts`).
  */
-.clover-template-default:is([data-fill], :fullscreen) {
+.clover-template-default:is([data-fill], [data-fill-screen], :fullscreen) {
   --clover-body-height: auto;
   height: 100%;
   min-height: min-content;
 }
 
-.clover-template-default:is([data-fill], :fullscreen)
+.clover-template-default:is([data-fill], [data-fill-screen], :fullscreen)
   > .clover-template-default-panes {
   flex: 1 1 auto;
 }
 
-.clover-template-default:is([data-fill], :fullscreen)
+.clover-template-default:is([data-fill], [data-fill-screen], :fullscreen)
   .clover-template-default-body {
   flex: 1 1 0;
   min-height: 16rem;
@@ -382,7 +382,7 @@
   flex: 1 1 auto;
 }
 
-.clover-template-default:is([data-fill], :fullscreen)
+.clover-template-default:is([data-fill], [data-fill-screen], :fullscreen)
   .clover-template-default-views[data-orientation="vertical"] {
   flex: 1 1 0;
   min-height: 16rem;

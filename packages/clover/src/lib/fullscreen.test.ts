@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getCloverRoot, toggleFullscreen } from "./fullscreen";
+import {
+  getCloverRoot,
+  getFullscreenElement,
+  toggleFullscreen,
+} from "./fullscreen";
 import { enterNativeFullscreen } from "./videoFullscreen";
 
 /** iPhone Safari: no element full screen, and a video that has its own. */
@@ -81,6 +85,64 @@ describe("toggleFullscreen on iPhone", () => {
     video.dispatchEvent(new Event("webkitendfullscreen"));
     expect(video.isConnected).toBe(false);
     expect(video.getAttribute("style")).toBe("color: red");
+  });
+
+  it("fills the window with the root, and gives it back", async () => {
+    const { root, button } = iphone();
+    const changes = vi.fn();
+    document.addEventListener("fullscreenchange", changes);
+
+    await toggleFullscreen(button);
+    expect(root).toHaveAttribute("data-fill-screen");
+    expect(getFullscreenElement()).toBe(root);
+    expect(document.documentElement.style.overflow).toBe("hidden");
+
+    await toggleFullscreen(button);
+    expect(root).not.toHaveAttribute("data-fill-screen");
+    expect(getFullscreenElement()).toBeNull();
+    expect(document.documentElement.style.overflow).toBe("");
+    expect(changes).toHaveBeenCalledTimes(2);
+    document.removeEventListener("fullscreenchange", changes);
+  });
+
+  it("keeps the page it covers out of reach while it fills the window", async () => {
+    const { root, button } = iphone();
+    const page = document.createElement("p");
+    const already = document.createElement("aside");
+    already.setAttribute("inert", "");
+    document.body.prepend(page, already);
+
+    await toggleFullscreen(button);
+    expect(page).toHaveAttribute("inert");
+    expect(root).not.toHaveAttribute("inert");
+
+    await toggleFullscreen(button);
+    expect(page).not.toHaveAttribute("inert");
+    expect(already).toHaveAttribute("inert");
+  });
+
+  it("gives the page back when the root is taken off it", async () => {
+    const { root, button } = iphone();
+    await toggleFullscreen(button);
+    root.remove();
+    await vi.waitFor(() => expect(getFullscreenElement()).toBeNull());
+    expect(document.documentElement.style.overflow).toBe("");
+  });
+
+  it("leaves the window on Escape, unless something else took it", async () => {
+    const { root, button } = iphone();
+    await toggleFullscreen(button);
+
+    const taken = new KeyboardEvent("keydown", {
+      key: "Escape",
+      cancelable: true,
+    });
+    taken.preventDefault();
+    document.dispatchEvent(taken);
+    expect(root).toHaveAttribute("data-fill-screen");
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(root).not.toHaveAttribute("data-fill-screen");
   });
 
   it("does nothing for a video with no player of its own", async () => {

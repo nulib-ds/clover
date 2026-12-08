@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.13.2] - 2026-12-08
+
 ### Added
 
 - **A guide for coding agents comes with the package.** `llms.txt`, beside the package's
@@ -25,6 +27,19 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   to load.
 
 ### Fixed
+
+- **Full screen on iPhone.** An image's or a Scene's Full screen control was hidden on
+  iPhone Safari, which allows full screen on a video alone. It shows there now, and where
+  an element cannot go full screen the Viewer, Root or Canvas fills the window instead,
+  page scroll locked, until Exit full screen or Escape. The same in React and as web
+  components. A page styling `:fullscreen` can style `[data-fill-screen]` the same way.
+  Nothing to change.
+
+- **Exit full screen no longer lies under the Canvas's controls on a phone.** The row of
+  controls started clear of a round button where the way out of full screen is a labelled
+  pill, so on a narrow Body (a phone in full screen) Zoom in and Zoom out covered it. The
+  row now starts clear of the pill's own width, and the controls that no longer fit wait
+  behind More. Nothing to change.
 
 - **A stream that cannot be loaded says so in the Body.** Where hls.js could not load
   an HLS stream (its playlist or segments answering 401, 403 or 404, as media behind

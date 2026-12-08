@@ -206,10 +206,15 @@ export const UNDERLAID = [
 
 /**
  * What is a surface only in a state, by its selector: a pane its Split floats over the
- * others (`Split.css`), whatever it holds. Beside them the page shows through it, as it
- * does through every part.
+ * others (`Split.css`), whatever it holds, and a root or a Canvas filling the window
+ * where full screen is missing (`ExitFullscreen.css`). Otherwise the page shows through
+ * it, as it does through every part.
  */
-export const FLOATING = ['.clover-split-pane[data-float="over"]'];
+export const FLOATING = [
+  '.clover-split-pane[data-float="over"]',
+  ".clover-root[data-fill-screen]",
+  ".clover-canvas[data-fill-screen]",
+];
 
 const SURFACE_RULE = `:where(${[...SURFACES.map((name) => `.${name}`), ...FLOATING].join(",")}){background-color:Canvas;color:CanvasText}`;
 

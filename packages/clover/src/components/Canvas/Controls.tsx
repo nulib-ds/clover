@@ -21,7 +21,6 @@ import type { ControlButtons } from "../../ui/controlButtons";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
 import { localize } from "../../core/value";
 import { toggleFullscreen } from "../../lib/fullscreen";
-import useFullscreenSupported from "../../hooks/useFullscreenSupported";
 import useWithinFullscreen from "../../hooks/useWithinFullscreen";
 import { useLoaded } from "../../hooks/useLoaded";
 import { Fits } from "./RowFits";
@@ -298,8 +297,6 @@ const Controls: React.FC<CanvasControlsProps> = ({
     [choiceId],
   );
 
-  // iPhone Safari cannot full-screen an element: the control is not offered there.
-  const canFullscreen = useFullscreenSupported();
   const [cluster, setCluster] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     figure.current = cluster?.closest(".clover-canvas") ?? null;
@@ -386,7 +383,7 @@ const Controls: React.FC<CanvasControlsProps> = ({
      * Full screen ends the view's controls, over every picture alike, whichever of them a
      * Canvas offers (Mat, 2026-10-29), before the Canvas's own (below).
      */
-    if (config.fullPage && canFullscreen) {
+    if (config.fullPage) {
       specs.push({
         key: "fullPage",
         id: `fullPage-${instance}`,

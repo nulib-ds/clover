@@ -35,7 +35,6 @@ import {
 import { requestKey } from "../../core/request";
 import { localize } from "../../core/value";
 import useFullscreen from "../../hooks/useFullscreen";
-import useFullscreenSupported from "../../hooks/useFullscreenSupported";
 import useWithinFullscreen from "../../hooks/useWithinFullscreen";
 import useFullscreenExit from "../../hooks/useFullscreenExit";
 import {
@@ -242,7 +241,6 @@ function SceneBody({
   const isFullscreen = useFullscreen(wrapper);
   // The way out shown at its top left: full screen itself, or first in its Root that is.
   const exitShown = useFullscreenExit(wrapper);
-  const canFullscreen = useFullscreenSupported();
   const controlsVisible = useControlsVisibility(
     wrapper,
     options?.hideDelay,
@@ -643,7 +641,7 @@ function SceneBody({
             ),
           ]
         : []),
-      ...(config.fullPage && canFullscreen
+      ...(config.fullPage
         ? [
             {
               key: "fullPage" as const,

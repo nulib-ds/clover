@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { ExitFullScreenGlyph } from "./glyphs/ExitFullScreen";
 import { toggleFullscreen } from "../lib/fullscreen";
 import { useCloverTranslation } from "../i18n/useCloverTranslation";
@@ -13,6 +13,29 @@ import { languageProps } from "../i18n/direction";
 const ExitFullscreen: React.FC<{ hidden?: boolean }> = ({ hidden }) => {
   const { t, langOf } = useCloverTranslation();
   const label = t("imageExitFullScreen");
+  const ref = useRef<HTMLButtonElement>(null);
+
+  /*
+   * Its width, on the Body it sits in, so the Canvas's row of controls starts clear of it
+   * (`Canvas.css`): its label is as long as the language makes it, and on a phone the row
+   * reached under it.
+   */
+  useEffect(() => {
+    const button = ref.current;
+    const host = button?.parentElement;
+    if (!button || !host || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      host.style.setProperty(
+        "--clover-canvas-exit-width",
+        `${button.offsetWidth}px`,
+      );
+    });
+    observer.observe(button);
+    return () => {
+      observer.disconnect();
+      host.style.removeProperty("--clover-canvas-exit-width");
+    };
+  }, []);
 
   return (
     <button
@@ -20,6 +43,7 @@ const ExitFullscreen: React.FC<{ hidden?: boolean }> = ({ hidden }) => {
       {...languageProps(langOf("imageExitFullScreen"))}
       className="clover-canvas-exit-full-screen"
       hidden={hidden}
+      ref={ref}
       onClick={(event) => void toggleFullscreen(event.currentTarget)}
       type="button"
     >
