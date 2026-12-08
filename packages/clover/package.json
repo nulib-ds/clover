@@ -135,6 +135,7 @@
     "build:sizes": "node build/sizes.mjs",
     "build:guide": "node ../../scripts/build-package-guide.mjs",
     "check:first-view": "node build/first-view.mjs",
+    "budgets": "node build/budgets.mjs",
     "e2e": "playwright test --config=e2e/playwright.config.ts"
   },
   "dependencies": {
