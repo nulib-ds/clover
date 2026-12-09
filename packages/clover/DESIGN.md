@@ -339,8 +339,14 @@ Worked examples, from the top of the Viewer down:
   image or on the seek bar (Mat, 2026-11-16: "inactive ones should be more of the dark
   token, look more like inactive buttons"): pointed at, the accent's band round it at
   half strength; current or chosen, the dot the accent, as a control takes it, and its
-  band whole. Each Canvas has one mark: while its image is on the map, the image's
-  outline marks it, and its own place stays at rest.
+  band whole. Its ring is the controls' glyph color (`--clover-color-control-glyph`) and
+  its edge their fill, never `secondary` and `primary`, which a page swaps for its dark
+  mode, where they lost the dot in its ring (2026-12-08; `ACCESSIBILITY.md`, N62): a
+  point looks the same on a light page and a dark one, as a control does (Mat,
+  2026-12-08: "yes the middle", shown a dark page before, a dark page with the white
+  ring and a light page). Each Canvas
+  has one mark: while its image is on the map, the image's outline marks it, and its own
+  place stays at rest.
 - **An annotation's line**: picked, pointed at or focused, a hotspot has, from the outside
   in, a dark edge (3px), the accent's band (2px) and a light line (1px), and the picture
   around it dims a little. An annotation on a whole Canvas has the same line round that

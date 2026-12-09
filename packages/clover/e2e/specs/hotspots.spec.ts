@@ -720,6 +720,70 @@ test.describe("Hotspots", () => {
   });
 
   /*
+   * A point takes the controls' colors alone, as a control does: its dot their fill, in a
+   * ring of their glyph color and an edge of the fill. Never the page's text and ground
+   * colors, which a dark mode swaps: its ring was the page's ground until 2026-12-08, so
+   * on a dark page that keeps the controls' dark fill, as the docs' own does, its dot was
+   * lost in its ring, 1.11:1 (WCAG 1.4.11; `ACCESSIBILITY.md`, N62).
+   */
+  test("show a point's dot in its ring at 3:1 or more, on a dark page too (WCAG 1.4.11)", async ({
+    page,
+  }) => {
+    await serveIIIF(page);
+    const manifest = JSON.parse(JSON.stringify(manifestOf([])));
+    manifest.items[0].annotations[0].items = [
+      {
+        id: `${CANVAS}/notes/point`,
+        type: "Annotation",
+        motivation: "commenting",
+        body: { type: "TextualBody", value: "A point", language: "en" },
+        target: {
+          type: "SpecificResource",
+          source: CANVAS,
+          selector: { type: "PointSelector", x: 1000, y: 500 },
+        },
+      },
+    ];
+    await page.route(MANIFEST, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "Access-Control-Allow-Origin": "*" },
+        body: JSON.stringify(manifest),
+      }),
+    );
+    await page.goto(`/?scene=composed&content=${MANIFEST}`);
+    const point = page.locator(
+      '.clover-canvas-annotation[data-shape="point"] .clover-canvas-annotation-point',
+    );
+    await expect(point).toBeVisible();
+    const colors = () =>
+      point.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          dot: style.backgroundColor,
+          ring: style.borderTopColor,
+          edge: style.boxShadow.match(/rgba?\([^)]+\)/)![0],
+          ground: getComputedStyle(element)
+            .getPropertyValue("--clover-color-secondary")
+            .trim(),
+        };
+      });
+    const light = await colors();
+    expect(light.ground).toBe("");
+    expect(ratio(light.dot, light.ring)).toBeGreaterThanOrEqual(3);
+    expect(ratio(light.edge, light.ring)).toBeGreaterThanOrEqual(3);
+
+    // A dark page: its text light, its ground dark, the controls as they were.
+    await page.addStyleTag({
+      content:
+        ":root { --clover-color-primary: #edeef0; --clover-color-secondary: #111113; }",
+    });
+    await expect.poll(async () => (await colors()).ground).toBe("#111113");
+    expect(await colors()).toEqual({ ...light, ground: "#111113" });
+  });
+
+  /*
    * The picked one names itself without the pointer on it, until the reader lets it go:
    * by Escape (WCAG 2.1.1), or a click off every hotspot, which does nothing more. The
    * next click, with nothing picked, zooms as ever.

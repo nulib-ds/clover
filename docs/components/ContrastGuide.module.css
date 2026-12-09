@@ -295,7 +295,7 @@
     0 0 0 4px var(--bg);
 }
 
-/* A point at rest: its dot (`--fg`) in its ring, the ground (`--bg`). */
+/* A point at rest: its dot (`--fg`) on its ring's color (`--bg`), the sample's ground. */
 .sample[data-sample="point"]::before {
   content: "";
   inline-size: 1rem;

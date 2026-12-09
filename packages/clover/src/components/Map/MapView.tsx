@@ -2139,8 +2139,10 @@ function colorsOf(element: Element | null) {
     accent: token("--clover-color-accent", "#0065c3"),
     dark: token("--clover-color-primary", "#1a1d1e"),
     light: token("--clover-color-secondary", "#ffffff"),
-    // The round controls' fill, a point's at rest.
+    // The round controls' fill, a point's at rest and its edge's, and their glyph color,
+    // its ring's: never `dark` and `light`, which a page swaps for its dark mode.
     control: token("--clover-color-control", "#1a1d1e"),
+    glyph: token("--clover-color-control-glyph", "#ffffff"),
     // A point's dot, `m` across, as a hotspot's is.
     dot: unit / 2,
   };
@@ -2189,13 +2191,16 @@ const MARKED = ["any", WHOLE, POINTED];
  * is filled as an inactive control is, with the controls' dark fill, in a light ring with a
  * dark edge (Mat, 2026-11-16: "inactive ones should be more of the dark token, look more
  * like inactive buttons"; the accent before 2026-11-15, which looked marked, and light for
- * a day); pointed at, the accent's band round it at half strength; current or chosen, the
+ * a day), the ring the controls' glyph color and the edge their fill, as an image's point
+ * is (`Canvas/Annotations.css`; `secondary` and `primary` until 2026-12-08, which lost the
+ * dot in its ring on a dark page, `ACCESSIBILITY.md`, N62); pointed at, the accent's band
+ * round it at half strength; current or chosen, the
  * dot the accent, as a control takes it, and its band whole; and a circle of 24px around it
  * that a press finds (WCAG 2.5.8). Simplestyle's keys (`fill`, `stroke`, `marker-color`)
  * still color what they name, but the accent marks a state.
  */
 function addPlaceLayers(map: any, colors: ReturnType<typeof colorsOf>) {
-  const { accent, dark, light, control, dot } = colors;
+  const { accent, dark, light, control, glyph, dot } = colors;
   map.addSource(NAVPLACE, {
     type: "geojson",
     data: { type: "FeatureCollection", features: [] },
@@ -2326,7 +2331,7 @@ function addPlaceLayers(map: any, colors: ReturnType<typeof colorsOf>) {
       "circle-color": accent,
       "circle-opacity": ["case", WHOLE, 1, POINTED, 0.5, 0],
       "circle-stroke-width": 1,
-      "circle-stroke-color": dark,
+      "circle-stroke-color": control,
     },
   });
   map.addLayer({
@@ -2344,7 +2349,7 @@ function addPlaceLayers(map: any, colors: ReturnType<typeof colorsOf>) {
         ["coalesce", ["get", "marker-color"], control],
       ],
       "circle-stroke-width": 2,
-      "circle-stroke-color": light,
+      "circle-stroke-color": glyph,
     },
   });
 }

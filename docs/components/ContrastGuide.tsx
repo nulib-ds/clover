@@ -404,13 +404,13 @@ const PAIRS: {
     name: "A point at rest",
     tokens: (
       <>
-        <C>control</C> in a ring of <C>secondary</C>
+        <C>control</C> in a ring of <C>control-glyph</C>
       </>
     ),
     where:
       "A point on an image, the map or the seek bar, as an inactive control is",
     sample: "point",
-    colors: (p) => ({ fg: rgb(p.control), bg: rgb(p.secondary) }),
+    colors: (p) => ({ fg: rgb(p.control), bg: rgb(p["control-glyph"]) }),
     needs: 3,
   },
 ];

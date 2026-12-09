@@ -28,18 +28,21 @@ Try yours in the [contrast guide](/docs/styling/colors#contrast-guide).
 | `--clover-color-secondary-alt`   | Quieter words in a popover, such as a chapter's title on the seek bar or a place's date on the Map, and a closed accordion heading's line |
 | `--clover-color-accent`          | Focus rings, the selected item, the current tab and row, and a round control under the pointer                                            |
 | `--clover-color-accent-text`     | Text in the accent: links, Read more, the selected item's label                                                                           |
-| `--clover-color-control`         | The round controls' fill, on a light page and a dark one                                                                                  |
-| `--clover-color-control-glyph`   | The round controls' glyphs, and Exit full screen's label                                                                                  |
+| `--clover-color-control`         | The round controls' fill, on a light page and a dark one, and a point's dot and edge at rest                                              |
+| `--clover-color-control-glyph`   | The round controls' glyphs, Exit full screen's label, and a point's ring                                                                  |
 | `--clover-color-control-pressed` | A round control while pressed, in every mode; unset, it keeps its fill under the pointer                                                  |
 
 ## The media player
 
 Video and sound play with light-on-dark controls, captions and Captions menu in every
-theme. The Chapters menu takes Clover's colors, as the Canvas's other menus do.
+theme, and a recording of sound with its title in that light on a dark ground, whatever
+the [colors](#colors) above are. The round buttons keep the controls' fill and glyphs, and
+the Chapters menu takes Clover's colors, as the Canvas's other menus do.
 
 | Variable                          | Purpose                                                                                             |
 | --------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `--clover-player-text`            | Text on the controls and in the Captions menu, and slider thumbs                                    |
+| `--clover-player-text`            | Text on the controls and in the Captions menu, a recording of sound's title, and slider thumbs      |
+| `--clover-player-surface`         | A recording of sound's ground: the dark its artwork's colors, or the accent, are darkened by        |
 | `--clover-player-track`           | The seek and volume sliders' tracks                                                                 |
 | `--clover-player-track-shadow`    | A shadow under those tracks                                                                         |
 | `--clover-player-menu-surface`    | The Captions menu's ground                                                                          |

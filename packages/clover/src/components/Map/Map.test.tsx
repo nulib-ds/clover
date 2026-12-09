@@ -654,6 +654,48 @@ describe("Map", () => {
     );
   });
 
+  // A page's dark mode swaps `primary` and `secondary`. A point's ring took `secondary`
+  // until 2026-12-08, so its dark dot was lost in a dark ring there (WCAG 1.4.11;
+  // `ACCESSIBILITY.md`, N62).
+  it("rings a point in the controls' glyph color and edges it in their fill, on a dark page too", async () => {
+    const dark = document.createElement("style");
+    dark.textContent =
+      ".clover-geomap-canvas { --clover-color-primary: #edeef0; --clover-color-secondary: #111113; }";
+    document.head.append(dark);
+    try {
+      render(
+        <CloverMap
+          navPlace={{
+            type: "Feature",
+            properties: {},
+            geometry: { type: "Point", coordinates: [-87.69, 42.04] },
+          }}
+        />,
+      );
+      await waitFor(() => expect(maps).toHaveLength(1));
+      const paint = (id: string) =>
+        (maps[0].layers.find((layer) => layer.id === id) as any)?.paint;
+      await waitFor(() => expect(paint("geomap-navplace-point")).toBeDefined());
+      // The page's colors reach the map: an area's or a line's edge is its `primary`.
+      expect(paint("geomap-navplace-casing")["line-color"]).toBe("#edeef0");
+      // A point reads neither: the controls' fill, in a ring of their glyph color.
+      expect(paint("geomap-navplace-point")).toMatchObject({
+        "circle-color": [
+          "case",
+          expect.anything(),
+          "#0065c3",
+          ["coalesce", ["get", "marker-color"], "#1a1d1e"],
+        ],
+        "circle-stroke-color": "#ffffff",
+      });
+      expect(paint("geomap-navplace-point-edge")).toMatchObject({
+        "circle-stroke-color": "#1a1d1e",
+      });
+    } finally {
+      dark.remove();
+    }
+  });
+
   // Cookbook 0318: a Collection of Manifests, each with its place.
   // Mat, 2026-11-08: "for navPlace items, show a thumbnail for the respective item".
   it("shows a place's picture over its name: its Canvas's image, sized from its info.json", async () => {

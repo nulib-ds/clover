@@ -118,7 +118,13 @@
  * At rest, filled as an inactive control is (`ui/Button.css`), with the controls' dark
  * fill, in a light ring with a dark edge, as a point on the map is (Mat, 2026-11-16:
  * "inactive ones should be more of the dark token, look more like inactive buttons"; the
- * accent before 2026-11-15, which looked active already).
+ * accent before 2026-11-15, which looked active already). Its ring is the controls' glyph
+ * color and its edge their fill, as a control reads no `primary` or `secondary`, which a
+ * page swaps for its dark mode: until 2026-12-08 they were `secondary` and `primary`, so
+ * on a dark page the ring took the page's ground and the dot was lost in it, 1.11:1 on
+ * the docs' dark theme, a light hairline all that marked a point over a dark picture
+ * (WCAG 1.4.11; `ACCESSIBILITY.md`, N62). A pair that passes as a control's glyph on its
+ * fill passes as a point, on a light page and a dark one (`styles/points.test.ts`).
  */
 .clover-canvas-annotation-point {
   position: absolute;
@@ -126,10 +132,10 @@
   left: 50%;
   width: var(--clover-space-m);
   height: var(--clover-space-m);
-  border: 2px solid var(--clover-color-secondary, #fff);
+  border: 2px solid var(--clover-color-control-glyph, #fff);
   border-radius: 50%;
   background-color: var(--clover-color-control, #1a1d1e);
-  box-shadow: 0 0 0 1px var(--clover-color-primary, #1a1d1e);
+  box-shadow: 0 0 0 1px var(--clover-color-control, #1a1d1e);
   transform: translate(-50%, -50%);
   pointer-events: auto;
 }
@@ -161,7 +167,7 @@
   background-color: var(--clover-color-accent, #0065c3);
   box-shadow:
     0 0 0 2px var(--clover-color-accent, #0065c3),
-    0 0 0 3px var(--clover-color-primary, #1a1d1e);
+    0 0 0 3px var(--clover-color-control, #1a1d1e);
 }
 
 /*

@@ -11,6 +11,45 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- **`--clover-player-surface` sets the dark of a recording of sound's player.** The
+  player's ground is its artwork's colors, or the accent where it has no artwork,
+  darkened by this color (`#1a1d1e` where a page sets none). Its words are
+  `--clover-player-text` (`#fff`), which reaches the player's title and the controls in
+  it alike now, as it reaches a video's. Both are on Styling's
+  [Variables](https://clover.iiif.library.northwestern.edu/docs/styling/variables) page.
+
+### Fixed
+
+- **A recording of sound's player keeps its contrast whatever the round controls' colors
+  are** (WCAG 1.4.3, 1.4.11). The player took its dark from `--clover-color-control` and
+  its words from `--clover-color-control-glyph`. On a page that gives the round controls a
+  light fill and dark glyphs, as a dark page may, it had a light ground and dark words
+  over its artwork's colors: its title 1.01:1 over a dark artwork, its seek bar's rail
+  1.58:1, and its Captions menu's words 1.04:1. Its colors are its own now, light on dark
+  in every theme, and the controls' two colors no longer reach its ground or its words;
+  the round buttons in it take them as before. On Clover's own colors nothing changes.
+
+- **A point shows its dot in its ring on a dark page** (WCAG 1.4.11). A point at rest, on
+  an image (`.clover-canvas-annotation-point`), on a recording's seek bar
+  (`.clover-canvas-transport-mark-point`) and on the map, is a dot of the controls' fill
+  in a ring and an edge. Its ring was `--clover-color-secondary` and its edge
+  `--clover-color-primary`, so on a dark page that keeps the controls' dark fill the ring
+  took the page's ground and the dot was lost in it, 1.11:1 on a ground of `#111113`.
+  Its ring is the controls' glyph color (`--clover-color-control-glyph`) and its edge
+  their fill (`--clover-color-control`) on every page now: on such a dark page a point's
+  ring is white and its edge dark, as on a light page. Colors that hold 4.5:1 as a
+  control's glyph on its fill hold as a point. On Clover's own colors nothing changes.
+  Budget raised to the next 50 B over what is measured (`build/size-budget.json`): the
+  Gallery template's alone, 34,500 B gzip. It loads none of this up front, but the names
+  of the chunks it loads on demand change with it.
+
+### Documentation
+
+- Styling's Colors page checks "A point at rest" as `control` in a ring of
+  `control-glyph`, and Variables lists `--clover-player-surface`.
+
 ## [4.14.0] - 2026-12-08
 
 ### Added
