@@ -34,10 +34,10 @@ import { PartHead } from "docs/components/Clover4/PartHead";
 
 ## API reference
 
-Reads `partOf` from the Root's resource and renders a `ul`: a link to each Collection,
-named by its label or else its address. It renders nothing while there is none, and its
-other props go to the `ul`. A link opens the Collection's IIIF JSON: to show the
-Collection itself, use [`Collection`](/docs/collection).
+Reads `partOf` (Presentation 2's `within`) from the Root's resource and renders a `ul`: a
+link to each Collection, named by its label or else its address. It renders nothing while
+there is none, and its other props go to the `ul`. A link opens the Collection's IIIF
+JSON: to show the Collection itself, use [`Collection`](/docs/collection).
 
 <ApiReference elements="clover-part-of">
 

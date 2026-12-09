@@ -6,7 +6,7 @@ import { upgradeToPresentation4 } from "@iiif/parser/presentation-4/upgrader";
 import { keepFragments } from "./keep-fragments";
 import { isPresentation4, toPresentation4 } from "./presentation";
 import { isPresentation2 } from "./upgrade";
-import { forReader } from "./upgrade-2";
+import { forReader, keepPresentation2 } from "./upgrade-2";
 
 /*
  * Clover upgrades in two steps, so a page reading Presentation 3 never loads the reader of
@@ -15,16 +15,20 @@ import { forReader } from "./upgrade-2";
  * to the one `@iiif/parser` takes (`upgradeToPresentation4`) for every resource there is
  * here: the same Presentation 4 out, and the caller's own object never changed. Each is
  * given Presentation 2 as Clover gives the reader of 2 (`forReader`), which would read a
- * resource whose contexts list the Image API's as an image service (#423).
+ * resource whose contexts list the Image API's as an image service (#423), and given back
+ * what that reader leaves out or makes up (`keepPresentation2`, held by `upgrade-2.test.ts`).
  */
-const before = (resource: unknown) =>
-  isPresentation4(resource)
-    ? resource
-    : upgradeToPresentation4(
-        keepFragments(
-          isPresentation2(resource) ? forReader(resource) : resource,
-        ),
-      );
+const before = (resource: unknown) => {
+  if (isPresentation4(resource)) return resource;
+  if (!isPresentation2(resource))
+    return upgradeToPresentation4(keepFragments(resource));
+  // Read from a copy, as the reader of 2 changes what it is given.
+  const kept = keepFragments(resource);
+  return keepPresentation2(
+    kept,
+    upgradeToPresentation4(forReader(structuredClone(kept))),
+  );
+};
 
 /** Every JSON file under `folder`. */
 const jsonUnder = (folder: string): string[] =>

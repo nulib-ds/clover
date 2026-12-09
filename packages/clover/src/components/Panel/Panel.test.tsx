@@ -182,6 +182,58 @@ describe("primitives", () => {
     }
   });
 
+  it("show a Presentation 2 Manifest's within and related as partOf and homepage, with no provider it did not give", async () => {
+    const { container } = render(
+      <Clover.Root
+        iiifContent={{
+          "@context": "http://iiif.io/api/presentation/2/context.json",
+          "@id": "https://example.org/iiif/book/manifest",
+          "@type": "sc:Manifest",
+          label: "Book",
+          within: {
+            "@id": "https://example.org/iiif/collections/books",
+            "@type": "sc:Collection",
+            label: "Books",
+          },
+          related: {
+            "@id": "https://example.org/books/1",
+            format: "text/html",
+            label: "At the library",
+          },
+          sequences: [
+            {
+              "@type": "sc:Sequence",
+              canvases: [
+                {
+                  "@id": "https://example.org/iiif/book/canvas/1",
+                  "@type": "sc:Canvas",
+                  label: "p. 1",
+                  width: 750,
+                  height: 1000,
+                },
+              ],
+            },
+          ],
+        }}
+      >
+        <Clover.PartOf />
+        <Clover.Homepage />
+        <Clover.Provider />
+      </Clover.Root>,
+    );
+    const books = await screen.findByRole("link", { name: "Books" });
+    expect(books).toHaveAttribute(
+      "href",
+      "https://example.org/iiif/collections/books",
+    );
+    expect(books.closest(".clover-part-of")).not.toBeNull();
+    const page = screen.getByRole("link", { name: "At the library" });
+    expect(page).toHaveAttribute("href", "https://example.org/books/1");
+    expect(page.closest(".clover-homepage")).not.toBeNull();
+    expect(screen.getAllByRole("link")).toHaveLength(2);
+    expect(container.querySelector(".clover-provider")).toBeNull();
+  });
+
   // Strictly by format: plain text is shown as written, its line breaks kept.
   it("show a value declared plain as written, markup and all, its lines kept", () => {
     const { container } = render(

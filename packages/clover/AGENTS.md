@@ -1403,8 +1403,17 @@ every rule below.
   view. The reader of 2 names a resource by its `profile` and `@context` before its
   `@type`, so it is given 2's context alone (`forReader`; #423). In `upgrade.ts` itself,
   the copy that work needs cost every page that upgrades more than its own chunk does
-  (2026-11-12: the web components 138 B, the Viewer's entry 70 B).
-  `core/presentation.test.ts` holds the two to the same Presentation 4, and the
+  (2026-11-12: the web components 138 B, the Viewer's entry 70 B). What the reader of 2
+  leaves out or makes up is put right after the upgrade (`keepPresentation2`, held by
+  `upgrade-2.test.ts`): `within` is `partOf`; every `related` is a `homepage`, in its
+  order; the provider it makes up is kept only for a `logo`, which then shows alone,
+  unlinked; and an AnnotationList's annotations take the Manifest their `on` is `within`,
+  and their `chars` as a TextualBody's `value`, so a Manifest's own lists show (Mat,
+  2026-12-09). An AnnotationList or a Layer given as the content is read by
+  `annotationsOf2` (`annotations-content.ts`), each list as a page (`upgradePage`), and
+  any list, given or fetched, is read as 2 in the Canvas `upgradePage` holds a page in
+  (`readPresentation2`), so no first view carries any of it. `core/presentation.test.ts`
+  holds the two to the same Presentation 4, and the
   caller's object unchanged, for every resource the repository holds;
   `build/upgrade-resources.mjs` fetches Mirador's fixtures and the Universal Viewer's
   examples (Mat: "we should be testing against real world presentation 2 resources too")

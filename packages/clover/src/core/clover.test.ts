@@ -2,6 +2,7 @@ import bookJson from "../fixtures/iiif-cookbook/0009-book-1.json";
 import compareJson from "../fixtures/iiif-cookbook/0540-link-for-opening-multiple-canvases-annotation.json";
 import monumentsJson from "../fixtures/iiif-cookbook/0540-link-for-opening-multiple-canvases-manifest.json";
 import colosseumJson from "../fixtures/iiif-cookbook/0540-link-for-opening-multiple-canvases-manifest-2.json";
+import { selectManifestSets } from "./annotation-sets";
 import { createClover } from "./clover";
 import {
   selectSequence,
@@ -346,6 +347,69 @@ describe("createClover: referenced annotation pages", () => {
     expect(page.items[0].motivation).toEqual(["commenting"]);
     expect(after.items[1]).toBe((before as any).items[1]);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads a Presentation 2 Canvas's AnnotationList, its text as words", async () => {
+    const P2 = "http://iiif.io/api/presentation/2/context.json";
+    const CANVAS = "https://example.org/iiif/letter/canvas/1";
+    const LIST = "https://example.org/iiif/letter/list/1";
+    const fetch = mockFetch({
+      [LIST]: {
+        "@context": P2,
+        "@id": LIST,
+        "@type": "sc:AnnotationList",
+        resources: [
+          {
+            "@id": `${LIST}/a`,
+            "@type": "oa:Annotation",
+            motivation: "oa:commenting",
+            resource: {
+              "@type": "cnt:ContentAsText",
+              chars: "Hello",
+              format: "text/plain",
+            },
+            on: `${CANVAS}#xywh=1,2,3,4`,
+          },
+        ],
+      },
+    });
+    const clover = createClover({ request: { fetch } });
+    await clover.load({
+      "@context": P2,
+      "@id": "https://example.org/iiif/letter/manifest",
+      "@type": "sc:Manifest",
+      label: "Letter",
+      sequences: [
+        {
+          "@type": "sc:Sequence",
+          canvases: [
+            {
+              "@id": CANVAS,
+              "@type": "sc:Canvas",
+              label: "p. 1",
+              width: 1000,
+              height: 1400,
+              otherContent: [{ "@id": LIST, "@type": "sc:AnnotationList" }],
+            },
+          ],
+        },
+      ],
+    });
+    const before = clover.store.get().manifest!;
+    await vi.waitFor(() =>
+      expect(clover.store.get().manifest).not.toBe(before),
+    );
+    const [set] = selectManifestSets(clover.store.get().manifest);
+    expect(set.id).toBe(LIST);
+    expect(set.entries).toMatchObject([
+      {
+        id: `${LIST}/a`,
+        canvasId: CANVAS,
+        motivation: ["commenting"],
+        target: { rect: { x: 1, y: 2, w: 3, h: 4 } },
+        bodies: [{ value: "Hello", format: "text/plain" }],
+      },
+    ]);
   });
 });
 
@@ -762,6 +826,193 @@ describe("createClover: annotations as the content", () => {
     const clover = createClover({ request: { fetch: mockFetch({}) } });
     await clover.load(lone);
     expect(clover.store.get().status).toBe("error");
+  });
+});
+
+/*
+ * Presentation 2's annotations given as the content, as Mirador 2 kept them: an
+ * AnnotationList, or a Layer of lists, each annotation's Canvas named with the Manifest it
+ * is `within`. Read as Presentation 4's are: that Manifest opened at the first one's
+ * Canvas, that annotation picked, and each listed with its words.
+ */
+describe("createClover: Presentation 2 annotations as the content", () => {
+  const P2 = "http://iiif.io/api/presentation/2/context.json";
+  const LETTER = "https://example.org/iiif/letter/manifest";
+  const pages = [1, 2].map(
+    (n) => `https://example.org/iiif/letter/canvas/${n}`,
+  );
+  const letter = {
+    "@context": P2,
+    "@id": LETTER,
+    "@type": "sc:Manifest",
+    label: "Letter",
+    sequences: [
+      {
+        "@type": "sc:Sequence",
+        canvases: pages.map((id, index) => ({
+          "@id": id,
+          "@type": "sc:Canvas",
+          label: `p. ${index + 1}`,
+          width: 1000,
+          height: 1400,
+        })),
+      },
+    ],
+  };
+  /** A comment as Mirador 2 writes one: on a region of its Canvas, `within` the Manifest. */
+  const comment = (id: string, words: string, canvas: string) => ({
+    "@id": id,
+    "@type": "oa:Annotation",
+    motivation: ["oa:commenting"],
+    resource: [
+      {
+        "@type": "dctypes:Text",
+        format: "text/html",
+        chars: `<p>${words}</p>`,
+      },
+    ],
+    on: [
+      {
+        "@type": "oa:SpecificResource",
+        full: canvas,
+        selector: { "@type": "oa:FragmentSelector", value: "xywh=10,20,30,40" },
+        within: { "@id": LETTER, "@type": "sc:Manifest" },
+      },
+    ],
+  });
+  const LIST = "https://example.org/annotations/list";
+  const list = {
+    "@context": P2,
+    "@id": LIST,
+    "@type": "sc:AnnotationList",
+    label: "Notes",
+    resources: [
+      comment(`${LIST}/1`, "Dear friend", pages[1]),
+      // A tag, its target one object and its Manifest named by its address.
+      {
+        "@id": `${LIST}/2`,
+        "@type": "oa:Annotation",
+        motivation: "oa:tagging",
+        resource: {
+          "@type": ["oa:Tag", "cnt:ContentAsText"],
+          chars: "Signature",
+        },
+        on: {
+          "@type": "oa:SpecificResource",
+          full: pages[0],
+          selector: { "@type": "oa:FragmentSelector", value: "xywh=1,2,3,4" },
+          within: LETTER,
+        },
+      },
+    ],
+  };
+  const entries = (clover: ReturnType<typeof createClover>) =>
+    clover.store.get().addedSets.flatMap((set) => set.entries);
+
+  it("opens the Manifest an AnnotationList's annotations are within, at the first one's Canvas, picked", async () => {
+    const fetch = mockFetch({ [LIST]: list, [LETTER]: letter });
+    const clover = createClover({ request: { fetch } });
+    await clover.load(LIST);
+    const { status, manifest, canvasId, annotationId, addedSets } =
+      clover.store.get();
+    expect(status).toBe("ready");
+    expect(manifest?.id).toBe(LETTER);
+    expect(canvasId).toBe(pages[1]);
+    expect(annotationId).toBe(`${LIST}/1`);
+    expect(addedSets.map((set) => [set.id, set.label])).toEqual([
+      [LIST, { none: ["Notes"] }],
+    ]);
+    expect(entries(clover)).toMatchObject([
+      {
+        id: `${LIST}/1`,
+        canvasId: pages[1],
+        motivation: ["commenting"],
+        target: { rect: { x: 10, y: 20, w: 30, h: 40 } },
+        bodies: [{ value: "<p>Dear friend</p>", format: "text/html" }],
+      },
+      {
+        id: `${LIST}/2`,
+        canvasId: pages[0],
+        motivation: ["tagging"],
+        target: { rect: { x: 1, y: 2, w: 3, h: 4 } },
+        bodies: [{ value: "Signature" }],
+      },
+    ]);
+  });
+
+  it("reads one given as an object, as a Presentation 4 page is", async () => {
+    const clover = createClover({
+      request: { fetch: mockFetch({ [LETTER]: letter }) },
+    });
+    await clover.load(list);
+    expect(clover.store.get().manifest?.id).toBe(LETTER);
+    expect(entries(clover).map((entry) => entry.id)).toEqual([
+      `${LIST}/1`,
+      `${LIST}/2`,
+    ]);
+  });
+
+  it("reads a Layer's lists, as it lists them or as it pages them, by address or embedded", async () => {
+    const LAYER = "https://example.org/annotations/layer";
+    const SECOND = "https://example.org/annotations/list-2";
+    const second = {
+      ...list,
+      "@id": SECOND,
+      resources: [comment(`${SECOND}/1`, "Postscript", pages[1])],
+    };
+    // A list inside the Layer, with no context of its own.
+    const embedded = { ...list, "@context": undefined };
+    const layer = {
+      "@context": P2,
+      "@id": LAYER,
+      "@type": "sc:Layer",
+      label: "Transcription",
+    };
+    for (const [given, table] of [
+      [
+        {
+          ...layer,
+          otherContent: [LIST, { "@id": SECOND, "@type": "sc:AnnotationList" }],
+        },
+        { [LIST]: list, [SECOND]: second },
+      ],
+      [{ ...layer, otherContent: [embedded, SECOND] }, { [SECOND]: second }],
+      [
+        { ...layer, first: LIST },
+        { [LIST]: { ...list, next: { "@id": SECOND } }, [SECOND]: second },
+      ],
+      [
+        { ...layer, first: { ...embedded, next: SECOND } },
+        { [SECOND]: second },
+      ],
+    ] as const) {
+      const fetch = mockFetch({ ...table, [LAYER]: given, [LETTER]: letter });
+      const clover = createClover({ request: { fetch } });
+      await clover.load(LAYER);
+      const { status, manifest, addedSets } = clover.store.get();
+      expect(status).toBe("ready");
+      expect(manifest?.id).toBe(LETTER);
+      expect(addedSets.map((set) => set.id)).toEqual([LIST, SECOND]);
+      expect(entries(clover).map((entry) => entry.id)).toEqual([
+        `${LIST}/1`,
+        `${LIST}/2`,
+        `${SECOND}/1`,
+      ]);
+    }
+  });
+
+  it("says so when its annotations name no Manifest", async () => {
+    const lone = {
+      ...list,
+      resources: [
+        { ...comment(`${LIST}/1`, "Dear friend", pages[0]), on: pages[0] },
+      ],
+    };
+    const clover = createClover({ request: { fetch: mockFetch({}) } });
+    await clover.load(lone);
+    const { status, error } = clover.store.get();
+    expect(status).toBe("error");
+    expect(error?.message).toBe("The annotations name no Manifest");
   });
 });
 

@@ -15,18 +15,30 @@ export type AnnotationsInput = string | Record<string, unknown> | unknown[];
 
 type Json = Record<string, any>;
 
+/** A reference's address: a string, or an object's `id` (Presentation 2's `@id`). */
+const idOf = (value: unknown): string | undefined =>
+  typeof value === "string"
+    ? value
+    : ((value as Json)?.id ?? (value as Json)?.["@id"]);
+
+/**
+ * An item as JSON: an address, or a reference to a page, fetched. Where it can only be a
+ * page (`page`, a `first` or a `next`), any reference with no `items` is one, Presentation
+ * 2's `{ "@id" }` among them.
+ */
 async function resolve(
   item: unknown,
   request: CloverRequest | undefined,
   signal?: AbortSignal,
+  page?: boolean,
 ): Promise<Json> {
-  if (typeof item === "string") {
-    return (await fetchJson(request, item, signal)) as Json;
-  }
   const json = item as Json;
-  // A reference to a page: fetch it.
-  if (json?.id && json.type === "AnnotationPage" && !json.items) {
-    return (await fetchJson(request, json.id, signal)) as Json;
+  const id = idOf(json);
+  if (
+    typeof item === "string" ||
+    (id && !json.items && (page || json.type === "AnnotationPage"))
+  ) {
+    return (await fetchJson(request, id!, signal)) as Json;
   }
   return json;
 }
@@ -45,13 +57,13 @@ async function pagesOf(
   const type = String(json?.type ?? json?.["@type"] ?? "");
   const collection = /AnnotationCollection/.test(type);
   const pages: Json[] = collection ? [] : [json];
-  const seen = new Set<unknown>(collection ? [] : [json.id]);
+  const seen = new Set<unknown>(collection ? [] : [idOf(json)]);
   let next: unknown = collection ? json.first : json.next;
   while (next) {
-    const id = typeof next === "string" ? next : (next as Json).id;
+    const id = idOf(next);
     if (seen.has(id ?? next)) break;
     seen.add(id ?? next);
-    const page = await resolve(next, request, signal);
+    const page = await resolve(next, request, signal, true);
     pages.push(page);
     next = page.next;
   }

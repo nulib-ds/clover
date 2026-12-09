@@ -36,56 +36,15 @@ const isPresentation2Annotation = (json: Json) =>
   (json?.["@id"] !== undefined &&
     asArray(json?.["@context"]).includes(PRESENTATION_2));
 
-/** A reference's id, from a string or an object (`@id` or `id`). */
-const idOf = (value: unknown): string | undefined =>
-  typeof value === "string"
-    ? value
-    : ((value as Json)?.["@id"] ?? (value as Json)?.id);
-
 /**
- * An annotation as Presentation 3 writes it. One of Presentation 2 is read by
- * `@iiif/parser`'s reader of 2 (loaded only for it), and given back what that leaves out:
- * the Manifest its target is `within`, as the target's `partOf`, and a text body's
- * `chars`, as a `TextualBody`'s `value`.
+ * An annotation as Presentation 3 writes it. One of Presentation 2 is read as Clover reads
+ * every resource of 2 (`readAnnotation2`, loaded only for it): with the Manifest its target
+ * is `within`, as the target's `partOf`, and a text body's `chars`, as a `TextualBody`'s
+ * `value`.
  */
 export async function readAnnotation(json: Json): Promise<Json> {
   if (!isPresentation2Annotation(json)) return json;
-  const { convertPresentation2 } = await import("@iiif/parser/presentation-2");
-  const read = convertPresentation2({
-    "@context": PRESENTATION_2,
-    ...JSON.parse(JSON.stringify(json)),
-  }) as Json;
-  const within = (asArray(json.on) as unknown[]).map((on) =>
-    idOf(asArray((on as Json)?.within)[0]),
-  );
-  const target = (asArray(read.target) as unknown[]).map((each, index) => {
-    const manifest = within[index];
-    if (!manifest) return each;
-    const partOf = [{ id: manifest, type: "Manifest" }];
-    const source = (each as Json)?.type === "SpecificResource";
-    const canvas = idOf(source ? (each as Json).source : each);
-    if (!canvas) return each;
-    return source
-      ? { ...(each as Json), source: { id: canvas, type: "Canvas", partOf } }
-      : { id: canvas, type: "Canvas", partOf };
-  });
-  const body = (asArray(read.body) as Json[]).map((each) =>
-    typeof each?.chars === "string"
-      ? {
-          type: "TextualBody",
-          value: each.chars,
-          ...(each.format ? { format: each.format } : {}),
-          ...(each.language ? { language: each.language } : {}),
-        }
-      : each,
-  );
-  return {
-    ...read,
-    "@context": undefined,
-    type: "Annotation",
-    target: target.length === 1 ? target[0] : target,
-    ...(body.length ? { body: body.length === 1 ? body[0] : body } : {}),
-  };
+  return (await import("./upgrade-2")).readAnnotation2(json);
 }
 
 /**
