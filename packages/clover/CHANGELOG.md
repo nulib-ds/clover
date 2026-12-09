@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.14.2] - 2026-12-09
+
 ### Fixed
 
 - **A Presentation 2 resource keeps what it is `within`, as `partOf`.** A Manifest, a
