@@ -37,11 +37,11 @@ export function isPresentation2(resource: unknown): boolean {
 
 /**
  * `resource` upgraded (`upgradePresentation3To4`), read as Presentation 3 first where it
- * is 2 (`readPresentation2`).
+ * is 2, and given what that reading leaves out or makes up (`upgradePresentation2`).
  */
 export async function upgrade(resource: unknown): Promise<unknown> {
   const kept = keepFragments(resource);
   if (!isPresentation2(resource)) return upgradePresentation3To4(kept as never);
-  const { readPresentation2 } = await import("./upgrade-2");
-  return upgradePresentation3To4(readPresentation2(kept) as never);
+  const { upgradePresentation2 } = await import("./upgrade-2");
+  return upgradePresentation2(kept, upgradePresentation3To4);
 }

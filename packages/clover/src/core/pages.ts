@@ -46,7 +46,11 @@ export async function fetchPage(
   return upgradePage(await fetchJson(request, id, signal), canvasId);
 }
 
-/** A page as Clover holds it: upgraded to Presentation 4, inside a Canvas of its own. */
+/**
+ * A page as Clover holds it: upgraded to Presentation 4, inside a Canvas of its own. A
+ * Presentation 2 AnnotationList, under 2's context, is read there as 2's
+ * (`readPresentation2`), so the first view carries nothing of 2.
+ */
 export async function upgradePage(
   json: unknown,
   canvasId = "urn:clover:annotation-page",

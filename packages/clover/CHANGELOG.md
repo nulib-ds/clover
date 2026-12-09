@@ -11,6 +11,38 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.14.2] - 2026-12-09
+
+### Fixed
+
+- **A Presentation 2 resource keeps what it is `within`, as `partOf`.** A Manifest, a
+  Collection or a Canvas that names what holds it, by its address or as an object with
+  its label, once or several times, now gives each to `PartOf`. Until now only a
+  Manifest's Collection named by its address came through, and the rest were dropped.
+
+- **A Presentation 2 resource's `related` page is its `homepage`**, as Presentation 3
+  names it. `Homepage` shows each one, in its order, with its label and format. Until now
+  the first went to a provider the resource never gave, so `Provider` showed the page's
+  label as a provider's name, and the logo, if any, linked to that page. A `logo` now
+  shows in `Provider` on its own, unlinked, and a resource with `related` and no `logo`
+  has no provider.
+
+- **A Presentation 2 AnnotationList, or a Layer of lists, opens as `iiifContent`.** It
+  opens the Manifest its annotations' Canvas is `within` (an `on` with `within`, as
+  Mirador 2 writes one) at its first annotation, with every one shown and walked as one
+  whole, as an AnnotationPage's are. Until now either failed with "Cannot show a
+  AnnotationPage"; one whose annotations name no Manifest now says "The annotations name
+  no Manifest". Presentation 2 is read only in the chunk that loads for it; what tells
+  such a list apart, and follows a list's `next` by its `@id`, loads with every view, at
+  most 29 B gzip. Budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`): the Default template's to first view 103,750 B gzip, and
+  the Document template alone 91,550; a Canvas to first view 53,650, a Timeline's 56,700
+  and a Scene's 31,250; a Map before MapLibre 26,850.
+
+- **A Presentation 2 Manifest's AnnotationLists show their annotations.** The lists a
+  Canvas names in `otherContent` were fetched and then read as empty. Their annotations
+  now show as a Presentation 3 Manifest's do, a text body's `chars` as its words.
+
 ## [4.14.1] - 2026-12-08
 
 ### Added

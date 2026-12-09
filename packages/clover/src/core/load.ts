@@ -195,8 +195,12 @@ export const isImageServiceManifest = (manifest: Json | null | undefined) =>
   manifest!.items?.length === 1 &&
   manifest!.items[0]?.id === `${manifest!.id}/canvas`;
 
-/** An AnnotationPage or AnnotationCollection, as the content. */
-const ANNOTATIONS = /^(oa:)?Annotation(Page|Collection)$/;
+/**
+ * An AnnotationPage or AnnotationCollection, as the content: Presentation 2's
+ * AnnotationList or Layer too.
+ */
+const ANNOTATIONS =
+  /^((oa:)?Annotation(Page|Collection)|sc:(AnnotationList|Layer))$/;
 
 export class CloverContentError extends Error {
   // Assigned, as `CloverRequestError`'s is, rather than a field (`lib/renderer/tsconfig.json`).
@@ -361,7 +365,9 @@ export async function loadContent(
    * Annotations, made apart from any Manifest: shown in the Manifest their first
    * annotation's Canvas is `partOf`. Loaded only for them, so no other page carries it.
    */
-  if (ANNOTATIONS.test(String((json as Json)?.type ?? ""))) {
+  if (
+    ANNOTATIONS.test(String((json as Json)?.type ?? (json as Json)?.["@type"]))
+  ) {
     const { annotationsContent } = await import("./annotations-content");
     return annotationsContent(json as Json, options);
   }
