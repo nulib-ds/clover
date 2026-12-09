@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.14.1] - 2026-12-08
+
 ### Added
 
 - **`--clover-player-surface` sets the dark of a recording of sound's player.** The
