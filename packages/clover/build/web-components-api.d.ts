@@ -177,6 +177,25 @@ export interface CloverChannel<Value> {
 }
 
 /**
+ * An image to picture, as `thumbnailSource`, `stillSource`, `paintedSources` or
+ * `regionSource` of `@nulib/clover/helpers` find it.
+ */
+export interface CloverThumbnailSource {
+  /** Ready to use: an image with no service. */
+  src?: string;
+  /** An image service: its `info.json` is read before a URL is made. */
+  service?: string;
+  /** Only part of the image: shares of it, or a region in Image API syntax. */
+  region?: { x: number; y: number; width: number; height: number } | string;
+  /** Where the server cannot cut `region`, the whole image instead. */
+  orWhole?: boolean;
+  /** Used where the service cannot answer, or access to it is not granted. */
+  fallback?: string;
+  /** The pixels `fallback` is. */
+  fallbackSize?: { width: number; height: number };
+}
+
+/**
  * `root.clover`: a root's Clover, for a part of your own. What React's hooks read, each a
  * method of the same name (`useNavigation()` is `navigation()`), the state and a way to
  * hear of it, the root's language, and the Clover `useClover()` hands a React part: its
@@ -214,6 +233,16 @@ export interface CloverRootApi {
    * yours opens, with the way to close it; call what it returns as yours closes.
    */
   oneOpen(close: () => void): () => void;
+  /**
+   * A picture of yours that stays on the page (`useThumbnail`): `source`'s URL at about
+   * `size` pixels on its longer side, handed to `onPicture`, and handed again as access to
+   * the image is granted or let go (IIIF Authorization Flow 2.0). Returns the way to stop.
+   */
+  thumbnail(
+    source: CloverThumbnailSource,
+    size: number,
+    onPicture: (url: string | undefined) => void,
+  ): () => void;
   readonly store: {
     get(): CloverState;
     set(patch: Partial<CloverState>): void;

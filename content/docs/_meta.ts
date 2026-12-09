@@ -21,6 +21,8 @@ const meta: MetaRecord = {
   i18n: "Internationalization",
   // Under i18n (Mat, 2026-11-05: "Move Content State under i18n"), under Technical before.
   "content-state": "Content State",
+  // IIIF Authorization Flow 2.0 (2026-12-07): what Clover asks, and what a page needs.
+  authorization: "Authorization",
   // Hidden for now (Mat, 2026-10-26): out of the menu and of search, at its address still.
   agents: { title: "Build with an agent", display: "hidden" },
   // Hidden, and before the Components, which the menu's readers count to the next

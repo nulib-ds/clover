@@ -211,6 +211,29 @@ describe("sanitizeHTML", () => {
     ).toBe("<a>x</a>");
   });
 
+  it("keeps an access service note's lists, and nothing more", () => {
+    // Wellcome's content advisory, as its info.json writes it.
+    const note =
+      '<span>It may: <ul><li>include personal details</li><li>be upsetting</li></ul>See our <a href="https://example.org/policy">Access Policy</a>.</span>';
+    const kept = new DOMParser().parseFromString(
+      sanitizeHTML(note, { lists: true }),
+      "text/html",
+    );
+    expect(kept.querySelectorAll("ul > li")).toHaveLength(2);
+    expect(kept.querySelector("a")?.getAttribute("href")).toBe(
+      "https://example.org/policy",
+    );
+    // Its words kept apart without them, as IIIF's HTML in a value has none.
+    expect(sanitizeHTML(note)).not.toContain("<li>");
+    // Still IIIF's limits otherwise: no Markdown's roles or groups.
+    expect(
+      sanitizeHTML(
+        '<p role="heading" aria-level="2">x</p><div>y</div><ol start="2"><li>z</li></ol>',
+        { lists: true },
+      ),
+    ).toBe("<p>x</p> y <ol><li>z</li></ol>");
+  });
+
   it("leaves the page's own DOMPurify as it was", () => {
     sanitizeHTML('<p role="heading" aria-level="2">x</p>', { markdown: true });
     sanitizeHTML('<a href="/relative">x</a>');

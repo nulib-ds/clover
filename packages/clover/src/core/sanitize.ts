@@ -63,6 +63,16 @@ const MARKDOWN_CONFIG = {
   ],
 };
 
+/*
+ * IIIF's limited HTML and its lists, for words a provider writes that are not a
+ * Presentation value: an access service's note (IIIF Authorization Flow 2.0), which
+ * Wellcome's, for one, writes as a list of what its material may hold.
+ */
+const LISTS_CONFIG = {
+  ...CONFIG,
+  ALLOWED_TAGS: [...TAGS, "ul", "ol", "li"],
+};
+
 const GROUP_ID = /^clover-md-\d+$/;
 
 /**
@@ -151,6 +161,11 @@ function tidy(html: string): string {
 export interface SanitizeOptions {
   /** The HTML is `markdownToHtml`'s: its lists and headings are kept. */
   markdown?: boolean;
+  /**
+   * Its lists are kept (`ul`, `ol`, `li`), as words that are not a Presentation value may
+   * hold them: an access service's note.
+   */
+  lists?: boolean;
 }
 
 /*
@@ -240,10 +255,10 @@ function purifier() {
 
 export function sanitizeHTML(
   html: string,
-  { markdown = false }: SanitizeOptions = {},
+  { markdown = false, lists = false }: SanitizeOptions = {},
 ): string {
   if (typeof window === "undefined") return html;
-  const config = markdown ? MARKDOWN_CONFIG : CONFIG;
+  const config = markdown ? MARKDOWN_CONFIG : lists ? LISTS_CONFIG : CONFIG;
   // Parsed through Clover's policy where the page requires Trusted Types (`trusted.ts`).
   const policy = trustedPolicy();
   return tidy(

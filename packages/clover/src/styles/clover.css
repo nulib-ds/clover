@@ -27,6 +27,7 @@
 @import "../components/Canvas/text/TextLayer.css";
 @import "../components/Body/Caption.css";
 @import "../components/Canvas/Placeholder.css";
+@import "../components/Canvas/AccessGate.css";
 @import "../components/Canvas/ControlMenu.css";
 @import "../components/Canvas/ChaptersMenu.css";
 @import "../components/Canvas/media/MediaBody.css";

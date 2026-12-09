@@ -16,6 +16,7 @@ function useSanitized(
   text: string,
   markdown = false,
   headingLevel = 3,
+  lists = false,
 ): Sanitized | null {
   const markup = markdown || hasMarkup(text);
   const key = markdown ? `${headingLevel}\n${text}` : text;
@@ -28,13 +29,13 @@ function useSanitized(
       markdown ? import("../core/markdown") : null,
     ]).then(([{ sanitizeHTML, trusted }, md]) => {
       const source = md ? md.markdownToHtml(text, { headingLevel }) : text;
-      const clean = sanitizeHTML(source, { markdown: !!md });
+      const clean = sanitizeHTML(source, { markdown: !!md, lists });
       if (live) setHtml({ for: key, html: clean, inner: trusted(clean) });
     });
     return () => {
       live = false;
     };
-  }, [text, key, markup, markdown, headingLevel]);
+  }, [text, key, markup, markdown, headingLevel, lists]);
   return markup && html?.for === key ? html : null;
 }
 
@@ -71,6 +72,11 @@ type MarkupProps = {
    * can be Markdown: so a first view, whose values pass none, never loads it.
    */
   markdownText?: (markdown: string) => string;
+  /**
+   * Its lists kept (`ul`, `ol`, `li`), for words a provider writes that are not a
+   * Presentation value, whose HTML has none: an access service's note.
+   */
+  lists?: boolean;
 } & Omit<
   React.HTMLAttributes<HTMLElement>,
   "dangerouslySetInnerHTML" | "lang" | "dir"
@@ -106,6 +112,7 @@ export const Markup = forwardRef<HTMLElement, MarkupProps>(function Markup(
     format,
     headingLevel,
     markdownText,
+    lists,
     ...rest
   },
   ref,
@@ -120,6 +127,7 @@ export const Markup = forwardRef<HTMLElement, MarkupProps>(function Markup(
     kind === "plain" ? "" : text,
     markdown,
     headingLevel,
+    lists,
   );
   const html = sanitized?.html ?? null;
   if (!text) return null;

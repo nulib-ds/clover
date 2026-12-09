@@ -6,6 +6,7 @@ import type { CloverRequest } from "../../core/request";
 import {
   pictureShape,
   resolveThumbnail,
+  thumbnailFallback,
   thumbnailSource,
 } from "../../core/thumbnail";
 import { localize } from "../../core/value";
@@ -25,7 +26,7 @@ const NavDate = lazy(() =>
  * A part's thumbnail URL: the image itself, or its service's once its `info.json` is read,
  * which waits until the item comes `near` (a strip of a thousand reads a strip's worth).
  * `none` when the resource has no image to ask for at all (sound with no picture). Its
- * own, not `ui/EntryThumbnail.tsx`'s `useThumbnail`: a strip loads where no entry's
+ * own, not `ui/EntryThumbnail.tsx`'s `useEntryThumbnail`: a strip loads where no entry's
  * picture does, and as elements the shared hook was a chunk of its own, 180 B more on a
  * page with Items (2026-10-29).
  */
@@ -53,7 +54,13 @@ function useThumbnail(
     // `key` stands in for `source`, a new object each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, size, near]);
-  return { src, none: !source };
+  /** The resource's own picture in place of one that did not load, if it has another. */
+  const failed = () => {
+    const next = thumbnailFallback(source, src);
+    if (next) setSrc(next);
+    return Boolean(next);
+  };
+  return { src, none: !source, failed };
 }
 
 /**
@@ -98,7 +105,7 @@ function Picture({
     NEAR_VIEWPORT_MARGIN,
     box?.closest('[data-layout="slider"] .clover-items-viewport'),
   );
-  const { src, none } = useThumbnail(part, size, request, near);
+  const { src, none, failed } = useThumbnail(part, size, request, near);
   const [loaded, setLoaded] = useState(false);
   /*
    * The Canvas's own shape (or, for sound, its artwork's: `pictureShape`), as the image's
@@ -139,7 +146,7 @@ function Picture({
           decoding="async"
           draggable={false}
           onLoad={() => setLoaded(true)}
-          onError={() => setLoaded(true)}
+          onError={() => failed() || setLoaded(true)}
         />
       )}
       {part.duration ? (

@@ -4,7 +4,7 @@ import type { CloverRequest } from "../core/request";
 import type { ThumbnailSource } from "../core/thumbnail";
 import { languageProps } from "../i18n/direction";
 import { CueTime } from "./Cue";
-import { useThumbnail } from "./EntryThumbnail";
+import { useEntryThumbnail } from "./EntryThumbnail";
 
 /**
  * A captured thumbnail's size, fetched at about twice the width it is shown
@@ -71,7 +71,7 @@ const ChapterPicture = memo(
     source: ThumbnailSource | null | undefined;
     request?: CloverRequest;
   }) {
-    const src = useThumbnail(source, CHAPTER_THUMBNAIL_SIZE, request);
+    const src = useEntryThumbnail(source, CHAPTER_THUMBNAIL_SIZE, request);
     return src ? (
       <img
         className={PICTURE}

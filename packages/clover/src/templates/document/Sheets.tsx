@@ -1175,28 +1175,26 @@ function useNearColumn(element: Element | null): boolean {
 }
 
 /**
- * A source's URL at about `size` pixels on its longer side, once it is `near`: an image's
- * own at once, a service's once its `info.json` is read (`resolveThumbnail`).
+ * A source's URL at about `size` pixels on its longer side: an image's own at once, a
+ * service's once it is `near`, made again as access to it is granted or let go
+ * (`useThumbnail`, IIIF Authorization Flow 2.0), so a page the user was let in to by
+ * another shows as sharp as that one. With what to call where it does not load: the
+ * page's own picture in its place, where it has another.
  */
 function usePicture(
   source: Clover.PaintedSource | null,
   size: number,
   near: boolean,
 ) {
-  const { clover } = Clover.useClover("Document");
-  const [src, setSrc] = useState(source?.src);
-  useEffect(() => {
-    if (!source || source.src) return setSrc(source?.src);
-    if (!near) return;
-    let current = true;
-    void Clover.resolveThumbnail(source, size, clover.request).then(
-      (url) => current && setSrc(url),
-    );
-    return () => {
-      current = false;
-    };
-  }, [source, size, clover, near]);
-  return src;
+  const src = Clover.useThumbnail(near ? source : null, size) ?? source?.src;
+  // The URL that did not load, which the page's own picture then stands in for.
+  const [broken, setBroken] = useState<string>();
+  const fallback = source?.fallback;
+  const shown = fallback && broken && src === broken ? fallback : src;
+  const failed = () => {
+    if (fallback && shown !== fallback) setBroken(src);
+  };
+  return [shown, failed] as const;
 }
 
 /**
@@ -1221,7 +1219,7 @@ function Still({ canvas }: { canvas: Canvas }) {
   );
   const [page, setPage] = useState<HTMLElement | null>(null);
   const near = useNearColumn(page);
-  const src = usePicture(source, STILL_SIZE, near);
+  const [src, failed] = usePicture(source, STILL_SIZE, near);
   const style = ratio ? { aspectRatio: String(ratio) } : undefined;
   if (placed)
     return (
@@ -1241,6 +1239,7 @@ function Still({ canvas }: { canvas: Canvas }) {
       style={style}
       // Loaded, its ground goes (`Document.css`).
       onLoad={(event) => event.currentTarget.setAttribute("data-loaded", "")}
+      onError={failed}
     />
   ) : (
     <span ref={setPage} style={style} />
@@ -1269,13 +1268,14 @@ function Piece({
         Math.max(canvas.width, canvas.height),
     ),
   );
-  const src = usePicture(picture, size, true);
+  const [src, failed] = usePicture(picture, size, true);
   return src ? (
     <img
       alt=""
       decoding="async"
       loading="lazy"
       src={src}
+      onError={failed}
       style={{
         left: `${x * 100}%`,
         top: `${y * 100}%`,

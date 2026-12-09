@@ -1,7 +1,11 @@
 import type { CloverRequest } from "./request";
+import { accessTo } from "./auth/access";
+import type { ProbeEntry } from "./auth/probes";
 import {
+  type ImageServiceInfo,
   fetchInfo,
   findImageServiceId,
+  protectedInfo,
 } from "../lib/renderer/sources/imageService";
 import {
   type RegionShare,
@@ -182,16 +186,51 @@ export function stillSource(resource: unknown): ThumbnailSource | null {
 }
 
 /**
+ * What to show once `failed`, a URL `resolveThumbnail` made, does not load: the resource's
+ * own picture (`fallback`), where that is another URL, else nothing. A service can say
+ * more than its server answers. Wellcome's `thumbs` services, for one, give the protected
+ * image service as their `@id`, and that service answers their full size with 401
+ * (2026-12-07).
+ */
+export function thumbnailFallback(
+  source: ThumbnailSource | null | undefined,
+  failed: string | undefined,
+): string | undefined {
+  const fallback = source?.fallback;
+  return fallback !== failed ? fallback : undefined;
+}
+
+/**
  * A source's URL at about `size` pixels on its longer side: a service's, made from its own
  * `info.json` (`sizedImageUrl`), else the fallback, as where the service cannot answer.
  * The fallback itself, with no `info.json` read, when it is all of the image and its
  * longer side is from `size` to twice it: no blurrier than the service would be asked
  * for, and not much heavier.
+ *
+ * A service whose access is controlled (its `info.json` declares a probe) gives the
+ * fallback, the resource's own picture, until access to it is granted: its server would
+ * refuse what Clover made (IIIF Authorization Flow 2.0; `core/auth/access.ts`). To show
+ * the service's own once access is granted, `useThumbnail` (as web components, the root's
+ * `clover.thumbnail()`).
  */
-export async function resolveThumbnail(
+export function resolveThumbnail(
   source: ThumbnailSource,
   size = 200,
   request?: CloverRequest,
+): Promise<string | undefined> {
+  return picture(source, size, request);
+}
+
+/**
+ * `resolveThumbnail`, telling `probed` of an image whose `info.json` declares probes, by
+ * its image service, whether access to it is granted or not (`watchThumbnail`, in
+ * `core/watch-thumbnail.ts`).
+ */
+export async function picture(
+  source: ThumbnailSource,
+  size: number,
+  request?: CloverRequest,
+  probed?: (address: string, probes: ProbeEntry[]) => void,
 ): Promise<string | undefined> {
   if (source.src) return source.src;
   if (!source.service) return source.fallback;
@@ -201,7 +240,19 @@ export async function resolveThumbnail(
     if (longer >= size && longer <= size * 2) return source.fallback;
   }
   try {
-    const info = await fetchInfo(source.service, { request });
+    let info: ImageServiceInfo;
+    try {
+      info = await fetchInfo(source.service, { request });
+    } catch (error) {
+      // A refusal that described the image, to be shown once access is granted.
+      const described = protectedInfo(error);
+      if (!described) throw error;
+      info = described;
+    }
+    if (info.probes) {
+      probed?.(info.id, info.probes);
+      if (!accessTo(info.id)?.granted) return source.fallback;
+    }
     const share =
       typeof source.region === "string"
         ? regionShare(source.region, info)

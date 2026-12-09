@@ -140,6 +140,8 @@ export {
   useLangOf,
   useVisibleCanvases,
 } from "./react/hooks";
+/** A picture's URL, given again as access to the image changes (IIIF Authorization). */
+export { useThumbnail } from "./react/useThumbnail";
 /** The provider a part is drawn for, inside `Provider`: for parts of your own there. */
 export { useProvider } from "./components/Primitives/resource";
 /** Inline styles that hide text from sight but not from assistive technology. */

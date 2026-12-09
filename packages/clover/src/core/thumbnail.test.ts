@@ -2,12 +2,14 @@ import bookJson from "../fixtures/iiif-cookbook/0009-book-1.json";
 import placeholderJson from "../fixtures/iiif-cookbook/0013-placeholderCanvas.json";
 import { p4 } from "../fixtures/presentation4";
 import { clearInfoCache } from "../lib/renderer/sources/imageService";
+import { resetAccess, setAccess } from "./auth/access";
 import { regionSource } from "./region";
 import {
   pictureShape,
   resolveThumbnail,
   type ThumbnailSource,
   stillSource,
+  thumbnailFallback,
   thumbnailSource,
 } from "./thumbnail";
 
@@ -272,6 +274,57 @@ describe("resolveThumbnail", () => {
         { fetch },
       ),
     ).toBe("x.jpg");
+  });
+
+  it("uses the fallback for an image under a probe until access is granted", async () => {
+    const id = "https://example.org/iiif/restricted";
+    const fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            ...level2(id, 4000, 3000),
+            service: [{ id: `${id}/probe`, type: "AuthProbeService2" }],
+          }),
+          { status: 401 },
+        ),
+    );
+    const source = { service: id, fallback: "https://example.org/small.jpg" };
+    try {
+      expect(await resolveThumbnail(source, 200, { fetch })).toBe(
+        "https://example.org/small.jpg",
+      );
+      setAccess(id, { granted: true, credentials: true });
+      expect(await resolveThumbnail(source, 200, { fetch })).toBe(
+        `${id}/full/200,150/0/default.jpg`,
+      );
+      // Its info.json, read once past the refusal.
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      resetAccess();
+    }
+  });
+});
+
+describe("thumbnailFallback", () => {
+  it("is the resource's own picture in place of one made from its service", () => {
+    const source = {
+      service: "https://example.org/iiif/a",
+      fallback: "https://example.org/a.jpg",
+    };
+    expect(
+      thumbnailFallback(
+        source,
+        "https://example.org/iiif/a/full/max/0/default.jpg",
+      ),
+    ).toBe("https://example.org/a.jpg");
+  });
+
+  it("is nothing once its fallback has failed too, or where it has none", () => {
+    expect(
+      thumbnailFallback({ service: "s", fallback: "a.jpg" }, "a.jpg"),
+    ).toBeUndefined();
+    expect(thumbnailFallback({ src: "a.jpg" }, "a.jpg")).toBeUndefined();
+    expect(thumbnailFallback(null, "a.jpg")).toBeUndefined();
   });
 });
 

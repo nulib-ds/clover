@@ -2,6 +2,7 @@ import { isSound, parseAnnotationTarget } from "../../core/annotations";
 import { bodiesOf, imageApiSelector, isPainting } from "../../core/painting";
 import type { Rect, SceneImage } from "../../lib/renderer";
 import { findImageServiceId } from "../../lib/renderer/sources/imageService";
+import { probesOf } from "../../core/auth/probes";
 import { parseTime } from "../../lib/time";
 import { choiceKey as keyOf } from "../../core/choice-key";
 import { type ViewingDirection, resolveDirection } from "../../core/sequence";
@@ -800,6 +801,8 @@ export function canvasScene(
          * 0688, a stereo card cropped to each eye).
          */
         const declared = !(service && region);
+        // Where access to it is controlled, the probes its body declares (Auth 2.0).
+        const probes = probesOf(body.service);
         images.push({
           id,
           service,
@@ -807,6 +810,7 @@ export function canvasScene(
           width: (declared && Number(body.width)) || undefined,
           height: (declared && Number(body.height)) || undefined,
           region,
+          ...(probes.length ? { probes } : {}),
           ...(rotation ? { rotation } : {}),
           placement: toWorld(target),
           ...(frame != null && frame !== selectedFrame ? { hidden: true } : {}),

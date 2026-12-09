@@ -34,10 +34,11 @@ export const PICTURE_SIZE = 336;
  * their own (2026-10-29): they load where no entry's picture does, so sharing this took
  * no copy off their pages and, as elements, made it a chunk of its own each paid for
  * (Items 180 B, each primitive 171 B); the placeholder loads the resolver only when a
- * still needs it, as every Canvas draws one up front; and a template imports only the
- * parts.
+ * still needs it, as every Canvas draws one up front; and Document's sheets follow access
+ * with the public `useThumbnail` (`react/useThumbnail.ts`), as a template imports only
+ * the parts. Named apart from that hook, so neither is imported in place of the other.
  */
-export function useThumbnail(
+export function useEntryThumbnail(
   source: ThumbnailSource | null | undefined,
   size: number,
   request?: CloverRequest,
@@ -80,7 +81,7 @@ export function EntryThumbnail({
   request?: CloverRequest;
   className?: string;
 }) {
-  const src = useThumbnail(source, PICTURE_SIZE, request);
+  const src = useEntryThumbnail(source, PICTURE_SIZE, request);
   if (!src) return null;
   return (
     <img

@@ -508,6 +508,27 @@ export const CAPABILITIES = {
     resource: "paged",
     group: "research",
   },
+  // No sample: the docs' provider answers in `npm run dev` alone (`docs/mocks/auth/`).
+  authorization: {
+    says: "Images whose provider controls access, asked for as IIIF Authorization Flow 2.0 defines it: the provider's prompt in its own words, its page in a new tab, and Log out in the Body's controls.",
+    words: [
+      "iiif auth",
+      "auth",
+      "authentication",
+      "access control",
+      "restricted",
+      "protected",
+      "login",
+      "log in",
+      "logout",
+      "clickthrough",
+      "terms of use",
+      "content advisory",
+      "kiosk",
+      "probe service",
+    ],
+    parts: ["Body", "Canvas"],
+  },
   controls: {
     says: "The Body's controls: zoom, rotation, reset and full screen, with its captions and annotations menus, each shown or hidden, or replaced by a button of the page's own.",
     words: [

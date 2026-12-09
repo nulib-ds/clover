@@ -238,6 +238,7 @@ export default function LoadedCanvas({
           props.navPlace ??
           (view.content.manifest as { navPlace?: unknown }).navPlace
         }
+        services={(view.content.manifest as { services?: unknown }).services}
         annotations={props.annotations ?? annotations}
         onAnnotationLink={onAnnotationLink ?? follow}
         chapters={props.chapters ?? chapters}

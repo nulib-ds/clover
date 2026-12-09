@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import {
   pictureShape,
   resolveThumbnail,
+  thumbnailFallback,
   thumbnailSource,
 } from "../../core/thumbnail";
 import { markdownToPlainText } from "../../core/markdown-text";
@@ -320,6 +321,7 @@ export function Thumbnail({
   value,
   size = 400,
   className,
+  onError,
   ...rest
 }: Omit<React.ImgHTMLAttributes<HTMLImageElement>, "src"> & {
   of?: Of;
@@ -337,8 +339,8 @@ export function Thumbnail({
   const key = source?.src ?? source?.service ?? source?.fallback;
   const [src, setSrc] = useState(source?.src);
   const request = useOptionalClover()?.clover.request;
-  // Its own, not `ui/EntryThumbnail.tsx`'s `useThumbnail`, which as elements was a chunk
-  // of its own every primitive's page loaded, 171 B more (2026-10-29).
+  // Its own, not `ui/EntryThumbnail.tsx`'s `useEntryThumbnail`, which as elements was a
+  // chunk of its own every primitive's page loaded, 171 B more (2026-10-29).
   useEffect(() => {
     if (!source) return setSrc(undefined);
     if (source.src) return setSrc(source.src);
@@ -393,6 +395,12 @@ export function Thumbnail({
       decoding="async"
       className={join("clover-thumbnail", className)}
       {...(rest as React.ImgHTMLAttributes<HTMLImageElement>)}
+      // The resource's own picture in place of one that did not load (`thumbnailFallback`).
+      onError={(event) => {
+        const next = thumbnailFallback(source, src);
+        if (next) setSrc(next);
+        onError?.(event);
+      }}
     />
   );
 }

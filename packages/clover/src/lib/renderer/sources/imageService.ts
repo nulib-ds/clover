@@ -22,6 +22,7 @@
  * @see https://iiif.io/api/image/2.0/
  */
 
+import { type ProbeEntry, probesOf } from "../../../core/auth/probes";
 import {
   type CloverRequest,
   cloverFetch,
@@ -55,6 +56,11 @@ export interface ImageServiceInfo {
   sizeByW: boolean;
   format: string;
   quality: string;
+  /**
+   * Where access to the image is controlled: the probe services its `info.json` declares
+   * (IIIF Authorization Flow 2.0), as the Image API requires. None where it is open.
+   */
+  probes?: ProbeEntry[];
 }
 
 /** Formats every browser decodes, in Clover's order of preference. */
@@ -65,11 +71,24 @@ export class ImageServiceError extends Error {
     message: string,
     readonly url: string,
     readonly status?: number,
+    /**
+     * What a server that controls access described as it refused: a 401 or 403 that
+     * carries the `info.json` itself, probes and all. The image, once access is granted.
+     */
+    readonly info?: ImageServiceInfo,
   ) {
     super(message);
     this.name = "ImageServiceError";
   }
 }
+
+/**
+ * The `info.json` a refusal carried (`ImageServiceError`'s `info`): a service that
+ * controls access describes the image as it refuses to show it (Wellcome answers 401
+ * with it), and its probe says whether the user may see it.
+ */
+export const protectedInfo = (error: unknown): ImageServiceInfo | undefined =>
+  error instanceof ImageServiceError ? error.info : undefined;
 
 /** `https://…/abc/info.json` or `https://…/abc/` → `https://…/abc`. */
 export function serviceBase(uri: string): string {
@@ -158,6 +177,7 @@ export function parseInfo(
   // "If maxWidth is specified and maxHeight is not, maxHeight is assumed to equal it."
   if (maxWidth && !maxHeight) maxHeight = maxWidth;
   if (maxHeight && !maxWidth) maxWidth = undefined;
+  const probes = probesOf(doc.service);
 
   return {
     id,
@@ -174,6 +194,7 @@ export function parseInfo(
     sizeByW: level >= 1 || supports.has("sizeByW") || supports.has("sizeByWh"),
     format,
     quality: "default",
+    ...(probes.length ? { probes } : {}),
   };
 }
 
@@ -275,8 +296,26 @@ export interface FetchInfoOptions {
 const infoCache = new Map<string, Promise<ImageServiceInfo>>();
 
 /**
+ * The `info.json` a refusal carried, where the server controls access to the image and
+ * described it as it refused (a 401 or 403 whose body declares probes); else nothing.
+ */
+async function refusedInfo(
+  response: Response,
+  base: string,
+): Promise<ImageServiceInfo | undefined> {
+  if (response.status !== 401 && response.status !== 403) return undefined;
+  try {
+    const info = parseInfo(await response.json(), base);
+    return info.probes ? info : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Fetch and parse a service's `info.json`, once per service per page. A failure is not
- * cached, so a later mount can try again.
+ * cached, so a later mount can try again, but for a refusal that carried the `info.json`
+ * itself (`protectedInfo`): the image is described, and its probe says the rest.
  *
  * Deliberately not abortable: the request is shared by every viewer showing the service,
  * and one of them unmounting must not fail it for the rest.
@@ -295,17 +334,19 @@ export function fetchInfo(
   })
     .then(async (response) => {
       if (!response.ok) {
-        discardBody(response);
+        const info = await refusedInfo(response, base);
+        if (!info) discardBody(response);
         throw new ImageServiceError(
           `info.json request failed with ${response.status}`,
           url,
           response.status,
+          info,
         );
       }
       return parseInfo(await response.json(), base);
     })
     .catch((error) => {
-      infoCache.delete(base);
+      if (!protectedInfo(error)) infoCache.delete(base);
       throw error;
     });
 
