@@ -13,12 +13,18 @@
  * player (`.clover-canvas-player`) is in the media layer, which stays the size container
  * its parts measure against (`MediaBody.css`).
  *
- * Its colors are the tokens' alone, each mixed once, on the player. The ground is the
- * artwork's colors, a few pixels of it spread and blurred, under a wash of the controls'
- * dark fill (86%; Mat, 2026-11-01: "even darker of a bg", 72% before), so every word and
- * control on it holds AA whatever the picture: white 11:1 or more over a white one, the
- * second line (80% white) 7.7:1 (WCAG 1.4.3, 1.4.11). With no artwork, the ground is the
- * accent darkened by that fill, as far. Spaces on Clover's scale.
+ * Its colors are a pair of the player's own, light on dark in every theme, each mixed
+ * once, on the player: its words the transport's (`--clover-player-text`) and its dark
+ * `--clover-player-surface`, each read with its fallback and declared nowhere, as the
+ * transport's are (`Transport.css`), so a page's value reaches both. Never the round
+ * controls' fill and glyph, which they were until 2026-12-08: a page whose dark mode
+ * gives the controls a light fill and dark glyphs passes every row of the docs' contrast
+ * guide, and the player then took a light ground and dark words, so its title came to
+ * 1.01:1 over a dark artwork, its seek bar's rail to 1.58:1 and its Captions menu's
+ * words to 1.04:1 (WCAG 1.4.3, 1.4.11; `ACCESSIBILITY.md`, N61). The ground is the
+ * artwork's colors, a few pixels of it spread and blurred, darkened by that dark (below),
+ * so every word and control on it holds AA whatever the picture. With no artwork, the
+ * ground is the accent darkened by it. Spaces on Clover's scale.
  */
 
 /* Every control in sight, as a player's are: none fades, and no scrim is needed. */
@@ -63,13 +69,17 @@
  */
 .clover-canvas-player {
   --clover-player-pad: var(--clover-space-l);
-  --clover-player-text: var(--clover-color-control-glyph, #fff);
+  /*
+   * The player's own pair (above), never a color token, which a page's dark mode swaps:
+   * its words `--clover-player-text`, read wherever they are used, as the transport reads
+   * it, and its dark.
+   */
   --clover-player-muted: color-mix(
     in srgb,
-    var(--clover-player-text) 80%,
+    var(--clover-player-text, #fff) 80%,
     transparent
   );
-  --clover-player-dark: var(--clover-color-control, #1a1d1e);
+  --clover-player-dark: var(--clover-player-surface, #1a1d1e);
   /* Over the block, the controls' row. */
   --clover-player-top: calc(
     var(--clover-canvas-controls-inset, var(--clover-space-l)) +
@@ -95,7 +105,7 @@
   gap: var(--clover-space-l);
   padding: var(--clover-player-top) var(--clover-player-pad)
     var(--clover-player-bottom);
-  color: var(--clover-player-text);
+  color: var(--clover-player-text, #fff);
 }
 
 /* ── the ground ──────────────────────────────────────────────────────────── */
@@ -107,26 +117,28 @@
  * ("increase the blur of the bg") and livelier (`saturate`; a `brightness` lifted a
  * light picture to white, which the gray then grayed). Over them, still, a play of light
  * ("put movement in there (not animated movement) with simple gradients to evoke
- * glows"): soft radial glows of the controls' white, blended as soft light (`::before`),
+ * glows"): soft radial glows of the player's white, blended as soft light (`::before`),
  * which lifts the artwork's own hues where they fall and adds none of their own. Then
- * all of it multiplied by a dark gray (`--clover-player-depth`, the controls' dark fill
- * 82% into their white, `::after`), shaded with that fill between the glows, which
- * keeps every hue and caps every pixel at that gray. However light the picture
- * and wherever the glows fall, the ground is no lighter than #444748: white words on it
- * hold 9:1, the second line (80% white) 6.6:1, the seek bar's rail 5:1 and the light
- * ring of an annotation's point on it 9:1 (WCAG 1.4.3, 1.4.11). An 86% wash of the dark fill did that
- * before, and grayed every color with it. The blends stay inside the ground, which is a
- * layer of its own.
+ * all of it multiplied by a dark gray (`--clover-player-depth`, the player's dark 82%
+ * into its white, `::after`), shaded with that dark between the glows, which keeps
+ * every hue and caps every pixel at that gray. However light the picture, wherever the
+ * glows fall and whatever a page's color tokens, the ground is no lighter than #444748:
+ * white words on it hold 9:1, the second line (80% white) 6.6:1 and the seek bar's rail
+ * 5:1 (WCAG 1.4.3, 1.4.11; `Player.test.ts` works the cap out from this sheet and holds
+ * those), and the ring of an annotation's point on it, the round controls' glyph color,
+ * 9:1 where that is white. An 86% wash of the dark did that before (Mat, 2026-11-01:
+ * "even darker of a bg", 72% before), and grayed every color with it. The blends stay
+ * inside the ground, which is a layer of its own.
  */
 .clover-canvas-player-ground {
   --clover-player-depth: color-mix(
     in srgb,
     var(--clover-player-dark) 82%,
-    var(--clover-player-text)
+    var(--clover-player-text, #fff)
   );
   --clover-player-glow: color-mix(
     in srgb,
-    var(--clover-player-text) 61.8%,
+    var(--clover-player-text, #fff) 61.8%,
     #0000
   );
   --clover-player-shade: color-mix(

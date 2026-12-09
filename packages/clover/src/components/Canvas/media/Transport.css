@@ -4,7 +4,10 @@
  * Same palette contract as `Player/Custom/PlayerControls.css`. Buttons take the Clover
  * color tokens, as every Clover control does; everything bare on the scrim (time, track,
  * menu) is anchored to the `--clover-player-*` properties, read at the point of use and
- * declared nowhere, since the scrim is dark in every theme.
+ * declared nowhere, since the scrim is dark in every theme. A recording of sound's player
+ * reads them the same way for its words and its ground (`Player.css`), and declares none
+ * either, so a page's `--clover-player-text` reaches the bar inside it as it does a
+ * video's (`Player.test.ts`).
  */
 /*
  * On the scale: in from the Body's sides and bottom by the controls' inset
@@ -280,7 +283,12 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
   z-index: 2;
 }
 
-/* Its foot `s` over the rail's top (each side a 2px ring and a 1px edge: 3px). */
+/*
+ * Its foot `s` over the rail's top (each side a 2px ring and a 1px edge: 3px). Its colors
+ * are an image's point's (`Canvas/Annotations.css`): the controls' fill in a ring of
+ * their glyph color and an edge of the fill, never `secondary` and `primary`, which a
+ * page swaps for its dark mode (`ACCESSIBILITY.md`, N62).
+ */
 .clover-canvas-transport-mark-point {
   position: absolute;
   top: calc(
@@ -291,10 +299,10 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
   box-sizing: content-box;
   width: var(--clover-transport-mark);
   height: var(--clover-transport-mark);
-  border: 2px solid var(--clover-color-secondary, #fff);
+  border: 2px solid var(--clover-color-control-glyph, #fff);
   border-radius: 50%;
   background-color: var(--clover-color-control, #1a1d1e);
-  box-shadow: 0 0 0 1px var(--clover-color-primary, #1a1d1e);
+  box-shadow: 0 0 0 1px var(--clover-color-control, #1a1d1e);
   translate: -50% -50%;
 }
 
@@ -326,7 +334,7 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
   background-color: var(--clover-color-accent, #0065c3);
   box-shadow:
     0 0 0 2px var(--clover-color-accent, #0065c3),
-    0 0 0 3px var(--clover-color-primary, #1a1d1e);
+    0 0 0 3px var(--clover-color-control, #1a1d1e);
 }
 
 /*

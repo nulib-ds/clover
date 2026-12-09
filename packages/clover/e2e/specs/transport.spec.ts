@@ -220,6 +220,23 @@ function topmost(locator: Locator, [dx, dy] = [0, 0]) {
   );
 }
 
+/** WCAG's relative luminance of a color, its channels 0 to 255. */
+function luminance(rgb: number[]) {
+  const [red, green, blue] = rgb.map((value) => {
+    const channel = value / 255;
+    return channel <= 0.04045
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+/** WCAG's contrast ratio of two colors. */
+function ratio(a: number[], b: number[]) {
+  const [lighter, darker] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
 /** Whether the Canvas's controls show, as the stylesheet decides it. */
 function shown(page: Page) {
   return page
@@ -750,4 +767,108 @@ test.describe("transport", () => {
         });
         expect(layout).toEqual({ crossed: 0, inside: true });
       });
+
+  /*
+   * The player's colors are a pair of its own, light on dark in every theme
+   * (`Player.css`). A page's dark mode may give the round controls a light fill and dark
+   * glyphs, which the docs' contrast guide passes: the controls follow, and the player's
+   * words and ground stay as they were, where they took the controls' colors until
+   * 2026-12-08, a light ground and dark words over the artwork's colors (WCAG 1.4.3,
+   * 1.4.11; `ACCESSIBILITY.md`, N61). Cookbook 0014's recording has artwork, its
+   * accompanying Canvas, so its ground is the picture's colors under the player's gray.
+   */
+  test("keeps a recording's player light on dark, whatever the controls' colors (WCAG 1.4.3)", async ({
+    page,
+  }) => {
+    await serveIIIF(page);
+    await page.goto(
+      "/?content=https://fixtures.test/0014-accompanyingcanvas.json",
+    );
+    const player = page.locator(".clover-canvas[data-player]");
+    await expect(player.locator(".clover-canvas-player-title")).not.toBeEmpty();
+    await expect(
+      player.locator(".clover-canvas-player-ground[data-art]"),
+    ).toBeAttached();
+    const colors = () =>
+      player.evaluate((canvas) => {
+        // Any color as the browser gives it (`rgb()`, `color(srgb …)`), painted and read.
+        const context = document
+          .createElement("canvas")
+          .getContext("2d", { willReadFrequently: true })!;
+        const rgb = (color: string) => {
+          context.clearRect(0, 0, 1, 1);
+          context.fillStyle = color;
+          context.fillRect(0, 0, 1, 1);
+          return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
+        };
+        const style = (selector: string, pseudo?: string) =>
+          getComputedStyle(canvas.querySelector(selector)!, pseudo);
+        return {
+          title: rgb(style(".clover-canvas-player-title").color),
+          time: rgb(style(".clover-canvas-transport-time").color),
+          // With no artwork, the ground itself; with it, the gray its colors are
+          // multiplied by, which no pixel of the ground is lighter than.
+          ground: rgb(style(".clover-canvas-player-ground").backgroundColor),
+          cap: rgb(
+            style(".clover-canvas-player-ground", "::after").backgroundColor,
+          ),
+          play: style(".clover-canvas-transport-button").backgroundColor,
+        };
+      });
+    const own = await colors();
+    for (const ground of [own.ground, own.cap]) {
+      expect(ratio(own.title, ground)).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(own.time, ground)).toBeGreaterThanOrEqual(4.5);
+    }
+
+    await page.addStyleTag({
+      content:
+        ":root { --clover-color-control: #edeef0; --clover-color-control-glyph: #111113; }",
+    });
+    // The controls take the page's colors, and the player keeps its own.
+    await expect
+      .poll(async () => (await colors()).play)
+      .toBe("rgb(237, 238, 240)");
+    expect(await colors()).toEqual({ ...own, play: "rgb(237, 238, 240)" });
+  });
+
+  /*
+   * The seek bar's points are an image's (`hotspots.spec.ts`): the controls' fill in a
+   * ring of their glyph color, never the page's ground, which a dark mode turns dark
+   * (WCAG 1.4.11; `ACCESSIBILITY.md`, N62). Cookbook 0103's annotations are on its time.
+   */
+  test("shows a seek bar point's dot in its ring at 3:1 or more, on a dark page too (WCAG 1.4.11)", async ({
+    page,
+  }) => {
+    await serveIIIF(page);
+    await page.goto(`/?content=${poetry.id}`);
+    const point = page.locator(".clover-canvas-transport-mark-point").first();
+    await expect(point).toBeVisible();
+    const colors = () =>
+      point.evaluate((element) => {
+        const style = getComputedStyle(element);
+        const numbers = (color: string) =>
+          color
+            .match(/[\d.]+/g)!
+            .slice(0, 3)
+            .map(Number);
+        return {
+          dot: numbers(style.backgroundColor),
+          ring: numbers(style.borderTopColor),
+          edge: numbers(style.boxShadow.match(/rgba?\([^)]+\)/)![0]),
+          ground: style.getPropertyValue("--clover-color-secondary").trim(),
+        };
+      });
+    const light = await colors();
+    expect(light.ground).toBe("");
+    expect(ratio(light.dot, light.ring)).toBeGreaterThanOrEqual(3);
+    expect(ratio(light.edge, light.ring)).toBeGreaterThanOrEqual(3);
+
+    await page.addStyleTag({
+      content:
+        ":root { --clover-color-primary: #edeef0; --clover-color-secondary: #111113; }",
+    });
+    await expect.poll(async () => (await colors()).ground).toBe("#111113");
+    expect(await colors()).toEqual({ ...light, ground: "#111113" });
+  });
 });

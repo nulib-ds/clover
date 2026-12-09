@@ -2817,7 +2817,10 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
     feature's `marker-color`, the accent when `WHOLE`, as a control takes it; `POINT_EDGE`
     its dark edge alone at rest, no accent under the dot, and marked the accent's band,
     half while pointed at. An image's point (`Annotations.css`) and the seek bar's are the
-    same, the controls' fill at rest and the accent while active.
+    same, the controls' fill at rest and the accent while active. Its ring is the
+    controls' glyph color and its edge their fill (`glyph` and `control` in `colorsOf`;
+    2026-12-08), never `light` and `dark`, a page's `secondary` and `primary`, which its
+    dark mode swaps: the rule below for round controls, with why.
   - One mark for each Canvas (Mat, 2026-11-15): a Canvas whose images the map lays
     (`imaged`, every overlay's Canvas while `overlay` is on) is marked by their outline
     alone, its own place never `current`. Sanborn's Sheet 115 has a place worked out from
@@ -3022,19 +3025,31 @@ Presentation 4's other containers (2026-10-23), documented on `content/docs/time
     "it's way too big"), asked as its service's `info.json` allows
     (`resolveThumbnail`, 1,200 px), its alt its Canvas's label; none of it is in the
     scene (`canvasScene`'s `standIns: false`), so the renderer draws nothing;
+  - its colors are a pair of its own, light on dark in every theme (2026-12-08;
+    `ACCESSIBILITY.md`, N61): its words `--clover-player-text` (`#fff`), the transport's,
+    and its dark `--clover-player-surface` (`#1a1d1e`), each read with its fallback and
+    declared nowhere, so a page's value reaches the player and the bar in it alike. Never
+    a color token, which a page swaps for its dark mode: the pair was the round controls'
+    glyph and fill until then, and a page that gives the controls a light fill and dark
+    glyphs, which passes every row of the docs' contrast guide, had a light ground and
+    dark words over the artwork's colors, its title 1.01:1 over a dark artwork, its seek
+    bar's rail 1.58:1 and its Captions menu's words 1.04:1 (the player had declared
+    `--clover-player-text` over the menu, which reads it). `Player.test.ts` holds the
+    pair and works the ground's cap out from the sheet; `e2e/specs/transport.spec.ts`
+    holds it in a browser;
   - its ground is a few pixels of the same artwork (32 px), blurred (`2xl`; Mat,
     2026-11-04: "increase the blur of the bg") and saturated, lit by still radial glows of
-    the controls' white as soft light (`::before`: "put movement in there (not animated
+    the player's white as soft light (`::before`: "put movement in there (not animated
     movement) with simple gradients to evoke glows"), then multiplied by
-    `--clover-player-depth`, the controls' dark fill 82% into their white, shaded with the
-    fill between the glows (`::after`; soft light cannot darken a light picture, a
+    `--clover-player-depth`, the player's dark 82% into its white, shaded with that dark
+    between the glows (`::after`; soft light cannot darken a light picture, a
     multiply can) (Mat, 2026-11-04: "a little more vibrant … evoke the thumbnail image a
-    bit more", "try not to do any js"; an 86% wash of the fill before, from 2026-11-01's
+    bit more", "try not to do any js"; an 86% wash of the dark before, from 2026-11-01's
     "even darker of a bg", which grayed every color): the blend keeps each hue and caps every
     pixel at #444748, so white text holds 9:1, the 80% line 6.6:1, the rail 5:1 and an
     annotation's ring 3.3:1 whatever the picture (no `brightness`: it lifted a light
     picture to white, which the cap then grayed); with no artwork, the accent (23.6%)
-    darkened by that fill. The transport's scrim is only a 38.2% shade of the fill
+    darkened by that dark. The transport's scrim is only a 38.2% shade of the dark
     there ("scale back the black scrim");
   - its title is its name (the viewport's too, so `aria-hidden`), at 1rem and bold, with
     `partOf` under it a step smaller (`--clover-text-s`), `xs` apart (Mat, 2026-11-01;
@@ -3610,7 +3625,8 @@ Presentation 4's other containers (2026-10-23), documented on `content/docs/time
     picked, as an image's point is (Mat, 2026-11-16: "Light, like the rest", chosen over
     keeping the accent at rest; then, for every point, "inactive ones should be more of the
     dark token, look more like inactive buttons", which also sets them apart from the
-    seek bar's light thumb). The
+    seek bar's light thumb), its ring the controls' glyph color and its edge their fill,
+    as an image's point's are (2026-12-08; the round controls' rule, below). The
     dots are drawn under the seek bar's input and their clear buttons over it ("make sure
     seekbar knob is above things"), the buttons lighting their dots (`lit`), and the room
     they reach over the seek bar joins `--clover-transport-room`
@@ -4294,6 +4310,22 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
   Light controls (the surface's color) and an accent at rest were both tried and
   reverted at Mat's request, as was a translucent 85% rest state. Do not reintroduce
   them.
+- A point (an image's, `Canvas/Annotations.css`; the seek bar's, `media/Transport.css`;
+  the map's, `addPlaceLayers`) takes those two colors and no other but the accent, for
+  the same reason (2026-12-08; `ACCESSIBILITY.md`, N62): its dot the controls' fill at
+  rest, its ring their glyph color, its edge the fill, so a point is the dark dot in a
+  light ring with a dark edge Mat asked for (2026-11-16) on a light page and a dark one
+  (Mat, 2026-12-08: "yes the middle", shown a dark page before, a dark page with the
+  white ring and a light page), and a pair that passes as a control's glyph on its fill (4.5:1) passes as a point
+  (3:1). Its ring was `secondary` and its edge `primary` until then. On Clover's
+  defaults those are the same colors; on a dark page that keeps the controls' dark fill,
+  as Styling's Colors page advises and the docs' own does, the ring took the page's
+  ground and the dot was lost in it, 1.11:1 where the docs' contrast guide asks 3:1, a
+  1px hairline of `primary` all that marked a point over a dark picture.
+  `styles/points.test.ts` reads the two sheets, `Map.test.tsx` the map's layers, and
+  `e2e/specs/hotspots.spec.ts` and `transport.spec.ts` hold them in a browser. An area's
+  or a line's two tones stay `primary` and `secondary`: 9:1 apart whichever is the
+  dark one, they need no fill between them.
 - Fixtures: `src/fixtures/iiif-image/info.ts` holds the reference server's Göttingen
   `info.json` for 3.0, 2.1 and 2.0, which is the image in Cookbook recipe 0005. The
   Cookbook recipes the tests use are in `src/fixtures/iiif-cookbook/`, as published
