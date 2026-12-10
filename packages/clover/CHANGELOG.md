@@ -11,6 +11,16 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **A toggle that names a floating pane tells its page of a press once.** A
+  `PanelToggle`, or a `<clover-panel-toggle>`, pressed within a frame of finding its
+  pane changed (as the pane first floats over the others, say) told `onOpenChange`
+  (`clover-open-change`) the pane opened, then shut, then opened again, for one press
+  that opened it. Nothing to change. Budgets raised to the next 50 B over what is
+  measured (`build/size-budget.json`): `<clover-viewer>` 139,850 B gzip, Document's and
+  the Gallery's elements 159,800 and 143,250, and the layout page 138,000.
+
 ## [4.14.3] - 2026-12-10
 
 ### Added

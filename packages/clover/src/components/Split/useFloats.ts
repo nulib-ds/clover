@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 
 import { useIsomorphicLayoutEffect } from "../../hooks/useIsomorphicLayoutEffect";
 import {
@@ -129,6 +123,11 @@ export function useFloaterFor(id: string | undefined, shut: () => void) {
  * follows, and a pane put away over the others is hidden beside them too, as a
  * template's panel is. Returns what the toggle calls to open the pane or put it away
  * itself, which it tells its page of in its own way.
+ *
+ * What each render read of the pane is set against what the toggle last asked as the
+ * render commits (a layout effect), never a frame later: a press in that frame would be
+ * set against the pane as it was before the press, and the page would hear the pane shut
+ * and open again as it opened once.
  */
 export function useFloaterTold(
   floater: Floater | undefined,
@@ -138,7 +137,7 @@ export function useFloaterTold(
   const told = useRef(lies);
   const latest = useRef(tell);
   latest.current = tell;
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     // Not as the pane comes to float, shut, or goes back beside the others.
     if (
       lies !== undefined &&
