@@ -88,7 +88,9 @@ deadline.
     root) and `NEXT_PUBLIC_SITE_URL` (canonical links, `docs/lib/site.ts`, from
     `vars.DOCS_SITE_URL`). Without them, a build is for
     `clover.iiif.library.northwestern.edu` at its root. The infrastructure itself is
-    `terraform/`, applied by Mat. Its CloudFront runs two functions, each tested in
+    `terraform/`, applied by Mat: how, and what must be done before the next apply (the
+    response-headers function, made by hand on 2026-12-10, imported first), is
+    `terraform/README.md`; a change made in AWS by hand is written down there. Its CloudFront runs two functions, each tested in
     `docs/lib/`: `rewrite.js`, as a request comes in, puts a page's address back to its
     file, and `response-headers.js`, as the answer goes out, tells search engines how to
     treat the copies agents read and the export's text files (below). CORS is open to any origin, for the mocks and fixtures, through the
