@@ -751,10 +751,14 @@ every rule below.
   and puts it away whatever its `open` says, its `aria-controls` naming the pane's `id`
   too, and tells `onOpenChange` (`clover-open-change`) however the pane is put away
   there (Escape, its close button, the wash, a drag), never as the pane comes to float
-  or goes back beside the others (`useFloaterTold`). So a pane put away over the others
-  is hidden beside them too, as a template's panel is: the page's own state follows in
-  React; a `<clover-split-pane>` hides itself (`named`), and what a toggle names inside
-  a pane, the toggle hides.
+  or goes back beside the others (`useFloaterTold`). It sets what a render read of the
+  pane against the toggle's last press as the render commits, in a layout effect: a
+  passive one waits a frame, and a press in that frame was set against the pane as it
+  was before it, so the page heard the pane shut and open again as it opened once (a
+  flaky test until 2026-12-10, held now by one that presses at once). So a pane put away
+  over the others is hidden beside them too, as a template's panel is: the page's own
+  state follows in React; a `<clover-split-pane>` hides itself (`named`), and what a
+  toggle names inside a pane, the toggle hides.
 - The handle is not shown where it has nothing to move (Mat, 2026-12-04: "we should not
   see the split if it is closed/not moveable"). Beside a pane that is `hidden` or floats
   over the others it goes altogether: the handle sets its own `hidden` from `shutBeside`
@@ -1334,6 +1338,13 @@ every rule below.
   - Timings are checked in Chromium only.
   - On macOS every engine opens a select's own list on an arrow key, which the page does
     not see, so `collection.spec.ts`'s arrow-key specs run on Linux and Windows only.
+- A spec that acts on code Clover loads as it goes waits for that code to take hold,
+  never a fixed time or a single try: a busy machine loads it late. A finger's drag on a
+  floating pane (`dragToClose.ts`) presses again until a move is taken, its default
+  prevented (`split-layouts.spec.ts`), and a drag on past a pane's narrowest
+  (`shutting.ts`) moves again until the pane slides (`slidesAt`, `split.spec.ts`), as the
+  pane holds at its narrowest until a move after the code has come. Both missed it now
+  and then under load until 2026-12-10.
 - `specs/transport.spec.ts` (Chromium only) checks the transport's reflow at 320px and in
   a Body of 640 × 360, 320 × 256 and 320 × 180: the end controls stay together, and the
   menus, the frames menu, the information box and the captions stay in the Body. It

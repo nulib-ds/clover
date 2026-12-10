@@ -500,6 +500,20 @@ describe("a floating clover-split-pane with a clover-panel-toggle of the page's 
     await shut();
   });
 
+  it("tells its page once of a press made the moment it stands in for the split's own toggle", async () => {
+    sides({ before: TOGGLE });
+    const told = hears();
+    await floated();
+    // Pressed as soon as the split draws no toggle of its own, before the next frame.
+    await waitFor(() =>
+      expect(document.querySelector(".clover-split-edge")).toBeNull(),
+    );
+    fireEvent.click(toggle());
+    await waitFor(() => expect(side()).toHaveAttribute("data-open", "true"));
+    await new Promise((done) => setTimeout(done, 100));
+    expect(told.mock.calls).toEqual([[true]]);
+  });
+
   it("leaves the pane as it is where the page cancels its clover-open-change", async () => {
     sides({ before: TOGGLE });
     await floated();
