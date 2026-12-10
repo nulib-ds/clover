@@ -11,6 +11,36 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- **A pane with a toggle shuts when its `SplitHandle` is dragged on past half its
+  narrowest**, as its toggle shuts it, in every Split and template. Past its narrowest
+  the pane slides out past the Split's edge with the pointer, its contents fading; let go
+  short of half, it springs back, and a flick shuts it too. Focus on the handle goes to
+  the toggle, which opens the pane again at the width it had. A pane no toggle names
+  stops at its narrowest, as before. What hangs over the pane's edge onto the bar
+  (Document's aside's close button) is marked `data-split-hangs` and slides out with it,
+  unfaded. While a pane slides, the Split carries `data-shutting` (`start` or `end`) and
+  `--clover-split-room`, and the pane `data-shutting` (`left` or `right`),
+  `--clover-split-past` and `--clover-split-fade`. The code that slides it loads as the
+  pointer first comes to a handle whose pane can shut. Budgets raised to the next 50 B
+  over what is measured (`build/size-budget.json`): the Default, Document and Gallery
+  templates to first view 104,550, 112,200 and 55,950 B gzip, and the Default and
+  Document templates alone 88,650 and 92,200; `styles.css` 13,100, `templates.css` 5,650
+  and `base.css` 17,550; `<clover-viewer>` 139,800 and its own entry 115,750; Document's
+  and the Gallery's elements 159,750 and 143,200, `<clover-canvas>` 97,900; the composed
+  and layout pages 114,400 and 137,950.
+
+### Changed
+
+- **Document's page thumbnails are 12rem at their narrowest**, 8rem before.
+
+### Fixed
+
+- **A floating pane swiped part of the way toward its edge, then held still and let go,
+  springs back**, where it closed as if flicked: its speed is now taken from its last
+  100ms of moves.
+
 ## [4.14.2] - 2026-12-09
 
 ### Fixed

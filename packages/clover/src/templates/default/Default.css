@@ -511,3 +511,33 @@
 .clover-template-spine:dir(rtl) > * {
   translate: 50%;
 }
+
+/*
+ * Dragged shut, the panel slides out past the Split's edge with the bar (`data-shutting`,
+ * `Split.css`), and its toggle rides it only as far as where it sits once the panel is
+ * shut, the inset in from the Split's edge, at the end of the Body's controls: sticky, it
+ * waits there as the panel goes on (Mat, 2026-12-09: "make sure the button stops move
+ * once it hits this edge. it should not follow the panel slide in and pop back out"). By
+ * the edge it nears, at either side.
+ */
+.clover-template-panes[data-shutting] > .clover-template-spine {
+  position: sticky;
+  inset-inline: calc(var(--clover-inset) + var(--clover-control) / 2 + 1.5px)
+    calc(var(--clover-inset) + var(--clover-control) / 2 - 1.5px);
+}
+
+/*
+ * The Body's controls wait with it, `xs` short of it, where they stand once the panel is
+ * shut: the Body's width less the room it will have (`--clover-split-room`) is how far its
+ * end has still to go, past which they hold.
+ */
+.clover-template-panes[data-shutting="end"]:has(> .clover-template-spine)
+  > :first-child
+  .clover-canvas
+  > .clover-canvas-controls[data-fit] {
+  inset-inline-end: max(
+    var(--clover-canvas-controls-end),
+    100% - var(--clover-split-room) + var(--clover-inset) +
+      var(--clover-control) + var(--clover-space-xs)
+  );
+}

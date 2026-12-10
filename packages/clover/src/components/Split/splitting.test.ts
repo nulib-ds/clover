@@ -1,9 +1,13 @@
+import { EXIT_EASE, SLIDE_EASE, SLIDE_MS } from "./motion";
 import {
+  type HandleActions,
   type Limits,
   cssLength,
+  handleGestures,
   isStill,
   keyTarget,
   limitsOf,
+  loadShutting,
   neighbors,
   nextStop,
   ownLength,
@@ -343,5 +347,240 @@ describe("a key on a handle", () => {
   it("leaves every other key alone", () => {
     for (const name of ["ArrowUp", "ArrowDown", "Enter", " ", "Tab", "a"])
       expect(keyTarget(key(name), after)).toBeUndefined();
+  });
+});
+
+describe("a drag on past a pane's narrowest", () => {
+  // Its code loads as a press begins; here it is there from the start.
+  beforeAll(() => loadShutting());
+  /*
+   * The panel after the bar, 300px wide and 200px at its narrowest, at the end of an
+   * 800px Split: the bar at 497, its press taken at 498. Its contents fill it; a close
+   * button may hang over its edge onto the bar, `hangs` pixels past it.
+   */
+  const MIN = 200;
+  function setup({ shuts = true, hangs = 0 } = {}) {
+    const { split, bar, panel } = row(800, [
+      { pane: "main", width: 497 },
+      { handle: "bar" },
+      { pane: "panel", width: 300, sized: true },
+    ]);
+    split.getBoundingClientRect = () =>
+      ({ left: 0, right: 800, width: 800, top: 0, bottom: 0 }) as DOMRect;
+    document.body.append(split);
+    const box = (left: number, width: number) => () =>
+      ({ left, right: left + width, width, top: 0, bottom: 0 }) as DOMRect;
+    const contents = document.createElement("div");
+    contents.getBoundingClientRect = box(500, 300);
+    panel.append(contents);
+    const close = document.createElement("button");
+    close.getBoundingClientRect = box(500 - hangs, 36);
+    if (hangs) panel.append(close);
+    const actions = {
+      limits: () => limitsOf(bar, split, { panel: { min: MIN } }),
+      resize: vi.fn(),
+      step: vi.fn(),
+      given: vi.fn(() => 260),
+      give: vi.fn(),
+      shuts: vi.fn(() => shuts),
+      shut: vi.fn(() => shuts),
+    } satisfies HandleActions;
+    const gestures = handleGestures(
+      () => bar,
+      () => actions,
+    );
+    const press = (type: string, clientX: number, timeStamp: number) => ({
+      type,
+      button: 0,
+      clientX,
+      clientY: 0,
+      pointerId: 1,
+      pointerType: "mouse",
+      timeStamp,
+      defaultPrevented: false,
+      preventDefault: () => undefined,
+      target: bar,
+      currentTarget: bar,
+    });
+    return {
+      split,
+      panel,
+      contents,
+      close,
+      actions,
+      gestures,
+      down: (x: number, at = 0) => gestures.down(press("pointerdown", x, at)),
+      move: (x: number, at: number) =>
+        gestures.move(press("pointermove", x, at)),
+      up: (x: number, at: number) => gestures.up(press("pointerup", x, at)),
+    };
+  }
+  const past = (pane: HTMLElement) =>
+    pane.style.getPropertyValue("--clover-split-past");
+  const fade = (pane: HTMLElement) =>
+    pane.style.getPropertyValue("--clover-split-fade");
+  /** What a glide hands the page, the animations kept: none in jsdom, unless given. */
+  function animating() {
+    const made: { element: Element; frames: Keyframe[]; timing: unknown }[] =
+      [];
+    const animate = vi.fn(function (
+      this: Element,
+      frames: Keyframe[],
+      timing: unknown,
+    ) {
+      made.push({ element: this, frames, timing });
+      return { finished: new Promise(() => undefined), cancel: vi.fn() };
+    });
+    Object.defineProperty(Element.prototype, "animate", {
+      value: animate,
+      configurable: true,
+    });
+    return made;
+  }
+  afterEach(() => {
+    delete (Element.prototype as { animate?: unknown }).animate;
+    document.body.innerHTML = "";
+  });
+
+  it("slides it out past the Split's edge with the pointer, its contents gone by half its narrowest past it", () => {
+    const { split, panel, contents, actions, down, move } = setup();
+    down(498);
+    // 50px past its narrowest: held there, slid out the rest, half faded.
+    move(648, 100);
+    expect(actions.resize).toHaveBeenCalledTimes(1);
+    expect(actions.resize).toHaveBeenLastCalledWith(MIN);
+    expect(panel.dataset.shutting).toBe("right");
+    expect(split.dataset.shutting).toBe("end");
+    expect(split.style.getPropertyValue("--clover-split-room")).toBe("800px");
+    expect(past(panel)).toBe("50px");
+    expect(fade(panel)).toBe("0.5");
+    expect(contents).not.toHaveAttribute("data-split-hangs");
+    move(678, 200);
+    expect(fade(panel)).toBe("0.2");
+    // Back inside its narrowest, it is sized again.
+    move(560, 300);
+    expect(actions.resize).toHaveBeenLastCalledWith(238);
+    expect(panel).not.toHaveAttribute("data-shutting");
+    expect(split).not.toHaveAttribute("data-shutting");
+    expect(past(panel)).toBe("");
+    expect(fade(panel)).toBe("");
+    expect(split.style.getPropertyValue("--clover-split-room")).toBe("");
+  });
+
+  it("springs back, let go short of half its narrowest", () => {
+    const { split, panel, actions, down, move, up } = setup();
+    down(498);
+    move(648, 100);
+    move(650, 300);
+    up(650, 380);
+    expect(panel).not.toHaveAttribute("data-shutting");
+    expect(split).not.toHaveAttribute("data-shutting");
+    expect(actions.shut).not.toHaveBeenCalled();
+  });
+
+  it("springs back as it was slid, easing in from where it was let go", () => {
+    const made = animating();
+    const { panel, contents, down, move, up } = setup();
+    down(498);
+    move(648, 100);
+    up(648, 400);
+    // Its rules are where it ends at once; the animations take it there.
+    expect(panel).toHaveAttribute("data-shutting");
+    expect(past(panel)).toBe("0px");
+    expect(made.map(({ element }) => element)).toEqual([panel, contents]);
+    expect(made[0].frames).toEqual([
+      { marginRight: "-50px" },
+      { marginRight: "0px" },
+    ]);
+    expect(made[1].frames).toEqual([{ opacity: 0.5 }, { opacity: 1 }]);
+    expect(made[0].timing).toEqual({ duration: SLIDE_MS, easing: SLIDE_EASE });
+  });
+
+  it("goes the rest of the way past half its narrowest, and shuts as its toggle does, its width given back", async () => {
+    const { split, panel, actions, gestures, down, move } = setup();
+    down(498);
+    // 112px past: on past half, so it goes out of sight, the bar with it.
+    move(710, 100);
+    expect(past(panel)).toBe(`${MIN + BAR}px`);
+    expect(fade(panel)).toBe("0");
+    await vi.waitFor(() => expect(actions.give).toHaveBeenCalledTimes(1));
+    expect(actions.shut).toHaveBeenCalledTimes(1);
+    expect(actions.give.mock.calls[0][1]).toBe(260);
+    expect(panel).not.toHaveAttribute("data-shutting");
+    expect(split).not.toHaveAttribute("data-shutting");
+    // The click that ends the press is the drag's, not a step.
+    gestures.click({
+      defaultPrevented: false,
+      target: null,
+      currentTarget: null,
+    });
+    expect(actions.step).not.toHaveBeenCalled();
+  });
+
+  it("goes on out at the pointer's speed, its contents fading on the way as they would by hand", () => {
+    const made = animating();
+    const { panel, contents, down, move, up } = setup();
+    down(498);
+    move(600, 10);
+    move(640, 30);
+    // Flicked: 300px to 158px in 30ms.
+    up(640, 40);
+    expect(past(panel)).toBe(`${MIN + BAR}px`);
+    expect(made[0].frames).toEqual([
+      { marginRight: "-42px" },
+      { marginRight: `-${MIN + BAR}px` },
+    ]);
+    // Gone at 100px past, (100 − 42) / (203 − 42) of the way out.
+    expect(made[1].element).toBe(contents);
+    expect(made[1].frames).toEqual([
+      { opacity: 0.58 },
+      { opacity: 0, offset: 58 / 161 },
+      { opacity: 0 },
+    ]);
+    expect(made[1].timing).toEqual(made[0].timing);
+    expect((made[0].timing as { easing: string }).easing).toBe(EXIT_EASE);
+  });
+
+  it("shuts when flicked toward its edge short of half its narrowest", async () => {
+    const { actions, down, move, up } = setup();
+    down(498);
+    move(600, 10);
+    move(640, 30);
+    up(640, 40);
+    await vi.waitFor(() => expect(actions.shut).toHaveBeenCalledTimes(1));
+  });
+
+  it("takes no flick from a pointer held still before it lets go", () => {
+    const { panel, actions, down, move, up } = setup();
+    down(498);
+    move(600, 10);
+    move(640, 30);
+    up(640, 400);
+    expect(panel).not.toHaveAttribute("data-shutting");
+    expect(actions.shut).not.toHaveBeenCalled();
+  });
+
+  it("leaves at its narrowest a pane no toggle would open again (WCAG 2.5.7)", () => {
+    const { panel, actions, down, move, up } = setup({ shuts: false });
+    down(498);
+    move(710, 100);
+    up(710, 120);
+    expect(panel).not.toHaveAttribute("data-shutting");
+    expect(actions.shut).not.toHaveBeenCalled();
+    // Asked for less, the Split holds it at its narrowest (`Split.tsx`).
+    expect(actions.resize).toHaveBeenLastCalledWith(88);
+  });
+
+  it("leaves what hangs over its edge onto the bar as it is, and slides on till that is out of sight too", async () => {
+    const made = animating();
+    const { panel, contents, close, down, move } = setup({ hangs: 22 });
+    down(498);
+    move(648, 100);
+    expect(close).toHaveAttribute("data-split-hangs");
+    expect(contents).not.toHaveAttribute("data-split-hangs");
+    move(710, 200);
+    expect(past(panel)).toBe(`${MIN + 22}px`);
+    // The close button slides with the pane, never faded.
+    expect(made.map(({ element }) => element)).toEqual([panel, contents]);
   });
 });

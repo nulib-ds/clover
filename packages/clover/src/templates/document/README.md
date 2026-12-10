@@ -19,8 +19,10 @@ summary and metadata after the resource's) or has a place, Contents where it has
 chapters, and Annotations where one is listed on it or a georeferenced image is. A section's button
 opens it alone in Document's own aside, beside the page with a bar to share the width
 where there is room, over the page where there is not, its close on its inner edge.
-Pressed again, the button puts it away. A search made in the toolbar lists its hits in the
-aside; the field's X clears it and puts both away.
+Dragged on past its narrowest, its bar slides it out of the way, fading all but its
+close, which goes with it, and past half its narrowest shuts it. Pressed again, the
+button puts it away. A search made in the toolbar lists its hits in the aside; the
+field's X clears it and puts both away.
 
 The pages scroll freely, with the wheel, a trackpad, a finger or the scrollbar; past the
 first or last, the web page scrolls on. The page most in view is the active one, its
@@ -68,8 +70,11 @@ lays it over the column too; the toolbar's Map button puts it back in the aside.
 
 The page thumbnails' toggle sits on the bar between them and the pages while they show,
 and over the page's top left while they are put away. The bar widens or narrows them
-(8rem to 24rem; drag it, click or tap it to step from 8rem to 13rem to 24rem and around
-again, or use the arrow keys on it), and the width is remembered.
+(12rem to 24rem; drag it, click or tap it to step from 12rem to 13rem to 24rem and around
+again, or use the arrow keys on it), and the width is remembered. Dragged on past their
+narrowest, the bar slides them out of the way, fading, and past half their narrowest
+shuts them as their toggle does; the toggle stops at the Split's edge meanwhile, where it
+waits once they are shut.
 
 ```jsx
 import Viewer from "@nulib/clover";

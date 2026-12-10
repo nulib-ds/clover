@@ -600,6 +600,44 @@ every rule below.
   swallowed for 500ms, or until the pointer moves away (`holdOff`: window, capture
   phase, pointer, mouse, click and dblclick events). This keeps the second click of a
   double click from pressing what the step uncovered.
+- **Dragged on past its narrowest, a pane with a toggle shuts** (Mat, 2026-12-09: "when
+  panels are being dragged close, they will hit a certain width and then should shut. it
+  should be have similar to how how toggle close works. this should be on all splits at
+  the component level"; then "it needs to be smoother", "make sure the button stops move
+  once it hits this edge. it should not follow the panel slide in and pop back out.",
+  "fade contents out as well.", "the x button should not fade" and "accelerate the fade
+  out."). Past its `min`, the pane keeps that width and slides out past the Split's edge
+  with the pointer (`--clover-split-past`, a negative margin), so nothing in it reflows,
+  the Split clipping it (`overflow: hidden` while its `data-shutting` names the side the
+  pane leaves by, `start` or `end`; the pane's own names its side on the screen), and its
+  contents fade, gone by half its narrowest past it (`--clover-split-fade` on its
+  children, `fadeOf`). Taken on past there (`shutsAt`, `SHUT_SHARE`), or let go moving
+  out at `FLICK` or faster (its speed from the last 100ms of moves, `speedAt` in
+  `motion.ts`, so a pause before letting go is no flick), it goes on by itself at the
+  pointer's speed (`EXIT_EASE`, `exitMs`) and shuts as its toggle shuts it: a layout's
+  drawer closes (`close(false)`), else the page's toggle is pressed (`floats.shutter`,
+  registered by `floats.toggle` for a toggle that names the pane itself), focus on the
+  bar going to the toggle (`floats.follow`; WCAG 2.4.3); once out of the layout, it has
+  back the width it had as the press began, which the toggle opens it at (`give`). Let
+  go short of that, it springs back (`SLIDE_MS`, `SLIDE_EASE`); where the page asks for
+  less motion, it follows the pointer and goes the rest of the way, or back, at once
+  (`still`). A pane no toggle names stops at its narrowest, as nothing would open it
+  again; for one that has a toggle, the toggle is the drag's single-pointer alternative,
+  as a click's step is the resize's (2.5.7). What hangs past the pane's edge onto the bar
+  (Document's aside's close button, `hanging`) is marked `data-split-hangs`, never fades,
+  and slides out with it, the slide going far enough to take it out of sight
+  (`beyond`). While the pane slides, what is held to the Split's edge stays where it will
+  be once the pane is shut (`--clover-split-room`, the room the pane beside will have):
+  the templates' toggles on the bar, sticky in the Split that `overflow: hidden` makes
+  their scroll container, and the Canvas controls and Document's lead by a `max()`; no
+  toggle follows the pane out and pops back. The press is `splitting.ts`'s, shared by
+  `SplitHandle` and `<clover-split-handle>`; the slide is `shutting.ts`'s (`slide`,
+  `glide`, `springBack`, `finish`), a chunk loaded on demand (`loadShutting`) as the
+  pointer comes to a handle whose pane can shut (`reach`, on `pointerover`) or presses
+  it, the pane held at its narrowest until it arrives, so a page whose panes are never
+  dragged shut never loads it. `motion.ts` is shared with a floating pane's drag off its
+  edge (`dragToClose.ts`), so the two feel one, and only those two lazy modules import
+  it (`LAZY_MODULES`, `build/bundle.test.mjs`).
 - The Tip (inside the handle, last) carries the name, from `splitHandle` or the handle's
   `aria-label`. Presses on it are ignored (`onTip`), and it has `cursor: default`
   (`ui/Tip.css`).
@@ -761,7 +799,11 @@ every rule below.
   `ResizeObserver` never reports, measure again with `floatsOf(split).arrange?.()`, in
   `act` for React, then `waitFor`, as Preact's updates are never synchronous. A pane
   sliding out stays in the layout for `SLIDE_MS`: wait for `hidden`, never assert it at
-  once. In browsers, `e2e/specs/split-layouts.spec.ts` holds 21 layouts
+  once. jsdom has no `animate`: a test of the slide gives `Element.prototype` one that
+  finishes at once, and takes it away after, and awaits `loadShutting()` before its
+  drag, which holds at the narrowest until the slide's code has loaded. In browsers, `e2e/specs/split.spec.ts`
+  holds the handle in the templates (a drag on past the narrowest among it), and
+  `e2e/specs/split-layouts.spec.ts` holds 21 layouts
   (`e2e/split-layouts.ts`, plain data: panes at the end, the start and both, sizes,
   minimums and maximums of every kind, `float` always, never and at a width, no Body, a
   pane the page hides, a toggle of the page's, right to left, a Split in a Split) to

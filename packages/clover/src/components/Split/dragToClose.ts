@@ -1,24 +1,22 @@
 import type React from "react";
 
+import {
+  EXIT_EASE,
+  FLICK,
+  SLIDE_EASE,
+  SLIDE_MS,
+  exitMs,
+  speedAt,
+  still as stillFor,
+} from "./motion";
 import type { DragToCloseOptions } from "./useDragToClose";
-import { SLIDE_MS } from "./useSlide";
 
 /** How far, as a share of its width, a pane must be dragged to close when let go. */
 const CLOSE_SHARE = 1 / 3;
-/** A flick this fast toward the edge closes it however short, in pixels a millisecond. */
-const FLICK = 0.5;
 /** Movement before a press is read as a drag one way or the other, in pixels. */
 const SLOP = 8;
-const SPRING = "translate 240ms cubic-bezier(0.16, 1, 0.3, 1)";
-/**
- * Let go to close, it goes the rest of the way at the finger's own speed, slowing evenly
- * to rest at the edge, as a thrown drawer does (Mat, 2026-10-31: "that smooth app feel"):
- * an ease out that starts at twice its average speed, so it takes twice the rest of the
- * way over the finger's speed, within these bounds (ms). Never past the pane's own slide,
- * after which it is hidden.
- */
-const EXIT_MS = [120, SLIDE_MS] as const;
-const EXIT_EASE = "cubic-bezier(0.33, 0.67, 0.67, 1)";
+/** Let go short of closing, it springs back as its slide moves (`motion.ts`). */
+const SPRING = `translate ${SLIDE_MS}ms ${SLIDE_EASE}`;
 
 /** Panes on their way out from a drag, each with what tidies up once it is out. */
 const leaving = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
@@ -108,24 +106,13 @@ export function attach(element: HTMLElement, latest: Latest): () => void {
     // A drag is not a press: the click it ends with is swallowed.
     element.addEventListener("click", swallow, { capture: true, once: true });
     setTimeout(() => element.removeEventListener("click", swallow, true), 0);
-    const [t0, x0] = samples[0];
-    const [t1, x1] = samples[samples.length - 1];
-    const speed = t1 > t0 ? (x1 - x0) / (t1 - t0) : 0;
+    const speed = speedAt(samples, event.timeStamp);
     const wash = latest.current.scrim?.current;
     // Where the reader asks for less motion, it finishes at once, as its slide does.
-    const still = window.matchMedia?.(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
+    const still = stillFor(element);
     if (offset > width * CLOSE_SHARE || speed > FLICK) {
-      const time = still
-        ? 0
-        : Math.min(
-            EXIT_MS[1],
-            Math.max(
-              EXIT_MS[0],
-              (2 * (width - offset)) / Math.max(speed, 0.001),
-            ),
-          );
+      // The rest of the way at the finger's own speed (`motion.ts`).
+      const time = still ? 0 : exitMs(width - offset, speed);
       const exit = `${time}ms ${EXIT_EASE}`;
       if (wash) {
         wash.style.transition = `opacity ${exit}`;

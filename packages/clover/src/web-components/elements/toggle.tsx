@@ -1,4 +1,4 @@
-import React, { useCallback, useSyncExternalStore } from "react";
+import React, { useCallback, useRef, useSyncExternalStore } from "react";
 
 import { PanelToggleButton } from "../../components/Panel/PanelToggle";
 import {
@@ -59,7 +59,8 @@ function useOpen(doc: Document, id: string | undefined) {
  * pane, and while the split floats the pane over the others, the toggle opens it there
  * and puts it away, as `PanelToggle` does; put away there by anything else (Escape, its
  * close button, a press beside it), the page hears `clover-open-change` too, which then
- * has nothing to cancel.
+ * has nothing to cancel. Beside them, the pane's handle dragged past half its narrowest
+ * shuts it as a press would, `clover-open-change` and all.
  */
 export function Toggle({ element }: { element: HTMLElement }) {
   const props = useElementProps(element);
@@ -68,7 +69,9 @@ export function Toggle({ element }: { element: HTMLElement }) {
   const label = (props.label as string | undefined) || undefined;
   const doc = element.ownerDocument;
   const shown = useOpen(doc, controls);
-  const floater = useFloaterFor(controls);
+  // A press, which the pane's handle makes too, to shut it (`useFloaterFor`).
+  const pressNow = useRef<(next: boolean) => void>(() => undefined);
+  const floater = useFloaterFor(controls, () => pressNow.current(false));
   /*
    * What it names inside a pane is shown and hidden with the pane over the others, as
    * the toggle leaves it beside them; the pane itself, its split hides (`split.tsx`).
@@ -82,6 +85,21 @@ export function Toggle({ element }: { element: HTMLElement }) {
     const target = inside();
     if (target) target.hidden = !open;
   });
+  const press = (next: boolean) => {
+    const allowed =
+      (props.onOpenChange as ((open: boolean) => boolean) | undefined)?.(
+        next,
+      ) ?? true;
+    const target = controls ? doc.getElementById(controls) : null;
+    if (!allowed || !target) return;
+    if (!floater) target.hidden = !next;
+    else {
+      set(next);
+      const held = inside();
+      if (held) held.hidden = !next;
+    }
+  };
+  pressNow.current = press;
   return (
     <PanelToggleButton
       open={floater ? floater.open : shown}
@@ -93,20 +111,7 @@ export function Toggle({ element }: { element: HTMLElement }) {
       }
       side={side}
       label={label}
-      onOpenChange={(next) => {
-        const allowed =
-          (props.onOpenChange as ((open: boolean) => boolean) | undefined)?.(
-            next,
-          ) ?? true;
-        const target = controls ? doc.getElementById(controls) : null;
-        if (!allowed || !target) return;
-        if (!floater) target.hidden = !next;
-        else {
-          set(next);
-          const held = inside();
-          if (held) held.hidden = !next;
-        }
-      }}
+      onOpenChange={press}
     />
   );
 }

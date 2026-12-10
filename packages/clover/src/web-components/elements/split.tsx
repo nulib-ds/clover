@@ -34,6 +34,7 @@ import {
   readSizes,
   shutBeside,
   toPixels,
+  toggleOf,
   writeSizes,
 } from "../../components/Split/splitting";
 import { preloadDrag } from "../../components/Split/useDragToClose";
@@ -551,6 +552,22 @@ export function SplitHandleElement({ hosted }: HostedProps) {
         shared.set(found.key, undefined);
         value(own!, found);
       },
+      given: (found) => shared.sizes[found.key],
+      give: (found, size) => shared.set(found.key, size),
+      /*
+       * Dragged on past its narrowest, a pane a `<clover-panel-toggle>` names shuts as a
+       * press on the toggle shuts it, focus left on what goes following to the toggle,
+       * as `SplitHandle`'s does.
+       */
+      shuts: (found) => Boolean(floatsOf(split).shutter(found.sized)),
+      shut: (found) => {
+        const floats = floatsOf(split);
+        const press = floats.shutter(found.sized);
+        if (!press) return false;
+        press();
+        (floats.follow ??= following().to)(() => toggleOf(found.sized));
+        return true;
+      },
     };
     const update = () => {
       const found = limits();
@@ -609,6 +626,7 @@ export function SplitHandleElement({ hosted }: HostedProps) {
       () => actions.current!,
     );
     const listeners: [string, (event: Event) => void][] = [
+      ["pointerover", () => gestures.reach()],
       ["pointerdown", (event) => gestures.down(event as PointerEvent)],
       ["pointermove", (event) => gestures.move(event as PointerEvent)],
       ["pointerup", (event) => gestures.up(event as PointerEvent)],

@@ -12,7 +12,10 @@ Manifest's `rendering`) are listed from a Download button beside the panel's Abo
 The panel never stacks. As in 3.x it has its own space beside the Body, 24rem to start,
 and the bar between them shares the width: drag it by its grip; click or tap it to step
 the panel from its narrowest to 24rem to its widest and around again; or focus it and use
-the arrow keys (Home and End for the limits). The Body keeps at least
+the arrow keys (Home and End for the limits). Dragged on past the panel's narrowest, the
+bar slides the panel out of the way, fading, and past half its narrowest shuts it as its
+toggle does; the toggle stops at the Split's edge meanwhile, where it waits once the panel
+is shut. The Body keeps at least
 16rem and the panel 14rem, and the width chosen is remembered. With no room
 for both (about 31rem, a phone), the panel slides over the Body instead, leaving a strip
 of the page uncovered: a click on the strip, Escape or its close button puts it away, and

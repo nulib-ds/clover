@@ -944,7 +944,7 @@ function DocumentLayout({
           aria-labelledby={sidebarLang ? `${id}-sidebar-name` : undefined}
           size="13rem"
           // On a phone Items slides over the Canvas, so it takes no room from it.
-          min={sidebar.over ? undefined : "8rem"}
+          min={sidebar.over ? undefined : "12rem"}
           max="24rem"
           hidden={!sidebarRoom}
         >
