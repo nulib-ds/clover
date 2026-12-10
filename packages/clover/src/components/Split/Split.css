@@ -39,6 +39,41 @@
 }
 
 /*
+ * Dragged on past its narrowest, a pane its toggle can open again slides out past the
+ * Split's edge with the bar, as far as the pointer goes (`--clover-split-past`, by its
+ * side on the screen, `splitting.ts`), its contents as they were, so nothing in it
+ * reflows, and fading as it goes, gone by half its narrowest past it, where it goes the
+ * rest of the way by itself and shuts (`--clover-split-fade`; Mat, 2026-12-09: "fade
+ * contents out as well", then "accelerate the fade out"); let go short of that, it
+ * springs back. What hangs over its edge onto the bar, a close button there, stays as it
+ * is and slides out with it (`data-split-hangs`; Mat, 2026-12-09: "the x button should
+ * not fade").
+ *
+ * Meanwhile the Split says which of its sides the pane leaves by (`data-shutting`,
+ * `start` or `end`) and the room the pane across the bar will have once it is shut
+ * (`--clover-split-room`), and clips, so the page never scrolls sideways: a box that
+ * scrolls, though nothing scrolls it, so what rides the bar can hold, sticky, where it
+ * sits once the pane is shut (a template's toggle on its spine). What sits in the pane
+ * across the bar beside it holds by the room: `100%` of the pane, less the room, is how
+ * far its far edge has still to go.
+ */
+.clover-split[data-shutting] {
+  overflow: hidden;
+}
+
+.clover-split-pane[data-shutting] > :not([data-split-hangs]) {
+  opacity: var(--clover-split-fade, 1);
+}
+
+.clover-split-pane[data-shutting="right"] {
+  margin-right: calc(-1 * var(--clover-split-past, 0px));
+}
+
+.clover-split-pane[data-shutting="left"] {
+  margin-left: calc(-1 * var(--clover-split-past, 0px));
+}
+
+/*
  * Where the panes left in the row do not fit side by side (`floating.ts`; the Split
  * measures its own width), with no side pane left to float over the others, they share
  * its width, each in proportion to the room it needs (`--clover-split-share`, inline),

@@ -41,7 +41,8 @@ export interface PanelToggleProps {
  * the others, the toggle opens it there and puts it away, whatever `open` says, and
  * still tells `onOpenChange`. It tells it too as the pane is put away there by anything
  * else (Escape, its close button, a press beside it), so a pane put away over the others
- * is hidden beside them as well, as a template's panel is.
+ * is hidden beside them as well, as a template's panel is. Beside them, its handle
+ * dragged past half the pane's narrowest tells it as a press would, so the pane shuts.
  */
 export function PanelToggle({
   open,
@@ -49,7 +50,7 @@ export function PanelToggle({
   controls,
   ...rest
 }: PanelToggleProps) {
-  const floater = useFloaterFor(controls);
+  const floater = useFloaterFor(controls, () => onOpenChange(false));
   const set = useFloaterTold(floater, onOpenChange);
   return (
     <PanelToggleButton

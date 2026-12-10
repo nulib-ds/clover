@@ -20,6 +20,7 @@ import { loadOwnFloating, ownFloating } from "./loadFloating";
 import {
   handleGestures,
   type HandleActions,
+  type Limits,
   type PaneSpec,
   type SplitLength,
   cssLength,
@@ -32,6 +33,7 @@ import {
   readSizes,
   shutBeside,
   toPixels,
+  toggleOf,
   writeSizes,
 } from "./splitting";
 import { preloadDrag } from "./useDragToClose";
@@ -51,6 +53,11 @@ interface SplitContextValue {
   element: React.MutableRefObject<HTMLElement | null>;
   /** Held still while the rules that float its panes come: its panes hold no minimum. */
   arranging: boolean;
+  /**
+   * What shuts a pane beside the others as its toggle shuts it, as its handle is dragged
+   * on past its narrowest: `undefined` where no toggle would open it again.
+   */
+  shutter: (pane: HTMLElement) => (() => void) | undefined;
 }
 
 const SplitContext = createContext<SplitContextValue | null>(null);
@@ -65,11 +72,13 @@ type Wash = Exclude<Drawer["scrim"], false>;
 
 /**
  * A drawer a layout hands its Split (`useDrawer`, `usePanelPane`), as much as the Split
- * reads of it. Its wash may carry the layout's own marks (`data-for`).
+ * reads of it. Its wash may carry the layout's own marks (`data-for`). Its pane and
+ * `setOpen` let a drag on the pane's handle shut it as its toggle does.
  */
-export type SplitDrawer = Pick<Drawer, "over" | "shown" | "onKeyDown"> & {
-  scrim: false | (Wash & Record<`data-${string}`, unknown>);
-};
+export type SplitDrawer = Pick<Drawer, "over" | "shown" | "onKeyDown"> &
+  Partial<Pick<Drawer, "pane" | "setOpen">> & {
+    scrim: false | (Wash & Record<`data-${string}`, unknown>);
+  };
 
 type GivenDrawer = SplitDrawer | false | null | undefined;
 
@@ -107,7 +116,8 @@ export type SplitProps = React.HTMLAttributes<HTMLElement> & {
 /**
  * Panes side by side, divided by handles the reader drags (or moves by keyboard) to share
  * the width between them. One pane beside each handle is given a `size`; the other takes
- * what is left. Not tied to any part: split the Body from the information panel, or
+ * what is left. Dragged on past half its narrowest, a pane with a toggle shuts, as its
+ * toggle shuts it. Not tied to any part: split the Body from the information panel, or
  * anything from anything.
  *
  * ```jsx
@@ -260,9 +270,34 @@ export const Split = forwardRef<HTMLElement, SplitProps>(function Split(
       preloadDrag();
   };
 
+  /*
+   * A pane its handle drags on past its narrowest shuts as its toggle shuts it: a
+   * layout's own drawer closes, where its toggle is there to open it again (focus left on
+   * what goes follows the toggle, as the drawer has it), and a pane a toggle of the
+   * page's names is shut as a press on that toggle shuts it, focus left on what goes
+   * following to the toggle. A pane with neither is left open: nothing would open it
+   * again (WCAG 2.5.7: a press on a toggle shuts what a drag does).
+   */
+  const handed = useRef(drawers);
+  handed.current = drawers;
+  const shutter = useCallback(
+    (pane: HTMLElement) => {
+      const drawer = handed.current.find((each) => each.pane?.current === pane);
+      const close = drawer?.setOpen;
+      if (close) return toggleOf(pane) ? () => close(false) : undefined;
+      const press = floats?.shutter(pane);
+      if (!floats || !press) return undefined;
+      return () => {
+        press();
+        (floats.follow ??= following().to)(() => toggleOf(pane));
+      };
+    },
+    [floats],
+  );
+
   const value = useMemo(
-    () => ({ sizes, setSize, specs, element, arranging }),
-    [sizes, setSize, arranging],
+    () => ({ sizes, setSize, specs, element, arranging, shutter }),
+    [sizes, setSize, arranging, shutter],
   );
 
   return (
@@ -565,16 +600,26 @@ export const SplitPane = forwardRef<HTMLElement, SplitPaneProps>(
 export type SplitHandleProps = React.HTMLAttributes<HTMLDivElement>;
 
 /**
- * The bar between two panes, with a grip at its middle. Drag it. Or click or tap it: each
- * click steps the pane on to its next width, from its narrowest to its own size to its
- * widest and around again, so one pointer resizes it without a drag (WCAG 2.5.7). A double
- * click steps it once. Or focus it and use the arrow keys (Shift for bigger steps, Home
- * and End for the limits). It is a focusable `separator` carrying the sized pane's share
- * of the width, and names itself in a popover on hover and focus.
+ * The bar between two panes, with a grip at its middle. Drag it: dragged on past half its
+ * narrowest, a pane with a toggle (a template's, or a `PanelToggle` that names it) shuts,
+ * as its toggle shuts it, and its toggle opens it again at the width it had. Or click or
+ * tap it: each click steps the pane on to its next width, from its narrowest to its own
+ * size to its widest and around again, so one pointer resizes it without a drag (WCAG
+ * 2.5.7). A double click steps it once. Or focus it and use the arrow keys (Shift for
+ * bigger steps, Home and End for the limits). It is a focusable `separator` carrying the
+ * sized pane's share of the width, and names itself in a popover on hover and focus.
  */
 export const SplitHandle = forwardRef<HTMLDivElement, SplitHandleProps>(
   function SplitHandle(
-    { className, children, onPointerDown, onClick, onKeyDown, ...rest },
+    {
+      className,
+      children,
+      onPointerOver,
+      onPointerDown,
+      onClick,
+      onKeyDown,
+      ...rest
+    },
     ref,
   ) {
     const split = useContext(SplitContext);
@@ -668,9 +713,30 @@ export const SplitHandle = forwardRef<HTMLDivElement, SplitHandleProps>(
       setValue({ now: own!, min: found.min, max: found.max });
     };
 
+    // The width its handle has given the pane, and given back as a drag shuts it.
+    const given = (found: Limits) => split?.sizes[found.key];
+    const give = (found: Limits, size: number | undefined) =>
+      split?.setSize(found.key, size);
+
+    // Dragged on past its narrowest, a pane its toggle can open again shuts as it does.
+    const shuts = (found: Limits) => Boolean(split?.shutter(found.sized));
+    const shut = (found: Limits) => {
+      const press = split?.shutter(found.sized);
+      press?.();
+      return Boolean(press);
+    };
+
     // Its presses, clicks and keys, as `<clover-split-handle>`'s are (`splitting.ts`).
-    const actions = useRef<HandleActions>({ limits, resize, step });
-    actions.current = { limits, resize, step };
+    const actions = useRef<HandleActions>({
+      limits,
+      resize,
+      step,
+      given,
+      give,
+      shuts,
+      shut,
+    });
+    actions.current = { limits, resize, step, given, give, shuts, shut };
     const [gestures] = useState(() =>
       handleGestures(
         () => self.current,
@@ -736,6 +802,10 @@ export const SplitHandle = forwardRef<HTMLDivElement, SplitHandleProps>(
         className={["clover-split-handle", className].filter(Boolean).join(" ")}
         // Nothing to move: out of sight and out of reach, its place in the row kept.
         data-still={still ? "" : undefined}
+        onPointerOver={(event) => {
+          onPointerOver?.(event);
+          gestures.reach();
+        }}
         onPointerDown={(event) => {
           onPointerDown?.(event);
           gestures.down(event);

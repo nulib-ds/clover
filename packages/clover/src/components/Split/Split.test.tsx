@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import React from "react";
+import React, { useState } from "react";
 
 import { initCloverI18n } from "../../i18n";
+import { PanelToggle } from "../Panel/PanelToggle";
 import { loadOwnFloating } from "./loadFloating";
 import { Split, SplitHandle, SplitPane, toPixels } from "./Split";
+import { loadShutting } from "./splitting";
 
 /*
  * jsdom has no PointerEvent: a mouse event that carries the pointer's id and type stands
@@ -550,5 +552,73 @@ describe("Split", () => {
     expect(toPixels("2rem", 1000)).toBe(32);
     expect(toPixels("25%", 1000)).toBe(250);
     expect(toPixels(undefined, 1000)).toBeUndefined();
+  });
+});
+
+describe("a pane dragged on past its narrowest", () => {
+  function Toggled() {
+    const [shown, setShown] = useState(true);
+    return (
+      <>
+        <PanelToggle
+          open={shown}
+          onOpenChange={setShown}
+          controls="notes"
+          label="Notes"
+        />
+        <Split>
+          <SplitPane min="16rem">Body</SplitPane>
+          <SplitHandle />
+          <SplitPane
+            id="notes"
+            name="panel"
+            size="24rem"
+            min="14rem"
+            hidden={!shown}
+            data-testid="panel"
+          >
+            Notes
+          </SplitPane>
+        </Split>
+      </>
+    );
+  }
+  const at = (clientX: number) => ({ clientX, button: 0, pointerId: 1 });
+  const panel = () => screen.getByTestId("panel");
+
+  it("shuts past half its narrowest as its toggle shuts it, focus going to the toggle, which opens it at its width again (WCAG 2.5.7)", async () => {
+    render(<Toggled />);
+    const handle = screen.getByRole("separator");
+    const toggle = screen.getByRole("button", { name: "Notes" });
+    handle.focus();
+    // The panel is 384px after the bar: its narrowest, 224px, 160px on; half that, 112px more.
+    fireEvent.pointerDown(handle, at(614));
+    fireEvent.pointerMove(handle, at(830));
+    expect(size()).toBe("224px");
+    // The code that slides it loads as the press begins: it holds at its narrowest until then.
+    expect(panel()).not.toHaveAttribute("data-shutting");
+    await loadShutting();
+    fireEvent.pointerMove(handle, at(840));
+    expect(panel()).toHaveAttribute("data-shutting", "right");
+    fireEvent.pointerMove(handle, at(900));
+    await waitFor(() => expect(panel().hidden).toBe(true));
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await waitFor(() => expect(toggle).toHaveFocus());
+    await waitFor(() => expect(panel()).not.toHaveAttribute("data-shutting"));
+    fireEvent.pointerUp(handle, at(900));
+    fireEvent.click(toggle);
+    expect(panel().hidden).toBe(false);
+    expect(size()).toBe("24rem");
+  });
+
+  it("holds a pane no toggle would open again at its narrowest", () => {
+    render(<Layout />);
+    const handle = screen.getByRole("separator");
+    fireEvent.pointerDown(handle, at(616));
+    fireEvent.pointerMove(handle, at(900));
+    fireEvent.pointerUp(handle, at(900));
+    expect(size()).toBe("224px");
+    expect(panel().hidden).toBe(false);
+    expect(panel()).not.toHaveAttribute("data-shutting");
   });
 });

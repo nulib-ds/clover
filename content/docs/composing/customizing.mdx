@@ -153,6 +153,12 @@ pane's `id` in its `controls`. Beside the Body, it shows and hides the pane. Ove
 Body, it opens the pane there, and `onOpenChange` tells you whenever the pane closes,
 whether by the toggle, Escape, its close button, or a press beside it.
 
+A pane with a toggle closes by its `SplitHandle` too. Drag the handle on past the pane's
+narrowest, and the pane slides out of the way, its contents fading; past half its
+narrowest, it shuts as the toggle shuts it, and `onOpenChange` says so. Let go short of
+that, and it springs back. A pane with no toggle stops at its narrowest, since nothing
+would open it again.
+
 ```jsx {11-15,19}
 import { useState } from "react";
 import * as Clover from "@nulib/clover";

@@ -9,7 +9,7 @@ import { defineCloverElements } from "../define";
 import bookJson from "../../fixtures/iiif-cookbook/0009-book-1.json";
 import pagedJson from "../../fixtures/mocks/paged/manifest.json";
 import { stubViewport } from "../../components/Canvas/testing/viewport";
-import { toPixels } from "../../components/Split/splitting";
+import { loadShutting, toPixels } from "../../components/Split/splitting";
 import { initCloverI18n } from "../../i18n";
 
 vi.mock("../../lib/renderer", async (importOriginal) => ({
@@ -330,6 +330,47 @@ describe("The Split, as elements", () => {
     fireEvent.click(handle);
     await waitFor(() => expect(sizeOf(panel)).toBe("24rem"));
     expect(JSON.parse(localStorage.getItem("layout")!)).toEqual({});
+  });
+
+  it("shuts a pane dragged on past half its narrowest as its clover-panel-toggle does, focus going to the toggle (WCAG 2.5.7)", async () => {
+    document.body.innerHTML = `
+      <clover-panel-toggle controls="notes" label="Notes"></clover-panel-toggle>
+      <clover-split>
+        <clover-split-pane min="16rem">Body</clover-split-pane>
+        <clover-split-handle></clover-split-handle>
+        <clover-split-pane id="notes" name="panel" size="24rem" min="14rem">Notes</clover-split-pane>
+      </clover-split>`;
+    const panel = document.getElementById("notes")!;
+    const handle = await within(document.body).findByRole("separator");
+    const toggle = await within(document.body).findByRole("button", {
+      name: "Notes",
+    });
+    await waitFor(() => expect(sizeOf(panel)).toBe("24rem"));
+    // jsdom has no PointerEvent: one made by hand, with what a handle reads.
+    const pointer = (type: string, clientX: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, {
+        clientX,
+        clientY: 0,
+        button: 0,
+        pointerId: 1,
+        pointerType: "mouse",
+      });
+      handle.dispatchEvent(event);
+    };
+    handle.focus();
+    await loadShutting();
+    // The panel is 384px after the bar: its narrowest, 224px, 160px on; half that, 112px more.
+    pointer("pointerdown", 614);
+    pointer("pointermove", 830);
+    await waitFor(() => expect(sizeOf(panel)).toBe("224px"));
+    expect(panel).toHaveAttribute("data-shutting", "right");
+    pointer("pointermove", 900);
+    await waitFor(() => expect(panel.hidden).toBe(true));
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await waitFor(() => expect(toggle).toHaveFocus());
+    await waitFor(() => expect(sizeOf(panel)).toBe("24rem"));
+    expect(panel).not.toHaveAttribute("data-shutting");
   });
 
   it("goes with the pane it sizes, when the page hides that pane, and comes back with it", async () => {

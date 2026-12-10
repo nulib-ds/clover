@@ -99,6 +99,12 @@ const LAZY_MODULES = [
   // A floating drawer's drag, loaded as one first floats.
   "/components/Split/dragToClose.ts",
   /*
+   * A pane dragged on past its narrowest, sliding out and shut, loaded as the pointer
+   * comes to a handle whose pane can shut; and the motion it shares with the drawer's drag.
+   */
+  "/components/Split/shutting.ts",
+  "/components/Split/motion.ts",
+  /*
    * A Split's own floating: its rules, its wash and its panes' close button, loaded as a
    * Split that floats panes of its own mounts. A template's Split never loads them.
    */

@@ -113,9 +113,94 @@ test("Document: a click on the thumbnails' bar steps them too", async ({
   await handle.click();
   await expect.poll(() => width(sidebar)).toBeCloseTo(384, 0);
   await handle.click();
-  await expect.poll(() => width(sidebar)).toBeCloseTo(128, 0);
+  await expect.poll(() => width(sidebar)).toBeCloseTo(192, 0);
   await handle.click();
   await expect.poll(() => width(sidebar)).toBeCloseTo(208, 0);
+});
+
+/*
+ * Dragged on past its narrowest, a pane its toggle opens again slides out past the
+ * Split's edge with the pointer, its contents fading, gone by half its narrowest past
+ * it, where it goes on by itself and shuts as its toggle shuts it; brought back inside
+ * its narrowest, it is sized again. What hangs over its edge onto the bar (Document's
+ * close button) slides out with it, never faded.
+ */
+const opacity = (element: Locator) =>
+  element.evaluate((node) => getComputedStyle(node).opacity);
+
+/** A third of the way down the bar: clear of its grip's popover, which focus shows. */
+const onBar = async (handle: Locator) => {
+  const box = (await handle.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 3 };
+};
+
+test("Default: a drag on past half the panel's narrowest shuts it as its toggle does, focus on the toggle, which opens it at its own size again (WCAG 2.5.7)", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "on a phone the panel slides over the Body: no bar");
+  await open(page);
+  const handle = page.getByRole("separator", { name: "Resize panels" });
+  const panel = page.locator(".clover-template-default-panel");
+  await expect(handle).toBeVisible();
+  const own = await width(panel);
+  const at = await onBar(handle);
+  await handle.focus();
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  // A quarter of its narrowest (224px) past it: slid out, its contents half gone.
+  await page.mouse.move(at.x + own - 224 + 56, at.y, { steps: 8 });
+  await expect(panel).toHaveAttribute("data-shutting", "right");
+  await expect.poll(() => opacity(panel.locator("> *").first())).toBe("0.5");
+  await page.mouse.move(at.x + own - 224 - 20, at.y, { steps: 4 });
+  await expect(panel).not.toHaveAttribute("data-shutting");
+  await expect.poll(() => width(panel)).toBeCloseTo(244, 0);
+  await page.mouse.move(at.x + own - 224 + 150, at.y, { steps: 8 });
+  await page.mouse.up();
+  await expect(panel).toBeHidden();
+  const toggle = page.locator(
+    ".clover-template-default-panes .clover-canvas-controls > [data-button='panel']",
+  );
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await expect(panel).toBeVisible();
+  await expect.poll(() => width(panel)).toBeCloseTo(own, 0);
+});
+
+test("Document: the aside's close button slides out with it, never faded, and the aside shuts past half its narrowest, focus on its section's button", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "on a phone the aside slides over the page: no bar");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, "scene=document&");
+  const about = page
+    .locator(".clover-template-document-toolbar")
+    .getByRole("button", { name: "About" });
+  await about.click();
+  const panel = page.locator(".clover-template-document-aside");
+  const close = panel.locator("> .clover-template-document-aside-close");
+  const scroll = panel.locator("> .clover-template-document-aside-scroll");
+  const handle = page.locator(
+    ".clover-template-document-panes > .clover-split-handle[aria-controls$='-aside']",
+  );
+  await expect(handle).toBeVisible();
+  await expect.poll(() => width(panel)).toBeCloseTo(384, 0);
+  const at = await onBar(handle);
+  await handle.focus();
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 384 - 224 + 56, at.y, { steps: 8 });
+  await expect(panel).toHaveAttribute("data-shutting", "right");
+  await expect(close).toHaveAttribute("data-split-hangs");
+  await expect.poll(() => opacity(scroll)).toBe("0.5");
+  expect(await opacity(close)).toBe("1");
+  await page.mouse.move(at.x + 384 - 224 + 150, at.y, { steps: 8 });
+  await page.mouse.up();
+  await expect(panel).toBeHidden();
+  await expect(close).not.toHaveAttribute("data-split-hangs");
+  await expect(about).toBeFocused();
 });
 
 test.describe("under a finger", () => {
@@ -302,7 +387,7 @@ for (const across of [1280, 1000])
     await expect.poll(() => width(sidebar)).toBeCloseTo(widest, 0);
     expect(await width(panel)).toBeCloseTo(384, 0);
     await thumbnailsBar.click();
-    await expect.poll(() => width(sidebar)).toBeCloseTo(128, 0);
+    await expect.poll(() => width(sidebar)).toBeCloseTo(192, 0);
     await thumbnailsBar.click();
     await expect.poll(() => width(sidebar)).toBeCloseTo(208, 0);
     expect(await width(panel)).toBeCloseTo(384, 0);
@@ -345,7 +430,7 @@ test("a double click on Document's thumbnails' bar steps them once, and the seco
   const at = { x: box.x + box.width / 2, y: other.y + other.height / 2 };
   expect(at.y).toBeGreaterThan(box.y);
   expect(at.y).toBeLessThan(box.y + box.height);
-  await step(128);
+  await step(192);
   await step(208);
   await expect(position).toHaveText(before!);
   await page.mouse.dblclick(at.x, at.y);

@@ -93,9 +93,10 @@ export function useFloatsOf(split: () => Element | null | undefined) {
  * that is a Split's: the toggle is then the pane's own, so the Split draws none for it,
  * and while the Split floats the pane over the others, this is its drawer, which the
  * toggle opens and closes. `undefined` for any other toggle, and while the pane sits
- * beside the others.
+ * beside the others. `shut` is what a press that shuts the pane does: naming the pane
+ * itself, the toggle shuts it so as its handle is dragged past half its narrowest.
  */
-export function useFloaterFor(id: string | undefined) {
+export function useFloaterFor(id: string | undefined, shut: () => void) {
   const [found, setFound] = useState<Around | null>(null);
   // After each commit, as what it names may only now be in the page.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -106,13 +107,17 @@ export function useFloaterFor(id: string | undefined) {
     );
   });
   useStep(found?.floats);
+  const shutNow = useRef(shut);
+  shutNow.current = shut;
+  const [shuts] = useState(() => () => shutNow.current());
   useIsomorphicLayoutEffect(
     () =>
       found?.floats.toggle(
         found.pane,
         Boolean(id) && document.getElementById(id!) === found.pane,
+        shuts,
       ),
-    [found, id],
+    [found, id, shuts],
   );
   return found?.floats.floaters.get(found.pane);
 }

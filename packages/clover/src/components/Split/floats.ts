@@ -95,6 +95,11 @@ export class Floats {
    * hidden beside them too.
    */
   readonly named = new Map<HTMLElement, number>();
+  /**
+   * How each of those toggles shuts its pane beside the others, as a press on it does:
+   * the pane's handle, dragged on past the pane's narrowest, shuts it so (`shutter`).
+   */
+  private readonly shutters = new Map<HTMLElement, (() => void)[]>();
   /** Measures again, once a Split has attached (`floating.ts`). */
   arrange: (() => void) | null = null;
   /** One follow for all its drawers (`useFollowFocus`): a later one takes over. */
@@ -161,12 +166,15 @@ export class Floats {
   }
 
   /**
-   * A toggle of the page's own says which pane it opens, until it goes, and whether it
-   * names the pane `itself` or what the pane holds.
+   * A toggle of the page's own says which pane it opens, until it goes, whether it names
+   * the pane `itself` or what the pane holds, and how a press on it shuts the pane beside
+   * the others (`shut`), where it names the pane itself.
    */
-  toggle(pane: HTMLElement, itself = true) {
+  toggle(pane: HTMLElement, itself = true, shut?: () => void) {
     const counts = itself ? [this.toggled, this.named] : [this.toggled];
     for (const count of counts) count.set(pane, (count.get(pane) ?? 0) + 1);
+    const shutters = itself && shut ? this.shutters : null;
+    shutters?.set(pane, [...(shutters.get(pane) ?? []), shut!]);
     this.changed();
     return () => {
       for (const count of counts) {
@@ -174,8 +182,19 @@ export class Floats {
         if (left) count.set(pane, left);
         else count.delete(pane);
       }
+      const others = shutters?.get(pane)?.filter((each) => each !== shut);
+      if (others?.length) shutters!.set(pane, others);
+      else shutters?.delete(pane);
       this.changed();
     };
+  }
+
+  /**
+   * What shuts a pane beside the others as a press on a toggle of the page's that names
+   * it does, or `undefined` where no such toggle names it.
+   */
+  shutter(pane: HTMLElement): (() => void) | undefined {
+    return this.shutters.get(pane)?.[0];
   }
 
   /** Where a pane is: `undefined` until measured. */

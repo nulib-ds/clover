@@ -184,7 +184,7 @@ export const split: ElementSpec = {
 export const splitDocs: ElementDocs = {
   name: "CloverSplitElement",
   description:
-    "Panes side by side, its clover-split-pane children, divided by clover-split-handle bars that share the width, dragged, clicked or moved by keyboard. Where the panes do not fit side by side, on the split's own width, its side panes float over the others, each from its own edge, shut until a toggle opens it (a clover-split-pane's float); the panes left in the row share its width. It never stacks its panes, and leaves none without room or without a toggle.",
+    "Panes side by side, its clover-split-pane children, divided by clover-split-handle bars that share the width, dragged, clicked or moved by keyboard; a pane with a toggle, dragged on past half its narrowest, shuts as its toggle shuts it. Where the panes do not fit side by side, on the split's own width, its side panes float over the others, each from its own edge, shut until a toggle opens it (a clover-split-pane's float); the panes left in the row share its width. It never stacks its panes, and leaves none without room or without a toggle.",
   attributes: {
     "storage-key": {
       description:
@@ -246,6 +246,6 @@ export const splitHandle: ElementSpec = {
 export const splitHandleDocs: ElementDocs = {
   name: "CloverSplitHandleElement",
   description:
-    "The bar between two clover-split-panes, a focusable separator with a grip at its middle: drag it; click or tap it to step the pane through its narrowest, own and widest widths; or move it with the arrow keys, Home and End. Named Resize panels, or by its aria-label. Not shown, and out of the tab order, where it has nothing to move: beside a pane that is hidden or floats over the others, or one with no room to resize.",
+    "The bar between two clover-split-panes, a focusable separator with a grip at its middle: drag it; click or tap it to step the pane through its narrowest, own and widest widths; or move it with the arrow keys, Home and End. Dragged on past the pane's narrowest, a pane with a toggle (a clover-panel-toggle that names it) slides out of the way, its contents fading, and past half its narrowest shuts as the toggle shuts it; let go short of that, it springs back. Named Resize panels, or by its aria-label. Not shown, and out of the tab order, where it has nothing to move: beside a pane that is hidden or floats over the others, or one with no room to resize.",
   attributes: {},
 };

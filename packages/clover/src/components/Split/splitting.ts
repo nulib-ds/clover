@@ -1,11 +1,12 @@
 /*
  * The Split's logic, apart from React: lengths, the sizes remembered, the panes beside a
  * handle and the limits between them, a click's steps, the keys, and a press that is a
- * click or a drag. `SplitHandle` and `<clover-split-handle>` both run it, so the two
- * behave as one.
+ * click or a drag, which may shut a pane (`shutting.ts`, loaded on demand).
+ * `SplitHandle` and `<clover-split-handle>` both run it, so the two behave as one.
  */
 
 import type { SplitFloat } from "./floats";
+import type { Shutter } from "./shutting";
 
 /** A pane's `float` as a prop or an attribute gives it. */
 export function floatOf(value: unknown): SplitFloat | undefined {
@@ -30,6 +31,13 @@ export interface PaneSpec {
 
 /** How far an arrow key moves the handle; four times that with Shift. */
 const KEY_STEP_REM = 1;
+
+/**
+ * Dragged under this share of its narrowest, a pane shuts, where its toggle can open it
+ * again: half, as the desktop's split views have it, so a drag rests at the narrowest
+ * first and shuts only when taken on past it.
+ */
+export const SHUT_SHARE = 0.5;
 
 /** How far a press may wander, in pixels, and still be a click: a finger wanders more. */
 const CLICK_SLOP_PX = 4;
@@ -148,6 +156,17 @@ export function shutBeside(handle: HTMLElement) {
   );
 }
 
+/**
+ * A pane's toggle, the button whose `aria-controls` names it: where focus on the pane's
+ * handle goes as a drag shuts the pane, as the handle goes with it.
+ */
+export const toggleOf = (pane: HTMLElement) =>
+  pane.id
+    ? pane.ownerDocument.querySelector<HTMLElement>(
+        `button[aria-controls~="${pane.id.replace(/["\\]/g, "\\$&")}"]`,
+      )
+    : null;
+
 /** The pane a handle sizes, and its limits in pixels. */
 export interface Limits {
   sized: HTMLElement;
@@ -157,6 +176,8 @@ export interface Limits {
   max: number;
   /** Whether the sized pane is after the bar (to its right, or its left in RTL). */
   after: boolean;
+  /** The pane across the bar, which takes the room the sized pane gives up. */
+  other?: HTMLElement | null;
 }
 
 /** The sized pane's limits, in pixels, given the room the split has. */
@@ -185,7 +206,7 @@ export function limitsOf(
   const after =
     sized.getBoundingClientRect().left >=
     handle.getBoundingClientRect().left - 1;
-  return { sized, key, min, max, after };
+  return { sized, key, min, max, after, other };
 }
 
 /**
@@ -233,13 +254,38 @@ export function keyTarget(
   return undefined;
 }
 
+/**
+ * Whether the width a drag asks of a pane shuts it: under half its narrowest, or, where
+ * it has none, none at all.
+ */
+export const shutsAt = (found: Limits, want: number) =>
+  want < found.min * SHUT_SHARE || want <= 0;
+
 /** What a handle does with what the reader does to it. */
 export interface HandleActions {
   limits(): Limits | null;
   resize(px: number): void;
   /** A click's step (`nextStop`). */
   step(): void;
+  /** The width the pane has been given by its handle, or `undefined` for its own size. */
+  given(found: Limits): number | undefined;
+  /** Gives the pane a width again, or its own size for `undefined`. */
+  give(found: Limits, size: number | undefined): void;
+  /** Whether a toggle can open the pane again, so a drag on past its narrowest shuts it. */
+  shuts(found: Limits): boolean;
+  /** Shuts the pane as its toggle shuts it: `false`, and nothing done, where it has none. */
+  shut(found: Limits): boolean;
 }
+
+/*
+ * What slides a pane on past its narrowest and shuts it (`shutting.ts`), loaded once for
+ * the page as the pointer comes to a handle whose pane can shut, or presses it: no page
+ * loads it before a drag could use it.
+ */
+let shutCode: Promise<typeof import("./shutting")> | undefined;
+let shutModule: typeof import("./shutting") | undefined;
+export const loadShutting = () =>
+  (shutCode ??= import("./shutting").then((module) => (shutModule = module)));
 
 /** What a handle reads of a pointer's event: React's or the browser's. */
 interface PressEvent {
@@ -249,6 +295,8 @@ interface PressEvent {
   clientY: number;
   pointerId: number;
   pointerType: string;
+  /** When it came, for how fast a drag goes. */
+  timeStamp: number;
   defaultPrevented: boolean;
   preventDefault(): void;
   target: EventTarget | null;
@@ -269,6 +317,8 @@ function onTip(event: {
 
 /** What a handle answers: a pointer's press, move and release, a click, a key. */
 export interface HandleGestures {
+  /** The pointer come to the handle: where its pane can shut, that code starts to load. */
+  reach(): void;
   down(event: PressEvent): void;
   move(event: PressEvent): void;
   /** The press let go, or lost. */
@@ -286,29 +336,58 @@ export interface HandleGestures {
   dispose(): void;
 }
 
+/** A press on a handle, under way. */
+interface Press {
+  found: Limits;
+  /** Where it began. */
+  x: number;
+  /** The pane's width then, and the width its handle had given it. */
+  from: number;
+  given: number | undefined;
+  slop: number;
+  /** Whether it is a drag. */
+  moved: boolean;
+  /** Whether a toggle can open the pane again, so a drag on past its narrowest shuts it. */
+  shuts: boolean;
+  /** How far past its narrowest it is dragged, slid out past the Split's edge (`slide`). */
+  past: number;
+  /**
+   * How far it slides to be out of sight: its narrowest, and the bar or what hangs over
+   * its edge onto the bar, whichever reaches further (`shutting.ts`); 0 until it slides.
+   */
+  travel: number;
+  /** The last widths it asked for, and when, for how fast it narrows the pane. */
+  asked: [number, number][];
+}
+
 /**
  * A handle's presses, clicks and keys. A press turns into a drag past its slop, and the
  * click that ends a drag does not step; a click steps, and holds off the second half of a
- * double click; the keys move it. Its state is closed over, not kept on an object, so
- * what every page with a Split loads stays as small as it was inside `SplitHandle`.
+ * double click; the keys move it. Dragged on past its narrowest, a pane its toggle can
+ * open again slides out past the Split's edge and shuts, or springs back (`shutting.ts`,
+ * whose code loads as the pointer comes to the handle; until it has, the pane holds at
+ * its narrowest). Its state is closed over, not kept on an object, so what every page
+ * with a Split loads stays as small as it was inside `SplitHandle`.
  */
 export function handleGestures(
   bar: () => HTMLElement | null,
   actions: () => HandleActions,
 ): HandleGestures {
-  /** The press under way: where it began, the pane's width then, if it is a drag. */
-  let press: {
-    found: Limits;
-    x: number;
-    from: number;
-    slop: number;
-    moved: boolean;
-  } | null = null;
+  let press: Press | null = null;
   /** Whether the last press was a drag, so the click that ends it does not step too. */
   let dragged = false;
   /** Where the last press that stayed put was let go: a click by a pointer. */
   let clicked: { x: number; y: number; reach: number } | null = null;
   let guard: (() => void) | null = null;
+  /** What shuts its pane, dragged on past its narrowest, once that code has come. */
+  let shutter: Shutter | undefined;
+  const shutting = () => (shutter ??= shutModule?.shutter(bar, actions));
+  /** Whether a toggle can open the pane again: its code then starts to load. */
+  const shuts = (found: Limits) => {
+    const can = actions().shuts(found);
+    if (can) void loadShutting();
+    return can;
+  };
 
   /*
    * A click's step moves the bar out from under the pointer, so the second click of a
@@ -349,21 +428,34 @@ export function handleGestures(
   };
 
   return {
+    reach() {
+      const found = !shutCode && actions().limits();
+      if (found) shuts(found);
+    },
     down(event) {
       dragged = false;
       clicked = null;
       if (event.defaultPrevented || event.button !== 0 || onTip(event)) return;
+      // A pane on its way out is the drag's still; one springing back is put back at once.
+      if (shutter?.leaving()) return event.preventDefault();
+      shutter?.settle();
       const found = actions().limits();
       if (!found) return;
       event.preventDefault();
+      const from = found.sized.getBoundingClientRect().width;
+      const handle = event.currentTarget as HTMLElement;
       press = {
         found,
         x: event.clientX,
-        from: found.sized.getBoundingClientRect().width,
+        from,
+        given: actions().given(found),
         slop: event.pointerType === "touch" ? TAP_SLOP_PX : CLICK_SLOP_PX,
         moved: false,
+        shuts: shuts(found),
+        past: 0,
+        travel: 0,
+        asked: [[event.timeStamp, from]],
       };
-      const handle = event.currentTarget as HTMLElement;
       handle.dataset.dragging = "";
       handle.setPointerCapture?.(event.pointerId);
     },
@@ -375,11 +467,31 @@ export function handleGestures(
       // the pointer from where it was taken, toward the pane to narrow it.
       if (!held.moved && Math.abs(moved) < held.slop) return;
       held.moved = true;
-      actions().resize(held.from + (held.found.after ? -moved : moved));
+      const { found } = held;
+      const want = held.from + (found.after ? -moved : moved);
+      held.asked = [...held.asked.slice(-4), [event.timeStamp, want]];
+      /*
+       * On past its narrowest, a pane its toggle can open again goes on with the pointer,
+       * out past the Split's edge, and past half its narrowest goes the rest of the way
+       * and shuts, the press then over. One with no toggle stays at its narrowest, as one
+       * does while the code that slides it is on its way.
+       */
+      if (held.shuts && want < found.min) {
+        const shut = shutting();
+        if (!shut) return actions().resize(found.min);
+        if (shut.drag(held, want, event.timeStamp)) {
+          press = null;
+          dragged = true;
+        }
+        return;
+      }
+      if (held.past) shutter?.back(held);
+      actions().resize(want);
     },
     up(event) {
       const held = press;
-      dragged = held?.moved ?? false;
+      // A press its pane's shutting ended stays a drag, whatever comes after.
+      dragged = held ? held.moved : dragged;
       clicked =
         held && !held.moved && event.type === "pointerup"
           ? {
@@ -390,6 +502,8 @@ export function handleGestures(
           : null;
       press = null;
       delete (event.currentTarget as HTMLElement).dataset.dragging;
+      // Let go past its narrowest, a pane flicked toward its edge shuts; else it springs back.
+      if (held?.past) shutter?.release(held, event.timeStamp);
     },
     click(event) {
       const drag = dragged;
@@ -401,16 +515,18 @@ export function handleGestures(
       if (at) holdOff(at);
     },
     key(event) {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || shutter?.leaving()) return;
       const found = actions().limits();
       if (!found) return;
       const to = keyTarget(event, found);
       if (to === undefined) return;
+      shutter?.settle();
       actions().resize(to);
       event.preventDefault();
     },
     dispose() {
       guard?.();
+      shutter?.settle();
     },
   };
 }

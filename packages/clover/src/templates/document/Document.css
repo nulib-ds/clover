@@ -1927,6 +1927,37 @@ button.clover-template-document-live-play:focus-visible {
   translate: none;
 }
 
+/*
+ * Dragged shut, the thumbnails slide out past the Split's edge with the bar
+ * (`data-shutting`, `Split.css`), and the buttons on their spine ride it only as far as
+ * the corner they sit in once shut, the inset in from the Split's start, as the lead is:
+ * sticky, they wait there as the thumbnails go on, so nothing jumps as they shut (Mat,
+ * 2026-12-09: "the buttons snap in and back").
+ */
+.clover-template-document-panes[data-shutting]:not([data-narrow])
+  > .clover-template-document-spine[data-for="sidebar"] {
+  position: sticky;
+  inset-inline-start: calc(
+    var(--clover-inset) + var(--clover-control) / 2 + 1.5px
+  );
+}
+
+/*
+ * What the lead holds then, a recording's full viewer's controls, waits with them, `xs`
+ * after them, where it stands once the thumbnails are shut: the column's width less the
+ * room it will have (`--clover-split-room`) is how far its start has still to go.
+ */
+.clover-template-document-panes[data-shutting="start"][data-sidebar="open"]:not(
+    [data-narrow]
+  )
+  .clover-template-document-lead {
+  inset-inline-start: max(
+    var(--clover-control) / 2 - 1.5px + var(--clover-space-xs),
+    100% - var(--clover-split-room) + var(--clover-inset) +
+      var(--clover-control) + var(--clover-space-xs)
+  );
+}
+
 /* Narrow, the thumbnails float, with no bar: the spine at their inner edge. */
 .clover-template-document-panes[data-narrow]
   > .clover-template-document-spine[data-for="sidebar"] {
