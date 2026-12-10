@@ -1338,6 +1338,13 @@ every rule below.
   - Timings are checked in Chromium only.
   - On macOS every engine opens a select's own list on an arrow key, which the page does
     not see, so `collection.spec.ts`'s arrow-key specs run on Linux and Windows only.
+- A spec that acts on code Clover loads as it goes waits for that code to take hold,
+  never a fixed time or a single try: a busy machine loads it late. A finger's drag on a
+  floating pane (`dragToClose.ts`) presses again until a move is taken, its default
+  prevented (`split-layouts.spec.ts`), and a drag on past a pane's narrowest
+  (`shutting.ts`) moves again until the pane slides (`slidesAt`, `split.spec.ts`), as the
+  pane holds at its narrowest until a move after the code has come. Both missed it now
+  and then under load until 2026-12-10.
 - `specs/transport.spec.ts` (Chromium only) checks the transport's reflow at 320px and in
   a Body of 640 × 360, 320 × 256 and 320 × 180: the end controls stay together, and the
   menus, the frames menu, the information box and the captions stay in the Body. It

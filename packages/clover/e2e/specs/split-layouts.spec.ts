@@ -649,14 +649,13 @@ for (const flavor of FLAVORS) {
         await rests(page, layout, narrow);
         await toggleOf(page, id).click();
         await opens(page, layout, id, "opened");
-        // The drag's code loads as the pane opens.
-        await page.waitForTimeout(300);
         await page.evaluate(
           async ({ id, toward }) => {
             const pane = document.getElementById(id)!;
             const box = pane.getBoundingClientRect();
             const y = box.top + box.height / 2;
             const from = box.left + box.width / 2;
+            /** Whether the event went unhandled: false once the drag takes it. */
             const fire = (type: string, x: number) =>
               pane.dispatchEvent(
                 new PointerEvent(type, {
@@ -671,8 +670,19 @@ for (const flavor of FLAVORS) {
               );
             const frame = () =>
               new Promise((done) => requestAnimationFrame(done));
-            fire("pointerdown", from);
-            for (let step = 1; step <= 8; step++) {
+            // The drag's code loads as the pane opens, and a busy machine can take a
+            // while: until it is there, nothing takes the move, so the finger presses
+            // again. A fixed wait for it was missed now and then.
+            const until = performance.now() + 10_000;
+            for (;;) {
+              fire("pointerdown", from);
+              if (!fire("pointermove", from + toward * 20)) break;
+              if (performance.now() > until)
+                throw new Error(`${id}: the drag never took the finger`);
+              await frame();
+            }
+            await frame();
+            for (let step = 2; step <= 8; step++) {
               fire("pointermove", from + toward * step * 20);
               await frame();
             }

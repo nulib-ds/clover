@@ -134,6 +134,25 @@ const onBar = async (handle: Locator) => {
   return { x: box.x + box.width / 2, y: box.y + box.height / 3 };
 };
 
+/**
+ * Moves the pressed pointer on to `x`, past the pane's narrowest, where the pane slides
+ * out toward its edge. The slide's code loads as the pointer comes to the bar, and a busy
+ * machine can take a while: until it is there the pane holds at its narrowest, waiting
+ * for the next move, so the pointer moves again, a pixel back and on, until it slides.
+ */
+const slidesAt = async (page: Page, pane: Locator, x: number, y: number) => {
+  await page.mouse.move(x, y, { steps: 8 });
+  await expect(async () => {
+    if ((await pane.getAttribute("data-shutting")) === null) {
+      await page.mouse.move(x - 1, y);
+      await page.mouse.move(x, y);
+    }
+    await expect(pane).toHaveAttribute("data-shutting", "right", {
+      timeout: 250,
+    });
+  }).toPass({ timeout: 10_000 });
+};
+
 test("Default: a drag on past half the panel's narrowest shuts it as its toggle does, focus on the toggle, which opens it at its own size again (WCAG 2.5.7)", async ({
   page,
   isMobile,
@@ -149,8 +168,7 @@ test("Default: a drag on past half the panel's narrowest shuts it as its toggle 
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
   // A quarter of its narrowest (224px) past it: slid out, its contents half gone.
-  await page.mouse.move(at.x + own - 224 + 56, at.y, { steps: 8 });
-  await expect(panel).toHaveAttribute("data-shutting", "right");
+  await slidesAt(page, panel, at.x + own - 224 + 56, at.y);
   await expect.poll(() => opacity(panel.locator("> *").first())).toBe("0.5");
   await page.mouse.move(at.x + own - 224 - 20, at.y, { steps: 4 });
   await expect(panel).not.toHaveAttribute("data-shutting");
@@ -191,8 +209,7 @@ test("Document: the aside's close button slides out with it, never faded, and th
   await handle.focus();
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
-  await page.mouse.move(at.x + 384 - 224 + 56, at.y, { steps: 8 });
-  await expect(panel).toHaveAttribute("data-shutting", "right");
+  await slidesAt(page, panel, at.x + 384 - 224 + 56, at.y);
   await expect(close).toHaveAttribute("data-split-hangs");
   await expect.poll(() => opacity(scroll)).toBe("0.5");
   expect(await opacity(close)).toBe("1");
