@@ -30,7 +30,7 @@ const headersFor = (uri: string, status = 200) =>
     },
   }).headers;
 
-describe("CloudFront's headers for the copies agents read", () => {
+describe("CloudFront's headers for search engines", () => {
   it.each([
     ["/docs/items.md", `${SITE}/docs/items`],
     ["/docs/composing/glossary.md", `${SITE}/docs/composing/glossary`],
@@ -55,13 +55,27 @@ describe("CloudFront's headers for the copies agents read", () => {
   );
 
   it.each([
+    // The data Next's static export writes beside each page, for moving between pages.
+    "/index.txt",
+    "/docs.txt",
+    "/docs/timeline.txt",
+    "/docs/timeline/__next._full.txt",
+    "/__next.$oc$mdxPath.__PAGE__.txt",
+    // Sample data.
+    "/mocks/page-transcript/text/p1.txt",
+  ])("keeps %s out of search results, as it is no page of its own", (uri) => {
+    const headers = headersFor(uri);
+    expect(headers["x-robots-tag"]).toEqual({ value: "noindex" });
+    expect(headers.link).toBeUndefined();
+  });
+
+  it.each([
     // A page, as `rewrite.js` hands it on, and the rest the site serves.
     "/docs/items.html",
     "/index.html",
     "/robots.txt",
     "/sitemap.xml",
     "/mocks/paged/manifest.json",
-    "/mocks/page-transcript/page-1.txt",
   ])("leaves %s as it was", (uri) => {
     expect(Object.keys(headersFor(uri))).toEqual(["content-type"]);
   });

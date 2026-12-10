@@ -91,7 +91,7 @@ deadline.
     `terraform/`, applied by Mat. Its CloudFront runs two functions, each tested in
     `docs/lib/`: `rewrite.js`, as a request comes in, puts a page's address back to its
     file, and `response-headers.js`, as the answer goes out, tells search engines how to
-    treat the copies agents read (below). CORS is open to any origin, for the mocks and fixtures, through the
+    treat the copies agents read and the export's text files (below). CORS is open to any origin, for the mocks and fixtures, through the
     managed `Managed-CORS-with-preflight-and-SecurityHeadersPolicy` (2026-11-16; the
     policy without preflight sent browsers no CORS header, `terraform/CORS.md`): check it
     with a browser's headers (`Priority: u=1, i`), never `Origin` alone.
@@ -1245,7 +1245,13 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
     Nextra's rule) and its `description`. A page whose menu name alone is too short to
     tell in a tab or a search result takes a fuller `title` ("Default template", "Colors
     and contrast", "CSS classes", "Upgrading from 3.x"), while its menu name (`_meta.ts`)
-    and its heading stay short (Mat, 2026-11-08). Give every page a `description`: agents read it
+    and its heading stay short (Mat, 2026-11-08). Every primitive's page is titled so,
+    "Label component", "Homepage component" (Mat, 2026-12-10: "do the same for the other
+    primitives", then "call it Homepage component"), as Google took "Homepage – Clover
+    IIIF" for a home page, titled its sitelink "Clover-homepage" from the element's name and
+    gave it the footer's words; a new primitive's page takes one too. The footer's words are
+    `data-nosnippet` for the same reason (`SiteFooter.tsx`): every page repeats them. Give
+    every page a `description`: agents read it
     in `llms.txt`, the parts' list and the Markdown, and a search result shows it under the
     title, so it is the page's own and at most 155 characters, a component's or a
     template's saying what it is and then its use case ("… Use it for exhibits and
@@ -1354,7 +1360,10 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
     treat these copies as CloudFront answers (`terraform/response-headers.js`,
     2026-11-22): a page's Markdown names its HTML page as canonical, in a `Link` header,
     so what links to it counts for the page; `llms.txt` and `llms-full.txt`, which no page
-    mirrors, are `noindex`. Neither keeps an agent out. Each page's
+    mirrors, are `noindex`, as is every other text file but `robots.txt` (2026-12-10: the
+    data Next's export writes beside each page, `/index.txt`, `/docs/timeline.txt`, which a
+    search engine could list as a copy of the page, and the mocks' text). Neither keeps an
+    agent out. Each page's
     head links its Markdown (`alternate`, `text/markdown`; the homepage's is `llms.txt`).
     The homepage's structured data is Clover itself (`homeData`: the site, its publisher,
     and the software, its features its parts' descriptions, its version the package's and

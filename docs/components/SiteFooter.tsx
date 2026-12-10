@@ -25,7 +25,9 @@ const VERSION = cloverPackage.version;
 export function SiteFooter() {
   return (
     <>
-      <div className="site-footer-about">
+      {/* Out of search snippets: every page repeats it, and Google once gave a docs page's
+          result the hero's words from here (2026-12-10). */}
+      <div className="site-footer-about" data-nosnippet="">
         <Link href="/" className="site-footer-logo">
           <Logo />
         </Link>
