@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.14.3] - 2026-12-10
+
 ### Added
 
 - **A pane with a toggle shuts when its `SplitHandle` is dragged on past half its
