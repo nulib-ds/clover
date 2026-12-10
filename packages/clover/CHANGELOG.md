@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.14.4] - 2026-12-10
+
 ### Fixed
 
 - **A toggle that names a floating pane tells its page of a press once.** A
