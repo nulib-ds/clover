@@ -275,7 +275,17 @@ every rule below.
   Where `isFullscreenSupported()` says an element cannot have it (iPhone Safari, a frame
   not allowed it), the root fills the window in its place, as OpenSeadragon's full page
   does: `data-fill-screen`, fixed over the window, the page's scroll locked, Escape and
-  the way out undoing it (`fillWindow`, `lib/fullscreen.ts`). It fires
+  the way out undoing it (`fillWindow`, `lib/fullscreen.ts`). Its place and size are
+  `!important` (`ExitFullscreen.css`), as a browser's own rules for `:fullscreen` are,
+  and its least sizes zero (2026-12-10): what sizes or places it on the page gives way
+  in full screen and must here, a template's least height (Default's, 574px in a window
+  390px tall, with nothing to scroll), a Gallery's fixed one, the place a Canvas or a
+  Scene sets inline (one by itself never left its box) and a page's own rule or `style`.
+  It is the window's size and no taller, and a Root scrolls what a short window does not
+  hold, since the page's own scroll is locked under it (WCAG 1.4.10, 2.4.7, 2.4.11).
+  `e2e/specs/fill-screen.spec.ts` holds each thing that fills to it in a short window; a
+  new one gets its case there. `ui/ExitFullscreen.test.ts` holds the rule as written,
+  where CI runs. It fires
   `fullscreenchange` and `getFullscreenElement()` returns it, so everything that follows
   full screen follows it; a rule written for `:fullscreen` takes `[data-fill-screen]`
   too. A recording's transport offers full screen only where `useFullscreenSupported()`
