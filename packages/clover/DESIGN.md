@@ -170,7 +170,9 @@ schedule excuses a failure.
   size and custom properties with it, Clover's rules stay in `@layer clover` under the
   page's own (but for the Map's `!important` ones, set to beat MapLibre's stylesheet,
   which beat the page's too: a page changes those through the custom properties they read,
-  `--clover-color-control` and `--clover-control`), and ids, `aria-*` references and the
+  `--clover-color-control` and `--clover-control`; and the place and size of a root
+  filling the window where it cannot have full screen, `[data-fill-screen]`, which a
+  page cannot set, as it cannot set `:fullscreen`'s), and ids, `aria-*` references and the
   page's `lang` work as they do in React. A shadow root would cut the page's CSS and its
   `aria` references off from the parts (2026-10-21).
 
@@ -441,7 +443,8 @@ The stylesheet's size is part of the design.
 - **`button.x`, not `.x`.** One class ties with a reset's `[type="button"]`. The element
   type breaks the tie whichever stylesheet loads last.
 - **Everything is in `@layer clover`**, so a page's own unlayered rules win, a reset's
-  included (but for the Map's `!important` ones, §1). Where a reset removes a look that
+  included (but for the Map's `!important` ones and a filled window's place and size,
+  §1). Where a reset removes a look that
   carries meaning, as with the markers on a Markdown body's lists (and with them
   VoiceOver's list semantics in Safari), the docs give the override, on Styling's Classes
   (`content/docs/styling/classes.mdx`).

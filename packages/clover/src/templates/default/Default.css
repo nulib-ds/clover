@@ -32,7 +32,9 @@
  * leave (flex, rather than `--clover-body-height`), so the layout never runs below it.
  * Never a Body under 16rem, the width it keeps beside the panel: in a box too short for
  * that, the layout grows past the box, for the box to scroll. Full screen, the Viewer
- * fills the screen so (`lib/fullscreen.ts`).
+ * fills the screen so (`lib/fullscreen.ts`), and is the box that scrolls: its least
+ * height gives way to the browser's rules for `:fullscreen`, and to their stand-in's
+ * (`ui/ExitFullscreen.css`), so it is never taller than the screen.
  */
 .clover-template-default:is([data-fill], [data-fill-screen], :fullscreen) {
   --clover-body-height: auto;

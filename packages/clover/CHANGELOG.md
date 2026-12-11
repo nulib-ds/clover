@@ -11,6 +11,28 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **A view that fills the window in place of full screen is the window's size.** Where
+  an element cannot go full screen (iPhone Safari, a frame not allowed it) the Viewer,
+  Root or Canvas fills the window instead, and what sized or placed it on the page still
+  held there, which a browser's own rules for `:fullscreen` outweigh. In a window shorter
+  than the Default template's least height (a phone on its side, 844 by 390) the filled
+  Viewer was 574px tall with nothing to scroll: its Items lay under the window's foot,
+  and keyboard focus went to them there, out of sight (WCAG 1.4.10, 2.4.7, 2.4.11; not
+  in Firefox, where that least height has no effect). A Gallery given a `height` kept
+  it, however short the window. A Canvas or a Scene by itself, whose place is set
+  inline, never left its box, while the page around it was locked. A page's own rule or
+  `style` on the root (a `height`, a `max-width`, a margin) held too. The filled root's
+  place and size are `!important` now, as the browser's are for `:fullscreen`, and its
+  least sizes zero: it is the window's size and no taller, a Root scrolls what a short
+  window does not hold, the Body keeping its least height, and focus that moves under
+  the window's foot comes into view. A page styling `[data-fill-screen]` still sets its
+  colors and padding, and no longer its place or size, as with `:fullscreen`. The same
+  in React and as web components. Nothing to change. Budgets raised to the next 50 B
+  over what is measured (`build/size-budget.json`): the Default and Gallery templates to
+  first view 104,600 and 56,000 B gzip, `styles.css` 13,150 and `base.css` 17,600.
+
 ## [4.14.4] - 2026-12-10
 
 ### Fixed

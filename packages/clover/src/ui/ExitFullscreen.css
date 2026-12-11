@@ -93,17 +93,26 @@ button.clover-canvas-exit-full-screen {
  * Full screen's stand-in where an element cannot have it (`fillWindow`,
  * `lib/fullscreen.ts`): what a browser gives `:fullscreen`, fixed over the window. `dvh`,
  * so Safari's toolbars never cover its foot.
+ *
+ * `!important`, as the browser's own rules for `:fullscreen` are, so nothing that sizes
+ * or places it on the page holds in the window: a template's least height (Default's,
+ * `fill`ing a box) or a Gallery's fixed one, the geometry a Canvas by itself sets inline,
+ * a page's own rule or `style`. It is as tall as the window and no taller, the page's own
+ * scroll being locked under it, so what a short window does not hold a Root scrolls, and
+ * focus that moves there comes into view (WCAG 1.4.10, 2.4.7, 2.4.11).
  */
 .clover-root[data-fill-screen],
 .clover-canvas[data-fill-screen] {
-  position: fixed;
-  inset: 0;
-  z-index: 2147483647;
-  box-sizing: border-box;
-  width: 100%;
-  height: 100vh;
-  height: 100dvh;
-  max-width: none;
-  max-height: none;
-  margin: 0;
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483647 !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
 }
