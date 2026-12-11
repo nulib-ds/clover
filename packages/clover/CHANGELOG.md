@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.14.5] - 2026-12-10
+
 ### Fixed
 
 - **A view that fills the window in place of full screen is the window's size.** Where
