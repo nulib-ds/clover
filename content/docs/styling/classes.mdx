@@ -92,7 +92,7 @@ Add a state to the class to style that state alone:
 | `.clover-template-gallery`                     | `data-height`        | `auto`, `fixed`                                                                                   |
 | `.clover-annotations`                          | `data-scope`         | `all`, and none for `view`                                                                        |
 | `.clover-content-search`                       | `data-status`        | `idle`, `loading`, `ready`, `error`                                                               |
-| `.clover-content-search`, `.clover-transcript` | `data-sticky`        | Present when its field holds at the top as it scrolls                                             |
+| `.clover-content-search`, `.clover-transcript` | `data-sticky`        | Present when its field stays in view as its list scrolls under it                                 |
 | `.clover-geomap`                               | `data-status`        | `loading`, `ready`, `error`                                                                       |
 | `.clover-split`                                | `data-float`         | `shut` while a pane floats out of sight, `over` while one is open over the others                 |
 | `.clover-split`                                | `data-tight`         | Present when the panes left in the row share a width too narrow for them                          |
@@ -104,7 +104,7 @@ Add a state to the class to style that state alone:
 | `.clover-split-handle`                         | `data-still`         | Present where it has no room to resize a pane; it isn't shown                                     |
 | `.clover-summary`                              | `data-read-more`     | `open`, once Read more shows it whole                                                             |
 
-Here a grid's [`--clover-items-size`](/docs/styling/variables#items-summary-logo-map-and-search):
+Here a grid's [`--clover-items-size`](/docs/styling/variables#items-summary-logo-and-map):
 
 ```css
 .clover-items[data-layout="grid"] {

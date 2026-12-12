@@ -128,22 +128,7 @@ describe("Sections", () => {
       expect(screen.getByRole("region", { name: "About" })).toBeVisible();
     });
 
-    it("gives each box its place, and the list its count, to stack them until measured", () => {
-      const { container } = render(<Layout layout="accordion" />);
-      const list = container.querySelector<HTMLElement>(".clover-sections")!;
-      expect(list.style.getPropertyValue("--clover-sections-count")).toBe("3");
-      // On the box, so its heading and its panel's content both read it.
-      const boxes = [
-        ...container.querySelectorAll<HTMLElement>(".clover-sections-item"),
-      ];
-      expect(
-        boxes.map((box) =>
-          box.style.getPropertyValue("--clover-sections-index"),
-        ),
-      ).toEqual(["0", "1", "2"]);
-    });
-
-    describe("measuring the headings", () => {
+    describe("measuring the headings and the room", () => {
       /** A ResizeObserver whose sizes a test reports. */
       class Observer {
         static all: Observer[] = [];
@@ -189,20 +174,22 @@ describe("Sections", () => {
           ),
         );
 
-      const stacks = (container: HTMLElement) => ({
-        total: container
-          .querySelector<HTMLElement>(".clover-sections")!
-          .style.getPropertyValue("--clover-sections-total"),
-        boxes: [
+      /** Each box's heading, measured, as its section's own controls read it. */
+      const own = (container: HTMLElement) =>
+        [
           ...container.querySelectorAll<HTMLElement>(".clover-sections-item"),
-        ].map((box) => [
-          box.style.getPropertyValue("--clover-sections-before"),
-          box.style.getPropertyValue("--clover-sections-after"),
-        ]),
-      });
+        ].map((box) => box.style.getPropertyValue("--clover-sections-own"));
 
-      // WCAG 1.4.12 (a label wraps) and 2.4.11 (focus clears the stacks).
-      it("writes the height of the headings before and after each box, as they wrap", () => {
+      /** The sections in a pane of their own (JSDOM lays nothing out: the line is set). */
+      const inPane = (layout: SectionsLayout = "accordion") => (
+        <div data-testid="pane" style={{ overflowY: "auto" }}>
+          <style>{`.clover-sections { line-height: 20px; }`}</style>
+          <Sections items={items} layout={layout} />
+        </div>
+      );
+
+      // WCAG 1.4.12: a label wraps, and its section's controls keep beside it.
+      it("writes each heading's height on its box, as its label wraps", () => {
         const { container } = render(<Layout layout="accordion" />);
         expect(headingObservers()).toHaveLength(1);
         const [observer] = headingObservers();
@@ -211,75 +198,89 @@ describe("Sections", () => {
         ]);
 
         observer.report([40, 50.5, 40]);
-        expect(stacks(container)).toEqual({
-          total: "130.5px",
-          boxes: [
-            ["0px", "90.5px"],
-            ["40px", "40px"],
-            ["90.5px", "0px"],
-          ],
-        });
+        expect(own(container)).toEqual(["40px", "50.5px", "40px"]);
 
-        // One label rewraps onto two lines: only it is reported, and every sum follows.
+        // One label rewraps onto two lines: only it is reported, and only its box follows.
         observer.report([70], [observer.targets[0]]);
-        expect(stacks(container)).toEqual({
-          total: "160.5px",
-          boxes: [
-            ["0px", "90.5px"],
-            ["70px", "40px"],
-            ["120.5px", "0px"],
-          ],
-        });
+        expect(own(container)).toEqual(["70px", "50.5px", "40px"]);
       });
 
-      // WCAG 2.4.11, 1.4.10 and 1.4.12: in WebKit, stacks too tall overlap the open box.
-      it("lets the headings scroll where the stacks would leave the open box no room", () => {
-        const { container, rerender } = render(
-          <div data-testid="pane" style={{ overflowY: "auto" }}>
-            {/* JSDOM lays nothing out: the line, and the room the stacks keep, are set. */}
-            <style>{`
-              .clover-sections { line-height: 20px; }
-              .clover-sections-heading { position: sticky; top: 10px; bottom: 10px; }
-            `}</style>
-            <Sections items={items} layout="accordion" />
-          </div>,
-        );
+      // WCAG 1.4.10 and 1.4.12: the open box keeps room for its text, or they run on.
+      it("gives the open section a box of its own while the room holds two lines of it", () => {
+        const { container, rerender } = render(inPane());
         const pane = screen.getByTestId("pane");
-        let room = 200;
-        Object.defineProperty(pane, "clientHeight", { get: () => room });
         const list = container.querySelector<HTMLElement>(".clover-sections")!;
+        let room = 200;
+        let grows = false;
+        // What the pane shows; one that grows with what it holds shows all of it.
+        Object.defineProperty(pane, "clientHeight", {
+          get: () => (grows ? parseFloat(list.style.height) || 0 : room),
+        });
+        const fit = () => [
+          list.hasAttribute("data-fit"),
+          list.style.getPropertyValue("--clover-sections-room"),
+        ];
         const [observer] = headingObservers();
         // The pane is watched, with the headings.
         expect(observer.targets[0]).toBe(pane);
         const headings = observer.targets.slice(1);
 
-        // 200 less 20 at the edges and 130 of headings leaves 50: two lines and more.
+        // 200 less 130 of headings leaves 70: two lines and more.
         observer.report([40, 50, 40], headings);
-        expect(list).not.toHaveAttribute("data-stacks");
+        expect(fit()).toEqual([true, "200px"]);
 
-        // A label wraps: 20 left, less than two lines, so they stop sticking.
-        observer.report([70], [headings[0]]);
-        expect(list).toHaveAttribute("data-stacks", "off");
+        // A label wraps: 30 left, less than two lines, so they run on in the pane.
+        observer.report([80], [headings[0]]);
+        expect(fit()).toEqual([false, ""]);
 
         // The pane grows: room again.
         room = 300;
         observer.report([300], [pane]);
-        expect(list).not.toHaveAttribute("data-stacks");
+        expect(fit()).toEqual([true, "300px"]);
 
         // A pane not laid out decides nothing.
         room = 0;
         observer.report([0], [pane]);
-        expect(list).not.toHaveAttribute("data-stacks");
+        expect(fit()).toEqual([true, "300px"]);
 
+        // A pane that grows with what it holds holds nothing to a height: the page does.
+        grows = true;
+        window.dispatchEvent(new Event("resize"));
+        expect(observer.targets).not.toContain(pane);
+        expect(fit()).toEqual([false, ""]);
+
+        // As tabs, the row of tabs is what stays over the open box.
+        grows = false;
         room = 200;
-        observer.report([200], [pane]);
-        expect(list).toHaveAttribute("data-stacks", "off");
-        rerender(
-          <div data-testid="pane" style={{ overflowY: "auto" }}>
-            <Sections items={items} layout="tabs" />
-          </div>,
-        );
-        expect(list).not.toHaveAttribute("data-stacks");
+        rerender(inPane("tabs"));
+        const row = container.querySelector(".clover-sections-tabs")!;
+        const tabs = Observer.all.find((each) => each.targets.includes(row))!;
+        expect(tabs.targets).toEqual([pane, row]);
+        tabs.report([40], [row]);
+        expect(fit()).toEqual([true, "200px"]);
+      });
+
+      // WCAG 1.4.10: zoomed in, a short window leaves the open box too little room.
+      it("lets the sections run on in their pane on a short screen", () => {
+        let short = true;
+        vi.stubGlobal("matchMedia", (query: string) => ({
+          media: query,
+          get matches() {
+            return short && query === "(max-height: 32rem)";
+          },
+        }));
+        const { container } = render(inPane());
+        Object.defineProperty(screen.getByTestId("pane"), "clientHeight", {
+          value: 400,
+        });
+        const list = container.querySelector<HTMLElement>(".clover-sections")!;
+        headingObservers()[0].report([400, 40, 40, 40]);
+        expect(list).not.toHaveAttribute("data-fit");
+
+        // Taller again, measured as the window changes.
+        short = false;
+        window.dispatchEvent(new Event("resize"));
+        expect(list).toHaveAttribute("data-fit");
       });
 
       it("measures afresh when the sections change, and leaves nothing behind as tabs", () => {
@@ -292,76 +293,90 @@ describe("Sections", () => {
         const [, again] = headingObservers();
         expect(again.targets).toHaveLength(3);
         again.report([40, 40, 40]);
-        expect(stacks(container).total).toBe("120px");
+        expect(own(container)).toEqual(["40px", "40px", "40px"]);
 
         rerender(<Sections items={items} layout="tabs" />);
         expect(again.disconnected).toBe(true);
         expect(headingObservers()).toHaveLength(2);
-        expect(stacks(container)).toEqual({
-          total: "",
-          boxes: [
-            ["", ""],
-            ["", ""],
-            ["", ""],
-          ],
+        expect(own(container)).toEqual(["", "", ""]);
+      });
+
+      // WCAG 2.1.1: the keyboard scrolls the open box where nothing in it takes focus.
+      it("makes the open box a stop of its own while it scrolls, and only then", () => {
+        render(<Layout layout="accordion" />);
+        const region = screen.getByRole("region", { name: "About" });
+        let holds = 100;
+        Object.defineProperties(region, {
+          scrollHeight: { get: () => holds },
+          clientHeight: { value: 300 },
         });
+        // What is in it is watched, as it changes size or arrives.
+        const content = Observer.all.find((each) =>
+          each.targets.includes(region.firstElementChild!),
+        )!;
+        content.report([100]);
+        expect(region).not.toHaveAttribute("tabindex");
+
+        holds = 900;
+        content.report([900]);
+        expect(region).toHaveAttribute("tabindex", "0");
+
+        holds = 300;
+        content.report([300]);
+        expect(region).not.toHaveAttribute("tabindex");
+
+        // Another opens: what is in it is measured in turn, and the closed one keeps none.
+        holds = 900;
+        content.report([900]);
+        fireEvent.click(screen.getByRole("button", { name: "Contents" }));
+        expect(content.disconnected).toBe(true);
+        expect(region).not.toHaveAttribute("tabindex");
+        expect(
+          Observer.all.some((each) =>
+            each.targets.some(
+              (target) => target.textContent === "Contents body",
+            ),
+          ),
+        ).toBe(true);
       });
     });
 
-    // WCAG 2.4.11: Chromium scrolls focus into view only from outside the container.
-    it("moves its scrolling container to bring focus out from under a stuck heading", () => {
+    // WCAG 2.4.11: Firefox moves nothing for what takes focus in sight in part.
+    it("brings what takes the keyboard's focus whole into the open box", () => {
       const links = ["About", "Contents"].map((name) => ({
         value: name.toLowerCase(),
         label: name,
         content: <a href={`#${name}`}>{name} link</a>,
       }));
-      render(
-        <div data-testid="pane" style={{ overflowY: "auto" }}>
-          <Sections items={links} layout="accordion" />
-        </div>,
-      );
-      const pane = screen.getByTestId("pane");
-      Object.defineProperties(pane, {
-        scrollHeight: { value: 1000 },
-        clientHeight: { value: 300 },
-        scrollTop: { value: 100, writable: true },
-      });
-      const at = (element: Element, top: number, bottom: number) => {
-        element.getBoundingClientRect = () =>
-          ({ top, bottom, height: bottom - top }) as DOMRect;
-      };
-      // The open heading stuck over 0-50, the next under 250-300.
-      const [open, next] = screen.getAllByRole("heading");
-      at(open, 0, 50);
-      at(next, 250, 300);
+      render(<Sections items={links} layout="accordion" />);
+      const region = screen.getByRole("region", { name: "About" });
       const link = screen.getByRole("link", { name: "About link" });
+      for (const element of [region, link]) element.scrollIntoView = vi.fn();
+      let shows = true;
+      for (const element of [region, link])
+        vi.spyOn(element, "matches").mockImplementation(
+          (selector: string) => selector === ":focus-visible" && shows,
+        );
 
-      at(link, 100, 120);
-      link.focus();
-      expect(pane.scrollTop).toBe(100);
+      act(() => link.focus());
+      expect(link.scrollIntoView).toHaveBeenCalledWith({
+        block: "nearest",
+        inline: "nearest",
+      });
 
-      link.blur();
-      at(link, 240.5, 260.5);
-      link.focus();
-      expect(pane.scrollTop).toBe(111);
-
-      link.blur();
-      at(link, 30, 50);
-      link.focus();
-      expect(pane.scrollTop).toBe(91);
-
-      // Focus from a press does not show, and moves nothing under the pointer.
-      link.blur();
-      at(link, 240.5, 260.5);
-      const matches = link.matches.bind(link);
-      link.matches = (selector: string) =>
-        selector === ":focus-visible" ? false : matches(selector);
-      link.focus();
-      expect(pane.scrollTop).toBe(91);
+      // A press's focus, which does not show, and the box itself, move nothing.
+      act(() => link.blur());
+      shows = false;
+      act(() => link.focus());
+      region.tabIndex = 0;
+      shows = true;
+      act(() => region.focus());
+      expect(link.scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(region.scrollIntoView).not.toHaveBeenCalled();
     });
 
     // JSDOM lays nothing out, so the stylesheet is read; e2e/specs/sections.spec.ts looks.
-    it("lets a label wrap, and keeps focused content clear of the stuck headings", () => {
+    it("lets a label wrap, and scrolls the open section in a box of its own under it", () => {
       const css = readFileSync(resolve(__dirname, "Sections.css"), "utf8");
       const rule = (selector: string) =>
         css.match(
@@ -375,37 +390,15 @@ describe("Sections", () => {
       expect(label).not.toMatch(/nowrap|ellipsis|overflow: hidden/);
       const heading = rule(`${accordion} .clover-sections-heading`);
       expect(heading).not.toMatch(/(^|\s)height:/);
-      expect(heading).toMatch(/top: calc\([^;]*--clover-sections-before\)/);
-      expect(heading).toMatch(/bottom: calc\([^;]*--clover-sections-after\)/);
-      expect(rule(`${accordion} .clover-sections-panel *`)).toMatch(
-        /scroll-margin-block:[^;]*--clover-sections-total\) -\s*var\(--clover-sections-after\)[^;]*--clover-sections-after\)\);/,
-      );
-    });
-
-    // JSDOM applies no media queries, so the stylesheet is read (WCAG 1.4.10, C34).
-    it("stops sticking the headings on a short screen, so the open section has room", () => {
-      const css = readFileSync(resolve(__dirname, "Sections.css"), "utf8");
-      const query = css.match(/@media \(max-height: 32rem\) \{([\s\S]*?)\n\}/);
-      expect(query?.[1]).toMatch(
-        /\.clover-sections\[data-layout="accordion"\] \.clover-sections-heading \{\s*position: relative;\s*inset-block: auto;/,
-      );
-      // Nothing sticks, so focused content keeps no room clear of the headings.
-      expect(query?.[1]).toMatch(
-        /\.clover-sections\[data-layout="accordion"\] \.clover-sections-panel \* \{\s*scroll-margin-block: 0;/,
-      );
-      // The same where `Sections` finds the stacks too tall for their container.
-      const off =
-        '\\.clover-sections\\[data-layout="accordion"\\]\\[data-stacks="off"\\]\\s+';
-      expect(css).toMatch(
-        new RegExp(
-          `${off}\\.clover-sections-heading \\{\\s*position: relative;\\s*inset-block: auto;`,
-        ),
-      );
-      expect(css).toMatch(
-        new RegExp(
-          `${off}\\.clover-sections-panel\\s+\\* \\{\\s*scroll-margin-block: 0;`,
-        ),
-      );
+      // Nothing passes under a heading, so it needs no ground of its own.
+      expect(heading).not.toMatch(/sticky|background/);
+      expect(heading).toMatch(/flex: none;/);
+      // The open box gives way to the room, and scrolls, keeping focus `s` from its edges.
+      const open = rule(".clover-sections[data-fit] .clover-sections-panel");
+      expect(open).toMatch(/flex: 0 1 auto;/);
+      expect(open).toMatch(/min-height: 0;/);
+      expect(open).toMatch(/overflow-y: auto;/);
+      expect(open).toMatch(/scroll-padding-block: var\(--clover-space-s\);/);
     });
 
     it("is a heading per section; opening one closes the others, and one stays open", () => {

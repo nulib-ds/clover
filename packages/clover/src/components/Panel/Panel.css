@@ -10,17 +10,10 @@
   min-width: 0;
   padding: var(--clover-inset);
   /*
-   * Its accordion's headings stick where they rest: the boxes reach `s` out over the
-   * inset (below), so a heading's text stays on the inset.
-   */
-  --clover-sections-inset-start: calc(
-    var(--clover-inset) - var(--clover-space-s)
-  );
-  --clover-sections-inset-end: var(--clover-sections-inset-start);
-  /*
-   * Its headings' rows reach across the rest of its inset, for the wheel
-   * (`ui/Sections.css`): the boxes reach `s` out over it already. To its edge and not
-   * past it, as past it would overflow what scrolls; half a pixel in, for rounding.
+   * The open section's box reaches across the rest of its inset to its edges, so it
+   * scrolls from edge to edge (`ui/Sections.css`): an accordion's boxes reach `s` out over
+   * it already (below), tabs none. To its edge and not past it, as past it would overflow
+   * what scrolls; half a pixel in, for rounding.
    */
   --clover-sections-gutter: calc(
     var(--clover-inset) - var(--clover-space-s) - 0.5px
@@ -38,10 +31,6 @@
 .clover-panel[data-closable] {
   --clover-panel-clear: calc(
     var(--clover-space-xs) + var(--clover-control) - var(--clover-inset)
-  );
-  /* The boxes start below the close control, so their first heading rests there. */
-  --clover-sections-inset-start: calc(
-    var(--clover-inset) + var(--clover-panel-clear)
   );
   position: relative;
 }
@@ -62,6 +51,11 @@
   margin: calc(-1 * var(--clover-space-s));
 }
 
+/* Tabs keep to the inset: the open one's box reaches all of it. */
+.clover-panel > .clover-sections[data-layout="tabs"] {
+  --clover-sections-gutter: calc(var(--clover-inset) - 0.5px);
+}
+
 /* Under a close control, the boxes start below it. */
 .clover-panel[data-closable] > .clover-sections[data-layout="accordion"] {
   padding-block-start: calc(var(--clover-panel-clear) + var(--clover-space-s));
@@ -70,7 +64,7 @@
 /*
  * The shape, size, colors and glyph are the round control's (`ui/Button.css`), as the
  * Canvas's are, so it reads as the way out at a glance. It sits above the accordion's
- * stuck headings, which would otherwise cover it.
+ * headings, which are layered over the open box (`ui/Sections.css`).
  */
 .clover-panel > button.clover-panel-close {
   position: absolute;
@@ -105,9 +99,8 @@
   overflow-y: auto;
   touch-action: pan-y;
   /*
-   * A heading sticks inside what scrolls, inside its padding: so the panel keeps none
-   * above or below, and its sections take that room as margin instead, which puts each
-   * heading where it rests and where it sticks at one place, as in a scrolling pane.
+   * The panel keeps no padding above or below, and its sections take that room as
+   * margin instead, which puts them where they rest in a scrolling pane.
    */
   padding-block: 0;
 }

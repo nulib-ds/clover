@@ -29,8 +29,9 @@ export interface SearchProps extends React.HTMLAttributes<HTMLElement> {
   /** The heading level of each Canvas's group of hits. Default 3. */
   headingLevel?: number;
   /**
-   * The field held in view as the hits scroll under it: at the top of the box that
-   * scrolls them, or, in a Panel's accordion, under the stuck headings. Default `false`.
+   * The field held in view, the results scrolling in a box of their own under it, inside
+   * whatever holds the part to a height (a Panel's open section, a box of the page's
+   * own); where nothing does, they run on with it. Default `false`.
    */
   sticky?: boolean;
   /**
@@ -121,29 +122,6 @@ export const Search = forwardRef<HTMLElement, SearchProps>(function Search(
     const to = here ?? search.hits[0];
     if (to) clover.selectAnnotation(to.entryIds[0]);
   }, [clover, search.status, search.set, search.hits, selected, canvasId]);
-  /*
-   * Held in view, the field's height is written to the part (`--clover-content-search-
-   * field`), so a hit scrolled to or focused lands clear of it (WCAG 2.4.11).
-   */
-  useEffect(() => {
-    const held = field.current?.closest<HTMLElement>(
-      ".clover-content-search-field",
-    );
-    const part = held?.parentElement;
-    if (!sticky || !held || !part || typeof ResizeObserver === "undefined")
-      return;
-    const observer = new ResizeObserver(() =>
-      part.style.setProperty(
-        "--clover-content-search-field",
-        `${held.offsetHeight}px`,
-      ),
-    );
-    observer.observe(held);
-    return () => {
-      observer.disconnect();
-      part.style.removeProperty("--clover-content-search-field");
-    };
-  }, [sticky, service]);
   useEffect(() => {
     if (!stepped.current) return;
     stepped.current = false;
@@ -284,80 +262,92 @@ export const Search = forwardRef<HTMLElement, SearchProps>(function Search(
         />
       </div>
       {bar}
-      {groups.map(({ canvasId, hits }, index) => {
-        const canvas = canvases.find((item) => item.id === canvasId);
-        const label = localize(canvas?.label as never, language);
-        return (
-          <section
-            key={`${canvasId}-${index}`}
-            className="clover-content-search-group"
-            aria-labelledby={`${id}-${index}`}
-          >
-            <Heading
-              id={`${id}-${index}`}
-              className="clover-content-search-canvas"
-              {...languageProps(label.text ? label.lang : undefined)}
-            >
-              {label.text || canvasId}
-            </Heading>
-            <ol className="clover-content-search-hits" onFocus={keepRowClear}>
-              {hits.map(({ hit, index: place }) => {
-                const picked = Boolean(
-                  selected && hit.entryIds.includes(selected),
-                );
-                // To it: its Canvas, and its words framed there, by a key's move or a pick.
-                const go = () => clover.selectAnnotation(hit.entryIds[0]);
-                const pointed = pointedAt(
-                  hit.entryIds.includes(highlighted ?? ""),
-                  (on) => clover.highlight.emit(on ? hit.entryIds[0] : null),
-                );
-                return (
-                  <li key={hit.id}>
-                    {/*
-                     * A radio, as an annotation is in its list (`ui/radioPick`): the
-                     * results one group, so one tab stop, the arrow keys going from one
-                     * to the next, the one the Canvas is on checked.
-                     */}
-                    <label
-                      className="clover-content-search-hit"
-                      data-selected={picked ? "true" : undefined}
-                      data-highlighted={hit.entryIds.includes(
-                        highlighted ?? "",
-                      )}
-                      // Pointed at, or in focus: the Root's, so the Canvas marks it.
-                      {...pointed}
-                      onFocus={() => {
-                        pointed.onFocus();
-                        if (shown < count && place >= shown - 5) extend();
-                      }}
-                    >
-                      <input
-                        type="radio"
-                        name={id}
-                        {...radioPick({
-                          checked: picked,
-                          onMove: go,
-                          onPick: go,
-                        })}
-                      />
-                      {hit.before}
-                      <mark>{hit.match}</mark>
-                      {hit.after}
-                    </label>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
-        );
-      })}
-      {/* Where the next chunk is asked for, as it nears the view. */}
-      {shown < count && (
-        <div
-          ref={end}
-          className="clover-content-search-more"
-          aria-hidden="true"
-        />
+      {/*
+       * The results, in a box of their own: held (`sticky`), it scrolls under the field,
+       * which stays where it is.
+       */}
+      {groups.length > 0 && (
+        <div className="clover-content-search-results">
+          {groups.map(({ canvasId, hits }, index) => {
+            const canvas = canvases.find((item) => item.id === canvasId);
+            const label = localize(canvas?.label as never, language);
+            return (
+              <section
+                key={`${canvasId}-${index}`}
+                className="clover-content-search-group"
+                aria-labelledby={`${id}-${index}`}
+              >
+                <Heading
+                  id={`${id}-${index}`}
+                  className="clover-content-search-canvas"
+                  {...languageProps(label.text ? label.lang : undefined)}
+                >
+                  {label.text || canvasId}
+                </Heading>
+                <ol
+                  className="clover-content-search-hits"
+                  onFocus={keepRowClear}
+                >
+                  {hits.map(({ hit, index: place }) => {
+                    const picked = Boolean(
+                      selected && hit.entryIds.includes(selected),
+                    );
+                    // To it: its Canvas, and its words framed there, by a key's move or a pick.
+                    const go = () => clover.selectAnnotation(hit.entryIds[0]);
+                    const pointed = pointedAt(
+                      hit.entryIds.includes(highlighted ?? ""),
+                      (on) =>
+                        clover.highlight.emit(on ? hit.entryIds[0] : null),
+                    );
+                    return (
+                      <li key={hit.id}>
+                        {/*
+                         * A radio, as an annotation is in its list (`ui/radioPick`): the
+                         * results one group, so one tab stop, the arrow keys going from one
+                         * to the next, the one the Canvas is on checked.
+                         */}
+                        <label
+                          className="clover-content-search-hit"
+                          data-selected={picked ? "true" : undefined}
+                          data-highlighted={hit.entryIds.includes(
+                            highlighted ?? "",
+                          )}
+                          // Pointed at, or in focus: the Root's, so the Canvas marks it.
+                          {...pointed}
+                          onFocus={() => {
+                            pointed.onFocus();
+                            if (shown < count && place >= shown - 5) extend();
+                          }}
+                        >
+                          <input
+                            type="radio"
+                            name={id}
+                            {...radioPick({
+                              checked: picked,
+                              onMove: go,
+                              onPick: go,
+                            })}
+                          />
+                          {hit.before}
+                          <mark>{hit.match}</mark>
+                          {hit.after}
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            );
+          })}
+          {/* Where the next chunk is asked for, as it nears the view. */}
+          {shown < count && (
+            <div
+              ref={end}
+              className="clover-content-search-more"
+              aria-hidden="true"
+            />
+          )}
+        </div>
       )}
     </Tag>
   );

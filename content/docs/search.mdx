@@ -53,7 +53,9 @@ Each result is highlighted on the Canvas, where the results on the current Canva
 group of radio buttons too: Tab reaches them once, and the arrow keys go from one result
 to the next. In a `Panel`, results are highlighted only while its Search section is open,
 and a search started elsewhere [opens that section](/docs/panel#the-open-section).
-`sticky` keeps the field in view while the results scroll.
+`sticky` keeps the field in view while the results scroll in a box of their own under
+it, wherever something holds Search to a height, as a Panel's open section does;
+elsewhere they run on with the page.
 
 OCR stays hidden until a search finds a result in it. When a Manifest has no search
 service, the Canvas's annotations menu lists its OCR instead
@@ -66,7 +68,7 @@ Its other props, and its `ref`, go to its element.
 | Prop           | Type                 | Default   | Description                                                             |
 | -------------- | -------------------- | --------- | ----------------------------------------------------------------------- |
 | `headingLevel` | `number`             | `3`       | The level of each Canvas's heading: one below the heading above Search. |
-| `sticky`       | `boolean`            | `false`   | Keeps the field in view while the results scroll.                       |
+| `sticky`       | `boolean`            | `false`   | Keeps the field in view while the results scroll in a box under it.     |
 | `size`         | `"large" \| "small"` | `"large"` | The field's size. Use `small` for a narrow column.                      |
 | `as`           | element type         | `"div"`   | The element to render.                                                  |
 | `className`    | `string`             | —         | Added to `clover-content-search`.                                       |

@@ -19,11 +19,14 @@ async function open(page: Page) {
   await expect(page.locator(".clover-annotations-canvas")).toHaveCount(8);
 }
 
-/** Where a page's annotations sit in the panel: under the stuck headings, or as high as the list goes. */
+/**
+ * Where a page's annotations sit in the open section's box, which scrolls them between
+ * the headings: at its top (inside its scroll padding), or as high as the list goes.
+ */
 const placeOf = (page: Page, label: string) =>
   page.evaluate((name) => {
-    const panel = document.querySelector<HTMLElement>(
-      ".clover-template-default-panel",
+    const box = document.querySelector<HTMLElement>(
+      '.clover-template-default-panel .clover-sections-item[data-open="true"] > .clover-sections-panel',
     )!;
     const group = [
       ...document.querySelectorAll<HTMLElement>(".clover-annotations-canvas"),
@@ -32,21 +35,21 @@ const placeOf = (page: Page, label: string) =>
         each.querySelector(".clover-annotations-canvas-label")?.textContent ===
         name,
     )!;
-    const headings = [
-      ...panel.querySelectorAll<HTMLElement>(".clover-sections-heading"),
-    ];
-    const stack = headings[headings.length - 1].getBoundingClientRect().bottom;
+    const top =
+      box.getBoundingClientRect().top +
+      box.clientTop +
+      (parseFloat(getComputedStyle(box).scrollPaddingTop) || 0);
     return {
       current: group.getAttribute("aria-current"),
-      under: Math.abs(group.getBoundingClientRect().top - stack) < 2,
+      scrolls: box.scrollHeight > box.clientHeight,
+      atTop: Math.abs(group.getBoundingClientRect().top - top) < 2,
       atEnd:
-        Math.abs(panel.scrollTop - (panel.scrollHeight - panel.clientHeight)) <
-        2,
-      scrollTop: panel.scrollTop,
+        Math.abs(box.scrollTop - (box.scrollHeight - box.clientHeight)) < 2,
+      scrollTop: box.scrollTop,
     };
   }, label);
 
-test("all of the Manifest's annotations, by Canvas, the one in view marked and brought under the headings", async ({
+test("all of the Manifest's annotations, by Canvas, the one in view marked and brought to the top of its section", async ({
   page,
   isMobile,
 }) => {
@@ -63,14 +66,17 @@ test("all of the Manifest's annotations, by Canvas, the one in view marked and b
     "Page 26",
     "Back Cover",
   ]);
-  // Page 6 in view: its annotations current, brought up to the headings.
+  // The open section scrolls in a box of its own.
+  expect((await placeOf(page, "Page 6")).scrolls).toBe(true);
+  // Page 6 in view: its annotations current, brought up to the box's top.
   await page.getByRole("option", { name: /Page 6/ }).click();
   await expect
     .poll(async () => {
       const place = await placeOf(page, "Page 6");
-      return place.current === "true" && (place.under || place.atEnd);
+      return place.current === "true" && (place.atTop || place.atEnd);
     })
     .toBe(true);
+  expect((await placeOf(page, "Page 6")).scrollTop).toBeGreaterThan(0);
 });
 
 test("a press in the list moves the Canvas, never the list under the pointer", async ({
@@ -86,8 +92,8 @@ test("a press in the list moves the Canvas, never the list under the pointer", a
     .first();
   /*
    * Under the pointer before it is pressed, as a reader's would be, so only Clover could
-   * move it. Brought into view alone, it can sit under the stuck headings, where the click
-   * would scroll it clear itself before pressing.
+   * move it. Brought into view alone, it can sit at its box's edge, in sight in part,
+   * where the click would scroll it clear itself before pressing.
    */
   await entry.hover();
   const before = (await placeOf(page, "Page 22")).scrollTop;

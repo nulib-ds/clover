@@ -45,9 +45,9 @@ import { LivePart } from "docs/components/Clover4/LiveExample";
 Inside a `Root`, it shows About and each section the resource has data for — `sections`
 narrows that set — or `Tab`s of your own: one always open, each loaded the first time it
 opens. Its tabs and accordion
-follow WAI-ARIA's patterns. It is as tall as its sections; to scroll it, give the element
-around it a height and `overflow-y: auto`, as the templates do. Its other props, and its
-`ref`, go to its element.
+follow WAI-ARIA's patterns. It is as tall as its sections. Give the element around it a
+height and `overflow-y: auto`, as the templates do, and the open section scrolls in the
+room its headings or its tabs leave. Its other props, and its `ref`, go to its element.
 
 <ApiReference elements="clover-panel clover-tab clover-panel-toggle clover-about">
 
@@ -157,8 +157,10 @@ finds in.
 ### Tabs or accordion
 
 Use `layout="accordion"` to stack the sections, each opened by its heading, as the
-[templates](/docs/viewer#panel-layout) do. In a box that scrolls, the headings stay in
-sight, at its top and its foot.
+[templates](/docs/viewer#panel-layout) do. In a box that holds it to a height, the open
+section scrolls in a box of its own between the headings, which stay where they are. On a
+short screen, or where the headings would leave it less than two lines, the sections run
+on and the box around them scrolls.
 
 <Example>
 <PartDemo

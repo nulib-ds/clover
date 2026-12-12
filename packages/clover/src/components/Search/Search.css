@@ -14,95 +14,95 @@
   animation: var(--clover-arrive);
 }
 
-/*
- * Held in view (`sticky`): the field, on Clover's background with `xs` of it above and
- * below (drawn back by as much, so nothing moves at rest), so it reads as one with the
- * heading over it (Mat, 2026-10-26: "modern is the look"), at the top of the box that
- * scrolls the hits (`--clover-content-search-top` to set it lower, under a page's own
- * header); in an accordion, under the stuck headings, up to its own (`ui/Sections.css`).
- * A hit scrolled to or focused lands clear of it (WCAG 2.4.11): the hit, which Clover
- * scrolls to, and its radio, lying over it (`Panel/Rows.css`), which focus scrolls to,
- * named here so the room is its own in an accordion too, whose stuck headings keep
- * theirs for everything in it.
- */
-.clover-content-search {
-  --clover-content-search-at: var(--clover-content-search-top, 0px);
-}
-
-.clover-sections[data-layout="accordion"] .clover-content-search {
-  --clover-content-search-at: calc(
-    var(--clover-sections-inset-start, 0px) +
-      var(--clover-sections-total, 0px) - var(--clover-sections-after, 0px)
-  );
-}
-
-.clover-content-search[data-sticky] > .clover-content-search-field {
-  position: sticky;
-  z-index: 1;
-  top: var(--clover-content-search-at);
-  margin-block: calc(-1 * var(--clover-space-xs));
-  padding-block: var(--clover-space-xs);
-  background-color: var(--clover-color-secondary, #fff);
-}
-
-.clover-content-search[data-sticky] .clover-content-search-hit,
-.clover-content-search[data-sticky] .clover-content-search-hit > input {
-  /* Clear of the field and of the fade under it (below). */
-  scroll-margin-top: calc(
-    var(--clover-content-search-at) + var(--clover-content-search-field, 0px) +
-      var(--clover-space-l)
-  );
+/* The results, `s` apart, as the field, status and results are. */
+.clover-content-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clover-space-s);
 }
 
 /*
- * Hits passing under the held field fade into it rather than being cut at its foot: a
- * band of Clover's background, `l` deep, clearing to nothing, once the hits have
- * scrolled. Its opacity alone changes, driven by the scroll, no script; where
- * scroll-driven animation is not supported, the hits meet the field's foot plainly. In
- * an accordion it takes the place of the open heading's shadow (`ui/Sections.css`), so
- * the heading and the field read as one.
+ * Held in view (`sticky`): the field stays where it is, and the results scroll in a box
+ * of their own under it, in whatever holds the part to a height (a Panel's open section,
+ * `ui/Sections.css`, or a box of the page's own), so nothing passes under the field and
+ * whatever is behind the part, the page's own ground, shows everywhere (Mat,
+ * 2026-12-12). Where nothing holds it to a height, it runs on as it would unheld. The
+ * box reaches out to the edges of what holds the part where that says how far
+ * (`--clover-held-reach` at its sides, `--clover-held-end` under it), its content kept in
+ * place by as much padding, so its scrollbar is at the edge. A result scrolled to or
+ * focused comes to rest `s` clear of its edges, its focus ring whole.
  */
-@supports (animation-timeline: scroll()) {
-  .clover-content-search[data-sticky] > .clover-content-search-field::after {
+.clover-content-search[data-sticky] {
+  min-height: 0;
+  max-height: 100%;
+}
+
+.clover-content-search[data-sticky] > :not(.clover-content-search-results) {
+  flex: none;
+}
+
+.clover-content-search[data-sticky] > .clover-content-search-results {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin-inline: calc(-1 * var(--clover-held-reach, 0px));
+  padding-inline: var(--clover-held-reach, 0px);
+  padding-bottom: var(--clover-held-end, 0px);
+  overflow-y: auto;
+  scroll-padding-block: var(--clover-space-s);
+}
+
+/*
+ * The box shows that it scrolls, faintly, as an open section does (`ui/Sections.css`): a
+ * soft shadow at its top once it has scrolled, under the field, and at its foot while
+ * there is more, holding at its edges (sticky) and taking no room. Its scroll drives
+ * them, no script; where that is not supported, there are none.
+ */
+@supports (timeline-scope: --clover-content-search-results) {
+  .clover-content-search[data-sticky] > .clover-content-search-results {
+    scroll-timeline: --clover-content-search-results block;
+  }
+
+  .clover-content-search[data-sticky] > .clover-content-search-results::before,
+  .clover-content-search[data-sticky] > .clover-content-search-results::after {
     content: "";
-    position: absolute;
-    top: 100%;
-    inset-inline: 0;
-    height: var(--clover-space-l);
+    position: sticky;
+    z-index: 2;
+    display: block;
+    flex: none;
+    height: var(--clover-space-xs);
     background: linear-gradient(
-      to bottom,
-      var(--clover-color-secondary, #fff),
+      var(--clover-content-search-shade),
+      rgb(0 0 0 / 0.05),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--clover-space-m),
+      #000 calc(100% - var(--clover-space-m)),
       transparent
     );
     opacity: 0;
     pointer-events: none;
     animation: clover-shade linear both;
-    animation-timeline: scroll();
+    animation-timeline: --clover-content-search-results;
+  }
+
+  /* Drawn back by its height and the gap after it, so the first result keeps its place. */
+  .clover-content-search[data-sticky] > .clover-content-search-results::before {
+    --clover-content-search-shade: to bottom;
+    top: 0;
+    margin-bottom: calc(-1 * (var(--clover-space-xs) + var(--clover-space-s)));
     animation-range: 0 var(--clover-space-m);
   }
 
-  .clover-sections[data-layout="accordion"]
-    > [data-open="true"]:has(.clover-content-search[data-sticky])
-    > .clover-sections-heading
-    > button::after {
-    content: none;
-  }
-}
-
-/* Where the accordion's headings scroll with it, so does the field (`ui/Sections.css`). */
-.clover-sections[data-layout="accordion"][data-stacks="off"]
-  .clover-content-search[data-sticky]
-  > .clover-content-search-field {
-  position: relative;
-  top: auto;
-}
-
-@media (max-height: 32rem) {
-  .clover-sections[data-layout="accordion"]
-    .clover-content-search[data-sticky]
-    > .clover-content-search-field {
-    position: relative;
-    top: auto;
+  /* From the box's own edge: a sticky offset is from inside its padding. */
+  .clover-content-search[data-sticky] > .clover-content-search-results::after {
+    --clover-content-search-shade: to top;
+    bottom: calc(-1 * var(--clover-held-end, 0px));
+    margin-top: calc(-1 * (var(--clover-space-xs) + var(--clover-space-s)));
+    animation-direction: reverse;
+    animation-range: calc(100% - var(--clover-space-m)) 100%;
   }
 }
 

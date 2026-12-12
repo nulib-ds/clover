@@ -59,8 +59,10 @@ export interface TranscriptProps extends React.HTMLAttributes<HTMLElement> {
    */
   find?: boolean;
   /**
-   * The find field held in view as the cues scroll under it: at the top of the box that
-   * scrolls them, or, in a Panel's accordion, under the stuck headings, as Search's is.
+   * The find field held in view, the cues scrolling in a box of their own under it, as
+   * Search's results do, inside whatever holds the part to a height (a Panel's open
+   * section, Document's aside, a box of the page's own); where nothing does, they run on
+   * with it. A plain-text transcript, which has no field, scrolls with what holds it.
    * Default `false`.
    */
   sticky?: boolean;
@@ -257,8 +259,7 @@ export const Transcript = forwardRef<HTMLElement, TranscriptProps>(
      */
     const list = useRef<HTMLOListElement>(null);
     /*
-     * A cue's label, which keeps clear of the stuck headings and the held field
-     * (`scroll-margin-top`, `Transcript.css`), as its row does not.
+     * A cue's label, its row's whole box, as focus brings it into view (`Panel/Rows.css`).
      */
     const cueButton = (index: number) =>
       list.current?.children[index]?.firstElementChild as HTMLElement | null;
@@ -294,11 +295,11 @@ export const Transcript = forwardRef<HTMLElement, TranscriptProps>(
     const stepped = useRef(false);
 
     /*
-     * A long transcript is drawn a chunk at a time, as Search's hits are: the first
-     * `CHUNK` cues, then the next as the list's end nears its scrolling box, or as focus
-     * reaches one of its last few, so the arrow keys never run out before the cues do.
-     * The cue playing and the match current are always among them. Where nothing can
-     * tell the end is near (no `IntersectionObserver`), all.
+     * A long transcript is drawn a chunk at a time, as Search's results are: the first
+     * `CHUNK` cues, then the next as the last cue drawn nears the end of the box that
+     * scrolls it, or as focus reaches one of the last few, so the arrow keys never run out
+     * before the cues do. The cue playing and the match current are always among them.
+     * Where nothing can tell the end is near (no `IntersectionObserver`), all.
      */
     const [more, setMore] = useState<{ cues: Cue[]; count: number }>({
       cues: [],
@@ -315,9 +316,8 @@ export const Transcript = forwardRef<HTMLElement, TranscriptProps>(
           Math.max(limit, active + 1, (matches[at] ?? -1) + 1),
         )
       : cues.length;
-    const end = useRef<HTMLDivElement>(null);
     useEffect(() => {
-      const node = end.current;
+      const node = list.current?.lastElementChild;
       if (!node || !lazy || drawn >= cues.length) return;
       const observer = new IntersectionObserver(
         (entries) => {
@@ -339,36 +339,6 @@ export const Transcript = forwardRef<HTMLElement, TranscriptProps>(
       if (item) bringIntoView(item, "nearest");
       stepped.current = false;
     }, [currentMatch, query]);
-
-    /*
-     * Held in view, the field's height is written to the part (`--clover-transcript-
-     * find`), so a cue scrolled to or followed lands clear of it (WCAG 2.4.11): at once,
-     * then as it changes, and kept while its section is closed, where it measures nothing,
-     * so the cue it opens at (below) lands clear of it too.
-     */
-    const hasCues = cues.length > 0;
-    useEffect(() => {
-      const held = field.current?.closest<HTMLElement>(
-        ".clover-transcript-find",
-      );
-      const part = held?.parentElement;
-      if (!sticky || !held || !part || typeof ResizeObserver === "undefined")
-        return;
-      const write = () => {
-        if (held.offsetHeight)
-          part.style.setProperty(
-            "--clover-transcript-find",
-            `${held.offsetHeight}px`,
-          );
-      };
-      write();
-      const observer = new ResizeObserver(write);
-      observer.observe(held);
-      return () => {
-        observer.disconnect();
-        part.style.removeProperty("--clover-transcript-find");
-      };
-    }, [sticky, hasCues, find]);
 
     /*
      * Shown again (its section opened, its tab chosen), it opens at the current cue, at
@@ -563,7 +533,12 @@ export const Transcript = forwardRef<HTMLElement, TranscriptProps>(
       <Tag
         ref={ref}
         className={join("clover-transcript", className)}
-        data-sticky={sticky || undefined}
+        /*
+         * Held only over cues, whose rows take focus, so the keyboard reaches and scrolls
+         * all of them: words alone scroll in the box around the part, which takes focus
+         * itself where it must (a Panel's open section, `ui/Sections.tsx`).
+         */
+        data-sticky={(sticky && track.read === "cues") || undefined}
         {...rest}
       >
         {languages && (actions ? createPortal(languages, actions) : languages)}
@@ -580,77 +555,77 @@ export const Transcript = forwardRef<HTMLElement, TranscriptProps>(
               {failed.message}
             </p>
           </div>
-        ) : track.read === "text" ? (
-          // Untimed: the words alone, a paragraph each, nothing to press.
-          <div className="clover-transcript-body" {...languageProps(lang)}>
-            {paragraphs.map((paragraph, index) => (
-              <p key={index}>{paragraph}</p>
-            ))}
-          </div>
         ) : (
-          <ol
-            ref={list}
-            className="clover-transcript-cues"
-            id={`${id}-cues`}
-            {...languageProps(lang)}
-            onFocus={keepRowClear}
-          >
-            {cues.slice(0, drawn).map((cue, index) => (
-              <li
-                key={`${cue.start}-${index}`}
-                className="clover-transcript-cue"
-                data-selected={index === active ? "true" : undefined}
-                data-match={
-                  query && matches.includes(index)
-                    ? index === currentMatch
-                      ? "current"
-                      : "true"
-                    : undefined
-                }
+          /*
+           * The cues, or the words, in a box of their own: held (`sticky`), it scrolls
+           * under the find field, which stays where it is, as Search's results do.
+           */
+          <div className="clover-transcript-scroll">
+            {track.read === "text" ? (
+              // Untimed: the words alone, a paragraph each, nothing to press.
+              <div className="clover-transcript-body" {...languageProps(lang)}>
+                {paragraphs.map((paragraph, index) => (
+                  <p key={index}>{paragraph}</p>
+                ))}
+              </div>
+            ) : (
+              <ol
+                ref={list}
+                className="clover-transcript-cues"
+                id={`${id}-cues`}
+                {...languageProps(lang)}
+                onFocus={keepRowClear}
               >
-                {/*
-                 * A radio, as a chapter is in Contents (`ui/radioPick`): the cues one
-                 * group, so one tab stop, on the cue playing; the arrow keys go from one
-                 * to the next, each gone to with nothing started, and a pick plays.
-                 */}
-                <label
-                  onFocus={() => {
-                    if (drawn < cues.length && index >= drawn - 5) extend();
-                  }}
-                >
-                  <input
-                    type="radio"
-                    name={`${id}-cue`}
-                    {...radioPick({
-                      checked: index === active,
-                      onMove: () => seek(cue, false),
-                      onPick: () => seek(cue),
-                    })}
-                  />
-                  <CueTime
-                    start={cue.start}
-                    className="clover-transcript-time"
-                  />
-                  <span className="clover-transcript-text clover-cue-text">
-                    {cue.voice && (
-                      <span className="clover-transcript-voice">
-                        {cue.voice}:{" "}
+                {cues.slice(0, drawn).map((cue, index) => (
+                  <li
+                    key={`${cue.start}-${index}`}
+                    className="clover-transcript-cue"
+                    data-selected={index === active ? "true" : undefined}
+                    data-match={
+                      query && matches.includes(index)
+                        ? index === currentMatch
+                          ? "current"
+                          : "true"
+                        : undefined
+                    }
+                  >
+                    {/*
+                     * A radio, as a chapter is in Contents (`ui/radioPick`): the cues one
+                     * group, so one tab stop, on the cue playing; the arrow keys go from one
+                     * to the next, each gone to with nothing started, and a pick plays.
+                     */}
+                    <label
+                      onFocus={() => {
+                        if (drawn < cues.length && index >= drawn - 5) extend();
+                      }}
+                    >
+                      <input
+                        type="radio"
+                        name={`${id}-cue`}
+                        {...radioPick({
+                          checked: index === active,
+                          onMove: () => seek(cue, false),
+                          onPick: () => seek(cue),
+                        })}
+                      />
+                      <CueTime
+                        start={cue.start}
+                        className="clover-transcript-time"
+                      />
+                      <span className="clover-transcript-text clover-cue-text">
+                        {cue.voice && (
+                          <span className="clover-transcript-voice">
+                            {cue.voice}:{" "}
+                          </span>
+                        )}
+                        {marked(cue.text, query)}
                       </span>
-                    )}
-                    {marked(cue.text, query)}
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ol>
-        )}
-        {/* Where the next chunk of cues is asked for, as it nears the view. */}
-        {track.read === "cues" && drawn < cues.length && (
-          <div
-            ref={end}
-            className="clover-transcript-more"
-            aria-hidden="true"
-          />
+                    </label>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
         )}
       </Tag>
     );
