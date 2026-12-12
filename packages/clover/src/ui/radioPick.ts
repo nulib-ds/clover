@@ -170,6 +170,15 @@ function pointerIs(event: { clientX: number; clientY: number }) {
   pointerAt = at;
 }
 
+/**
+ * Whether a list's keys are in use: from a key on one of these radios, or Tab's focus on
+ * one, until the pointer moves. What brings the row in focus into view reads it, as
+ * WebKit shows no focus an arrow key moved where a press brought it first.
+ */
+export function usingKeys() {
+  return keyed;
+}
+
 /** A key on one of these radios, or Tab's focus on one: its moves are watched from now. */
 function keysInUse() {
   keyed = true;

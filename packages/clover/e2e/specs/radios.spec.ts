@@ -58,7 +58,7 @@ const plays = (page: Page) => page.evaluate(() => (window as any).__plays);
 
 /**
  * What hides the row in focus, if anything does: at its top, its middle and its foot,
- * the row itself is what is there, nothing held over the list (a field, a stuck heading)
+ * the row itself is what is there, nothing over the list (a field, a heading)
  * and no edge of the box that scrolls it (WCAG 2.4.11). Empty when it shows whole.
  */
 const focusHidden = (page: Page) =>
@@ -85,11 +85,17 @@ const focusHidden = (page: Page) =>
  * the way say it has moved, where a jump there says only that it is there. While a
  * list's keys are in use, only a pointer that moved points (`ui/radioPick`).
  */
+/**
+ * The pointer to the middle of what is named, in whole pixels, as Firefox places it: a
+ * pixel's fraction can be the edge of the box around it.
+ */
 const pointAt = async (page: Page, target: ReturnType<Page["locator"]>) => {
   const box = (await target.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, {
-    steps: 6,
-  });
+  await page.mouse.move(
+    Math.round(box.x + box.width / 2),
+    Math.round(box.y + box.height / 2),
+    { steps: 6 },
+  );
 };
 
 /** Whether a hotspot's popover shows: in sight, and wholly there. */
@@ -227,13 +233,14 @@ test.describe("the Annotations list", () => {
         page.locator('.clover-canvas-annotation[data-active="true"]'),
       ).toHaveAttribute("data-selected", "true");
     }
-    // The pointer moves: what it comes to is pointed at, as ever.
+    // The pointer moves: what it comes to is pointed at, as ever. An entry it can reach
+    // where `pointAt` puts it: not one whose middle is the open box's very edge.
     const visible = await entries.evaluateAll((all) =>
       all.findIndex((entry) => {
         const box = entry.getBoundingClientRect();
         const there = document.elementFromPoint(
-          box.left + box.width / 2,
-          box.top + box.height / 2,
+          Math.round(box.left + box.width / 2),
+          Math.round(box.top + box.height / 2),
         );
         return (
           entry.contains(there) &&
@@ -463,15 +470,16 @@ test.describe("Search's results", () => {
   });
 
   /*
-   * WCAG 2.4.11 (review of 2026-12-02). The field is held over the results as they
-   * scroll. The radio that takes focus lies over its whole result, with the result's
-   * room over it, so a result an arrow key reaches comes to rest clear of the field,
-   * going down and coming back up: in tabs, in an accordion, whose stuck headings keep
-   * room of their own for everything inside, and where the page itself scrolls them. On
-   * a radio in the result's corner, a result came to rest under the field.
+   * WCAG 2.4.11 (review of 2026-12-02). The field is held as the results scroll under
+   * it, in a box of their own where something holds Search to a height. The radio that
+   * takes focus lies over its whole result, with the result's room over it, so a result
+   * an arrow key reaches comes to rest whole in sight, going down and coming back up: in
+   * tabs, in an accordion, whose open section is a box of its own, and where the page
+   * itself scrolls them, as Search by itself has no box. On a radio in the result's
+   * corner, a result came to rest under the field.
    */
   for (const layout of ["tabs", "accordion", "a page that scrolls"] as const)
-    test(`a result an arrow key reaches rests clear of the field held over them, in ${layout}`, async ({
+    test(`a result an arrow key reaches comes to rest whole in sight, in ${layout}`, async ({
       page,
     }) => {
       const many = `${SEARCH_V2}?q=many`;
@@ -690,8 +698,8 @@ test.describe("a Transcript's cues", () => {
     await expect(radios.nth(1)).toBeFocused();
   });
 
-  // WCAG 2.4.11 (review of 2026-12-02), as Search's results: under the find field.
-  test("a cue an arrow key reaches rests clear of the find field held over them", async ({
+  // WCAG 2.4.11 (review of 2026-12-02), as Search's results: in a box under the find field.
+  test("a cue an arrow key reaches comes to rest whole in sight", async ({
     page,
   }) => {
     const radios = await open(page);

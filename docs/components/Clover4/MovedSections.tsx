@@ -90,6 +90,8 @@ const PAGES = {
       // The Variables' Colors, second to the page's own Colors before.
       "colors-1": "colors",
       "base-styling": "using-basecss",
+      // Search's variables went with the field held over its results (2026-12-12).
+      "items-summary-logo-map-and-search": "items-summary-logo-and-map",
     } as Record<string, string>,
   },
 };

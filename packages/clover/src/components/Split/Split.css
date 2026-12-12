@@ -401,7 +401,7 @@
 
 /*
  * Pointed at, focused or held, it rises over both panes, so its Tip, which hangs over the
- * pane after it, is over everything there: the Panel's stuck headings and its Close (Mat,
+ * pane after it, is over everything there: the Panel's headings and its Close (Mat,
  * 2026-11-08: "the resize panels tooltip should be over everything"). Under what floats
  * over the panes (a floating pane, `z-index: 4`, and its wash, 3), as it is at rest.
  */

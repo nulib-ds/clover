@@ -43,14 +43,18 @@ button.clover-sections-button {
  * The tabs keep to one row, never wrapping. Where they do not fit it scrolls sideways
  * (`useScrollTrack` sets its overflow inline, so it holds without this sheet), with no
  * scrollbar: it fades out at an end while tabs lie past it (`data-more`), and an arrow
- * there pages it. The fade is a round control's width and an `s` gap, and the row's
- * scroll padding is the same, so a tab brought into view by focus or by opening comes
- * to rest clear of the fade and the arrow (WCAG 2.4.11). A tab's label stays whole on
- * one line: the row scrolls rather than cut it short (WCAG 1.4.12).
+ * there pages it. The tabs fade over `s` to nothing at the arrow, so none show under it
+ * and it needs no ground of its own: the page shows through. The fade and the arrow
+ * together are the row's scroll padding, so a tab brought into view by focus or by
+ * opening comes to rest clear of them (WCAG 2.4.11). A tab's label stays whole on one
+ * line: the row scrolls rather than cut it short (WCAG 1.4.12).
  */
 .clover-sections[data-layout="tabs"] .clover-sections-tabs {
-  /* An arrow's width (a step's, `ui/Steps.css`) and `s` before the tabs show whole. */
-  --clover-sections-fade: calc(var(--clover-space-l) + var(--clover-space-s));
+  /* An arrow's width (a step's, `ui/Steps.css`), then `s` before the tabs show whole. */
+  --clover-sections-arrow: max(24px, var(--clover-space-l));
+  --clover-sections-fade: calc(
+    var(--clover-sections-arrow) + var(--clover-space-s)
+  );
   border-bottom: 1px solid var(--clover-color-secondary-muted, #e6e8eb);
 }
 
@@ -80,7 +84,7 @@ button.clover-sections-button {
   mask-image: linear-gradient(
     to right,
     #000 calc(100% - var(--clover-sections-fade)),
-    transparent
+    transparent calc(100% - var(--clover-sections-arrow))
   );
 }
 
@@ -88,17 +92,17 @@ button.clover-sections-button {
   mask-image: linear-gradient(
     to left,
     #000 calc(100% - var(--clover-sections-fade)),
-    transparent
+    transparent calc(100% - var(--clover-sections-arrow))
   );
 }
 
 .clover-sections-tabs[data-more="start end"] .clover-sections-list {
   mask-image: linear-gradient(
     to right,
-    transparent,
+    transparent var(--clover-sections-arrow),
     #000 var(--clover-sections-fade),
     #000 calc(100% - var(--clover-sections-fade)),
-    transparent
+    transparent calc(100% - var(--clover-sections-arrow))
   );
 }
 
@@ -107,7 +111,7 @@ button.clover-sections-button {
   mask-image: linear-gradient(
     to left,
     #000 calc(100% - var(--clover-sections-fade)),
-    transparent
+    transparent calc(100% - var(--clover-sections-arrow))
   );
 }
 
@@ -115,17 +119,17 @@ button.clover-sections-button {
   mask-image: linear-gradient(
     to right,
     #000 calc(100% - var(--clover-sections-fade)),
-    transparent
+    transparent calc(100% - var(--clover-sections-arrow))
   );
 }
 
 /*
  * The arrows, small steps as Search's are (`clover-steps-step`, `ui/Steps.css`; Mat,
  * 2026-11-01: "small like search result nav"): 26px, no fill, the muted glyph, the
- * accent under the pointer or focused. Centered on the row at its ends, over the fade,
- * on Clover's background at rest, so the tabs fading under them never show through.
- * Hidden while nothing lies past their end. Written with the row's class: Steps.css
- * comes later and places its steps in the flow.
+ * accent under the pointer or focused. Centered on the row at its ends, past the fade,
+ * where the tabs are masked out of sight (above), so at rest they need no ground and the
+ * page shows through. Hidden while nothing lies past their end. Written with the row's
+ * class: Steps.css comes later and places its steps in the flow.
  */
 .clover-sections-tabs
   :is(button.clover-sections-scroll-prev, button.clover-sections-scroll-next) {
@@ -133,14 +137,6 @@ button.clover-sections-button {
   top: 50%;
   z-index: 1;
   translate: 0 -50%;
-}
-
-.clover-sections-tabs
-  :is(
-    button.clover-sections-scroll-prev,
-    button.clover-sections-scroll-next
-  ):not(:hover, :focus-visible) {
-  background-color: var(--clover-color-secondary, #fff);
 }
 
 :is(
@@ -178,20 +174,15 @@ button.clover-sections-scroll-next {
 /* ---------- accordion: stacked boxes, each with its heading ---------- */
 
 /*
- * The stacks below are as tall as the headings in them, and a heading runs to as many
- * lines as its label needs. `Sections` measures them: on each box it writes the height of
- * the headings before it (`--clover-sections-before`) and after it (`-after`), each with
- * its padding, and on the list all of theirs (`--clover-sections-total`). Until it has,
- * each heading is taken as one line (`1lh`, at `text-m` with the page's leading), the
- * button's `s` over it and `2xs` under it, its 3px line and the `2xs` over it, counted from its place (`--clover-sections-index`) and the list's
- * count; where `lh` is not understood, the headings stick only once measured.
+ * A heading runs to as many lines as its label needs, and `Sections` measures each: its
+ * height, with its padding, is the room its section's own controls take beside it
+ * (`--clover-sections-own`, below). Until it has, a heading is taken as one line (`1lh`,
+ * at `text-m` with the page's leading), the button's `s` over it and `2xs` under it, its
+ * 3px line and the `2xs` over it.
  */
 .clover-sections[data-layout="accordion"] {
   --clover-sections-step: calc(
     1lh + var(--clover-space-s) + 2 * var(--clover-space-2xs) + 3px
-  );
-  --clover-sections-total: calc(
-    var(--clover-sections-count) * var(--clover-sections-step)
   );
   display: flex;
   flex-direction: column;
@@ -199,19 +190,11 @@ button.clover-sections-scroll-next {
 
 /*
  * Boxes by spacing and their headings' lines, without a border of their own. The box
- * itself steps out of the layout, so its heading sticks within the whole list rather
- * than only within its own box, which is no taller than the heading when closed. What
- * it carries for the stacks still reaches its heading and its panel.
+ * itself steps out of the layout, so its heading and its panel are the list's own rows,
+ * which the room is shared among (`data-fit`, below); what it carries reaches both.
  */
 .clover-sections[data-layout="accordion"] .clover-sections-item {
   display: contents;
-  --clover-sections-before: calc(
-    var(--clover-sections-index) * var(--clover-sections-step)
-  );
-  --clover-sections-after: calc(
-    var(--clover-sections-total) - var(--clover-sections-before) -
-      var(--clover-sections-step)
-  );
 }
 
 .clover-sections-heading {
@@ -220,86 +203,30 @@ button.clover-sections-scroll-next {
 }
 
 /*
- * Every heading stays in sight inside a scrolling container. Scrolled past, a heading
- * sticks at the top under the ones before it; pushed below by an open section, it sticks
- * at the bottom over the ones after it. The stacks keep the container's own padding
- * (`--clover-sections-inset-start` above, `-end` below, which the information panel
- * sets to where its headings rest), so the first heading holds where it rests from the
- * first pixel of scrolling. Each is offset by the headings before it (top) or after it
- * (bottom), so a stuck heading sits exactly where it rests and never shifts as it comes
- * unstuck. They are on Clover's background, and each carries its 3px line under it as
- * its own padding, as the next carries the space between them (below): nothing can show
- * between two stuck headings. Padding, not a border, since a border's width snaps to
- * device pixels.
+ * Each heading carries its 3px line under it as its own padding, as the next carries the
+ * space between them (below). Padding, not a border, since a border's width snaps to
+ * device pixels. Over the open box, so the shade it casts there lies on what scrolls
+ * (below). No ground of its own: the page shows through.
  */
 .clover-sections[data-layout="accordion"] .clover-sections-heading {
-  position: sticky;
-  font-size: var(--clover-text-m);
-  z-index: 1;
-  top: calc(
-    var(--clover-sections-inset-start, 0px) + var(--clover-sections-before)
-  );
-  bottom: calc(
-    var(--clover-sections-inset-end, 0px) + var(--clover-sections-after)
-  );
-  padding-bottom: 3px;
-  background-color: var(--clover-color-secondary, #fff);
-}
-
-/*
- * What is focused or scrolled to in an open box lands clear of the stuck headings (WCAG
- * 2.4.11): every heading up to its own above it, and those after it below.
- */
-.clover-sections[data-layout="accordion"] .clover-sections-panel * {
-  scroll-margin-block: calc(
-      var(--clover-sections-inset-start, 0px) + var(--clover-sections-total) -
-        var(--clover-sections-after)
-    )
-    calc(var(--clover-sections-inset-end, 0px) + var(--clover-sections-after));
-}
-
-/*
- * Where the stuck headings would fill the panel and leave the open section no room, they
- * scroll with it, and what is focused needs no room kept clear of them: wherever
- * `Sections` finds the stacks too tall for their container (`data-stacks="off"`), and on
- * a short screen (a phone held sideways, or a page zoomed to 400%), even before it has
- * measured. Relative, not static: the bands above the first heading and below the last
- * stay anchored to their own heading.
- */
-.clover-sections[data-layout="accordion"][data-stacks="off"]
-  .clover-sections-heading {
   position: relative;
-  inset-block: auto;
-}
-
-.clover-sections[data-layout="accordion"][data-stacks="off"]
-  .clover-sections-panel
-  * {
-  scroll-margin-block: 0;
-}
-
-@media (max-height: 32rem) {
-  .clover-sections[data-layout="accordion"] .clover-sections-heading {
-    position: relative;
-    inset-block: auto;
-  }
-
-  .clover-sections[data-layout="accordion"] .clover-sections-panel * {
-    scroll-margin-block: 0;
-  }
+  z-index: 1;
+  flex: none;
+  font-size: var(--clover-text-m);
+  padding-bottom: 3px;
 }
 
 /*
  * The boxes `2xs` apart, as the rows of one list are: each heading after the first
- * carries the space over it as padding, in its own color.
+ * carries the space over it as padding.
  */
 .clover-sections[data-layout="accordion"] > * + * > .clover-sections-heading {
   padding-top: var(--clover-space-2xs);
 }
 
 /*
- * The first closed box after the open one is set `s` apart from its content, resting or
- * stuck below it: its heading carries the space as padding, in its own color.
+ * The first closed box after the open one is set `s` apart from its content: its heading
+ * carries the space as padding.
  */
 .clover-sections[data-layout="accordion"]
   > [data-open="true"]
@@ -309,62 +236,29 @@ button.clover-sections-scroll-next {
 }
 
 /*
- * A heading's row reaches across the container's gutters (`--clover-sections-gutter`,
- * from the heading to the container's edge, the Panel's), so the wheel there scrolls the
- * page as it does over the heading (`Sections.tsx`). Empty and clear, it takes no press.
- * Never past the container's edge: what scrolls would scroll sideways to it.
+ * The open box shows that it scrolls, faintly: a soft shadow under its heading once it
+ * has scrolled, and over the heading after it while there is more below. Each is a thin
+ * gradient just past the heading's edge, its ends faded over `m`. The box's own scroll
+ * drives it, through a timeline named on the list (`timeline-scope`), no script; where
+ * that is not supported, or the sections run on in what holds them, the headings cast
+ * none.
  */
-.clover-sections-reach {
-  position: absolute;
-  inset-block: 0;
-  inset-inline: calc(-1 * var(--clover-sections-gutter, 0px));
-  z-index: -1;
-}
+@supports (timeline-scope: --clover-sections-open) {
+  .clover-sections[data-layout="accordion"][data-fit] {
+    timeline-scope: --clover-sections-open;
+  }
 
-/*
- * The padding above the first heading and below the last is painted in the heading's
- * color, so nothing scrolls into view between a stuck heading and the container's edge.
- * Below the last only while its box is closed: open, its content is what follows it.
- */
-.clover-sections[data-layout="accordion"]
-  > :first-child
-  > .clover-sections-heading::before,
-.clover-sections[data-layout="accordion"]
-  > :last-child:not([data-open="true"])
-  > .clover-sections-heading::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  background-color: inherit;
-}
+  .clover-sections[data-layout="accordion"][data-fit]
+    > [data-open="true"]
+    > .clover-sections-panel {
+    scroll-timeline: --clover-sections-open block;
+  }
 
-.clover-sections[data-layout="accordion"]
-  > :first-child
-  > .clover-sections-heading::before {
-  bottom: 100%;
-  height: var(--clover-sections-inset-start, 0px);
-}
-
-.clover-sections[data-layout="accordion"]
-  > :last-child:not([data-open="true"])
-  > .clover-sections-heading::after {
-  top: 100%;
-  height: var(--clover-sections-inset-end, 0px);
-}
-
-/*
- * Content passing under a stuck heading shows that it does, faintly: a soft shadow under
- * the open section's heading once the panel has scrolled, and over the heading after it
- * while there is more below. Each is a thin gradient just past the heading's edge, its
- * ends faded over `m`. The scroll drives it, no script; where scroll-driven animation is
- * not supported, the headings simply cast none.
- */
-@supports (animation-timeline: scroll()) {
-  .clover-sections[data-layout="accordion"]
+  .clover-sections[data-layout="accordion"][data-fit]
     > [data-open="true"]
     > .clover-sections-heading
     > button::after,
-  .clover-sections[data-layout="accordion"]
+  .clover-sections[data-layout="accordion"][data-fit]
     > [data-open="true"]
     + *
     > .clover-sections-heading
@@ -388,27 +282,27 @@ button.clover-sections-scroll-next {
     opacity: 0;
     pointer-events: none;
     animation: clover-shade linear both;
-    animation-timeline: scroll();
+    animation-timeline: --clover-sections-open;
   }
 
-  .clover-sections[data-layout="accordion"]
+  .clover-sections[data-layout="accordion"][data-fit]
     > [data-open="true"]
     > .clover-sections-heading
     > button::after {
     --clover-sections-shade: to bottom;
-    /* Flush with the content: past the heading's 3px line under the button (above). */
+    /* Flush with the box: past the heading's 3px line under the button (above). */
     top: calc(100% + 3px);
     animation-range: 0 var(--clover-space-m);
   }
 
-  .clover-sections[data-layout="accordion"]
+  .clover-sections[data-layout="accordion"][data-fit]
     > [data-open="true"]
     + *
     > .clover-sections-heading
     > button::before {
     --clover-sections-shade: to top;
-    /* Over the content, above the heading's own `s` (above). */
-    bottom: calc(100% + var(--clover-space-s));
+    /* Over the box, above the heading's own `s` (above) and the box's `2xs` (below). */
+    bottom: calc(100% + var(--clover-space-s) + var(--clover-space-2xs));
     animation-direction: reverse;
     animation-range: calc(100% - var(--clover-space-m)) 100%;
   }
@@ -431,32 +325,26 @@ button.clover-sections-scroll-next {
 /*
  * A section's own controls beside its heading (`useSectionActions`; a transcript's
  * languages): over the end of the heading's row, `s` in from the panel's edge and on its
- * label's line, held where the heading is held, at the top or the bottom of the stacks,
- * and in its place where the headings scroll. A box as tall as the heading (the headings'
- * total less those before and after it), drawn back over it by its own height, so it
- * takes no room of its own. The heading's button keeps its width clear
- * (`--clover-sections-actions`, measured), so the label never runs under it. Only while
- * its section is open (`hidden` otherwise), and nothing at all while empty.
+ * label's line. A box as tall as the heading (`--clover-sections-own`, measured), drawn
+ * back over it by its own height, so it takes no room of its own. The heading's button
+ * keeps its width clear (`--clover-sections-actions`, measured), so the label never runs
+ * under it. Only while its section is open (`hidden` otherwise), and nothing at all while
+ * empty.
  */
 .clover-sections[data-layout="accordion"] .clover-sections-actions {
-  --clover-sections-own: calc(
-    var(--clover-sections-total) - var(--clover-sections-before) -
-      var(--clover-sections-after)
+  --clover-sections-head: var(
+    --clover-sections-own,
+    var(--clover-sections-step)
   );
-  position: sticky;
+  position: relative;
   z-index: 2;
-  top: calc(
-    var(--clover-sections-inset-start, 0px) + var(--clover-sections-before)
-  );
-  bottom: calc(
-    var(--clover-sections-inset-end, 0px) + var(--clover-sections-after)
-  );
   display: flex;
+  flex: none;
   align-items: center;
   align-self: flex-end;
   box-sizing: border-box;
-  height: var(--clover-sections-own);
-  margin-top: calc(-1 * var(--clover-sections-own));
+  height: var(--clover-sections-head);
+  margin-top: calc(-1 * var(--clover-sections-head));
   padding: var(--clover-space-s) var(--clover-space-s)
     calc(var(--clover-space-2xs) + 3px);
   /*
@@ -482,32 +370,19 @@ button.clover-sections-scroll-next {
   display: none;
 }
 
-.clover-sections[data-layout="accordion"][data-stacks="off"]
-  .clover-sections-actions {
-  position: relative;
-  inset-block: auto;
-}
-
-@media (max-height: 32rem) {
-  .clover-sections[data-layout="accordion"] .clover-sections-actions {
-    position: relative;
-    inset-block: auto;
-  }
-}
-
 /*
  * The headings are the panel's controls, so they read as neither its links nor its
  * labels: each label bold, in the text's color, over a 3px line as wide as the panel's
  * content (the button less its `s` either side), `2xs` under the label: the heading's
- * foot, in its own padding, so what scrolls under the open heading meets its line. A closed one's
- * is the color of a split's bar at rest (`Split.css`), `secondary-alt` at half
+ * foot, in its own padding, so the open box meets its line. A closed one's is the color
+ * of a split's bar at rest (`Split.css`), `secondary-alt` at half
  * strength: it marks nothing, its chevron does. The open one's is the accent, 3:1 beside
  * the panel (WCAG 1.4.11), and a closed one's under the pointer the accent at half
  * strength, a preview, as Items' hover is; focus is the button's own ring. The open one's
  * chevron points up, a closed one's down, so which is open is told by more than color. A
  * label wraps, never cut short, however narrow the panel or
  * wide its spaced text (WCAG 1.4.12): onto more lines, breaking a long word where it
- * must, the line under them all. The stacks measure it.
+ * must, the line under them all. `Sections` measures it.
  */
 .clover-sections[data-layout="accordion"] .clover-sections-label {
   overflow-wrap: anywhere;
@@ -609,12 +484,102 @@ button.clover-sections-scroll-next {
 }
 
 /*
- * Content scrolls under the stuck headings. Its own stacking context keeps anything
- * layered inside it (a map's controls) from rising over them. It is `m` under its
+ * The open box's content. Its own stacking context keeps anything layered inside it (a
+ * map's controls) under the headings and the shades they cast. It is `m` under its
  * heading's line and over what follows, as a tab's content is under its row.
  */
 .clover-sections[data-layout="accordion"] .clover-sections-panel {
   isolation: isolate;
   margin-bottom: var(--clover-space-2xs);
   padding: var(--clover-space-m) var(--clover-space-s);
+}
+
+/* ---------- the room: the open section scrolls in a box of its own ---------- */
+
+/*
+ * Held to the room of the box that holds the sections (`data-fit`: its height less what
+ * sits above them in it and the padding below, `--clover-sections-room`, measured by
+ * `Sections`), the list shares it among its rows: each heading, or the tab row, as tall
+ * as it is, and the open panel the rest, scrolling in a box of its own, so nothing passes
+ * under a heading and the page's own ground shows everywhere (Mat, 2026-12-12). A panel
+ * taller than the room shrinks to it; a shorter one keeps its height, and the headings
+ * after it follow it. The open box reaches across the container's gutters
+ * (`--clover-sections-gutter`, the room between the list and the container's edge, which
+ * the information panel sets), and down to its foot where nothing follows it, its content
+ * kept in place by as much padding: so its scrollbar is at the container's edge, and the
+ * wheel anywhere beside it scrolls it, as the container's own scroll did. What it scrolls
+ * to comes to rest `s` clear of its edges, its focus ring whole; its own ring, while it is
+ * a tab stop (`Sections`), is drawn inside it, as the edge would cut it.
+ */
+.clover-sections[data-fit] {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: var(--clover-sections-room);
+}
+
+.clover-sections[data-fit] .clover-sections-item {
+  display: contents;
+}
+
+.clover-sections[data-fit] > .clover-sections-tabs {
+  flex: none;
+}
+
+.clover-sections[data-fit] .clover-sections-panel {
+  /*
+   * How far a part's own list may reach out over the box's padding to its edges, at its
+   * sides and at its foot, as the box reaches the container's (`data-sticky`, below).
+   */
+  --clover-held-reach: calc(
+    var(--clover-sections-gutter, 0px) + var(--clover-sections-inline, 0px)
+  );
+  flex: 0 1 auto;
+  min-height: 0;
+  margin-inline: calc(-1 * var(--clover-sections-gutter, 0px));
+  padding-inline: var(--clover-held-reach);
+  padding-bottom: var(--clover-sections-end);
+  overflow-y: auto;
+  scroll-padding-block: var(--clover-space-s);
+}
+
+/* An accordion's box keeps its `s` inside and its `m` under its content. */
+.clover-sections[data-fit][data-layout="accordion"] .clover-sections-panel {
+  --clover-sections-inline: var(--clover-space-s);
+  --clover-sections-end: var(--clover-space-m);
+}
+
+/* Nothing after it: down to the container's foot. A tab's always. */
+.clover-sections[data-fit][data-layout="accordion"]
+  > :last-child
+  > .clover-sections-panel {
+  --clover-sections-end: calc(
+    var(--clover-space-m) + var(--clover-sections-gutter, 0px)
+  );
+  margin-bottom: calc(-1 * var(--clover-sections-gutter, 0px));
+}
+
+.clover-sections[data-fit][data-layout="tabs"] .clover-sections-panel {
+  --clover-sections-end: var(--clover-sections-gutter, 0px);
+  margin-bottom: calc(-1 * var(--clover-sections-gutter, 0px));
+}
+
+.clover-sections[data-fit] .clover-sections-panel:focus-visible {
+  outline-offset: -2px;
+}
+
+/*
+ * A part that holds its field in view (`data-sticky`: Search, a Transcript) takes the
+ * open box's room and scrolls its own list in it, under its field, which stays: so
+ * nothing passes under the field either. Its list reaches the box's edges at its sides
+ * and its foot (`--clover-held-reach`, `--clover-held-end`), as the box's own content
+ * would scroll to them. The open one only: a closed one keeps its `hidden`.
+ */
+.clover-sections[data-fit]
+  > [data-open="true"]
+  > .clover-sections-panel:has(> [data-sticky]) {
+  --clover-held-end: var(--clover-sections-end);
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
 }

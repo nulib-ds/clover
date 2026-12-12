@@ -134,9 +134,9 @@
  * The radio lies over the whole of its entry, edge to edge (its start `3px` out, over
  * the entry's own edge there), nothing of it drawn and no press taken:
  * - focus is the entry's whole box, so a browser bringing it into sight brings the
- *   entry, clear of a field held over the list, by the room the entry's own sheet
- *   keeps for both (`scroll-margin-top`, `Search.css`, `Transcript.css`): on the 13px
- *   radio in its corner, a result or a cue came to rest under the field (WCAG 2.4.11);
+ *   entry whole into the box that scrolls it, as far from its edges as the box's scroll
+ *   padding keeps it (an open section's, a held part's list): on the 13px radio in its
+ *   corner, a result or a cue came to rest with the edge across it (WCAG 2.4.11);
  * - its focus ring is the radio's own outline, the accent's, 2px, inside the entry's
  *   edge as the panel's disclosures have theirs (`ui/Chevron.css`; WCAG 2.4.7): in
  *   every browser Clover is built for, where `:has()` on the entry drew none in those

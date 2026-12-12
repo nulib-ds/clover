@@ -476,6 +476,25 @@
   padding: var(--clover-inset);
 }
 
+/*
+ * A part that holds its field in view (`sticky`: the Transcript) scrolls its own list
+ * under it (`Transcript.css`), and the aside, its title and the field stay where they
+ * are: so the part takes the room left under the title, and its list reaches across the
+ * inset to the aside's edges, its scrollbar there.
+ */
+.clover-template-document-aside-scroll:has(> [data-sticky]) {
+  --clover-held-reach: var(--clover-inset);
+  --clover-held-end: var(--clover-inset);
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+.clover-template-document-aside-scroll:has(> [data-sticky])
+  > :not([data-sticky]) {
+  flex: none;
+}
+
 /* A page's own information, after the resource's in About (`SectionContent.tsx`). */
 .clover-template-document-page-about {
   margin-block-start: var(--clover-space-xl);

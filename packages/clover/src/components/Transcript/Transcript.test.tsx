@@ -514,6 +514,9 @@ describe("Transcript", () => {
       top: 0,
       bottom: 100,
     } as DOMRect);
+    // Holding more than it shows, as a box that scrolls does (jsdom measures nothing).
+    Object.defineProperty(box, "scrollHeight", { value: 1000 });
+    Object.defineProperty(box, "clientHeight", { value: 100 });
     fireEvent.click(await screen.findByRole("button", { name: "Transcript" }));
     // The cue's label is what is brought into view: its radio is out of sight within it.
     const cue = (

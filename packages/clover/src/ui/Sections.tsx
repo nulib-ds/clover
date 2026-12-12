@@ -62,15 +62,20 @@ export interface SectionsProps {
  *   one closes the others. One is always open, as a tab is, so the open one cannot be
  *   closed: its button is `aria-disabled`, its chevron up, in the accent. The arrow keys move
  *   between headings without opening them, and each button is its own tab stop
- *   (WAI-ARIA accordion). Every heading stays in sight in a scrolling container: those
- *   scrolled past stack at its top, those an open section pushes below stack at its
- *   bottom, and what is focused in the open section is kept clear of both; where they
- *   would leave it no room, the headings scroll with it instead. A label wraps, so the
- *   headings are measured: each box carries the height of the headings before it and
- *   after it (`--clover-sections-before`, `-after`), the list their total
- *   (`--clover-sections-total`), and, for the stylesheet to count in lines until then,
- *   the box its place (`--clover-sections-index`) and the list their number
- *   (`--clover-sections-count`).
+ *   (WAI-ARIA accordion).
+ *
+ * In a box that holds them to a height of its own and scrolls them (a template's pane, a
+ * page's own box), the sections keep to the room it shows (`data-fit`, measured,
+ * `--clover-sections-room`), and the open one's panel scrolls in a box of its own: under
+ * the tab row, or between the headings before it and after it, as an editor's sidebar
+ * does. So every heading stays in sight and nothing passes under one: whatever is behind
+ * the sections, the page's own ground, shows through them everywhere (Mat, 2026-12-12).
+ * Where that room would leave the open panel less than two lines of its text, on a short
+ * screen, and where only the page holds them, they run on in what holds them instead, as
+ * any content does. An open box that scrolls is a tab stop of its own, as a tab panel
+ * always is, so the keyboard can scroll it (WCAG 2.1.1). A heading's label wraps, so each
+ * is measured, its height (`--clover-sections-own`) the room its section's own controls
+ * take beside it.
  *
  * So switching layout keeps what is open, and the stylesheet keys on `data-layout`.
  */
@@ -104,80 +109,11 @@ export function Sections({
   const mounted = useRef(new Set<string>());
   if (open) mounted.current.add(open);
 
-  /*
-   * A box opened by a press starts in sight: when the box it replaces had been scrolled
-   * through, the new one's start can be left above its heading, under the headings stuck
-   * at the top. Then the scrolling container is moved just enough to bring it back.
-   * Before paint, and before any effect of its content's, which may then bring an entry
-   * of its own into view (`useSectionShown`) without this moving it back.
-   */
-  const pressed = useRef<string | null>(null);
+  // How often each box has been opened by a press, for its content (`useSectionOpened`).
   const [opened, setOpened] = useState<{ value: string | null; count: number }>(
     { value: null, count: 0 },
   );
-  useIsomorphicLayoutEffect(() => {
-    if (tabs || !open || pressed.current !== open) return;
-    pressed.current = null;
-    const index = at;
-    const panel = document.getElementById(`${id}-panel-${index}`);
-    const heading = buttons.current[index]?.parentElement;
-    if (!panel || !heading) return;
-    const hidden =
-      heading.getBoundingClientRect().bottom -
-      panel.getBoundingClientRect().top;
-    if (hidden <= 0) return;
-    const scroller = scrollerOf(panel);
-    if (scroller) scroller.scrollTop -= hidden;
-  }, [open, tabs, items, id, at]);
 
-  /*
-   * Focus in the open box lands clear of the stuck headings (WCAG 2.4.11). The panel's
-   * content keeps a scroll margin as tall as the stacks, which a browser honors when it
-   * scrolls; but Chromium scrolls a focused element only when it is outside the scrolling
-   * container, however much a sticky heading covers it. So the container is moved just
-   * enough to bring it out between the stacks: below the open heading, above the next.
-   * Only focus that shows, as from the keyboard: a press on something partly covered
-   * leaves the pane where it is, so nothing moves under the pointer (a map's drag).
-   */
-  const keepInSight = (event: React.FocusEvent<HTMLElement>) => {
-    const index = at;
-    const panel = document.getElementById(`${id}-panel-${index}`);
-    const target = event.target;
-    if (!panel || target === panel || !panel.contains(target)) return;
-    if (!focusShows(target)) return;
-    const above =
-      buttons.current[index]?.parentElement?.getBoundingClientRect();
-    const below =
-      index + 1 < items.length
-        ? buttons.current[index + 1]?.parentElement?.getBoundingClientRect()
-        : undefined;
-    if (!above) return;
-    const box = target.getBoundingClientRect();
-    // Under the stack above, or under the one below while it fits between them.
-    const shift =
-      box.top < above.bottom
-        ? Math.floor(box.top - above.bottom)
-        : below && box.bottom > below.top
-          ? Math.ceil(Math.min(box.bottom - below.top, box.top - above.bottom))
-          : 0;
-    const scroller = shift ? scrollerOf(panel) : null;
-    if (scroller) scroller.scrollTop += shift;
-  };
-
-  /*
-   * The stacks are as tall as the headings in them, and a heading is as tall as its
-   * label, which wraps. One observer measures every heading, again whenever one changes
-   * size (a label rewrapping as the panel narrows, text spaced or a font arriving, a box
-   * opening), and writes the sums to the elements, not to state, so measuring never
-   * renders the sections again. Each height is a border box: a heading's own padding is
-   * part of the stack.
-   *
-   * It measures the scrolling container too. The stacks, and the room they keep at its
-   * edges, must leave the open box two lines of its text: in a pane too short for them,
-   * or under labels wrapped onto many lines, WebKit squeezes the stacks together over the
-   * open box, and the other browsers drop the bottom one. There the headings scroll with
-   * the content instead, as on a short screen (`data-stacks="off"`).
-   */
   const list = useRef<HTMLDivElement>(null);
   const values = items.map((item) => item.value).join("\n");
   /*
@@ -200,58 +136,80 @@ export function Sections({
     // Only as the sections change: a new open one keeps focus where it is.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [values]);
+
+  /*
+   * The room the sections keep to, and the headings, measured. One observer measures
+   * what stays over the open panel (each heading, or the tab row) and the box that holds
+   * the sections, again whenever one changes size (a label rewrapping as the panel
+   * narrows, text spaced or a font arriving, the pane resized), and writes what it finds
+   * to the elements, not to state, so measuring never renders the sections again. Each
+   * height is a border box: a heading's own padding is part of the room it takes.
+   */
   useIsomorphicLayoutEffect(() => {
     const root = list.current;
-    if (tabs || !root || typeof ResizeObserver === "undefined") return;
+    if (!root || typeof ResizeObserver === "undefined") return;
     const sections = [
       ...root.querySelectorAll<HTMLElement>(":scope > .clover-sections-item"),
     ];
-    const headings = sections.map((section) => section.firstElementChild);
-    const first = headings[0];
-    const last = headings[headings.length - 1];
+    const heads = tabs
+      ? [root.querySelector(":scope > .clover-sections-tabs")]
+      : sections.map((section) => section.firstElementChild);
     const heights = new Map<Element, number>();
-    const height = (heading: Element | null) =>
-      (heading && heights.get(heading)) ?? 0;
-    const page = document.scrollingElement;
-    let scroller: Element | null = null;
-    // The room kept at the container's edges, read while the headings stick.
-    let insets = 0;
+    const height = (head: Element | null) => (head && heights.get(head)) ?? 0;
+    const short = window.matchMedia?.("(max-height: 32rem)");
+    let box: HTMLElement | null = null;
 
     const measure = () => {
-      const total = headings.reduce((sum, heading) => sum + height(heading), 0);
-      let before = 0;
-      sections.forEach((section, index) => {
-        section.style.setProperty("--clover-sections-before", `${before}px`);
-        before += height(headings[index]);
-        section.style.setProperty(
-          "--clover-sections-after",
-          `${total - before}px`,
-        );
+      let total = 0;
+      heads.forEach((head, index) => {
+        total += height(head);
+        if (!tabs)
+          sections[index]?.style.setProperty(
+            "--clover-sections-own",
+            `${height(head)}px`,
+          );
       });
-      root.style.setProperty("--clover-sections-total", `${total}px`);
-
-      // Stuck, the first heading's `top` and the last's `bottom` are the edges' room.
-      const style = first && getComputedStyle(first);
-      if (style?.position === "sticky" && last) {
-        insets =
-          parseFloat(style.top) + parseFloat(getComputedStyle(last).bottom) ||
-          0;
-      }
-      const text = getComputedStyle(root);
+      const panel = openPanel(root);
+      const room = box ? roomIn(box, root) : null;
+      // A box not laid out (hidden, or not yet shown) is left as it is.
+      if (room !== null && room <= 0) return;
+      /*
+       * Two lines of the open panel's text, inside its padding, under the headings and
+       * inside the list's own padding (under a close control), or the sections run on.
+       */
+      const style = getComputedStyle(root);
       const line =
-        parseFloat(text.lineHeight) || 1.2 * parseFloat(text.fontSize);
-      const room = scroller?.clientHeight ?? 0;
-      // A container not laid out (hidden, or not yet shown) is left to its stylesheet.
-      if (room > 0 && room - insets - total < 2 * line) {
-        root.dataset.stacks = "off";
+        parseFloat(style.lineHeight) || 1.2 * parseFloat(style.fontSize);
+      const around = [style, panel && getComputedStyle(panel)].reduce(
+        (sum, each) =>
+          each
+            ? sum +
+              (parseFloat(each.paddingTop) || 0) +
+              (parseFloat(each.paddingBottom) || 0) +
+              (each === style
+                ? 0
+                : (parseFloat(each.marginTop) || 0) +
+                  (parseFloat(each.marginBottom) || 0))
+            : sum,
+        0,
+      );
+      if (
+        room !== null &&
+        !short?.matches &&
+        room - around - total >= 2 * line
+      ) {
+        root.style.setProperty("--clover-sections-room", `${room}px`);
+        root.dataset.fit = "";
       } else {
-        delete root.dataset.stacks;
+        root.style.removeProperty("--clover-sections-room");
+        delete root.dataset.fit;
       }
+      if (!tabs) markScrolls(panel);
     };
 
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        if (!headings.includes(entry.target)) continue;
+        if (!heads.includes(entry.target)) continue;
         heights.set(
           entry.target,
           entry.borderBoxSize?.[0]?.blockSize ??
@@ -261,84 +219,71 @@ export function Sections({
       measure();
     });
     /*
-     * The container can change while the sections stay: a template's pane docks or
-     * floats as the window resizes. It is watched from outside the observer's callback:
+     * The box can change while the sections stay: a template's pane docks or floats as
+     * the window resizes. It is found again from outside the observer's callback:
      * observed from inside it, an ancestor of what it reports would wait a frame, and
      * raise the observer's loop error.
      */
     const watch = () => {
-      const next = scrollerOf(root);
-      if (next === scroller) return;
-      if (scroller && scroller !== page) observer.unobserve(scroller);
-      if (next && next !== page) observer.observe(next);
-      scroller = next;
+      const next = boxOf(root);
+      if (next === box) return;
+      if (box) observer.unobserve(box);
+      if (next) observer.observe(next);
+      box = next;
     };
-    // The page, when it is what scrolls, is measured by the window.
+    // The page, and a short screen, are measured by the window.
     const resize = () => {
       watch();
       measure();
     };
     watch();
-    for (const heading of headings) {
-      if (heading) observer.observe(heading, { box: "border-box" });
+    for (const head of heads) {
+      if (head) observer.observe(head, { box: "border-box" });
     }
     window.addEventListener("resize", resize);
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", resize);
-      for (const section of sections) {
-        section.style.removeProperty("--clover-sections-before");
-        section.style.removeProperty("--clover-sections-after");
-      }
-      root.style.removeProperty("--clover-sections-total");
-      delete root.dataset.stacks;
+      for (const section of sections)
+        section.style.removeProperty("--clover-sections-own");
+      root.style.removeProperty("--clover-sections-room");
+      delete root.dataset.fit;
     };
   }, [tabs, values, headingLevel]);
 
   /*
-   * The wheel over a heading scrolls what holds the sections (the page), never the open
-   * box under the headings (Mat, 2026-10-26: "scrolling down here should not scroll the
-   * content for the active accordion section"): stuck at the container's foot or top, the
-   * headings are its frame, not its content, and so is their row across its gutters
-   * ("account for these edges too", `clover-sections-reach`). Listened to on the headings
-   * alone, so a wheel over the content stays the compositor's. A pinch (`ctrlKey`) is
-   * the browser's.
+   * Whether the open box scrolls, so it is a tab stop while it does: again as what is in
+   * it changes size, or arrives (a section's content loads as it first opens). Its
+   * content, not the box itself, is watched: the box changes size as the room does,
+   * which the measuring above follows, and a change it makes to the box from inside its
+   * own callback would wait a frame here, and raise the observer's loop error.
    */
-  useEffect(() => {
-    if (tabs) return;
-    const headings = buttons.current
-      .map((button) => button?.parentElement)
-      .filter((heading): heading is HTMLElement => Boolean(heading));
-    const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey) return;
-      const heading = event.currentTarget as HTMLElement;
-      const inner = scrolling(heading);
-      if (!inner || inner === document.scrollingElement) return;
-      event.preventDefault();
-      const unit =
-        event.deltaMode === 1
-          ? parseFloat(getComputedStyle(heading).lineHeight) || 16
-          : event.deltaMode === 2
-            ? inner.clientHeight
-            : 1;
-      (scrolling(inner) ?? document.scrollingElement)?.scrollBy({
-        left: event.deltaX * unit,
-        top: event.deltaY * unit,
-        behavior: "instant",
-      });
+  useIsomorphicLayoutEffect(() => {
+    const panel = list.current && openPanel(list.current);
+    if (tabs || !panel || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => markScrolls(panel));
+    const watch = () => {
+      for (const child of panel.children) observer.observe(child);
     };
-    for (const heading of headings)
-      heading.addEventListener("wheel", onWheel, { passive: false });
+    const arrivals =
+      typeof MutationObserver === "undefined"
+        ? null
+        : new MutationObserver(watch);
+    arrivals?.observe(panel, { childList: true });
+    watch();
+    markScrolls(panel);
     return () => {
-      for (const heading of headings)
-        heading.removeEventListener("wheel", onWheel);
+      observer.disconnect();
+      arrivals?.disconnect();
+      // Its own stop alone: a tab panel, as the layout changes, keeps the one it has.
+      if (panel.getAttribute("role") === "region")
+        panel.removeAttribute("tabindex");
     };
-  }, [tabs, values]);
+  }, [tabs, open, values]);
 
   const choose = (item: string) => {
     // The open section stays open; another opens in its place.
     if (item === open) return;
-    pressed.current = item;
     if (!tabs) setOpened((last) => ({ value: item, count: last.count + 1 }));
     onValueChange?.(item);
   };
@@ -458,20 +403,7 @@ export function Sections({
   };
 
   return (
-    <div
-      ref={list}
-      className="clover-sections"
-      data-layout={layout}
-      onFocus={tabs ? undefined : keepInSight}
-      // How many headings there are, for the stylesheet to stack them (`accordion`).
-      style={
-        tabs
-          ? undefined
-          : ({
-              "--clover-sections-count": items.length,
-            } as React.CSSProperties)
-      }
-    >
+    <div ref={list} className="clover-sections" data-layout={layout}>
       {tabs && (
         <div
           className="clover-sections-tabs"
@@ -504,21 +436,10 @@ export function Sections({
             className="clover-sections-item"
             data-value={item.value}
             data-open={isOpen}
-            // Its place among the headings, for the stylesheet to stack its heading and
-            // keep its content clear of the stacks (`accordion`).
-            style={
-              tabs
-                ? undefined
-                : ({
-                    "--clover-sections-index": index,
-                  } as React.CSSProperties)
-            }
           >
             {!tabs && (
               <Heading className="clover-sections-heading">
                 {button(item, index)}
-                {/* Its row across the container's gutters, for the wheel (below). */}
-                <span className="clover-sections-reach" aria-hidden="true" />
               </Heading>
             )}
             <SectionOpenedContext.Provider
@@ -608,8 +529,9 @@ function Panel({
         id={id}
         role={tabs ? "tabpanel" : "region"}
         aria-labelledby={labelledBy}
-        // A tab panel is a tab stop of its own; a region is reached by its content.
+        // A tab panel is a tab stop of its own; a region is too while it scrolls.
         tabIndex={tabs ? 0 : undefined}
+        onFocus={keepFocusClear}
         className="clover-sections-panel"
         hidden={hidden}
       >
@@ -623,45 +545,116 @@ function Panel({
 }
 
 /**
- * The container a node's headings stick in, and so the one to scroll: the nearest element
- * around it that clips its content (`overflow` auto, scroll or hidden), whether or not it
- * overflows yet, or else the page.
+ * On the open box's `onFocus`: what takes the keyboard's focus in it comes to rest whole
+ * in sight, in the box `s` from its edges (its scroll padding), and in the window, where
+ * Firefox moves nothing for an element in sight in part (WCAG 2.4.11), as
+ * `keepRowClear` (`bringIntoView.ts`) brings a list's row. The browser's own scroll, as
+ * its focus moves the page too, so a page's own scroll padding (a header it holds) keeps
+ * it clear there. Not the box itself, which shows itself, nor what a press focuses,
+ * whose focus does not show.
  */
-function scrollerOf(node: Element): Element | null {
-  for (
-    let at = node.parentElement;
-    at && at !== document.body;
-    at = at.parentElement
-  ) {
-    if (/auto|scroll|hidden/.test(getComputedStyle(at).overflowY)) return at;
+function keepFocusClear(event: React.FocusEvent<HTMLElement>) {
+  const { target } = event;
+  let shows = true;
+  try {
+    shows = target.matches(":focus-visible");
+  } catch {
+    // Not known here (a document without it): taken to show.
   }
-  return document.scrollingElement;
+  if (shows && target !== event.currentTarget)
+    target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
 }
 
+/** Taller than any box holds: what the sections are made to measure a box's room. */
+const TALL = 65536;
+
 /**
- * The nearest box around a node that scrolls and has somewhere to scroll to (`overflow`
- * auto or scroll, taller than its room), or else the page: never one that only clips.
+ * The box that holds the sections to a height of its own: the nearest around them that
+ * clips its content (`overflow` auto, scroll, hidden or clip) and does not grow with it,
+ * or none, where only the page holds them.
  */
-function scrolling(node: Element): Element | null {
+function boxOf(list: HTMLElement): HTMLElement | null {
   for (
-    let at = node.parentElement;
-    at && at !== document.body;
+    let at = list.parentElement;
+    at && at !== list.ownerDocument.body;
     at = at.parentElement
   ) {
     if (
-      /auto|scroll/.test(getComputedStyle(at).overflowY) &&
-      at.scrollHeight > at.clientHeight
+      /auto|scroll|hidden|clip/.test(getComputedStyle(at).overflowY) &&
+      shows(at, list) !== null
     )
       return at;
   }
-  return document.scrollingElement;
+  return null;
 }
 
-/** Whether focus on a node shows, as it does from the keyboard; where unknown, it does. */
-function focusShows(node: Element) {
-  try {
-    return node.matches(":focus-visible");
-  } catch {
-    return true;
+/**
+ * How much of its content a box shows, whatever the sections' own height: read with them
+ * made taller than any box, so a box that grows with its content (one with no height of
+ * its own, or under its `max-height`) shows all it ever will. `null` where it would go on
+ * growing. Put back at once, so nothing is laid out that way but this read.
+ */
+function shows(box: HTMLElement, list: HTMLElement): number | null {
+  const kept = (["height", "max-height"] as const).map(
+    (name) =>
+      [
+        name,
+        list.style.getPropertyValue(name),
+        list.style.getPropertyPriority(name),
+      ] as const,
+  );
+  list.style.setProperty("max-height", "none", "important");
+  list.style.setProperty("height", `${TALL}px`, "important");
+  const shown = box.clientHeight;
+  for (const [name, value, priority] of kept) {
+    if (value) list.style.setProperty(name, value, priority);
+    else list.style.removeProperty(name);
   }
+  return shown < TALL / 2 ? shown : null;
+}
+
+/**
+ * The height the sections may take (a border box) so they fit what their box shows: less
+ * all above them in it (its own padding, a title over them) and the padding below them,
+ * down to the box's own. `null` where the box would grow with them.
+ */
+function roomIn(box: HTMLElement, list: HTMLElement): number | null {
+  const above =
+    list.getBoundingClientRect().top -
+    box.getBoundingClientRect().top -
+    box.clientTop +
+    box.scrollTop;
+  let below = parseFloat(getComputedStyle(box).paddingBottom) || 0;
+  for (
+    let at: HTMLElement | null = list;
+    at && at !== box;
+    at = at.parentElement
+  ) {
+    const style = getComputedStyle(at);
+    below += parseFloat(style.marginBottom) || 0;
+    if (at !== list)
+      below +=
+        (parseFloat(style.paddingBottom) || 0) +
+        (parseFloat(style.borderBottomWidth) || 0);
+  }
+  const shown = shows(box, list);
+  return shown === null ? null : Math.floor(shown - above - below);
+}
+
+/** The open section's panel, laid out or not. */
+function openPanel(list: HTMLElement) {
+  return list.querySelector<HTMLElement>(
+    ':scope > .clover-sections-item[data-open="true"] > .clover-sections-panel',
+  );
+}
+
+/**
+ * An accordion's open box is a tab stop of its own while it scrolls, so the keyboard can
+ * scroll it where nothing in it takes focus (WCAG 2.1.1), as a tab panel always is; not
+ * while all of it shows.
+ */
+function markScrolls(panel: HTMLElement | null) {
+  if (!panel) return;
+  if (panel.scrollHeight > panel.clientHeight + 1) panel.tabIndex = 0;
+  else panel.removeAttribute("tabindex");
 }

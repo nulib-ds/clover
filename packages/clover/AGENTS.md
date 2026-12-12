@@ -468,58 +468,59 @@ every rule below.
   speaks (`languageToRead`) and marked with it where that is not the page's
   (`langWithin`, as `tabLabel` marks the words of Clover's interface language; WCAG 3.1.2). `Tab` children
   win over both.
-- Accordion headings stay in sight in a scrolling container (Mat): sticky, stacked at
-  the top when scrolled past and at the bottom when an open section pushes them below.
-  Labels wrap (`overflow-wrap: anywhere`) and are never cut short (WCAG 1.4.12), so
-  headings have no fixed height and the stacks are measured. One ResizeObserver in
-  `Sections` measures every heading's border box. It writes `--clover-sections-before`
-  and `-after` (the height of the headings before and after it) on each box, and
-  `--clover-sections-total` on the list: properties on the elements, never state, so
-  measuring renders nothing. The headings' `top`/`bottom` read them, and so does the
-  open panel content's `scroll-margin-block` (total minus after above, after below, each
-  plus its inset). `--clover-sections-index` (on the box) and `--clover-sections-count`
-  (on the list), times `--clover-sections-step` (on the list), are only the fallback
-  until the headings are measured. The boxes are `display: contents`, so a heading
-  sticks within the whole list, not only its own box, and what a box carries reaches
-  both its heading and its panel. Keep both if you restyle the accordion. The panels are
-  `isolation: isolate`, so layered content (a map's controls) stays under the headings.
-  The stacks stick where the headings rest: `--clover-sections-inset-start` above and
-  `-end` below. The information panel sets both to `--clover-inset` less `s`, since its
-  boxes reach `s` out over its padding, so a heading's text stays on the inset. A
-  closable panel starts below its close control. The first heading's `::before` and the
-  last's `::after` paint that padding, so nothing shows between a stuck heading and the
-  edge. Each heading carries the boxes' `2xs` as its own bottom padding (the list has no
-  `gap`, and an open panel a `2xs` margin), so stuck headings touch and none shifts as
-  it comes unstuck. Not a border or a shadow: a border's width snaps to device pixels
-  and left a hairline, and a shadow outside the box was sometimes dropped while
-  scrolling. The shadows under the open heading (once scrolled) and over the next one
-  (while more is below) are the buttons' `::after` / `::before`, as scroll-driven
-  animations on the nearest scroller (`animation-timeline: scroll()`, inside
-  `@supports`), so they cost no script; keep them that way. `Items`' slider casts the
-  same shadows at its ends from the frame's `::before` / `::after`, reading the
-  viewport's scroll through a named timeline (`--clover-items-track`, `timeline-scope`
-  on the frame); its arrows sit above them (`z-index: 2`). Both use
-  `@keyframes clover-shade`, in a sheet of its own (`ui/Shade.css`), so `core.css` has it
-  for both.
-- Chromium scrolls a focused element into view only when it is outside the scrollport,
-  whatever covers it. So `keepInSight` (the list's `onFocus`) moves the scroller to
-  bring focus out between the stacks (WCAG 2.4.11). It is not redundant with the scroll
-  margin; do not remove it. It skips focus that is not `:focus-visible`, so a press (a
-  map's drag) never scrolls the pane under the pointer.
-- The observer also watches the scrolling container. `scrollerOf` finds the nearest
-  ancestor with `overflow` auto, scroll or hidden, whether or not it overflows yet;
-  failing that, the page, measured on the window's `resize`. Where the insets and stacks
-  leave the open box less than two lines of its text, the observer sets
-  `data-stacks="off"` on the list: the headings go
-  `position: relative; inset-block: auto` and the content's scroll margin drops to 0, as
-  under `@media (max-height: 32rem)`, which stays the rule for short windows and before
-  anything is measured. Without it, WebKit squeezes the stacks over the open section in
-  a pane too short for them, and Chromium and Firefox drop the bottom stack. The insets
-  are read from the first heading's computed `top` and the last's `bottom` while they
-  stick, and cached. The container is found again only outside the observer's callback
-  (at mount and on `resize`): observing an ancestor from inside the callback raises
-  ResizeObserver's loop error. `e2e/specs/sections.spec.ts` (`?scene=panel`) checks all
-  of this in every engine.
+- The open section scrolls in a box of its own between the headings, as VS Code's
+  sidebar does (Mat, 2026-12-12: "Own scroll box"). It replaced Mat's sticky headings,
+  stacked at the top and the bottom of their container, whose ground showed as a box on
+  any page but Clover's own, and the masks tried that day in its place, which lagged a
+  fast scroll: a scroll-driven animation of a mask runs on the main thread (in WebKit
+  every one does), while the scroll is the compositor's. Nothing passes under a heading,
+  so a heading paints no ground and needs no mask: the page shows through, exact in
+  every browser. Labels wrap (`overflow-wrap: anywhere`) and are never cut short (WCAG
+  1.4.12), so headings have no fixed height and are measured.
+- The room is measured, never assumed. One ResizeObserver in `Sections` watches what
+  stays over the open box (each heading, or the tab row) and the box that holds the
+  sections (`boxOf`: the nearest ancestor that clips its content, `overflow` auto,
+  scroll, hidden or clip, and does not grow with it), and writes to the elements, never
+  to state, so measuring renders nothing: each heading's border box on its item
+  (`--clover-sections-own`, which the section's own controls read), and, where the room
+  leaves the open box two lines of its text, the room on the list
+  (`--clover-sections-room`, a border box: `roomIn`, less what lies above the list in
+  the box and the padding below it) and `data-fit`. Then the list is a flex column no
+  taller than the room, its items `display: contents`, the headings (or the tab row)
+  `flex: none`, and the open panel `flex: 0 1 auto; min-height: 0; overflow-y: auto`,
+  reaching over the gutters to the container's edges (`--clover-sections-gutter`: the
+  information panel's inset less `s` in an accordion, whose boxes reach `s` out, half a
+  pixel in, so nothing scrolls sideways), and to its foot under the last heading and in
+  tabs. `shows` reads what a box shows with the list made taller than any box (`TALL`,
+  put back at once), so a box that grows with its content holds nothing to a height.
+  There, on the page, on a short screen (`(max-height: 32rem)`, WCAG 1.4.10) and where
+  the room leaves under two lines, the sections run on, and what holds them scrolls.
+  The box is found again only outside the observer's callback (at mount and on the
+  window's `resize`), and the open box is never observed, only what is in it (a second
+  observer, and a MutationObserver for what arrives): observing an ancestor, or
+  resizing what is observed, from inside the callback raises ResizeObserver's loop
+  error.
+- An accordion's open box is a tab stop while it scrolls (`markScrolls`, WCAG 2.1.1), as
+  a tab panel always is, and not while all of it shows. What takes the keyboard's focus
+  in it comes to rest whole in sight, `s` from the box's edges (`scroll-padding-block`):
+  the panel's `onFocus` is `keepFocusClear`, in `Sections.tsx` so the Panel's first view
+  loads no more (the web components' build split `ui/bringIntoView.ts` into a chunk of
+  its own, some 700 B, when the Panel shared it), the element's own `scrollIntoView`,
+  as Firefox moves nothing for an element in sight in part (WCAG 2.4.11). Focus that
+  does not show, a press's, moves nothing under the pointer.
+- The shades under the open heading (once its box is scrolled) and over the next one
+  (while more is below) are the buttons' `::after` / `::before`, scroll-driven
+  animations of their opacity alone on the open box's timeline
+  (`--clover-sections-open`, through `timeline-scope` on the list, inside `@supports`),
+  so they cost no script and a lag shows nothing it should not; keep them that way.
+  `Items`' slider casts the same shades at its ends from the frame's `::before` /
+  `::after`, reading the viewport's scroll through a named timeline
+  (`--clover-items-track`, `timeline-scope` on the frame); its arrows sit above them
+  (`z-index: 2`). Both use `@keyframes clover-shade`, in a sheet of its own
+  (`ui/Shade.css`), so `core.css` has it for both. The panels are
+  `isolation: isolate`, so layered content (a map's controls) stays under the headings
+  and their shades. `e2e/specs/sections.spec.ts` (`?scene=panel`) checks all of this in
+  every engine.
 
 ## Popovers (`ui/Tip.tsx`)
 
@@ -1286,7 +1287,8 @@ every rule below.
   is declared and then assigned again (92 B more), and such an app turns each field into a
   helper call. The elements' classes, `HTMLElement`'s, keep defining theirs.
 - **Weighed for size and kept** (Mat, 2026-10-27; reopen one only with him): accordion
-  headings stacked in sight, the wheel redirect too; `useSlide`'s mount and lag states,
+  headings in sight (since 2026-12-12 the open section scrolls in a box between them,
+  and the stacks' measuring and wheel redirect are gone); `useSlide`'s mount and lag states,
   not a CSS slide (`@starting-style`, `transition-behavior: allow-discrete`), which
   browsers before Chrome 117, Safari 17.4 and Firefox 129 would show and hide without
   sliding; Timeline on `CanvasView`, one view for recordings; `Annotations`'
@@ -1818,29 +1820,28 @@ selector(:has(*))`, `Map.css`), as the field's pill has its query's own ring
     `:has()` dropped, but for an argument of a forgiving `:is()` or `:where()`, and
     `@supports not selector(:has(*))` applied), then takes each control's focus by Tab;
     a new control that hides its input is checked there.
-  - **A row comes to rest clear of a field held over its list** (WCAG 2.4.11; Search's
-    results and a Transcript's cues, `sticky`). The row keeps the room over it
-    (`scroll-margin-top`: the field, and the fade under it), and its radio is named in
-    the same rule (`… > input`), which outranks the room an accordion keeps for
-    everything inside (`ui/Sections.css`'s `*`), where a margin inherited from the row
-    lost to it. A margin is not enough: a browser brings what takes focus into the box
-    that scrolls it and no further, each in its own way. Chromium moves nothing for a
-    row inside the box, however much of it the field covers; Firefox nothing for one in
-    sight in part, so a row's edge stayed under the field or past the box's foot; WebKit
-    honors the margin. So the list's `onFocus` is `keepRowClear` (`ui/bringIntoView.ts`):
-    for focus that shows, it moves the list's own box at once by the row's margins
-    (`bringIntoView`, `nearest`), or the page where the page itself scrolls the list
-    (`page`, for this one caller: Clover's own scrolls never move the page), as
-    `Sections`' `keepInSight` does for the stuck headings. It looks again over the next
-    two frames, while the row holds the focus: a row painted only near view
-    (`content-visibility`) takes its own height a frame after it comes there, in place
-    of the one kept for it, which moves the rows after it (WebKit left the row in focus
-    14px past the window's foot, under load, seen 2026-12-02). A press, whose focus does
-    not show, moves nothing under the pointer. A new list under something held takes both:
-    the margin on the row and on its radio, and `keepRowClear`.
-    `e2e/specs/radios.spec.ts` walks Search's results in tabs, in an accordion and on a
-    page that scrolls (the harness's `?scene=search`), and a Transcript's cues, down and
-    back up, asking at each what lies over the row in focus.
+  - **A row comes to rest whole in sight** (WCAG 2.4.11; Search's results, a
+    Transcript's cues). A browser brings what takes focus only so far, each in its own
+    way: Firefox moves nothing for a row in sight in part, so a row's edge stayed past
+    its box's; WebKit moves the page only as far as the radio, lying over the row, needs,
+    so a row its box then brought in rested under the window's foot where the box ran
+    past it (seen 2026-12-12, the harness's Viewer taller than the window). So the list's
+    `onFocus` is `keepRowClear` (`ui/bringIntoView.ts`): for the keyboard's focus, the
+    row's own `scrollIntoView` (`nearest`), which moves every box that scrolls it and the
+    page, as focus itself does, each as far from its edges as its scroll padding keeps it
+    (an open section's `keepFocusClear` does the same for whatever takes focus in it).
+    The keyboard's focus is a list's keys in use (`usingKeys`, `ui/radioPick.ts`), as
+    WebKit shows no focus an arrow key moved where a press brought it first, or focus
+    that shows (Tab's); a press moves nothing under the pointer. It looks again each
+    frame for ten (`SETTLING`), while the row holds the focus: a row painted only near
+    view (`content-visibility`) takes its own height once it is there, in place of the
+    one kept for it, which moves the rows after it, and WebKit under load takes some
+    frames to (the row in focus left 14px past the window's foot, seen 2026-12-02 and
+    again 2026-12-12, a row above it growing 50ms on). Clover's own scrolls
+    (`bringIntoView`, a current cue or a picked entry) never move the page. A new list of
+    rows takes `keepRowClear`. `e2e/specs/radios.spec.ts` walks Search's results in tabs,
+    in an accordion and on a page that scrolls (the harness's `?scene=search`), and a
+    Transcript's cues, down and back up, asking at each what lies over the row in focus.
   - **What a row leads to is pointed at while the row is** (Mat, 2026-12-02: "keyboard
     focusing on annotation should be treated like a hover. where it highlights annotation
     in canvas and draws the popover"). Under the pointer or holding the keyboard's focus,
@@ -2364,12 +2365,16 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   None found is "No results"
   in the pill. The status under the field is for assistive technology alone, but while
   loading or failed. (`pager="heading"`, the count beside the section's heading, was
-  tried and taken out the same day.) `sticky` holds the field in view (under the accordion's stuck
-  headings, else `--clover-content-search-top`), its height measured
-  (`--clover-content-search-field`) so hits land clear of it and of the fade (2.4.11),
-  `xs` of the panel's color around it and the hits fading into it as they pass under,
-  in place of the open heading's shadow, so the two read as one (Mat: "modern is the
-  look"); the pill has a soft gray lift. Its Clear (`contentSearchClear`) replaces the
+  tried and taken out the same day.) `sticky` holds the field in view, the results scrolling in a box
+  of their own under it (`.clover-content-search-results`), wherever something holds the
+  part to a height: an open section that fits its room (`data-fit`), Document's aside, a
+  box of the page's own; where nothing does, they run on with the page (Mat,
+  2026-12-12). The box reaches its container's edges (`--clover-held-reach` at its
+  sides, `--clover-held-end` at its foot, set by what holds it), and shades its ends as
+  it scrolls (sticky `::before` and `::after` on its own scroll timeline), so the field
+  and the results read as one (Mat, 2026-10-26: "modern is the look", which a field
+  stuck over the results on the panel's color first said); the pill has a soft gray
+  lift. Its Clear (`contentSearchClear`) replaces the
   browser's ×, hidden, which the keyboard cannot reach nor a stylesheet style (Mat: "make
   close more actionable"), focus going back to the field. A long answer is drawn
   `CHUNK` (40) hits at a time (Mat: "lazy load these results"): the next as an
@@ -2488,17 +2493,16 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   while focus was on the cue a key had reached. Contents reads the time again as its
   `chosen` entry changes, and the chapters menu sets its own (`setTime`), so both mark
   theirs at once.
-- **The wheel over accordion headings** (Mat, 2026-10-26): `Sections` listens for it
-  (non-passive) on each heading alone and scrolls the next real scroll container out
-  (`scrolling`: auto or scroll, with room to move; else the page), never the open box;
-  a pinch passes. Each heading's `clover-sections-reach` spans the gutters
-  (`--clover-sections-gutter`, the Panel's inset less `s`, half a pixel in), never past
-  the scroller's edge: past it, an `overflow: auto` box scrolls sideways to it.
+- **The wheel over accordion headings** (Mat, 2026-10-26) never scrolls the open box.
+  Since the open section scrolls in a box of its own (2026-12-12), no script sees to
+  it: the headings are outside that box, so a wheel over one scrolls what holds them,
+  else the page, as any wheel does, and a pinch passes as ever.
 - **A pane hands the wheel on at its ends** (Mat, 2026-11-05: "once it hits bottom. the
   window should begin to scroll … scrolling up should do the same"): the information
   panel's pane (`clover-template-panel`, and the Panel itself while it floats) and
   Document's thumbnails scroll within with no `overscroll-behavior`, so at their foot or
-  top the next wheel or swipe scrolls the page, in every section; so does Items' vertical
+  top the next wheel or swipe scrolls the page, in every section, as do an open
+  section's box and a held part's list, which set none either; so does Items' vertical
   slider (Mat, the same day), as `useScrollTrack` contains a row's overscroll alone
   (`overscroll-behavior-x`). Popups (the Canvas's menus, the pager's list) keep their
   `contain`.
@@ -2515,9 +2519,11 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   list's columns (`subgrid`), so no `content-visibility` on them: its containment would
   take a cue out of the grid. `size` as Search's; the Panel's Search and Transcript
   sections ask for `small` (Mat: "make small the default size for both … on templates"),
-  each part alone `large`. `sticky` holds the field as Search's does (the Panel's
-  Transcript section asks for it; Mat: "go absolute as well like we do for content
-  search").
+  each part alone `large`. `sticky` holds the field as Search's does, the cues in a box of
+  their own (`.clover-transcript-scroll`), the Panel's Transcript section and Document's
+  aside asking for it (Mat: "go absolute as well like we do for content search"). A
+  plain-text transcript, which has no field and no rows to take focus, is never held:
+  it scrolls with what holds it, an open section's box being a tab stop.
 - **A still Canvas's OCR starts hidden** (Mat, 2026-10-26: "at the ready and are only
   shown if search responds with a highlighting"). A set whose annotations all are
   `supplementing` alone, each on a region and no time (`isRegionText`, `core/annotations.ts`:

@@ -44,9 +44,9 @@
  *   - A form control the look draws in its own way (a language's code, an eye for hiding
  *     a set) stays the browser's in base.css, its focus and its state with it
  *     (`drawnByTheLook`; WCAG 2.4.7): base.css never hides what nothing draws again.
- *   - What lies over other content (a popover, a menu, a sticky heading, the panel over
- *     the page) is a surface in the page's own colors, `Canvas` and `CanvasText`, so no
- *     words show through it (`SURFACES`; WCAG 1.4.3). A page's look paints its own.
+ *   - What lies over other content (a popover, a menu, the panel over the page) is a
+ *     surface in the page's own colors, `Canvas` and `CanvasText`, so no words show
+ *     through it (`SURFACES`; WCAG 1.4.3). A page's look paints its own.
  *   - A bar a press drags, a split's handle between its panes, is painted in the text's
  *     own color, as a glyph is (`BARS`), so it is always there to find, with the room its
  *     area to grab reaches into kept beside it, clear of the controls there (WCAG 2.5.8).
@@ -138,11 +138,9 @@ export const SURFACES = [
   "clover-canvas-transport",
   "clover-canvas-transport-options",
   "clover-canvas-captions-cue",
-  // What sticks in a pane that scrolls under it, and the bar holding the close button of a
-  // pane its Split floats over the others.
-  "clover-sections-heading",
-  "clover-content-search-field",
-  "clover-transcript-find",
+  // The bar holding the close button of a pane its Split floats over the others. Nothing
+  // scrolls under the Panel's headings, nor a held part's field (Mat, 2026-12-12): a box
+  // of its own scrolls under them, so they take the page's ground.
   "clover-split-close",
   // An item's whole label over the strip, and a recording's length over its picture.
   "clover-items-label-full",

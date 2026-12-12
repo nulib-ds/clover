@@ -129,90 +129,93 @@
   }
 }
 
-/* Where the next chunk of cues is asked for (`Transcript.tsx`): no room of its own. */
-.clover-transcript-more {
-  height: 1px;
-  margin-top: -1px;
+/* The cues, or the words, in a box of their own (`Transcript.tsx`). */
+.clover-transcript-scroll {
+  display: flex;
+  flex-direction: column;
 }
 
 /*
  * Held in view (`sticky`; Mat, 2026-10-26: as the Panel's Search is): the find field and
- * its steps, on Clover's background with `xs` of it above and below (drawn back by as
- * much, so nothing moves at rest), at the top of the box that scrolls the cues
- * (`--clover-transcript-top` to set it lower), or in an accordion under the stuck
- * headings, up to its own (`ui/Sections.css`). A cue scrolled to or followed lands clear
- * of it and of the fade under it (WCAG 2.4.11). Where the headings scroll, so does it.
+ * its steps stay where they are, and the cues scroll in a box of their own under them, as
+ * Search's results do (`Search.css`), in whatever holds the part to a height (a Panel's
+ * open section, Document's aside, a box of the page's own), so nothing passes under the
+ * field and whatever is behind the part, the page's own ground, shows everywhere (Mat,
+ * 2026-12-12). Where nothing holds it to a height, it runs on as it would unheld. The box
+ * reaches out to the edges of what holds the part where that says how far
+ * (`--clover-held-reach` at its sides, `--clover-held-end` under it), its content kept in
+ * place by as much padding, so its scrollbar is at the edge. A cue scrolled to, followed
+ * or focused comes to rest `s` clear of its edges, its focus ring whole.
  */
-.clover-transcript {
-  --clover-transcript-at: var(--clover-transcript-top, 0px);
+.clover-transcript[data-sticky] {
+  min-height: 0;
+  max-height: 100%;
 }
 
-.clover-sections[data-layout="accordion"] .clover-transcript {
-  --clover-transcript-at: calc(
-    var(--clover-sections-inset-start, 0px) +
-      var(--clover-sections-total, 0px) - var(--clover-sections-after, 0px)
-  );
+.clover-transcript[data-sticky] > :not(.clover-transcript-scroll) {
+  flex: none;
 }
 
-.clover-transcript[data-sticky] > .clover-transcript-find {
-  position: sticky;
-  z-index: 1;
-  top: var(--clover-transcript-at);
-  margin-block: calc(-1 * var(--clover-space-xs));
-  padding-block: var(--clover-space-xs);
-  background-color: var(--clover-color-secondary, #fff);
+.clover-transcript[data-sticky] > .clover-transcript-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin-inline: calc(-1 * var(--clover-held-reach, 0px));
+  padding-inline: var(--clover-held-reach, 0px);
+  padding-bottom: var(--clover-held-end, 0px);
+  overflow-y: auto;
+  scroll-padding-block: var(--clover-space-s);
 }
 
-.clover-transcript[data-sticky] .clover-transcript-cue > label,
-.clover-transcript[data-sticky] .clover-transcript-cue > label > input {
-  scroll-margin-top: calc(
-    var(--clover-transcript-at) + var(--clover-transcript-find, 0px) +
-      var(--clover-space-l)
-  );
-}
+/*
+ * The box shows that it scrolls, faintly, as Search's results do: a soft shadow at its
+ * top once it has scrolled, and at its foot while there is more, holding at its edges
+ * (sticky) and taking no room. Its scroll drives them, no script; where that is not
+ * supported, there are none.
+ */
+@supports (timeline-scope: --clover-transcript-scroll) {
+  .clover-transcript[data-sticky] > .clover-transcript-scroll {
+    scroll-timeline: --clover-transcript-scroll block;
+  }
 
-/* The cues fade into the held field as they pass under it, as Search's hits do. */
-@supports (animation-timeline: scroll()) {
-  .clover-transcript[data-sticky] > .clover-transcript-find::after {
+  .clover-transcript[data-sticky] > .clover-transcript-scroll::before,
+  .clover-transcript[data-sticky] > .clover-transcript-scroll::after {
     content: "";
-    position: absolute;
-    top: 100%;
-    inset-inline: 0;
-    height: var(--clover-space-l);
+    position: sticky;
+    z-index: 2;
+    display: block;
+    flex: none;
+    height: var(--clover-space-xs);
     background: linear-gradient(
-      to bottom,
-      var(--clover-color-secondary, #fff),
+      var(--clover-transcript-shade),
+      rgb(0 0 0 / 0.05),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--clover-space-m),
+      #000 calc(100% - var(--clover-space-m)),
       transparent
     );
     opacity: 0;
     pointer-events: none;
     animation: clover-shade linear both;
-    animation-timeline: scroll();
+    animation-timeline: --clover-transcript-scroll;
+  }
+
+  .clover-transcript[data-sticky] > .clover-transcript-scroll::before {
+    --clover-transcript-shade: to bottom;
+    top: 0;
+    margin-bottom: calc(-1 * var(--clover-space-xs));
     animation-range: 0 var(--clover-space-m);
   }
 
-  .clover-sections[data-layout="accordion"]
-    > [data-open="true"]:has(
-      .clover-transcript[data-sticky] .clover-transcript-find
-    )
-    > .clover-sections-heading
-    > button::after {
-    content: none;
-  }
-}
-
-.clover-sections[data-layout="accordion"][data-stacks="off"]
-  .clover-transcript[data-sticky]
-  > .clover-transcript-find {
-  position: relative;
-  top: auto;
-}
-
-@media (max-height: 32rem) {
-  .clover-sections[data-layout="accordion"]
-    .clover-transcript[data-sticky]
-    > .clover-transcript-find {
-    position: relative;
-    top: auto;
+  /* From the box's own edge: a sticky offset is from inside its padding. */
+  .clover-transcript[data-sticky] > .clover-transcript-scroll::after {
+    --clover-transcript-shade: to top;
+    bottom: calc(-1 * var(--clover-held-end, 0px));
+    margin-top: calc(-1 * var(--clover-space-xs));
+    animation-direction: reverse;
+    animation-range: calc(100% - var(--clover-space-m)) 100%;
   }
 }

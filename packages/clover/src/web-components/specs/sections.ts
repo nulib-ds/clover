@@ -166,7 +166,7 @@ export const searchDocs: ElementDocs = {
     },
     sticky: {
       description:
-        "Keeps the field in view while the results scroll: at the top of the box that scrolls them, or under a panel accordion's stuck headings.",
+        "Keeps the field in view while the results scroll in a box of their own under it, inside whatever holds the element to a height (a panel's open section, a box of the page's own); where nothing does, they run on with the page.",
     },
   },
 };
@@ -212,7 +212,7 @@ export const transcriptDocs: ElementDocs = {
     },
     sticky: {
       description:
-        "The find field held in view as the cues scroll under it: at the top of the box that scrolls them, or under a panel accordion's stuck headings.",
+        "The find field held in view as the cues scroll in a box of their own under it, inside whatever holds the element to a height (a panel's open section, a box of the page's own); where nothing does, they run on with the page. A plain-text transcript scrolls with what holds it.",
     },
     size: {
       description:

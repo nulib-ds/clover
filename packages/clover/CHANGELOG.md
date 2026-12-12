@@ -11,6 +11,46 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.14.6] - 2026-12-12
+
+### Changed
+
+- **The Panel's open section scrolls in a box of its own between the headings**, as a
+  code editor's sidebar does, where the headings stuck over it at the top and the foot
+  of the pane. Nothing passes under a heading now, so a heading paints no ground: the
+  page shows through it, where the stuck headings showed as darker bands on any page
+  whose ground was not Clover's own, and a fast scroll let what they covered flash past
+  them. The same for tabs, whose row stays as their panel scrolls. Where a box holds the
+  Panel to a height (a template's pane, a box of the page's own), `Sections` measures
+  the room the headings leave and marks the list `data-fit`; on a page that grows with
+  it, on a screen under 32rem tall, or where the room would leave the open section
+  under two lines of its text, the sections run on as before and what holds them
+  scrolls. The open box is a tab stop while it scrolls, as a tab panel is, and what
+  takes the keyboard's focus in it comes to rest whole in it, in Firefox too (WCAG
+  2.1.1, 2.4.11). In base.css the headings, Search's field and the Transcript's find
+  field are no longer surfaces painted in the page's `Canvas`.
+- **A held Search or Transcript (`sticky`) keeps its field where it is and scrolls its
+  list in a box under it** (`.clover-content-search-results`,
+  `.clover-transcript-scroll`), wherever something holds it to a height: a Panel's open
+  section, Document's aside, a box of the page's own. Where nothing does, the list runs
+  on with the page. A plain-text transcript, which has no field, is not held.
+  `--clover-content-search-top` and `--clover-transcript-top` are gone with the field
+  stuck over its list. Budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`): `templates.css` 5,700 B gzip and `spacing.css` 4,600 B,
+  where the open section's box and the held lists set their room; `base.css` is 280 B
+  lighter.
+
+### Fixed
+
+- **A Search result or a Transcript cue an arrow key reaches comes to rest whole in
+  sight in Safari too.** Where a press brought focus to the list first, WebKit shows no
+  focus an arrow key then moves, and Clover left such a row where the browser put it:
+  under load, a row whose neighbors were still taking their height could rest past the
+  window's foot (WCAG 2.4.11). A row the keyboard reaches is now brought into sight in
+  every box that scrolls it and the window, in every browser. Budgets raised to the next
+  50 B over what is measured, as web components: a page with a Canvas alone 97,950 B
+  gzip, a Document 159,850 B and a layout of containers 138,050 B.
+
 ## [4.14.5] - 2026-12-10
 
 ### Fixed

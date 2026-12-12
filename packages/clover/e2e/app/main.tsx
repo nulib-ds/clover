@@ -233,7 +233,8 @@ function Scene() {
         </Clover.Root>
       );
     case "panel":
-      // A template's pane, as narrow as a phone's: it scrolls, so the headings stick.
+      // A template's pane, as narrow as a phone's, of a height of its own: the open
+      // section scrolls in a box between the headings, or, too short, the pane does.
       return (
         <Clover.Root iiifContent={content} request={request}>
           <div
