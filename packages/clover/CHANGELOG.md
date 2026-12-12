@@ -11,6 +11,15 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.14.7] - 2026-12-12
+
+### Fixed
+
+- **Document's search field sits level in its toolbar capsule again.** Since 4.14.6 the
+  results' box, empty there, kept its place under the field, so once a search found
+  something the capsule grew taller than the field, leaving a band of its dark fill
+  under it. Nothing to change on your side.
+
 ## [4.14.6] - 2026-12-12
 
 ### Changed
