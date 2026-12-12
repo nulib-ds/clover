@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.14.6] - 2026-12-12
+
 ### Changed
 
 - **The Panel's open section scrolls in a box of its own between the headings**, as a
