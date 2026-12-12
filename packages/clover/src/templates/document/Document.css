@@ -422,9 +422,11 @@
   color: var(--clover-color-primary, #1a1d1e);
 }
 
-/* Its hits are the aside's to list. */
-.clover-template-document-search
-  :is(.clover-content-search-group, .clover-content-search-more) {
+/*
+ * Its hits are the aside's to list: their box goes whole, so the field is all the
+ * capsule holds, and no gap is left under it.
+ */
+.clover-template-document-search .clover-content-search-results {
   display: none;
 }
 
