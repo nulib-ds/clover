@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.14.7] - 2026-12-12
+
 ### Fixed
 
 - **Document's search field sits level in its toolbar capsule again.** Since 4.14.6 the
