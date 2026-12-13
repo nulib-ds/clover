@@ -14,7 +14,10 @@
     "video",
     "3d",
     "map",
-    "accessibility"
+    "accessibility",
+    "mcp",
+    "mcp-apps",
+    "model-context-protocol"
   ],
   "homepage": "https://clover.iiif.library.northwestern.edu/",
   "bugs": {
@@ -33,7 +36,8 @@
   },
   "sideEffects": [
     "*.css",
-    "./dist/web-components/**"
+    "./dist/web-components/**",
+    "./mcp/viewer/src/no-eval.ts"
   ],
   "exports": {
     ".": {
@@ -103,6 +107,11 @@
     },
     "./web-components/three": "./dist/web-components/three.mjs",
     "./web-components/custom-elements.json": "./dist/web-components/custom-elements.json",
+    "./mcp": {
+      "types": "./dist/mcp/index.d.mts",
+      "import": "./dist/mcp/index.mjs",
+      "default": "./dist/mcp/index.mjs"
+    },
     "./styles.css": "./dist/styles.css",
     "./styles/*.css": "./dist/styles/*.css",
     "./templates.css": "./dist/templates.css",
@@ -114,6 +123,9 @@
   "module": "./dist/index.mjs",
   "customElements": "./dist/web-components/custom-elements.json",
   "types": "./dist/index.d.mts",
+  "bin": {
+    "clover": "./dist/mcp/bin.mjs"
+  },
   "files": [
     "dist",
     "!dist/**/.vite",
@@ -125,18 +137,21 @@
   "scripts": {
     "prepublishOnly": "npm run build && npm run test:build",
     "clean": "rimraf dist llms.txt",
-    "build": "npm run clean && vite build && node build/styles.mjs && npm run build:types && npm run build:web-components && npm run build:sizes && npm run build:guide",
+    "build": "npm run clean && vite build && node build/styles.mjs && npm run build:types && npm run build:web-components && npm run build:sizes && npm run build:mcp && npm run build:guide",
     "test": "vitest",
-    "test:ci": "vitest run && vitest run --config vitest.preact.config.mjs",
-    "test:build": "node --test build/*.test.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:ci": "vitest run && vitest run --config vitest.preact.config.mjs && vitest run --config mcp/vitest.config.mjs",
+    "test:build": "node --test build/*.test.mjs mcp/build/*.test.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p mcp/tsconfig.json",
     "build:types": "dts-bundle-generator --project tsconfig.json --out-file dist/index.d.mts src/index.ts --no-check && dts-bundle-generator --project tsconfig.json --out-file dist/templates/index.d.mts src/templates/index.ts --no-check && dts-bundle-generator --project tsconfig.json --out-file dist/map/index.d.mts src/map/index.ts --no-check && dts-bundle-generator --project tsconfig.json --out-file dist/three/index.d.mts src/three/index.ts --no-check && dts-bundle-generator --project tsconfig.json --out-file dist/helpers/index.d.mts src/helpers/index.ts --no-check && node build/entry-types.mjs",
     "build:web-components": "vite build --config build/web-components.config.mjs && cp build/web-components-loader.js dist/web-components/index.umd.js && vite build --config build/web-components-viewer.config.mjs && node build/dedupe-viewer.mjs && cp build/web-components-loader.js dist/web-components/viewer/index.umd.js && node build/custom-elements.mjs",
     "build:sizes": "node build/sizes.mjs",
+    "build:mcp": "node mcp/build/build.mjs && dts-bundle-generator --project mcp/tsconfig.json --out-file dist/mcp/index.d.mts mcp/src/index.ts --no-check --external-imports @modelcontextprotocol/server",
     "build:guide": "node ../../scripts/build-package-guide.mjs",
     "check:first-view": "node build/first-view.mjs",
     "budgets": "node build/budgets.mjs",
-    "e2e": "playwright test --config=e2e/playwright.config.ts"
+    "e2e": "playwright test --config=e2e/playwright.config.ts",
+    "e2e:mcp": "npm run build:mcp && playwright test --config=mcp/e2e/playwright.config.ts",
+    "check:mcp-consumer": "node mcp/e2e/consumer/run.mjs"
   },
   "dependencies": {
     "@iiif/parser": "^4.0.3",
@@ -146,20 +161,29 @@
     "maplibre-gl": "6.11.1"
   },
   "peerDependencies": {
+    "@modelcontextprotocol/server": "^2.0.0",
     "react": "^18.2.0 || ^19.0.0",
     "react-dom": "^18.2.0 || ^19.0.0",
     "three": "^0.186.1"
   },
   "peerDependenciesMeta": {
+    "@modelcontextprotocol/server": {
+      "optional": true
+    },
     "three": {
       "optional": true
     }
   },
   "devDependencies": {
     "@iiif/helpers": "^4.0.0",
+    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/server": "2.5.0",
     "@types/three": "^0.186.0",
     "preact": "^10.27.3",
-    "three": "^0.186.1"
+    "systemjs": "6.15.1",
+    "three": "^0.186.1",
+    "zod": "^4.6.7"
   },
-  "version": "4.14.9"
+  "version": "4.15.0"
 }

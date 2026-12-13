@@ -108,11 +108,20 @@ const under = (level: number) =>
  * (AGENTS.md; WCAG 1.3.1), unless the layout set it. Side by side, each resource's Label
  * is a heading at that level, unless the layout chose its element, so one is told from
  * the next (`TITLE_EACH`, `layout.ts`).
+ *
+ * In a frame of its own (`own`: a conversation's, which is a document by itself, with no
+ * heading over it) there is no outline to keep to, so its parts title as the layout gives
+ * them. Side by side, each resource is still titled, as anywhere.
  */
-function outlined(layout: Layout, notes: string[], level: number): Layout {
+function outlined(
+  layout: Layout,
+  notes: string[],
+  level: number,
+  own = false,
+): Layout {
   if (isViewer(layout)) {
     // The Viewer titles at 2 by default: only another level is written in.
-    if (level === 2 || layout.viewer.props?.headingLevel !== undefined)
+    if (own || level === 2 || layout.viewer.props?.headingLevel !== undefined)
       return layout;
     notes.push(
       `Gave the Viewer headingLevel ${level}: the preview sits under ${under(level)}.`,
@@ -146,18 +155,24 @@ function outlined(layout: Layout, notes: string[], level: number): Layout {
         const told = notes.findIndex((note) => note.endsWith(TITLE_EACH));
         if (told >= 0) notes.splice(told, 1);
         notes.push(
-          `Gave Label \`as\` h${level}: side by side, a heading titles each resource, under ${under(level)}.`,
+          own
+            ? `Gave Label \`as\` h${level}: side by side, a heading titles each resource.`
+            : `Gave Label \`as\` h${level}: side by side, a heading titles each resource, under ${under(level)}.`,
         );
         return { ...node, props: { ...node.props, as: `h${level}` } };
       }
+      if (own) return node;
+      // What a part holds, a Split's panes, is leveled as what the layout holds is.
+      const children = node.children && walk(node.children);
+      const held = children ? { ...node, children } : node;
       const info = findPart(node.part)?.props.find(
         (prop) => prop.prop === "headingLevel",
       );
       const where = info?.description.match(/^(Alone|Inside a root):/)?.[1];
       const reads = info && !(where === "Alone" && inRoot);
-      if (!reads || node.props?.headingLevel !== undefined) return node;
+      if (!reads || node.props?.headingLevel !== undefined) return held;
       set.push(node.part);
-      return { ...node, props: { ...node.props, headingLevel: level } };
+      return { ...held, props: { ...node.props, headingLevel: level } };
     });
   const parts = walk(layout.parts);
   if (set.length)
@@ -169,9 +184,17 @@ function outlined(layout: Layout, notes: string[], level: number): Layout {
 
 /**
  * A preview, from what an agent gives (`layout`, `capability`) on the page at `route`, in
- * a frame whose titles take `level` (`levelUnder`; 2 under the page's title).
+ * a frame whose titles take `level` (`levelUnder`; 2 under the page's title). `frame` is
+ * where it is drawn: on a docs `page`, or in a frame of its `own`, as Clover for MCP
+ * servers draws one in a conversation (`packages/clover/mcp/src/preview.ts`), where no
+ * heading of a page's is over it.
  */
-export function planPreview(input: unknown, route: string, level = 2): Planned {
+export function planPreview(
+  input: unknown,
+  route: string,
+  level = 2,
+  frame: "page" | "own" = "page",
+): Planned {
   const given =
     input && typeof input === "object"
       ? (input as Record<string, unknown>)
@@ -279,7 +302,7 @@ export function planPreview(input: unknown, route: string, level = 2): Planned {
     sample = placed.map(sampleOfPart).find(Boolean);
   }
   if (!own && !addresses) sample ??= "paged";
-  const drawn = outlined(layout, notes, level);
+  const drawn = outlined(layout, notes, level, frame === "own");
   const address =
     addresses?.[0] ?? layout.resource ?? publishedAddress(RESOURCES[sample!]);
   const names = isViewer(drawn)

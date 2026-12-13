@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  CONTROLS_NOTE,
   MOST_BESIDE,
   TITLE_EACH,
   checkLayout,
   closest,
   layoutSchema,
   titled,
+  toggledIds,
 } from "./layout";
 import { catalog } from "./catalog";
 
@@ -141,6 +143,45 @@ describe("checkLayout", () => {
     });
   });
 
+  it("takes a resource given whole, as JSON, and holds it as its text", () => {
+    const manifest = {
+      id: "https://example.org/made",
+      type: "Manifest",
+      items: [],
+    };
+    const text = JSON.stringify(manifest);
+    expect(checkLayout({ resource: manifest, viewer: {} }).layout).toEqual({
+      resource: text,
+      viewer: {},
+    });
+    expect(
+      checkLayout({ resource: `  ${text}\n`, parts: [{ part: "Body" }] })
+        .layout,
+    ).toEqual({ resource: text, parts: [{ part: "Body" }] });
+    // Beside an address, to compare; and as the Root's or the Viewer's own.
+    expect(
+      checkLayout({
+        resources: ["https://example.org/a.json", manifest],
+        parts: [{ part: "Body" }],
+      }).layout,
+    ).toMatchObject({ resources: ["https://example.org/a.json", text] });
+    expect(
+      checkLayout({
+        root: { iiifContent: manifest },
+        parts: [{ part: "Body" }],
+      }).layout,
+    ).toEqual({ resource: text, parts: [{ part: "Body" }] });
+    expect(
+      checkLayout({ viewer: { props: { iiifContent: manifest } } }).layout,
+    ).toEqual({ resource: text, viewer: {} });
+    // Neither text nor an object is no resource.
+    for (const resource of [[manifest], 7, ""])
+      expect(errors({ resource, viewer: {} })[0]).toMatchObject({
+        at: "resource",
+        says: "The resource is an address or a content state, as text, or the resource itself, as JSON.",
+      });
+  });
+
   it("takes the Viewer in a template, its props the template's and the Viewer's", () => {
     expect(
       checkLayout({
@@ -179,7 +220,7 @@ describe("checkLayout", () => {
       expect.objectContaining({
         level: "note",
         at: "resources",
-        says: "Read the one address in `resources` as the layout's `resource`.",
+        says: "Read the one resource in `resources` as the layout's `resource`.",
       }),
     ]);
     const both = checkLayout({ resource: a, resources: [a, b], parts });
@@ -247,7 +288,7 @@ describe("checkLayout", () => {
       errors({ resources: "https://example.org/a.json", parts: [] })[0],
     ).toMatchObject({
       at: "resources",
-      says: "Resources are a list of addresses, or content states, as text: two to four, shown side by side.",
+      says: "Resources are a list, each an address or a content state, as text, or the resource itself, as JSON: two to four, shown side by side.",
     });
     expect(errors({ resources: [1, 2], parts: [{ part: "Body" }] })[0].at).toBe(
       "resources",
@@ -263,6 +304,51 @@ describe("checkLayout", () => {
     ).toBe(
       `Side by side holds ${MOST_BESIDE} resources at most: each loads and draws apart.`,
     );
+  });
+
+  it("finds what each toggle shows and hides, and says of one that names nothing here", () => {
+    const pane = (id: string) => ({
+      part: "SplitPane",
+      props: { id },
+      children: [{ part: "Annotations" }],
+    });
+    const toggle = (controls: string) => ({
+      part: "PanelToggle",
+      props: { controls },
+    });
+    const parts = [
+      {
+        part: "Split",
+        children: [
+          {
+            part: "SplitPane",
+            children: [
+              { part: "Body", children: [toggle("side"), toggle("side")] },
+            ],
+          },
+          { part: "SplitHandle" },
+          pane("side"),
+        ],
+      },
+    ];
+    // Each id once, however many toggles name it.
+    expect(toggledIds(parts)).toEqual(["side"]);
+    expect(notes({ parts })).toEqual([]);
+    // A toggle naming what the layout does not hold: the page's, which HTML finds alone.
+    const elsewhere = {
+      parts: [{ part: "Body", children: [toggle("page-panel")] }],
+    };
+    expect(toggledIds(elsewhere.parts)).toEqual([]);
+    expect(notes(elsewhere)).toEqual([
+      {
+        level: "note",
+        at: "parts[0].children[0].props.controls",
+        says: CONTROLS_NOTE,
+      },
+    ]);
+    expect(checkLayout(elsewhere).ok).toBe(true);
+    // A toggle naming nothing at all.
+    expect(notes({ parts: [{ part: "PanelToggle" }] })).toHaveLength(1);
   });
 
   it("says what a layout is when it is not one", () => {
@@ -302,10 +388,14 @@ describe("layoutSchema", () => {
       "Gallery",
     ]);
     // Loose in the schema, strict in the check, which says what is wrong.
+    expect(schema.properties.resource).toEqual({
+      type: ["string", "object"],
+      description: expect.stringMatching(/the resource itself, as JSON/),
+    });
     expect(schema.properties.resources).toEqual({
       type: "array",
-      items: { type: "string" },
-      description: expect.stringMatching(/two to four addresses/),
+      items: { type: ["string", "object"] },
+      description: expect.stringMatching(/two to four/),
     });
   });
 });

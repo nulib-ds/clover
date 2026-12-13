@@ -1,0 +1,518 @@
+/*
+ * A place in a resource, as an answer names one, and the IIIF Clover reads it as.
+ *
+ * To answer about an item, a model says where to look: a Canvas, a region of it, a time
+ * in it. It names the Canvas by its place among the resource's (1 is the first) or by its
+ * id, a region in the Canvas's own pixels, and a time in seconds. Each is checked here
+ * against what the resource has, in whichever version of IIIF it came (`iiif.ts`): the
+ * Canvas is one of its own, the region lies within its width and height, the time
+ * within its duration. What does not hold is said with how to put it right, and nothing
+ * is drawn.
+ *
+ * What holds is written as IIIF that Clover reads today, and nothing is written to the
+ * resource itself: a content state, which opens it at the place
+ * (`content/docs/content-state.mdx`), and an AnnotationPage of annotations made in the
+ * conversation, labeled as the conversation's, which a Root lists with the resource's
+ * own (`content/docs/annotations.mdx`, "Pages of your own"). An annotation's words are
+ * plain text, and are marked so, so Clover reads them as text and never as markup.
+ *
+ * A resource given whole, as JSON, has no address for a content state to name: it opens
+ * at a place by its own `start`, as IIIF has a Manifest say where to begin, set on a copy
+ * of it (`startingAt`), and the JSON given is left as it was.
+ */
+import type { Issue } from "./engine";
+import { asList, asRecord, itemsOf, resourceId, resourceType } from "./iiif";
+
+export type ContainerType = "Canvas" | "Timeline" | "Scene";
+
+/** One of a resource's containers, as far as a place is checked against it. */
+export interface Container {
+  id: string;
+  type: ContainerType;
+  width?: number;
+  height?: number;
+  /** In seconds. */
+  duration?: number;
+}
+
+/** What a resource gives a place to be in. */
+export interface Places {
+  /** The resource's type, by IIIF's name for it. */
+  type: string;
+  /**
+   * Where its Manifest is read from: what a content state names its Canvas `partOf`, so
+   * Clover opens it from an address that answers. A Canvas, Timeline or Scene given by
+   * itself has none, nor a resource given whole, as JSON.
+   */
+  manifest?: string;
+  containers: Container[];
+}
+
+/** A place that holds: the container, and where in it. */
+export interface Placed {
+  container: Container;
+  /** `[x, y, width, height]`, in the container's own pixels. */
+  region?: [number, number, number, number];
+  /** `[from]` or `[from, to]`, in seconds. */
+  time?: [number] | [number, number];
+}
+
+/** An annotation made in the conversation, at a place that holds. */
+export interface Annotated extends Placed {
+  text: string;
+  language?: string;
+}
+
+/** The most text an annotation holds, and the most annotations a view is given. */
+export const MOST_TEXT = 1000;
+export const MOST_ANNOTATIONS = 50;
+
+/** What lists annotations made in the conversation, apart from the resource's own. */
+export const CONVERSATION_LABEL = "From this conversation";
+/** The page's id, and each annotation's under it: no address answers for either. */
+export const CONVERSATION_PAGE = "urn:clover-mcp:conversation";
+
+const CONTAINERS = new Set<string>(["Canvas", "Timeline", "Scene"]);
+
+const size = (value: unknown): number | undefined =>
+  typeof value === "number" && Number.isFinite(value) && value > 0
+    ? value
+    : undefined;
+
+const containerOf = (value: unknown): Container | null => {
+  const record = asRecord(value);
+  const id = resourceId(record);
+  const type = resourceType(record);
+  if (!record || !id || !CONTAINERS.has(type)) return null;
+  const [width, height, duration] = [
+    size(record.width),
+    size(record.height),
+    size(record.duration),
+  ];
+  return {
+    id,
+    type: type as ContainerType,
+    ...(width && height && { width, height }),
+    ...(duration && { duration }),
+  };
+};
+
+/**
+ * What a resource gives a place to be in: a Manifest's containers, read from `address`
+ * (none for one given whole, as JSON), or a Canvas, Timeline or Scene given by itself.
+ * Any other resource has none.
+ */
+export const placesOf = (json: unknown, address?: string): Places => {
+  const type = resourceType(json);
+  if (type === "Manifest") {
+    return {
+      type,
+      ...(address && { manifest: address }),
+      containers: (itemsOf(json) ?? []).flatMap((item) => {
+        const container = containerOf(item);
+        return container ? [container] : [];
+      }),
+    };
+  }
+  const alone = containerOf(json);
+  return { type, containers: alone ? [alone] : [] };
+};
+
+/** Why a resource has no place to name, for the agent that named one; nothing where it has. */
+export const noPlaces = ({ type, containers }: Places): string | undefined => {
+  if (containers.length) return undefined;
+  if (type === "Manifest")
+    return "This Manifest lists no Canvases, so there is no place in it to name.";
+  if (type === "Collection")
+    return "A place is in a Manifest's Canvases, and this resource is a Collection: give one of its Manifests as the resource.";
+  return `A place is in a Manifest's Canvases, and this resource is ${/^[AEIOU]/.test(type) ? "an" : "a"} ${type}.`;
+};
+
+const isNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+/** Four numbers, as a list, or as a fragment writes them: `xywh=10,20,300,400`. */
+const fourOf = (value: unknown): number[] | undefined => {
+  const given =
+    typeof value === "string" && /^(xywh=)?[\d.]+(,[\d.]+){3}$/.test(value)
+      ? value.replace("xywh=", "").split(",").map(Number)
+      : value;
+  return Array.isArray(given) && given.length === 4 && given.every(isNumber)
+    ? given
+    : undefined;
+};
+
+/** A time, as a number, a list, or as a fragment writes one: `t=42,50`. */
+const timeOf = (value: unknown): number[] | undefined => {
+  const given =
+    typeof value === "string" && /^(t=)?[\d.]+(,[\d.]+)?$/.test(value)
+      ? value.replace("t=", "").split(",").map(Number)
+      : isNumber(value)
+        ? [value]
+        : value;
+  return Array.isArray(given) &&
+    (given.length === 1 || given.length === 2) &&
+    given.every(isNumber)
+    ? given
+    : undefined;
+};
+
+/** Seconds, to the hundredth, as a fragment writes them. */
+const seconds = (value: number) => String(Math.round(value * 100) / 100);
+
+/**
+ * A place as an answer gives it, checked against the resource: its container, and the
+ * region and time where it names them. What does not hold is added to `issues`, each
+ * with where it is (`at`) and how to put it right.
+ */
+export function placeOf(
+  given: unknown,
+  at: string,
+  places: Places,
+  issues: Issue[],
+): Placed | undefined {
+  const wrong = (where: string, says: string) => {
+    issues.push({ level: "error", at: where, says });
+    return undefined;
+  };
+  const input = asRecord(given);
+  if (!input)
+    return wrong(
+      at,
+      'A place is an object: { "canvas": 2, "region": [x, y, width, height], "time": [from, to] }, each where it applies.',
+    );
+
+  const count = places.containers.length;
+  const among =
+    count === 1
+      ? "The resource has one Canvas"
+      : `The resource has ${count} Canvases`;
+  const asked = input.canvas;
+  const nth =
+    typeof asked === "string" && /^\d+$/.test(asked) ? Number(asked) : asked;
+  let container: Container | undefined;
+  if (asked === undefined || asked === null) container = places.containers[0];
+  else if (typeof nth === "number") {
+    container = Number.isInteger(nth) ? places.containers[nth - 1] : undefined;
+    if (!container)
+      return wrong(
+        `${at}.canvas`,
+        count === 1
+          ? `${among}: leave \`canvas\` out, or give 1.`
+          : `${among}: \`canvas\` is one's place among them, 1 to ${count}, or its id.`,
+      );
+  } else {
+    container = places.containers.find((each) => each.id === asked);
+    if (!container)
+      return wrong(
+        `${at}.canvas`,
+        `${among}, and none has that id: give one's place among them, 1 to ${count}, or leave \`canvas\` out for the first.`,
+      );
+  }
+
+  const name = `${container.type} ${places.containers.indexOf(container) + 1}`;
+  const placed: Placed = { container };
+  let holds = true;
+
+  if (input.region !== undefined && input.region !== null) {
+    const region = fourOf(input.region);
+    const where = `${at}.region`;
+    if (!region) {
+      wrong(
+        where,
+        "`region` is [x, y, width, height]: four numbers, in the Canvas's own pixels.",
+      );
+      holds = false;
+    } else {
+      const [x, y, width, height] = region;
+      if (!container.width || !container.height) {
+        wrong(
+          where,
+          `${name} has no width and height, so no region of it to show: leave \`region\` out.`,
+        );
+        holds = false;
+      } else if (x < 0 || y < 0 || width <= 0 || height <= 0) {
+        wrong(
+          where,
+          "A region's x and y are 0 or more, and its width and height more than 0.",
+        );
+        holds = false;
+      } else if (x + width > container.width || y + height > container.height) {
+        wrong(
+          where,
+          `${name} is ${container.width} by ${container.height}, and this region reaches past it.`,
+        );
+        holds = false;
+      } else placed.region = [x, y, width, height];
+    }
+  }
+
+  if (input.time !== undefined && input.time !== null) {
+    const time = timeOf(input.time);
+    const where = `${at}.time`;
+    if (!time) {
+      wrong(where, "`time` is seconds: a number, or [from, to].");
+      holds = false;
+    } else {
+      const [from, to] = time;
+      if (!container.duration) {
+        wrong(
+          where,
+          `${name} has no duration, so no time in it to open at: leave \`time\` out.`,
+        );
+        holds = false;
+      } else if (from < 0 || (to !== undefined && to < from)) {
+        wrong(
+          where,
+          "A time is 0 or more, and where it has an end, the end comes after its start: [from, to].",
+        );
+        holds = false;
+      } else if (Math.max(from, to ?? 0) > container.duration) {
+        wrong(
+          where,
+          `${name} is ${seconds(container.duration)} seconds long, and this time reaches past it.`,
+        );
+        holds = false;
+      } else placed.time = to === undefined ? [from] : [from, to];
+    }
+  }
+
+  return holds ? placed : undefined;
+}
+
+/** A language tag, as BCP 47 writes one: `fr`, `pt-BR`, `zh-Hant`. */
+const LANGUAGE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$/;
+
+/**
+ * An annotation as an answer gives it, checked: plain text, bounded, in a language it may
+ * name, at a place that holds.
+ */
+export function annotationOf(
+  given: unknown,
+  at: string,
+  places: Places,
+  issues: Issue[],
+): Annotated | undefined {
+  const input = asRecord(given);
+  const placed = placeOf(given, at, places, issues);
+  if (!input) return undefined;
+  const text = typeof input.text === "string" ? input.text.trim() : "";
+  let holds = Boolean(placed);
+  if (!text) {
+    issues.push({
+      level: "error",
+      at: `${at}.text`,
+      says: "An annotation has `text`: what it says, as plain text.",
+    });
+    holds = false;
+  } else if (text.length > MOST_TEXT) {
+    issues.push({
+      level: "error",
+      at: `${at}.text`,
+      says: `An annotation's text is ${MOST_TEXT.toLocaleString("en-US")} characters at the most: this is ${text.length.toLocaleString("en-US")}.`,
+    });
+    holds = false;
+  }
+  const language = input.language;
+  if (
+    language !== undefined &&
+    language !== null &&
+    !(typeof language === "string" && LANGUAGE.test(language))
+  ) {
+    issues.push({
+      level: "error",
+      at: `${at}.language`,
+      says: 'An annotation\'s `language` is a tag for the language its text is in: "fr", "pt-BR".',
+    });
+    holds = false;
+  }
+  return holds && placed
+    ? {
+        ...placed,
+        text,
+        ...(typeof language === "string" && { language }),
+      }
+    : undefined;
+}
+
+/** A place's fragment, as a target writes it: `xywh=120,80,200,180&t=42,50`. */
+export const fragmentOf = ({ region, time }: Placed): string | undefined => {
+  const parts = [
+    ...(region ? [`xywh=${region.map(Math.round).join(",")}`] : []),
+    ...(time ? [`t=${time.map(seconds).join(",")}`] : []),
+  ];
+  return parts.length ? parts.join("&") : undefined;
+};
+
+/** Presentation 3's context, or, for a Timeline or a Scene, 4's, which defines them. */
+const contextOf = (type: ContainerType) =>
+  `http://iiif.io/api/presentation/${type === "Canvas" ? 3 : 4}/context.json`;
+
+/**
+ * A place as a target that says where it is found: the container, in the Manifest it is
+ * `partOf`, with the region and the time as its selector. What Clover follows to open a
+ * place given as its content.
+ */
+const targetOf = (placed: Placed, manifest?: string) => {
+  const { container } = placed;
+  const source = {
+    id: container.id,
+    type: container.type,
+    ...(manifest && { partOf: [{ id: manifest, type: "Manifest" }] }),
+  };
+  const fragment = fragmentOf(placed);
+  return fragment
+    ? {
+        type: "SpecificResource",
+        source,
+        selector: { type: "FragmentSelector", value: fragment },
+      }
+    : source;
+};
+
+/**
+ * A place as a content state, as Clover writes one of where a view is
+ * (`buildContentState`): an annotation whose target is the container, in the Manifest it
+ * is `partOf`, with the region and the time as its selector.
+ */
+export function stateOf(
+  placed: Placed,
+  places: Places,
+): Record<string, unknown> {
+  const { container } = placed;
+  return {
+    "@context": contextOf(container.type),
+    id: `${container.id}#content-state`,
+    type: "Annotation",
+    motivation: ["contentState"],
+    target: targetOf(placed, places.manifest),
+  };
+}
+
+/**
+ * What a Canvas says of itself that a Manifest of one carries, as Clover makes one of a
+ * Canvas given by itself: `DESCRIPTIVE` in `packages/clover/src/core/load.ts`, which
+ * `places.test.ts` holds this to.
+ */
+export const DESCRIPTIVE = [
+  "summary",
+  "metadata",
+  "requiredStatement",
+  "rights",
+  "provider",
+  "homepage",
+  "seeAlso",
+  "rendering",
+  "thumbnail",
+  "navDate",
+  "partOf",
+];
+
+/** Whether a resource is in Presentation 2, which says where to begin otherwise. */
+export const isVersion2 = (json: unknown) =>
+  /^sc:/.test(String(asRecord(json)?.["@type"] ?? ""));
+
+/**
+ * A resource given whole, as JSON, opened at a place: a copy of it with its `start` there,
+ * as Presentation 3 has a Manifest say where to begin (a Canvas, or a SpecificResource of
+ * one with its region and time as a selector), which Clover opens at as it opens a content
+ * state's target (`selectStart`). A Canvas, Timeline or Scene given by itself is in a
+ * Manifest of one, as Clover shows one (`loneCanvas`): the container's own id, label and
+ * what it says of itself, so Clover tells it from a Manifest that holds it. Presentation 2
+ * says where to begin by its first Sequence's `startCanvas`, a Canvas with no region or
+ * time (`isVersion2`); its Canvas by itself has no such place (`noStart`). The JSON
+ * given is not changed.
+ */
+export function startingAt(
+  json: Record<string, unknown>,
+  placed: Placed,
+): Record<string, unknown> {
+  const { container } = placed;
+  if (isVersion2(json)) {
+    const [first, ...rest] = asList(json.sequences);
+    return {
+      ...json,
+      sequences: [{ ...asRecord(first), startCanvas: container.id }, ...rest],
+    };
+  }
+  const source = { id: container.id, type: container.type };
+  const fragment = fragmentOf(placed);
+  const start = fragment
+    ? {
+        id: `${container.id}#${fragment}`,
+        type: "SpecificResource",
+        source,
+        selector: { type: "FragmentSelector", value: fragment },
+      }
+    : source;
+  if (resourceType(json) === "Manifest") return { ...json, start };
+  const { "@context": context, ...alone } = json;
+  return {
+    "@context": context ?? contextOf(container.type),
+    id: container.id,
+    type: "Manifest",
+    label: alone.label ?? { none: [""] },
+    ...Object.fromEntries(
+      DESCRIPTIVE.filter((key) => alone[key] !== undefined).map((key) => [
+        key,
+        alone[key],
+      ]),
+    ),
+    items: [alone],
+    start,
+  };
+}
+
+/**
+ * Why a resource given whole has no place to open at, where it has none: a Canvas by
+ * itself in Presentation 2, whose way of saying where to begin is a Manifest's.
+ */
+export const noStart = (json: unknown, places: Places): string | undefined =>
+  isVersion2(json) && places.type !== "Manifest"
+    ? "A Canvas by itself in Presentation 2 has no place to open at: give it in a Manifest, as JSON."
+    : undefined;
+
+/**
+ * Annotations made in the conversation, as an AnnotationPage of the conversation's own.
+ * Each comments, in plain text, on its container at its region and time.
+ *
+ * A Root lists the page apart from the resource's own annotations, each target the
+ * container's id with its fragment. Given `places`, the page stands by itself, to be a
+ * view's content: each target also says the Manifest its container is part of, which
+ * Clover then opens at the first annotation, picked, and goes to each in turn.
+ */
+export function pageOf(
+  annotations: Annotated[],
+  places?: Places,
+): Record<string, unknown> {
+  // By itself it is read as a content state is: in 4's context where one is on a Timeline
+  // or a Scene, which 4 defines.
+  const beyond = annotations.find(
+    ({ container }) => container.type !== "Canvas",
+  );
+  return {
+    "@context": contextOf(places && beyond ? beyond.container.type : "Canvas"),
+    id: CONVERSATION_PAGE,
+    type: "AnnotationPage",
+    label: { en: [CONVERSATION_LABEL] },
+    items: annotations.map((annotation, index) => {
+      const fragment = fragmentOf(annotation);
+      return {
+        id: `${CONVERSATION_PAGE}:${index + 1}`,
+        type: "Annotation",
+        motivation: "commenting",
+        body: {
+          type: "TextualBody",
+          value: annotation.text,
+          format: "text/plain",
+          ...(annotation.language && { language: annotation.language }),
+        },
+        target: places
+          ? targetOf(annotation, places.manifest)
+          : fragment
+            ? `${annotation.container.id}#${fragment}`
+            : annotation.container.id,
+      };
+    }),
+  };
+}

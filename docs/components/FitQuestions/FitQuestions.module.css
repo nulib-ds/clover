@@ -1,0 +1,128 @@
+/*
+ * The fitter's worked questions' test page (`FitQuestions.tsx`, `/test/fit`): as the
+ * other test pages are, each layout in a box of the width chosen.
+ */
+.page {
+  padding: 2.618rem 1.618rem 4.236rem;
+}
+
+.title {
+  margin: 0 0 0.618rem;
+  font-size: 1.618rem;
+  font-weight: 700;
+}
+
+.lede {
+  margin: 0 0 1.618rem;
+  max-width: 48rem;
+}
+
+.question {
+  margin-block-start: 2.618rem;
+}
+
+.heading {
+  margin: 0 0 0.382rem;
+  font-size: 1.236rem;
+  font-weight: 700;
+}
+
+.asked {
+  margin: 0 0 0.618rem;
+  max-width: 48rem;
+  color: var(--gray-11);
+}
+
+/* What the fitter says: each term over what it says, muted, as a caption is. */
+.said {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 48rem);
+  gap: 0.236rem 1rem;
+  margin: 0;
+}
+
+.said dt {
+  grid-column: 1;
+  font-weight: 600;
+}
+
+.said dd {
+  grid-column: 2;
+  margin: 0;
+}
+
+/* Under 36rem, each term over what it says. */
+@media (max-width: 36rem) {
+  .said {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .said dt,
+  .said dd {
+    grid-column: 1;
+  }
+}
+
+/*
+ * The box a layout is in: as wide as the switch says, never wider than the page, and
+ * dragged by its corner to any width between (the switch is the way without a drag,
+ * WCAG 2.5.7). Inside, what a conversation's frame gives a layout, as its frame does
+ * (`packages/clover/mcp/viewer/src/viewer.css`): the heights it sets by its width
+ * (`useFrameHeights`), a region's room around a layout of parts, and its parts a space
+ * apart.
+ */
+.box {
+  box-sizing: border-box;
+  min-width: 12rem;
+  max-width: 100%;
+  min-height: 24rem;
+  margin-block-start: 0.618rem;
+  overflow: hidden;
+  resize: horizontal;
+  border-radius: var(--radius-4);
+  box-shadow: var(--card-shadow);
+  background: var(--color-background);
+}
+
+.box[data-room] {
+  padding: var(--clover-inset, 1.618rem);
+}
+
+/* A layout of parts' Root, never a template's own root, which lays itself out. */
+.box[data-room] :global(.clover-root) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--clover-space-m, 1rem);
+}
+
+/* The Default template's Body takes the frame's height, as in a conversation. */
+.box :global(.clover-template-default) {
+  --clover-body-height: inherit;
+}
+
+/*
+ * The Gallery is as tall as its grid, to the frame's most, past which its grid scrolls
+ * in what its header leaves; while its lightbox is open, that tall, as in a frame.
+ */
+.box :global(.clover-template-gallery:not([data-fill-screen])) {
+  box-sizing: border-box;
+  max-height: var(--frame-tall);
+}
+
+.box :global(.clover-template-gallery > .clover-items) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  margin: calc(-1 * var(--clover-items-ring-room, 4px));
+  padding: var(--clover-items-ring-room, 4px);
+}
+
+.box
+  :global(
+    .clover-template-gallery:not([data-fill-screen]):has(
+        > .clover-template-lightbox:not([hidden])
+      )
+  ) {
+  height: var(--frame-tall);
+}

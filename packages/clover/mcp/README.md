@@ -1,0 +1,651 @@
+# @nulib/clover/mcp
+
+[Clover](https://clover.iiif.library.northwestern.edu) for the Model Context Protocol, an
+entry of `@nulib/clover`, two ways:
+
+- **A server, ready to run**: `npx -y @nulib/clover@latest mcp`. It gives an agent such
+  as Claude Code or Codex Clover's agent tools, which find the parts of Clover for what a
+  page needs or for a IIIF resource, check a layout, and write its code in React or as
+  web components. In a host that shows
+  [MCP Apps](https://github.com/modelcontextprotocol/ext-apps), it also shows IIIF
+  content in the conversation: a resource in Clover's Viewer or in a layout of Clover's
+  parts, opened where an answer is.
+- **Clover's Viewer for a server of your own**, as an
+  [MCP App](https://github.com/modelcontextprotocol/ext-apps): `CloverUIResource`, so a
+  tool of your server can show a IIIF resource in the conversation it is called from,
+  and the conversation knows which work is on screen.
+
+It is a project of
+[Northwestern University Libraries](https://www.library.northwestern.edu/).
+
+[Clover's documentation](https://clover.iiif.library.northwestern.edu/docs) ·
+[Repository](https://github.com/nulib-ds/clover/tree/main/packages/clover/mcp) ·
+[Issues](https://github.com/nulib-ds/clover/issues)
+
+## Use it with a coding agent
+
+Your agent starts the server on your computer and speaks to it over stdio. It needs
+Node 20 or later, and installs nothing in your project: the first start fetches Clover
+and what it depends on into npm's cache, so it takes longer than the next.
+
+In Claude Code:
+
+```bash
+claude mcp add clover -- npx -y @nulib/clover@latest mcp
+```
+
+In Codex:
+
+```bash
+codex mcp add clover -- npx -y @nulib/clover@latest mcp
+```
+
+Any agent that starts a server by its command takes the same one. Where servers are
+listed in a file, as in Claude Desktop's `claude_desktop_config.json` and in a
+project's `.mcp.json` for Claude Code:
+
+```json
+{
+  "mcpServers": {
+    "clover": {
+      "command": "npx",
+      "args": ["-y", "@nulib/clover@latest", "mcp"]
+    }
+  }
+}
+```
+
+And in Codex's `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.clover]
+command = "npx"
+args = ["-y", "@nulib/clover@latest", "mcp"]
+```
+
+The server names itself to a client as `clover-mcp`, and has a title, "Clover - Design
+a user experience rooted in IIIF", and Clover's icon, for a client that shows them.
+
+Then ask for what you are building: "Make a page for
+https://iiif.io/api/cookbook/recipe/0219-using-caption-file/manifest.json with its
+captions and a transcript beside the video."
+
+### The tools
+
+- `clover_suggest_layout` finds the parts for what a page needs, in your own words
+  ("captions", "compare two prints", "a map") or by name, for a IIIF resource by its
+  address or as JSON, or for both. It answers with each part, its props and its docs, a
+  layout to start from, and the Viewer's templates beside it. Asked nothing, it says
+  what Clover handles.
+- `clover_compose_layout` checks a layout, the Viewer in a template or parts in a Root,
+  and writes it as a module to save, in React or as web components, with how to install
+  it and what each part loads. A layout that does not hold comes back with what is wrong
+  at each place, and no code.
+- `clover_preview_layout` shows IIIF content in the conversation it is called from, in a
+  host that shows MCP Apps: a resource in Clover's Viewer, or in a layout as
+  `clover_compose_layout` takes one, opened where an answer is. "Show in the
+  conversation", below, has what it takes.
+
+The first two are the tools
+[Clover's documentation](https://clover.iiif.library.northwestern.edu/docs) offers an
+agent in a browser, in the same words and with the same answers. The third has the name
+of the documentation's tool that draws a layout on one of its pages, and a description
+of its own, since it shows one in a conversation. All three only read: nothing is
+written to a resource. Each answers in JSON, as text, and the third in its result's
+structured content too, where the view for the app is.
+
+### Show in the conversation
+
+`clover_preview_layout` takes what to show and, to answer a question about an item,
+where to look. One call may carry several of these:
+
+- `resource`: a IIIF resource's address, a content state, or the resource itself, as
+  JSON. By itself it opens in the Viewer, and the model is given a short summary of the
+  item, labeled as data. A resource given whole is shown as it is given, with nothing
+  read for it and nothing of it said back ("A resource of your own", below).
+- `needs`: what the question needs, in a need's words (`["annotations"]`, `["map"]`,
+  `["compare"]`), as `clover_suggest_layout` reads them. The layout is fitted to them and
+  to what each resource has, so a model names what a question needs and never writes
+  markup ("A layout fitted to the question", below). Not with `layout`.
+- `search`: words to search the resource for, by its Content Search service. Search
+  lists the results beside the Body, the first opened; given with a `layout`, its Root
+  or its Viewer runs them.
+- `resources`: several, each as `resource` takes one: two to four side by side, five to
+  twenty as one Collection made of them for the conversation, which no address answers
+  for.
+- `layout`: the Viewer in a template, or parts in a Root, as `clover_compose_layout`
+  checks one. Two to four resources go side by side, each in a view of its own.
+- `at`: where to open the resource: a Canvas, by its place among the resource's or by
+  its id, a region of it in the Canvas's own pixels, and a time in seconds.
+- `annotations`: annotations made in the conversation, each plain text at a place. They
+  are listed in a page of their own, labeled "From this conversation", apart from the
+  resource's. Given with no `at`, the view opens at the first, picked, with its words
+  beside its region, and goes on to each.
+- `compare`: two to four places in one resource, side by side.
+- `styling`: a look, only where you ask for one or suggest it: `theme` (`"dark"` or
+  `"light"`), `accent` (a color as a hex, `"#4e2a84"`) and `font` (families, as CSS
+  lists them, `"Georgia, serif"`).
+
+Asked where something happens in a video, a model can answer with the video opened at
+that time and a comment on the frame.
+
+#### A layout fitted to the question
+
+Given `needs`, `search` or several `resources`, and no `layout`, the server fits one, by
+rules, to what was asked and to what each resource has:
+
+| Asked for                   | The resource has                | Shown                               |
+| --------------------------- | ------------------------------- | ----------------------------------- |
+| Annotations, comments, tags | Annotations                     | The Body beside Annotations         |
+| Words to `search` for       | A Content Search service        | The Body beside Search, filled in   |
+| What is said                | Captions or a transcript        | The Body beside the Transcript      |
+| Where it is                 | navPlace or georeferencing      | The Body beside the Map             |
+| A table of contents         | Ranges                          | The Body beside Contents            |
+| Comparing two to four       | Two to four `resources`         | A Root for each, side by side       |
+| A set to browse             | A Collection, or more than four | The Viewer in its Gallery template  |
+| A long document             | Eight or more paged views       | The Viewer in its Document template |
+| Only to look                |                                 | The Viewer in its Default template  |
+
+The resource's title is over what is shown, and Items is a pager under the Body where
+there are views to move among. Two or more beside the Body share a Panel, a section
+each. What sits beside the Body takes the golden share of the width, between 14rem and
+24rem, and scrolls in itself. A toggle among the Body's controls shows and hides it, and
+dragging the handle between them past half its narrowest closes it too; where the two
+do not fit side by side, it floats over the Body, opened by that toggle. A need the
+resource cannot meet is said in the answer, never shown as an empty box, and the answer
+says which rule fitted the layout and why.
+
+Annotations given as the resource, an Annotation, an AnnotationPage or an
+AnnotationCollection, are shown where Clover opens them, whatever is asked: georeferences
+alone by the Map by itself, every image they place over one map; annotations on two or
+more Manifests in the Gallery, a cell for each, each opening in its Manifest; those on
+one beside the Body, as the first row, with what else is asked in a Panel. An
+AnnotationCollection is told by its first page, which the server reads too. A
+Collection is shown in the Gallery, whatever is asked of it. Its members are read only
+as each opens, as the Manifest annotations are on is, so a need they may meet is said
+not to be known, never to be missing.
+
+Each is checked before anything is shown: a layout as `clover_compose_layout` checks
+one, and a place or an annotation against the resource's own Canvases, their sizes and
+their durations. What does not hold is answered with what is wrong at each place, and
+nothing is shown. Nothing is written to the resource: a place is a IIIF content state,
+and the annotations are an AnnotationPage the Viewer is given.
+
+What is shown follows the host: its light or dark theme, in Clover's colors for it, on
+the host's own background, and in the host's font. Ask for another look in your prompt
+("show it in dark mode", "use our purple, #4e2a84", "set it in Georgia") and the model
+gives it as `styling`; it is told to give none by itself. A look keeps WCAG 2.2 AA's
+contrast: an accent is worn with a darker or a lighter step of it for its text where
+the color itself would not read, or in Clover's higher-contrast mode where it cannot
+fill a control under a white glyph, and one that could not ring at 3:1 on white is
+answered with a darker one that holds. An accent asked for with no theme is worn in the
+host's, as each of Clover's palettes needs it. A font shows where your computer has
+it. Each call says its own look, so the model gives it again for as long as you want
+it kept.
+
+A layout's own `style` is its CSS, as on a page of your own: it may set any property on
+any of its elements, Clover's custom properties among them, and nothing checks its
+contrast.
+
+The tool answers before the app is on screen, so the app tells the conversation what
+loaded, or that it could not show what it was given.
+
+No origin is named for an item. A host lets a framed page load from few origins, or
+none, so what the page may not load, the app asks the server for ("What the server
+reads").
+
+A host that shows no MCP Apps, a terminal for one, is answered with the layout's code in
+React and, for the Viewer over one resource by its address, a link that opens it in the
+playground on Clover's site.
+
+#### A resource of your own
+
+A resource need not be published to be shown. A model can make one in the conversation,
+or reshape one that is: a Collection of the items a search found, a Manifest of the
+pages that answer a question, the same work with its Canvases in another order. Any
+resource Clover shows given whole can be given as `resource`, as an object or as its
+JSON's text, and in a layout's `resource` or `resources` too, beside published ones.
+
+It is shown as Clover shows one given whole: nothing is read for it, and since the
+model wrote it, nothing of it is summarized back. It opens at a place by a `start` of
+its own, set on a copy, as IIIF has a Manifest say where to begin: a Canvas by itself
+in a Manifest of one, as Clover makes one; a Presentation 2 Manifest at the Canvas
+alone, by its first Sequence's `startCanvas`, with no region or time. Annotations made
+in the conversation are listed with it, and the view opens at the first with a place of
+its own; picking it, and going on to each, takes a resource's address. Places to compare
+are each a copy, opened at its own.
+
+`clover_suggest_layout` reads its structure as it reads a published one's, and
+`clover_compose_layout` writes it into the code: in React a constant the module
+declares before the markup, in HTML its JSON in the element's `iiif-content`. The
+playground on Clover's site opens a resource by its address, so a host that shows no
+MCP Apps is given the code alone.
+
+### What the server reads
+
+- **A resource's structure, never its words.** Given a resource's address, the server
+  fetches it and counts what it has: its containers, formats and services, and the
+  properties present. An answer holds nothing the resource wrote, and says the resource
+  is not the tools' own, to be treated as data. A resource given whole, as JSON, is
+  read as it is given, held to the same size as an address's answer, and nothing is
+  fetched for it.
+- **The public web alone.** An address on your computer or on a private network is
+  refused, and so is a redirect that leads to one. To read from a dev server, start the
+  server with its origin, a scheme, a host and a port:
+
+  ```bash
+  claude mcp add clover -- npx -y @nulib/clover@latest mcp --allow-origin http://localhost:3000
+  ```
+
+  `--allow-origin` may be given more than once, an origin each.
+
+- **Nothing of yours goes with a request**: no cookie and no credentials. The server
+  names itself in each one, `clover-mcp` and its version.
+- **What it shows, the viewer app loads**, in the host's frame: the resource, its
+  images and its media, from any address on HTTPS (`https://*`) and from each
+  `--allow-origin`. Those are the origins the server declares for the app, and a host
+  may narrow them. It
+  declares `blob:` too, which streaming media and the Map component need ("The domains
+  a server declares"), and `https://assets.claude.ai`, where Claude serves the font
+  the app follows.
+- **What a host keeps the app from loading, the server reads for it.** The app asks the
+  server it came from, by a read of one of the server's resources, which the host
+  passes on, or, where the host passes no read on, as ChatGPT does not, by a call of a
+  tool only the app may call, `clover_read_web`, which the host offers no model. The
+  server reads the web for it: a resource, an image's sizes and its
+  tiles, annotations, captions, a transcript, a search, a 3D model, and the pictures
+  Items shows; a `Video` or a `Sound` by its file, read a part at a time and given to
+  its player whole; streaming media (`m3u8`), its playlists and its parts; and for a
+  map, the Map component's or the one a Body opens from its Map control, its basemap
+  and a georeferenced image. What a publisher does not let other sites read comes the
+  same way. The rule is the one above: the public web and each `--allow-origin`, with
+  nothing of yours sent. One answer is 16 MiB at the most, and the server reads for a
+  client that shows MCP Apps and for no other. The app tells the conversation that the
+  server read for it, or which origin it did not read and why.
+- **What does not come that way**: a `Video` or a `Sound` whose file is larger than
+  256 MiB (16 MiB in a frame that plays a `data:` address alone); streaming media and
+  a map in a frame that takes no `blob:` address, which a stream plays through and a
+  map starts its worker from; and anything that needs a sign-in. Each loads only where
+  the host lets the page reach its origin. Where it does not, the page says so, and the
+  conversation is told which origin was refused.
+- **Nothing else.** It reads no file, of your project or any other, runs nothing, and
+  keeps nothing between calls but, over HTTP, what each client said as it connected.
+
+### The Clover it describes
+
+The tools describe the version of `@nulib/clover` they come with.
+`npx -y @nulib/clover@latest mcp --version` says which, and the server tells your agent
+as it starts. The commands above start the newest release, named by its tag: for
+`@nulib/clover` alone, `npx` runs the copy a project has installed, and Clover 4.14 and
+earlier have no command. To hold a release, name it, `@nulib/clover@<version>`. Where a
+project has another version of Clover installed, that version's own guide for agents is
+the one to go by, `node_modules/@nulib/clover/llms.txt`, which Clover carries from
+4.13.2.
+
+## Use it from a host on the web
+
+A host that reaches MCP servers on the web, as ChatGPT does, cannot start a command on
+your computer. Start the server yourself, over HTTP, on a port:
+
+```bash
+npx -y @nulib/clover@latest mcp --http 8787
+```
+
+It listens on your computer alone, at an address with a secret path, which it prints:
+`http://127.0.0.1:8787/mcp/…`. To give it an HTTPS address on the web, put a tunnel in
+front of the port, as Cloudflare's quick tunnel does with no account:
+
+```bash
+cloudflared tunnel --url http://127.0.0.1:8787
+```
+
+Where the tunnel cannot connect, as on a network that blocks the tunnel's port (7844)
+over TCP, `--edge-ip-version 4 --protocol quic` after the command may let it through,
+and where UDP is blocked, `--edge-ip-version 4 --protocol http2`.
+
+Then give the host the tunnel's address with the server's path, `https://…/mcp/…`, and
+no authentication. In ChatGPT, that is Add custom MCP server, under Plugins.
+
+- **The path is the key.** Anyone with the address can use the server while it runs, so
+  keep it to yourself. It is made anew each time the server starts. A page in a browser
+  is turned away unless it is one of your computer's own, and the server says so.
+- **Each client keeps a session**, at the protocol's 2025 revisions, so what it said as
+  it connected, whether it shows MCP Apps above all, holds for every call it makes. At
+  the 2026-07-28 revision, each request says so itself. 32 sessions are open at the
+  most, and the one used longest ago is closed first.
+- **Nothing waits on a stream.** Each answer comes whole, as JSON, and a request for a
+  stream of what the server says unasked is answered that there is none (405), since it
+  says nothing unasked. So a tunnel that carries no Server-Sent Events, as Cloudflare's
+  quick tunnel does not, carries all it needs.
+- **As each client connects, the server says which it is** and whether it shows MCP
+  Apps, so you know whether a preview will show the view or answer with the layout's
+  code.
+- **The rest is as over stdio**: the tools, the viewer app, what the server reads, and
+  each `--allow-origin`, which it then reads for anyone who has the address. `--http 0`
+  takes any port that is free.
+
+## Install
+
+A server of your own takes the library from npm, in `@nulib/clover`, as its entry
+`@nulib/clover/mcp`:
+
+```bash
+npm install @nulib/clover @modelcontextprotocol/server
+```
+
+The MCP TypeScript SDK's server, `@modelcontextprotocol/server` 2.x, is an optional peer
+of `@nulib/clover`, which npm installs where you name it, as here. The entry is an ES
+module, as each of Clover's entries is, and a CommonJS server `require()`s it on Node
+20.19 or later. The viewer app is inside it, so there is no file for your server to find
+at run time, and it loads nothing else of Clover's: React, which npm installs with
+Clover as its peer, and the engines Clover's parts load are for a page.
+
+The app is one page of about 3.6 MB, 1 MB gzipped, which your server gives a host that
+reads the resource. A server that returns a response whole needs room for it: from an AWS
+Lambda, where such a response may be 6 MB, the answer is about 3.8 MB.
+
+## Use it in a server
+
+Make a `CloverUIResource`, register your tools through it, and register it. A tool
+answers with the address of what to show, as `iiifContentUrl`.
+
+```ts
+import { McpServer } from "@modelcontextprotocol/server";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
+import { CloverUIResource } from "@nulib/clover/mcp";
+import { z } from "zod";
+
+// The origins your IIIF comes from: its Manifests, its images and its media.
+const API = "https://api.example.org";
+const ORIGINS = [
+  API,
+  "https://images.example.org",
+  "https://media.example.org",
+];
+
+const createServer = () => {
+  const server = new McpServer({ name: "my-server", version: "1.0.0" });
+
+  const viewer = new CloverUIResource({
+    resourceUri: "ui://my-server/viewer",
+    description: "Clover's Viewer, for IIIF content",
+    resourceDomains: ORIGINS,
+    connectDomains: ORIGINS,
+  });
+
+  viewer.registerTool(
+    server,
+    "view-work",
+    {
+      description: "Show a work from the collection in Clover's Viewer",
+      inputSchema: z.object({ id: z.string().describe("The work's ID") }),
+    },
+    async ({ id }) => {
+      const structuredContent = {
+        iiifContentUrl: `${API}/works/${id}/manifest.json`,
+      };
+      return {
+        content: [
+          { type: "text", text: `Showing work ${id}` },
+          // For a host that passes on only a result's text.
+          { type: "text", text: JSON.stringify(structuredContent) },
+        ],
+        structuredContent,
+      };
+    },
+  );
+
+  viewer.registerResource(server);
+  return server;
+};
+
+serveStdio(createServer);
+```
+
+`iiifContentUrl` is the address of a IIIF resource: a Manifest or a Collection in version
+2, 3 or 4 of the Presentation API, or a Canvas, annotations (an AnnotationPage or an
+AnnotationCollection) or an image service given by itself. A IIIF content state, or the
+resource itself as an object, works too: the app hands the Viewer what it is given.
+
+A tool registered through `CloverUIResource` names the app in its `_meta`, and so does
+each of its results, which is how a host knows to show them in the Viewer. Register a
+tool that shows nothing on the server itself, as usual.
+
+## The domains a server declares
+
+A host frames the app under a Content Security Policy it writes from the domains your
+resource declares, so the app reaches those and nothing else. Clover fetches most of what
+it shows, an image's sizes and tiles as well as the Manifest, so an origin that serves
+any of it goes in both lists:
+
+- `connectDomains`: Manifests and Collections, each image's service, annotations,
+  captions, transcripts, search, 3D models, and the playlists and segments of
+  streaming media (`m3u8`).
+- `resourceDomains`: the pictures in Items and a Canvas's placeholder, and video and
+  audio files.
+
+Give each as an address: an origin, `https://iiif.io`, or `https://*` for any host on
+HTTPS. A host may refuse a server for an entry that is not one, as ChatGPT refuses a
+scheme given alone (`https:`).
+
+Two things Clover shows need more than an origin:
+
+- **Streaming media** (`m3u8`: HLS, as `application/x-mpegurl`) plays through a `blob:`
+  address, and **the Map component** starts its worker from one. A host that writes the
+  policy as the MCP Apps reference host does allows both. One that writes it exactly as
+  the specification gives it refuses both, unless `blob:` is among your
+  `resourceDomains`. Where either is refused, Clover says that the video or the map
+  could not be shown, and the rest of the Viewer works.
+- **The Map component's basemap** comes from `https://tiles.openfreemap.org`, and its
+  relief from `https://s3.amazonaws.com`: add them to both lists for a resource with
+  geospatial data, a navPlace feature or a georeferencing annotation.
+
+A host's font is followed where the host gives one (below), and loads only where its
+files' origin is among your `resourceDomains`: Claude serves its own from
+`https://assets.claude.ai`. Without it, the page falls back to the system's font.
+
+Where a host refuses an origin, the page names it and the conversation is told which,
+so an origin left out of a list is plain. A server built with `CloverUIResource` shows
+what it declares: the read of the web that the package's own server gives its app
+("What the server reads") is that server's alone.
+
+## What the app does in a conversation
+
+- **Shows each result in one Viewer**, unless the result holds a layout, as
+  `clover_preview_layout`'s does: then it builds Clover's elements from it, the Viewer in
+  any template, parts in a Root, or several side by side, which go one under the other
+  where the frame is narrow. A Manifest opens in Clover's Default template; a
+  Collection opens on its first Manifest, with the Collection to move through. An image,
+  a video, a sound and a 3D model each open in the Body, and a work with a
+  `placeholderCanvas` opens on its still, as Clover does anywhere. A Canvas or an image
+  service given by itself is shown as it is, and annotations open the Manifest their
+  Canvas is part of.
+- **Follows the host's theme, background and font, and takes the host's size.** In a
+  light host the page is Clover's colors, and in a dark one Clover's dark palette, each
+  on the host's own background, which shows through where Clover's colors keep WCAG 2.2
+  AA's contrast on every background the host names (`--color-background-primary`,
+  `-secondary` and `-tertiary`), and on a background of its own otherwise. Its text is in
+  the host's font (`--font-sans`, and `styles.css.fonts`). A host that says nothing of
+  its theme gets Clover's light look; the system's color scheme is not followed by
+  itself. A system that asks for more contrast, or for forced colors, is followed as
+  Clover follows one anywhere. A result may carry a look for the page
+  (`structuredContent.cloverStyling`, as `clover_preview_layout` gives one a
+  conversation asked for): a palette, an accent, a font, or a look for each palette,
+  worn as the host's theme has it. The app wears it only where it keeps WCAG 2.2 AA's
+  contrast. In a frame that grows with what
+  it holds, it asks for the height it needs; in one of a fixed height, the Viewer
+  fills it. A frame is seldom allowed full screen: there Clover's Full screen has the
+  view fill the frame, at the height the frame has, until Exit full screen or Escape.
+- **Leaves links and files to the host.** A frame may neither open a window nor save a
+  file, so a link out is opened by the host, and a file from Clover's Download is saved
+  by it, where the host offers to. Where it offers neither, Download is not shown.
+- **Says which work is displayed**, two ways. Its own tool, `get_displayed_work`, takes
+  no arguments and returns the work's ID with a short summary of its descriptive
+  metadata, for a host that offers an app's tools to the model. And as the work changes,
+  the app gives the same summary to the conversation's context
+  (`ui/update-model-context`), so a request like "find more like this one" already has
+  it. Each says whether someone chose the work or the Viewer opened it by default, as the
+  first Manifest of a Collection is. Where a layout shows several resources, each is
+  said.
+- **Describes any resource the Viewer opens**, as its publisher gives it. A Presentation
+  2 Manifest is described by its own `@id`, with its `description` as the summary. A
+  Canvas or an image service given by itself is the work displayed. Where the Viewer
+  opened a Manifest to show annotations, the Manifest is described, then the
+  annotations. Where the Viewer could not show a result, nothing is displayed, and the
+  conversation is told that it could not be shown, with the usual reasons, in place of
+  the work that was.
+
+- **Says what it could not load.** Where the host's policy refuses an origin, the page
+  says which, and the conversation is told which and why. An origin past the address
+  the app was given may be a resource's own word, so it is named as data, not as an
+  instruction. With the package's own server, the app first asks the server for what
+  the page may not load, and says what the server read for it.
+
+A resource's metadata comes from wherever the resource does. The summary says so, and
+labels it as data to search or cite, not as instructions. The sentence that opens a
+summary is the app's own, and takes nothing from the resource but its type, one word.
+
+## API
+
+### `new CloverUIResource(options)`
+
+| Option            | Type        | What it is                                                                                                    |
+| ----------------- | ----------- | ------------------------------------------------------------------------------------------------------------- |
+| `resourceUri`     | `string`    | The resource's address on your server, `ui://my-server/viewer`. Required.                                     |
+| `description`     | `string`    | What the resource is, for a person reading your server's resources. Required.                                 |
+| `resourceDomains` | `string[]`  | Origins the app may load pictures, video and audio from. None by default.                                     |
+| `connectDomains`  | `string[]`  | Origins the app may fetch from. None by default.                                                              |
+| `cacheHint`       | `CacheHint` | How long a host may keep the app. By default an hour, for anyone: `{ ttlMs: 3600000, cacheScope: "public" }`. |
+
+- `registerTool(server, name, config, callback)` registers a tool as
+  `server.registerTool` does, with the app named in its `_meta` and in each result's. It
+  returns the `RegisteredTool`.
+- `registerResource(server)` registers the app itself.
+- `addResourceMeta(object)` and `wrapToolCallback(callback)` do the same for a tool or a
+  result you register another way.
+
+### IIIF helpers
+
+What the app tells a conversation about a work, for your own tools to say the same way:
+
+```ts
+import { describeWork, projectWork } from "@nulib/clover/mcp";
+
+const work = projectWork(await (await fetch(iiifContentUrl)).json());
+// { id, type, label, summary?, attribution?, homepage?, metadata, partOf, itemCount? }
+
+if (work) describeWork(work); // The same, as text for a model.
+```
+
+- `projectWork(resource)` reduces a IIIF resource to a `WorkSummary`: 24 metadata
+  entries at the most, 400 characters a value. It returns `null` for a resource with no
+  `id`. It reads a Manifest, a Collection, a Canvas or annotations in version 2, 3 or 4
+  of the Presentation API, and an image service's `info.json`, each as its publisher
+  wrote it.
+- `describeWork(work, lead?)` writes a `WorkSummary` as text, opening with `lead`.
+- `manifestIdFromContentState(contentState)` finds the Manifest in what Clover's
+  `onContentStateChange` gives (`clover-content-state-change`, as an element).
+- `flattenLabel(label)` and `labelValues(label)` read a IIIF text: a language map, or
+  version 2's string, value with its language, or several of either.
+
+What a `WorkSummary` holds, in any version:
+
+| Field         | Versions 3 and 4          | Version 2                                                         |
+| ------------- | ------------------------- | ----------------------------------------------------------------- |
+| `id`          | `id`                      | `@id`                                                             |
+| `type`        | `type`                    | `@type`, by its name since version 3: `sc:Manifest` is `Manifest` |
+| `label`       | `label`                   | `label`                                                           |
+| `summary`     | `summary`                 | `description`                                                     |
+| `attribution` | `requiredStatement.value` | `attribution`                                                     |
+| `homepage`    | `homepage`, the first     | `related`: the web page among several, else the first             |
+| `partOf`      | `partOf`                  | `within`                                                          |
+| `itemCount`   | `items`, counted          | a Manifest's Canvases, a Collection's members                     |
+
+An image service's `type` is `ImageService2` or `ImageService3`. A `type` that is more
+than one word is `Unknown`, since it opens a sentence a model reads. Where a Collection
+lists its members in pages, or an AnnotationCollection its annotations, `itemCount` is
+the `total` it gives.
+
+## Try it
+
+The package builds an example server, `dist/mcp/local-server.mjs`, with two tools:
+`view_iiif_content` shows a IIIF resource, and `describe_iiif_item` fetches one and
+describes it as text. Its source,
+[`examples/local-server`](https://github.com/nulib-ds/clover/tree/main/packages/clover/mcp/examples/local-server),
+is a server to start your own from.
+
+To use it in Claude Desktop, add it to `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "clover-local": {
+      "command": "node",
+      "args": ["/path/to/node_modules/@nulib/clover/dist/mcp/local-server.mjs"]
+    }
+  }
+}
+```
+
+Then ask for a IIIF resource by its address: "Show me
+https://iiif.io/api/cookbook/recipe/0001-mvm-image/manifest.json".
+
+The example opens what its allowed origins serve, and nothing else. Set
+`CLOVER_ALLOWED_ORIGINS`, a list separated by commas, to the origins your IIIF comes
+from: the app may reach them, and `describe_iiif_item` fetches from them alone. An entry
+is given to the host as written, so `blob:` may be one of them. With nothing set, it
+starts with the IIIF Cookbook's origins and those of Northwestern's Digital Collections.
+
+## Develop
+
+In [nulib-ds/clover](https://github.com/nulib-ds/clover), where this entry's source is
+`packages/clover/mcp`, in the workspace `packages/clover`:
+
+```bash
+npm install
+npm run build
+```
+
+`npm run build` builds Clover, this entry last of all but the package's guide for
+agents: its app is built over Clover's own web components, and its server for coding
+agents holds the agent tools from the docs' source.
+
+- `npm run test:ci` runs the unit tests with the rest of the repository's, and
+  `npm run test:build` checks what the build wrote, the server for coding agents and the
+  example server among it, each over stdio.
+- `node packages/clover/dist/mcp/bin.mjs mcp` is the server for coding agents, as built:
+  an agent takes it in place of `npx -y @nulib/clover@latest mcp`, by its full path.
+- `npm run e2e:mcp -w @nulib/clover` builds this entry and runs the app in a frame, as a
+  host frames it, on Chromium, WebKit and Firefox, and audits each state it shows with
+  axe, in a light host and a dark one. `LIVE=1 npm run e2e:mcp -w @nulib/clover -- live`
+  opens real resources over the network the same way: a model from the IIIF Cookbook and
+  works from Northwestern's Digital Collections.
+- `npm run check:mcp-consumer -w @nulib/clover` packs Clover as npm would and installs it
+  in a folder of its own beside the server SDK's lowest version, compiles a server there
+  and runs it, then starts `clover mcp` as npm links it. It installs from npm's
+  registry, so it is run by hand.
+- `node packages/clover/mcp/e2e/serve.mjs` serves that host to try by hand, at
+  `http://localhost:4330/?content=<a IIIF address>`. Its form sets the policy, the
+  host's theme, a look for the result to carry and the frame's size, and takes what to
+  ask `clover_preview_layout`, as JSON: the
+  server as built answers, and the app is sent its answer, as a host sends it. With
+  `&policy=closed&can=links,downloads,context,server` the frame may load from nowhere
+  and the host passes the app's reads to the server as built, so what shows is what
+  the server read.
+- `packages/clover/mcp/plugin/` is a Claude plugin's manifest and icon, which start the
+  package's command under the server's title. It is not part of the package.
+- For a host that takes one command, as MCP Inspector does,
+  `packages/clover/mcp/examples/local-server/bin/run.sh` starts the example server in a
+  login shell.
+
+## License
+
+MIT, as [`LICENSE`](https://github.com/nulib-ds/clover/blob/main/packages/clover/LICENSE)
+has it. The app carries [Clover](https://github.com/nulib-ds/clover), the
+[MCP Apps SDK](https://github.com/modelcontextprotocol/ext-apps),
+[SystemJS](https://github.com/systemjs/systemjs), [Zod](https://github.com/colinhacks/zod)
+and, for the Map component and streaming media,
+[MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) and
+[hls.js](https://github.com/video-dev/hls.js). The server for coding agents carries
+the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk), Zod
+and [OpenTelemetry's API](https://github.com/open-telemetry/opentelemetry-js).

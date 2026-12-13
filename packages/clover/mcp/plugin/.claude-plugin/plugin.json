@@ -1,0 +1,19 @@
+{
+  "name": "clover",
+  "displayName": "Clover - Design a user experience rooted in IIIF",
+  "description": "Build with Clover, a IIIF viewer and its parts, in React or as web components: find the parts for what a page needs or a IIIF resource has, have a layout checked and written as code, and see IIIF content in the conversation.",
+  "author": {
+    "name": "Northwestern University Libraries"
+  },
+  "homepage": "https://clover.iiif.library.northwestern.edu",
+  "repository": "https://github.com/nulib-ds/clover",
+  "license": "MIT",
+  "keywords": ["iiif", "iiif-viewer", "mcp", "viewer", "accessibility"],
+  "icon": "./icon.png",
+  "mcpServers": {
+    "clover": {
+      "command": "npx",
+      "args": ["-y", "@nulib/clover@latest", "mcp"]
+    }
+  }
+}

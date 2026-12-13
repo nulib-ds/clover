@@ -13,7 +13,9 @@ import {
   type ViewerLayout,
   checkLayout,
   isViewer,
+  toggledIds,
 } from "docs/lib/compose/layout";
+import { wholeOf } from "docs/lib/compose/read-resource";
 import {
   type CodeAttr,
   type CodeNode,
@@ -80,23 +82,35 @@ export const BESIDE = {
 } as const;
 
 /**
- * What an element reads: the layout's one resource, which the code says once, or, of
- * several side by side, its own (`written`), said where it is read.
+ * A resource as the code reads it: by its address or content state, said where it is read
+ * (`written`), else the layout's one, which the code says once; or given whole, as JSON,
+ * a constant React's code declares by its name and HTML says where it is read
+ * (`constant`).
  */
-const url = (tag: string, written?: string): CodeAttr => ({
+interface Read {
+  written?: string;
+  constant?: { name: string; text: string };
+}
+
+/** What an element reads: the layout's resource, as `Read` says it. */
+const url = (tag: string, { written, constant }: Read = {}): CodeAttr => ({
   prop: "iiifContent",
   attribute: attributeFor(tag, "iiifContent")!,
-  ...(written ? { value: written } : { url: true }),
+  ...(constant
+    ? { value: constant.text, constant: constant.name }
+    : written
+      ? { value: written }
+      : { url: true }),
 });
 
 function nodeOf(
   node: LayoutNode,
   inRoot: boolean,
   used: Set<PartInfo>,
-  written?: string,
+  read?: Read,
 ): CodeNode {
   const children = (node.children ?? []).map((child) =>
-    nodeOf(child, inRoot, used, written),
+    nodeOf(child, inRoot, used, read),
   );
   if ("element" in node)
     return {
@@ -114,17 +128,79 @@ function nodeOf(
     jsx: part.jsx,
     html: part.tag,
     attrs: [
-      ...(reads ? [url(part.tag, written)] : []),
+      ...(reads ? [url(part.tag, read)] : []),
       ...attrsOf(part.tag, node.props),
     ],
     ...(children.length && { children }),
   };
 }
 
+/** An id as a name of script's: `annotations-pane`, `annotationsPane`. */
+const camel = (id: string) =>
+  id
+    .replace(/[^A-Za-z0-9]+(.)?/g, (_, next?: string) =>
+      next ? next.toUpperCase() : "",
+    )
+    .replace(/^[^A-Za-z_$]+/, "");
+
+/**
+ * Each `PanelToggle` and what it names of the layout (`toggledIds`), as React's code holds
+ * them, `PanelToggle`'s own example: state the component declares, whether it is open,
+ * `open` and `onOpenChange` on the toggle and `hidden` on what it names. HTML's element
+ * keeps it itself, by the `hidden` of what it names, so its code says none of it (each an
+ * `expression`). One toggle's state is `open`; several are named by their ids. A copy of
+ * the layout beside others (`copy`, from 1) gives its ids and its state its number, so
+ * each copy's toggle names its own pane.
+ */
+function wireToggles(
+  nodes: CodeNode[],
+  ids: readonly string[],
+  copy?: number,
+): NonNullable<CodeTree["state"]> {
+  if (!ids.length) return [];
+  const number = copy ? String(copy) : "";
+  const state = ids.map((id) => {
+    const stem = ids.length > 1 ? `${camel(id)}Open` : "open";
+    const name = `${stem}${number}`;
+    return {
+      id,
+      written: copy ? `${id}-${copy}` : id,
+      name,
+      setter: `set${name[0].toUpperCase()}${name.slice(1)}`,
+    };
+  });
+  const byId = new Map(state.map((each) => [each.id, each]));
+  const walk = (node: CodeNode) => {
+    const toggle = node.html === "clover-panel-toggle";
+    node.attrs = node.attrs.flatMap((attribute): CodeAttr[] => {
+      const held =
+        typeof attribute.value === "string"
+          ? byId.get(attribute.value)
+          : undefined;
+      if (!held) return [attribute];
+      if (toggle && attribute.prop === "controls")
+        return [
+          { ...attribute, value: held.written },
+          { prop: "open", attribute: "", expression: held.name },
+          { prop: "onOpenChange", attribute: "", expression: held.setter },
+        ];
+      if (attribute.prop === "id")
+        return [
+          { ...attribute, value: held.written },
+          { prop: "hidden", attribute: "", expression: `!${held.name}` },
+        ];
+      return [attribute];
+    });
+    node.children?.forEach(walk);
+  };
+  nodes.forEach(walk);
+  return state.map(({ name, setter }) => ({ name, setter, value: true }));
+}
+
 function viewerTree(
   layout: ViewerLayout,
   resource: string,
-  written?: string,
+  read?: Read,
 ): CodeTree {
   const template = findTemplate(layout.viewer.template ?? "Default")!;
   const own = template.name !== "Default";
@@ -143,7 +219,7 @@ function viewerTree(
         jsx: "Viewer",
         html: "clover-viewer",
         attrs: [
-          url("clover-viewer", written),
+          url("clover-viewer", read),
           ...(own
             ? [
                 {
@@ -164,12 +240,15 @@ function composedTree(
   layout: ComposedLayout,
   resource: string,
   used: Set<PartInfo>,
-  written?: string,
+  read?: Read,
+  copy?: number,
 ): CodeTree {
   const alone = layout.root === false;
-  const nodes = layout.parts.map((node) => nodeOf(node, !alone, used, written));
+  const nodes = layout.parts.map((node) => nodeOf(node, !alone, used, read));
+  const state = wireToggles(nodes, toggledIds(layout.parts), copy);
   const froms = new Set([...used].map((part) => part.from));
   const imports = [
+    ...(state.length ? ['import { useState } from "react";'] : []),
     ...(froms.has("@nulib/clover") || !alone
       ? ['import * as Clover from "@nulib/clover";']
       : []),
@@ -181,6 +260,7 @@ function composedTree(
   return {
     url: resource,
     imports: [...new Set(imports)],
+    ...(state.length && { state }),
     nodes: alone
       ? nodes
       : [
@@ -188,7 +268,7 @@ function composedTree(
             jsx: "Clover.Root",
             html: "clover-root",
             attrs: [
-              url("clover-root", written),
+              url("clover-root", read),
               ...attrsOf("clover-root", layout.root || undefined),
             ],
             children: nodes,
@@ -219,15 +299,46 @@ export interface Written {
  * example draws in both flavors, and an agent's preview (`AgentPreview.tsx`).
  */
 export function treeOf(layout: Layout, used = new Set<PartInfo>()): CodeTree {
-  const tree = (resource: string, written?: string) =>
+  const tree = (resource: string, read?: Read, copy?: number) =>
     isViewer(layout)
-      ? viewerTree(layout, resource, written)
-      : composedTree(layout, resource, used, written);
-  if (!layout.resources) return tree(layout.resource ?? DEFAULT_RESOURCE);
+      ? viewerTree(layout, resource, read)
+      : composedTree(layout, resource, used, read, copy);
+  /*
+   * A resource given whole, as JSON, is a constant of React's: `resource`, or, of several
+   * side by side, by its place among them (`resource2`).
+   */
+  const constants: NonNullable<CodeTree["constants"]> = [];
+  const given = (resource: string, name: string) => {
+    const whole = wholeOf(resource);
+    if (!whole) return undefined;
+    constants.push({ name, value: whole });
+    return { name, text: JSON.stringify(whole) };
+  };
+  const declared = () => (constants.length ? { constants } : {});
+  // State is a component's: React's code is one where its markup holds any (a toggle's).
+  const held = (state?: CodeTree["state"]) =>
+    state?.length ? { state, component: COMPONENT } : {};
+  if (!layout.resources) {
+    const resource = layout.resource ?? DEFAULT_RESOURCE;
+    const constant = given(resource, "resource");
+    const one = tree(resource, constant && { constant });
+    return { ...one, ...declared(), ...held(one.state) };
+  }
   // Several to compare: the layout once for each, in a box of its own, side by side.
-  const copies = layout.resources.map((resource) => tree(resource, resource));
+  const copies = layout.resources.map((resource, index) =>
+    tree(
+      resource,
+      {
+        written: resource,
+        constant: given(resource, `resource${index + 1}`),
+      },
+      index + 1,
+    ),
+  );
   return {
     ...copies[0],
+    ...declared(),
+    ...held(copies.flatMap((copy) => copy.state ?? [])),
     nodes: [
       {
         jsx: "div",

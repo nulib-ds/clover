@@ -1,4 +1,5 @@
 import { layoutSchema } from "docs/lib/compose/layout";
+import { ENGINE_TOOLS } from "docs/lib/compose/run";
 import { MOST_NEEDS, needWords } from "docs/lib/compose/suggest";
 
 /**
@@ -6,18 +7,17 @@ import { MOST_NEEDS, needWords } from "docs/lib/compose/suggest";
  * what each is called, says and takes, written on the server from the catalog, so they
  * name the parts, templates and capabilities Clover has today. The page registers them
  * (`AgentTools.tsx`), and `llms.txt` lists them (`docs/lib/agents.ts`). What each does is
- * `run.ts`, which the page loads the first time one is called.
+ * `run.ts`, which the page loads the first time one is called. The first two need no
+ * page (`ENGINE_TOOLS`), and Clover for MCP servers offers them as they are defined here,
+ * word for word, to an agent with no browser (`packages/clover/mcp/src/server.ts`): so
+ * nothing in them says where they run.
  *
  * A new helper folds into one of these first (AGENTS.md, "Agent tools (WebMCP)",
  * "Built to grow"); a new tool is a name here, a definition below, a case in
  * `run.ts`, and Mat's agreement.
  */
 
-export const TOOL_NAMES = [
-  "clover_suggest_layout",
-  "clover_compose_layout",
-  "clover_preview_layout",
-] as const;
+export const TOOL_NAMES = [...ENGINE_TOOLS, "clover_preview_layout"] as const;
 
 export type ToolName = (typeof TOOL_NAMES)[number];
 
@@ -83,9 +83,9 @@ export function agentTools(): ToolDefinition[] {
               'What the page needs, in the user\'s own words or by name: "compare two manuscripts", "oral history", "3d", "Document", "Root", "Items".',
           },
           resource: {
-            type: "string",
+            type: ["string", "object"],
             description:
-              "A IIIF Manifest, Collection, Canvas, Timeline or Scene by its address (https://…), or a content state, read in the user's browser.",
+              "A IIIF Manifest, Collection, Canvas, Timeline, Scene or annotations, by address (https://…), a content state, or as JSON. Read for structure alone.",
           },
         },
       },

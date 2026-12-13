@@ -106,6 +106,7 @@ If you serve Clover's files yourself, copy the whole `dist/web-components` folde
 | `@nulib/clover/web-components`        | `<clover-viewer>`, and every part as an element.                                                                                                      |
 | `@nulib/clover/web-components/viewer` | `<clover-viewer>` alone, for a page that shows a Viewer and nothing else of Clover's.                                                                 |
 | `@nulib/clover/web-components/three`  | three.js for the elements' Scene, bundled.                                                                                                            |
+| `@nulib/clover/mcp`                   | Clover's Viewer as an MCP App, for an MCP server of your own (below).                                                                                 |
 | `@nulib/clover/styles.css`            | Every part's styles, and the `Default` template's.                                                                                                    |
 | `@nulib/clover/templates.css`         | The other templates' styles.                                                                                                                          |
 | `@nulib/clover/base.css`              | For a look of your own, in place of both: the structure of every part and template.                                                                   |
@@ -122,6 +123,22 @@ your agent read it first, add a line to your project's `AGENTS.md` or `CLAUDE.md
 ```md
 Before writing code with `@nulib/clover`, read `node_modules/@nulib/clover/llms.txt`.
 ```
+
+## Clover for MCP servers
+
+The package's command, `clover mcp`, is an MCP server for an agent such as Claude Code or
+Codex: Clover's agent tools, which find the parts for what a page needs and write a
+layout's code, and, in a host that shows MCP Apps, IIIF content shown in the
+conversation, in Clover's Viewer or a layout of its parts.
+
+```bash
+claude mcp add clover -- npx -y @nulib/clover@latest mcp
+```
+
+`@nulib/clover/mcp` gives a server of your own Clover's Viewer as an MCP App, so a tool
+can show a IIIF resource in the conversation it is called from.
+[Its README](https://github.com/nulib-ds/clover/blob/main/packages/clover/mcp/README.md)
+has both.
 
 ## Learn more
 

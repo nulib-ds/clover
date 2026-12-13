@@ -249,6 +249,122 @@ describe("compose", () => {
     );
   });
 
+  it("holds whether a toggle's pane is open in React's state, and leaves it to HTML's toggle", () => {
+    /** A Split whose pane beside the Body is shown and hidden by the Body's toggle. */
+    const toggled = (ids: string[]) => ({
+      part: "Split",
+      children: [
+        {
+          part: "SplitPane",
+          children: [
+            {
+              part: "Body",
+              children: ids.map((controls) => ({
+                part: "PanelToggle",
+                props: { controls },
+              })),
+            },
+          ],
+        },
+        { part: "SplitHandle" },
+        ...ids.map((id) => ({
+          part: "SplitPane",
+          props: { id, size: "24rem" },
+          children: [{ part: "Annotations" }],
+        })),
+      ],
+    });
+    const react = code({ resource: URL, parts: [toggled(["side"])] }).code;
+    expect(react).toBe(
+      [
+        'import { useState } from "react";',
+        'import * as Clover from "@nulib/clover";',
+        'import "@nulib/clover/styles.css";',
+        "",
+        "export default function CloverLayout() {",
+        "  const [open, setOpen] = useState(true);",
+        "",
+        "  return (",
+        `    <Clover.Root iiifContent="${URL}">`,
+        "      <Clover.Split>",
+        "        <Clover.SplitPane>",
+        "          <Clover.Body>",
+        "            <Clover.PanelToggle",
+        '              controls="side"',
+        "              open={open}",
+        "              onOpenChange={setOpen}",
+        "            />",
+        "          </Clover.Body>",
+        "        </Clover.SplitPane>",
+        "        <Clover.SplitHandle />",
+        "        <Clover.SplitPane",
+        '          id="side"',
+        "          hidden={!open}",
+        '          size="24rem"',
+        "        >",
+        "          <Clover.Annotations />",
+        "        </Clover.SplitPane>",
+        "      </Clover.Split>",
+        "    </Clover.Root>",
+        "  );",
+        "}",
+      ].join("\n"),
+    );
+    // HTML's toggle keeps it itself, by the `hidden` of what it names.
+    const html = code({ resource: URL, parts: [toggled(["side"])] }, "html");
+    expect(flat(html.code)).toContain(
+      '<clover-body> <clover-panel-toggle controls="side"></clover-panel-toggle></clover-body>',
+    );
+    expect(flat(html.code)).toContain(
+      '<clover-split-pane id="side" size="24rem">',
+    );
+    expect(html.code).not.toMatch(/open|hidden|useState/);
+    // A preview's code, a statement elsewhere, is the component where it holds state.
+    const tree = treeOf(
+      checkLayout({ resource: URL, parts: [toggled(["side"])] }).layout!,
+    );
+    expect(tree.component).toBe(COMPONENT);
+    expect(tree.state).toEqual([
+      { name: "open", setter: "setOpen", value: true },
+    ]);
+    expect(
+      treeOf(checkLayout({ resource: URL, parts: [{ part: "Body" }] }).layout!)
+        .component,
+    ).toBeUndefined();
+    // Two toggles: each state named for its pane.
+    const two = code({
+      resource: URL,
+      parts: [toggled(["notes-a", "b"])],
+    }).code;
+    expect(two).toContain(
+      "const [notesAOpen, setNotesAOpen] = useState(true);",
+    );
+    expect(two).toContain("const [bOpen, setBOpen] = useState(true);");
+    expect(two).toContain('id="notes-a"');
+    expect(two).toContain("hidden={!notesAOpen}");
+    // Side by side: each copy's toggle names its own pane, and holds its own state.
+    const beside = code({
+      resources: [URL, OTHER],
+      parts: [{ part: "Label", props: { as: "h3" } }, toggled(["side"])],
+    }).code;
+    expect(beside).toContain("const [open1, setOpen1] = useState(true);");
+    expect(beside).toContain("const [open2, setOpen2] = useState(true);");
+    for (const copy of [1, 2]) {
+      expect(beside).toContain(`controls="side-${copy}"`);
+      expect(beside).toContain(`hidden={!open${copy}}`);
+    }
+    expect(beside.match(/import \{ useState \}/g)).toHaveLength(1);
+    const besideHtml = code(
+      {
+        resources: [URL, OTHER],
+        parts: [{ part: "Label", props: { as: "h3" } }, toggled(["side"])],
+      },
+      "html",
+    ).code;
+    expect(besideHtml).toContain('id="side-1"');
+    expect(besideHtml).toContain('controls="side-2"');
+  });
+
   it("reads, with no resource, the book the docs' examples read", () => {
     expect(DEFAULT_RESOURCE).toBe(DEFAULT_URL);
     expect(code({ parts: [{ part: "Label" }] }).code).toContain(DEFAULT_URL);

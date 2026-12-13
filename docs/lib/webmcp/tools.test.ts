@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { catalog } from "docs/lib/compose/catalog";
+import { ENGINE_TOOLS, runTool } from "docs/lib/compose/run";
 import { needWords } from "docs/lib/compose/suggest";
 import {
   DRAWN_WAIT,
@@ -161,6 +162,20 @@ describe("agentTools", () => {
     ).resolves.toMatchObject({ ok: true, flavor: "html" });
   });
 
+  it("defines the tools the engine answers with no page so they hold wherever they run", async () => {
+    // Clover for MCP servers offers them word for word, to an agent with no browser.
+    expect(TOOL_NAMES.slice(0, ENGINE_TOOLS.length)).toEqual([...ENGINE_TOOLS]);
+    for (const name of ENGINE_TOOLS) {
+      const tool = tools.find((each) => each.name === name)!;
+      expect(
+        JSON.stringify([tool.title, tool.description, tool.inputSchema]),
+        `${name}: say nothing of where it runs`,
+      ).not.toMatch(/browser|this page|docs page|WebMCP|preview/i);
+      // The page answers them as the engine does, and adds nothing of its own.
+      expect(await run(name, {})).toEqual(await runTool(name, {}));
+    }
+  });
+
   it("marks what reads a resource as untrusted", () => {
     const suggest = tools.find(
       (tool) => tool.name === "clover_suggest_layout",
@@ -169,8 +184,9 @@ describe("agentTools", () => {
       readOnlyHint: true,
       untrustedContentHint: true,
     });
+    // An address or a content state, as text, or the resource itself, as JSON.
     expect(suggest.inputSchema).toMatchObject({
-      properties: { resource: { type: "string" } },
+      properties: { resource: { type: ["string", "object"] } },
     });
   });
 
@@ -213,6 +229,21 @@ describe("agentTools", () => {
         layout: { resources: own, viewer: { template: "Document" } },
       }),
     ).resolves.toMatchObject({ ok: true, over: own });
+    // A resource given whole, as JSON, is drawn over as it is, and not said back.
+    const made = {
+      id: "https://example.org/made",
+      type: "Manifest",
+      label: { en: ["Made here"] },
+      items: [],
+    };
+    const answer = await run("clover_preview_layout", {
+      layout: { resources: [own[0], made], viewer: {} },
+    });
+    expect(answer).toMatchObject({
+      ok: true,
+      over: [own[0], "the resource given as JSON"],
+    });
+    expect(JSON.stringify(answer)).not.toContain("Made here");
     page.remove();
   });
 

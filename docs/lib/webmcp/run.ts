@@ -1,7 +1,6 @@
 import { planPreview } from "docs/lib/compose/preview";
-import { readResource } from "docs/lib/compose/read-resource";
-import { suggest } from "docs/lib/compose/suggest";
-import { compose } from "docs/lib/compose/write";
+import { resourceNamed } from "docs/lib/compose/read-resource";
+import { isEngineTool, runTool } from "docs/lib/compose/run";
 import { pageAddress } from "docs/lib/live-code";
 import { basePath } from "docs/lib/router";
 import { earlierPackage, isEarlierVersion } from "docs/lib/site";
@@ -48,9 +47,11 @@ const UNDRAWN: Partial<Record<Drawn, string>> = {
  * (`AgentTools.tsx`), with the compose engine behind it: no page loads either until an
  * agent asks. Each answers with plain data, which WebMCP serializes as JSON; a layout that
  * does not hold, or a resource that cannot be read, is an answer too (`ok: false`), never
- * a thrown error. The caller's cancel (`signal`) stops a resource being read. A preview is
- * answered for once the page has drawn it (`showPreview`). On a 3.x page, each answer says
- * it is deprecated (`deprecated`).
+ * a thrown error. The caller's cancel (`signal`) stops a resource being read. The two that
+ * need no page are the engine's own to answer (`runTool`, `docs/lib/compose/run.ts`), as
+ * they are for an agent with no browser (Clover for MCP servers); a preview, which draws
+ * on the page, is answered here, once the page has drawn it (`showPreview`). On a 3.x
+ * page, each answer says it is deprecated (`deprecated`).
  */
 export async function run(
   name: ToolName,
@@ -68,22 +69,12 @@ async function answerOf(
   input: unknown,
   signal?: AbortSignal,
 ): Promise<unknown> {
+  if (isEngineTool(name)) return runTool(name, input, { signal });
   const given =
     input && typeof input === "object"
       ? (input as Record<string, unknown>)
       : {};
   switch (name) {
-    case "clover_suggest_layout": {
-      if (given.resource === undefined) return suggest(given);
-      if (typeof given.resource !== "string")
-        return { ok: false, says: "The resource is an address, as text." };
-      const read = await readResource(given.resource, { signal });
-      return read.ok ? suggest(given, read) : read;
-    }
-    case "clover_compose_layout": {
-      const { flavor, ...layout } = given;
-      return compose(layout, flavor === "html" ? "html" : "react");
-    }
     case "clover_preview_layout": {
       // The first example frame the page shows, where the preview is drawn, its level too.
       const host = firstHost();
@@ -107,8 +98,8 @@ async function answerOf(
         ok: true,
         shows: plan.shows,
         // What it is drawn over: the layout's own, the one or the several side by side,
-        // or a sample's published address.
-        over: plan.addresses ?? plan.address,
+        // or a sample's published address. A resource given whole is not said again.
+        over: plan.addresses?.map(resourceNamed) ?? resourceNamed(plan.address),
         ...(drawn === "unread" && { loaded: false }),
         ...(plan.sample && { sample: plan.sample }),
         ...(plan.page && { page: plan.page }),

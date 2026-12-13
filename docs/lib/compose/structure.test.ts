@@ -301,9 +301,192 @@ describe("structureOf", () => {
   });
 
   it("reads nothing from JSON that is not a resource Clover shows", () => {
-    expect(structureOf({ type: "Annotation" })).toBeUndefined();
+    expect(structureOf({ type: "Range" })).toBeUndefined();
+    expect(structureOf({ type: "Image" })).toBeUndefined();
     expect(structureOf([])).toBeUndefined();
     expect(structureOf("Manifest")).toBeUndefined();
+  });
+});
+
+describe("structureOf, of annotations given as the resource", () => {
+  const site = (file: string) =>
+    JSON.parse(
+      readFileSync(path.resolve(__dirname, "../../../public", file), "utf8"),
+    );
+
+  it("counts an AnnotationPage's annotations, and the Manifests they open in", () => {
+    // James Turner's tags, on the Canvases of twelve Manifests.
+    expect(structureOf(site("annotations/james-turner.json"))).toMatchObject({
+      type: "AnnotationPage",
+      annotations: { embedded: 15, referenced: 0, motivations: ["tagging"] },
+      targets: { Manifest: 12, views: 12, unnamed: 0 },
+      containers: { Canvas: 0, Timeline: 0, Scene: 0 },
+    });
+  });
+
+  it("reads georeferences, whose images no Manifest names", () => {
+    expect(structureOf(mock("sanborn", "annotation-page.json"))).toMatchObject({
+      type: "AnnotationPage",
+      annotations: { embedded: 30, motivations: ["georeferencing"] },
+      targets: { Manifest: 0, views: 0, unnamed: 30 },
+    });
+    expect(structureOf(mock("sanborn", "annotation.json"))).toMatchObject({
+      type: "Annotation",
+      annotations: { embedded: 1, motivations: ["georeferencing"] },
+      targets: { Manifest: 0, unnamed: 1 },
+    });
+  });
+
+  it("reads an AnnotationCollection by the first page it is given, and names the rest", () => {
+    const collection = mock("sanborn", "annotation-collection.json");
+    // Only named: its pages are unread, its total said.
+    expect(structureOf(collection)).toMatchObject({
+      type: "AnnotationCollection",
+      annotations: { embedded: 0, referenced: 2, total: 51 },
+      targets: { Manifest: 0, views: 0, unnamed: 0 },
+    });
+    // With its first page, 1899's, which names 1920's, its last, as its next.
+    expect(
+      structureOf(collection, {
+        first: mock("sanborn", "evanston/1899.json"),
+      }),
+    ).toMatchObject({
+      annotations: {
+        embedded: 21,
+        referenced: 1,
+        motivations: ["georeferencing"],
+        total: 51,
+      },
+      targets: { Manifest: 0, unnamed: 21 },
+    });
+    // Lines of text on one Manifest's first Canvas.
+    expect(
+      structureOf(mock("annotation-collection", "collection.json"), {
+        first: mock("annotation-collection", "lines/1.json"),
+      }),
+    ).toMatchObject({
+      annotations: { embedded: 6, motivations: ["tagging"], total: 569 },
+      targets: { Manifest: 1, views: 1, unnamed: 0 },
+    });
+  });
+
+  it("reads where each target is, as Clover opens it, in any version", () => {
+    const canvas = (n: number) => `https://example.org/iiif/canvas/${n}`;
+    const manifest = {
+      id: "https://example.org/iiif/manifest",
+      type: "Manifest",
+    };
+    const structure = structureOf({
+      "@context": "http://iiif.io/api/presentation/3/context.json",
+      type: "AnnotationPage",
+      next: "https://example.org/iiif/page/2",
+      items: [
+        // A region of a Canvas, in its Manifest; its Collection is no Manifest.
+        {
+          type: "Annotation",
+          motivation: "commenting",
+          target: {
+            type: "SpecificResource",
+            source: {
+              id: canvas(1),
+              type: "Canvas",
+              partOf: [
+                {
+                  id: "https://example.org/iiif/collection",
+                  type: "Collection",
+                },
+                manifest,
+              ],
+            },
+          },
+        },
+        // The same Canvas and Manifest again, by a fragment.
+        {
+          type: "Annotation",
+          motivation: "tagging",
+          target: {
+            id: `${canvas(1)}#xywh=0,0,10,10`,
+            type: "Canvas",
+            partOf: [manifest],
+          },
+        },
+        // A Canvas by its address alone: a view, naming no Manifest.
+        { type: "Annotation", motivation: "describing", target: canvas(2) },
+      ],
+    })!;
+    expect(structure).toMatchObject({
+      annotations: {
+        embedded: 3,
+        referenced: 1,
+        motivations: ["commenting", "tagging", "describing"],
+      },
+      targets: { Manifest: 1, views: 2, unnamed: 1 },
+    });
+    // Presentation 2's list, its targets `on`, their Manifest `within`.
+    expect(
+      structureOf({
+        "@context": "http://iiif.io/api/presentation/2/context.json",
+        "@id": "https://example.org/iiif/list/1",
+        "@type": "sc:AnnotationList",
+        resources: [
+          {
+            "@type": "oa:Annotation",
+            motivation: "oa:commenting",
+            on: {
+              "@type": "oa:SpecificResource",
+              full: canvas(1),
+              within: { "@id": manifest.id, "@type": "sc:Manifest" },
+            },
+          },
+        ],
+      }),
+    ).toMatchObject({
+      type: "AnnotationPage",
+      version: 2,
+      annotations: { embedded: 1, motivations: ["commenting"] },
+      targets: { Manifest: 1, views: 1, unnamed: 0 },
+    });
+  });
+
+  it("keeps none of the annotations' words or addresses", () => {
+    const structure = structureOf({
+      type: "AnnotationCollection",
+      label: { en: ["SECRET label"] },
+      total: "SECRET",
+      first: {
+        id: "https://example.org/SECRET-page",
+        type: "AnnotationPage",
+        next: "https://example.org/SECRET-next",
+        items: [
+          {
+            type: "Annotation",
+            motivation: ["SECRET-motivation", "tagging"],
+            body: { type: "TextualBody", value: "SECRET" },
+            target: {
+              type: "SpecificResource",
+              source: {
+                id: "https://example.org/SECRET-canvas",
+                type: "Canvas",
+                partOf: [
+                  {
+                    id: "https://example.org/SECRET-manifest",
+                    type: "Manifest",
+                  },
+                ],
+              },
+              selector: { type: "FragmentSelector", value: "SECRET" },
+            },
+          },
+        ],
+      },
+      last: "https://example.org/SECRET-last",
+    })!;
+    expect(JSON.stringify(structure)).not.toMatch(/SECRET/);
+    expect(structure).toMatchObject({
+      annotations: { embedded: 1, referenced: 2, motivations: ["tagging"] },
+      targets: { Manifest: 1, views: 1, unnamed: 0 },
+    });
+    expect(structure.annotations.total).toBeUndefined();
   });
 });
 

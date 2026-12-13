@@ -77,6 +77,22 @@ const meta: MetaRecord = {
       footer: false,
     },
   },
+  // The fitter's worked questions, each fitted and drawn live (`docs/components/FitQuestions`).
+  fit: {
+    title: "Fit layouts (test)",
+    display: "hidden",
+    theme: {
+      layout: "full",
+      sidebar: false,
+      toc: false,
+      breadcrumb: false,
+      pagination: false,
+      timestamp: false,
+      copyPage: false,
+      navbar: false,
+      footer: false,
+    },
+  },
 };
 
 export default meta;

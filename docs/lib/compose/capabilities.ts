@@ -457,7 +457,7 @@ export const CAPABILITIES = {
     resource: "paged",
   },
   panes: {
-    says: "Panes side by side, resized by drag or keyboard; a pane that doesn't fit floats over the others, opened by a toggle.",
+    says: "Panes side by side, resized by drag or keyboard, a pane shown and hidden by its toggle (a PanelToggle naming it) or shut by dragging its handle; a pane that doesn't fit floats over the others, opened by its toggle.",
     words: [
       "split",
       "side by side",

@@ -8,14 +8,25 @@
  * `sequences`,
  * `images`, `@type` and `viewingHint`, 3's and 4's `items`, `type` and `behavior`.
  *
+ * Annotations made apart from any Manifest are read too, as Clover opens them (`targets`):
+ * an Annotation, an AnnotationPage, or an AnnotationCollection, by the page it holds or
+ * is given (`first`), as its caller reads one (`structureRead`, `read-resource.ts`).
+ * Presentation 2's AnnotationList and Layer are read as those.
+ *
  * Bounded: so many containers, annotations and Ranges are read, and the rest counted, or
  * said to be past the limit (`truncated`).
  */
 
 export type ContainerType = "Canvas" | "Timeline" | "Scene";
 
+/** Annotations made apart from any Manifest, as Clover opens them (`core/load.ts`). */
+export type AnnotationsType =
+  | "Annotation"
+  | "AnnotationPage"
+  | "AnnotationCollection";
+
 export interface Structure {
-  type: "Manifest" | "Collection" | ContainerType;
+  type: "Manifest" | "Collection" | ContainerType | AnnotationsType;
   version?: 2 | 3 | 4;
   /** Its containers, by type: the views it shows. */
   containers: Record<ContainerType, number>;
@@ -41,7 +52,16 @@ export interface Structure {
     referenced: number;
     /** Their motivations, as IIIF and Web Annotation name them. */
     motivations: string[];
+    /** An AnnotationCollection's `total`: how many annotations it says it has in all. */
+    total?: number;
   };
+  /**
+   * Annotations given as the resource, where Clover opens them: the Manifest each one's
+   * target is `partOf` (`manifestOfAnnotation`, `core/annotation-sets.ts`). The Manifests
+   * and the views (Canvases, Timelines, Scenes) their targets name, each counted once,
+   * and the annotations whose targets name no Manifest, as a georeference's image does.
+   */
+  targets?: { Manifest: number; views: number; unnamed: number };
   /** Captions: supplementing annotations in WebVTT. */
   captions: number;
   /**
@@ -82,6 +102,8 @@ const isObject = (value: unknown): value is Json =>
 
 const list = (value: unknown): unknown[] =>
   Array.isArray(value) ? value : value == null ? [] : [value];
+
+const firstOf = (value: unknown) => (Array.isArray(value) ? value[0] : value);
 
 /** A `type` or `@type`, its namespace dropped: `sc:Manifest` is `Manifest`. */
 const typeOf = (value: unknown) => {
@@ -253,16 +275,42 @@ function resourcesOf(body: unknown, depth = 0): Json[] {
   });
 }
 
-/** The structure of IIIF JSON; nothing for JSON that is not a resource Clover shows. */
-export function structureOf(json: unknown): Structure | undefined {
+/** Annotations' types, Presentation 2's read as 3's: a list is a page, a Layer a collection. */
+const ANNOTATIONS: Readonly<Partial<Record<string, AnnotationsType>>> = {
+  Annotation: "Annotation",
+  AnnotationPage: "AnnotationPage",
+  AnnotationList: "AnnotationPage",
+  AnnotationCollection: "AnnotationCollection",
+  Layer: "AnnotationCollection",
+};
+
+/** An id, as 3 and 4 write it (`id`) or 2 (`@id`); else nothing. */
+const idOf = (value: unknown) => {
+  const id = isObject(value) ? (value.id ?? value["@id"]) : value;
+  return typeof id === "string" && id ? id : undefined;
+};
+
+/**
+ * The structure of IIIF JSON; nothing for JSON that is not a resource Clover shows. An
+ * AnnotationCollection that only names its first page is read by that page, where its
+ * caller has read it (`first`): the reader fetches nothing.
+ */
+export function structureOf(
+  json: unknown,
+  { first }: { first?: unknown } = {},
+): Structure | undefined {
   if (!isObject(json)) return undefined;
-  const type = typeOf(json);
+  const given = typeOf(json);
+  const type = given && (ANNOTATIONS[given] ?? given);
   if (
     type !== "Manifest" &&
     type !== "Collection" &&
     type !== "Canvas" &&
     type !== "Timeline" &&
-    type !== "Scene"
+    type !== "Scene" &&
+    type !== "Annotation" &&
+    type !== "AnnotationPage" &&
+    type !== "AnnotationCollection"
   )
     return undefined;
 
@@ -397,6 +445,105 @@ export function structureOf(json: unknown): Structure | undefined {
       : undefined;
   };
 
+  /*
+   * Annotations given as the resource, as Clover opens them: where each one's targets
+   * are, and the pages it names but does not hold. Ids are held here only to count each
+   * once: none leaves the reader.
+   */
+  const readGiven = (
+    json: Json,
+    type: AnnotationsType,
+    given: unknown,
+  ): void => {
+    const targets = { Manifest: 0, views: 0, unnamed: 0 };
+    structure.targets = targets;
+    const manifests = new Set<string>();
+    const views = new Set<string>();
+    const named = new Set<string>();
+    const read = new Set<string>();
+
+    /** Where an annotation's targets are: their views, and the first Manifest each is part of. */
+    const readTargets = (annotation: Json) => {
+      let manifest = false;
+      for (const target of list(annotation.target ?? annotation.on)) {
+        const specific =
+          isObject(target) &&
+          (typeOf(target) ?? "").endsWith("SpecificResource");
+        const source = specific ? (target.source ?? target.full) : target;
+        const id = idOf(source)?.split("#")[0];
+        // A target named by its address alone is a view's, as Clover reads one.
+        const kind = typeof source === "string" ? "Canvas" : typeOf(source);
+        if (
+          id &&
+          (kind === "Canvas" || kind === "Timeline" || kind === "Scene")
+        )
+          views.add(id);
+        const part = [
+          ...(isObject(source)
+            ? [...list(source.partOf), ...list(source.within)]
+            : []),
+          ...(specific ? list(target.within) : []),
+        ].find(
+          (each) =>
+            idOf(each) && [undefined, "Manifest"].includes(typeOf(each)),
+        );
+        if (part) {
+          manifests.add(idOf(part)!);
+          manifest = true;
+        }
+      }
+      if (!manifest) targets.unnamed++;
+    };
+    const readOne = (annotation: unknown) => {
+      if (!isObject(annotation)) return;
+      readAnnotation(annotation);
+      if (annotationsRead <= LIMITS.annotations) readTargets(annotation);
+    };
+    /** A page: the annotations it holds, else its address, named and unread. */
+    const readPage = (page: unknown) => {
+      const held = isObject(page)
+        ? Array.isArray(page.items)
+          ? page.items
+          : Array.isArray(page.resources)
+            ? page.resources
+            : undefined
+        : undefined;
+      const id = idOf(page);
+      if (!held) {
+        if (id) named.add(id);
+        return;
+      }
+      if (id) read.add(id);
+      for (const annotation of held) readOne(annotation);
+      const next = idOf(firstOf((page as Json).next));
+      if (next) named.add(next);
+    };
+
+    if (type === "Annotation") readOne(json);
+    else if (type === "AnnotationPage") readPage(json);
+    else {
+      // Its first page: held, or read by its caller at the address it names; else only
+      // named. 2's Layer lists its pages as `otherContent`.
+      const own = firstOf(json.first);
+      if (isObject(own) && (own.items || own.resources)) readPage(own);
+      else if (isObject(given)) {
+        readPage(given);
+        const at = idOf(own);
+        if (at) read.add(at);
+      } else readPage(own);
+      const last = idOf(firstOf(json.last));
+      if (last) named.add(last);
+      for (const page of list(json.otherContent)) readPage(page);
+      const total = json.total;
+      if (typeof total === "number" && Number.isInteger(total) && total >= 0)
+        structure.annotations.total = total;
+    }
+    for (const id of read) named.delete(id);
+    structure.annotations.referenced = named.size;
+    targets.Manifest = manifests.size;
+    targets.views = views.size;
+  };
+
   if (type === "Collection") {
     structure.members = { Manifest: 0, Collection: 0 };
     for (const member of [
@@ -442,7 +589,13 @@ export function structureOf(json: unknown): Structure | undefined {
         ...list(range.items).filter((each) => typeOf(each) === "Range"),
       );
     }
-  } else readContainer(json, type);
+  } else if (
+    type === "Annotation" ||
+    type === "AnnotationPage" ||
+    type === "AnnotationCollection"
+  )
+    readGiven(json, type, first);
+  else readContainer(json, type);
 
   structure.formats = [...formats];
   structure.services = [...services].sort();

@@ -25,6 +25,46 @@ const read = (name: string, file = "manifest.json") => ({
 /** The two samples a comparison is started from, by their addresses. */
 const PAIR = [RESOURCES.wave, RESOURCES.fuji].map(publishedAddress);
 
+/**
+ * A Split with the Body, and Items as a pager, in its first pane, as a fitted layout has
+ * it: the pane beside it named for what it holds first, its toggle among the Body's
+ * controls.
+ */
+const split = (
+  side: { part: string; props?: Record<string, unknown> }[],
+  items = false,
+) => {
+  const id = `${side[0].part.toLowerCase()}-pane`;
+  return {
+    part: "Split",
+    children: [
+      {
+        part: "SplitPane",
+        props: { min: "16rem" },
+        children: [
+          {
+            part: "Body",
+            children: [{ part: "PanelToggle", props: { controls: id } }],
+          },
+          ...(items ? [{ part: "Items", props: { layout: "pager" } }] : []),
+        ],
+      },
+      { part: "SplitHandle" },
+      {
+        part: "SplitPane",
+        props: {
+          id,
+          size: "38.2%",
+          min: "14rem",
+          max: "24rem",
+          style: { contain: "size", overflowY: "auto" },
+        },
+        children: side,
+      },
+    ],
+  };
+};
+
 /** A suggestion that matched, which must hold. */
 function suggested(needs: string[]) {
   const result = suggest({ needs });
@@ -68,16 +108,24 @@ describe("suggest", () => {
     );
   });
 
-  it("starts a layout that holds: Body first where a need follows the view", () => {
-    const { layout, parts } = suggested(["captions", "metadata", "map"]);
+  it("starts a layout that holds: the Body beside what follows the view", () => {
+    const { layout, parts, notes } = suggested(["captions", "metadata", "map"]);
+    // Two parts beside the Body share a Panel; the rest is under them, in no box that
+    // scrolls, as text alone there would be out of the keyboard's reach.
     expect(layout).toEqual({
       parts: [
-        { part: "Body" },
-        { part: "Transcript" },
+        split([
+          {
+            part: "Panel",
+            props: { sections: ["transcript", "map"], value: "transcript" },
+          },
+        ]),
         { part: "Metadata" },
-        { part: "Map" },
       ],
     });
+    expect(notes).toContain(
+      "Transcript and Map share a Panel, a section each, opened on Transcript.",
+    );
     expect(checkLayout(layout).ok).toBe(true);
     expect(parts.find((part) => part.name === "Map")).toMatchObject({
       element: "clover-map",
@@ -87,27 +135,25 @@ describe("suggest", () => {
 
   it("arranges the rest in a Split's panes, as Composing does", () => {
     const { layout } = suggested(["side by side", "annotations"]);
-    expect(layout).toEqual({
+    expect(layout).toEqual({ parts: [split([{ part: "Annotations" }])] });
+    expect(checkLayout(layout).ok).toBe(true);
+    // Asked for with no Body, the Split holds what was placed as it was.
+    expect(suggested(["side by side", "metadata"]).layout).toEqual({
       parts: [
         {
           part: "Split",
           children: [
-            {
-              part: "SplitPane",
-              props: { min: "16rem" },
-              children: [{ part: "Body" }],
-            },
+            { part: "SplitPane", props: { min: "16rem" }, children: [] },
             { part: "SplitHandle" },
             {
               part: "SplitPane",
               props: { size: "24rem", min: "14rem" },
-              children: [{ part: "Annotations" }],
+              children: [{ part: "Metadata" }],
             },
           ],
         },
       ],
     });
-    expect(checkLayout(layout).ok).toBe(true);
   });
 
   it("places a part that sits in another by the other, and lists what needs the page's own content", () => {
@@ -583,10 +629,18 @@ describe("suggest", () => {
       true,
     );
     // Each resource in a Root of its own, titled, so no Split: the manuscript's text is
-    // its annotations, under its Body.
+    // its annotations, under its Body, in a box that scrolls, so the two stay level.
     expect(layout).toEqual({
       resources: PAIR,
-      parts: [{ part: "Label" }, { part: "Body" }, { part: "Annotations" }],
+      parts: [
+        { part: "Label" },
+        { part: "Body" },
+        {
+          element: "div",
+          props: { style: { maxHeight: "24rem", overflowY: "auto" } },
+          children: [{ part: "Annotations" }],
+        },
+      ],
     });
     expect(checkLayout(layout).ok).toBe(true);
     // One phrase, not its words apart: a search, never an image's "text".
@@ -606,16 +660,16 @@ describe("suggest", () => {
       "text",
       "contents",
     ]);
-    expect(layout).toEqual({ parts: [{ part: "Body" }, { part: "Panel" }] });
+    expect(layout).toEqual({ parts: [split([{ part: "Panel" }])] });
     expect(notes).toContainEqual(
       '"newspaper" is several things: a Panel shows a section for each the resource has (Search, Annotations and Contents).',
     );
     // One section is placed itself.
     expect(suggested(["oral history"]).layout).toEqual({
-      parts: [{ part: "Body" }, { part: "Transcript" }],
+      parts: [split([{ part: "Transcript" }])],
     });
     expect(suggested(["manuscript"]).layout).toEqual({
-      parts: [{ part: "Body" }, { part: "Annotations" }],
+      parts: [split([{ part: "Annotations" }])],
     });
   });
 
@@ -779,7 +833,7 @@ describe("suggest", () => {
     ]);
     expect(result.layout).toEqual({
       resource: "https://example.org/rudolf-hess-nuremberg/manifest.json",
-      parts: [{ part: "Label" }, { part: "Body" }, { part: "Panel" }],
+      parts: [{ part: "Label" }, split([{ part: "Panel" }])],
     });
     expect(checkLayout(result.layout).ok).toBe(true);
   });
@@ -827,13 +881,25 @@ describe("suggest", () => {
     const result = suggest({ needs: ["map"] }, read("paged"));
     if (!result.ok || !("handled" in result)) throw new Error("no suggestion");
     if (!result.layout || isViewer(result.layout)) throw new Error("no parts");
+    // The Map apart from the Panel, which shows one only where its `sections` name it.
     expect(result.layout.parts).toEqual([
       { part: "Label" },
-      { part: "Body" },
-      { part: "Items" },
-      { part: "Map" },
-      { part: "Panel" },
+      split([{ part: "Panel" }, { part: "Map" }], true),
     ]);
+  });
+
+  it("opens the Panel on what was asked for, never placing it twice", () => {
+    const result = suggest({ needs: ["annotations"] }, read("paged"));
+    if (!result.ok || !("handled" in result)) throw new Error("no suggestion");
+    if (!result.layout || isViewer(result.layout)) throw new Error("no parts");
+    expect(result.layout.parts).toEqual([
+      { part: "Label" },
+      split([{ part: "Panel", props: { value: "annotations" } }], true),
+    ]);
+    expect(result.notes).toContain(
+      "The Panel opens on Annotations: its other sections show what else the resource has.",
+    );
+    expect(checkLayout(result.layout).ok).toBe(true);
   });
 
   it("starts the Viewer over a resource where a need names a template", () => {
@@ -851,9 +917,43 @@ describe("suggest", () => {
     if (!result.ok || !("handled" in result)) throw new Error("no suggestion");
     expect(result.has?.map((each) => each.capability)).toEqual(["collections"]);
     if (!result.layout || isViewer(result.layout)) throw new Error("no parts");
-    expect(
-      result.layout.parts.map((node) => "part" in node && node.part),
-    ).toEqual(["Label", "Body", "Panel"]);
+    expect(result.layout.parts).toEqual([
+      { part: "Label" },
+      split([{ part: "Panel" }]),
+    ]);
     expect(result.notes[0]).toMatch(/members were not read/);
+  });
+
+  it("opens annotations given as the resource in the Manifest they are on, and says where", () => {
+    const turner = {
+      address: "https://example.org/annotations/james-turner.json",
+      structure: structureOf(
+        JSON.parse(
+          readFileSync(
+            path.resolve(
+              __dirname,
+              "../../../public/annotations/james-turner.json",
+            ),
+            "utf8",
+          ),
+        ),
+      )!,
+    };
+    const result = suggest({}, turner);
+    if (!result.ok || !("handled" in result)) throw new Error("no suggestion");
+    expect(result.has).toEqual([
+      {
+        capability: "annotations",
+        evidence: "15 annotations (tagging) on 12 views of 12 Manifests",
+      },
+    ]);
+    if (!result.layout || isViewer(result.layout)) throw new Error("no parts");
+    expect(JSON.stringify(result.layout.parts)).toMatch(
+      /"Body".*"Items".*"Panel"/,
+    );
+    expect(result.notes).toContain(
+      "Annotations on 12 Manifests: a Root opens the Manifest the first one is on, at its view, and the Viewer in its Gallery template shows a cell for each annotation, each opening in its Manifest.",
+    );
+    expect(checkLayout(result.layout).ok).toBe(true);
   });
 });

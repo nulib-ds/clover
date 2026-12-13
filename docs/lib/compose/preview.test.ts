@@ -64,8 +64,38 @@ describe("planPreview", () => {
     const plan = planned({}, "/docs/annotations");
     expect(plan.layout).toEqual({
       parts: [
-        { part: "Body" },
-        { part: "Annotations", props: { headingLevel: 2 } },
+        {
+          part: "Split",
+          children: [
+            {
+              part: "SplitPane",
+              props: { min: "16rem" },
+              children: [
+                {
+                  part: "Body",
+                  children: [
+                    {
+                      part: "PanelToggle",
+                      props: { controls: "annotations-pane" },
+                    },
+                  ],
+                },
+              ],
+            },
+            { part: "SplitHandle" },
+            {
+              part: "SplitPane",
+              props: {
+                id: "annotations-pane",
+                size: "38.2%",
+                min: "14rem",
+                max: "24rem",
+                style: { contain: "size", overflowY: "auto" },
+              },
+              children: [{ part: "Annotations", props: { headingLevel: 2 } }],
+            },
+          ],
+        },
       ],
     });
     expect(plan.sample).toBe("tagging");
@@ -79,8 +109,38 @@ describe("planPreview", () => {
     if (!result.ok) throw new Error(result.says);
     expect(result.plan.layout).toEqual({
       parts: [
-        { part: "Body" },
-        { part: "Annotations", props: { headingLevel: 3 } },
+        {
+          part: "Split",
+          children: [
+            {
+              part: "SplitPane",
+              props: { min: "16rem" },
+              children: [
+                {
+                  part: "Body",
+                  children: [
+                    {
+                      part: "PanelToggle",
+                      props: { controls: "annotations-pane" },
+                    },
+                  ],
+                },
+              ],
+            },
+            { part: "SplitHandle" },
+            {
+              part: "SplitPane",
+              props: {
+                id: "annotations-pane",
+                size: "38.2%",
+                min: "14rem",
+                max: "24rem",
+                style: { contain: "size", overflowY: "auto" },
+              },
+              children: [{ part: "Annotations", props: { headingLevel: 3 } }],
+            },
+          ],
+        },
       ],
     });
     expect(result.plan.notes).toContain(
@@ -188,6 +248,34 @@ describe("planPreview", () => {
     expect(one.address).toBe("https://example.org/a.json");
   });
 
+  it("leaves a layout's titles as given in a frame of its own", () => {
+    const layout = {
+      resource: "https://example.org/a.json",
+      parts: [{ part: "Body" }, { part: "Panel" }],
+    };
+    const page = planPreview({ layout }, "/docs/composing", 3);
+    const own = planPreview({ layout }, "", 3, "own");
+    if (!page.ok || !own.ok) throw new Error("The layout holds.");
+    // On a page, under a heading, its titles take the level below.
+    expect(page.plan.layout).toMatchObject({
+      parts: [{ part: "Body" }, { part: "Panel", props: { headingLevel: 3 } }],
+    });
+    // In a frame of its own there is no heading over it to keep to.
+    expect(own.plan.layout).toEqual(layout);
+    expect(own.plan.notes).toEqual([]);
+    const viewer = planPreview(
+      { layout: { resource: layout.resource, viewer: {} } },
+      "",
+      3,
+      "own",
+    );
+    if (!viewer.ok) throw new Error(viewer.says);
+    expect(viewer.plan.layout).toEqual({
+      resource: layout.resource,
+      viewer: {},
+    });
+  });
+
   it("titles each resource side by side with a heading, at its frame's level", () => {
     const resources = [
       "https://example.org/a.json",
@@ -224,6 +312,20 @@ describe("planPreview", () => {
       "Gave Label `as` h3: side by side, a heading titles each resource, under the level 2 heading before its frame.",
     ]);
     expect(code(result.plan)).toContain('<Clover.Label as="h3" />');
+    // In a frame of its own, a conversation's, the same, with no heading to sit under.
+    const own = planPreview(
+      { layout: { resources, parts: [{ part: "Label" }, { part: "Body" }] } },
+      "",
+      2,
+      "own",
+    );
+    if (!own.ok) throw new Error(own.says);
+    expect(own.plan.layout).toMatchObject({
+      parts: [{ part: "Label", props: { as: "h2" } }, { part: "Body" }],
+    });
+    expect(own.plan.notes).toEqual([
+      "Gave Label `as` h2: side by side, a heading titles each resource.",
+    ]);
     // An element the layout chose stands, and one resource is left as given.
     const chosen = planned({
       layout: {
