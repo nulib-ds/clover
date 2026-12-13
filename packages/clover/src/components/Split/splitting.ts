@@ -287,6 +287,60 @@ let shutModule: typeof import("./shutting") | undefined;
 export const loadShutting = () =>
   (shutCode ??= import("./shutting").then((module) => (shutModule = module)));
 
+/** A Split's `animatePanes`, as a prop or its attribute gives it: on unless `false`. */
+export const animatesPanes = (value: unknown) => value !== false;
+
+/**
+ * A Split's watch over its panes beside one another: toggled open or shut (its `hidden`
+ * taken off or put on, by a template's toggle or the page's), a pane slides in or out as
+ * a drag on past its narrowest slides it (`slideToggled`, `shutting.ts`), while
+ * `animates()` says so. The slide's code loads as a pointer or focus comes to a toggle
+ * naming one of the panes; until it has, a pane shows and hides at once, as it does
+ * where the page asks for less motion. `Split` and `<clover-split>` both run it.
+ */
+export function watchToggles(
+  split: HTMLElement,
+  animates: () => boolean,
+): () => void {
+  const load = () => void loadShutting().catch(() => undefined);
+  const isPane = (node: Node): node is HTMLElement =>
+    node.parentElement === split &&
+    (node as HTMLElement).classList.contains("clover-split-pane");
+  const watch = new MutationObserver((records) => {
+    if (!animates()) return;
+    const panes = new Set(records.map(({ target }) => target).filter(isPane));
+    for (const pane of panes) {
+      if (shutModule) shutModule.slideToggled(pane);
+      // Missed, its code comes now for the next time, where a toggle opens it.
+      else if (toggleOf(pane)) load();
+    }
+    // What the slide set on its pane (its `hidden`, read through) is its own.
+    watch.takeRecords();
+  });
+  watch.observe(split, {
+    attributes: true,
+    subtree: true,
+    attributeFilter: ["hidden"],
+  });
+  const reach = (event: Event) => {
+    if (shutCode || !animates()) return;
+    const named = (event.target as Element | null)
+      ?.closest?.("[aria-controls]")
+      ?.getAttribute("aria-controls")
+      ?.split(/\s+/);
+    if (paneElements(split).some((pane) => pane.id && named?.includes(pane.id)))
+      load();
+  };
+  const page = split.ownerDocument;
+  page.addEventListener("pointerover", reach, true);
+  page.addEventListener("focusin", reach, true);
+  return () => {
+    watch.disconnect();
+    page.removeEventListener("pointerover", reach, true);
+    page.removeEventListener("focusin", reach, true);
+  };
+}
+
 /** What a handle reads of a pointer's event: React's or the browser's. */
 interface PressEvent {
   type: string;

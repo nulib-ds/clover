@@ -42,6 +42,7 @@ const ONLY: Record<string, readonly Named[]> = {
   download: ["default", "document", "gallery"],
   languages: ["default", "document", "gallery"],
   storageKey: ["default", "document", "gallery"],
+  animatePanes: ["default", "document", "gallery"],
   defaultSidebarOpen: ["document"],
   size: ["gallery"],
   height: ["gallery"],

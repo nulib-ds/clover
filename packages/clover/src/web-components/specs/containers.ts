@@ -179,16 +179,24 @@ export const split: ElementSpec = {
   tag: "clover-split",
   kind: "part",
   native: true,
-  attributes: { "storage-key": { prop: "storageKey", type: "string" } },
+  attributes: {
+    "storage-key": { prop: "storageKey", type: "string" },
+    "animate-panes": { prop: "animatePanes", type: "boolean" },
+  },
 };
 export const splitDocs: ElementDocs = {
   name: "CloverSplitElement",
   description:
-    "Panes side by side, its clover-split-pane children, divided by clover-split-handle bars that share the width, dragged, clicked or moved by keyboard; a pane with a toggle, dragged on past half its narrowest, shuts as its toggle shuts it. Where the panes do not fit side by side, on the split's own width, its side panes float over the others, each from its own edge, shut until a toggle opens it (a clover-split-pane's float); the panes left in the row share its width. It never stacks its panes, and leaves none without room or without a toggle.",
+    "Panes side by side, its clover-split-pane children, divided by clover-split-handle bars that share the width, dragged, clicked or moved by keyboard; a pane with a toggle, dragged on past half its narrowest, shuts as its toggle shuts it, and its toggle slides it in and out the same way. Where the panes do not fit side by side, on the split's own width, its side panes float over the others, each from its own edge, shut until a toggle opens it (a clover-split-pane's float); the panes left in the row share its width. It never stacks its panes, and leaves none without room or without a toggle.",
   attributes: {
     "storage-key": {
       description:
         "Remember the sizes chosen in localStorage under this key, so the layout opens at them next time.",
+    },
+    "animate-panes": {
+      description:
+        'Slide a pane beside the others in and out as its toggle opens and shuts it, as a drag on past its narrowest slides it out; "false" shows and hides it at once. Where reduced motion is asked for, it always does.',
+      default: "true",
     },
   },
 };

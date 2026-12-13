@@ -34,6 +34,7 @@ import {
   shutBeside,
   toPixels,
   toggleOf,
+  watchToggles,
   writeSizes,
 } from "./splitting";
 import { preloadDrag } from "./useDragToClose";
@@ -111,13 +112,20 @@ export type SplitProps = React.HTMLAttributes<HTMLElement> & {
    * own; the layout sets its panes' minimums as it floats them.
    */
   float?: GivenDrawer | readonly GivenDrawer[];
+  /**
+   * Slide a pane beside the others in and out as its toggle opens and shuts it, as a
+   * drag on past its narrowest slides it out; `false` shows and hides it at once. Where
+   * the page asks for less motion, it always does.
+   */
+  animatePanes?: boolean;
 };
 
 /**
  * Panes side by side, divided by handles the reader drags (or moves by keyboard) to share
  * the width between them. One pane beside each handle is given a `size`; the other takes
  * what is left. Dragged on past half its narrowest, a pane with a toggle shuts, as its
- * toggle shuts it. Not tied to any part: split the Body from the information panel, or
+ * toggle shuts it; opened or shut by its toggle, it slides in or out the same way
+ * (`animatePanes`). Not tied to any part: split the Body from the information panel, or
  * anything from anything.
  *
  * ```jsx
@@ -146,6 +154,7 @@ export const Split = forwardRef<HTMLElement, SplitProps>(function Split(
     as: Tag = "div",
     storageKey,
     float: given,
+    animatePanes = true,
     className,
     style,
     children,
@@ -219,6 +228,17 @@ export const Split = forwardRef<HTMLElement, SplitProps>(function Split(
       detach?.();
     };
   }, [floats, layoutOwn]);
+  /*
+   * Toggled open or shut beside the others, a pane slides in or out, as a drag on past its
+   * narrowest slides it (`watchToggles`), while `animatePanes` says so.
+   */
+  const animates = useRef(animatePanes);
+  animates.current = animatePanes;
+  useEffect(() => {
+    const node = element.current;
+    if (!node) return;
+    return watchToggles(node, () => animates.current);
+  }, []);
   /*
    * Drawn in the page, not hydrated from a server's markup (which is in sight already), it
    * holds still while its rules come, so its panes never show beside one another a moment

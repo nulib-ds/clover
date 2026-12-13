@@ -649,6 +649,34 @@ every rule below.
   dragged shut never loads it. `motion.ts` is shared with a floating pane's drag off its
   edge (`dragToClose.ts`), so the two feel one, and only those two lazy modules import
   it (`LAZY_MODULES`, `build/bundle.test.mjs`).
+  - The slide's margin goes only as far as the pane and the bars between it and the pane
+    beside (`flushOf`, held as `--clover-split-flush` while it shuts), the pane then out
+    of sight, and what hangs over its edge goes the rest of the way by its own
+    `translate` (`--clover-split-beyond`), so the pane beside never grows past the room
+    it will have and snaps back (Mat, 2026-12-12: "this does a shift jerk back and forth
+    when right panes are closed"). Never the pane's `translate`: it would make the pane a
+    stacking context, and the bar would paint over the close button (Mat, 2026-12-12:
+    "it should stay on top"). The flush is measured before the slide moves the pane.
+- **A toggle slides its pane too** (Mat, 2026-12-12: "let's make it so toggles
+  closing/opening panes are animated like split drags under the min width. make it a
+  prop, but make it default."). A pane beside the others that its `hidden` shuts or opens
+  (a layout's drawer, or the page's `PanelToggle`) slides out past the Split's edge, its
+  contents fading, or back in, as a drag past its narrowest slides it (`slideToggled` in
+  `shutting.ts`, `SLIDE_MS` and `SLIDE_EASE`), turned back midway from where it is.
+  `animatePanes` (`animate-panes`, on by default, `animatesPanes`) turns it off, and so
+  does reduced motion (`still`); the Viewer and every template take it too (Mat,
+  2026-12-12: "both split and all templates") and hand it to their Split as they do
+  `storageKey`, Gallery's through its lightbox. A floating pane (`data-float="over"`) slides as a
+  floating pane does, and one a drag is shutting is left to the drag. `watchToggles`
+  (`splitting.ts`, run by `Split` and `<clover-split>`) watches the Split's panes'
+  `hidden` and loads the chunk as the pointer or focus comes to a toggle that names one
+  (`aria-controls`), or at the first change, which then shows at once. While it slides
+  out, the pane keeps its `hidden`, so the toggle and assistive technology have it shut
+  at once, and is held in the layout by an inline `display` with `!important` (the
+  docs' Tailwind sets `[hidden]` to `display: none !important`), `inert`, and marked
+  `data-split-leaving`; its own display and `inert` come back after. A rule that draws a
+  pane only `:not([hidden])` takes `[data-split-leaving]` too (Document's aside), and a
+  template keeps a pane's content until it is out (`useSlide(shown).mounted`).
 - The Tip (inside the handle, last) carries the name, from `splitHandle` or the handle's
   `aria-label`. Presses on it are ignored (`onTip`), and it has `cursor: default`
   (`ui/Tip.css`).

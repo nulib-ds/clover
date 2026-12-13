@@ -71,7 +71,8 @@ The thumbnails' toggle sits on the bar between them and the pages; drag the bar,
 the arrow keys on it, to widen or narrow them. Drag the bar on past their narrowest, and
 they slide out of the way, fading; past half their narrowest, they shut as their toggle
 shuts them. The aside's bar does the same for the aside, whose close button slides out
-with it. On a phone the thumbnails float over the
+with it. Their toggles slide them out and back in the same way, or, with
+`animatePanes={false}`, show and hide them at once. On a phone the thumbnails float over the
 page, and choosing one puts them away. Size it with `--clover-template-document-height`.
 
 <ApiReference elements="clover-viewer">
@@ -90,6 +91,7 @@ page, and choosing one puts them away. Size it with `--clover-template-document-
 | `interfaceLanguages`      | `boolean`               | `true`                       | The A 文 glyph also offers Clover's interface languages (its control labels, section titles and announcements) that the resource has none of, the visitor's and your site's, where they differ; `false` leaves them out.                             |
 | `headingLevel`            | `number`                | `2`                          | The title's level; the aside's name a level below, and its section's headings a level below that.                                                                                                                                                    |
 | `storageKey`              | `string \| false`       | `"clover-template-document"` | Where the bars' widths are remembered; `false` forgets them.                                                                                                                                                                                         |
+| `animatePanes`            | `boolean`               | `true`                       | Slides the thumbnails and the aside in and out as their toggles open and shut them; `false` shows and hides them at once.                                                                                                                            |
 | `collapseControls`        | `"auto" \| "always"`    | `"auto"`                     | For the Body's own controls (Views, a Canvas's information, and in the full viewer the view's): only where their row cannot hold them all, or always.                                                                                                |
 | `canvasOptions`           | `CloverCanvasOptions`   | —                            | The Body's Canvas `options`: its [gestures, zoom limits and motion](/docs/canvas#interaction). Its `gestures` go to the Root, so the Scene and the maps take them too ([turn cooperative gestures off](/docs/canvas#turn-cooperative-gestures-off)). |
 | `defaultAnnotationsShown` | `boolean`               | Full viewer only             | Whether annotations start shown. Unset, the pages start without them and the full viewer shows them; `true` or `false` holds in both. Each set's toggle shows or hides it.                                                                           |

@@ -98,6 +98,13 @@ export type GalleryProps = Omit<RootProps, "children"> & {
    */
   storageKey?: string | false;
   /**
+   * Default, Document and Gallery: slide the lightbox's panel in and out beside its view
+   * as its toggle opens and shuts it, as a drag on past its narrowest slides it out (the
+   * Split's `animatePanes`); `false` shows and hides it at once. Where the page asks for
+   * less motion, it always does. Default `true`.
+   */
+  animatePanes?: boolean;
+  /**
    * The title's heading level, to fit the outline of the page around the layout (under
    * an `h2`, 3). The lightbox's title is a level below it. Default 2.
    */
@@ -144,6 +151,7 @@ export function Gallery({
   languages = true,
   interfaceLanguages = true,
   storageKey = "clover-template-gallery",
+  animatePanes,
   headingLevel = 2,
   collapseControls,
   canvasOptions,
@@ -201,6 +209,7 @@ export function Gallery({
         languages={languages}
         interfaceLanguages={interfaceLanguages}
         storageKey={storageKey}
+        animatePanes={animatePanes}
         collapseControls={collapseControls}
         canvasOptions={canvasOptions}
       />

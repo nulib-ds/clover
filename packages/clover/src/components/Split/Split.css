@@ -65,12 +65,28 @@
   opacity: var(--clover-split-fade, 1);
 }
 
+/*
+ * By its margin as far as its width and the bars beside it, where the pane across has
+ * all the room it will have and the pane is out of sight; what hangs over its edge goes
+ * the rest of the way by its own `translate` (`--clover-split-beyond`), so the pane
+ * across never grows past that room and back as it shuts (`slide`, `shutting.ts`). Never
+ * the pane's: a `translate` would make it a stacking context, and the bar would paint
+ * over what hangs (Mat, 2026-12-12: "it should stay on top").
+ */
 .clover-split-pane[data-shutting="right"] {
   margin-right: calc(-1 * var(--clover-split-past, 0px));
 }
 
+.clover-split-pane[data-shutting="right"] > [data-split-hangs] {
+  translate: var(--clover-split-beyond, 0px) 0;
+}
+
 .clover-split-pane[data-shutting="left"] {
   margin-left: calc(-1 * var(--clover-split-past, 0px));
+}
+
+.clover-split-pane[data-shutting="left"] > [data-split-hangs] {
+  translate: calc(-1 * var(--clover-split-beyond, 0px)) 0;
 }
 
 /*

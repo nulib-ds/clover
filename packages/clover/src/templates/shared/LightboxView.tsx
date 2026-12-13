@@ -29,6 +29,7 @@ export default function LightboxView({
   languages = true,
   interfaceLanguages = true,
   storageKey,
+  animatePanes,
   collapseControls,
   canvasOptions,
   placeholder,
@@ -90,6 +91,7 @@ export default function LightboxView({
       ref={panes}
       className="clover-template-lightbox-panes clover-template-panes"
       storageKey={storageKey || undefined}
+      animatePanes={animatePanes}
       {...(panel ? pane.splitProps : { "data-panel": "beside" })}
     >
       <Clover.SplitPane

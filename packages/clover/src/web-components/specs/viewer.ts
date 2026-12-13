@@ -38,6 +38,7 @@ export const viewer: ElementSpec = {
     "sidebar-open": { prop: "defaultSidebarOpen", type: "boolean" },
     "page-layout": { prop: "pageLayout", type: "boolean" },
     "storage-key": { prop: "storageKey", type: "string" },
+    "animate-panes": { prop: "animatePanes", type: "boolean" },
     fill: { prop: "fill", type: "boolean" },
     "collapse-controls": { prop: "collapseControls", type: ["auto", "always"] },
     size: { prop: "size", type: "string" },
@@ -187,6 +188,11 @@ export const viewerDocs: ElementDocs = {
     "storage-key": {
       description:
         'Default, Document and Gallery: where the width chosen for a pane is remembered (localStorage); "false" forgets it.',
+    },
+    "animate-panes": {
+      description:
+        'Default, Document and Gallery: slide a pane beside the others in and out as its toggle opens and shuts it, as a drag on past its narrowest slides it out (the Split\'s animate-panes); "false" shows and hides it at once. Where reduced motion is asked for, it always does.',
+      default: "true",
     },
     fill: {
       description:

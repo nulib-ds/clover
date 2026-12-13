@@ -26,6 +26,7 @@ import {
   BESIDE_REM,
   PAGE_MIN,
   PANEL_MIN,
+  useSlide,
   useWideEnough,
 } from "../shared/useSlide";
 import { Sheets } from "./Sheets";
@@ -118,6 +119,13 @@ export type DocumentProps = Omit<RootProps, "children"> & {
    */
   storageKey?: string | false;
   /**
+   * Default, Document and Gallery: slide a pane beside the others in and out as its
+   * toggle opens and shuts it, as a drag on past its narrowest slides it out (the Split's
+   * `animatePanes`); `false` shows and hides it at once. Where the page asks for less
+   * motion, it always does. Default `true`.
+   */
+  animatePanes?: boolean;
+  /**
    * When the Body's view controls (zoom, the turns, reset, full screen) wait behind
    * More: `"auto"` (the default), only where its row cannot hold them all; `"always"`.
    * The Body's `collapseControls`.
@@ -161,6 +169,7 @@ export function Document({
   download = true,
   headingLevel = 2,
   storageKey = "clover-template-document",
+  animatePanes,
   collapseControls,
   canvasOptions,
   defaultAnnotationsShown,
@@ -199,6 +208,7 @@ export function Document({
         interfaceLanguages={interfaceLanguages}
         headingLevel={headingLevel}
         storageKey={storageKey}
+        animatePanes={animatePanes}
         collapseControls={collapseControls}
         canvasOptions={canvasOptions}
         defaultAnnotationsShown={defaultAnnotationsShown}
@@ -245,6 +255,7 @@ function DocumentLayout({
   interfaceLanguages = true,
   headingLevel = 2,
   storageKey,
+  animatePanes,
   panelSections,
   partOfCollection,
   panelLabels,
@@ -263,6 +274,7 @@ function DocumentLayout({
   | "interfaceLanguages"
   | "headingLevel"
   | "storageKey"
+  | "animatePanes"
   | "panelSections"
   | "partOfCollection"
   | "panelLabels"
@@ -614,6 +626,11 @@ function DocumentLayout({
 
   const docked = !aside.over && asideOpen;
   /*
+   * Its section's content stays a moment as the aside shuts, so it fades as the aside
+   * slides out beside the page (the Split's `animatePanes`), rather than going first.
+   */
+  const asideContent = useSlide(aside.shown).mounted || aside.shown;
+  /*
    * Where the toolbar has room (a wide page), Search's field is open, its magnifier gone
    * (Mat, 2026-11-09: "on larger viewports, have it automatically be open").
    */
@@ -914,6 +931,7 @@ function DocumentLayout({
         // Where the aside is: beside the page, or over it.
         data-panel={aside.over ? "over" : "beside"}
         storageKey={storageKey || undefined}
+        animatePanes={animatePanes}
         /*
          * What floats over the page where there is no room beside it, as the Split floats
          * it: Escape anywhere puts it away, the aside first, uncovering a control focus
@@ -1104,7 +1122,7 @@ function DocumentLayout({
                 {...labelOf(section)}
               />
             </div>
-            {aside.shown && (
+            {asideContent && (
               <Suspense fallback={null}>
                 <SectionContent
                   section={section}
