@@ -1185,7 +1185,10 @@ every rule below.
   hold the command to its budget), `typecheck` its project (`mcp/tsconfig.json`), and
   `npm run e2e:mcp` its browser suite. `@modelcontextprotocol/server` is its optional
   peer, as `three` is the Scene's, and its other tools are devDependencies, bundled
-  into what the build writes.
+  into what the build writes. Its source is inside the package, so Vite reads the
+  package's `sideEffects` for its modules too: the one it imports for its effect alone,
+  the viewer app's `mcp/viewer/src/no-eval.ts`, is named there, or the build drops it
+  (`mcp/AGENTS.md`, "Nothing in it may need `eval`").
 - **A part at a time** (2026-11-13, for Canopy, bundled by esbuild): each part entry
   re-exports what `index` exports of its part, from the same modules, so a page importing
   from both has one copy and one React context (`consumer.test.mjs` holds each value to

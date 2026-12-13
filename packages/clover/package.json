@@ -36,7 +36,8 @@
   },
   "sideEffects": [
     "*.css",
-    "./dist/web-components/**"
+    "./dist/web-components/**",
+    "./mcp/viewer/src/no-eval.ts"
   ],
   "exports": {
     ".": {

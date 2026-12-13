@@ -217,6 +217,26 @@ describe("the viewer app's page", () => {
     );
   });
 
+  it("keeps the module that tells Zod not to compile, which it imports for its effect", async () => {
+    // `viewer/src/no-eval.ts` has to run before the MCP Apps SDK makes its schemas, or a
+    // host's policy refuses the `new Function` Zod tries. The app is built inside
+    // `@nulib/clover`, whose `sideEffects` Vite reads for its modules too: a module
+    // imported for its effect alone is dropped unless that list names it.
+    const { viewerOutput } = await import("./build.mjs");
+    const entry = (await viewerOutput()).find(
+      (item) => item.type === "chunk" && item.isEntry,
+    );
+    const [, kept] =
+      Object.entries(entry.modules).find(([id]) =>
+        id.endsWith("/viewer/src/no-eval.ts"),
+      ) ?? [];
+    assert.ok(
+      kept?.renderedLength > 0,
+      "the app's build left out viewer/src/no-eval.ts: name it in the package's " +
+        "`sideEffects`, as its own module imported for its effect alone",
+    );
+  });
+
   it("stays within its budget", (t) => {
     const size = gzipSync(html, { level: 9 }).length;
     t.diagnostic(`The page ${kB(size)} gzip (budget ${kB(budget.pageGzip)})`);

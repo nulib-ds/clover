@@ -365,6 +365,13 @@ dc-api-v2?").
 - **Nothing in it may need `eval`**: a host's policy may refuse it. Zod tries
   `new Function` once as its first schema is made, and the MCP Apps SDK makes its
   schemas as it loads, so `no-eval.ts` is the app's first import and tells Zod not to.
+  It is imported for its effect alone, which only an import made before the SDK's can
+  have, so the package's `sideEffects` names it: the app is built inside
+  `@nulib/clover`, whose `sideEffects` Vite reads for the app's own modules too, and an
+  import a module is not named for is dropped (2026-12-12: the move into the package
+  dropped it, and the browser suite caught Zod's refusal under the host's policy). The
+  build's test holds it in the page (`build.test.mjs`, "the viewer app's page"). A new
+  module imported for its effect alone is named there too.
 - A Collection inside a Collection is Clover's to enter: where a page of search results
   is a Collection whose last member is the next page, the Viewer goes on to it
   (`live.spec.ts`). 0.3.0's own handling of "Next page" is gone.
