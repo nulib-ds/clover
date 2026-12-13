@@ -1624,7 +1624,7 @@ const ViewerCode = React.memo(function ViewerCode({
   const set = (change: Partial<ViewValues>) =>
     onView((values) => ({ ...values, ...change }));
   /*
-   * The code in the reader's choice (the header's switch, `code-flavor.ts`): React, or
+   * The code in the reader's choice (the code switch, `code-flavor.ts`): React, or
    * the same layout as Clover's elements, its values as live, a part's lines as many.
    */
   const html = useCodeFlavor() === "web-components";

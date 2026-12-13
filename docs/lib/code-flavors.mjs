@@ -304,3 +304,22 @@ export async function withCodeFlavors(source) {
     text = text.slice(0, start) + replaced + text.slice(end);
   return text;
 }
+
+/*
+ * The docs' code switch, React or Web components, under a page's description (Mat,
+ * 2026-12-13: "maybe move it down by the templare toggle. under the description. can we
+ * do this commonly elsewhere?"): after the `docs-lede` of every Clover 4 page, as
+ * `PageCodeSwitch` (`mdx-components.tsx`), but one whose front matter says
+ * `codeSwitch: false`, which shows nothing in either flavor. A page with no description
+ * has none. The docs' build holds each page to it (`scripts/build-agent-docs.mjs`).
+ */
+const LEDE = /^<div className="docs-lede">[\s\S]*?<\/div>/m;
+
+export function withCodeSwitch(source) {
+  const matter = /^---\n([\s\S]*?)\n---/.exec(source)?.[1] ?? "";
+  if (/^codeSwitch:\s*false\s*$/m.test(matter)) return source;
+  const lede = LEDE.exec(source);
+  if (!lede) return source;
+  const end = lede.index + lede[0].length;
+  return `${source.slice(0, end)}\n\n<PageCodeSwitch />${source.slice(end)}`;
+}

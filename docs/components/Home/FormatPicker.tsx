@@ -22,7 +22,7 @@ const FORMATS: { name: string; key: string }[] = [
  * example viewer held beside the stories, which follows it (`Parts.tsx`).
  *
  * Native radios, one stop in the tab order, the arrow keys moving between them, named for
- * what they choose, as the header's code switch is (`CodeSwitch.tsx`). The chosen one is
+ * what they choose, as the code switch is (`CodeSwitch.tsx`). The chosen one is
  * the resource the playground shows; another of its resources leaves none chosen. Each is
  * named by its visible word (WCAG 2.5.3), its thumbnail decoration; the chosen one is
  * ringed, a heavier edge than the others' hairline, so it never rests on color (1.4.1).

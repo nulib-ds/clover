@@ -1,6 +1,6 @@
 // @vitest-environment node
 // esbuild, which reads the elements' specs, runs in Node, not jsdom.
-import { withCodeFlavors } from "./code-flavors.mjs";
+import { withCodeFlavors, withCodeSwitch } from "./code-flavors.mjs";
 
 /*
  * The first twin reads the elements' specs, through esbuild: some seconds while the other
@@ -155,5 +155,44 @@ describe("A page's examples in both flavors", () => {
     const page = "- Item\n\n  ```jsx\n  <Clover.Label />\n  ```\n";
     const out = await withCodeFlavors(page);
     expect(out).toContain("  ```html\n  <clover-label></clover-label>\n  ```");
+  });
+});
+
+describe("The code switch under a page's description", () => {
+  const page = (front: string[] = []) =>
+    [
+      "---",
+      "title: Items",
+      ...front,
+      "---",
+      "",
+      "# Items",
+      "",
+      '<div className="docs-lede">',
+      "  Lists the views of a Manifest as thumbnails.",
+      "</div>",
+      "",
+      '<LivePart part="Items" />',
+      "",
+    ].join("\n");
+
+  it("puts it right after the description", () => {
+    expect(withCodeSwitch(page())).toContain(
+      [
+        "  Lists the views of a Manifest as thumbnails.",
+        "</div>",
+        "",
+        "<PageCodeSwitch />",
+        "",
+        '<LivePart part="Items" />',
+      ].join("\n"),
+    );
+  });
+
+  it("leaves a page as written whose front matter turns it off, or with no description", () => {
+    const off = page(["codeSwitch: false"]);
+    expect(withCodeSwitch(off)).toBe(off);
+    const bare = "# Progress\n\nEach recipe's status.\n";
+    expect(withCodeSwitch(bare)).toBe(bare);
   });
 });

@@ -28,8 +28,8 @@ const WAYS: RadioCard<Way>[] = [
 /**
  * Get started's install, in steps, three ways (Mat, 2026-10-26): React, web components
  * through a bundler, or web components from a CDN. Its choice is radio cards, as the
- * step's after it (`RadioCards`; Mat, 2026-10-26), and is the header's code switch's too
- * (`CodeSwitch.tsx`): React chooses React's code across the docs, either of the others
+ * step's after it (`RadioCards`; Mat, 2026-10-26), and is the code switch's too
+ * (`CodeSwitch.tsx`, under each docs page's description): React chooses React's code across the docs, either of the others
  * the web components'. Each way is an `InstallWay`, marked with its flavor
  * (`data-code-flavor`), so the page's CSS shows the reader's before it hydrates; which
  * of the two web components ways shows is this guide's own (`data-web`), the bundler's

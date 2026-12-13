@@ -447,7 +447,7 @@ export interface LiveTemplate {
  * template's code, its knobs live (`LiveCode`), each template keeping its own values as
  * the reader switches, and under the code the switch (Mat, 2026-10-23: "bring it below
  * the JSX … toggle adjusts the code and vice versa … match … React/WC toggle in header"):
- * radios drawn as the navbar's code switch (`CodeSwitch.tsx`), and the template in the
+ * radios drawn as the code switch (`CodeSwitch.tsx`), and the template in the
  * code a choice too (a knob `on: "code"`), each moving the other. A pick in the code
  * shows the new template's code, so focus moves to the same choice there. A knob read
  * only as the Viewer mounts draws it again.

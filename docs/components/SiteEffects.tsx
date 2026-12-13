@@ -170,5 +170,31 @@ export default function SiteEffects() {
     return () => document.removeEventListener("keydown", keepSlash);
   }, []);
 
+  /*
+   * The navbar's search, tucked into a button until it has focus (`layout.css`), tucks
+   * away again once a result is chosen. Nextra lets go of the field as it opens one, but a
+   * pointer's choice hands focus back to it (Headless UI's, a frame on), which would hold
+   * it open, empty, on the page it opened. So, a frame after that, it lets go again, as a
+   * choice by the keyboard leaves it.
+   */
+  useEffect(() => {
+    const chosen = (event: MouseEvent) => {
+      if (
+        !(event.target as Element | null)?.closest?.(".nextra-search-results a")
+      )
+        return;
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const field = document.querySelector<HTMLInputElement>(
+            ".nextra-navbar .nextra-search input",
+          );
+          if (field && field === document.activeElement) field.blur();
+        }),
+      );
+    };
+    document.addEventListener("click", chosen);
+    return () => document.removeEventListener("click", chosen);
+  }, []);
+
   return null;
 }

@@ -1,6 +1,7 @@
 /*
- * A Clover 4 docs page's MDX with each React example's "Web components" twin beside it
- * (`code-flavors.mjs`), before Nextra compiles it. A loader, named by its path in
+ * A Clover 4 docs page's MDX with each React example's "Web components" twin beside it,
+ * and the code switch under its description (`code-flavors.mjs`), before Nextra compiles
+ * it. A loader, named by its path in
  * `next.config.mjs`, so Turbopack runs it as webpack does: neither takes a plugin function
  * through Nextra's options. The earlier version's pages, under `content/docs/deprecated-versions/`, are
  * left as written.
@@ -35,6 +36,8 @@ module.exports = function codeFlavorsLoader(source) {
     this.addDependency(path.join(__dirname, helper));
   // Loaded by Node as the loader runs, never bundled: Turbopack warns on a dynamic path.
   import(/* webpackIgnore: true */ /* turbopackIgnore: true */ helpers)
-    .then(({ withCodeFlavors }) => withCodeFlavors(String(source)))
+    .then(({ withCodeFlavors, withCodeSwitch }) =>
+      withCodeFlavors(String(source)).then(withCodeSwitch),
+    )
     .then((text) => callback(null, text), callback);
 };

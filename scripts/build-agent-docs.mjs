@@ -42,8 +42,9 @@ const find = (tree, test) => {
 /*
  * What a page shows for a reader, not the page's frame: the controls (buttons, the tabs'
  * list, whose panels each keep a heading of their tab's name, every panel kept though only
- * one shows), heading anchors, icons, scripts and what is hidden, and an editor's
- * language over its code (`data-code-lang`), which the code's fence names.
+ * one shows, and the code switch, as each flavor is named over its code), heading
+ * anchors, icons, scripts and what is hidden, and an editor's language over its code
+ * (`data-code-lang`), which the code's fence names.
  */
 const isFrame = (node) =>
   ["script", "style", "svg", "button", "noscript", "template"].includes(
@@ -54,7 +55,8 @@ const isFrame = (node) =>
     node.properties?.role !== "tabpanel") ||
   node.properties?.ariaHidden === "true" ||
   node.properties?.dataCodeLang !== undefined ||
-  classes(node).includes("subheading-anchor");
+  classes(node).includes("subheading-anchor") ||
+  classes(node).includes("docs-page-code");
 
 /* Each of an example's flavors, named over its code: "React", "Web components". */
 const FLAVORS = { react: "React", "web-components": "Web components" };
@@ -284,6 +286,17 @@ function markdownOf(html, url) {
   // of the site's search, but is written as Markdown all the same.
   const main = find(tree, (node) => node.tagName === "main");
   if (!main) return null;
+  /*
+   * Whether it shows the code switch, and has code in either flavor: the two go together
+   * (`withCodeSwitch`, `docs/lib/code-flavors.mjs`). Words shown in both are no code.
+   */
+  const switched = !!find(main, (node) =>
+    classes(node).includes("docs-page-code"),
+  );
+  const flavored = !!find(main, (node) => {
+    const flavor = node.properties?.dataCodeFlavor;
+    return flavor !== undefined && flavor !== "both";
+  });
   clean(main);
   absolute(main, url);
   const body = toMarkdown(toMdast(main), {
@@ -315,11 +328,12 @@ function markdownOf(html, url) {
     `index: ${siteUrl}/llms.txt`,
     "---",
   ].filter(Boolean);
-  return { front: front.join("\n"), body, title };
+  return { front: front.join("\n"), body, title, switched, flavored };
 }
 
 /* Every published page but the homepage, as Markdown beside its HTML. */
 const written = new Map();
+const unswitched = [];
 for (const url of urls) {
   const route = routeOf(url);
   if (route === "/") continue;
@@ -334,7 +348,17 @@ for (const url of urls) {
     `${page.front}\n\n${page.body}\n`,
   );
   written.set(`${url}.md`, { url, ...page });
+  if (page.switched && !page.flavored)
+    unswitched.push(
+      `${route} shows the code switch with nothing in either flavor: give its front matter \`codeSwitch: false\``,
+    );
+  if (page.flavored && !page.switched)
+    unswitched.push(
+      `${route} has code in both flavors but no code switch: give it a description (\`docs-lede\`), and no \`codeSwitch: false\``,
+    );
 }
+if (unswitched.length)
+  throw new Error(`build-agent-docs: ${unswitched.join("; ")}`);
 
 /*
  * `llms-full.txt`: `llms.txt`'s head, what Clover is, and each section of it that is no

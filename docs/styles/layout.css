@@ -919,21 +919,22 @@ nav.nextra-toc:empty ~ article {
 }
 
 /*
- * The header's switch for the docs' code, React or Web Components (`CodeSwitch.tsx`),
- * its choices drawn as the Transcript's EN | TXT is (`Transcript.css`; Mat, 2026-10-21):
+ * The docs' switch for their code, React or Web Components (`CodeSwitch.tsx`), under
+ * each Clover 4 page's description (Mat, 2026-12-13; the header's from 2026-10-21), its
+ * choices drawn as the Transcript's EN | TXT is (`Transcript.css`; Mat, 2026-10-21):
  * the text small and semibold, muted until chosen, in the frame every switch has, here
- * smaller and with no legend (`.code-switch-frame`, below; Mat, 2026-12-02). The chosen
+ * with no legend (`.code-switch-frame`, below; Mat, 2026-12-02). The chosen
  * one in
  * the Viewer's controls' dark fill, its text white, not the accent (Mat, 2026-10-21: the
  * accent drew the eye from the page), and light on a dark page, where the dark would
  * vanish (16:1 against the page and for its text; WCAG 1.4.11, 1.4.3); under the pointer
  * or focused, the accent, as the controls and the Transcript's take it. No change of
- * weight, so the header never shifts. Each label holds its native radio, transparent and
+ * weight, so nothing shifts. Each label holds its native radio, transparent and
  * over the whole of it, so a press anywhere on it chooses it. Which is chosen comes from
  * the page's root (`data-code`, set before the page paints), so it is right before the
- * page hydrates. 28px tall in the header, 32px over an example (2.5.8).
+ * page hydrates. 32px tall (2.5.8).
  */
-/* One size for the examples' switches (Mat, 2026-11-01); the header's is smaller, below. */
+/* One size for every switch: the examples' (Mat, 2026-11-01) and the code switch. */
 .code-switch {
   display: inline-flex;
   flex: none;
@@ -981,8 +982,8 @@ nav.nextra-toc:empty ~ article {
 }
 
 /*
- * A switch's frame, the header's and every example's (`CodeSwitch`, `ExampleSwitch`; Mat,
- * 2026-11-01, for the examples', and 2026-12-02 for the header's: "make reac/web
+ * A switch's frame, the code switch's and every example's (`CodeSwitch`, `ExampleSwitch`;
+ * Mat, 2026-11-01, for the examples', and 2026-12-02 for the code switch's: "make reac/web
  * component toggle look like this"): its hairline the one under the header
  * (`--header-edge`; Mat, 2026-12-02: "border should be same border underheader", "border
  * here and in other control toggles should match"; the midtone gray, `--gray-8`, from
@@ -1029,26 +1030,48 @@ nav.nextra-toc:empty ~ article {
 }
 
 /*
- * In the header, the frame alone, smaller, with no legend over it (Mat, 2026-12-02:
- * "make it smaller remove key label"): the group is still named "Code examples" for
- * assistive technology (`CodeSwitch.tsx`). Its choices are 28px tall (WCAG 2.5.8) and
- * closer, so the frame is about as tall as the search field beside it, and the header
- * still fits at 320px (1.4.10). Its corners a step under the examples', so they nest
- * around the choices' at this room.
+ * The code switch under a page's description (`PageCodeSwitch`, `mdx-components.tsx`;
+ * Mat, 2026-12-13: "maybe move it down by the templare toggle. under the description. can
+ * we do this commonly elsewhere?"), on every Clover 4 page with code in both flavors: the
+ * frame alone, with no legend over it (Mat, 2026-12-02: "make it smaller remove key
+ * label", of the navbar's), the group named "Code examples" for assistive technology
+ * (`CodeSwitch.tsx`), at the examples' switches' size, `l` over what follows, as theirs
+ * is over their card. Where an example's own switch follows it (the Viewer's template),
+ * the two share a line while it holds them, this one first, as it comes first to the
+ * keyboard (WCAG 2.4.3), their frames' feet on the line, the other's legend over its
+ * frame; on a phone, one under the other, each across the column.
  */
-.nextra-navbar .code-switch-frame {
-  border-radius: var(--radius-3);
-  flex: none;
-  padding: var(--clover-space-2xs, 0.236rem);
+.docs-page-code {
+  margin: var(--clover-space-xl, 2.618rem) 0 var(--clover-space-l, 1.618rem);
 }
 
-.nextra-navbar .code-switch {
-  gap: var(--clover-space-2xs, 0.236rem);
+.docs-page-code + fieldset.code-switch-frame {
+  margin-top: 0;
 }
 
-.nextra-navbar .code-switch-option {
-  min-height: 1.75rem;
-  padding: 0 var(--clover-space-s, 0.618rem);
+@media (min-width: 30.0625rem) {
+  .docs-page-code:has(+ fieldset.code-switch-frame),
+  .docs-page-code + fieldset.code-switch-frame {
+    display: inline-block;
+    vertical-align: bottom;
+  }
+
+  .docs-page-code:has(+ fieldset.code-switch-frame) {
+    margin-block-start: 0;
+    margin-inline-end: var(--clover-space-s, 0.618rem);
+  }
+}
+
+/* On a phone, across the column, its choices sharing it, as an example's switch is. */
+@media (max-width: 30rem) {
+  .docs-page-code .code-switch-frame {
+    width: auto;
+  }
+
+  .docs-page-code .code-switch-option {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
 }
 
 /*
@@ -1246,31 +1269,6 @@ nav.nextra-toc:empty ~ article {
 }
 
 /*
- * On a phone, "Web" for Web Components in the header, the rest of its name out of sight
- * but still read, so the header keeps its wordmark and its menu (the switch on Get
- * started has the room for all of it); narrower still, at 320px, the repository's icon
- * gives way, the footer linking the source, so nothing scrolls sideways (WCAG 1.4.10).
- */
-@media (max-width: 47.9375rem) {
-  .nextra-navbar .code-switch-more {
-    clip: rect(0 0 0 0);
-    clip-path: inset(50%);
-    height: 1px;
-    overflow: hidden;
-    position: absolute;
-    white-space: nowrap;
-    width: 1px;
-  }
-}
-
-@media (max-width: 22.4375rem) {
-  .nextra-navbar nav > a[href="https://github.com/nulib-ds/clover"]
-  {
-    display: none;
-  }
-}
-
-/*
  * Where colors are forced, the chosen one in the system's highlight, as the Transcript's:
  * on a dark page too, whose own fill would be forced to the page's ground, the chosen one
  * then told from the others by nothing (`:is()`, so this outranks it; 2026-12-02).
@@ -1353,21 +1351,338 @@ nav.nextra-toc:empty ~ article {
 }
 
 /*
- * No Documentation link in the navbar (Mat, 2026-10-21): the homepage links the docs from
- * its calls to action, under the playground, and every docs page has the docs' own menu.
- * Hidden here, not in `_meta.ts`, where hiding the docs' folder empties their sidebar; the
- * phone's menu keeps it.
+ * Nextra's own navbar links stay hidden (Mat, 2026-10-21: no Documentation link): the way
+ * into the docs is the site's own, after the wordmark (`SiteNav.tsx`, below). Nextra makes
+ * none while the docs' folder shows its pages in its place (`display: "children"`,
+ * `content/_meta.ts`); this keeps out any that a page of the top `_meta.ts` would add.
  */
 .nextra-navbar nav > div[class~="x:overflow-x-auto"] {
   display: none;
 }
 
 /*
- * The navbar's link home draws the hero's stroke under the wordmark on hover and focus
- * (`Logo.tsx`), so it never fades as Nextra's links do.
+ * The navbar, an entry point to the docs (`SiteNav.tsx`; Mat, 2026-12-13: "I want to
+ * rework this area up here as an entry point to docs. I want to see Viewer Composing AI +
+ * MCP as three primary items."): the link home at its start, its wordmark never fading as
+ * Nextra's links do (its stroke always under it, `Logo.tsx`), and at its end the three
+ * ("align menu items right"), `l` apart, then the search and the repository's link. The
+ * start, Nextra's box for a logo, takes the row's room, so the three go to its end; the
+ * code switch is under each docs page's description (above). The links are muted, at
+ * the navbar's 1rem.
+ * Pointed at, one takes the text's color and its underline; the one shown, or the one a
+ * page is under, keeps the text's color, underlined in the text accent, so more than its
+ * color says so (WCAG 1.4.1). Each is 24px tall at the least (2.5.8), with the site's
+ * focus ring (2.4.7). Under 48rem, where Nextra's phone menu takes the navbar's links,
+ * they give way.
  */
-.nextra-navbar nav > a[class~="x:hover:opacity-75"]:hover {
-  opacity: 1;
+.nextra-navbar {
+  /*
+   * Its round controls, the search and the repository's link, at the size of the button
+   * Clover's Search component submits with in the Panel and the templates (`size="small"`,
+   * `ui/FieldPill.css`; Mat, 2026-12-13: "this should be ~26px like search button in
+   * search component").
+   */
+  --navbar-round: max(24px, var(--clover-space-l, 1.618rem));
+}
+
+.nextra-navbar nav > div:has(> .site-home) {
+  flex: 1 1 auto;
+  /* At the least, Nextra's own room between the navbar's items, where the row is full. */
+  gap: var(--clover-space-m, 1rem);
+}
+
+.site-home {
+  align-items: center;
+  border-radius: var(--radius-2);
+  color: inherit;
+  display: flex;
+  text-decoration: none;
+}
+
+/*
+ * The links, `l` apart, and a space more between them and the search and the
+ * repository's link, which keep Nextra's `m` between them, so the two groups read apart
+ * (Mat, 2026-12-13: "more gap between search and last menu item").
+ */
+.site-nav {
+  align-items: center;
+  display: flex;
+  gap: var(--clover-space-l, 1.618rem);
+  list-style: none;
+  margin: 0 calc(var(--clover-space-xl, 2.618rem) - var(--clover-space-m, 1rem))
+    0 auto;
+  padding: 0;
+}
+
+.site-nav a {
+  align-items: center;
+  border-radius: var(--radius-2);
+  color: var(--gray-11);
+  display: flex;
+  font-size: 1rem;
+  font-weight: 500;
+  min-height: 24px;
+  text-decoration: none;
+  text-underline-offset: 0.382em;
+  white-space: nowrap;
+}
+
+.site-nav a:hover {
+  color: var(--nav-text);
+  text-decoration: underline;
+}
+
+.site-nav a[aria-current] {
+  color: var(--nav-text);
+  text-decoration: underline 2px var(--accent-11);
+}
+
+:is(.site-home, .site-nav a):focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+@media (max-width: 47.9375rem) {
+  .site-nav {
+    display: none;
+  }
+}
+
+/*
+ * The navbar's search, tucked away by the repository's link (Mat, 2026-12-13: "search
+ * can tuck away a bit more and expand if someone clicks into it", "place search by github
+ * icon"). At rest it is the button Clover's Search component submits with
+ * (`packages/clover/src/ui/FieldPill.css`, `size="small"`): round, `--navbar-round`
+ * across, with Clover's magnifier, but in the controls' black and white glyph, as the
+ * sidebar's Collapse button is (Mat, 2026-12-13: "should be black"), the accent under the
+ * pointer. The button is the field itself, so a press, Tab or
+ * ⌘K reaches it as before, and it keeps its name, "Search documentation…". Focused, it
+ * opens into the pill Clover's Search is around that button, which stays where it was:
+ * the query inside a 3:1 edge, `3xs` around the button. It opens to the left, over what
+ * the row holds there rather than moving it, at once (as the sidebar's folders open: Mat,
+ * 2026-11-07, "don't animate"), and closes as focus leaves. The phone's menu keeps
+ * Nextra's field.
+ */
+@media (min-width: 48rem) {
+  .nextra-navbar .nextra-search {
+    --search-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Ccircle cx='224' cy='224' r='144' fill='none' stroke='%23000' stroke-width='40'/%3E%3Cpath d='M336 336L448 448' fill='none' stroke='%23000' stroke-linecap='round' stroke-width='40'/%3E%3C/svg%3E");
+    /* Around the button, open: the pill's room and its edge, as Clover's. */
+    --search-around: calc(var(--clover-space-3xs, 0.146rem) + 1px);
+    flex: none;
+    height: var(--navbar-round);
+    width: var(--navbar-round);
+  }
+
+  .nextra-navbar .nextra-search input[type="search"] {
+    background: var(--clover-color-control, #1a1d1e);
+    border: 0;
+    border-radius: var(--clover-radius-pill, 2rem);
+    box-sizing: border-box;
+    color: transparent;
+    cursor: pointer;
+    height: var(--navbar-round);
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    padding: 0;
+    position: absolute;
+    transition: none;
+    width: var(--navbar-round);
+    z-index: 1;
+  }
+
+  .nextra-navbar .nextra-search input[type="search"]::placeholder {
+    color: transparent;
+  }
+
+  /* Its key hint, which the button has no room for; the keys still open it. */
+  .nextra-navbar .nextra-search kbd {
+    display: none;
+  }
+
+  /* The magnifier, and once open the button under it, over the field, which takes the press. */
+  .nextra-navbar .nextra-search::after,
+  .nextra-navbar .nextra-search:focus-within::before {
+    content: "";
+    height: var(--navbar-round);
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    pointer-events: none;
+    position: absolute;
+    width: var(--navbar-round);
+    z-index: 2;
+  }
+
+  .nextra-navbar .nextra-search::after {
+    background-color: var(--clover-color-control-glyph, #fff);
+    -webkit-mask: var(--search-glyph) center / 0.875rem 0.875rem no-repeat;
+    mask: var(--search-glyph) center / 0.875rem 0.875rem no-repeat;
+    transition: scale 120ms ease;
+  }
+
+  /*
+   * Pointed at, the accent, as Clover's controls take it (in the higher-contrast mode too,
+   * `tokens.css`), its glyph a little larger, as Clover's submit's is.
+   */
+  .nextra-navbar .nextra-search:not(:focus-within):hover input[type="search"] {
+    background: var(--clover-accent-fill, var(--clover-color-accent));
+    transition: background-color 120ms ease;
+  }
+
+  .nextra-navbar .nextra-search:not(:focus-within):hover::after {
+    scale: 1.1;
+  }
+
+  /* In the higher-contrast mode, ringed under the pointer (`tokens.css`). */
+  :where(:root[data-high-contrast])
+    .nextra-navbar
+    .nextra-search:not(:focus-within):hover
+    input[type="search"] {
+    outline: var(--clover-accent-ring-hover);
+    outline-offset: 1px;
+  }
+
+  /* Open: the pill, 16rem wide, the query in the text's color, ringed while focused. */
+  .nextra-navbar .nextra-search:focus-within input[type="search"] {
+    background: var(--color-background);
+    border: 1px solid
+      color-mix(in srgb, var(--gray-11) 75%, var(--color-background));
+    border-radius: calc(var(--clover-radius-pill, 2rem) + var(--search-around));
+    box-shadow: var(--focus-ring), var(--card-lift);
+    color: var(--nav-text);
+    cursor: text;
+    height: calc(var(--navbar-round) + 2 * var(--search-around));
+    inset-block-start: calc(-1 * var(--search-around));
+    inset-inline-end: calc(-1 * var(--search-around));
+    outline: none;
+    padding-block: 0;
+    padding-inline: var(--clover-space-s, 0.618rem)
+      calc(
+        var(--navbar-round) + var(--search-around) +
+          var(--clover-space-2xs, 0.236rem)
+      );
+    width: 16rem;
+  }
+
+  .nextra-navbar .nextra-search:focus-within input[type="search"]::placeholder {
+    color: var(--gray-11);
+  }
+
+  .nextra-navbar .nextra-search:focus-within::before {
+    background: var(--clover-color-control, #1a1d1e);
+    border-radius: var(--clover-radius-pill, 2rem);
+  }
+
+  /*
+   * On a dark page, light, as the code switch's chosen one is, where the dark would vanish
+   * into the page (16:1 against it), its glyph the page's color; the accent under the
+   * pointer, with Clover's white glyph, as ever.
+   */
+  :where(:root.dark)
+    .nextra-navbar
+    .nextra-search:not(:focus-within)
+    input[type="search"],
+  :where(:root.dark) .nextra-navbar .nextra-search:focus-within::before {
+    background: var(--gray-12);
+  }
+
+  :where(:root.dark) .nextra-navbar .nextra-search::after {
+    background-color: var(--color-background);
+  }
+
+  :where(:root.dark)
+    .nextra-navbar
+    .nextra-search:not(:focus-within):hover::after {
+    background-color: var(--clover-color-control-glyph, #fff);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nextra-navbar .nextra-search::after,
+    .nextra-navbar
+      .nextra-search:not(:focus-within):hover
+      input[type="search"] {
+      transition: none;
+    }
+  }
+
+  /*
+   * Where colors are forced, the button keeps an edge and its magnifier, which the system
+   * would paint as the page's ground, and its query stays out of sight until it opens.
+   */
+  @media (forced-colors: active) {
+    .nextra-navbar .nextra-search:not(:focus-within) input[type="search"] {
+      background: ButtonFace;
+      border: 1px solid ButtonText;
+      color: transparent;
+      forced-color-adjust: none;
+    }
+
+    .nextra-navbar .nextra-search::after {
+      background-color: ButtonText;
+      forced-color-adjust: none;
+    }
+
+    /* Under the pointer, the system's own colors still, its edge the highlight's. */
+    .nextra-navbar
+      .nextra-search:not(:focus-within):hover
+      input[type="search"] {
+      background: ButtonFace;
+      border-color: Highlight;
+    }
+
+    .nextra-navbar .nextra-search:not(:focus-within):hover::after {
+      background-color: ButtonText;
+    }
+  }
+}
+
+/*
+ * The repository's link, its mark the search button's size (Mat, 2026-12-13: "make this
+ * the size of a search button in search component"), the two rounds side by side. Round,
+ * so its focus ring is. As the navbar's item, it is a block the mark's size.
+ */
+.nextra-navbar nav > a[href="https://github.com/nulib-ds/clover"]
+{
+  border-radius: 50%;
+}
+
+.nextra-navbar nav > a[href="https://github.com/nulib-ds/clover"] > svg
+{
+  height: var(--navbar-round);
+  transition: color 120ms ease;
+  width: var(--navbar-round);
+}
+
+/*
+ * Pointed at, or focused by the keyboard, the accent, as the search button beside it
+ * takes it (Mat, 2026-12-13: "make bg here go accent", "on hover"; in the higher-contrast
+ * mode too, `tokens.css`). The mark is one disc with the cat cut out of it, so its color
+ * turns the disc, and Clover's white glyph is set behind the cat, as the search's glyph
+ * is white on the accent, on a dark page too.
+ */
+.nextra-navbar
+  nav
+  > a[href="https://github.com/nulib-ds/clover"]:is(:hover, :focus-visible)
+  > svg {
+  background-color: var(--clover-color-control-glyph, #fff);
+  border-radius: 50%;
+  color: var(--clover-accent-fill, var(--clover-color-accent));
+}
+
+/* In the higher-contrast mode, ringed under the pointer, as the search button is. */
+:where(:root[data-high-contrast])
+  .nextra-navbar
+  nav
+  > a[href="https://github.com/nulib-ds/clover"]:hover
+{
+  outline: var(--clover-accent-ring-hover);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nextra-navbar nav > a[href="https://github.com/nulib-ds/clover"] > svg
+  {
+    transition: none;
+  }
 }
 
 /* The wordmark, the navbar's, home: 24px tall at the least (WCAG 2.5.8). */

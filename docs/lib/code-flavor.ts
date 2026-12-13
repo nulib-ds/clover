@@ -3,7 +3,7 @@ import { CODE_FLAVOR_KEY as KEY } from "docs/lib/code-flavor-script";
 
 /*
  * Which code the docs show: React, or web components (Mat, 2026-10-21; React by
- * default). The reader's choice, made with the header's switch (`CodeSwitch.tsx`),
+ * default). The reader's choice, made with the switch under each docs page's description (`CodeSwitch.tsx`),
  * remembered in this browser and kept in step across its tabs, and set on the page's root
  * as `data-code` before the page paints (`code-flavor-script.ts`, in the root layout's head).
  * An example holds its code in both, each marked `data-code-flavor`, and the page's CSS
@@ -13,14 +13,10 @@ import { CODE_FLAVOR_KEY as KEY } from "docs/lib/code-flavor-script";
  */
 export type CodeFlavor = "react" | "web-components";
 
-/** Each, by its name; `short`, what of it shows where the header is narrow. */
-export const CODE_FLAVORS: {
-  value: CodeFlavor;
-  label: string;
-  short?: string;
-}[] = [
+/** Each, by its name. */
+export const CODE_FLAVORS: { value: CodeFlavor; label: string }[] = [
   { value: "react", label: "React" },
-  { value: "web-components", label: "Web components", short: "Web" },
+  { value: "web-components", label: "Web components" },
 ];
 
 const DEFAULT: CodeFlavor = "react";

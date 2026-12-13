@@ -1075,16 +1075,20 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
 
 ## The name, the icon and the plugin
 
-- **The name** (Mat, 2026-12-09: "I want the plugin to be called `Clover - Design a user
-experience rooted in IIIF` and have the clover icon/logo"): Clover, then the homepage's
-  line (`homeTagline`, `docs/lib/site.ts`) less its period. It is the server's `title`
-  (`SERVER_TITLE`, `src/server.ts`) and the plugin's `displayName`
-  (`plugin/.claude-plugin/plugin.json`). The server's `name`, `clover-mcp`, and the
-  plugin's, `clover`, are for programs and stay, as do the addresses the app and the
-  server share (`ui://clover-mcp/viewer`, `clover-mcp://web/`), which a host may have
-  kept: the move into `@nulib/clover` (2026-12-12) changed none of them.
-  `src/plugin.test.ts` holds the title to the docs' line, and the manifest to the
-  server, to the package's command and to the holder its `LICENSE` names.
+- **The name** (Mat, 2026-12-13: "Yes, rename it"): Clover, then the homepage's headline
+  (`homeHeadline`, `docs/lib/site.ts`, "A IIIF viewer for research and discovery."), less
+  its period. From 2026-12-09 it was Clover and the homepage's line, as Mat named it then
+  ("I want the plugin to be called `Clover - Design a user experience rooted in IIIF` and
+  have the clover icon/logo"), until the line changed on 2026-12-13. A name Mat gives
+  stays his to change. It is the server's `title` (`SERVER_TITLE`, `src/server.ts`) and
+  the plugin's `displayName` (`plugin/.claude-plugin/plugin.json`). The server's `name`,
+  `clover-mcp`, and the plugin's, `clover`, are for programs and stay, as do the
+  addresses the app and the server share (`ui://clover-mcp/viewer`, `clover-mcp://web/`),
+  which a host may have kept: neither the move into `@nulib/clover` (2026-12-12) nor the
+  new title changed them. `src/plugin.test.ts` holds the title to the headline as it is,
+  so a change to the headline fails it until Mat says whether the name follows, and the
+  manifest to the server, to the package's command and to the holder its `LICENSE`
+  names. A new title is a change a host shows: it gets a changelog entry.
 - **The icon** is the site's, Clover's Next control (`app/icon.svg`), never a mark of
   its own. `npm run build:icons` draws it as `plugin/icon.png` too (128 pixels, round),
   and the server gives it inline, one PNG as a `data:` address (`SERVER_ICON`,

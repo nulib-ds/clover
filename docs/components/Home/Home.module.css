@@ -135,6 +135,17 @@
   content: "";
 }
 
+/*
+ * The hero's, under "research and discovery" (Mat, 2026-12-13: "highlight reseearch and
+ * discovery"), more than twice as long as a word: turned that much less, so its ends rise
+ * and fall as far as "distinctive"'s did, its ink as far under the letters (Mat,
+ * 2026-10-21: one shape, set one way). 1.5° times 4.73em ("distinctive") over the words'
+ * width, 10.59em: turn it again when they change.
+ */
+.hero .mark::after {
+  rotate: 0.67deg;
+}
+
 /* A mark `Swoosh` draws has its stroke in spans instead. */
 .markOnScroll::after {
   content: none;
