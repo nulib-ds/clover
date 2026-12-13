@@ -28,6 +28,7 @@ import colosseumJson from "../fixtures/iiif-cookbook/0540-link-for-opening-multi
 import { initCloverI18n } from "../i18n";
 import { getCloverRoot } from "../lib/fullscreen";
 import * as Clover from "../parts";
+import { loadShutting } from "../components/Split/splitting";
 import * as Templates from "./index";
 import { SLIDE_MS } from "./shared/useSlide";
 
@@ -987,6 +988,70 @@ describe("templates", () => {
       screen.queryByRole("button", { name: "More information" }),
     ).toBeNull();
     layout.restore();
+  });
+
+  it("Default: its panel slides out as its toggle shuts it beside the Body, and with animatePanes={false} goes at once", async () => {
+    await loadShutting();
+    const animate = vi.fn(() => ({
+      finished: new Promise(() => undefined),
+      cancel: vi.fn(),
+    }));
+    Object.defineProperty(Element.prototype, "animate", {
+      configurable: true,
+      value: animate,
+    });
+    // The Body, its bar and the panel, laid out as the layout's 1280px would have them.
+    const boxes: Record<string, [number, number]> = {
+      "clover-template-default-main": [0, 900],
+      "clover-split-handle": [900, 3],
+      "clover-template-default-panel": [903, 377],
+    };
+    const rects = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        const [left, width] = Object.entries(boxes).find(([name]) =>
+          this.classList.contains(name),
+        )?.[1] ?? [0, 0];
+        return {
+          left,
+          right: left + width,
+          width,
+          top: 0,
+          bottom: 0,
+        } as DOMRect;
+      });
+    for (const animatePanes of [undefined, false]) {
+      animate.mockClear();
+      const layout = measuredDefault(1280);
+      const { unmount } = render(
+        <Templates.Default
+          iiifContent={bookJson}
+          animatePanes={animatePanes}
+        />,
+      );
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "Simple Manifest - Book",
+      });
+      const panel = document.querySelector<HTMLElement>(
+        ".clover-template-default-panel",
+      )!;
+      fireEvent.click(screen.getByRole("button", { name: "More information" }));
+      await waitFor(() => expect(panel.hidden).toBe(true));
+      await new Promise((done) => setTimeout(done, 0));
+      if (animatePanes === false) {
+        expect(panel).not.toHaveAttribute("data-split-leaving");
+        expect(animate).not.toHaveBeenCalled();
+      } else {
+        // Shut for assistive technology at once, still in the layout as it slides out.
+        expect(panel).toHaveAttribute("data-split-leaving");
+        expect(animate.mock.contexts).toContain(panel);
+      }
+      unmount();
+      layout.restore();
+    }
+    rects.mockRestore();
+    delete (Element.prototype as { animate?: unknown }).animate;
   });
 
   it("Default: panelToggle={false} still draws the toggle while the panel is shut, focus going into the panel it opens", async () => {

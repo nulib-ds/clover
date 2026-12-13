@@ -11,6 +11,39 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.14.8] - 2026-12-12
+
+### Added
+
+- **A toggle slides its pane in and out beside the others.** Shut by its toggle (a
+  template's, or a `PanelToggle` that names it) or its own close button, a pane beside
+  the others slides out past the Split's edge, its contents fading, as a drag on past
+  its narrowest slides it; opened, it slides back in. A pane your layout shows or hides
+  by itself, with no press for it, still shows and hides at once. It is on by default,
+  in every template and in a Split of your own: `animatePanes={false}` on the Viewer, on
+  a template or on `Split` (`animate-panes="false"` on `<clover-viewer>` or
+  `<clover-split>`) shows and hides it at once, as before. Where the browser asks for
+  reduced motion, it always does. While a pane slides out it keeps its `hidden` and is
+  marked `data-split-leaving`; a style of yours that draws a pane only `:not([hidden])`
+  can take `[data-split-leaving]` too, so the pane looks the same as it goes. Budgets
+  raised to the next 50 B over what is measured (`build/size-budget.json`): the Default
+  and Document templates 89,000 and 92,500 B gzip, and to first view, with the Gallery,
+  104,850, 112,600 and 56,050; `<clover-viewer>` 140,350, the Viewer's entry 116,100,
+  Document's and the Gallery's elements 160,400 and 143,800, `<clover-canvas>` 98,000,
+  the layout page 138,550, the composed page 114,500 and the Label's page 38,550.
+- **`useSlide` from `@nulib/clover/templates`.** Its `mounted` stays `true` while a pane
+  slides out, so a template can keep the pane's content until it is gone, as Document's
+  aside now does.
+
+### Fixed
+
+- **A pane dragged shut no longer pushes the Body past its width.** Where something hangs
+  over the pane's edge onto the bar (Document's aside's close button), the Body grew that
+  much more as the pane went, then snapped back. The pane now slides by its margin only
+  as far as its own width and bar, and what hangs over its edge moves the rest of the way
+  by its own `translate`, so the Body never grows past the room it will have and the
+  close button stays over the bar. Nothing to change on your side.
+
 ## [4.14.7] - 2026-12-12
 
 ### Fixed

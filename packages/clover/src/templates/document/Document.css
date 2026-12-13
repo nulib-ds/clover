@@ -451,9 +451,13 @@
  * (`Default.css`), the inset all round. What scrolls is inside it, so its close button
  * can sit across its inner edge and stay there.
  * Search lists its hits alone there: its field and its status are the toolbar's, so the
- * page has one search, not two (Mat, 2026-11-09).
+ * page has one search, not two (Mat, 2026-11-09). Shut beside the page, it is drawn so
+ * as it slides out (`data-split-leaving`, `Split.css`).
  */
-.clover-template-document-aside.clover-template-panel:not([hidden]) {
+.clover-template-document-aside.clover-template-panel:is(
+    :not([hidden]),
+    [data-split-leaving]
+  ) {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -466,7 +470,10 @@
  * Mat, 2026-11-11: "the right panel seems to overtake the full container").
  */
 .clover-template-panes:not([data-panel="over"])
-  > .clover-template-document-aside.clover-template-panel:not([hidden]) {
+  > .clover-template-document-aside.clover-template-panel:is(
+    :not([hidden]),
+    [data-split-leaving]
+  ) {
   position: relative;
 }
 

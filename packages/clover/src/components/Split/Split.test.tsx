@@ -622,3 +622,66 @@ describe("a pane dragged on past its narrowest", () => {
     expect(panel()).not.toHaveAttribute("data-shutting");
   });
 });
+
+describe("a pane its toggle opens and shuts", () => {
+  function Toggled({ animatePanes }: { animatePanes?: boolean }) {
+    const [shown, setShown] = useState(true);
+    return (
+      <>
+        <PanelToggle
+          open={shown}
+          onOpenChange={setShown}
+          controls="notes"
+          label="Notes"
+        />
+        <Split animatePanes={animatePanes}>
+          <SplitPane min="16rem">Body</SplitPane>
+          <SplitHandle />
+          <SplitPane
+            id="notes"
+            name="panel"
+            size="24rem"
+            min="14rem"
+            hidden={!shown}
+            data-testid="panel"
+          >
+            Notes
+          </SplitPane>
+        </Split>
+      </>
+    );
+  }
+  const panel = () => screen.getByTestId("panel");
+  let animate: ReturnType<typeof vi.fn>;
+  beforeAll(() => loadShutting());
+  beforeEach(() => {
+    animate = vi.fn(() => ({
+      finished: new Promise(() => undefined),
+      cancel: vi.fn(),
+    }));
+    Object.defineProperty(Element.prototype, "animate", {
+      configurable: true,
+      value: animate,
+    });
+  });
+  afterEach(() => {
+    delete (Element.prototype as { animate?: unknown }).animate;
+  });
+
+  it("slides it out as it shuts, by default, out of reach while it goes", async () => {
+    render(<Toggled />);
+    fireEvent.click(screen.getByRole("button", { name: "Notes" }));
+    await waitFor(() => expect(panel()).toHaveAttribute("data-split-leaving"));
+    expect(panel().hidden).toBe(true);
+    expect(animate.mock.contexts[0]).toBe(panel());
+  });
+
+  it("shows and hides it at once where the Split's animatePanes is false", async () => {
+    render(<Toggled animatePanes={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Notes" }));
+    await new Promise((done) => setTimeout(done, 0));
+    expect(panel().hidden).toBe(true);
+    expect(panel()).not.toHaveAttribute("data-split-leaving");
+    expect(animate).not.toHaveBeenCalled();
+  });
+});

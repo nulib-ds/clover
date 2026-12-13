@@ -159,6 +159,11 @@ narrowest, it shuts as the toggle shuts it, and `onOpenChange` says so. Let go s
 that, and it springs back. A pane with no toggle stops at its narrowest, since nothing
 would open it again.
 
+The toggle slides the pane the same way: shut, it slides out past the Split's edge, its
+contents fading, and opened, it slides back in. Give the Split `animatePanes={false}`
+to show and hide it at once, as it always does where the browser asks for reduced motion.
+The Viewer takes the same prop for its template's panes.
+
 ```jsx {11-15,19}
 import { useState } from "react";
 import * as Clover from "@nulib/clover";

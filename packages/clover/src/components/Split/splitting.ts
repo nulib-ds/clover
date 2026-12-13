@@ -287,6 +287,83 @@ let shutModule: typeof import("./shutting") | undefined;
 export const loadShutting = () =>
   (shutCode ??= import("./shutting").then((module) => (shutModule = module)));
 
+/** How long after a press its pane's toggling is the press's: a render or two. */
+const PRESSED_MS = 1000;
+
+/** A Split's `animatePanes`, as a prop or its attribute gives it: on unless `false`. */
+export const animatesPanes = (value: unknown) => value !== false;
+
+/**
+ * A Split's watch over its panes beside one another: toggled open or shut (its `hidden`
+ * taken off or put on, by a template's toggle or the page's), a pane slides in or out as
+ * a drag on past its narrowest slides it (`slideToggled`, `shutting.ts`), while
+ * `animates()` says so. Toggled is pressed: a press on a control naming the pane
+ * (`aria-controls`) or inside it (its close button) just before. A pane a layout shows
+ * or hides by itself (Document's thumbnails as a Manifest loads) shows and hides at once,
+ * and never loads the slide's code. That code loads as a pointer or focus comes to such
+ * a control; until it has, a pane shows and hides at once, as it does where the page
+ * asks for less motion. `Split` and `<clover-split>` both run it.
+ */
+export function watchToggles(
+  split: HTMLElement,
+  animates: () => boolean,
+): () => void {
+  const load = () => void loadShutting().catch(() => undefined);
+  const isPane = (node: Node): node is HTMLElement =>
+    node.parentElement === split &&
+    (node as HTMLElement).classList.contains("clover-split-pane");
+  // When each pane was last pressed for: a press shows or hides its pane within this.
+  const pressed = new WeakMap<HTMLElement, number>();
+  const watch = new MutationObserver((records) => {
+    if (!animates()) return;
+    const panes = new Set(records.map(({ target }) => target).filter(isPane));
+    for (const pane of panes) {
+      const at = pressed.get(pane);
+      if (at === undefined || performance.now() - at >= PRESSED_MS) continue;
+      if (shutModule) shutModule.slideToggled(pane);
+      // Missed, its code comes now for the next time.
+      else load();
+    }
+    // What the slide set on its pane (its `hidden`, read through) is its own.
+    watch.takeRecords();
+  });
+  watch.observe(split, {
+    attributes: true,
+    subtree: true,
+    attributeFilter: ["hidden"],
+  });
+  // The panes an event is for: named by the control it is in (`aria-controls`), or
+  // holding it (a close button).
+  const panesFor = (event: Event) => {
+    const target = event.target as Element;
+    const named =
+      target
+        .closest?.("[aria-controls]")
+        ?.getAttribute("aria-controls")
+        ?.split(/\s+/) ?? [];
+    return paneElements(split).filter(
+      (pane) => (pane.id && named.includes(pane.id)) || pane.contains(target),
+    );
+  };
+  const reach = (event: Event) => {
+    if (!shutCode && animates() && panesFor(event).length) load();
+  };
+  // Enter and Space on a button press it too.
+  const press = (event: Event) => {
+    for (const pane of panesFor(event)) pressed.set(pane, performance.now());
+  };
+  const page = split.ownerDocument;
+  page.addEventListener("pointerover", reach, true);
+  page.addEventListener("focusin", reach, true);
+  page.addEventListener("click", press, true);
+  return () => {
+    watch.disconnect();
+    page.removeEventListener("pointerover", reach, true);
+    page.removeEventListener("focusin", reach, true);
+    page.removeEventListener("click", press, true);
+  };
+}
+
 /** What a handle reads of a pointer's event: React's or the browser's. */
 interface PressEvent {
   type: string;

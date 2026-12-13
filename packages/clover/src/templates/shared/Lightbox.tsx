@@ -66,6 +66,8 @@ export interface LightboxProps {
   interfaceLanguages?: boolean;
   /** Where the panel's width is remembered once dragged; `false` forgets it. */
   storageKey?: string | false;
+  /** The Split's `animatePanes`: the panel slides in and out as its toggle opens and shuts it. */
+  animatePanes?: boolean;
   /** The Body's `collapseControls`: when the view's controls collapse behind one button. */
   collapseControls?: "auto" | "always";
   /** The Body's Canvas `options`: its gestures, zoom limits and motion. */

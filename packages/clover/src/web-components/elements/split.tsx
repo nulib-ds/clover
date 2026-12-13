@@ -20,6 +20,7 @@ import {
 } from "../../components/Split/floating";
 import { type Floats, floatsOf } from "../../components/Split/floats";
 import {
+  animatesPanes,
   handleGestures,
   type HandleActions,
   type Limits,
@@ -35,6 +36,7 @@ import {
   shutBeside,
   toPixels,
   toggleOf,
+  watchToggles,
   writeSizes,
 } from "../../components/Split/splitting";
 import { preloadDrag } from "../../components/Split/useDragToClose";
@@ -193,6 +195,10 @@ export function SplitElement({ hosted, props }: HostedProps) {
   }, [element, props.storageKey]);
   // Measured on its own width, as `Split` is, from now on.
   useLayoutEffect(() => attach(element, floats), [element, floats]);
+  // Toggled open or shut beside the others, a pane slides, as `Split`'s do.
+  const animates = useRef(animatesPanes(props.animatePanes));
+  animates.current = animatesPanes(props.animatePanes);
+  useEffect(() => watchToggles(element, () => animates.current), [element]);
 
   const floaters = floats.drawers();
   const open = floaters.some(([, floater]) => floater.shown);

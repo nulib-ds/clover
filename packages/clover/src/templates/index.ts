@@ -39,6 +39,7 @@ export {
   BESIDE_REM,
   PAGE_MIN,
   PANEL_MIN,
+  useSlide,
   useWideEnough,
 } from "./shared/useSlide";
 

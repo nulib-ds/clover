@@ -306,6 +306,8 @@ describe("catalog", () => {
       "partOfCollection",
       "panelLabels",
       "storageKey",
+      // Its lightbox's panel sliding in and out as its toggle opens and shuts it.
+      "animatePanes",
       // Its lightbox's Body's, when the view's controls wait behind More.
       "collapseControls",
       "size",

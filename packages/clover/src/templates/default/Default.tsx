@@ -94,6 +94,13 @@ export type DefaultProps = Omit<RootProps, "children"> & {
    */
   storageKey?: string | false;
   /**
+   * Default, Document and Gallery: slide a pane beside the others in and out as its
+   * toggle opens and shuts it, as a drag on past its narrowest slides it out (the Split's
+   * `animatePanes`); `false` shows and hides it at once. Where the page asks for less
+   * motion, it always does. Default `true`.
+   */
+  animatePanes?: boolean;
+  /**
    * Fill the box it sits in: as tall as that box, the Body taking what the header and
    * the strip leave, so nothing runs below it. For a box of a set height, the window
    * under a page's own header say. Default `false`: the Body is
@@ -141,6 +148,7 @@ export function Default({
   items = "slider",
   singleItem = false,
   storageKey = "clover-template-default",
+  animatePanes,
   fill = false,
   collapseControls,
   canvasOptions,
@@ -191,6 +199,7 @@ export function Default({
         ref={panes}
         className="clover-template-default-panes clover-template-panes"
         storageKey={storageKey || undefined}
+        animatePanes={animatePanes}
         // Where the panel is, Escape over the Body, and the reach for its toggle.
         {...(panel ? pane.splitProps : { "data-panel": "beside" })}
       >
