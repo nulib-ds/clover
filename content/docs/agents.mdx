@@ -1,7 +1,7 @@
 ---
 title: Build with an agent
 searchable: false
-description: How an AI agent in your browser can help you build with Clover 4 on these pages, finding the parts for what your page needs or your IIIF resource has, writing their code in React or as web components, and showing it working here.
+description: How an AI agent helps you build with Clover 4, in your browser on these pages, or in Claude, ChatGPT and Codex through Clover's MCP server.
 ---
 
 import { PartDemo } from "docs/components/Clover4/PartDemo";
@@ -133,3 +133,73 @@ Tell your agent to read it first, with a line in your project's `AGENTS.md` or
 ```md
 Before writing code with `@nulib/clover`, read `node_modules/@nulib/clover/llms.txt`.
 ```
+
+## In Claude and ChatGPT
+
+Clover comes with a server for the Model Context Protocol (MCP), which gives an AI
+assistant what these pages give an agent in your browser: it finds the parts for what your
+page needs or your IIIF resource has, checks a layout, and writes its code in React or as
+web components. Where the assistant shows MCP Apps, as Claude Desktop and ChatGPT do, it
+also shows IIIF content right in the conversation, in Clover's Viewer or in a layout of its
+parts, opened where an answer is. The server runs on your computer with Node 20 or later,
+and each command here starts Clover's newest release.
+
+Once it's added, ask as you would ask a colleague: for a page that plays a video with its
+captions and a transcript beside it, say, or to see a resource opened where it answers your
+question.
+
+### In Claude
+
+In Claude Code, add it with one command:
+
+```bash
+claude mcp add clover -- npx -y @nulib/clover@latest mcp
+```
+
+In Claude Desktop, list it in its settings file, `claude_desktop_config.json`, then
+restart Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "clover": {
+      "command": "npx",
+      "args": ["-y", "@nulib/clover@latest", "mcp"]
+    }
+  }
+}
+```
+
+Claude.ai reaches servers on the web, as ChatGPT does: start the server over HTTP behind a
+tunnel, as below, and add its address as a custom connector.
+
+### In ChatGPT
+
+ChatGPT reaches servers on the web and can't start one on your computer, so start Clover's
+server yourself, over HTTP:
+
+```bash
+npx -y @nulib/clover@latest mcp --http 8787
+```
+
+It listens on your computer alone, at an address with a secret path, which it prints. A
+tunnel gives it an HTTPS address on the web, as Cloudflare's quick tunnel does with no
+account:
+
+```bash
+cloudflared tunnel --url http://127.0.0.1:8787
+```
+
+In ChatGPT, choose Add custom MCP server, under Plugins, and give it the tunnel's address
+with the server's path, `https://…/mcp/…`, and no authentication. The path is the key:
+anyone with the address can use the server while it runs, so keep it to yourself. It
+changes each time the server starts.
+
+In Codex, add it with one command:
+
+```bash
+codex mcp add clover -- npx -y @nulib/clover@latest mcp
+```
+
+The [server's README](https://github.com/nulib-ds/clover/tree/main/packages/clover/mcp)
+has the rest: its tools, what each takes, and Codex's settings file.

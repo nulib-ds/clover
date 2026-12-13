@@ -544,9 +544,13 @@ deadline.
     ask, what happens on the page, what it reads and never sends, and what they need, with
     an example of its own (under the lede, so a preview there sits under the page's title)
     for an agent's preview to take the place of. It never names the tools or says how they
-    work ("Agent tools (WebMCP)", below, does). Its last section, With a coding agent
-    (2026-12-06), is for an agent that works in a project's code, with no page to preview
-    on: the guide the package carries, and the line that points an agent at it.
+    work ("Agent tools (WebMCP)", below, does). With a coding agent (2026-12-06) is for an
+    agent that works in a project's code, with no page to preview on: the guide the
+    package carries, and the line that points an agent at it. Its last section, In Claude
+    and ChatGPT (2026-12-13, where the homepage's Install leads, its `#in-claude` and
+    `#in-chatgpt`), adds Clover's MCP server to each app: Claude Code's and Codex's one
+    command, Claude Desktop's settings file, and for Claude.ai and ChatGPT the server over
+    HTTP behind a tunnel, its secret path the key.
   - Get started (Mat, 2026-10-26) is a quick start: its title, a lede of two lines (what
     Clover is: no renderer named), then Install, in steps (`<div className="docs-steps">`,
     numbered by `layout.css`; not Nextra's `Steps`, which numbers every heading in it, an
@@ -855,7 +859,7 @@ deadline.
     3 to 4ms), and no frame of 802 over 16.8ms.
   - That section is one `Root` for that resource. On the left its parts make a small
     viewer, held in view (by its foot, once taller than the window), and held so that
-    at the page's end its foot meets the npm block's (Install's, where the grid ends;
+    at the page's end its foot meets Install's block's (where the grid ends, whichever way is chosen;
     lower on a window too tall for the page to scroll so far, `--assembled-end`); where
     the columns stack (64rem and under) it is not shown at all, nor its code (Mat,
     2026-10-25: "should just go away when the columns stack"), with
@@ -1020,14 +1024,37 @@ deadline.
     2026-10-21), a title ending in a period under the hero's stroke, one short note (`--text-lede`, as the hero's sentence and the choice's), and one call to action (`cta-solid` or `cta-outline`,
     `tokens.css`), under the note, always (Mat, 2026-10-25: "place it under the description paragraph"),
     all of it centered under 64rem, where the example viewer is no longer held (Install's
-    command then its own width, 24rem at most, beside its button, the pair centered). The parts' is the choice's right half, above. Why Clover (titled "Thoughtful and flexible.", Mat, 2026-10-22; "Read the
+    command then as wide as it needs, 24rem at the least, beside its button where the
+    column holds both, the pair centered). The parts' is the choice's right half, above. Why Clover (titled "Thoughtful and flexible.", Mat, 2026-10-22; "Read the
     docs", solid in the accent since 2026-10-25; its note one conversational sentence of why, the full spectrum of user experience,
-    every visitor, layout and IIIF resource, never "intention", a colon, or the title's words, never the stories in brief, which would say them twice; Mat, 2026-10-22) and Install ("Install is easy.", "Get started"), the last in the gap after Natural, beside the
-    held viewer, the grid ending with its npm block (its Copy drawn as the example viewer's
+    every visitor, layout and IIIF resource, never "intention", a colon, or the title's words, never the stories in brief, which would say them twice; Mat, 2026-10-22) and Install ("Install is easy."), the last in the gap after Natural, beside the
+    held viewer, the grid ending with its block (its Copy drawn as the example viewer's
     editor's is, `.installCopy`; the block beside its button, `SectionIntro`'s `beside`, as
     tall as it, and under it where the column is narrow; Mat, 2026-10-22), and a few rem under it, no more
     (`4.236rem`, the page's own; Nextra's empty room under the article hidden on full
     pages, `full-width.ts`), before the footer (Mat, 2026-10-21).
+  - Install offers three ways to install, a switch under its title (`Install.tsx`; Mat,
+    2026-12-13: "make this section multi variance. use cases should be installing (npm),
+    claude, chat gpt.", then "account for chatgpt codex as well. does this? claude should
+    also account for all claude states include claude code."): npm, Claude and ChatGPT,
+    and for an assistant its apps beside it, a second switch with "App" set into its
+    edge (Claude Code, Claude Desktop and Claude.ai; ChatGPT and Codex), each way keeping
+    its app for the visit. Both are drawn as the docs' switches are (`.code-switch-frame`,
+    `layout.css`), the first named "Install with" for assistive technology alone, as the
+    header's switch was, and on a phone each spans the column. The note, the call to
+    action and the block follow the choice (`SectionIntro`'s `choices`, between the title
+    and the note, since the note changes with it): npm's sentence, its install and Get
+    started (`/docs`); Claude Code's and Codex's one command; Claude Desktop's settings
+    file, its lines under the button across the column, Copy at their top; and for
+    Claude.ai and ChatGPT, which reach servers on the web, the command that starts
+    Clover's server over HTTP. An assistant's button is "Use with Claude" or "Use with
+    ChatGPT", to its section on AI + MCP (`/docs/agents#in-claude`, `#in-chatgpt`). A
+    command breaks only between its pieces, each line after its first set in by two
+    characters, and Copy's status names what it copied. The block keeps `#install`, which
+    the analytics watch, and the button `cta_section` `install` (`docs/README.md`).
+    Each app's sentence says what it gives, and only what Clover's server does there:
+    Claude Code and Codex find the parts and write their code; Claude Desktop, Claude.ai
+    and ChatGPT show IIIF content in the conversation.
   - The footer (`docs/components/SiteFooter.tsx`, inside Nextra's `Footer`, styled in
     `layout.css`; Mat, 2026-10-20 and 2026-10-21) is one column on the page's white
     (`--color-background`), set off by white space alone, no line over it, its text at

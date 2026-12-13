@@ -58,6 +58,22 @@
 }
 
 /*
+ * Install's ways in (`Install.tsx`), a switch between its title and its sentence, at the
+ * start of the column as the words are, `m` under the title's stroke, and the app's
+ * switch beside it while the line holds both, as the docs' code switch and an example's
+ * share one (`.docs-page-code`, `layout.css`): their frames' feet on the line, the app's
+ * legend over its frame; else under it.
+ */
+.choices {
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--clover-space-s, 0.618rem);
+  justify-self: start;
+  margin-top: var(--clover-space-2xs, 0.236rem);
+}
+
+/*
  * Install's: its button and the npm command on one line under its words, a gap between,
  * the command taking the rest (Mat, 2026-10-22); where the column cannot hold the command
  * beside the button, it goes under it. The grid ends with the command, so the intro keeps
@@ -81,6 +97,11 @@
   min-width: 0;
 }
 
+/* Settings, several lines (Claude Desktop's), take the row under the button, whole. */
+.actions > [data-settings]:last-child {
+  flex-basis: 100%;
+}
+
 /*
  * Centered where the example viewer is no longer held beside them, under 64rem (Mat,
  * 2026-10-25: "Center at this breakpoint and below"): the title, the note in its measure,
@@ -97,13 +118,45 @@
     margin-inline: auto;
   }
 
+  .choices {
+    justify-content: center;
+    justify-self: center;
+  }
+
   .actions {
     justify-content: center;
   }
 
-  /* Install's command as wide as it needs, beside its button, the pair centered; its words at its start. */
+  /*
+   * Install's command as wide as it needs, 24rem at the least, beside its button where
+   * the column holds both, the pair centered; its words at its start.
+   */
   .actions > :last-child {
-    flex: 0 1 24rem;
+    flex: 0 1 max-content;
+    min-width: min(24rem, 100%);
     text-align: start;
+  }
+
+  .actions > [data-settings]:last-child {
+    flex: 1 1 100%;
+  }
+}
+
+/* On a phone, each switch across the column, its choices sharing it, as the docs' are. */
+@media (max-width: 30rem) {
+  .choices {
+    align-self: stretch;
+    justify-self: stretch;
+  }
+
+  .choices > :global(.code-switch-frame) {
+    width: 100%;
+  }
+
+  /* `xs` at a choice's sides, so Claude's three apps share a line on most phones. */
+  .choices :global(.code-switch-option) {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding-inline: var(--clover-space-xs, 0.382rem);
   }
 }
