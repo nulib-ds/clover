@@ -477,10 +477,14 @@ deadline.
     "everything should be about a quick start"), Viewer (`/docs/viewer`,
     the templates on it: their old page, `/docs/viewer/templates`, forwards to
     `#templates`), Composing, Styling (the menu's names, short; "Composing" for the page
-    titled "Composing layouts"; Mat, 2026-10-23). Then i18n (after Styling since 2026-11-05, "move this under
-    styling") and Content State under it ("Move Content State under i18n"); the
-    Technical group, which held them and the Technical overview, went that day ("this
-    section will go away once we move the Structure tree to glossary page"). Helpers (`/docs/composing/helpers`; Mat,
+    titled "Composing layouts"; Mat, 2026-10-23). Then IIIF, a section of the menu (Mat,
+    2026-12-13: "add a section called IIIF, place Internationalization, Content State,
+    Authorization under it.", then "move this up above ai + mcp"): i18n (after Styling
+    from 2026-11-05, "move this under styling"), Content State under it ("Move Content
+    State under i18n") and Authorization, then AI + MCP, Build with an agent (below; "add
+    this page at bottom of menus under authorization"); the Technical group, which held
+    the first two and the Technical overview, went on 2026-11-05 ("this section will go
+    away once we move the Structure tree to glossary page"). Helpers (`/docs/composing/helpers`; Mat,
     2026-11-04: "helpers should have its own page", then "Move helpers under composing":
     Composing is a folder, its page the index, Helpers in its menu under it) documents
     every helper a package entry exports: the functions that read IIIF resources
@@ -514,12 +518,14 @@ deadline.
     Security Policy out ("I don't think we need this section"), the 3.x table out ("this
     is covered in Upgrading", whose "Replace the other components" names what only it
     did).
-    Build with an agent (`/docs/agents`; Mat, 2026-10-26) is hidden for now (Mat,
-    2026-10-26: "let's hide this page for now"): out of the menu (`display: "hidden"` in
-    `content/docs/_meta.ts`, its place after Styling kept) and of search, the sitemap,
-    `llms.txt` and the Markdown (`searchable: false`), at its address still, where the
-    navbar's AI + MCP leads (Mat, 2026-12-13; "The navbar is the way into the docs",
-    below). It is for a
+    Build with an agent (`/docs/agents`; Mat, 2026-10-26) is in the menu, under
+    Authorization, the last page before the Components, as AI + MCP, the navbar's name
+    for it, where the navbar's AI + MCP leads too
+    (Mat, 2026-12-13: "add this page at bottom of menus under authorization"; "The navbar
+    is the way into the docs", below), and still out of search, the sitemap, `llms.txt`,
+    the package's guide and the Markdown (`searchable: false`, which `docs/lib/agents.ts`
+    reads for the last two). It was hidden from the menu from 2026-10-26 (Mat: "let's
+    hide this page for now"). It is for a
     reader with an AI agent in the browser, in plain sentences to that reader, what to
     ask, what happens on the page, what it reads and never sends, and what they need, with
     an example of its own (under the lede, so a preview there sits under the page's title)
@@ -1174,7 +1180,7 @@ deadline.
     primary items. search can tuck away a bit more and expand if someone clicks into
     it."): after the wordmark, its link home, three links at the row's end ("align menu
     items right"), `l` apart, Viewer (`/docs/viewer`), Composing (`/docs/composing`) and
-    AI + MCP (`/docs/agents`, Build with an agent, out of the menu for now), then, `xl`
+    AI + MCP (`/docs/agents`, Build with an agent, named so in the menu too), then, `xl`
     after them ("more gap between search and last menu item"), the search, and `m` after
     it the repository's link (`docs/components/SiteNav.tsx`; `SITE_NAV` in
     `docs/lib/site-nav.ts`, whose test holds each link to a page). They are in Nextra's
@@ -1443,7 +1449,7 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
     stylesheets (read from `exports`, so a new one is named with no more); then the docs'
     own pages, each by its menu name and its page's description, as `llms.txt` lists it
     (`guidePages`: the menu's, but the components', which the guide links where it names
-    their parts, the hidden and 3.x's), and the tag that holds the docs as they were for
+    their parts, the hidden, those out of search and 3.x's), and the tag that holds the docs as they were for
     that version. It names none of the browser's tools. The package's build
     writes it last (`build:guide`, `scripts/build-package-guide.mjs`, after
     `build/sizes.mjs`, so its sizes are that build's), loading the docs' modules through
@@ -1476,7 +1482,8 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
   - Agents' helpers (WebMCP; Mat, 2026-10-25 and 2026-10-26): three tools every docs page
     offers an agent in the reader's browser, about Clover and never the examples' sample
     material, one of them drawing a preview in the page's first example frame. Readers meet
-    them on Build with an agent (`content/docs/agents.mdx`, hidden for now), written for a
+    them on Build with an agent (`content/docs/agents.mdx`, AI + MCP in the menu and the
+    navbar, out of search for now), written for a
     reader with an AI agent in the browser, never as notes on the tools (Mat, 2026-10-26:
     "it reads like notes to a developer"). What they may do and read, their engine and how
     they grow are under "Agent tools (WebMCP)" below.
@@ -1575,7 +1582,8 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
   `out/_pagefind`, then writes the pages' Markdown (`scripts/build-agent-docs.mjs`). In
   `npm run dev` search answers only after a build, and the Markdown is not there; `llms.txt`,
   the sitemap and `robots.txt` are. Front matter `searchable: false` keeps a page out of
-  search, the sitemap and the Markdown. A 3.x page is out of search alone: the page
+  search, the sitemap and the Markdown, and so out of `llms.txt` and the package's guide,
+  even where the menu shows it (`docs/lib/agents.ts`). A 3.x page is out of search alone: the page
   route hands Nextra's wrapper `searchable: false` for it, so its `main` is no Pagefind
   body, and Pagefind indexes only pages that have one; the Markdown builder finds any
   page's `main`.
@@ -1863,8 +1871,8 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
 
 ## i18n
 
-- The docs' i18n page (`content/docs/i18n.mdx`, under Use Clover after Styling since
-  2026-11-05, under Technical before; Mat, 2026-10-20) is
+- The docs' i18n page (`content/docs/i18n.mdx`, under IIIF since 2026-12-13, under Use
+  Clover after Styling from 2026-11-05, under Technical before; Mat, 2026-10-20) is
   for readers and contributors: the languages shipped, how one is chosen, and adding a
   language, with a demo that switches one Viewer between them (`LanguagesDemo.tsx`).
   Keep it in step with what follows.

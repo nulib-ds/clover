@@ -352,7 +352,8 @@ describe("the guide the package carries", () => {
     const routes = pages.map((page) => page.route);
     for (const route of ["/docs", "/docs/viewer", "/docs/composing"])
       expect(routes).toContain(route);
-    // Not the hidden, a component's (linked where the guide names its part), or 3.x's.
+    // Not the hidden, one out of search (Build with an agent, in the menu as AI + MCP), a
+    // component's (linked where the guide names its part), or 3.x's.
     for (const route of [
       "/docs/agents",
       "/docs/mocks",
