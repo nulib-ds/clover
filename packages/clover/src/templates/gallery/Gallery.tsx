@@ -253,8 +253,11 @@ function GalleryGrid({
           }
           {...title.title}
         />
-        {/* Annotations have no summary of their own: the Manifest's is not theirs. */}
-        {summary && !set && (
+        {/*
+         * Annotations have no summary of their own: the Manifest's is not theirs. Nor has
+         * a Collection without one: the member the Root shows is not the Collection.
+         */}
+        {summary && !set && (!collection || collection.summary) && (
           <Clover.Summary
             className="clover-template-gallery-summary"
             value={collection?.summary}

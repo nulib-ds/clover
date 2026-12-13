@@ -14,6 +14,7 @@ import Button from "../../ui/Button";
 import { Inset } from "../../ui/Inset";
 import { focusSoon } from "../../ui/focusSoon";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
+import type { CloverRequest } from "../../core/request";
 import { type LanguageMapLike, localize } from "../../core/value";
 import { useOneOpen } from "../../ui/useOneOpen";
 import { languageProps } from "../../i18n/direction";
@@ -59,6 +60,7 @@ export default function PlaceBox({
   onReady,
   returnFocus,
   cooperative,
+  request,
 }: {
   id: string;
   open: boolean;
@@ -102,6 +104,12 @@ export default function PlaceBox({
   asked?: { key: string; n: number } | null;
   /** Its map ready, and as it goes not: the Canvas keeps its controls until then. */
   onReady?: (ready: boolean) => void;
+  /**
+   * Its Canvas's request settings (inside a Root, the Root's), for what its map asks for:
+   * its basemap, and the georeferenced images and pictures over it. Never optional, so
+   * the Canvas cannot leave them out. The Root's map (`asked`) reads the Root's itself.
+   */
+  request: CloverRequest | undefined;
 }) {
   const { t, langOf } = useCloverTranslation();
   const rooted = Boolean(useOptionalClover());
@@ -252,6 +260,7 @@ export default function PlaceBox({
           landmark={false}
           items={false}
           language={language}
+          request={request}
         >
           {page}
         </GivenMap>

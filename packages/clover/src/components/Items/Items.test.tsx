@@ -479,6 +479,19 @@ describe("Items standalone", () => {
     expect(all).toHaveAttribute("dir", "rtl");
   });
 
+  // As an element's `iiif-content` holds one, as a Root reads it: nothing is asked for.
+  it("lists a resource given whole, as JSON's text, asking for nothing", async () => {
+    const fetch = vi.fn(async () => new Response("{}", { status: 404 }));
+    render(
+      <Clover.Items
+        iiifContent={` ${JSON.stringify(collection)}\n`}
+        request={{ fetch }}
+      />,
+    );
+    await screen.findByRole("link", { name: /First book/ });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("lists a Collection's members as links, with its header", async () => {
     const fetch = vi.fn(async () => new Response(JSON.stringify(collection)));
     render(

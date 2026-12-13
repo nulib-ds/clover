@@ -36,6 +36,7 @@ describe("PlaceBox", () => {
         onSwap={onSwap}
         feature={feature}
         name={feature.properties.label}
+        request={undefined}
       />
     );
     const { rerender } = render(box(true));

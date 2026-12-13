@@ -47,6 +47,20 @@ function itemsOf(
     : itemsOfManifest(resource as Manifest);
 }
 
+/**
+ * What it is given, where that is a resource's JSON as text (the element's `iiif-content`
+ * holds no object): the resource itself, as a Root reads one, with nothing to ask for.
+ */
+function resourceIn(content: ItemsProps["iiifContent"]) {
+  if (typeof content !== "string" || !content.trim().startsWith("{"))
+    return content;
+  try {
+    return JSON.parse(content) as Record<string, unknown>;
+  } catch {
+    return content;
+  }
+}
+
 /** Items of a resource the component loads itself, or of a list it is handed. */
 export default function StandaloneItems({
   iiifContent,
@@ -95,7 +109,7 @@ export default function StandaloneItems({
   useEffect(() => {
     if (provided || latest.current.iiifContent === undefined) return;
     const controller = new AbortController();
-    fetchResource(latest.current.iiifContent, {
+    fetchResource(resourceIn(latest.current.iiifContent)!, {
       request: latest.current.request,
       signal: controller.signal,
     })

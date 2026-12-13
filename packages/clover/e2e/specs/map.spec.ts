@@ -64,6 +64,60 @@ test("the map is one region, named, and described by a count of its places", asy
   );
 });
 
+test("MapLibre asks for its basemap through a fetch of the page's own, where the page gives one", async ({
+  page,
+}) => {
+  // `&fetch=1`: the Root's `request` has a `fetch`, which keeps what it is asked for.
+  await open(page, `/?scene=map&fetch=1&content=${PLACES}`);
+  // The map is ready over the style the page's `fetch` answered, with its places.
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __asked: string[] }).__asked,
+    ),
+  ).toContain("https://fixtures.test/map-style.json");
+  await expect(
+    page.getByRole("listbox").getByRole("option").first(),
+  ).toBeVisible();
+});
+
+test("the map the Canvas opens from its Map control asks for its basemap through the page's fetch too, small and expanded", async ({
+  page,
+}) => {
+  await serveIIIF(page);
+  await page.route("https://tiles.openfreemap.org/**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: JSON.stringify(STYLE),
+    }),
+  );
+  // The Default template, its `request` a `fetch` of the page's own (`&fetch=1`).
+  await page.goto(`/?fetch=1&content=${PLACES}`);
+  const figure = page.getByTestId("clover-canvas");
+  const place = figure.locator(
+    '.clover-canvas-controls button[data-button="place"]',
+  );
+  // From the keyboard: Safari gives a button no focus on a press.
+  await place.focus();
+  await page.keyboard.press("Enter");
+  // The box's map is given its place, with no Root to follow: it asks as the Root's does
+  // (Mat, 2026-12-10, where a page may load nothing itself: "the map inset seems to fail").
+  const map = figure.locator(".clover-canvas-place .clover-geomap");
+  await expect(map).toHaveAttribute("data-status", "ready", {
+    timeout: 30_000,
+  });
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __asked: string[] }).__asked,
+    ),
+  ).toContain("https://tiles.openfreemap.org/styles/liberty");
+  // Expanded, the same map, still there ("as well as when expanded").
+  await figure.getByRole("button", { name: "Expand map" }).click();
+  await expect(figure).toHaveAttribute("data-place", "swapped");
+  await expect(map).toHaveAttribute("data-status", "ready");
+});
+
 test("axe: no serious or critical violations on a map and its places", async ({
   page,
 }) => {

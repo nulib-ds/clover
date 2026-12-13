@@ -84,7 +84,8 @@ export const viewerDocs: ElementDocs = {
       default: "default",
     },
     "iiif-content": {
-      description: "What to show: a URL, or a content state.",
+      description:
+        "What to show: a URL, a content state, or a IIIF resource itself, as JSON.",
     },
     "canvas-id": { description: "The Canvas to open on." },
     "manifest-id": {

@@ -174,6 +174,57 @@ for (const { where, kind, open, elements } of PLACES)
       expect(media.failed).toBe(0);
     });
 
+/*
+ * A page that gives Clover a `fetch` of its own (`request.fetch`, the harness's
+ * `&fetch=1`) is asked for a stream's playlist through it, as for everything else Clover
+ * fetches: hls.js asks by a loader of Clover's then, where its own asks by
+ * XMLHttpRequest, which no `fetch` of a page's sees. One that cannot be had is said as
+ * ever, and asked for once.
+ */
+for (const { where, kind, name } of [
+  { where: "in the Default template", kind: "video", name: undefined },
+  { where: "in a Timeline alone", kind: "audio", name: "timeline" },
+] as const)
+  test(`asks for a stream's playlist through a fetch of the page's own ${where}, and says "${NOTE[kind]}" when it answers 404`, async ({
+    page,
+  }) => {
+    await serveIIIF(page);
+    await watchMedia(page);
+    const resource = recording(kind);
+    await page.route(resource.id, async (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: cors(await route.request().headerValue("origin")),
+        body: JSON.stringify(resource),
+      }),
+    );
+    const asked: string[] = [];
+    await page.route(PLAYLIST, async (route) => {
+      asked.push(route.request().resourceType());
+      await route.fulfill({
+        status: 404,
+        contentType: "text/plain",
+        headers: cors(await route.request().headerValue("origin")),
+        body: "Not found",
+      });
+    });
+    await page.goto(
+      `/?fetch=1&${name ? `scene=${name}&` : ""}content=${resource.id}`,
+    );
+
+    await expect(
+      page.locator("main").getByRole("status").filter({ hasText: NOTE[kind] }),
+    ).toBeVisible();
+    // Once, by `fetch`: hls.js's own loader would have asked by XMLHttpRequest.
+    expect(asked).toEqual(["fetch"]);
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { __asked: string[] }).__asked,
+      ),
+    ).toContain(PLAYLIST);
+  });
+
 /** The media elements a page has made, as `watchMedia` keeps them. */
 type Watched = { __media: HTMLMediaElement[] };
 

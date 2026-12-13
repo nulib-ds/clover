@@ -11,6 +11,62 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Changed
+
+- **A `fetch` of your own (`request.fetch`) asks for streaming media and for what the Map
+  loads**, as it asks for everything else Clover fetches. Until now hls.js asked for a
+  stream's playlists, segments and keys itself, and MapLibre for a basemap's style,
+  tiles, sprites and glyphs and a source's data, so a page's `fetch` saw none of them.
+  Where `request.fetch` is given:
+  - hls.js asks through it, with the request's credentials and headers, its time-outs
+    and retries as hls.js's own loader has them, and how much of a segment has come
+    counted as it comes, which hls.js chooses a quality by.
+  - MapLibre asks through it, its worker too, with neither the request's credentials
+    nor its headers: a basemap's server is not the resource's.
+  - A georeferenced image the Map lays over the ground is asked for through it, with the
+    request's credentials and headers, and decoded from what it answers. Where that
+    gives nothing to decode, the image is asked for as an element, as before.
+
+  A page that gives no `fetch` loads neither module that asks this way, and nothing
+  changes for it.
+  Native HLS (where Media Source Extensions cannot run), a `Video` or a `Sound` by its
+  file and an `<img>` are still the browser's own to ask for. What tells whether a page
+  gave a `fetch` loads with every Timeline and Map, 118 B gzip and 105 B. Budgets raised
+  to the next 50 B over what is measured (`build/size-budget.json`): a Timeline's to
+  first view 56,800 B gzip, a Map's 50,650, and a Map before MapLibre 26,950. The
+  elements load none of this code up front. Five budgets 4.14.8 left little room under
+  rise the same way: the Default template to first view 104,900, `<clover-viewer>`
+  140,400, Document's and the Gallery's elements 160,450 and 143,850, and the layout page
+  138,600. Their code grows 15 B at the most (a Canvas handing its map the request, and
+  the Gallery's summary); the rest is in the hashed names of the chunks they import,
+  which change as those chunks do.
+
+- **`Items` alone reads a IIIF resource given as its JSON's text**, as a `Root` does:
+  `<clover-items iiif-content='{"type": "Collection", …}'>` lists it with nothing asked
+  for, where the text was asked for as an address. An object, as the React prop or the
+  element's property, was read so already. Nothing to change.
+
+### Fixed
+
+- **A map given its places uses your `request`.** The map a Canvas opens from its Map
+  control, small or expanded, and a `Map` given a `navPlace` or `georeferences` of its
+  own, asked for their georeferenced images and their places' pictures with none of the
+  request's credentials, headers or `fetch`. Each is handed them now: the Canvas's to
+  its map, a Map's own where it stands alone, and inside a Root the Root's. So a `fetch`
+  of your own asks for these maps' basemaps as well, as it does for a Map that follows
+  a Root. Nothing to change.
+
+- **The Gallery shows a Collection's own summary under its title, or none.** Opened on a
+  Collection with no summary, it showed its first member's under the Collection's
+  title, as though it were the Collection's. A Collection with a summary, and a Manifest,
+  show theirs as before. Nothing to change.
+
+### Documentation
+
+- `<clover-root>`'s and `<clover-viewer>`'s `iiif-content` say they take a IIIF resource
+  itself, as JSON, as Clover has read it: the JSON's text in the attribute, as an object
+  in the `iiifContent` property, or as the React prop.
+
 ## [4.14.8] - 2026-12-12
 
 ### Added

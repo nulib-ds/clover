@@ -6,6 +6,8 @@
  */
 export const hls = {
   supported: true,
+  /** Called with what each instance was made with: its loader, or its `xhrSetup`. */
+  made: vi.fn(),
   on: vi.fn(),
   loadSource: vi.fn(),
   attachMedia: vi.fn(),
@@ -24,7 +26,8 @@ export default class Hls {
   /** The last one made, which `sendHlsError` sends to. */
   static last: Hls | undefined;
   listeners: Array<[string, Listener]> = [];
-  constructor() {
+  constructor(config?: Record<string, unknown>) {
+    hls.made(config);
     Hls.last = this;
   }
   on(event: string, listener: Listener) {

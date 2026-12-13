@@ -1739,6 +1739,7 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
               asked={asked ?? null}
               onReady={setAskedReady}
               language={language}
+              request={options?.request}
             />
           </Suspense>
         )}
@@ -1759,6 +1760,7 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
               owner={canvases?.[0]}
               name={shownPlaces.name}
               language={language}
+              request={options?.request}
             />
           </Suspense>
         )}

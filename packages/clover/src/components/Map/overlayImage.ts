@@ -5,7 +5,11 @@ import {
   type Position,
   toMercator,
 } from "../../core/geo";
-import type { CloverRequest } from "../../core/request";
+import {
+  type CloverRequest,
+  cloverFetch,
+  discardBody,
+} from "../../core/request";
 import {
   fetchInfo,
   findImageServiceId,
@@ -70,6 +74,55 @@ function shareOf(
   };
 }
 
+/** An overlay's image, to draw on its canvas: its pixels, their size, and how it is let go. */
+interface Picture {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  release?: () => void;
+}
+
+/**
+ * An overlay's image, as a canvas MapLibre uploads needs it: one the page may read. Where
+ * the page gives Clover a `fetch` (`request.fetch`), asked for through it, as Clover asks
+ * for a Canvas's images, and decoded from what it answers, with no address of its own
+ * for a page's policy to refuse. Else, and where that fetch gave nothing to draw, as an
+ * element that asks for CORS.
+ */
+async function pictureOf(
+  url: string,
+  request: CloverRequest | undefined,
+  crossOrigin: "anonymous" | "use-credentials",
+): Promise<Picture | null> {
+  if (request?.fetch && typeof createImageBitmap === "function") {
+    try {
+      const response = await cloverFetch(request, url);
+      if (response.ok) {
+        const bitmap = await createImageBitmap(await response.blob());
+        return {
+          source: bitmap,
+          width: bitmap.width,
+          height: bitmap.height,
+          release: () => bitmap.close(),
+        };
+      }
+      discardBody(response);
+    } catch {
+      // No answer, or nothing an image can be made of: the element, below.
+    }
+  }
+  const image = await new Promise<HTMLImageElement | null>((done) => {
+    const element = new Image();
+    element.crossOrigin = crossOrigin;
+    element.onload = () => done(element);
+    element.onerror = () => done(null);
+    element.src = url;
+  });
+  return image?.naturalWidth
+    ? { source: image, width: image.naturalWidth, height: image.naturalHeight }
+    : null;
+}
+
 /**
  * An overlay's picture: the image (about `size` px, `overlaySize`), on a canvas for
  * MapLibre's canvas source, whole (Mat, 2026-11-16: "for georeferenced images. show the
@@ -91,19 +144,17 @@ export async function drawOverlay(
 ): Promise<HTMLCanvasElement | null> {
   const url = await overlayImageUrl(overlay.image, size, request);
   if (!url) return null;
-  const image = await new Promise<HTMLImageElement | null>((done) => {
-    const element = new Image();
-    element.crossOrigin = crossOrigin;
-    element.onload = () => done(element);
-    element.onerror = () => done(null);
-    element.src = url;
-  });
-  if (!image?.naturalWidth) return null;
+  const picture = await pictureOf(url, request, crossOrigin);
+  if (!picture) return null;
+  const image = picture.source;
   const canvas = document.createElement("canvas");
-  canvas.width = image.naturalWidth;
-  canvas.height = image.naturalHeight;
+  canvas.width = picture.width;
+  canvas.height = picture.height;
   const context = canvas.getContext("2d");
-  if (!context) return null;
+  if (!context) {
+    picture.release?.();
+    return null;
+  }
   if (overlay.mask) {
     // All of it faded, but for the other maps, then the map inside its mask, whole.
     context.globalAlpha = BEYOND_MASK;
@@ -152,5 +203,6 @@ export async function drawOverlay(
     context.clip();
   }
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  picture.release?.();
   return canvas;
 }

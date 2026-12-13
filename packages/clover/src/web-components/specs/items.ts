@@ -84,7 +84,7 @@ export const itemsDocs: ElementDocs = {
     },
     "iiif-content": {
       description:
-        "Alone: a Collection (its members) or a Manifest (its views), by URL.",
+        "Alone: a Collection (its members) or a Manifest (its views), by URL or as JSON.",
     },
     header: {
       description:
