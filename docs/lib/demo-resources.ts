@@ -46,7 +46,8 @@ export const demoResources = {
    * The IIIF Cookbook's navPlace recipe — a Laocoön bronze located at the Getty.
    * Chosen because it carries a real top-level `navPlace` FeatureCollection. Note
    * the NUL works do *not* publish navPlace, despite the hand-authored fixture in
-   * `pages/docs/viewer.mdx` suggesting otherwise; that JSON is inline, not fetched.
+   * the 3.x Viewer page (`content/docs/deprecated-versions/viewer/index.mdx`)
+   * suggesting otherwise; that JSON is inline, not fetched.
    */
   map: "https://iiif.io/api/cookbook/recipe/0154-geo-extension/manifest.json",
 } as const;

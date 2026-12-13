@@ -1,5 +1,3 @@
-import type { NextApiRequest, NextApiResponse } from "next";
-
 import { respond } from "docs/mocks/annotation-collection/index.mjs";
 
 /**
@@ -9,15 +7,21 @@ import { respond } from "docs/mocks/annotation-collection/index.mjs";
  * (`public/mocks/annotation-collection/`); both come from
  * `docs/mocks/annotation-collection`. See /docs/mocks.
  */
-export default function handler(req: NextApiRequest, res: NextApiResponse) {
-  const host = req.headers.host ?? "localhost:3000";
-  const protocol = req.headers["x-forwarded-proto"] ?? "http";
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ path: string[] }> },
+) {
+  const host = request.headers.get("host") ?? "localhost:3000";
+  const protocol = request.headers.get("x-forwarded-proto") ?? "http";
   const base = `${protocol}://${host}/api/mocks/annotation-collection`;
-  const segments = req.query.path;
-  const path = Array.isArray(segments) ? segments.join("/") : String(segments);
+  const path = (await params).path.join("/");
   const body = respond(base, path);
   // Other viewers on other ports test against it too.
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  if (!body) return res.status(404).json({ error: `No mock at ${path}` });
-  return res.status(200).json(body);
+  const headers = { "Access-Control-Allow-Origin": "*" };
+  if (!body)
+    return Response.json(
+      { error: `No mock at ${path}` },
+      { status: 404, headers },
+    );
+  return Response.json(body, { headers });
 }

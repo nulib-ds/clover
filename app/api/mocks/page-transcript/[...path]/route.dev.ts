@@ -1,5 +1,3 @@
-import type { NextApiRequest, NextApiResponse } from "next";
-
 import { manifest, pageText } from "docs/mocks/page-transcript/index.mjs";
 
 /**
@@ -9,19 +7,27 @@ import { manifest, pageText } from "docs/mocks/page-transcript/index.mjs";
  * (`public/mocks/page-transcript/`); both come from `docs/mocks/page-transcript`. See
  * /docs/mocks.
  */
-export default function handler(req: NextApiRequest, res: NextApiResponse) {
-  const host = req.headers.host ?? "localhost:3000";
-  const protocol = req.headers["x-forwarded-proto"] ?? "http";
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ path: string[] }> },
+) {
+  const host = request.headers.get("host") ?? "localhost:3000";
+  const protocol = request.headers.get("x-forwarded-proto") ?? "http";
   const base = `${protocol}://${host}/api/mocks/page-transcript`;
-  const segments = req.query.path;
-  const path = Array.isArray(segments) ? segments.join("/") : String(segments);
+  const path = (await params).path.join("/");
   // Other viewers on other ports test against it too.
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  if (path === "manifest.json") return res.status(200).json(manifest(base));
+  const headers = { "Access-Control-Allow-Origin": "*" };
+  if (path === "manifest.json")
+    return Response.json(manifest(base), { headers });
   const page = /^text\/p(\d+)\.txt$/.exec(path);
   const text = page && pageText(Number(page[1]));
-  if (!text) return res.status(404).json({ error: `No mock at ${path}` });
+  if (!text)
+    return Response.json(
+      { error: `No mock at ${path}` },
+      { status: 404, headers },
+    );
   // As a library serves a page's OCR text: plain, in UTF-8.
-  res.setHeader("Content-Type", "text/plain; charset=utf-8");
-  return res.status(200).send(text);
+  return new Response(text, {
+    headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" },
+  });
 }

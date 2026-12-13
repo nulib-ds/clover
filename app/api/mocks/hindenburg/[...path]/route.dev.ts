@@ -1,5 +1,3 @@
-import type { NextApiRequest, NextApiResponse } from "next";
-
 import { captions, manifest } from "docs/mocks/hindenburg/index.mjs";
 
 /** The files the Manifest names, by path. */
@@ -13,17 +11,25 @@ const FILES: Record<string, { format: string; text: () => string }> = {
  * are ones this server answers. The published copy is static (`public/mocks/hindenburg/`);
  * both come from `docs/mocks/hindenburg`. See /docs/mocks.
  */
-export default function handler(req: NextApiRequest, res: NextApiResponse) {
-  const host = req.headers.host ?? "localhost:3000";
-  const protocol = req.headers["x-forwarded-proto"] ?? "http";
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ path: string[] }> },
+) {
+  const host = request.headers.get("host") ?? "localhost:3000";
+  const protocol = request.headers.get("x-forwarded-proto") ?? "http";
   const base = `${protocol}://${host}/api/mocks/hindenburg`;
-  const segments = req.query.path;
-  const path = Array.isArray(segments) ? segments.join("/") : String(segments);
+  const path = (await params).path.join("/");
   // Other viewers on other ports test against it too.
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  if (path === "manifest.json") return res.status(200).json(manifest(base));
+  const headers = { "Access-Control-Allow-Origin": "*" };
+  if (path === "manifest.json")
+    return Response.json(manifest(base), { headers });
   const file = FILES[path];
-  if (!file) return res.status(404).json({ error: `No mock at ${path}` });
-  res.setHeader("Content-Type", `${file.format}; charset=utf-8`);
-  return res.status(200).send(`${file.text()}\n`);
+  if (!file)
+    return Response.json(
+      { error: `No mock at ${path}` },
+      { status: 404, headers },
+    );
+  return new Response(`${file.text()}\n`, {
+    headers: { ...headers, "Content-Type": `${file.format}; charset=utf-8` },
+  });
 }

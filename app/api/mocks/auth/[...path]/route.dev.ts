@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { NextApiRequest, NextApiResponse } from "next";
+import type { NextRequest } from "next/server";
 
 import {
   WAYS,
@@ -25,9 +25,6 @@ import {
  * a browser with the way in's cookie. See `docs/mocks/auth` and /docs/mocks.
  */
 
-// Tiles pass through whole.
-export const config = { api: { responseLimit: false } };
-
 /** The tokens given, by token, each for its way in: forgotten as its user logs out. */
 const tokens = new Map<string, string>();
 
@@ -48,60 +45,74 @@ function upstreamInfo(address: string) {
 
 const SESSION = "Path=/api/mocks/auth; HttpOnly; SameSite=Lax";
 
-export default async function handler(
-  req: NextApiRequest,
-  res: NextApiResponse,
-) {
-  const host = req.headers.host ?? "localhost:3000";
-  const protocol = req.headers["x-forwarded-proto"] ?? "http";
-  const base = `${protocol}://${host}/api/mocks/auth`;
-  const url = new URL(req.url ?? "", base);
-  const segments = req.query.path;
-  const [way = "", kind = "", key = "", ...rest] = Array.isArray(segments)
-    ? segments
-    : [String(segments)];
-  // Other viewers on other ports try it too: they read the Manifest and the probes.
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Headers", "Authorization, Accept");
-  if (req.method === "OPTIONS") return res.status(204).end();
-  if (!(way in WAYS))
-    return res.status(404).json({ error: `No way in: ${way}` });
-  const signedIn = req.cookies[cookieName(way)] === "1";
-  const html = (status: number, body: string) =>
-    res
-      .status(status)
-      .setHeader("Content-Type", "text/html; charset=utf-8")
-      .setHeader("Cache-Control", "no-store")
-      .send(body);
+/** Other viewers on other ports try it too: they read the Manifest and the probes. */
+const OPEN = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "Authorization, Accept",
+};
 
-  if (kind === "manifest.json")
-    return res.status(200).json(manifest(base, way));
+/** A probe's preflight, from another port. */
+export function OPTIONS() {
+  return new Response(null, { status: 204, headers: OPEN });
+}
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ path: string[] }> },
+) {
+  const host = request.headers.get("host") ?? "localhost:3000";
+  const protocol = request.headers.get("x-forwarded-proto") ?? "http";
+  const base = `${protocol}://${host}/api/mocks/auth`;
+  const url = new URL(request.url);
+  const [way = "", kind = "", key = "", ...rest] = (await params).path;
+  const json = (
+    status: number,
+    body: unknown,
+    headers: Record<string, string> = {},
+  ) => Response.json(body, { status, headers: { ...OPEN, ...headers } });
+  if (!(way in WAYS)) return json(404, { error: `No way in: ${way}` });
+  const signedIn = request.cookies.get(cookieName(way))?.value === "1";
+  const html = (body: string, cookie?: string) =>
+    new Response(body, {
+      headers: {
+        ...OPEN,
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        ...(cookie && { "Set-Cookie": cookie }),
+      },
+    });
+
+  if (kind === "manifest.json") return json(200, manifest(base, way));
 
   if (kind === "iiif" && shows(way, key)) {
     const upstream = upstreamOf(key)!;
     // Each answer is the user's own: never kept for another.
-    res.setHeader("Cache-Control", "private, no-store");
+    const own = { "Cache-Control": "private, no-store" };
     if (rest.join("/") === "info.json") {
       const described = info(base, way, key, await upstreamInfo(upstream));
       // Described as it is refused, its probe saying whether the user may see it.
-      return res.status(signedIn ? 200 : 401).json(described);
+      return json(signedIn ? 200 : 401, described, own);
     }
-    if (!signedIn) return res.status(401).end();
+    if (!signedIn)
+      return new Response(null, { status: 401, headers: { ...OPEN, ...own } });
     const tile = await fetch(`${upstream}/${rest.join("/")}`);
-    res.status(tile.status);
-    res.setHeader(
-      "Content-Type",
-      tile.headers.get("content-type") ?? "image/jpeg",
-    );
-    return res.send(Buffer.from(await tile.arrayBuffer()));
+    return new Response(await tile.arrayBuffer(), {
+      status: tile.status,
+      headers: {
+        ...OPEN,
+        ...own,
+        "Content-Type": tile.headers.get("content-type") ?? "image/jpeg",
+      },
+    });
   }
 
   if (kind === "probe" && shows(way, key)) {
-    const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
-    res.setHeader("Cache-Control", "no-store");
-    return res
-      .status(200)
-      .json(probeResult(way, tokens.get(bearer ?? "") === way));
+    const bearer = /^Bearer (.+)$/.exec(
+      request.headers.get("authorization") ?? "",
+    )?.[1];
+    return json(200, probeResult(way, tokens.get(bearer ?? "") === way), {
+      "Cache-Control": "no-store",
+    });
   }
 
   if (kind === "token") {
@@ -112,10 +123,7 @@ export default async function handler(
       token = `mock-${way}-${randomUUID()}`;
       tokens.set(token, way);
     }
-    return html(
-      200,
-      tokenPage(tokenAnswer(way, token, messageId), origin || "*"),
-    );
+    return html(tokenPage(tokenAnswer(way, token, messageId), origin || "*"));
   }
 
   if (
@@ -123,28 +131,29 @@ export default async function handler(
     WAYS[way as keyof typeof WAYS].profile !== "external"
   ) {
     if (url.searchParams.get("accept") !== "1")
-      return html(200, accessPage(way, url.searchParams.get("origin")));
-    res.setHeader("Set-Cookie", `${cookieName(way)}=1; ${SESSION}`);
-    return html(200, grantedPage());
+      return html(accessPage(way, url.searchParams.get("origin")));
+    return html(grantedPage(), `${cookieName(way)}=1; ${SESSION}`);
   }
 
   if (kind === "logout") {
     for (const [token, of] of tokens) if (of === way) tokens.delete(token);
-    res.setHeader("Set-Cookie", `${cookieName(way)}=; Max-Age=0; ${SESSION}`);
-    return html(200, loggedOutPage(way));
+    return html(
+      loggedOutPage(way),
+      `${cookieName(way)}=; Max-Age=0; ${SESSION}`,
+    );
   }
 
   // The external service's network: joined by a page of its own, as being on site is.
   if (way === "external" && kind === "network") {
     const join = url.searchParams.get("join");
-    if (join === "1")
-      res.setHeader("Set-Cookie", `${cookieName(way)}=1; ${SESSION}`);
+    let cookie: string | undefined;
+    if (join === "1") cookie = `${cookieName(way)}=1; ${SESSION}`;
     if (join === "0") {
       for (const [token, of] of tokens) if (of === way) tokens.delete(token);
-      res.setHeader("Set-Cookie", `${cookieName(way)}=; Max-Age=0; ${SESSION}`);
+      cookie = `${cookieName(way)}=; Max-Age=0; ${SESSION}`;
     }
-    return html(200, networkPage(join === null ? signedIn : join === "1"));
+    return html(networkPage(join === null ? signedIn : join === "1"), cookie);
   }
 
-  return res.status(404).json({ error: `No mock at ${way}/${kind}` });
+  return json(404, { error: `No mock at ${way}/${kind}` });
 }

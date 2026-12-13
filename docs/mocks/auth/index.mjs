@@ -19,9 +19,9 @@
  * and answers 401 without the cookie, the image described all the same. Each Canvas's
  * `thumbnail` and its image's own `id` are Northwestern's, and open, as Wellcome's are.
  *
- * `pages/api/mocks/auth/[...path].ts` serves it, at `/api/mocks/auth/…`, fetching the
- * tiles from Northwestern's IIIF Image API for a request with the cookie. Documented at
- * /docs/mocks.
+ * `app/api/mocks/auth/[...path]/route.dev.ts` serves it, at `/api/mocks/auth/…`,
+ * fetching the tiles from Northwestern's IIIF Image API for a request with the cookie.
+ * Documented at /docs/mocks.
  *
  * @see https://iiif.io/api/auth/2.0/
  */
