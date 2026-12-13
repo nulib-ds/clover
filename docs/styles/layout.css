@@ -1365,15 +1365,15 @@ nav.nextra-toc:empty ~ article {
  * rework this area up here as an entry point to docs. I want to see Viewer Composing AI +
  * MCP as three primary items."): the link home at its start, its wordmark never fading as
  * Nextra's links do (its stroke always under it, `Logo.tsx`), and at its end the three
- * ("align menu items right"), their words `l` apart, then the search and the
- * repository's link. The start, Nextra's box for a logo, takes the row's room, so the
- * three go to its end; the code switch is under each docs page's description (above).
- * The links are muted, at the navbar's 1rem. Pointed at or focused, one takes the text's
- * color, over Clover's light gray, which slides from link to link (`.site-nav::before`,
- * below); the one shown, or the one a page is under, keeps the text's color, underlined
- * in the text accent, so more than its color says so (WCAG 1.4.1). Each is 32px tall, as
- * the switches' choices are (2.5.8), with the site's focus ring (2.4.7). Under 48rem,
- * where Nextra's phone menu takes the navbar's links, they give way.
+ * ("align menu items right"), then the search and the repository's link. The start,
+ * Nextra's box for a logo, takes the row's room, so the three go to its end; the code
+ * switch is under each docs page's description (above). The links are muted, at the
+ * navbar's 1rem; pointed at or focused, one takes the text's color, as does the one
+ * shown, or the one a page is under, which is semibold too and has a line in the
+ * wordmark's gradient under its words, which moves to the link pointed at or focused
+ * (`.site-nav::before`, below). Each is 24px tall at the least (2.5.8), with the site's
+ * focus ring (2.4.7). Under 48rem, where Nextra's phone menu takes the navbar's links,
+ * they give way.
  */
 .nextra-navbar {
   /*
@@ -1400,63 +1400,76 @@ nav.nextra-toc:empty ~ article {
 }
 
 /*
- * The links, each with the switches' room inside it (`m`) and `xs` between them, as the
- * switches' choices are, so the fill under one has a choice's room around its words; and
- * `xl` from the last one's words to the search and the repository's link, which keep
- * Nextra's `m` between them, so the two groups read apart (Mat, 2026-12-13: "more gap
- * between search and last menu item").
+ * The links, `l` apart, and a space more between them and the search and the
+ * repository's link, which keep Nextra's `m` between them, so the two groups read apart
+ * (Mat, 2026-12-13: "more gap between search and last menu item"; and, once no fill held
+ * them further apart, "do bring in the gap now that we don't have the rectangle box.").
+ * The line under them is the list's: its gradient, and where it lies from the links'
+ * foot, where the words' own underline lay, 0.382em under their baseline in the site's
+ * font.
  */
 .site-nav {
+  --site-nav-line: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--accent-9) 30%, transparent),
+    var(--accent-9)
+  );
+  --site-nav-line-foot: -0.0625rem;
   align-items: center;
   display: flex;
-  gap: var(--clover-space-xs, 0.382rem);
+  gap: var(--clover-space-l, 1.618rem);
   isolation: isolate;
   list-style: none;
-  margin: 0 var(--clover-space-s, 0.618rem) 0 auto;
+  margin: 0 calc(var(--clover-space-xl, 2.618rem) - var(--clover-space-m, 1rem))
+    0 auto;
   padding: 0;
   position: relative;
 }
 
 /*
- * The fill under the link pointed at or focused (`SiteNav.tsx`): the wordmark's stroke's
- * gradient, the accent from 30% to all of it (`Logo.tsx`), at 42% of that strength (Mat,
- * 2026-12-13: "make overlay a gradient like the line that goes under logo"). At full
- * strength the words over it fall under 4.5:1, black to 4.2:1 on Clover blue and 1.3:1 on
- * Texas A&M's maroon, white on a dark page to 3.0:1 on Princeton's orange (WCAG 1.4.3);
- * at 42%, in every accent the site offers, light or dark, they keep 7.6:1 or more, and
- * the current link's underline 3.1:1 (1.4.11), which at half would fall to 2.8:1 on
- * Princeton's orange. Its corners are a switch's (`--radius-2`). Its two ends move apart (`left`, `right`): the one toward
- * the next link goes first and the other waits, so it worms across and gathers around
- * the link ("it should move between the items as if it is alive and worming its way
- * across and wrapping the hovered item."), each end on the Digital Collections toggle's
+ * One line, in the wordmark's stroke's gradient, the accent from 30% to all of it
+ * (`Logo.tsx`; Mat, 2026-12-13: "make overlay a gradient like the line that goes under
+ * logo", then "just do an underline instead of a rectangle box bg. keep the live
+ * motion."), under the current link's words, which moves to the link pointed at or
+ * focused and back as it is let go ("if hover occus, the active underline should move.
+ * the unhovered one should be styled like the one that moves. essentially, there should
+ * only be one underline and it can move."). At rest it is the current link's own
+ * (`::after`, below), there as the page first paints; as it moves, it is the list's
+ * `::before` (`SiteNav.tsx`), which takes up from where that one lies and hands back to
+ * it as it settles there. Its two ends move apart (`left`, `right`): the one toward the
+ * next link goes first and the other waits, so it worms across, thinning, and gathers
+ * under the link ("it should move between the items as if it is alive and worming its
+ * way across"), each end on the Digital Collections toggle's
  * `cubic-bezier(0.3, 1, 0.3, 1)` ("the functionality for the toggle slide between should
- * be what you emulate"). It shows at once where none showed, fades as the pointer leaves
- * the links, and moves at once where motion is reduced.
+ * be what you emulate"). Where no link is current, it shows at once under the one
+ * pointed at and fades as the pointer leaves; it moves at once where motion is reduced.
+ * Its faded start is under 3:1 against the navbar in every accent, and all of it in
+ * Northwestern purple, Texas A&M maroon and Tulane green on a dark page, so it cannot say
+ * alone which page is shown, nor while it lies under another link: the current link is
+ * semibold too, as the menu's current page is, which says so in any accent or theme,
+ * wherever the line is (WCAG 1.4.1, 1.4.11).
  */
 .site-nav::before {
-  background: linear-gradient(
-    to right,
-    color-mix(in srgb, var(--accent-9) calc(30% * 0.42), transparent),
-    color-mix(in srgb, var(--accent-9) 42%, transparent)
-  );
-  border-radius: var(--radius-2);
+  background: var(--site-nav-line);
+  border-radius: 1px;
+  bottom: var(--site-nav-line-foot);
   content: "";
-  inset-block: 0;
-  left: var(--fill-start, 0);
+  height: 2px;
+  left: var(--line-start, 0);
   opacity: 0;
   pointer-events: none;
   position: absolute;
-  right: var(--fill-end, 100%);
+  right: var(--line-end, 100%);
   transition:
-    left var(--fill-move, 0ms) cubic-bezier(0.3, 1, 0.3, 1)
-      var(--fill-start-wait, 0ms),
-    right var(--fill-move, 0ms) cubic-bezier(0.3, 1, 0.3, 1)
-      var(--fill-end-wait, 0ms),
-    opacity var(--fill-fade, 0ms) cubic-bezier(0.3, 1, 0.3, 1);
+    left var(--line-move, 0ms) cubic-bezier(0.3, 1, 0.3, 1)
+      var(--line-start-wait, 0ms),
+    right var(--line-move, 0ms) cubic-bezier(0.3, 1, 0.3, 1)
+      var(--line-end-wait, 0ms),
+    opacity var(--line-fade, 0ms) cubic-bezier(0.3, 1, 0.3, 1);
   z-index: -1;
 }
 
-.site-nav[data-fill]::before {
+.site-nav[data-line]::before {
   opacity: 1;
 }
 
@@ -1466,28 +1479,72 @@ nav.nextra-toc:empty ~ article {
   }
 }
 
+/*
+ * Each link's words, over a copy of them in the current link's weight that takes no
+ * height and is neither seen nor heard, so a link keeps its width as it becomes current
+ * or stops being so, and nothing in the row moves as the page changes.
+ */
 .site-nav a {
   align-items: center;
   border-radius: var(--radius-2);
   color: var(--gray-11);
   display: flex;
+  flex-direction: column;
   font-size: 1rem;
   font-weight: 500;
-  min-height: 2rem;
-  padding: 0 var(--clover-space-m, 1rem);
+  justify-content: center;
+  min-height: 24px;
+  position: relative;
   text-decoration: none;
-  text-underline-offset: 0.382em;
   white-space: nowrap;
 }
 
-/* A link over the fill, or on its way, is in the text's color (`data-under`). */
-.site-nav a:is(:hover, :focus-visible, [data-under]) {
+.site-nav a::before {
+  content: attr(data-label);
+  content: attr(data-label) / "";
+  font-weight: 600;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.site-nav a:is(:hover, :focus-visible, [aria-current]) {
   color: var(--nav-text);
 }
 
 .site-nav a[aria-current] {
-  color: var(--nav-text);
-  text-decoration: underline 2px var(--accent-11);
+  font-weight: 600;
+}
+
+/*
+ * The line at rest, under the current link's words, until the list's takes it up: the
+ * two change places in one frame, so neither fades (where motion is reduced, `tokens.css`
+ * would give it a hundredth of a millisecond, and a frame with two lines or none).
+ */
+.site-nav a[aria-current]::after {
+  background: var(--site-nav-line);
+  border-radius: 1px;
+  bottom: var(--site-nav-line-foot);
+  content: "";
+  height: 2px;
+  inset-inline: 0;
+  pointer-events: none;
+  position: absolute;
+  transition: none;
+}
+
+.site-nav[data-line] a[aria-current]::after {
+  opacity: 0;
+}
+
+/* Where colors are forced, taking the gradient away, the current link's is a border. */
+@media (forced-colors: active) {
+  .site-nav a[aria-current]::after,
+  .site-nav[data-line] a[aria-current]::after {
+    border-block-end: 2px solid;
+    height: 0;
+    opacity: 1;
+  }
 }
 
 /*
@@ -1878,4 +1935,21 @@ input[type="search"][class~="x:rounded-lg"] {
 :is(.nextra-sidebar, .nextra-mobile-nav) li > div,
 :is(.nextra-sidebar, .nextra-mobile-nav) li > :is(a, button) > svg {
   transition: none;
+}
+
+/*
+ * And it takes its height, or none, from its class as it renders, so one opened or closed
+ * as a page opens (`SiteEffects.tsx`) is so in the page's first paint (Mat, 2026-12-13:
+ * "toggle between viewer/composing in head does something weird with the submenu in the
+ * load/transition."). Nextra's Collapse sets the height inline by timers: a closed list
+ * kept its links' room, empty, for a frame, and a list that opened after mounting closed
+ * stayed 0 tall for half a second, so the links under it moved as the page settled. Its
+ * least and most heights hold either way, the inline height still Nextra's.
+ */
+:is(.nextra-sidebar, .nextra-mobile-nav) li > div[class~="x:opacity-100"] {
+  min-height: max-content;
+}
+
+:is(.nextra-sidebar, .nextra-mobile-nav) li > div[class~="x:opacity-0"] {
+  max-height: 0;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { restorePageTheme, watchReaderContrast } from "docs/lib/page-theme";
 import { basePath } from "docs/lib/router";
 import { showFlavorOfTarget } from "docs/lib/code-flavor";
@@ -128,21 +128,25 @@ export default function SiteEffects() {
    * Again whenever a sidebar draws new links (a folder opening, the phone menu), which
    * Nextra renders without the attribute.
    */
-  useEffect(() => {
+  useLayoutEffect(() => {
     markCurrent(pathname);
     /*
-     * Once Nextra has opened the new page's folder, the others beside it close, and the
-     * sidebar shows the page's link; again once the folders have settled, as Nextra takes
-     * a closed one's height away a frame on, and a sidebar just mounted may hold its
-     * folders open for a frame or two.
+     * Before the page paints, the folders around its link are as they should be, and the
+     * sidebar shows the link (Mat, 2026-12-13: "toggle between viewer/composing in head
+     * does something weird with the submenu in the load/transition."). Nextra keeps which
+     * folders were open from page to page (`TreeState`), so Composing, opened from
+     * Viewer's page, painted with Viewer's folder still open, and its own shut where a
+     * press had shut it, then settled a frame or two on, its link moving 117px. Pressed
+     * here, the folders render again before the paint, a press's update being
+     * synchronous, and each list takes its height from its class (`layout.css`).
      */
     const held = pressedInSidebar;
+    closeAroundCurrent();
+    // Once the presses have rendered, still before the paint.
+    queueMicrotask(() => keepCurrentInView(held));
+    // And once a frame or two on, should anything have moved the folders since.
     let frame = requestAnimationFrame(() => {
-      closeAroundCurrent();
-      keepCurrentInView(held);
-      frame = requestAnimationFrame(() => {
-        frame = requestAnimationFrame(() => keepCurrentInView(held));
-      });
+      frame = requestAnimationFrame(() => keepCurrentInView(held));
     });
     const observer = new MutationObserver(() => markCurrent(pathname));
     document
@@ -159,6 +163,8 @@ export default function SiteEffects() {
   // Where the last press was, which says whether a page opened from the sidebar.
   useEffect(() => {
     const pressed = (event: MouseEvent) => {
+      // Not the presses that open and close folders as a page opens.
+      if (!event.isTrusted) return;
       pressedInSidebar = Boolean(
         (event.target as Element | null)?.closest?.(".nextra-sidebar"),
       );

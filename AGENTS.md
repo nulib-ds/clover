@@ -296,7 +296,13 @@ deadline.
     shows with the list at its top shows the list from its top, and one further down, out
     of view, is centered; a page opened by a press in the sidebar leaves the list where it
     is while its link shows, so it never moves under the pointer (`keepCurrentInView`,
-    `SiteEffects.tsx`).
+    `SiteEffects.tsx`). A page paints with its folders and the list so, never the page
+    before's (Mat, 2026-12-13: "toggle between viewer/composing in head does something
+    weird with the submenu in the load/transition."): Nextra keeps which folders were open
+    from page to page, so Composing opened from Viewer's page painted with Viewer's folder
+    open and settled a frame or two on, its link moving 117px; the folders are pressed
+    before the paint (a layout effect), and each list takes its height from its class
+    (`layout.css`), where Nextra's timers took a frame, or half a second, to.
   - Every part the homepage shows has a page under "Components" (Mat, 2026-10-20; the
     group named "Root components" on 2026-10-26, "Components" again on 2026-11-01), led
     by Root's own (`content/docs/root.mdx`; Mat, 2026-11-01), light: what it is, one
@@ -1187,36 +1193,41 @@ deadline.
     here as an entry point to docs. I want to see Viewer Composing AI + MCP as three
     primary items. search can tuck away a bit more and expand if someone clicks into
     it."): after the wordmark, its link home, three links at the row's end ("align menu
-    items right"), each with a switch's room around its words (`m`) and `xs` between
-    them, Viewer (`/docs/viewer`), Composing (`/docs/composing`) and
+    items right"), `l` apart (Mat, 2026-12-13: "do bring in the gap now that we don't
+    have the rectangle box."), Viewer (`/docs/viewer`), Composing (`/docs/composing`) and
     AI + MCP (`/docs/agents`, Build with an agent, named so in the menu too), then, `xl`
     after them ("more gap between search and last menu item"), the search, and `m` after
     it the repository's link (`docs/components/SiteNav.tsx`; `SITE_NAV` in
     `docs/lib/site-nav.ts`, whose test holds each link to a page). They are in Nextra's
     logo slot, the navbar's first, so the keyboard meets them in the order they are seen
-    (WCAG 2.4.3). Each is the muted gray (`--gray-11`), and the text's color with the
-    accent's underline where its section is shown (`aria-current`: `page` on its page,
-    `true` on one under it; 1.4.1), each target 32px tall, as a switch's choice is
-    (2.5.8). Under the one pointed at, or focused by the keyboard, in the text's color,
-    lies a fill in the wordmark's stroke's gradient, the accent from 30% to all of it, at
-    42% of that strength (Mat, 2026-12-13: "make overlay a gradient like the line that goes
-    under logo", in place of Clover's light gray, earlier that day), its corners
-    `--radius-2`: so, in every accent the site offers, light or dark, the words over it
-    keep 7.6:1 and the current link's underline 3.1:1 (1.4.3, 1.4.11), where at full
-    strength black falls to 1.3:1 on Texas A&M's maroon, and at half the underline to
-    2.8:1 on Princeton's orange. It worms from link to link ("it should move between the
-    items as if it is alive and worming its way across and wrapping the hovered item."):
+    (WCAG 2.4.3). Each is the muted gray (`--gray-11`), and the text's color pointed at,
+    focused, or where its section is shown (`aria-current`: `page` on its page, `true` on
+    one under it), which is semibold too, as the menu's current page is (1.4.1), each as
+    wide as its words are semibold, so nothing in the row moves as the page changes, and
+    24px tall at the least (2.5.8). One line, in the wordmark's stroke's gradient, the
+    accent from 30% to all of it, 2px, lies under the current link's words (Mat,
+    2026-12-13: "make overlay a gradient like the line that goes under logo", then "just do
+    an underline instead of a rectangle box bg. keep the live motion.", in place of a fill
+    of that gradient and, before it, Clover's light gray, earlier that day), and moves to
+    the link pointed at, or focused by the keyboard, and back as it is let go, and from
+    link to link as the page shown moves from one section to another ("if hover occus,
+    the active underline should move. the unhovered one should be styled like the one that
+    moves. essentially, there should only be one underline and it can move."). It worms
+    ("it should move between the items as if it is alive and worming its way across"):
     its end toward the next link goes first and the other follows 100ms on, each in 240ms
     on the easing of the toggle of work types on Northwestern's Digital Collections,
     `cubic-bezier(0.3, 1, 0.3, 1)` (Mat, 2026-12-13: "make the menu up top work like this
     toggle on northwestern dc", then "the toggle in header should still match clover's
     asthetics. the functionality for the toggle slide between should be what you
-    emulate"), so it stretches across, thinning, then gathers around the link. A link it
-    lies under or crosses is in the text's color while it does (`data-under`), as the
-    muted gray falls under 4.5:1 over it. It shows at once where none showed, fades as the
-    pointer leaves the links, goes back under the link the keyboard has focused, and moves
-    at once where motion is reduced. It is the list's `::before`, placed by custom
-    properties `SiteNav` writes, never React's state. Under 48rem they give way to the
+    emulate"), so it stretches across, thinning to half, then gathers under the link.
+    Where no link is current, it shows at once under the one pointed at and fades as the
+    pointer leaves the links; it moves at once where motion is reduced. Its faded start is
+    under 3:1 against the navbar in every accent, and all of it in Northwestern purple,
+    Texas A&M maroon and Tulane green on a dark page, so the weight is what says which page
+    is shown (1.4.11); where colors are forced, the current link's line is a border. At
+    rest it is the current link's `::after`, there as the page first paints; moving, it is
+    the list's `::before`, placed by custom properties `SiteNav` writes, never React's
+    state, which hands it back as it settles there. Under 48rem they give way to the
     phone's menu, which holds every page.
     The search waits, tucked, as Clover's small Search button, round, with Clover's glyph
     (`FieldPill`'s `size="small"`: `max(24px, var(--clover-space-l))`, about 26px; "this

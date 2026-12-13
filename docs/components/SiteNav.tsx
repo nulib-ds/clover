@@ -2,52 +2,164 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef, type FocusEvent, type PointerEvent } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  type FocusEvent,
+  type PointerEvent,
+} from "react";
 import Logo from "docs/components/Logo";
 import { currentOf, SITE_NAV } from "docs/lib/site-nav";
 
-/** How long each end of the fill takes to reach a link, in milliseconds. */
+/** How long each end of the line takes to reach a link, in milliseconds. */
 const MOVE = 240;
-/** How long the end behind waits before it follows, so the fill stretches across. */
+/** How long the end behind waits before it follows, so the line stretches across. */
 const WAIT = 100;
-/** How long the fill takes to fade as the pointer leaves the links. */
+/** How long the line takes to fade where it leaves no link current. */
 const FADE = 200;
 
-/** Where along the list the fill lies: its start and end, in pixels from the list's start. */
+/** Where along the list the line lies: its start and end, in pixels from the list's start. */
 type Span = { start: number; end: number };
 
-const spanOf = (link: HTMLElement): Span => ({
-  start: link.offsetLeft,
-  end: link.offsetLeft + link.offsetWidth,
-});
+/** What the line knows between events, kept here and never in React's state. */
+type Line = {
+  /** The link the mouse is over, where the line stays as focus leaves the list. */
+  pointedAt: HTMLElement | null;
+  /** Where the list's line lies while it shows. */
+  lies: Span | null;
+  /** Each move's turn, so a hand-back waiting on one that is past lets it go. */
+  turn: number;
+};
+
+/**
+ * Under a link, edge to edge: as wide as its words are where it is current, which it is
+ * whatever it is (`layout.css`), so the line lies where the current link's own does.
+ */
+function spanOf(nav: HTMLElement, link: HTMLElement): Span {
+  const list = nav.getBoundingClientRect();
+  const box = link.getBoundingClientRect();
+  return { start: box.left - list.left, end: box.right - list.left };
+}
 
 const still = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/*
- * The links over the fill, where it lies or has passed on its way, are in the text's
- * color, as the muted gray falls under 4.5:1 over it (WCAG 1.4.3).
- */
-function markUnder(nav: HTMLElement, span: Span | null) {
-  for (const link of nav.querySelectorAll<HTMLElement>("a")) {
-    const { start, end } = spanOf(link);
-    link.toggleAttribute(
-      "data-under",
-      Boolean(span && start < span.end && end > span.start),
-    );
-  }
+const apart = (a: Span, b: Span) =>
+  Math.abs(a.start - b.start) > 0.5 || Math.abs(a.end - b.end) > 0.5;
+
+const currentIn = (nav: HTMLElement) =>
+  nav.querySelector<HTMLElement>("a[aria-current]");
+
+const focusedIn = (nav: HTMLElement) =>
+  nav.querySelector<HTMLElement>("a:focus-visible");
+
+/* Where the list's line lies, and how its ends get there (`layout.css`). */
+function place(
+  nav: HTMLElement,
+  span: Span,
+  waits: { start: number; end: number } | null,
+) {
+  const set = (name: string, value: string) =>
+    nav.style.setProperty(name, value);
+  set("--line-move", `${waits ? MOVE : 0}ms`);
+  set("--line-start-wait", `${waits?.start ?? 0}ms`);
+  set("--line-end-wait", `${waits?.end ?? 0}ms`);
+  set("--line-fade", "0ms");
+  set("--line-start", `${span.start}px`);
+  set("--line-end", `${nav.getBoundingClientRect().width - span.end}px`);
 }
 
-/* As it stretches across it thins, and it fills out again as it gathers around a link. */
+/* As it stretches across it thins, and it fills out again as it gathers under a link. */
 function thin(nav: HTMLElement) {
-  if (!("pseudoElement" in KeyframeEffect.prototype)) return;
+  if (
+    typeof KeyframeEffect === "undefined" ||
+    !("pseudoElement" in KeyframeEffect.prototype)
+  )
+    return;
   nav.animate(
     {
-      transform: ["scaleY(1)", "scaleY(0.82)", "scaleY(1)"],
+      transform: ["scaleY(1)", "scaleY(0.5)", "scaleY(1)"],
       offset: [0, 0.4, 1],
     },
     { duration: MOVE + WAIT, easing: "ease-in-out", pseudoElement: "::before" },
   );
+}
+
+/*
+ * The line under a link: worming there from where the list's lies, or from under the
+ * current link's words (or `from`'s), where it rests as that link's own, taking it up
+ * there first; else showing there at once.
+ */
+function lineUnder(
+  nav: HTMLElement,
+  line: Line,
+  link: HTMLElement,
+  from: HTMLElement | null = null,
+) {
+  line.turn += 1;
+  const to = spanOf(nav, link);
+  let at = nav.hasAttribute("data-line") ? line.lies : null;
+  const rest = at ? null : (from ?? currentIn(nav));
+  if (rest) {
+    at = spanOf(nav, rest);
+    place(nav, at, null);
+    nav.setAttribute("data-line", "");
+    // Settled there, so it moves on from there.
+    void getComputedStyle(nav, "::before").left;
+  }
+  if (at && apart(at, to) && !still()) {
+    const onward = to.start > at.start;
+    place(nav, to, { start: onward ? WAIT : 0, end: onward ? 0 : WAIT });
+    thin(nav);
+  } else place(nav, to, null);
+  nav.setAttribute("data-line", "");
+  line.lies = to;
+}
+
+/*
+ * Once it lies still under the current link's words, the line is that link's own again,
+ * which is there as a page first paints and holds where colors are forced.
+ */
+function handBack(nav: HTMLElement, line: Line) {
+  line.turn += 1;
+  const turn = line.turn;
+  const moving =
+    typeof nav.getAnimations === "function"
+      ? nav.getAnimations({ subtree: true })
+      : [];
+  Promise.all(moving.map((animation) => animation.finished)).then(
+    () => {
+      if (turn !== line.turn || line.pointedAt || focusedIn(nav)) return;
+      nav.removeAttribute("data-line");
+      line.lies = null;
+    },
+    // Moved on before it settled: the next move hands it back.
+    () => {},
+  );
+}
+
+/* Where no link is current, the line fades where it lies. */
+function fade(nav: HTMLElement, line: Line) {
+  line.turn += 1;
+  nav.style.setProperty("--line-fade", `${still() ? 0 : FADE}ms`);
+  nav.removeAttribute("data-line");
+  line.lies = null;
+}
+
+/*
+ * Under the link the mouse is over, else the one the keyboard has focused, else back under
+ * the current link's words, or, where none is current, gone.
+ */
+function settle(nav: HTMLElement, line: Line) {
+  const link = line.pointedAt ?? focusedIn(nav);
+  const current = currentIn(nav);
+  if (link) lineUnder(nav, line, link);
+  else if (!nav.hasAttribute("data-line")) return;
+  else if (!current) fade(nav, line);
+  else {
+    lineUnder(nav, line, current);
+    handBack(nav, line);
+  }
 }
 
 /*
@@ -61,107 +173,75 @@ function thin(nav: HTMLElement) {
  * 2026-12-13: "let's move this out of header for now", then "maybe move it down by the
  * templare toggle. under the description").
  *
- * Under the link pointed at, or focused by the keyboard, lies a fill in the wordmark's
- * stroke's gradient, which worms from link to link (Mat, 2026-12-13: "make overlay a
- * gradient like the line that goes under logo. it should move between the items as if it
- * is alive and worming its way across and wrapping the hovered item."), with the timing
- * of the toggle of work types on Northwestern's Digital Collections (Mat, 2026-12-13:
- * "the toggle in header should still match clover's asthetics. the functionality for the
- * toggle slide between should be what you emulate"). Its end toward the next link goes
- * first and the other follows, so it stretches across, thinning, then gathers around the
- * link. It shows at once where none showed, and fades as the pointer leaves the links
- * (`layout.css`). It is the list's `::before`, placed by custom properties written to the
- * list here, never React's state, so nothing renders again as it moves.
+ * One line, in the wordmark's stroke's gradient (Mat, 2026-12-13: "make overlay a gradient
+ * like the line that goes under logo", then "just do an underline instead of a rectangle
+ * box bg. keep the live motion."), lies under the current link's words, and moves to the
+ * link pointed at, or focused by the keyboard, and back as it is let go ("if hover occus,
+ * the active underline should move. the unhovered one should be styled like the one that
+ * moves. essentially, there should only be one underline and it can move."), and from
+ * link to link as the page shown moves from one section to another. It worms across ("it
+ * should move between the items as if it is alive and worming its way across"), with the
+ * timing of the toggle of work types on Northwestern's Digital Collections ("the toggle in
+ * header should still match clover's asthetics. the functionality for the toggle slide
+ * between should be what you emulate"): its end toward the next link goes first and the
+ * other follows, so it stretches across, thinning, then gathers under the link. At rest
+ * it is the current link's own `::after`, there as the page first paints; moving, it is
+ * the list's `::before`, placed by custom properties written to the list here, never
+ * React's state, so nothing renders again as it moves. Where no link is current, it shows
+ * at once under the one pointed at, and fades as the pointer leaves the links
+ * (`layout.css`).
  */
 export function SiteNav() {
   const pathname = usePathname() ?? "";
   const list = useRef<HTMLUListElement>(null);
-  // The link the mouse is over, where the fill goes back to as focus leaves the list.
-  const pointedAt = useRef<HTMLElement | null>(null);
-  // Where the fill lies while it shows, and all it has covered since it last lay still.
-  const lies = useRef<Span | null>(null);
-  const covered = useRef<Span | null>(null);
-  const settled = useRef<number | undefined>(undefined);
+  const line = useRef<Line>({ pointedAt: null, lies: null, turn: 0 });
+  // Which link was current, so a new page's moves the line on from it.
+  const was = useRef<number | null>(null);
+  const current = SITE_NAV.findIndex(({ href }) => currentOf(pathname, href));
 
-  // The fill under a link: worming there from where it shows, else showing there at once.
-  const fillUnder = (link: HTMLElement) => {
+  useLayoutEffect(() => {
+    const before = was.current;
+    was.current = current;
     const nav = list.current;
-    if (!nav) return;
-    const to = spanOf(link);
-    const from = nav.hasAttribute("data-fill") ? lies.current : null;
-    const set = (name: string, value: string) =>
-      nav.style.setProperty(name, value);
-    window.clearTimeout(settled.current);
-    if (from && !still() && (from.start !== to.start || from.end !== to.end)) {
-      const onward = to.start > from.start;
-      set("--fill-move", `${MOVE}ms`);
-      set("--fill-start-wait", onward ? `${WAIT}ms` : "0ms");
-      set("--fill-end-wait", onward ? "0ms" : `${WAIT}ms`);
-      const was = covered.current ?? from;
-      covered.current = {
-        start: Math.min(was.start, to.start),
-        end: Math.max(was.end, to.end),
-      };
-      markUnder(nav, covered.current);
-      settled.current = window.setTimeout(() => {
-        covered.current = null;
-        markUnder(nav, to);
-      }, MOVE + WAIT);
-      thin(nav);
-    } else {
-      set("--fill-move", "0ms");
-      covered.current = null;
-      markUnder(nav, to);
-    }
-    set("--fill-fade", "0ms");
-    set("--fill-start", `${to.start}px`);
-    set("--fill-end", `${nav.clientWidth - to.end}px`);
-    nav.setAttribute("data-fill", "");
-    lies.current = to;
-  };
-
-  // Under the link the mouse is over, else the one the keyboard has focused, else gone,
-  // fading where it was; the links it lay under keep the text's color until it has gone.
-  const settle = () => {
-    const nav = list.current;
-    if (!nav) return;
-    const link =
-      pointedAt.current ?? nav.querySelector<HTMLElement>("a:focus-visible");
-    if (link) {
-      fillUnder(link);
+    if (!nav || before === null || before === current || before < 0) return;
+    // With the pointer or the keyboard, which move it themselves.
+    if (line.current.pointedAt || focusedIn(nav)) return;
+    const links = nav.querySelectorAll<HTMLElement>("a");
+    if (current < 0) {
+      if (!nav.hasAttribute("data-line")) {
+        place(nav, spanOf(nav, links[before]), null);
+        nav.setAttribute("data-line", "");
+        void getComputedStyle(nav, "::before").opacity;
+      }
+      fade(nav, line.current);
       return;
     }
-    window.clearTimeout(settled.current);
-    const fade = still() ? 0 : FADE;
-    nav.style.setProperty("--fill-fade", `${fade}ms`);
-    nav.removeAttribute("data-fill");
-    lies.current = null;
-    settled.current = window.setTimeout(() => {
-      covered.current = null;
-      markUnder(nav, null);
-    }, fade);
-  };
+    lineUnder(nav, line.current, links[current], links[before]);
+    handBack(nav, line.current);
+  }, [current]);
 
   const pointed = (event: PointerEvent<HTMLUListElement>) => {
-    if (event.pointerType !== "mouse") return;
+    if (event.pointerType !== "mouse" || !list.current) return;
     const link = (event.target as Element).closest("a");
     if (!link) return;
-    pointedAt.current = link;
-    fillUnder(link);
+    line.current.pointedAt = link;
+    lineUnder(list.current, line.current, link);
   };
 
   const left = (event: PointerEvent<HTMLUListElement>) => {
-    if (event.pointerType !== "mouse") return;
-    pointedAt.current = null;
-    settle();
+    if (event.pointerType !== "mouse" || !list.current) return;
+    line.current.pointedAt = null;
+    settle(list.current, line.current);
   };
 
   const focused = (event: FocusEvent<HTMLUListElement>) => {
-    if (event.target.matches("a:focus-visible")) fillUnder(event.target);
+    if (list.current && event.target.matches("a:focus-visible"))
+      lineUnder(list.current, line.current, event.target);
   };
 
   const blurred = (event: FocusEvent<HTMLUListElement>) => {
-    if (!list.current?.contains(event.relatedTarget)) settle();
+    if (list.current && !list.current.contains(event.relatedTarget))
+      settle(list.current, line.current);
   };
 
   return (
@@ -180,7 +260,12 @@ export function SiteNav() {
       >
         {SITE_NAV.map(({ href, label }) => (
           <li key={href}>
-            <Link href={href} aria-current={currentOf(pathname, href)}>
+            {/* Its words, which `layout.css` holds at their current width. */}
+            <Link
+              href={href}
+              aria-current={currentOf(pathname, href)}
+              data-label={label}
+            >
               {label}
             </Link>
           </li>
