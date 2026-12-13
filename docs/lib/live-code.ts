@@ -344,7 +344,7 @@ const kebab = (name: string) =>
 /**
  * A style's property as CSS writes it, from React's: its name in kebab case, and a number
  * in pixels but where CSS takes it bare. What HTML's code says of a style, and what a
- * place that builds the elements sets on them (`packages/clover-mcp/src/view.ts`).
+ * place that builds the elements sets on them (`packages/clover/mcp/src/view.ts`).
  */
 export const cssProperty = (
   name: string,
@@ -365,7 +365,7 @@ export const cssProperty = (
  * where the attribute is given bare. Nothing where HTML has no fixed attribute for it (a
  * style, an object's keys, script, a value a knob sets). What HTML's code writes, and
  * what a place that builds the elements sets on them
- * (`packages/clover-mcp/src/view.ts`).
+ * (`packages/clover/mcp/src/view.ts`).
  */
 export function htmlValue(
   attribute: CodeAttr,

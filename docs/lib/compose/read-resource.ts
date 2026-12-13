@@ -17,7 +17,7 @@ import {
  * `readResource` reads, only its structure leaves this module (`structure.ts`), never its
  * words. `readJson` is the same read, for a caller that must have the resource itself:
  * Clover for MCP servers, which shows one in a conversation, checks a place against its
- * Canvases and gives the model its bounded summary (`packages/clover-mcp/src/preview.ts`).
+ * Canvases and gives the model its bounded summary (`packages/clover/mcp/src/preview.ts`).
  * No tool a docs page offers calls it.
  */
 

@@ -53,7 +53,7 @@ const FRAME_HEIGHTS = {
 
 /**
  * What a conversation's frame gives a layout, by its width (`viewer.css` in
- * `packages/clover-mcp/viewer`, where the window is the frame): a Body's height, and a
+ * `packages/clover/mcp/viewer`, where the window is the frame): a Body's height, and a
  * whole layout's, the Document template's and the Gallery's most. Several side by side
  * share the width, so each is shorter. In pixels, from the box's width as it is measured:
  * a length by its container (`cqw`) in an inherited property would be read against

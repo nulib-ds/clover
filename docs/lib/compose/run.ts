@@ -6,7 +6,7 @@ import { compose } from "docs/lib/compose/write";
  * The agent tools the engine answers by itself, with no page to draw on (AGENTS.md,
  * "Agent tools (WebMCP)"): the parts for needs or for a resource, and a layout checked
  * and written as code. A docs page runs them through this (`docs/lib/webmcp/run.ts`), and
- * so does Clover for MCP servers (`packages/clover-mcp/src/server.ts`), which offers them
+ * so does Clover for MCP servers (`packages/clover/mcp/src/server.ts`), which offers them
  * to an agent with no browser: one piece of code, so the two answer alike. A preview is
  * drawn on a page, so the page keeps it.
  */

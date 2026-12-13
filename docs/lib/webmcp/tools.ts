@@ -9,7 +9,7 @@ import { MOST_NEEDS, needWords } from "docs/lib/compose/suggest";
  * (`AgentTools.tsx`), and `llms.txt` lists them (`docs/lib/agents.ts`). What each does is
  * `run.ts`, which the page loads the first time one is called. The first two need no
  * page (`ENGINE_TOOLS`), and Clover for MCP servers offers them as they are defined here,
- * word for word, to an agent with no browser (`packages/clover-mcp/src/server.ts`): so
+ * word for word, to an agent with no browser (`packages/clover/mcp/src/server.ts`): so
  * nothing in them says where they run.
  *
  * A new helper folds into one of these first (AGENTS.md, "Agent tools (WebMCP)",

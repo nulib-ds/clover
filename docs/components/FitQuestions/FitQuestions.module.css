@@ -67,7 +67,7 @@
  * The box a layout is in: as wide as the switch says, never wider than the page, and
  * dragged by its corner to any width between (the switch is the way without a drag,
  * WCAG 2.5.7). Inside, what a conversation's frame gives a layout, as its frame does
- * (`packages/clover-mcp/viewer/src/viewer.css`): the heights it sets by its width
+ * (`packages/clover/mcp/viewer/src/viewer.css`): the heights it sets by its width
  * (`useFrameHeights`), a region's room around a layout of parts, and its parts a space
  * apart.
  */

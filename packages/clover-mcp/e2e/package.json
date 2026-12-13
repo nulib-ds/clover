@@ -1,5 +1,0 @@
-{
-  "private": true,
-  "description": "Makes the end-to-end specs CommonJS, as @nulib/clover's are, so they can import its fixtures (e2e/specs/fixtures.ts).",
-  "type": "commonjs"
-}

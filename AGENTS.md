@@ -23,9 +23,10 @@ deadline.
 - This repository is `nulib-ds/clover`: the package `@nulib/clover` in `packages/clover`
   (an npm workspace, with its own rules in `packages/clover/AGENTS.md`) and its
   documentation site at the root. The root is the site, private, and publishes nothing.
-  A second workspace, `packages/clover-mcp`, is Clover for MCP servers,
-  `@nulib/clover-mcp`, and the server it gives agents, which shows IIIF content in a
-  conversation too, with its own rules in `packages/clover-mcp/AGENTS.md` ("Packages").
+  Clover for MCP servers is part of the package, its entry `@nulib/clover/mcp` and its
+  command, `clover mcp`, the server it gives agents, which shows IIIF content in a
+  conversation too: its source is `packages/clover/mcp`, with its own rules in
+  `packages/clover/mcp/AGENTS.md` ("Packages").
 - The documentation site is Next.js 16 (App Router) with Nextra 4 (see "Nextra 4" below):
   its pages are MDX in `content/`, ordered by `_meta.ts` files; its frame is `app/`
   (`layout.tsx`, the page route `[[...mdxPath]]/page.tsx`, `not-found.tsx`); and its
@@ -1045,7 +1046,7 @@ deadline.
     larger and heavier so it holds in a 16px tab. `app/icon.svg` is its source, and
     `npm run build:icons` (`scripts/build-icons.mjs`) draws `app/favicon.ico` (16, 32 and
     48px) and `app/apple-icon.png` (180px, square, the accent to its edges) from it, and
-    Clover for MCP servers' icon, `packages/clover-mcp/plugin/icon.png` (128px, round;
+    Clover for MCP servers' icon, `packages/clover/mcp/plugin/icon.png` (128px, round;
     2026-12-09); run it after changing the SVG, and commit all four. Tried and set aside
     on 2026-10-30: the wordmark's C on the accent (it read as a crescent moon) and the
     stroke across a black tile (at 16px, the "thin blue line" symbol).
@@ -1395,8 +1396,8 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
     that version. It names none of the browser's tools. The package's build
     writes it last (`build:guide`, `scripts/build-package-guide.mjs`, after
     `build/sizes.mjs`, so its sizes are that build's), loading the docs' modules through
-    Vite as Vitest does, with no dependency added; the package's source still imports
-    nothing of the docs. It is never kept in Git (`.gitignore`), `clean` removes it, and
+    Vite as Vitest does, with no dependency added; the package's source (`src/`) still
+    imports nothing of the docs. It is never kept in Git (`.gitignore`), `clean` removes it, and
     `files` and `exports` name it (`@nulib/clover/llms.txt`). Held by
     `docs/lib/agents.test.ts` (its sections, the same as `llms.txt`'s, no tool named,
     every part named and linked, every export named or left out on purpose, every page it
@@ -1462,16 +1463,16 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
   (`packages/clover/vitest.react18.config.mjs`, its React installed in
   `packages/clover/e2e/react18`; the root's React is 19, the docs'), the web
   components' under Preact, as they ship (`packages/clover/vitest.preact.config.mjs`),
-  and Clover for MCP servers' (`packages/clover-mcp/vitest.config.mjs`).
-  CI also builds the packages and runs `npm run test:build`, each build's own checks and
-  budgets, and in a job of its own `npm run check:first-view -w @nulib/clover`, the sizes
+  and Clover for MCP servers' (`packages/clover/mcp/vitest.config.mjs`).
+  CI also builds the package and runs `npm run test:build`, the build's own checks and
+  budgets, Clover for MCP servers' among them, and in a job of its own `npm run check:first-view -w @nulib/clover`, the sizes
   the site states held to what Chrome fetches (2026-12-06; `packages/clover/AGENTS.md`,
   "Build and test"): both are jobs of the Tests workflow, so a release and the docs'
   deploy wait for each.
   The end-to-end suites run locally only (`npm run e2e`): the package's
-  (`packages/clover/e2e/`), then Clover for MCP servers' (`packages/clover-mcp/e2e/`,
-  its viewer app in a host's frame, and what its server shows there, which builds that
-  package first), then the docs
+  (`packages/clover/e2e/`), then Clover for MCP servers' (`packages/clover/mcp/e2e/`,
+  `npm run e2e:mcp -w @nulib/clover`, its viewer app in a host's frame, and what its
+  server shows there, which builds that entry first), then the docs
   site's (`e2e/` at the root, `npm run e2e:docs`, Chromium over `npm run dev`, a running
   one reused), which checks the agent tools with a stand-in `document.modelContext`.
   Against a build instead: `npm run build:docs` (in a copy of the tree while
@@ -1537,9 +1538,9 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
 
 - `npm run dev`: start the docs site locally at `http://localhost:3000`.
 - `npm run build`: build `@nulib/clover` (Vite-based, writes to `packages/clover/dist/`),
-  then `@nulib/clover-mcp`, which is built over it (`packages/clover-mcp/dist/`).
-  `npm run build -w @nulib/clover` builds Clover alone, as the docs' build and the
-  first-view job do.
+  Clover for MCP servers among it, built over the package's web components
+  (`dist/mcp/`, `build:mcp`). The docs' build and the first-view job run the same,
+  `npm run build -w @nulib/clover`.
 - `npm run build:docs`: build the Next.js docs site. Not while `npm run dev` is running:
   both write to `.next/`, and the build leaves the dev server failing with "Cannot find
   module './NNNN.js'". Stop the dev server first, or after a build clear `.next/` and
@@ -1549,7 +1550,7 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
 - `npm run coverage`: run tests with coverage reports (text/json/html).
 - `npm run lint`: Prettier check + ESLint 9 (`eslint.config.mjs`, a flat config; Next 16
   has no `next lint`). It lints the package's source, `app/` and `docs/lib/`, as
-  `next lint` did, and all of `packages/clover-mcp`. The React Compiler rules of
+  `next lint` did, and all of `packages/clover/mcp`. The React Compiler rules of
   eslint-plugin-react-hooks 7 are off (99 hits in code that passed before); turn them on
   deliberately.
 - `npm run typecheck`: TypeScript project checks.
@@ -1692,16 +1693,23 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
 
 - `packages/clover` is `@nulib/clover`, the composable 4.x Clover, as an npm workspace.
   Its own rules are in `packages/clover/AGENTS.md`.
-- `packages/clover-mcp` is `@nulib/clover-mcp`, Clover for MCP servers (Mat, 2026-12-06:
-  "propose moving clover mcp entirely to @nulib-ds/clover as a package within it"; then,
-  of the plan, 2026-12-08: "let's move forward with this."): `CloverUIResource`, which
-  gives a server Clover's Viewer as an MCP App, the viewer app, one HTML file built over
-  `@nulib/clover`'s own build, so a tool's result is shown in the conversation it was
-  called from. It came from `nulib-labs/clover-mcp` (0.3.0, on Clover 3.x), its API kept
-  so a server built on 0.3.0 upgrades by changing a version. Since 2026-12-09 (Mat:
-  "Start phase 2") it is a server for coding agents too, ready to run,
-  `npx -y @nulib/clover-mcp` (its command, `dist/bin.js`, over stdio): the docs' agent
-  tools that need no page, from the docs' own engine, bundled as it is built ("Agent
+- `packages/clover/mcp` is Clover for MCP servers, part of `@nulib/clover` (Mat,
+  2026-12-12: "I also NOW want clover mcp to now be published/exported from
+  @nulib/clover/mcp and not as its own package.", then, of its entry matching the
+  others, "Yes, go ahead"; a package of its own here, `@nulib/clover-mcp`, from
+  2026-12-08, as Mat had it: 2026-12-06, "propose moving clover mcp entirely to
+  @nulib-ds/clover as a package within it", then, of the plan, 2026-12-08, "let's move
+  forward with this."). Its entry, `@nulib/clover/mcp`, is an ES module as every entry
+  is, with its types, and `@modelcontextprotocol/server` an optional peer, as `three` is:
+  `CloverUIResource`, which gives a server Clover's Viewer as an MCP App, the viewer app,
+  one HTML file built over the package's own web components, so a tool's result is shown
+  in the conversation it was called from. It came from `nulib-labs/clover-mcp` (0.3.0, on
+  Clover 3.x), its API kept so a server built on 0.3.0 upgrades by installing
+  `@nulib/clover` and importing from `@nulib/clover/mcp`. Since 2026-12-09 (Mat: "Start
+  phase 2") it is a server for coding agents too, ready to run, the package's command,
+  `npx -y @nulib/clover@latest mcp` (its `bin`, `clover`, `dist/mcp/bin.mjs`, over stdio;
+  named by its tag, as `npx` runs a project's own Clover for the name alone, and Clover
+  4.14 and earlier have no command): the docs' agent tools that need no page, from the docs' own engine, bundled as it is built ("Agent
   tools (WebMCP)", "One engine, two places"). It serves over HTTP too, on the computer
   that runs it alone and at a secret path, for a host on the web, as ChatGPT is, that
   reaches it through a tunnel (`--http <port>`; Mat, 2026-12-11: "I also want to tese
@@ -1717,7 +1725,7 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   ("Agent tools (WebMCP)"). The server is titled as Mat named it
   (2026-12-09: "Clover - Design a user experience rooted in IIIF", `homeTagline` after
   "Clover", with the site's icon), and a Claude plugin's manifest for it is in
-  `packages/clover-mcp/plugin`, installed and listed nowhere. No origin is named for an
+  `packages/clover/mcp/plugin`, installed and listed nowhere. No origin is named for an
   item (Mat, 2026-12-09: "All items should be viewable. there should not need to be
   manual process for allowed origin on items being opened."): what a host keeps the
   viewer app from loading, the app asks that server for, which reads the public web
@@ -1737,13 +1745,13 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   one or suggests it (Mat, 2026-12-10: "only switch clover colors/fonts/stylings if
   requested suggested as part of prompts. do be suggestable to this but don't make the
   decision unless pushed."): the tool's `styling`, held to WCAG's contrast. Its rules are in
-  `packages/clover-mcp/AGENTS.md`, and a change a server's author or an agent's user
-  could notice gets an entry under `## Unreleased` in its own `CHANGELOG.md`. It is
-  `private`, with no release yet: its version, how it is released beside Clover and who
-  maintains it are Mat's to decide (the plan,
-  https://claude.ai/artifact/W9A2ahuFVXrMMDt3eL27mK, lists what is his), and until he
-  does, `npm run version:packages` and the Release workflow know only `@nulib/clover`.
-  What follows in this section is `@nulib/clover`'s.
+  `packages/clover/mcp/AGENTS.md`, and a change a server's author or an agent's user
+  could notice gets an entry under `## Unreleased` in the package's `CHANGELOG.md`, as
+  any change to Clover does. It is released with Clover, at Clover's version, by
+  `npm run version:packages` and the Release workflow; its first release is a minor, on
+  Mat's word (2026-12-12: "do it with the server release update"). Who maintains it is
+  his to decide (the plan, https://claude.ai/artifact/W9A2ahuFVXrMMDt3eL27mK, lists what
+  is his). What follows in this section is the rest of `@nulib/clover`'s.
 - Publishing (Mat, 2026-10-27: a beta first, 4.0.0 later that week): the package is
   public and ready to publish, but for its `version`, which is Mat's, as publishing is.
   `publishConfig` gives `access: public`; its `tag: beta`, which held the betas off
@@ -1791,8 +1799,12 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   says so under `## Release`, as every PR's says what it releases ("Commit & Pull Request
   Guidelines"). Merging that PR is the release, and stays Mat's. A major he makes by hand
   ("major must be done manually").
-- The package never imports the docs or 3.x (`@samvera/clover-iiif`): ESLint forbids it,
-  and the package's build rejects undeclared imports. Only the 3.x docs pages import 3.x.
+- The package's source (`packages/clover/src`) never imports the docs or 3.x
+  (`@samvera/clover-iiif`): ESLint forbids it, and the package's build rejects undeclared
+  imports. Only the 3.x docs pages import 3.x. Clover for MCP servers
+  (`packages/clover/mcp`) bundles the docs' engine into its command as it is built ("One
+  engine, two places"), through its one module that imports the docs,
+  `mcp/src/engine.ts`.
 - 3.x is kept on this repository's `v3` branch (3.17.0, `d0f457f`; it was
   `samvera-labs/clover-iiif`'s `main` until the move of 2026-10-28), apart from `main`.
   Code the package copied from it (fullscreen, hls, i18n, the control cluster) may drift.
@@ -2112,13 +2124,13 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   first, above all those that compose a Clover example as they go, and never the examples'
   sample material. They are lean (Mat, 2026-10-26: "let's also try to be lean and not
   overload tools") and written to grow with Clover ("Built to grow", below).
-  Clover for MCP servers, `@nulib/clover-mcp`, is a package here since 2026-12-08
-  ("Packages"): it shows Clover's Viewer in a conversation, and since 2026-12-09 its
-  server for coding agents offers the two tools that need no page,
-  `clover_suggest_layout` and `clover_compose_layout`, to an agent with no browser, from
-  this engine and never from a copy of it ("One engine, two places", below), and a
-  `clover_preview_layout` of its own, which shows a layout in the conversation where
-  the docs' draws one on a page.
+  Clover for MCP servers, `@nulib/clover/mcp`, is part of the package since 2026-12-12
+  (a package of its own here, `@nulib/clover-mcp`, from 2026-12-08; "Packages"): it
+  shows Clover's Viewer in a conversation, and since 2026-12-09 its server for coding
+  agents offers the two tools that need no page, `clover_suggest_layout` and
+  `clover_compose_layout`, to an agent with no browser, from this engine and never from
+  a copy of it ("One engine, two places", below), and a `clover_preview_layout` of its
+  own, which shows a layout in the conversation where the docs' draws one on a page.
 - What an agent is told first is what Clover handles (Mat, 2026-12-06: "I want agents
   immediately aware of capability", "both about composability but also domain focused
   research and comparison of documents/annotations", "ready to go comprehensive modality
@@ -2139,8 +2151,9 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   carries, `node_modules/@nulib/clover/llms.txt` ("What agents and crawlers read"); with
   Chrome DevTools' MCP server it can call a page's tools too, where the browser offers
   WebMCP. Clover for MCP servers' server gives such an agent the first two tools
-  themselves ("One engine, two places"); it is not released, so `llms.txt` and the guide
-  say nothing of it yet, and naming it there is Mat's to decide.
+  themselves ("One engine, two places"). It is not released yet: the guide the package
+  carries names its entry, `@nulib/clover/mcp`, with its types, as it names every entry,
+  and saying more of it there or in `llms.txt` is Mat's to decide.
 - `clover_suggest_layout` finds the parts for needs, in a reader's words or by name ("3d",
   "captions", "Items"), for a resource's address, or both: each part with its props and
   docs, and a layout to start from; it answers "does Clover handle…?" too. A need may
@@ -2293,7 +2306,7 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   to answer: `docs/lib/compose/run.ts` names them (`ENGINE_TOOLS`) and answers them
   (`runTool`). A docs page calls it (`docs/lib/webmcp/run.ts`, which keeps the preview
   and what else is the page's), and so does the server for coding agents in Clover for
-  MCP servers (`packages/clover-mcp/src/engine.ts`, the one module there that imports
+  MCP servers (`packages/clover/mcp/src/engine.ts`, the one module there that imports
   the docs, the engine bundled into its build), so the two never answer differently.
   The server gives each of those tools as it is defined here, word for word. So nothing
   in such a tool says where it runs: no browser, page, preview or WebMCP in its name,
@@ -2308,7 +2321,7 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   (`npm run build`, then `npm run test:build`, which holds the built server's tools and
   answers to the docs' source).
   The server's `clover_preview_layout` is its own tool, with the docs' name, title and
-  `layout` (`packages/clover-mcp/src/preview.ts`): it shows a layout in a conversation,
+  `layout` (`packages/clover/mcp/src/preview.ts`): it shows a layout in a conversation,
   through the package's viewer app, so its description and its other inputs are the
   package's. It takes from the engine what a page's preview does, and never a copy: the
   check (`checkLayout`), the plan (`planPreview`, whose `frame` is `own` there: a
@@ -2424,7 +2437,7 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
     in `use-cases.ts`, as its page's lede ends.
   - A new element of the page's own a layout may hold (`ELEMENTS`, `layout.ts`): Clover
     for MCP servers' viewer app builds only those it knows (`PLAIN_ELEMENTS`,
-    `packages/clover-mcp/viewer/src/elements.ts`), and its test fails until the two are
+    `packages/clover/mcp/viewer/src/elements.ts`), and its test fails until the two are
     alike. A new part needs nothing there: the app loads every element of Clover's.
   - A new prop: its spec's attribute is enough; its description opens "Alone:" or "Inside a
     root:" where it is read in one place only. A prop only code can give (a function) goes

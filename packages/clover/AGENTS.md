@@ -1164,14 +1164,28 @@ every rule below.
   then its types and its Custom Elements Manifest by their paths in the package. Its
   words are the docs' (`scripts/build-package-guide.mjs` at the repository's root, which
   loads `packageGuide` from `docs/lib/agents.ts`; the root `AGENTS.md`, "What agents and
-  crawlers read"), the one step of the build that reads outside the package, and after
-  `build:sizes`, so its sizes are that build's. The source still imports nothing of the
-  docs. It is not kept in Git, `clean` removes it, and `build/guide.test.mjs` holds it to
+  crawlers read"), one of the two steps of the build that read outside the package
+  (`build:mcp`, below, is the other), and after `build:sizes`, so its sizes are that
+  build's. The source still imports nothing of the docs. It is not kept in Git, `clean` removes it, and `build/guide.test.mjs` holds it to
   the build: written, for this version, every file it names there. A new entry point with
   types, or a stylesheet, is named in it with no more; an export of another kind fails
   `docs/lib/agents.test.ts` until the guide names it or leaves it out on purpose. It is
   kept up with what it describes, in the same change (Mat, 2026-12-06: "the guide should
   be maintained like docs and webmcp and seo"; the root `AGENTS.md` says how).
+- **Clover for MCP servers** (`mcp/`; Mat, 2026-12-12: "I also NOW want clover mcp to
+  now be published/exported from @nulib/clover/mcp and not as its own package."):
+  `build:mcp`, after `build:sizes` and before `build:guide`, builds the entry
+  `@nulib/clover/mcp` (`dist/mcp/index.mjs` and `index.d.mts`), its example server
+  (`local-server.mjs`) and the package's command, `clover mcp` (`bin.mjs`, its `bin`),
+  with `mcp/build/build.mjs`, over the web components the build wrote. The command
+  bundles the docs' engine, so it reads outside the package as the guide does; `src/`
+  still imports nothing of the docs, which ESLint holds it to. Its rules are its own,
+  in `mcp/AGENTS.md`. Its checks run with the package's: `test:ci` runs its unit tests
+  (`mcp/vitest.config.mjs`), `test:build` its build's (`mcp/build/*.test.mjs`, which
+  hold the command to its budget), `typecheck` its project (`mcp/tsconfig.json`), and
+  `npm run e2e:mcp` its browser suite. `@modelcontextprotocol/server` is its optional
+  peer, as `three` is the Scene's, and its other tools are devDependencies, bundled
+  into what the build writes.
 - **A part at a time** (2026-11-13, for Canopy, bundled by esbuild): each part entry
   re-exports what `index` exports of its part, from the same modules, so a page importing
   from both has one copy and one React context (`consumer.test.mjs` holds each value to

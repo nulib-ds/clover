@@ -186,7 +186,7 @@ function outlined(
  * A preview, from what an agent gives (`layout`, `capability`) on the page at `route`, in
  * a frame whose titles take `level` (`levelUnder`; 2 under the page's title). `frame` is
  * where it is drawn: on a docs `page`, or in a frame of its `own`, as Clover for MCP
- * servers draws one in a conversation (`packages/clover-mcp/src/preview.ts`), where no
+ * servers draws one in a conversation (`packages/clover/mcp/src/preview.ts`), where no
  * heading of a page's is over it.
  */
 export function planPreview(

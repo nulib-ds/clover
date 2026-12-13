@@ -12,7 +12,7 @@ const SRC = `data:image/svg+xml;base64,${Buffer.from(SVG).toString("base64")}`;
  * `favicon.ico`, for a browser or crawler that asks for one: 16, 32 and 48px, as PNGs.
  * `apple-icon.png`, a home screen's: 180px, square, as iOS rounds its corners itself and
  * fills what is clear with black, so the icon's accent runs to its edges.
- * And Clover for MCP servers' (`packages/clover-mcp/plugin/icon.png`): the icon its
+ * And Clover for MCP servers' (`packages/clover/mcp/plugin/icon.png`): the icon its
  * server gives a client and its plugin's manifest names, round as the favicon is, 128px,
  * the most Claude takes of a server, and a PNG, which every client that shows icons
  * reads.
@@ -56,7 +56,7 @@ writeFileSync(join(ROOT, "app/favicon.ico"), ico(favicon));
 const accent = SVG.match(/<circle[^>]*fill="([^"]+)"/)[1];
 writeFileSync(join(ROOT, "app/apple-icon.png"), await draw(180, accent));
 
-const MCP_ICON = "packages/clover-mcp/plugin/icon.png";
+const MCP_ICON = "packages/clover/mcp/plugin/icon.png";
 writeFileSync(join(ROOT, MCP_ICON), await draw(128));
 
 await browser.close();

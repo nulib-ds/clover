@@ -72,7 +72,7 @@ git push -u origin HEAD
 
 ## Working locally
 
-The repository is an npm workspace: the package, `@nulib/clover`, is in `packages/clover`, and its documentation site is at the root. Clover for MCP servers, `@nulib/clover-mcp`, is in `packages/clover-mcp`, built over `@nulib/clover`.
+The repository is an npm workspace: the package, `@nulib/clover`, is in `packages/clover`, and its documentation site is at the root. Clover for MCP servers, `@nulib/clover/mcp`, is part of the package, its source in `packages/clover/mcp`, built over the package's own build.
 
 ### Development
 
