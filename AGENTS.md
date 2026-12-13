@@ -1193,8 +1193,8 @@ deadline.
     here as an entry point to docs. I want to see Viewer Composing AI + MCP as three
     primary items. search can tuck away a bit more and expand if someone clicks into
     it."): after the wordmark, its link home, three links at the row's end ("align menu
-    items right"), `l` apart (Mat, 2026-12-13: "do bring in the gap now that we don't
-    have the rectangle box."), Viewer (`/docs/viewer`), Composing (`/docs/composing`) and
+    items right"), `l` apart (Mat, 2026-12-13: "do bring in the gap now that we don't have
+    the rectangle box."), Viewer (`/docs/viewer`), Composing (`/docs/composing`) and
     AI + MCP (`/docs/agents`, Build with an agent, named so in the menu too), then, `xl`
     after them ("more gap between search and last menu item"), the search, and `m` after
     it the repository's link (`docs/components/SiteNav.tsx`; `SITE_NAV` in
@@ -1202,33 +1202,33 @@ deadline.
     logo slot, the navbar's first, so the keyboard meets them in the order they are seen
     (WCAG 2.4.3). Each is the muted gray (`--gray-11`), and the text's color pointed at,
     focused, or where its section is shown (`aria-current`: `page` on its page, `true` on
-    one under it), which is semibold too, as the menu's current page is (1.4.1), each as
-    wide as its words are semibold, so nothing in the row moves as the page changes, and
-    24px tall at the least (2.5.8). One line, in the wordmark's stroke's gradient, the
-    accent from 30% to all of it, 2px, lies under the current link's words (Mat,
-    2026-12-13: "make overlay a gradient like the line that goes under logo", then "just do
-    an underline instead of a rectangle box bg. keep the live motion.", in place of a fill
-    of that gradient and, before it, Clover's light gray, earlier that day), and moves to
-    the link pointed at, or focused by the keyboard, and back as it is let go, and from
-    link to link as the page shown moves from one section to another ("if hover occus,
-    the active underline should move. the unhovered one should be styled like the one that
-    moves. essentially, there should only be one underline and it can move."). It worms
-    ("it should move between the items as if it is alive and worming its way across"):
-    its end toward the next link goes first and the other follows 100ms on, each in 240ms
-    on the easing of the toggle of work types on Northwestern's Digital Collections,
-    `cubic-bezier(0.3, 1, 0.3, 1)` (Mat, 2026-12-13: "make the menu up top work like this
-    toggle on northwestern dc", then "the toggle in header should still match clover's
-    asthetics. the functionality for the toggle slide between should be what you
-    emulate"), so it stretches across, thinning to half, then gathers under the link.
-    Where no link is current, it shows at once under the one pointed at and fades as the
-    pointer leaves the links; it moves at once where motion is reduced. Its faded start is
-    under 3:1 against the navbar in every accent, and all of it in Northwestern purple,
-    Texas A&M maroon and Tulane green on a dark page, so the weight is what says which page
-    is shown (1.4.11); where colors are forced, the current link's line is a border. At
-    rest it is the current link's `::after`, there as the page first paints; moving, it is
-    the list's `::before`, placed by custom properties `SiteNav` writes, never React's
-    state, which hands it back as it settles there. Under 48rem they give way to the
-    phone's menu, which holds every page.
+    one under it), which is semibold too, as the menu's current page is (1.4.1; Mat,
+    2026-12-13: "Keep semibold"), each as wide as its words are semibold, so nothing in
+    the row moves as the page changes, and 24px tall at the least (2.5.8). One line, in
+    the wordmark's stroke's gradient, the accent from 30% to all of it, 2px, lies under
+    the current link's words (Mat, 2026-12-13: "make overlay a gradient like the line that
+    goes under logo", then "just do an underline instead of a rectangle box bg. keep the
+    live motion.", in place of a fill of that gradient and, before it, Clover's light
+    gray, earlier that day), and moves to the link pointed at, or focused by the keyboard,
+    and back as it is let go, and from link to link as the page shown moves from one
+    section to another ("if hover occus, the active underline should move. the unhovered
+    one should be styled like the one that moves. essentially, there should only be one
+    underline and it can move."). It worms ("it should move between the items as if it is
+    alive and worming its way across"): its end toward the next link goes first and the
+    other follows 100ms on, each in 240ms on the easing of the toggle of work types on
+    Northwestern's Digital Collections, `cubic-bezier(0.3, 1, 0.3, 1)` (Mat, 2026-12-13:
+    "make the menu up top work like this toggle on northwestern dc", then "the toggle in
+    header should still match clover's asthetics. the functionality for the toggle slide
+    between should be what you emulate"), so it stretches across, thinning to half, then
+    gathers under the link. Where no link is current, it shows at once under the one
+    pointed at and fades as the pointer leaves the links; it moves at once where motion is
+    reduced. Its faded start is under 3:1 against the navbar in every accent, and all of
+    it in Northwestern purple, Texas A&M maroon and Tulane green on a dark page, so the
+    weight is what says which page is shown (1.4.11); where colors are forced, the current
+    link's line is a border. At rest it is the current link's `::after`, there as the page
+    first paints; moving, it is the list's `::before`, placed by custom properties
+    `SiteNav` writes, never React's state, which hands it back as it settles there. Under
+    48rem they give way to the phone's menu, which holds every page.
     The search waits, tucked, as Clover's small Search button, round, with Clover's glyph
     (`FieldPill`'s `size="small"`: `max(24px, var(--clover-space-l))`, about 26px; "this
     should be ~26px like search button in search compoent"), in the controls' black and
