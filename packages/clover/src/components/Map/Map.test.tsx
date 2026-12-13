@@ -37,6 +37,7 @@ import { MapView } from "./MapView";
 import { drawOverlay } from "./overlayImage";
 import type { Georeference } from "../../core/geo";
 import { Document } from "../../templates/document/Document";
+import PlaceBox from "../Canvas/PlaceBox";
 import { stubViewport } from "../Canvas/testing/viewport";
 
 /** A MapLibre that records what is asked of it, and loads at once. */
@@ -182,12 +183,18 @@ class FakePopup {
   }
 }
 
+/** The loaders MapLibre is given for a scheme, and those let go (`mapRequests.ts`). */
+const protocols = { add: vi.fn(), remove: vi.fn() };
+
 vi.mock("maplibre-gl", () => ({
   Map: FakeMap,
   Popup: FakePopup,
   NavigationControl: class {},
   setWorkerUrl: vi.fn(),
   getVersion: () => "6.11.1",
+  addProtocol: (...given: unknown[]) => protocols.add(...given),
+  removeProtocol: (...given: unknown[]) => protocols.remove(...given),
+  AJAXError: class extends Error {},
 }));
 
 // jsdom has no 2D canvas, and loads no images: give the overlay both, and the Canvas's
@@ -246,6 +253,8 @@ beforeEach(() => {
   initCloverI18n({ lng: "en" });
   maps.length = 0;
   popups.length = 0;
+  protocols.add.mockClear();
+  protocols.remove.mockClear();
   viewport = stubViewport();
 });
 afterEach(() => {
@@ -872,6 +881,120 @@ describe("Map", () => {
       new RegExp(`^${service}/full/\\d+,\\d*/0/default\\.jpg$`),
     );
     expect(fetch).toHaveBeenCalledWith(colosseumJson.id, expect.anything());
+  });
+
+  it("asks for its basemap through the page's fetch, where the Root's request has one", async () => {
+    const style = "https://tiles.openfreemap.org/styles/liberty";
+    const table: Record<string, unknown> = {
+      [castelJson.id]: castelJson,
+      [style]: { version: 8 },
+    };
+    const fetch = vi.fn(async (url: string) =>
+      table[url] === undefined
+        ? new Response("missing", { status: 404 })
+        : new Response(JSON.stringify(table[url]), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+    );
+    const { unmount } = render(
+      <Clover.Root iiifContent={romeJson} request={{ fetch }}>
+        <CloverMap />
+      </Clover.Root>,
+    );
+    await waitFor(() => expect(maps).toHaveLength(1));
+    // MapLibre asks for its style, tiles, sprites and glyphs itself: each address is
+    // given a scheme of this map's own, whose loader asks the page's `fetch`.
+    expect(protocols.add).toHaveBeenCalledOnce();
+    const [scheme, load] = protocols.add.mock.calls[0];
+    const { transformRequest } = maps[0].options;
+    expect(transformRequest(style)).toEqual({ url: `${scheme}://${style}` });
+    fetch.mockClear();
+    await expect(
+      load(
+        { url: `${scheme}://${style}`, type: "json" },
+        new AbortController(),
+      ),
+    ).resolves.toMatchObject({ data: { version: 8 } });
+    expect(fetch).toHaveBeenCalledWith(
+      style,
+      expect.objectContaining({ headers: { Accept: "application/json" } }),
+    );
+    // Let go with the map.
+    expect(protocols.remove).not.toHaveBeenCalled();
+    unmount();
+    expect(protocols.remove).toHaveBeenCalledWith(scheme);
+  });
+
+  it("leaves its basemap to MapLibre where the request has no fetch", async () => {
+    render(
+      <Clover.Root iiifContent={romeJson} request={{ credentials: "include" }}>
+        <CloverMap />
+      </Clover.Root>,
+    );
+    await waitFor(() => expect(maps).toHaveLength(1));
+    expect(maps[0].options.transformRequest).toBeUndefined();
+    expect(protocols.add).not.toHaveBeenCalled();
+  });
+
+  // Every map Clover shows, not only the one that follows a Root (Mat, 2026-12-10, of the
+  // Canvas's map box where a page may load nothing itself: "the map inset seems to fail --
+  // as well as when expanded. however the map component itself seems fine").
+  describe("a map given its places asks through the page's fetch too", () => {
+    const style = "https://tiles.openfreemap.org/styles/liberty";
+    const [, , arch] = romeJson.items.map((member) => member.navPlace);
+    const pageFetch = () =>
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify(castelJson), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+      );
+    /** The one map made asks for its basemap by a scheme of its own, as a Root's does. */
+    const asksThroughThePage = async () => {
+      await waitFor(() => expect(maps).toHaveLength(1));
+      expect(protocols.add).toHaveBeenCalledOnce();
+      const [scheme] = protocols.add.mock.calls[0];
+      expect(maps[0].options.transformRequest(style)).toEqual({
+        url: `${scheme}://${style}`,
+      });
+    };
+
+    it("a Map with a navPlace of its own, by its own request", async () => {
+      render(<CloverMap navPlace={arch} request={{ fetch: pageFetch() }} />);
+      await asksThroughThePage();
+    });
+
+    it("a Map with a navPlace of its own inside a Root, by the Root's", async () => {
+      render(
+        <Clover.Root iiifContent={romeJson} request={{ fetch: pageFetch() }}>
+          <CloverMap navPlace={arch} />
+        </Clover.Root>,
+      );
+      await asksThroughThePage();
+    });
+
+    it("the Canvas's map box, by the request its Canvas hands it", async () => {
+      render(
+        <PlaceBox
+          id="box"
+          open
+          onClose={() => {}}
+          onSwap={() => {}}
+          feature={arch}
+          request={{ fetch: pageFetch() }}
+        />,
+      );
+      await asksThroughThePage();
+    });
+
+    it("and leaves it to MapLibre where there is none", async () => {
+      render(<CloverMap navPlace={arch} request={undefined} />);
+      await waitFor(() => expect(maps).toHaveLength(1));
+      expect(maps[0].options.transformRequest).toBeUndefined();
+      expect(protocols.add).not.toHaveBeenCalled();
+    });
   });
 
   it("maps a Collection's members; pressing another's place opens that member", async () => {

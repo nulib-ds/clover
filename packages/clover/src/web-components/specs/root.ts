@@ -49,7 +49,7 @@ export const rootDocs: ElementDocs = {
   attributes: {
     "iiif-content": {
       description:
-        "What to show: a URL to a Manifest, Collection or Canvas, or a content state.",
+        "What to show: a URL to a Manifest, Collection or Canvas, a content state, or a IIIF resource itself, as JSON.",
     },
     "canvas-id": {
       description:

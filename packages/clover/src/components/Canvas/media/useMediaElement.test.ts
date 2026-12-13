@@ -95,6 +95,53 @@ describe("useMediaElement", () => {
     expect(streamFailed(result.current!)).toBe(false);
   });
 
+  it("asks for a stream through the page's fetch, where its request has one", async () => {
+    const page = vi.fn(async () => new Response("#EXTM3U\n"));
+    renderHook(() =>
+      useMediaElement(media(STREAM), {
+        request: { fetch: page, headers: { Authorization: "Bearer token" } },
+      }),
+    );
+    await waitFor(() => expect(hls.attachMedia).toHaveBeenCalled());
+    // hls.js's own loader asks by XMLHttpRequest, which no `fetch` of a page's sees.
+    expect(hls.made).toHaveBeenCalledWith({ loader: expect.any(Function) });
+    const [[{ loader: Loader }]] = hls.made.mock.calls;
+    const loaded = vi.fn();
+    new Loader({}).load(
+      { url: STREAM, responseType: "text" },
+      { loadPolicy: { maxLoadTimeMs: 5_000 } },
+      { onSuccess: loaded, onError: vi.fn(), onTimeout: vi.fn() },
+    );
+    await waitFor(() => expect(loaded).toHaveBeenCalled());
+    expect(page).toHaveBeenCalledWith(
+      STREAM,
+      expect.objectContaining({
+        headers: { Authorization: "Bearer token" },
+      }),
+    );
+  });
+
+  it("asks for one by hls.js's own loader, with the request's credentials and headers, where it has none", async () => {
+    renderHook(() =>
+      useMediaElement(media(STREAM), {
+        request: {
+          credentials: "include",
+          headers: { Authorization: "Bearer token" },
+        },
+      }),
+    );
+    await waitFor(() => expect(hls.attachMedia).toHaveBeenCalled());
+    expect(hls.made).toHaveBeenCalledWith({ xhrSetup: expect.any(Function) });
+    const [[{ xhrSetup }]] = hls.made.mock.calls;
+    const xhr = { withCredentials: false, setRequestHeader: vi.fn() };
+    xhrSetup(xhr);
+    expect(xhr.withCredentials).toBe(true);
+    expect(xhr.setRequestHeader).toHaveBeenCalledWith(
+      "Authorization",
+      "Bearer token",
+    );
+  });
+
   it("falls back to native HLS where hls.js cannot run", async () => {
     hls.supported = false;
     const { result } = renderHook(() => useMediaElement(media(STREAM), {}));

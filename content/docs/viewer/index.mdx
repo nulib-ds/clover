@@ -511,6 +511,12 @@ Use `request` for every request the Viewer makes: the Manifest, annotation pages
 A `<video>` element cannot send headers, so plain video and sound get only the
 credentials. So does an image served without CORS, which Clover shows as an `<img>`.
 
+Give `request` a `fetch` of your own, and Clover makes every request listed above
+through it, and the [Map](/docs/map)'s as well: a georeferenced image, and the basemap's
+style, tiles and glyphs. The basemap's requests carry neither the credentials nor the
+headers, since its server is not the resource's. A `<video>` element and an `<img>`
+load their own files, never through a `fetch` of yours.
+
 ### Renderers
 
 Use `renderers` to draw a view with a component of your own: one Clover does not draw, a

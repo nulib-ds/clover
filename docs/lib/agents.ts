@@ -268,12 +268,15 @@ const listed = (items: string[]) =>
 
 /**
  * Clover at a glance, for agents: what each of the homepage's stories says, with its
- * figures, and how to start.
+ * figures, and how to start; and that what it shows may be made as it runs (Mat,
+ * 2026-12-12: "Clover is not just about showing resources that already exist in digital
+ * collections, but creating new ones and reimagining resources as mutable objects").
  */
 export const glance = () => {
   const name = cloverPackage.name;
   return [
     `Two ways to use it: the Viewer, \`import Viewer from "${name}"\`, with its Default, Document or Gallery template (\`${name}/templates\`); or the parts it is built from, \`import * as Clover from "${name}"\`, placed inside a \`Clover.Root\` in markup of your own.`,
+    `A resource need not be published to be shown: \`iiifContent\` (\`iiif-content\` on an element) takes a IIIF resource itself, as JSON, as well as its address or a content state, so a page can show one it makes or reshapes as it runs, such as a Collection of search results or a Manifest of the pages chosen.`,
     `${partCount} parts to compose with: ${componentCount} components, and ${primitiveCount} primitives, one for each IIIF descriptive property.`,
     `Accessible: every part is held to WCAG 2.2 AA, built on WAI-ARIA's patterns.`,
     `Seamless: no font and no base size of its own, so it takes the page's; its colors are CSS custom properties (\`--clover-color-*\`).`,

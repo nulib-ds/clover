@@ -1883,7 +1883,15 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
     `next.config.mjs`), so the homepage and the demos open the live copy, and files it
     names that are not deployed yet answer;
   - where the static site cannot answer (a search's `?q=`), a `mockFetch` the docs demos
-    pass as `request.fetch`.
+    pass as `request.fetch` (`MOCK_SEARCH`, `docs/lib/mock-search.ts`: the homepage's
+    Viewer and held viewer, `PartDemo`, the Viewer's examples and an agent's preview; a
+    part shown alone gives none). It passes on what it does not answer, and since
+    2026-12-10 a page's `fetch` asks for streaming media and for what the Map loads too
+    (`packages/clover/AGENTS.md`, "Every request to a server goes through
+    `cloverFetch`"), so those demos' streams and Maps load through it, where a part
+    alone loads its own as before. Both were tried on a build of the site that day, in
+    three browsers, and the day after the map a Body opens from its Map control, which
+    is handed the request since then, on the homepage's Viewer.
 - Document every mock on `content/docs/mocks.mdx` (URLs, contents, example answers, how to
   regenerate, rights). `public/mocks` is in `.prettierignore`; regenerate, don't hand-edit.
 - `next.config.mjs` applies `output: "export"` only outside `next dev`: an export turns

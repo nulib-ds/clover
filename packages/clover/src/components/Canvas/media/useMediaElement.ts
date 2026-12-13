@@ -27,7 +27,10 @@ export function captionName(
 }
 
 export interface MediaElementOptions {
-  /** Captions and HLS get its credentials and headers; the element only its credentials. */
+  /**
+   * Captions and HLS get its credentials and headers, and are asked for through its
+   * `fetch`, where it has one; the element only its credentials.
+   */
   request?: CloverRequest;
   /** The language to name caption tracks in, for the system player's menu. */
   language?: string;
@@ -58,7 +61,10 @@ export const streamFailed = (element: HTMLMediaElement): boolean =>
  *   for an HLS source. Native HLS is the fallback where they cannot (older iOS). A native
  *   `canPlayType` no longer means Safari: Chromium plays HLS natively too, and there a
  *   video can stall at its first frame. A stream hls.js gives up on is said at the
- *   element (`STREAM_FAILED`), as the element says nothing of it.
+ *   element (`STREAM_FAILED`), as the element says nothing of it. Where the page gives
+ *   Clover a `fetch` (`request.fetch`), hls.js asks for its playlists, segments and keys
+ *   through it (`streamLoader`, loaded only then), as Clover asks for everything else;
+ *   native HLS is the browser's own to ask for.
  * - Each WebVTT caption file becomes a `<track>`, `hidden`: Clover draws the cues itself,
  *   so they stay readable at any zoom. Which track shows, and how, is
  *   `useCaptionTracks`' to keep, with those the media carries itself.
@@ -116,23 +122,31 @@ export function useMediaElement(
      */
     let attached: Promise<unknown> = Promise.resolve();
     if (isHls(media.src, media.format)) {
-      attached = import("hls.js")
-        .then(({ default: Hls }) => {
+      attached = Promise.all([
+        import("hls.js"),
+        // The page's own `fetch` asks for a stream too: its loader, only for such a page.
+        requestRef.current?.fetch ? import("./streamLoader") : undefined,
+      ])
+        .then(([{ default: Hls }, through]) => {
           if (canceled) return;
           if (!Hls.isSupported()) {
             video.src = media.src;
             return;
           }
-          const instance = new Hls({
-            xhrSetup: (xhr: XMLHttpRequest) => {
-              xhr.withCredentials = withCredentials;
-              for (const [name, value] of Object.entries(
-                requestRef.current?.headers ?? {},
-              )) {
-                xhr.setRequestHeader(name, value);
-              }
-            },
-          });
+          const instance = new Hls(
+            through
+              ? { loader: through.streamLoader(() => requestRef.current) }
+              : {
+                  xhrSetup: (xhr: XMLHttpRequest) => {
+                    xhr.withCredentials = withCredentials;
+                    for (const [name, value] of Object.entries(
+                      requestRef.current?.headers ?? {},
+                    )) {
+                      xhr.setRequestHeader(name, value);
+                    }
+                  },
+                },
+          );
           /*
            * A fatal error is hls.js giving up, its own recovery spent: it loads no more.
            * One it recovers from is left to it. hls.js settles `fatal` before any listener

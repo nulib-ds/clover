@@ -1639,6 +1639,52 @@ describe("templates", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("Gallery: a Collection with no summary shows none under its title, never its member's", async () => {
+    const page = {
+      "@context": "http://iiif.io/api/presentation/3/context.json",
+      id: "https://example.org/page",
+      type: "Manifest",
+      label: { en: ["A page"] },
+      summary: { en: ["One page of a letter."] },
+      items: [
+        {
+          id: "https://example.org/page/canvas/1",
+          type: "Canvas",
+          width: 100,
+          height: 100,
+          items: [],
+        },
+      ],
+    };
+    const pile = {
+      "@context": "http://iiif.io/api/presentation/3/context.json",
+      id: "https://example.org/pile",
+      type: "Collection",
+      label: { en: ["Pile"] },
+      items: [{ id: page.id, type: "Manifest", label: page.label }],
+    };
+    const fetch = vi.fn(async (url: string) =>
+      url === page.id
+        ? new Response(JSON.stringify(page), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          })
+        : new Response("missing", { status: 404 }),
+    );
+    render(<Templates.Gallery iiifContent={pile} request={{ fetch }} />);
+    // The Collection arrives with its first member, which the Root shows.
+    const title = await screen.findByRole("heading", {
+      level: 2,
+      name: "Pile",
+    });
+    expect(fetch).toHaveBeenCalledWith(page.id, expect.anything());
+    expect(await screen.findByRole("option", { name: "A page" })).toBeVisible();
+    // The member's summary is its own, not the Collection's.
+    expect(
+      within(title.closest("header")!).queryByText("One page of a letter."),
+    ).toBeNull();
+  });
+
   it("Gallery: the lightbox's title is the Manifest's, Back a step out to the grid", async () => {
     render(<Templates.Gallery iiifContent={bookJson} />);
     const cells = await screen.findAllByRole("option");

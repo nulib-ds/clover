@@ -39,6 +39,9 @@
  *   &css=base|spacing                      base.css alone, or base.css then spacing.css
  *                                          (`build/tiers.mjs`), in place of styles.css
  *   &headers=1                             send `X-Clover: e2e` and credentials
+ *   &fetch=1                               ask through a `fetch` of the page's own,
+ *                                          which keeps each address asked for on
+ *                                          `window.__asked`
  *   &panel=tabs|accordion                  the information panel's sections as tabs or boxes
  *   &header=false|collection               (viewer) Default's `header`: none, or the
  *                                          Collection's line alone
@@ -115,10 +118,25 @@ const model = params.get("model");
 const engine = params.get("engine") === "three" ? "three" : "clover";
 // three.js is opt-in, as a page opts in (`@nulib/clover/three`): the harness does.
 registerThreeEngine();
+/** A `fetch` of the page's own: the browser's, each address it is asked for kept. */
+const asked: string[] = [];
+(window as unknown as { __asked: string[] }).__asked = asked;
+const pageFetch: typeof fetch = (input, init) => {
+  asked.push(
+    typeof input === "string"
+      ? input
+      : input instanceof URL
+        ? input.href
+        : input.url,
+  );
+  return fetch(input, init);
+};
 const request =
   params.get("headers") === "1"
     ? { headers: { "X-Clover": "e2e" }, credentials: "include" as const }
-    : undefined;
+    : params.get("fetch") === "1"
+      ? { fetch: pageFetch }
+      : undefined;
 
 /** The `panel` scene's sections: a site's own, named at length, each a list of links. */
 const PANEL_SECTIONS = [

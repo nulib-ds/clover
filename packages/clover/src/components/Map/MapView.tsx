@@ -210,6 +210,13 @@ export function GivenMap({
     landmark?: boolean;
     language?: string;
     /**
+     * The page's request settings, for everything the map asks for: a Map's own where
+     * it stands alone, else its Root's, and for the Canvas's map box its Canvas's. Never
+     * optional, so nothing that shows a map leaves them out: the Canvas's map box did
+     * until 2026-12-10, and a page's `fetch` never reached its basemap.
+     */
+    request: CloverRequest | undefined;
+    /**
      * Annotations whose places (a GeoJSON body, Cookbook 0139) it shows with `navPlace`'s,
      * each naming its annotation, so the one `picked` is marked (`Canvas/PlaceBox`).
      */
@@ -606,15 +613,19 @@ export function MapView({
     let observer: ResizeObserver | null = null;
     // Its listener on the page for Escape, let go with the map.
     let letGo: (() => void) | null = null;
+    // MapLibre's own requests, through the page's `fetch`, where it gives Clover one.
+    let through: { stop: () => void } | null = null;
     // MapLibre and what Clover brings with it: its worker, for a page that sets none, and
-    // its stylesheet, for a page that has none, in before the map draws.
+    // its stylesheet, for a page that has none, in before the map draws. And, only for a
+    // page that gives Clover a `fetch` (`request.fetch`), what asks through it.
     Promise.all([
       import("maplibre-gl"),
       import("./worker").then((bundled) =>
         bundled.mapLibreSheet().then(() => bundled),
       ),
+      latest.current.request?.fetch ? import("./mapRequests") : undefined,
     ])
-      .then(async ([module, bundled]) => {
+      .then(async ([module, bundled, requests]) => {
         // ES builds export `Map` by name; a CommonJS interop may wrap it in `default`.
         const maplibre: any =
           "Map" in module ? module : (module as any).default;
@@ -639,9 +650,20 @@ export function MapView({
         if (!live || !container.current) return;
         if (worker) maplibre.setWorkerUrl(worker);
         const { t } = latest.current;
+        /*
+         * The basemap's style, tiles, sprites and glyphs are MapLibre's own to ask for,
+         * some from its worker: through the page's `fetch` where it gives one, as Clover
+         * asks for everything else (`mapRequests.ts`), the request read as each is asked.
+         */
+        const asks = requests?.requestsThrough(
+          maplibre,
+          () => latest.current.request,
+        );
+        through = asks ?? null;
         instance = new maplibre.Map({
           container: container.current,
           style: styleUrl ?? DEFAULT_STYLE_URL,
+          ...(asks && { transformRequest: asks.transform }),
           center: [0, 20],
           zoom: 1,
           ...start.current(),
@@ -1079,6 +1101,7 @@ export function MapView({
       letGo?.();
       observer?.disconnect();
       instance?.remove();
+      through?.stop();
       name.current = null;
       markPlace.current = null;
       reread.current = null;

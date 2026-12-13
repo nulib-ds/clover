@@ -1360,7 +1360,10 @@ every rule below.
   the Viewer with that template; `map` is a Root's Map on the style its spec routes;
   `panel` is an accordion `Panel` of a site's own long-named Tabs, full of
   links, in a 15rem × 24rem scrolling pane), `&content=`, `&css=0` (no stylesheet, the
-  plain layout), `&headers=1` (request settings), `&panel=tabs|accordion` and `&lng=`
+  plain layout), `&headers=1` (request settings), `&fetch=1` (a `request.fetch` of the
+  page's own, which keeps each address it is asked for on `window.__asked`, so a spec
+  can tell what went through it: a stream's playlist, MapLibre's style),
+  `&panel=tabs|accordion` and `&lng=`
   (a host's `initCloverI18n({ lng })`, set before anything renders). `composed`
   puts the viewport channel on `window.__viewport`, for gesture specs, and takes
   `&navigator=1`; `items` takes `&perView=`, a slider of so many items to a view.
@@ -1489,7 +1492,24 @@ every rule below.
   before anything throws or returns: unread, the browser holds the request open until it
   is collected, and over HTTP/1.1 a long error page keeps one of the six connections a
   page has to that server (found 2026-11-06 on a restricted Northwestern work, whose
-  tiles all answer 403). A new fetch's error path does the same.
+  tiles all answer 403). A new fetch's error path does the same. The engines Clover
+  loads ask through it too, where the page gives a `fetch` of its own (`request.fetch`;
+  2026-12-10, so a page that answers Clover's requests itself answers these as well):
+  hls.js for a stream's playlists, segments and keys, by a loader of Clover's
+  (`Canvas/media/streamLoader.ts`, with hls.js's own time-outs and retries), and
+  MapLibre for a basemap's style, tiles, sprites and glyphs and a source's data, its
+  worker's requests too, by a protocol of the map's own (`Map/mapRequests.ts`). Each
+  module loads only for such a page; without a `fetch`, each engine asks as it always
+  did. MapLibre's requests get the page's `fetch` alone, never the request's
+  credentials or headers: a basemap's server is not the resource's. Every map is handed
+  the request: one that follows a Root reads the Root's (`useRootMap`), and one given its
+  places (`GivenMap`: the Canvas's map box, `Canvas/PlaceBox`, and a Map with a
+  `navPlace` or `georeferences` of its own) takes it as a prop that is never optional,
+  so nothing that shows a map can leave it out. The Canvas's map box did until
+  2026-12-10 (Mat, where a page may load nothing itself: "the map inset seems to fail --
+  as well as when expanded. however the map component itself seems fine"), and its
+  georeferenced images and its places' pictures had gone without the request's settings
+  since it was made.
 - **One shape: Presentation 4.** `core/load.ts` fetches `iiifContent` once (with the
   request settings) and `core/presentation.ts` upgrades it through `@iiif/parser`, as
   its `upgradeToPresentation4()` does, in the steps that function takes
@@ -2851,7 +2871,10 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   - Georeferences are drawn the basic way, with no Allmaps: the least-squares affine fit
     of the control points in Web Mercator (exact for three) maps the image's corners, and
     the image (about 2048 px, asked as its `info.json` allows, `overlayImage.ts`, drawn on a
-    2D canvas) is a MapLibre `canvas` source under the places. Drawn whole (Mat,
+    2D canvas) is a MapLibre `canvas` source under the places. It is asked for through
+    the page's `fetch` where the request has one, with the request's settings, and
+    decoded from the answer (`createImageBitmap`); else, and where that gives nothing
+    to decode, as an element with CORS, as before 2026-12-10. Drawn whole (Mat,
     2026-11-16: "for georeferenced images. show the full image. draw the line. but then
     partially obscure the part outside the line, make it semi transparent"; clipped to its
     SvgSelector mask before): the map inside its mask at full strength, the rest (margins, a
@@ -3720,6 +3743,9 @@ Presentation 4's other containers (2026-10-23), documented on `content/docs/time
   - HLS goes through `hls.js` wherever `Hls.isSupported()`; native HLS only where it is
     not (older iOS). Do not go back to "`canPlayType` says HLS, so play natively":
     Chromium plays HLS natively now, and on that path a video stalled at its first frame.
+    Where the page gives a `fetch` (`request.fetch`), hls.js asks through it
+    (`streamLoader.ts`, loaded only then); else it asks itself, with the request's
+    credentials and headers (`xhrSetup`). Native HLS is the browser's own to ask for.
   - A video is a `SceneImage` with `media: { element }`, positioned as the real element
     in the DOM layer, never uploaded (Mat, 2026-10-27: `texture`, which drew frames into
     the canvas, was dropped). So it asks for no CORS. Should a recipe ever need a painting

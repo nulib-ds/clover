@@ -54,7 +54,13 @@ export const CloverMap = forwardRef<HTMLElement, MapProps>(
     return root && !given ? (
       <ConnectedMap {...rest} scope="view" forwardedRef={ref} />
     ) : (
-      <GivenMap {...rest} List={MapList} forwardedRef={ref} />
+      <GivenMap
+        {...rest}
+        // Its own, standing alone; inside a Root, the Root's, as every part's is.
+        request={root ? root.clover.request : request}
+        List={MapList}
+        forwardedRef={ref}
+      />
     );
   },
 );
