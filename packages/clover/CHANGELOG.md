@@ -18,7 +18,7 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Clover's Viewer, where the host shows MCP Apps, and gives coding agents Clover's agent
   tools. A server of your own registers `CloverUIResource` from it, beside
   `@modelcontextprotocol/server`, which the package names as an optional peer, as it
-  names `three`. What a page loads is as it was; the package is about 4.6 MB larger, for
+  names `three`. What a page loads is as it was; the package is about 4.7 MB larger, for
   the viewer app and the command. Its README,
   [`packages/clover/mcp/README.md`](https://github.com/nulib-ds/clover/blob/main/packages/clover/mcp/README.md),
   has how to use it. Below, "Clover for MCP servers" has what it does, and "Moving from
