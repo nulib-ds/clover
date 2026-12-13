@@ -29,6 +29,15 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   here: for `@nulib/clover` alone, `npx` runs the copy a project has installed, and a
   Clover before this one has no command.
 
+### Fixed
+
+- **Moving through a long Manifest is as quick as before 4.14.6.** A rule that keeps the
+  head of Document's aside its height over a held Transcript cost the browser more on
+  every change to a page that loads it, whatever the page shows: `templates.css` and
+  `base.css` carry it, as does the Document template as web components. Over 1,000
+  Canvases in the Default template, each press of Next took some 20ms longer. The rule
+  now names the head it sets. Nothing to change.
+
 ### Clover for MCP servers
 
 - **A server for coding agents, ready to run.** `npx -y @nulib/clover@latest mcp` starts

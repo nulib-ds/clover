@@ -2813,7 +2813,11 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
     `:not(:has(…))`): the browser tests it against every element in every style pass. One
     hiding a swapped Canvas's children cost 45ms a move through 1,000 Canvases (the timing
     spec, 2026-11-15); hide the Canvas itself (`visibility`, which its children inherit)
-    and show the box in it, as `Body/Caption.css` and Document's map do.
+    and show the box in it, as `Body/Caption.css` and Document's map do. After a `:has()`
+    it costs more still: Document's aside's `:has(> [data-sticky]) > :not([data-sticky])`
+    slowed every page with `templates.css` or `base.css`, about 50ms a press of Next in the
+    timing spec, matching nothing in the Default template, until it named the head it sets
+    (4.14.6 to 4.14.9; 2026-12-12).
     Document's two boxes are Insets ("make sure they are using the same component", "it
     should be same wrapping component"): the page's picture over the map, and the map's
     wrapper itself, expanded over the pages and small in its box. Its toolbar marks About

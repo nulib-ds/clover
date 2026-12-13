@@ -499,8 +499,14 @@
   padding-bottom: 0;
 }
 
+/*
+ * Its head keeps its height above the part, named: as `> :not([data-sticky])`, a last
+ * compound with nothing to key it, after a `:has()`, this rule slowed every change to a
+ * page with these styles, some 20ms a press of Next through 1,000 Canvases in any
+ * template (2026-12-12; `AGENTS.md`).
+ */
 .clover-template-document-aside-scroll:has(> [data-sticky])
-  > :not([data-sticky]) {
+  > .clover-template-document-aside-head {
   flex: none;
 }
 
