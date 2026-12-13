@@ -1,6 +1,7 @@
 /*
  * What a framed example's page is made of (`app/examples/stylesheets/[page]`, the Styling
- * pages' examples, and `app/examples/i18n/[page]`, the i18n page's): a page of its own in
+ * pages' examples, `app/examples/i18n/[page]`, the i18n page's, and
+ * `app/examples/split/[page]`, `/test/split`'s as web components): a page of its own in
  * a frame, with none of the docs' styles and its own copy of Clover, from the elements in
  * the package's build (`/examples/clover/…`). Plain strings, written into each page's HTML.
  */

@@ -1,3 +1,5 @@
+import { HOST } from "docs/lib/example-page";
+
 import {
   SPLIT_LAYOUTS,
   splitHtml,
@@ -8,9 +10,10 @@ import {
  * `docs/components/SplitLayouts`): each layout of `packages/clover/e2e/split-layouts.ts`
  * as a page of its own in a frame, written as the package's end-to-end suite writes it
  * (`splitHtml`), over the catalog from the site's own mocks, its elements the package's
- * build's (`/examples/clover/…`). The frame's width is the Split's. Files of the static
- * export, kept out of search (`noindex`, and no canonical link, so
- * `scripts/check-site.mjs` passes them by).
+ * build's (`/examples/clover/…`). It takes the docs page around it as its own page's CSS
+ * would (`HOST`): its font, accent and headings, so the two flavors look alike. The
+ * frame's width is the Split's. Files of the static export, kept out of search
+ * (`noindex`, and no canonical link, so `scripts/check-site.mjs` passes them by).
  */
 export const dynamic = "force-static";
 export const dynamicParams = false;
@@ -57,6 +60,9 @@ export async function GET(
         padding: 0.5rem;
       }
     </style>
+    <script>
+      ${HOST}
+    </script>
   </head>
   <body>
     <main id="app"></main>
