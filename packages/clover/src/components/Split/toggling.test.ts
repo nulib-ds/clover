@@ -4,7 +4,7 @@ import { loadShutting, watchToggles } from "./splitting";
 /*
  * A pane its toggle opens and shuts, beside the others, slides in and out as a drag on
  * past its narrowest slides it (`slideToggled`, `shutting.ts`), the Split's watch calling
- * it as the pane's `hidden` changes (`watchToggles`).
+ * it as the pane's `hidden` changes just after a press for it (`watchToggles`).
  *
  * jsdom lays nothing out: an 800px Split, the Body 497px, a 3px bar, and the panel 300px
  * at its end, its contents filling it; a close button may hang over its edge onto the
@@ -47,7 +47,13 @@ function setup({ hangs = 0, float }: { hangs?: number; float?: string } = {}) {
   const toggle = document.createElement("button");
   toggle.setAttribute("aria-controls", "notes");
   document.body.append(toggle, split);
-  return { split, panel, contents };
+  return { split, panel, contents, toggle };
+}
+
+/** A control pressed, and the page answering it as a template does: the pane's `hidden`. */
+function press(control: Element, panel: HTMLElement, hidden: boolean) {
+  control.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  panel.hidden = hidden;
 }
 
 /** The animations a slide hands the page, each finished when the test says. */
@@ -95,9 +101,9 @@ afterEach(() => {
 describe("a pane its toggle shuts", () => {
   it("slides out past the Split's edge, kept in the layout and out of reach until it is gone", async () => {
     const made = animating();
-    const { split, panel, contents } = setup();
+    const { split, panel, contents, toggle } = setup();
     watch(split);
-    panel.hidden = true;
+    press(toggle, panel, true);
     await seen();
 
     // Shut at once for the page and assistive technology, but still in the layout.
@@ -135,7 +141,8 @@ describe("a pane its toggle shuts", () => {
     const { split, panel } = setup({ hangs: 22 });
     const close = panel.querySelector("button")!;
     watch(split);
-    panel.hidden = true;
+    // Shut by its own close button, inside it.
+    press(close, panel, true);
     await seen();
     // The Body never grows past the room it will have: the rest is moved, not taken.
     const flush = 300 + BAR;
@@ -162,9 +169,9 @@ describe("a pane its toggle shuts", () => {
 
   it("leaves a pane over the others to its own slide", async () => {
     const made = animating();
-    const { split, panel } = setup({ float: "over" });
+    const { split, panel, toggle } = setup({ float: "over" });
     watch(split);
-    panel.hidden = true;
+    press(toggle, panel, true);
     await seen();
     expect(made).toEqual([]);
     expect(panel).not.toHaveAttribute("data-split-leaving");
@@ -174,10 +181,10 @@ describe("a pane its toggle shuts", () => {
 describe("a pane its toggle opens", () => {
   it("slides in from past the Split's edge", async () => {
     const made = animating();
-    const { split, panel } = setup();
+    const { split, panel, toggle } = setup();
     panel.hidden = true;
     watch(split);
-    panel.hidden = false;
+    press(toggle, panel, false);
     await seen();
     expect(panel).not.toHaveAttribute("data-split-leaving");
     expect(made[0].frames).toEqual([
@@ -191,13 +198,13 @@ describe("a pane its toggle opens", () => {
 
   it("goes back in from where it had got to, turned back as it slid out", async () => {
     const made = animating();
-    const { split, panel } = setup();
+    const { split, panel, toggle } = setup();
     watch(split);
-    panel.hidden = true;
+    press(toggle, panel, true);
     await seen();
     // Partway out, as its motion has it.
     panel.style.marginRight = "-120px";
-    panel.hidden = false;
+    press(toggle, panel, false);
     await seen();
     expect(made[0].cancel).toHaveBeenCalled();
     // Put back as the page has it, open.
@@ -210,12 +217,40 @@ describe("a pane its toggle opens", () => {
   });
 });
 
+describe("a pane its layout shows or hides by itself", () => {
+  // As Document's thumbnails show once its Manifest has pages, with nothing pressed.
+  it("shows and hides at once, with no press for it", async () => {
+    const made = animating();
+    const { split, panel } = setup();
+    watch(split);
+    panel.hidden = true;
+    await seen();
+    panel.hidden = false;
+    await seen();
+    expect(made).toEqual([]);
+    expect(panel).not.toHaveAttribute("data-split-leaving");
+  });
+
+  it("shows and hides at once, a press long before", async () => {
+    const made = animating();
+    const { split, panel, toggle } = setup();
+    watch(split);
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+    toggle.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    now.mockReturnValue(3000);
+    panel.hidden = true;
+    await seen();
+    now.mockRestore();
+    expect(made).toEqual([]);
+  });
+});
+
 describe("a Split that shows and hides its panes at once", () => {
   it("leaves them be where its animatePanes is false", async () => {
     const made = animating();
-    const { split, panel } = setup();
+    const { split, panel, toggle } = setup();
     watch(split, false);
-    panel.hidden = true;
+    press(toggle, panel, true);
     await seen();
     expect(made).toEqual([]);
     expect(panel).not.toHaveAttribute("data-split-leaving");
@@ -228,9 +263,9 @@ describe("a Split that shows and hides its panes at once", () => {
         ({ matches: query.includes("reduce") }) as MediaQueryList,
     );
     const made = animating();
-    const { split, panel } = setup();
+    const { split, panel, toggle } = setup();
     watch(split);
-    panel.hidden = true;
+    press(toggle, panel, true);
     await seen();
     expect(made).toEqual([]);
     expect(panel).not.toHaveAttribute("data-split-leaving");

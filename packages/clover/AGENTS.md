@@ -669,8 +669,13 @@ every rule below.
   `storageKey`, Gallery's through its lightbox. A floating pane (`data-float="over"`) slides as a
   floating pane does, and one a drag is shutting is left to the drag. `watchToggles`
   (`splitting.ts`, run by `Split` and `<clover-split>`) watches the Split's panes'
-  `hidden` and loads the chunk as the pointer or focus comes to a toggle that names one
-  (`aria-controls`), or at the first change, which then shows at once. While it slides
+  `hidden`, and slides a pane only where a press was for it just before (`PRESSED_MS`):
+  a click on a control that names it (`aria-controls`) or inside it (Document's aside's
+  close button). A pane a layout shows or hides by itself (Document's thumbnails as its
+  Manifest loads) shows and hides at once, never fetching the chunk: the first view
+  loads none of it, which `check:first-view` holds (2026-12-12, #500 failed it). The
+  chunk loads as the pointer or focus comes to such a control, or at the first press,
+  which then shows at once. While it slides
   out, the pane keeps its `hidden`, so the toggle and assistive technology have it shut
   at once, and is held in the layout by an inline `display` with `!important` (the
   docs' Tailwind sets `[hidden]` to `display: none !important`), `inert`, and marked
