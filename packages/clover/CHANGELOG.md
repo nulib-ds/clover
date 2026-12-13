@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.14.9] - 2026-12-12
+
 ### Changed
 
 - **A `fetch` of your own (`request.fetch`) asks for streaming media and for what the Map
