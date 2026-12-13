@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.15.0] - 2026-12-13
+
 ### Added
 
 - **Clover for MCP servers, `@nulib/clover/mcp`**, which was a package of its own,
