@@ -742,8 +742,8 @@ a logout service, and each token lasts an hour. A probe without access answers:
 To try one, open its Manifest in the homepage's playground in `npm run dev`
 (`/?iiif-content=http://localhost:3000/api/mocks/auth/clickthrough/manifest.json`). The
 docs' end-to-end suite walks each way in (`e2e/specs/access.spec.ts`). Its generator is
-`docs/mocks/auth/index.mjs`, which `pages/api/mocks/auth/[...path].ts` serves: a change to
-either answers at once.
+`docs/mocks/auth/index.mjs`, which `app/api/mocks/auth/[...path]/route.dev.ts` serves: a
+change to either answers at once.
 
 ## Esu Shrine: a 3D model
 

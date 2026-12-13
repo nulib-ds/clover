@@ -6,8 +6,8 @@
  * - `scripts/build-mocks.mjs` writes the static files to `public/mocks/content-search/`,
  *   published with the docs at https://clover.iiif.library.northwestern.edu/mocks/content-search/
  *   (the manifest, OCR annotation pages by line and by word, and example search answers).
- * - `pages/api/mocks/content-search/[...path].ts` answers any query in `npm run dev`, at
- *   http://localhost:3000/api/mocks/content-search/.
+ * - `app/api/mocks/content-search/[...path]/route.dev.ts` answers any query in
+ *   `npm run dev`, at http://localhost:3000/api/mocks/content-search/.
  * - The docs' demo answers searches in the browser (`mockFetch` below), since a static host
  *   cannot read `?q=`.
  *

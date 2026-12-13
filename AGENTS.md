@@ -26,8 +26,9 @@ deadline.
 - The documentation site is Next.js 16 (App Router) with Nextra 4 (see "Nextra 4" below):
   its pages are MDX in `content/`, ordered by `_meta.ts` files; its frame is `app/`
   (`layout.tsx`, the page route `[[...mdxPath]]/page.tsx`, `not-found.tsx`); and its
-  components, helpers and styles are in `docs/`. `pages/` holds only the dev-only API
-  routes (`pages/api/`).
+  components, helpers and styles are in `docs/`. The routes only `npm run dev` serves,
+  the mocks' live copies and 3.x's search fixture, are `route.dev.ts` route handlers
+  under `app/api/` (see "Mocks"); the site has no `pages/`.
   - The docs lead with Clover 4, `@nulib/clover` (`packages/clover`): its pages are
     `content/docs/*` (URLs `/docs/…`), and the homepage shows it. Clover 3.x,
     `@samvera/clover-iiif`, is kept at `content/docs/deprecated-versions/` (URLs
@@ -1522,8 +1523,8 @@ e2e:docs`.
   once, as CI does.
 - `npm run coverage`: run tests with coverage reports (text/json/html).
 - `npm run lint`: Prettier check + ESLint 9 (`eslint.config.mjs`, a flat config; Next 16
-  has no `next lint`). It lints the package's source, `app/`, `pages/` and `docs/lib/`,
-  as `next lint` did. The React Compiler rules of eslint-plugin-react-hooks 7 are off
+  has no `next lint`). It lints the package's source, `app/` and `docs/lib/`, as
+  `next lint` did. The React Compiler rules of eslint-plugin-react-hooks 7 are off
   (99 hits in code that passed before); turn them on deliberately.
 - `npm run typecheck`: TypeScript project checks.
 
@@ -1876,17 +1877,26 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   - static files in `public/mocks/<name>/`, written by `npm run build:mocks`
     (`scripts/build-mocks.mjs`, run with vite-node) and committed, published with the
     docs at `https://clover.iiif.library.northwestern.edu/mocks/<name>/`;
-  - a live copy for `npm run dev` under `pages/api/mocks/<name>/`, ids under the dev
-    server and CORS open. In `next dev` its Manifest is given at the static path too
-    (`/mocks/<name>/manifest.json`, a rewrite in `next.config.js`), so the homepage and
-    the demos open the live copy, and files it names that are not deployed yet answer;
+  - a live copy for `npm run dev` under `app/api/mocks/<name>/` (`[...path]/route.dev.ts`,
+    below), ids under the dev server and CORS open. In `next dev` its Manifest is given
+    at the static path too (`/mocks/<name>/manifest.json`, a rewrite in
+    `next.config.mjs`), so the homepage and the demos open the live copy, and files it
+    names that are not deployed yet answer;
   - where the static site cannot answer (a search's `?q=`), a `mockFetch` the docs demos
     pass as `request.fetch`.
 - Document every mock on `content/docs/mocks.mdx` (URLs, contents, example answers, how to
   regenerate, rights). `public/mocks` is in `.prettierignore`; regenerate, don't hand-edit.
-- `next.config.js` applies `output: "export"` only outside `next dev`: an export turns
+- `next.config.mjs` applies `output: "export"` only outside `next dev`: an export turns
   API routes off in development too, which had silently broken the 3.x
   `/api/fixtures/content-search` mock.
+- A route only `npm run dev` serves (a live copy, the 3.x fixture) is a route handler
+  named `route.dev.ts` under `app/api/`: `next.config.mjs` gives `next dev` alone the
+  page extension `dev.ts`, so the build never sees it, and the export has no route that
+  needs a server (2026-12-12: as Pages Router API routes, Next warned of them on every
+  build, and `_buildManifest.js` listed them). The App Router counts only `route.<ext>`;
+  the Pages Router counts any file ending in `.ts`, so a rename in `pages/` cannot hide
+  one. Turbopack still names `api` among the root's static segments in each page's route
+  tree, as it reads them from folders; the build has no route there.
 - Current: `content-search`, a two-page newspaper with line and word OCR (`xywh`,
   `textGranularity`) and a Content Search 2.0 service; `georeference`, Northwestern's
   Evanston township map with a stored georeference annotation and no navPlace, so it
@@ -1911,7 +1921,7 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   `scripts/ocr-vision.swift`, macOS, each page read at a size its `info.json` lists and
   no image kept, into `ocr.json`, not corrected by hand) as OCR by line and by word and
   a Content Search 2.0 service by word or phrase (static, and live in `npm run dev` under
-  `pages/api/mocks/paged/`; the docs answer its searches in the browser,
+  `app/api/mocks/paged/`; the docs answer its searches in the browser,
   `docs/lib/mock-search.ts`), the playground's Catalog. Its OCR and search, and the
   newspaper's, are one engine, `docs/mocks/ocr-search.mjs`; `annotation-collection`, a scaled AnnotationCollection
   example (Mat, 2026-10-29: "document it as a scaled annotation collection example"): the
@@ -1920,7 +1930,7 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   AnnotationCollection ("Lines of text, read by machine", its `total`, `first` and `last`
   in the Manifest's references too, as Cookbook 0309 advises), and none of `paged`'s own
   annotations or search, for trying pages that load as the reader reaches them (static,
-  and live in `npm run dev` under `pages/api/mocks/annotation-collection/`, its pages'
+  and live in `npm run dev` under `app/api/mocks/annotation-collection/`, its pages'
   ids under the dev server); `hindenburg`, Northwestern's record of WLS-AM's
   Hindenburg broadcast, kept as fetched, its Canvas of sound given an
   `accompanyingCanvas` painting the reel's box (the record's "enclosure back", its label; Mat,
@@ -1929,12 +1939,12 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   listener), nine chapters titled with the broadcast's own words, and a page of
   `describing` annotations on its time (Mat, 2026-10-24), the playground's Recording and
   Timeline's resource (static, and live in `npm run dev` under
-  `pages/api/mocks/hindenburg/`, since its captions are its own); `transcripts`, Cookbook 0219's _Lunchroom Manners_ with its
+  `app/api/mocks/hindenburg/`, since its captions are its own); `transcripts`, Cookbook 0219's _Lunchroom Manners_ with its
   English captions and, as the Canvas's `rendering` (0017's way), the film's plain-text
   transcript that 0253 provides (static); `page-transcript`, `content-search`'s newspaper
   with each page's own OCR as a plain-text `rendering` in German, a line of the page a
   line of the file (static, and live in `npm run dev` under
-  `pages/api/mocks/page-transcript/`, since its text files are its own);
+  `app/api/mocks/page-transcript/`, since its text files are its own);
   `standalone-canvas`, the one Canvas of Northwestern's record of Borghi's map of the
   British Isles, as 3.x's site publishes it on its own (`source.json`), its `partOf`
   kept, with a Contributor metadata line from the record and Ireland tagged (static);
@@ -1946,7 +1956,7 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   same words as a plain-text transcript (the Canvas's `rendering`), and chapters titled
   with the archive's description, each with a still of its own in a `thumbnail-nav` Range,
   the leaders `no-nav` (Cookbook 0229; Mat, 2026-10-30) (static, and live in `npm run dev` under
-  `pages/api/mocks/rudolf-hess-nuremberg/`, since its captions and transcript are its
+  `app/api/mocks/rudolf-hess-nuremberg/`, since its captions and transcript are its
   own). It is the playground's Footage; `esu-shrine`, Northwestern's Material History
   Lab's scan of an Esu shrine (IBD12-AD-2-1), which the Lab publishes in Smithsonian
   Voyager and not as IIIF, as a Presentation 4 Manifest of one Scene (Mat, 2026-10-23):
@@ -1958,7 +1968,7 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   © 2025 Northwestern University) is kept beside the Manifest, `model.glb`, as it came
   (Mat, 2026-10-23: "download the model so we don't have to worry about cors"):
   `npm run build:mocks` fetches it from the Lab only when it is missing, and the live
-  copy (`pages/api/mocks/esu-shrine/`) serves that file. The photograph is linked, never
+  copy (`app/api/mocks/esu-shrine/`) serves that file. The photograph is linked, never
   copied. It is the playground's Model; `cookbook`, the IIIF Cookbook's recipes as one
   Collection, only those on its viewer matrix (`https://iiif.io/api/cookbook/recipe/matrix/`,
   which `npm run build:cookbook` reads; Mat, 2026-10-28), each a member by the resource the Cookbook publishes for it, its title,
@@ -1985,7 +1995,7 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   0.24, which lies where the campus is), on bare
   image services, from two points by `helmert`, each annotation kept as fetched
   (`evanston.json`), every document carrying mapsnap's ODbL (static, and wholly live in
-  `npm run dev` under `pages/api/mocks/sanborn/`, every file of it rewritten there,
+  `npm run dev` under `app/api/mocks/sanborn/`, every file of it rewritten there,
   `WHOLLY_LIVE` in `next.config.mjs`, so the Collection's pages load before they are
   deployed); and four of that 1920 volume's sheets (17, 24, 28 with its two maps, and the
   campus's 115) as a Manifest (`manifest.json`, from `manifest.mjs`; 2026-11-13, never
@@ -2002,7 +2012,7 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   `paged`'s pages under the mock's own image services, which answer `info.json` with 401
   and its probe in full until the way in's cookie is set, then fetch the tiles from
   Northwestern; its services described once in the Manifest's `services` and named by
-  each probe, as Wellcome Collection's are, its thumbnails open (`pages/api/mocks/auth/`,
+  each probe, as Wellcome Collection's are, its thumbnails open (`app/api/mocks/auth/`,
   walked by `e2e/specs/access.spec.ts`). The package's tests use copies of `page-transcript`, `paged`,
   `rudolf-hess-nuremberg`, `sanborn` and `transcripts`, in
   `packages/clover/src/fixtures/mocks/<name>/`.

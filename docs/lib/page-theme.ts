@@ -16,7 +16,8 @@ import { fontPresets } from "docs/lib/preview-fonts";
  * they outlive the playground when a reader navigates into the docs.
  *
  * That means the state cannot live in React alone. It is applied to `documentElement`,
- * persisted, and restored on a cold load of any page by `pages/_app.tsx`.
+ * persisted, and restored on a cold load of any page by `SiteEffects.tsx`, which the root
+ * layout (`app/layout.tsx`) mounts.
  *
  * What each override touches:
  *

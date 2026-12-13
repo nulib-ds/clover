@@ -23,9 +23,9 @@ import {
  * (`--weight-regular` / `--weight-bold` in `tokens.css`); the variable families cover
  * that range from one file, so `weight` is only declared for the static ones.
  *
- * These loaders have to be reachable from `pages/_app.tsx` — which they are, via
- * `docs/lib/page-theme.ts`. Reached only from `_document`, Next emits class names but no
- * stylesheet and downloads nothing.
+ * These loaders have to be reachable from the root layout (`app/layout.tsx`), so their
+ * `@font-face` rules are in every page's stylesheets — which they are, through
+ * `SiteEffects.tsx` and `docs/lib/page-theme.ts`.
  */
 
 /*

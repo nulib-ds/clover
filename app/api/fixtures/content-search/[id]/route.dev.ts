@@ -1,24 +1,20 @@
-import type { NextApiRequest, NextApiResponse } from "next";
 import textCoordintes from "./text_coordinates.json";
 import { AnnotationPage } from "@iiif/presentation-3";
 
-export default async function handler(
-  req: NextApiRequest,
-  res: NextApiResponse,
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
 ) {
-  const id = req.query.id;
-  if (id == undefined || typeof id !== "string") {
-    return res.status(200).json({ errror: "missing id" });
-  }
+  const { id } = await params;
 
-  const searchTerm = req.query.q;
-  if (searchTerm == undefined || typeof searchTerm !== "string") {
-    return res.status(200).json({ errror: "missing search term" });
+  const searchTerm = new URL(request.url).searchParams.get("q");
+  if (searchTerm === null) {
+    return Response.json({ errror: "missing search term" });
   }
 
   const contentSearchResponse = createContentSearchResponse(id, searchTerm);
 
-  return res.status(200).json(contentSearchResponse);
+  return Response.json(contentSearchResponse);
 }
 
 function createContentSearchResponse(id: string, searchTerm: string) {

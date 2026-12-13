@@ -55,7 +55,7 @@ function webpack(config) {
 }
 
 /* The mocks with a live copy for `npm run dev` (see /docs/mocks). */
-const liveMocks = () => fs.readdirSync(path.join(root, "pages/api/mocks"));
+const liveMocks = () => fs.readdirSync(path.join(root, "app/api/mocks"));
 
 /*
  * The live copies that answer every file their static copy has, so all of it opens live:
@@ -83,10 +83,17 @@ export default function config(phase) {
       unoptimized: true,
     },
     /*
-     * The docs build is a static export (GitHub Pages). Only the build: the dev-only
-     * mocks under `pages/api` (see /docs/mocks) need a server, which an export turns off.
+     * The docs build is a static export (S3, behind CloudFront). Only the build: the
+     * routes `npm run dev` alone serves, the mocks' live copies and 3.x's search fixture
+     * (see /docs/mocks), answer requests, which an export cannot.
      */
     ...(isDev ? {} : { output: "export" }),
+    /*
+     * Those routes are `route.dev.ts` (`app/api/`), a route only where `dev.ts` is a page
+     * extension, as it is in `next dev` alone. The build never sees them, so it exports
+     * no route that needs a server (Next warns of one). Nextra adds `md` and `mdx`.
+     */
+    ...(isDev && { pageExtensions: ["js", "jsx", "ts", "tsx", "dev.ts"] }),
     /*
      * In `next dev`, a mock with a live copy opens live at its published address too, as
      * the homepage and the demos open it: the live Manifest's ids are under the dev server,

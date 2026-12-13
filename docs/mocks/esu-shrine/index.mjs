@@ -23,7 +23,7 @@
  *
  * Static: `scripts/build-mocks.mjs` writes it to `public/mocks/esu-shrine/`, published at
  * https://clover.iiif.library.northwestern.edu/mocks/esu-shrine/; live in `npm run dev`, its ids under
- * the dev server, from `pages/api/mocks/esu-shrine/`. Documented at /docs/mocks.
+ * the dev server, from `app/api/mocks/esu-shrine/`. Documented at /docs/mocks.
  */
 import source from "./source.json";
 
