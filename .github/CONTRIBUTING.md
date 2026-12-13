@@ -72,7 +72,7 @@ git push -u origin HEAD
 
 ## Working locally
 
-The repository is an npm workspace: the package, `@nulib/clover`, is in `packages/clover`, and its documentation site is at the root.
+The repository is an npm workspace: the package, `@nulib/clover`, is in `packages/clover`, and its documentation site is at the root. Clover for MCP servers, `@nulib/clover-mcp`, is in `packages/clover-mcp`, built over `@nulib/clover`.
 
 ### Development
 
@@ -86,7 +86,7 @@ npm run dev
 
 Make your changes and check that they resolve the problem with an example in the docs. We also suggest adding tests to support your change, and then run `npm run test` to make sure nothing is broken.
 
-Lastly, run `npm run build` to ensure that the build runs successfully before submitting the pull request.
+Lastly, run `npm run build` to ensure that the build runs successfully before submitting the pull request. It builds both packages, `@nulib/clover` first.
 
 ## Releasing
 

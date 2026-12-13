@@ -1,0 +1,277 @@
+/*
+ * The viewer app's page: Clover's Viewer, or a layout of its parts, in a host's frame.
+ * Clover paints no ground and has no dark mode of its own: a page sets both. This one
+ * follows its host (Mat, 2026-12-11: "Follow Claude's theme", then "can you follow
+ * claude font as well"; `dress` in `app.ts`): the host's light or dark theme, in
+ * Clover's palette for it (`data-theme`); no ground of its own where Clover's colors keep
+ * their contrast on the host's (`data-host-ground`), so the host's shows through; and the
+ * host's font. Where the host gives no ground, or one they would not keep it on, the
+ * page paints its palette's own. A look the conversation asked for comes first
+ * (`src/styling.ts`): a palette, an accent, a font. The dark palette is the docs' dark
+ * grays, with the accent at its text step there and the round controls turned light, so
+ * a point at rest keeps 3:1 against the ground. Each palette is held to the docs'
+ * contrast guide (`/docs/styling/colors`, every row), and `src/styling.ts` holds the
+ * colors to these and to Clover's own.
+ */
+
+/*
+ * Until the host has said its theme: either scheme, as the head declares too, and no
+ * ground, so a browser lays no backdrop of its own under a frame whose host is in the
+ * scheme it prefers. Its text is the scheme's own.
+ */
+:root {
+  color-scheme: light dark;
+}
+
+/* Clover's own colors, on white. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  background: #ffffff;
+  color: #1a1d1e;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --clover-color-primary: #edeef0;
+  --clover-color-primary-muted: #b0b4ba;
+  --clover-color-secondary: #111113;
+  --clover-color-secondary-muted: #212225;
+  --clover-color-secondary-alt: #363a3f;
+  --clover-color-accent: #71a1dd;
+  --clover-color-accent-text: #71a1dd;
+  --clover-color-control: #edeef0;
+  --clover-color-control-glyph: #111113;
+  background: #111113;
+  color: #edeef0;
+}
+
+/*
+ * On the host's ground, in its theme: every frame between the page and the host's own
+ * is transparent, so it shows through. What Clover paints in its own ground it still
+ * paints, the Body's and a heading's held over what scrolls under it.
+ */
+:root[data-host-ground] {
+  background: transparent;
+}
+
+/*
+ * The page's own base rules, in a layer before Clover's (`@layer clover`, which its
+ * styles arrive in), so wherever Clover sets one of these it wins. A heading's and a
+ * paragraph's room is the layout's to give (below), never the browser's own margins.
+ */
+@layer page {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  p {
+    margin: 0;
+  }
+}
+
+html,
+body {
+  margin: 0;
+}
+
+/*
+ * The page's font, which Clover's text takes (`--page-font`): the one the conversation
+ * asked for, else the host's, else the system's. Its size is the browser's, as Clover's
+ * is.
+ */
+body {
+  font-family: var(--page-font, system-ui, sans-serif);
+  line-height: 1.5;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+}
+
+/*
+ * What the page says before the Viewer has something to show, and of an origin its host
+ * refused it, and takes no room otherwise. An origin breaks where it must, so a long one
+ * never widens a narrow frame.
+ */
+#status {
+  margin: 0;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+#status:empty {
+  padding: 0;
+}
+
+clover-viewer {
+  display: block;
+}
+
+/*
+ * A layout of parts has the room a page gives what it holds, a region's inset, which is
+ * less on a small screen as Clover's is (`scale.css`). The Viewer has its own, to the
+ * frame's edges, alone or side by side.
+ */
+main[data-room] {
+  padding: var(--clover-inset, 1.618rem);
+}
+
+@media (width < 31rem) {
+  main[data-room] {
+    padding: var(--clover-inset, 1rem);
+  }
+}
+
+/*
+ * A layout's parts, one under the next, `m` apart, as Clover's scale has a region's
+ * parts (`scale.css`), in a column no wider than the frame (WCAG 1.4.10): in a Root, and
+ * in each element of the page's own a layout places (`data-layout`), wherever the layout
+ * does not say otherwise in that element's own style. A part with nothing to show for a
+ * resource leaves its element empty, and takes no room.
+ */
+:is(clover-root, [data-layout]):not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--clover-space-m, 1rem);
+}
+
+:is(clover-root, [data-layout]) > :empty {
+  display: none;
+}
+
+/*
+ * Heights. Clover's are shares of the window's height, and in a frame that grows with
+ * what it holds the window is the frame, so each would follow the other. Here they go by
+ * the frame's width, which the host sets, and keep within the most the host says the
+ * frame may grow to (`--frame-most`, from its `containerDimensions`): a Body's, wherever
+ * it is (the Body, or a Canvas, Timeline or Scene by itself), and a whole layout's
+ * (`--frame-tall`: the Document template, and the Gallery's most; 32rem at the least, so
+ * an item opened from the Gallery's grid in a frame 320 pixels wide has a Body some 220
+ * pixels tall, where 28rem left it 160). Several side by side share the width, so each is
+ * shorter.
+ */
+:root {
+  --clover-body-height: min(
+    clamp(16rem, 61.8vw, 30rem),
+    calc(var(--frame-most, 100rem) * 0.618)
+  );
+  --frame-tall: min(clamp(32rem, 100vw, 44rem), var(--frame-most, 100rem));
+}
+
+main[data-beside] {
+  --clover-body-height: min(
+    clamp(14rem, 38.2vw, 26rem),
+    calc(var(--frame-most, 100rem) * 0.618)
+  );
+  --frame-tall: min(clamp(24rem, 61.8vw, 40rem), var(--frame-most, 100rem));
+}
+
+/* The Default template sets its Body's height on itself: here, the page's. */
+.clover-template-default:not([data-fill], [data-fill-screen], :fullscreen) {
+  --clover-body-height: inherit;
+}
+
+.clover-template-document {
+  --clover-template-document-height: var(--frame-tall);
+}
+
+/*
+ * The Gallery is as tall as its grid, to a point: past it the grid scrolls in what its
+ * header leaves, as it does where the template is given a height (`Gallery.css`), so a
+ * Collection of hundreds is not a frame of as many rows. Its lightbox fills the
+ * Gallery's bounds: while one is open the Gallery is that tall, however few its cells.
+ */
+.clover-template-gallery {
+  box-sizing: border-box;
+}
+
+.clover-template-gallery:not([data-fill-screen]) {
+  max-height: var(--frame-tall);
+}
+
+.clover-template-gallery > .clover-items {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  /* Each cell's ring shows whole in the box that scrolls, as in `Gallery.css`. */
+  margin: calc(-1 * var(--clover-items-ring-room, 4px));
+  padding: var(--clover-items-ring-room, 4px);
+}
+
+.clover-template-gallery:not([data-fill-screen]):has(
+    > .clover-template-lightbox:not([hidden])
+  ) {
+  height: var(--frame-tall);
+}
+
+/*
+ * A view that fills the frame. A frame is seldom allowed full screen, and there Clover's
+ * Full screen fills the window in its place (`lib/fullscreen.ts`, since 4.13.2), which
+ * here is the frame: the view is fixed over the page, out of its flow, so the page under
+ * it would measure nothing tall, and a host that makes the frame as tall as the app says
+ * would shut the frame on the view. The page keeps the height the frame had as the view
+ * began to fill it (`data-filled` and `--filled-tall`, a figure `app.ts` reads once: the
+ * frame's height as it goes, `100vh`, would have a host that makes its frame other than
+ * it is told resize it over and over). And the view keeps within the frame, scrolling
+ * in itself what a short frame does not hold, as a browser has an element in full
+ * screen (its `min-height: 0`): the Default template's least height would have it grow
+ * past the frame, where nothing scrolls while a view fills it. It keeps its room too: a
+ * layout's Root the room the page gave it, and the Gallery its own inset, where Clover
+ * gives a view that fills the window what a screen keeps for itself (a notch), and a
+ * frame has none.
+ */
+:root[data-filled] {
+  min-height: var(--filled-tall);
+}
+
+:is(.clover-root, .clover-canvas)[data-fill-screen] {
+  min-height: 0;
+}
+
+:is(clover-root, .clover-template-gallery)[data-fill-screen] {
+  padding: var(--clover-inset, 1.618rem);
+}
+
+/*
+ * A frame whose height the host fixes. The window is then the host's to size, so it is
+ * the most anything grows to, and the one Viewer on the page fills it: in the Default
+ * template by its `fill`, in the others by their height.
+ */
+:root[data-fixed-height] {
+  --frame-most: 100vh;
+}
+
+:root[data-fixed-height],
+:root[data-fixed-height] body,
+:root[data-fixed-height] main {
+  height: 100%;
+}
+
+:root[data-fixed-height] clover-viewer {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+:root[data-fixed-height] main > clover-viewer:only-of-type {
+  --frame-tall: 100vh;
+}
+
+:root[data-fixed-height]
+  main
+  > clover-viewer:only-of-type
+  > .clover-template-gallery {
+  height: var(--frame-tall);
+}
+
+/*
+ * A picture the server is asked for, where the page could not load it
+ * (`through-server.ts`): out of sight until it comes, so no broken picture shows in the
+ * meantime, and taking the room it had.
+ */
+img[data-asking-server] {
+  visibility: hidden;
+}

@@ -1,0 +1,638 @@
+/*
+ * What the page could not load, asked of the app's own server.
+ *
+ * A host frames the app under a Content Security Policy it writes itself. A server
+ * declares the origins its app loads from, but a host may keep only some of them, and
+ * IIIF comes from anywhere: a Manifest names an image server, which names nothing until
+ * it is read. So nothing is declared ahead for an item, and no one names an origin by
+ * hand. Where the page cannot load an address, the app asks the server that gave it its
+ * view to read it, by a read of a resource, which a host passes on (`src/wire.ts`,
+ * `src/web.ts`), or, through a host that passes no read on, as ChatGPT does not, by a
+ * call of the server's tool for the app alone, which answers the same (`throughHost`),
+ * and hands Clover the answer as the web gave it.
+ *
+ * Two things reach the web from Clover's elements. What Clover fetches (a Manifest, a
+ * page of annotations, an image's sizes and its tiles, captions, a model) goes through
+ * the `fetch` the app gives it, which tries the web first and the server where that
+ * fails. A picture an `<img>` loads (a thumbnail, a logo, a placeholder) is the
+ * browser's own request: where it fails, the app asks the server for it and gives the
+ * element what came, in its address's place.
+ *
+ * A `Video` or a `Sound` by its file is the browser's own request too, made by a media
+ * element (`media.ts`): where the page's policy refuses it, the app reads the file
+ * through the server, a part at a time, and gives the element the whole of it. A
+ * video's poster likewise. Streaming media (`m3u8`) and the Map component's own
+ * requests come through the first way, the `fetch` the app gives Clover.
+ */
+import {
+  WEB_META_KEY,
+  type WebAnswer,
+  type WebRange,
+  type WebRefusal,
+  webUri,
+} from "../../src/wire";
+
+/**
+ * Why nothing came: the server's reason, or `host`, where no answer of the server's
+ * came back at all (the host did not pass the request on, or the server refused it).
+ */
+export type NotPassedWhy = WebRefusal | "host";
+
+const REFUSALS: readonly string[] = [
+  "address",
+  "private",
+  "large",
+  "slow",
+  "unreachable",
+] satisfies WebRefusal[];
+
+/** The server passed nothing on, or the host did not ask it. */
+export class NotPassed extends Error {
+  constructor(readonly why: NotPassedWhy) {
+    super(`The viewer's server passed nothing on (${why}).`);
+    this.name = "NotPassed";
+  }
+}
+
+/**
+ * What the server passed on: the web's status, the answer's type, its bytes in base64,
+ * of a part of a file the byte it begins at and how many the whole file has, and, where
+ * a redirect led the read to another address than the one asked for, that address.
+ */
+export interface Passed {
+  status: number;
+  type: string;
+  blob: string;
+  from?: number;
+  of?: number;
+  at?: string;
+}
+
+/** Asks the server for an address on the web, or for a part of the file there. */
+export type Asks = (
+  address: string,
+  init?: {
+    accept?: string | null;
+    range?: WebRange;
+    signal?: AbortSignal | null;
+  },
+) => Promise<Passed>;
+
+/** A read of one of the server's resources, as the MCP Apps SDK's `App` gives one. */
+export type Reads = (
+  uri: string,
+  signal?: AbortSignal,
+) => Promise<{ contents?: unknown }>;
+
+/**
+ * A way a request reaches the server through the host: a read of a resource, or a call
+ * of the server's tool for the app, each giving back what a read holds.
+ */
+export interface HostWay {
+  /** Whether the host said it passes a request this way on. */
+  said: () => boolean;
+  /** Asks, waiting so long for an answer, in milliseconds. */
+  asks: (
+    uri: string,
+    wait: number,
+    signal?: AbortSignal,
+  ) => Promise<{ contents?: unknown }>;
+}
+
+/** How long a way is waited for: one the host said it passes on, or one it did not. */
+export interface Waits {
+  said: number;
+  trial: number;
+}
+
+/** Asked of the server at once, as a browser asks only so much of one host. */
+export const MOST_AT_ONCE = 6;
+
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+
+/** An address's origin, where it is one on the web. */
+export const originOf = (address: string): string | null => {
+  try {
+    const url = new URL(address);
+    return /^https?:$/.test(url.protocol) ? url.origin : null;
+  } catch {
+    return null;
+  }
+};
+
+/** What a request asks for, as its address. */
+export const addressOf = (input: RequestInfo | URL): string =>
+  typeof input === "string"
+    ? input
+    : input instanceof URL
+      ? input.href
+      : input.url;
+
+/** An address as a browser names one it refused: whole, less what follows a `#`. */
+export const named = (address: string): string | null => {
+  try {
+    const url = new URL(address);
+    url.hash = "";
+    return url.href;
+  } catch {
+    return null;
+  }
+};
+
+/** What a host gave back, read as the server's answer and the bytes after it. */
+const answerIn = (result: { contents?: unknown } | undefined) => {
+  let answer: WebAnswer | null = null;
+  let blob = "";
+  let type = "";
+  for (const each of Array.isArray(result?.contents) ? result.contents : []) {
+    const content = asRecord(each);
+    if (typeof content?.blob === "string") {
+      blob = content.blob;
+      type = typeof content.mimeType === "string" ? content.mimeType : "";
+    } else if (!answer && typeof content?.text === "string") {
+      try {
+        answer = asRecord(JSON.parse(content.text));
+      } catch {
+        // Not the server's answer: the host gave something else.
+      }
+    }
+  }
+  return { answer, blob, type };
+};
+
+/**
+ * Whether what a host gave back is the server's answer: what it says of a read, and the
+ * bytes it says follow, where it says any do.
+ */
+export const holdsAnswer = (
+  result: { contents?: unknown } | undefined,
+): boolean => {
+  const { answer, blob } = answerIn(result);
+  return (
+    typeof answer?.refused === "string" ||
+    (typeof answer?.status === "number" && !(answer.bytes && !blob))
+  );
+};
+
+/**
+ * A call of the server's tool for the app, as a read: its result holds what a read holds
+ * in its `_meta`, which a host hands the app and no model (`WEB_META_KEY`).
+ */
+export const callContents = (result: unknown): { contents?: unknown } => {
+  const called = asRecord(result);
+  if (!called || called.isError === true) return {};
+  const contents = asRecord(called._meta)?.[WEB_META_KEY];
+  return Array.isArray(contents) ? { contents } : {};
+};
+
+/**
+ * Reads through whichever way the host passes the server's answers on. Until one has
+ * passed an answer of the server's on, each is tried in turn, those the host said it
+ * passes on first, then in the order given, and one that passes nothing on before any
+ * answer has come by it is not tried again; once one has, it alone is. A way is waited
+ * for as long as the server may take where the host said it passes it on, or it has
+ * passed an answer on, and not long otherwise. It rejects with `NotPassed`, `host`,
+ * where no way passed an answer on, or with the asker's own abort.
+ */
+export const throughHost = (ways: readonly HostWay[], waits: Waits): Reads => {
+  /** Whether each way has passed an answer of the server's on, or none would. */
+  const passes = new Map<HostWay, boolean>();
+  return async (uri, signal) => {
+    const found = ways.find((way) => passes.get(way));
+    const left = found
+      ? [found]
+      : ways
+          .filter((way) => passes.get(way) !== false)
+          .sort((one, other) => Number(other.said()) - Number(one.said()));
+    for (const way of left) {
+      const wait = way.said() || passes.get(way) ? waits.said : waits.trial;
+      try {
+        const result = await way.asks(uri, wait, signal);
+        if (holdsAnswer(result)) {
+          passes.set(way, true);
+          return result;
+        }
+      } catch (error) {
+        if (signal?.aborted) throw error;
+      }
+      // Nothing of the server's came this way before anything did: it is not tried again.
+      if (!passes.get(way)) passes.set(way, false);
+    }
+    throw new NotPassed("host");
+  };
+};
+
+/** A read's answer as what was passed on, or the reason nothing was. */
+const passedOf = (result: { contents?: unknown }): Passed => {
+  const { answer, blob, type } = answerIn(result);
+  if (typeof answer?.refused === "string")
+    throw new NotPassed(
+      REFUSALS.includes(answer.refused)
+        ? (answer.refused as WebRefusal)
+        : "unreachable",
+    );
+  // No status, or the bytes the server said follow it did not come: not its answer.
+  if (typeof answer?.status !== "number" || (answer.bytes && !blob))
+    throw new NotPassed("host");
+  return {
+    status: answer.status,
+    type,
+    blob,
+    ...(typeof answer.from === "number" && { from: answer.from }),
+    ...(typeof answer.of === "number" && { of: answer.of }),
+    ...(typeof answer.at === "string" &&
+      originOf(answer.at) && { at: answer.at }),
+  };
+};
+
+/**
+ * Asks the server, a few addresses at a time, through `reads`. It rejects with
+ * `NotPassed` and why, or with the asker's own abort.
+ */
+export const serverAsks = (reads: Reads, atOnce = MOST_AT_ONCE): Asks => {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  const turn = () =>
+    new Promise<void>((go) => {
+      const start = () => {
+        running += 1;
+        go();
+      };
+      if (running < atOnce) start();
+      else waiting.push(start);
+    });
+  return async (address, { accept, range, signal } = {}) => {
+    await turn();
+    try {
+      signal?.throwIfAborted();
+      let result: { contents?: unknown };
+      try {
+        result = await reads(
+          webUri({ address, accept: accept ?? undefined, range }),
+          signal ?? undefined,
+        );
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        throw new NotPassed("host");
+      }
+      return passedOf(result);
+    } finally {
+      running -= 1;
+      waiting.shift()?.();
+    }
+  };
+};
+
+/** Statuses a `Response` holds no body with. */
+const NO_BODY = new Set([204, 205, 304]);
+
+/** What the server passed on, as bytes. */
+export const bytesOf = (base64: string): Uint8Array<ArrayBuffer> => {
+  const text = atob(base64);
+  const bytes = new Uint8Array(text.length);
+  for (let at = 0; at < text.length; at += 1) bytes[at] = text.charCodeAt(at);
+  return bytes;
+};
+
+/** What the server passed on, as the answer Clover would have had from the web. */
+export const responseOf = ({
+  status,
+  type,
+  blob,
+  from,
+  of,
+}: Passed): Response => {
+  const held = status >= 200 && status <= 599 ? status : 502;
+  let body: Uint8Array<ArrayBuffer> | null = null;
+  if (blob && !NO_BODY.has(held)) {
+    try {
+      body = bytesOf(blob);
+    } catch {
+      // Not base64: whatever came, it is not what the server sent.
+      throw new NotPassed("host");
+    }
+  }
+  const headers: Record<string, string> = {};
+  if (body && type) headers["content-type"] = type;
+  // A part of a file says which part, as the web said it.
+  if (body && held === 206 && from !== undefined)
+    headers["content-range"] =
+      `bytes ${from}-${from + body.byteLength - 1}/${of ?? "*"}`;
+  return new Response(body, { status: held, headers });
+};
+
+/**
+ * The part of a file a request asks for (`Range: bytes=0-99`), as the server takes one,
+ * its first byte and its last: none where the request asks for no part, and `null`
+ * where it asks for one the server cannot be asked for.
+ */
+const rangeOf = (header: string | null): WebRange | null | undefined => {
+  if (header === null) return undefined;
+  const found = /^bytes=(\d{1,15})-(\d{1,15})$/.exec(header.trim());
+  if (!found) return null;
+  const range: WebRange = [Number(found[1]), Number(found[2])];
+  return range[0] <= range[1] ? range : null;
+};
+
+/** A header of a request's, by its name in lowercase, however its headers were given. */
+const headerOf = (
+  headers: HeadersInit | undefined,
+  name: string,
+): string | null => {
+  if (!headers) return null;
+  if (typeof (headers as Headers).get === "function")
+    return (headers as Headers).get(name);
+  const values = (Array.isArray(headers) ? headers : Object.entries(headers))
+    .filter(([key]) => key.toLowerCase() === name)
+    .map(([, value]) => value);
+  return values.length ? values.join(", ") : null;
+};
+
+/** What Clover is told where an origin is the server's to read, and it did not. */
+export const SERVER_DID_NOT_READ = "The viewer's server did not read it.";
+
+/** The most addresses kept of those the page did not load and the server was asked. */
+const MOST_OWNED = 4_000;
+
+export interface WebOrServer {
+  /** For Clover (`request.fetch`): the web, and the server where the web fails. */
+  fetch: typeof fetch;
+  /**
+   * Whether an address the page was refused is one this asks the server for in its
+   * place, so the refusal may yet come to nothing. A browser names what it refused
+   * whole, or by its origin alone.
+   */
+  owns(blocked: string): boolean;
+}
+
+/**
+ * A `fetch` that tries the web and, where the page cannot load from there, the server:
+ * a `GET` of an address on the web, while `can` says the server can be asked. An
+ * origin the server read for the page is asked of the server from then on, so one
+ * refusal is not waited for at every tile. Of what a request carries, only the types it
+ * takes go with it to the server, and the part of a file it asks for (a stream's
+ * segment may be one). A part the server cannot be asked for is the web's alone: the
+ * whole file in its place would be the wrong bytes.
+ */
+export const webOrServer = (
+  fetcher: typeof fetch,
+  asks: Asks,
+  can: () => boolean,
+): WebOrServer => {
+  /** Origins the server read for the page. */
+  const through = new Set<string>();
+  /** Addresses tried on the web, and not loaded from it. */
+  const mine = new Set<string>();
+  /** Their origins. */
+  const tried = new Set<string>();
+
+  const bridged: typeof fetch = async (input, init) => {
+    const request =
+      typeof Request !== "undefined" && input instanceof Request ? input : null;
+    const address = addressOf(input);
+    const origin = originOf(address);
+    const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
+    const signal = init?.signal ?? request?.signal ?? null;
+    const sent = init?.headers ?? request?.headers;
+    const range = rangeOf(headerOf(sent, "range"));
+    const ask = async () => {
+      const passed = await asks(address, {
+        accept: headerOf(sent, "accept"),
+        ...(range && { range }),
+        signal,
+      });
+      // It says where it came from, as the web's own answer does: what a playlist
+      // names beside itself is named against that, which a redirect may have changed.
+      return Object.defineProperty(responseOf(passed), "url", {
+        value: passed.at ?? named(address) ?? address,
+      });
+    };
+
+    if (!origin || method !== "GET" || range === null)
+      return fetcher(input, init);
+
+    if (through.has(origin) && can()) {
+      try {
+        return await ask();
+      } catch (error) {
+        if (!(error instanceof NotPassed)) throw error;
+        throw new TypeError(SERVER_DID_NOT_READ, { cause: error });
+      }
+    }
+
+    const whole = named(address);
+    if (whole) {
+      if (mine.size >= MOST_OWNED) mine.clear();
+      mine.add(whole);
+      tried.add(origin);
+    }
+    let response: Response;
+    try {
+      response = await fetcher(input, init);
+    } catch (error) {
+      if (signal?.aborted || !can()) throw error;
+      try {
+        response = await ask();
+      } catch (failed) {
+        // Clover hears what it would have: that the page could not load it.
+        throw failed instanceof NotPassed ? error : failed;
+      }
+      through.add(origin);
+      return response;
+    }
+    // The page loaded it itself: no refusal of it is the server's to make good.
+    if (whole) mine.delete(whole);
+    return response;
+  };
+
+  return {
+    fetch: bridged,
+    owns: (blocked) => {
+      const origin = originOf(blocked);
+      const whole = named(blocked);
+      if (!origin || !whole) return false;
+      return whole === `${origin}/` ? tried.has(origin) : mine.has(whole);
+    },
+  };
+};
+
+/** On an image while the server is asked for it: the page keeps it out of sight. */
+export const ASKING = "data-asking-server";
+
+/** How much of the pictures passed on is kept, in characters, for one asked for again. */
+export const MOST_KEPT = 24 * 1024 * 1024;
+
+/** The most addresses kept of those no picture came for. */
+const MOST_FAILED = 2_000;
+
+/** How what the server read is given to an element: as a `data:` address, or a `blob:` one. */
+export type Way = "data" | "blob";
+
+/** An image the server was asked for, or given what it passed on. */
+interface Held {
+  /** The address Clover gave the image. */
+  address: string;
+  /** What the server passed on for it, as a `data:` address. */
+  picture?: string;
+  /** What the image was given in the address's place, and how. */
+  shown?: string;
+  way?: Way;
+  /** The ways not tried yet. */
+  left?: Way[];
+}
+
+/** A `data:` address as a `blob:` one, for a policy that takes the second alone. */
+const blobAddress = (picture: string): string | null => {
+  const found = /^data:([^;,]*);base64,(.*)$/s.exec(picture);
+  if (!found || typeof URL.createObjectURL !== "function") return null;
+  try {
+    return URL.createObjectURL(
+      new Blob([bytesOf(found[2])], { type: found[1] }),
+    );
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Follows the pictures the page's elements load themselves. An image that fails to
+ * load from the web is asked of the server before Clover hears of it: what comes is
+ * given to the element in its address's place, as a `data:` address, or a `blob:` one
+ * where the page's policy takes that alone, and only where nothing comes is Clover
+ * told, as it would have been. Returns the way to stop.
+ */
+export const imagesThroughServer = (
+  doc: Document,
+  asks: Asks,
+  can: () => boolean,
+): (() => void) => {
+  const held = new WeakMap<Element, Held>();
+  /** Pictures passed on, by address, the latest last. */
+  const kept = new Map<string, string>();
+  let size = 0;
+  /** Addresses nothing came for: Clover hears of each, and none is asked for twice. */
+  const failed = new Set<string>();
+  /** A `data:` picture did not show here and a `blob:` one did: that way first. */
+  let blobFirst = false;
+
+  const imageOf = (event: Event): HTMLImageElement | null => {
+    const target = event.target as Element | null;
+    return target?.localName === "img" ? (target as HTMLImageElement) : null;
+  };
+
+  const keep = (address: string, picture: string) => {
+    if (picture.length > MOST_KEPT / 4 || kept.has(address)) return;
+    kept.set(address, picture);
+    size += picture.length;
+    for (const [oldest, text] of kept) {
+      if (size <= MOST_KEPT) break;
+      kept.delete(oldest);
+      size -= text.length;
+    }
+  };
+
+  /** Nothing came for an address: Clover is told, as the browser would have told it. */
+  const giveUp = (img: HTMLImageElement, address: string) => {
+    if (failed.size >= MOST_FAILED) failed.clear();
+    failed.add(address);
+    const was = held.get(img);
+    held.delete(img);
+    img.removeAttribute(ASKING);
+    // Still broken at its own address: Clover hears of it now.
+    if (img.src === address) img.dispatchEvent(new Event("error"));
+    // Something of the server's is in its place: the address back, which fails again.
+    else if (was?.shown && img.src === was.shown) img.src = address;
+    // Else Clover gave it another address meanwhile, which is asked for in its turn.
+  };
+
+  /** A picture given to an image, by the first of `ways` that can be tried. */
+  const put = (
+    img: HTMLImageElement,
+    address: string,
+    picture: string,
+    ways: Way[],
+  ) => {
+    for (const [at, way] of ways.entries()) {
+      const shown = way === "blob" ? blobAddress(picture) : picture;
+      if (!shown) continue;
+      held.set(img, { address, picture, shown, way, left: ways.slice(at + 1) });
+      img.src = shown;
+      return;
+    }
+    giveUp(img, address);
+  };
+
+  const order = (): Way[] => (blobFirst ? ["blob", "data"] : ["data", "blob"]);
+
+  const onError = (event: Event) => {
+    const img = imageOf(event);
+    if (!img) return;
+    const was = held.get(img);
+
+    if (was?.shown && was.picture && img.src === was.shown) {
+      // What was passed on did not show: the other way, then no more.
+      event.stopImmediatePropagation();
+      if (was.way === "blob") URL.revokeObjectURL(was.shown);
+      put(img, was.address, was.picture, was.left ?? []);
+      return;
+    }
+
+    // An image given no address has none on the web, whatever its page's is.
+    const address = img.getAttribute("src") ? img.src : "";
+    if (!originOf(address) || failed.has(address) || !can()) {
+      // Clover's to hear of, and to show as it does.
+      held.delete(img);
+      img.removeAttribute(ASKING);
+      return;
+    }
+    event.stopImmediatePropagation();
+    img.setAttribute(ASKING, "");
+    const before = kept.get(address);
+    if (before) return put(img, address, before, order());
+    held.set(img, { address });
+    /** The image still waits for this address: Clover has given it no other. */
+    const waits = () =>
+      held.get(img)?.address === address && img.src === address;
+    asks(address).then(
+      (passed) => {
+        const type = passed.type.split(";")[0].trim();
+        const came =
+          passed.status >= 200 && passed.status <= 299 && !!passed.blob;
+        const picture = came
+          ? `data:${type || "application/octet-stream"};base64,${passed.blob}`
+          : null;
+        if (picture) keep(address, picture);
+        if (!waits()) return;
+        if (!picture) return giveUp(img, address);
+        put(img, address, picture, order());
+        // Out of the page, its load is not heard here: nothing is left hiding it.
+        if (!img.isConnected) img.removeAttribute(ASKING);
+      },
+      () => {
+        if (waits()) giveUp(img, address);
+      },
+    );
+  };
+
+  const onLoad = (event: Event) => {
+    const img = imageOf(event);
+    if (!img?.hasAttribute(ASKING)) return;
+    img.removeAttribute(ASKING);
+    const was = held.get(img);
+    if (!was?.shown || img.src !== was.shown) return;
+    held.delete(img);
+    blobFirst = was.way === "blob";
+    // The picture is the element's now: its `blob:` address is let go of.
+    if (was.way === "blob") URL.revokeObjectURL(was.shown);
+  };
+
+  doc.addEventListener("error", onError, true);
+  doc.addEventListener("load", onLoad, true);
+  return () => {
+    doc.removeEventListener("error", onError, true);
+    doc.removeEventListener("load", onLoad, true);
+  };
+};

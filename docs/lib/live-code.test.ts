@@ -4,6 +4,8 @@ import {
   type CodeTree,
   type Knob,
   codeLines,
+  cssProperty,
+  htmlValue,
   initialValues,
   knobId,
   knobProps,
@@ -586,5 +588,89 @@ describe("knobProps", () => {
         animationTime: 0.09,
       },
     });
+  });
+});
+
+describe("htmlValue and cssProperty", () => {
+  it("says a fixed prop as HTML's code writes it, before its quotes", () => {
+    const said = (attribute: Record<string, unknown>) =>
+      htmlValue({ prop: "p", attribute: "p", ...attribute }, URL);
+    expect(said({ url: true })).toBe(URL);
+    expect(said({ template: "Document" })).toBe("document");
+    expect(said({ value: true })).toBe(true);
+    expect(said({ value: false })).toBe("false");
+    expect(said({ value: 400 })).toBe("400");
+    expect(said({ value: 'a "b" & c' })).toBe('a "b" & c');
+    expect(said({ value: { en: ["A label"] } })).toBe('{"en":["A label"]}');
+    expect(said({ value: ["a", "b"] })).toBe('["a","b"]');
+    // What HTML has no fixed attribute for.
+    expect(said({ knob: "p" })).toBeUndefined();
+    expect(said({ template: "Document", knob: "p" })).toBeUndefined();
+    expect(said({ style: [{ name: "height", value: 400 }] })).toBeUndefined();
+    expect(said({ entries: [{ name: "a", value: 1 }] })).toBeUndefined();
+    expect(said({ expression: "manifest.label" })).toBeUndefined();
+  });
+
+  it("is what HTML's code writes, for every kind of fixed value", () => {
+    const attrs = [
+      { prop: "iiifContent", attribute: "iiif-content", url: true },
+      { prop: "template", attribute: "template", template: "Gallery" },
+      { prop: "controls", attribute: "controls", value: false },
+      { prop: "panelOpen", attribute: "panel-open", value: true },
+      { prop: "height", attribute: "height", value: 400 },
+      { prop: "label", attribute: "label", value: { en: ["A label"] } },
+    ];
+    const { html } = code(
+      { url: URL, nodes: [{ jsx: "Viewer", html: "clover-viewer", attrs }] },
+      [],
+    );
+    for (const attribute of attrs) {
+      const value = htmlValue(attribute, URL);
+      expect(html).toContain(
+        value === true
+          ? ` ${attribute.attribute}`
+          : `${attribute.attribute}=${value!.includes('"') ? `'${value}'` : `"${value}"`}`,
+      );
+    }
+  });
+
+  it("writes a style's property as CSS does", () => {
+    expect(cssProperty("gridTemplateColumns", "1fr 2fr")).toEqual([
+      "grid-template-columns",
+      "1fr 2fr",
+    ]);
+    expect(cssProperty("height", 400)).toEqual(["height", "400px"]);
+    expect(cssProperty("margin", 0)).toEqual(["margin", "0"]);
+    expect(cssProperty("lineHeight", 1.5)).toEqual(["line-height", "1.5"]);
+    expect(cssProperty("--clover-items-height", 96)).toEqual([
+      "--clover-items-height",
+      "96",
+    ]);
+    // And as HTML's code says it.
+    const { html } = code(
+      {
+        url: URL,
+        nodes: [
+          {
+            jsx: "div",
+            html: "div",
+            attrs: [
+              {
+                prop: "style",
+                attribute: "style",
+                style: [
+                  { name: "height", value: 400 },
+                  { name: "gridTemplateColumns", value: "1fr 2fr" },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      [],
+    );
+    expect(html).toContain(
+      'style="height: 400px; grid-template-columns: 1fr 2fr"',
+    );
   });
 });

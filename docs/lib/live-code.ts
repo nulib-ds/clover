@@ -173,8 +173,17 @@ export interface CodeAttr {
    * named by `attribute`, as the site's twins do.
    */
   entries?: CodeEntry[];
-  /** Script of the host's own, as React writes it: `{manifest.label}`. */
+  /**
+   * Script of the host's own, as React writes it: `{manifest.label}`, or state its
+   * component declares (`CodeTree.state`), `{open}`. HTML writes none.
+   */
   expression?: string;
+  /**
+   * A resource given whole, as JSON (its text, `value`): React names it, a constant its
+   * module declares before the markup (`CodeTree.constants`), `{resource}`; HTML says its
+   * JSON where it is read, as Clover reads a content state's.
+   */
+  constant?: string;
 }
 
 /** An element in an example's code, and the elements in it. */
@@ -221,6 +230,19 @@ export interface CodeTree {
    * docs' examples write it.
    */
   component?: string;
+  /**
+   * Resources given whole, as JSON, each a constant React declares before its markup,
+   * after its imports, by the name its prop gives (`CodeAttr.constant`). HTML writes each
+   * where it is read.
+   */
+  constants?: { name: string; value: unknown }[];
+  /**
+   * State React's component declares before it returns its markup, each with what it
+   * starts as: `const [open, setOpen] = useState(true);`, which its props read
+   * (`expression`), as whether what a `PanelToggle` names is open. HTML's elements keep
+   * it themselves, so its code says none. Written only in a component (`component`).
+   */
+  state?: { name: string; setter: string; value: Plain }[];
 }
 
 export type Flavor = "react" | "html";
@@ -280,13 +302,16 @@ export function writtenOption(value: Plain, flavor: Flavor) {
   return typeof value === "string" ? `"${value}"` : `{${String(value)}}`;
 }
 
+/** An object's key as script writes it: a name bare, else quoted. */
+const keyOf = (key: string) =>
+  /^[A-Za-z_$][\w$]*$/.test(key) ? key : JSON.stringify(key);
+
 /** A plain value or data as React's code writes it: `{ en: ["…"] }`. */
 function literal(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(literal).join(", ")}]`;
   if (value && typeof value === "object") {
     const entries = Object.entries(value).map(
-      ([key, given]) =>
-        `${/^[A-Za-z_$][\w$]*$/.test(key) ? key : JSON.stringify(key)}: ${literal(given)}`,
+      ([key, given]) => `${keyOf(key)}: ${literal(given)}`,
     );
     return entries.length ? `{ ${entries.join(", ")} }` : "{}";
   }
@@ -315,6 +340,51 @@ const kebab = (name: string) =>
   name.startsWith("--")
     ? name
     : name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+
+/**
+ * A style's property as CSS writes it, from React's: its name in kebab case, and a number
+ * in pixels but where CSS takes it bare. What HTML's code says of a style, and what a
+ * place that builds the elements sets on them (`packages/clover-mcp/src/view.ts`).
+ */
+export const cssProperty = (
+  name: string,
+  value: Plain,
+): [name: string, value: string] => [
+  kebab(name),
+  typeof value === "number" &&
+  value !== 0 &&
+  !UNITLESS.has(name) &&
+  !name.startsWith("--")
+    ? `${value}px`
+    : String(value),
+];
+
+/**
+ * What a prop with a fixed value says in HTML, before its quotes: the resource's address,
+ * a template's word, text as it is, a number or a switch as text, data as JSON; `true`
+ * where the attribute is given bare. Nothing where HTML has no fixed attribute for it (a
+ * style, an object's keys, script, a value a knob sets). What HTML's code writes, and
+ * what a place that builds the elements sets on them
+ * (`packages/clover-mcp/src/view.ts`).
+ */
+export function htmlValue(
+  attribute: CodeAttr,
+  url: string,
+): string | true | undefined {
+  if (
+    attribute.style ||
+    attribute.entries ||
+    attribute.expression !== undefined
+  )
+    return undefined;
+  if (attribute.url) return url;
+  if (attribute.knob) return undefined;
+  if (attribute.template) return attribute.template.toLowerCase();
+  const { value } = attribute;
+  if (value === true) return true;
+  if (typeof value === "string") return value;
+  return typeof value === "object" ? JSON.stringify(value) : String(value);
+}
 
 interface Context {
   knobs: Knob[];
@@ -401,6 +471,39 @@ function scriptTokens(line: string): Token[] {
   }
   return tokens;
 }
+
+/**
+ * Data as script writes it, as lines, as Prettier lays them out: on one line where it
+ * fits, else a key or an item a line, each after a comma, a key that is a name unquoted
+ * (`id`, never `"@context"`). `lead` and `tail` are what the line around it says.
+ */
+function literalLines(
+  value: unknown,
+  indent: string,
+  lead: string,
+  tail: string,
+): string[] {
+  const one = `${indent}${lead}${literal(value)}${tail}`;
+  if (one.length <= WIDTH || !value || typeof value !== "object") return [one];
+  const list = Array.isArray(value);
+  const entries = list
+    ? (value as unknown[]).map((each) => ["", each] as const)
+    : Object.entries(value).map(
+        ([key, each]) => [`${keyOf(key)}: `, each] as const,
+      );
+  if (!entries.length) return [one];
+  return [
+    `${indent}${lead}${list ? "[" : "{"}`,
+    ...entries.flatMap(([key, each]) =>
+      literalLines(each, `${indent}  `, key, ","),
+    ),
+    `${indent}${list ? "]" : "}"}${tail}`,
+  ];
+}
+
+/** A constant React's module declares: a resource given whole, as JSON. */
+const constantLines = (name: string, value: unknown) =>
+  literalLines(value, "", `const ${name} = `, ";");
 
 /** A value as script writes it: `true`, `0.25`, `"auto"`. */
 const scripted = (value: Plain) =>
@@ -497,16 +600,7 @@ function styleTokens(
       const value = entry.knob
         ? knobTokens(entry.knob, context, flavor, "style")
         : flavor === "html"
-          ? [
-              plain(
-                typeof entry.value === "number" &&
-                  entry.value !== 0 &&
-                  !UNITLESS.has(entry.name) &&
-                  !entry.name.startsWith("--")
-                  ? `${entry.value}px`
-                  : String(entry.value),
-              ),
-            ]
+          ? [plain(cssProperty(entry.name, entry.value as Plain)[1])]
           : [
               typeof entry.value === "number"
                 ? num(String(entry.value))
@@ -598,12 +692,16 @@ function attrLines(
     return [
       [name, punct("={"), ...scriptTokens(attribute.expression), punct("}")],
     ];
-  if (attribute.url) {
-    if (html) return [[name, punct("="), str(quoted(context.url))]];
+  if (attribute.constant && !html)
+    return [[name, punct("={"), plain(attribute.constant), punct("}")]];
+  // HTML, where the value is fixed: one writer for the code and for the elements built.
+  const said = html ? htmlValue(attribute, context.url) : undefined;
+  if (said === true) return [[name]];
+  if (said !== undefined) return [[name, punct("="), str(quoted(said))]];
+  if (attribute.url)
     return context.whole
       ? [[name, punct("="), str(JSON.stringify(context.url))]]
       : [[name, punct("={"), plain("url"), punct("}")]];
-  }
   if (attribute.template && attribute.knob) {
     /*
      * A template the reader picks in the code (the Viewer's first example): React
@@ -637,11 +735,8 @@ function attrLines(
       ],
     ];
   }
-  if (attribute.template) {
-    if (html)
-      return [[name, punct("="), str(`"${attribute.template.toLowerCase()}"`)]];
+  if (attribute.template)
     return [[name, punct("={"), plain(attribute.template), punct("}")]];
-  }
   if (attribute.knob)
     return [
       [
@@ -653,21 +748,7 @@ function attrLines(
   const value = attribute.value;
   if (value === true) return [[name]];
   if (typeof value === "string")
-    return [
-      [name, punct("="), str(html ? quoted(value) : JSON.stringify(value))],
-    ];
-  if (html)
-    return [
-      [
-        name,
-        punct("="),
-        str(
-          quoted(
-            typeof value === "object" ? JSON.stringify(value) : String(value),
-          ),
-        ),
-      ],
-    ];
+    return [[name, punct("="), str(JSON.stringify(value))]];
   return [
     [
       name,
@@ -724,8 +805,12 @@ function nodeLines(
       ...(own ? { part: own, parts } : {}),
     });
   const name = html ? node.html : node.jsx;
-  // HTML sets an object by script, after the markup (`propertyLines`).
-  const tagged = (each: CodeAttr) => !(html && each.entries);
+  /*
+   * HTML sets an object by script, after the markup (`propertyLines`), and has no script
+   * of the host's in its markup: state is React's (`CodeTree.state`).
+   */
+  const tagged = (each: CodeAttr) =>
+    !(html && (each.entries || each.expression !== undefined));
   const attrs = node.attrs.filter(
     (each) => tagged(each) && written(each, context),
   );
@@ -855,11 +940,17 @@ export function codeLines(
     if (flavor === "react" || !tree.loaded)
       lines.push({ depth: 0, tokens: [] });
   }
-  for (const line of tree.before ?? [])
+  const script = (line: string) =>
     lines.push({
       depth: Math.floor(line.match(/^ */)![0].length / 2),
       tokens: line.trim() ? scriptTokens(line.trim()) : [],
     });
+  if (flavor === "react")
+    for (const { name, value } of tree.constants ?? []) {
+      constantLines(name, value).forEach(script);
+      script("");
+    }
+  (tree.before ?? []).forEach(script);
   if (tree.component && flavor === "react") {
     // A component returning its markup, as a file of the page's own is written.
     lines.push({
@@ -874,6 +965,14 @@ export function codeLines(
         punct("{"),
       ],
     });
+    for (const { name, setter, value } of tree.state ?? [])
+      lines.push({
+        depth: 1,
+        tokens: scriptTokens(
+          `const [${name}, ${setter}] = useState(${JSON.stringify(value)});`,
+        ),
+      });
+    if (tree.state?.length) lines.push({ depth: 0, tokens: [] });
     const several = tree.nodes.length > 1;
     const markup: Line[] = [];
     tree.nodes.forEach((node) =>
@@ -903,7 +1002,10 @@ export function codeLines(
   tree.nodes.forEach((node) => nodeLines(node, 0, context, flavor, lines));
   // A module's markup is a statement, as is markup after script: it ends in a semicolon,
   // as Prettier writes it.
-  if ((context.whole || tree.before?.length) && flavor === "react")
+  if (
+    (context.whole || tree.before?.length || tree.constants?.length) &&
+    flavor === "react"
+  )
     lines.at(-1)!.tokens.push(punct(";"));
   if (flavor === "html") lines.push(...propertyLines(tree.nodes, context));
   return lines;

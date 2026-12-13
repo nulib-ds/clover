@@ -23,6 +23,9 @@ deadline.
 - This repository is `nulib-ds/clover`: the package `@nulib/clover` in `packages/clover`
   (an npm workspace, with its own rules in `packages/clover/AGENTS.md`) and its
   documentation site at the root. The root is the site, private, and publishes nothing.
+  A second workspace, `packages/clover-mcp`, is Clover for MCP servers,
+  `@nulib/clover-mcp`, and the server it gives agents, which shows IIIF content in a
+  conversation too, with its own rules in `packages/clover-mcp/AGENTS.md` ("Packages").
 - The documentation site is Next.js 16 (App Router) with Nextra 4 (see "Nextra 4" below):
   its pages are MDX in `content/`, ordered by `_meta.ts` files; its frame is `app/`
   (`layout.tsx`, the page route `[[...mdxPath]]/page.tsx`, `not-found.tsx`); and its
@@ -1041,10 +1044,11 @@ deadline.
     playground's Open draw it: the accent's round fill and its white caret, the caret
     larger and heavier so it holds in a 16px tab. `app/icon.svg` is its source, and
     `npm run build:icons` (`scripts/build-icons.mjs`) draws `app/favicon.ico` (16, 32 and
-    48px) and `app/apple-icon.png` (180px, square, the accent to its edges) from it; run
-    it after changing the SVG, and commit all three. Tried and set aside that day: the
-    wordmark's C on the accent (it read as a crescent moon) and the stroke across a black
-    tile (at 16px, the "thin blue line" symbol).
+    48px) and `app/apple-icon.png` (180px, square, the accent to its edges) from it, and
+    Clover for MCP servers' icon, `packages/clover-mcp/plugin/icon.png` (128px, round;
+    2026-12-09); run it after changing the SVG, and commit all four. Tried and set aside
+    on 2026-10-30: the wordmark's C on the accent (it read as a crescent moon) and the
+    stroke across a black tile (at 16px, the "thin blue line" symbol).
   - The READMEs' hero (Mat, 2026-11-11: "evoke clover's modular capabilities across media
     types … think hero landing page graphic/superbowl commercial"; "make it look more flat
     at 0deg with a slight perspective as if I am looking up at it straight on. the items
@@ -1442,25 +1446,37 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
     `splitHtml`, its elements the package's build's, so a change to the elements shows
     there after `npm run build`). The docs import those two modules from the package's
     `e2e/`, plain data and a scene, so the page and the suite never drift apart.
+    `/test/fit` (2026-12-12) shows the fitter's worked questions
+    (`docs/lib/compose/fit-questions.ts`, "Agent tools (WebMCP)"), each fitted as the
+    page loads, over the docs' mocks and the site's own files (`/annotations/…`), an
+    AnnotationCollection with its first page, by the engine a server fits with, and
+    drawn as an agent's preview is (`docs/components/Clover4/DrawnLayout.tsx`), in a box
+    as wide as its switch says (360, 640 or 960px, a conversation's frame) or as its
+    corner is dragged, with what the frame gives a layout: its room, and heights by its
+    width (`docs/components/FitQuestions/`). Mat judges each layout there before its
+    rule is kept (the plan's fourth phase).
 - The package builds to `packages/clover/dist/`; the site's static assets are in `public/`.
 - Tests are colocated near code as `*.test.ts|tsx`: the package's, and the docs' own
   helpers in `docs/lib/` (the root `vitest.config.mjs`), run together through
   `vitest.workspace.mjs`, with the package's again on React 18
   (`packages/clover/vitest.react18.config.mjs`, its React installed in
-  `packages/clover/e2e/react18`; the root's React is 19, the docs') and the web
-  components' under Preact, as they ship (`packages/clover/vitest.preact.config.mjs`).
-  CI also builds the package and runs `npm run test:build`, the build's own checks and
+  `packages/clover/e2e/react18`; the root's React is 19, the docs'), the web
+  components' under Preact, as they ship (`packages/clover/vitest.preact.config.mjs`),
+  and Clover for MCP servers' (`packages/clover-mcp/vitest.config.mjs`).
+  CI also builds the packages and runs `npm run test:build`, each build's own checks and
   budgets, and in a job of its own `npm run check:first-view -w @nulib/clover`, the sizes
   the site states held to what Chrome fetches (2026-12-06; `packages/clover/AGENTS.md`,
   "Build and test"): both are jobs of the Tests workflow, so a release and the docs'
   deploy wait for each.
   The end-to-end suites run locally only (`npm run e2e`): the package's
-  (`packages/clover/e2e/`), then the docs site's (`e2e/` at the root, `npm run e2e:docs`,
-  Chromium over `npm run dev`, a running one reused), which checks the agent tools with a
-  stand-in `document.modelContext`. Against a build instead: `npm run build:docs` (in a
-  copy of the tree while `npm run dev` runs), `node e2e/serve.mjs` (`out/` as Pages
-  serves it, its base path taken off), then `DOCS_URL=http://localhost:4400 npm run
-e2e:docs`.
+  (`packages/clover/e2e/`), then Clover for MCP servers' (`packages/clover-mcp/e2e/`,
+  its viewer app in a host's frame, and what its server shows there, which builds that
+  package first), then the docs
+  site's (`e2e/` at the root, `npm run e2e:docs`, Chromium over `npm run dev`, a running
+  one reused), which checks the agent tools with a stand-in `document.modelContext`.
+  Against a build instead: `npm run build:docs` (in a copy of the tree while
+  `npm run dev` runs), `node e2e/serve.mjs` (`out/` as Pages serves it, its base path
+  taken off), then `DOCS_URL=http://localhost:4400 npm run e2e:docs`.
 
 ## Nextra 4
 
@@ -1471,6 +1487,12 @@ e2e:docs`.
   starts with `"use client"`. `next/router` is gone: `useRouter` from `docs/lib/router.ts`
   gives the old `query` (read once the page hydrates, `isReady`), `pathname`, `basePath`
   and `push` / `replace` (`shallow` moves through the history API).
+- One route serves every MDX page (`app/[[...mdxPath]]/page.tsx`), so in a build a client
+  component one page imports loads on every docs page (2026-12-12: the colors page's
+  contrast guide loads on the Rights page). A page's component that imports much, or
+  imports what must load later (the agent tools' engine, `docs/lib/compose/`), is
+  loaded where it is used: a `"use client"` module that gives it through `next/dynamic`
+  (`docs/components/FitQuestions/LoadFitQuestions.tsx`, `DynamicImports/`).
 - Front matter is compiled to `export const metadata`: an MDX page never exports another
   `metadata`.
 - A folder's own page is its `index.mdx` with `asIndexPage: true` in its front matter, so
@@ -1514,7 +1536,10 @@ e2e:docs`.
 ## Build, Test, and Development Commands
 
 - `npm run dev`: start the docs site locally at `http://localhost:3000`.
-- `npm run build`: build `@nulib/clover` (Vite-based, writes to `packages/clover/dist/`).
+- `npm run build`: build `@nulib/clover` (Vite-based, writes to `packages/clover/dist/`),
+  then `@nulib/clover-mcp`, which is built over it (`packages/clover-mcp/dist/`).
+  `npm run build -w @nulib/clover` builds Clover alone, as the docs' build and the
+  first-view job do.
 - `npm run build:docs`: build the Next.js docs site. Not while `npm run dev` is running:
   both write to `.next/`, and the build leaves the dev server failing with "Cannot find
   module './NNNN.js'". Stop the dev server first, or after a build clear `.next/` and
@@ -1524,8 +1549,9 @@ e2e:docs`.
 - `npm run coverage`: run tests with coverage reports (text/json/html).
 - `npm run lint`: Prettier check + ESLint 9 (`eslint.config.mjs`, a flat config; Next 16
   has no `next lint`). It lints the package's source, `app/` and `docs/lib/`, as
-  `next lint` did. The React Compiler rules of eslint-plugin-react-hooks 7 are off
-  (99 hits in code that passed before); turn them on deliberately.
+  `next lint` did, and all of `packages/clover-mcp`. The React Compiler rules of
+  eslint-plugin-react-hooks 7 are off (99 hits in code that passed before); turn them on
+  deliberately.
 - `npm run typecheck`: TypeScript project checks.
 
 ## Keep the checks clean
@@ -1666,6 +1692,58 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
 
 - `packages/clover` is `@nulib/clover`, the composable 4.x Clover, as an npm workspace.
   Its own rules are in `packages/clover/AGENTS.md`.
+- `packages/clover-mcp` is `@nulib/clover-mcp`, Clover for MCP servers (Mat, 2026-12-06:
+  "propose moving clover mcp entirely to @nulib-ds/clover as a package within it"; then,
+  of the plan, 2026-12-08: "let's move forward with this."): `CloverUIResource`, which
+  gives a server Clover's Viewer as an MCP App, the viewer app, one HTML file built over
+  `@nulib/clover`'s own build, so a tool's result is shown in the conversation it was
+  called from. It came from `nulib-labs/clover-mcp` (0.3.0, on Clover 3.x), its API kept
+  so a server built on 0.3.0 upgrades by changing a version. Since 2026-12-09 (Mat:
+  "Start phase 2") it is a server for coding agents too, ready to run,
+  `npx -y @nulib/clover-mcp` (its command, `dist/bin.js`, over stdio): the docs' agent
+  tools that need no page, from the docs' own engine, bundled as it is built ("Agent
+  tools (WebMCP)", "One engine, two places"). It serves over HTTP too, on the computer
+  that runs it alone and at a secret path, for a host on the web, as ChatGPT is, that
+  reaches it through a tunnel (`--http <port>`; Mat, 2026-12-11: "I also want to tese
+  this in chatgpt somehow", then "Yes, add it"). And that server shows IIIF content in the
+  conversation (Mat, 2026-12-09: "Start phase 3"), in a host that shows MCP Apps: its
+  third tool, `clover_preview_layout`, shows a resource in the Viewer or in a layout the
+  engine checked, opened at a place, with annotations made in the conversation, or as
+  places side by side, each checked against the resource and written as IIIF Clover
+  reads, with nothing written to the resource. A resource may be given whole, as JSON,
+  made in the conversation or a published one reshaped (Mat, 2026-12-12: "any iiiif
+  resource clover handles should be able to be handed direct as on the fly created
+  json"; "the resources themselves are also shiftable"), wherever the tools take one
+  ("Agent tools (WebMCP)"). The server is titled as Mat named it
+  (2026-12-09: "Clover - Design a user experience rooted in IIIF", `homeTagline` after
+  "Clover", with the site's icon), and a Claude plugin's manifest for it is in
+  `packages/clover-mcp/plugin`, installed and listed nowhere. No origin is named for an
+  item (Mat, 2026-12-09: "All items should be viewable. there should not need to be
+  manual process for allowed origin on items being opened."): what a host keeps the
+  viewer app from loading, the app asks that server for, which reads the public web
+  for it (2026-12-10), a `Video` or a `Sound` by its file, streaming media (`m3u8`)
+  and the Map component's basemap and georeferenced images among it (Mat, the same
+  day: "do video, sound, streaming media, and mapping."); the last two come through
+  the `fetch` a page gives Clover, which hls.js and MapLibre ask through since then
+  (`packages/clover/AGENTS.md`, "Every request to a server goes through
+  `cloverFetch`"). It asks by a read of the server's resource, or, where a host passes
+  no read on, as ChatGPT does not, by a tool of the server's that a host offers the app
+  alone and no model, `clover_read_web` (Mat, 2026-12-12: "Yes, add it"). What it
+  shows follows the host's light or dark theme, in Clover's
+  palette for it, on the host's own background where Clover's colors keep WCAG's
+  contrast there, and in the host's font (Mat, 2026-12-11: "Follow Claude's theme", then
+  "can you follow claude font as well"; Clover's own light look whatever the host, from
+  2026-12-10, until then), and in another look only where the person's prompt asks for
+  one or suggests it (Mat, 2026-12-10: "only switch clover colors/fonts/stylings if
+  requested suggested as part of prompts. do be suggestable to this but don't make the
+  decision unless pushed."): the tool's `styling`, held to WCAG's contrast. Its rules are in
+  `packages/clover-mcp/AGENTS.md`, and a change a server's author or an agent's user
+  could notice gets an entry under `## Unreleased` in its own `CHANGELOG.md`. It is
+  `private`, with no release yet: its version, how it is released beside Clover and who
+  maintains it are Mat's to decide (the plan,
+  https://claude.ai/artifact/W9A2ahuFVXrMMDt3eL27mK, lists what is his), and until he
+  does, `npm run version:packages` and the Release workflow know only `@nulib/clover`.
+  What follows in this section is `@nulib/clover`'s.
 - Publishing (Mat, 2026-10-27: a beta first, 4.0.0 later that week): the package is
   public and ready to publish, but for its `version`, which is Mat's, as publishing is.
   `publishConfig` gives `access: public`; its `tag: beta`, which held the betas off
@@ -2034,7 +2112,13 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   first, above all those that compose a Clover example as they go, and never the examples'
   sample material. They are lean (Mat, 2026-10-26: "let's also try to be lean and not
   overload tools") and written to grow with Clover ("Built to grow", below).
-  `nulib-labs/clover-mcp`, 3.x's MCP server, is context only; updating it is separate work.
+  Clover for MCP servers, `@nulib/clover-mcp`, is a package here since 2026-12-08
+  ("Packages"): it shows Clover's Viewer in a conversation, and since 2026-12-09 its
+  server for coding agents offers the two tools that need no page,
+  `clover_suggest_layout` and `clover_compose_layout`, to an agent with no browser, from
+  this engine and never from a copy of it ("One engine, two places", below), and a
+  `clover_preview_layout` of its own, which shows a layout in the conversation where
+  the docs' draws one on a page.
 - What an agent is told first is what Clover handles (Mat, 2026-12-06: "I want agents
   immediately aware of capability", "both about composability but also domain focused
   research and comparison of documents/annotations", "ready to go comprehensive modality
@@ -2054,7 +2138,9 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   `custom-elements.json`, and, in a project with Clover installed, the guide the package
   carries, `node_modules/@nulib/clover/llms.txt` ("What agents and crawlers read"); with
   Chrome DevTools' MCP server it can call a page's tools too, where the browser offers
-  WebMCP.
+  WebMCP. Clover for MCP servers' server gives such an agent the first two tools
+  themselves ("One engine, two places"); it is not released, so `llms.txt` and the guide
+  say nothing of it yet, and naming it there is Mat's to decide.
 - `clover_suggest_layout` finds the parts for needs, in a reader's words or by name ("3d",
   "captions", "Items"), for a resource's address, or both: each part with its props and
   docs, and a layout to start from; it answers "does Clover handle…?" too. A need may
@@ -2100,8 +2186,41 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   saying so with its code (`TITLE_EACH`, `layout.ts`); a preview gives its Label a heading
   at its frame's level and says so; the Viewer titles itself. A suggestion for a need that
   is comparing starts in that shape (2026-12-07): its layout has `resources`, the two
-  samples, with a note to put the addresses chosen in their place, and no Split, whose
+  samples, with a note to put the resources chosen in their place, and no Split, whose
   panes are one Root's.
+- Layouts are fitted to a question (2026-12-12, Mat: "Start phase 4"; the plan's fourth
+  phase): `fit.ts`, plain data in, a layout out, from what was asked (a need's words,
+  words to search for), what each resource has (`hasOf`), how much there is, and the
+  frame (a Split goes by its own width). Its rules are in its header, each a worked
+  question in `fit-questions.ts`, held by `fit.test.ts` and drawn on `/test/fit`: the
+  Body beside Annotations, Search (its words filled in), the Transcript, the Map or
+  Contents where it is asked for and the resource has it, two or more of them in a
+  Panel; two to four resources a Root each, side by side, the Body over what was asked
+  for in a box that scrolls; a Collection, or more than four (one Collection made of
+  them, `gatheredOf`, `collectionOf`), in the Gallery; a long paged document in
+  Document; else the Viewer. Annotations given as the resource (2026-12-12, Mat: "yes
+  build fit rules", then, judged on `/test/fit`, "keep them") are shown where Clover
+  opens them, whatever is asked: georeferences alone, the Map by itself, every image
+  over one map; on two Manifests or more, the Gallery, a cell for each, each opening in
+  its Manifest; on one, the Body beside Annotations; an AnnotationCollection is told by
+  its first page, which its caller reads (`structureRead`). A Collection is the Gallery,
+  whatever is asked of it. A need a resource cannot meet is said, never drawn as an
+  empty box, and one that what Clover reads only as it opens may meet (a Collection's
+  members, the Manifests annotations are on) is said not to be known, never to be
+  missing. Clover for MCP servers' preview fits with it (`needs`, `search`,
+  `resources`), and `clover_suggest_layout` arranges what it places the same way
+  (`arrange.ts`): the title over a Split, the Body and Items as a pager in its first
+  pane, what sits beside it in its second, the golden share of the width (38.2%, between
+  14rem and 24rem), scrolling in itself and floating over the Body where the two do not
+  fit. That pane has a toggle among the Body's controls, and its handle dragged past
+  half its narrowest shuts it (Mat, 2026-12-12: "lean into building panes with visible
+  toggles and ones that can be dragged to close using the split."): a `PanelToggle`
+  naming the pane by its `id` (`toggleFor`), whose state React's code holds (`open`,
+  `hidden`, `write.ts`; `toggledIds`, `layout.ts`) and HTML's element keeps itself,
+  named Clover's "More information", in Clover's interface language (Mat, 2026-12-12:
+  "Keep it"). A box that scrolls holds only Clover's lists and the Panel, whose radios
+  and tab panel take focus (WCAG 2.1.1); a part that is text alone goes under it, in
+  none.
 - What a page builds with Clover is answered with Clover, and with what is the page's
   (Mat, 2026-12-07: "fix the tool gaps so agents will lead users to to clover for this
   type of answer", of a research tool that facets many collections, picks items in a
@@ -2170,6 +2289,34 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   on the first call, the preview's renderer (`AgentPreview.tsx`) on the first preview; the
   docs' e2e suite (`e2e/specs/agent-tools.spec.ts`, with a stand-in
   `document.modelContext`) checks that neither loads sooner, so keep it so.
+- One engine, two places (2026-12-09). The tools that need no page are the engine's own
+  to answer: `docs/lib/compose/run.ts` names them (`ENGINE_TOOLS`) and answers them
+  (`runTool`). A docs page calls it (`docs/lib/webmcp/run.ts`, which keeps the preview
+  and what else is the page's), and so does the server for coding agents in Clover for
+  MCP servers (`packages/clover-mcp/src/engine.ts`, the one module there that imports
+  the docs, the engine bundled into its build), so the two never answer differently.
+  The server gives each of those tools as it is defined here, word for word. So nothing
+  in such a tool says where it runs: no browser, page, preview or WebMCP in its name,
+  title, description or schema (`tools.test.ts`), and its answers hold on a server too
+  (a resource that could not be read says that, read from a web page, it must also
+  allow other sites; the note on a resource says the tools do not control it).
+  `readResource` takes the `fetch` it reads with: a page's is the browser's, and the
+  server's is its own, which keeps to the public web and says why it will not read an
+  address by throwing `Refused`, whose message is the answer. The reader lets go of an
+  answer it does not read to its end, so a server's process is never held open by one.
+  A change to the engine is checked both ways: the docs' tests, and the package's
+  (`npm run build`, then `npm run test:build`, which holds the built server's tools and
+  answers to the docs' source).
+  The server's `clover_preview_layout` is its own tool, with the docs' name, title and
+  `layout` (`packages/clover-mcp/src/preview.ts`): it shows a layout in a conversation,
+  through the package's viewer app, so its description and its other inputs are the
+  package's. It takes from the engine what a page's preview does, and never a copy: the
+  check (`checkLayout`), the plan (`planPreview`, whose `frame` is `own` there: a
+  conversation's frame is a document by itself, with no heading of a page's over it, so
+  titles are as the layout gives them), and the tree a layout's code is written from,
+  each attribute as the docs' HTML writer says it and each style as CSS does
+  (`htmlValue`, `cssProperty`, `docs/lib/live-code.ts`). So a conversation shows what
+  the layout's HTML would, and a change to how a prop is written in HTML reaches both.
 - A resource is read for its structure alone, and what is read is untrusted
   (`docs/lib/compose/read-resource.ts`, `structure.ts`): an `http:` or `https:` address,
   or a content state as the package decodes one (`core/content-state-reader.ts`), fetched
@@ -2182,8 +2329,33 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   `LIMITS` it says so (`truncated`). Its text is counted too (2026-12-06): captions, and
   the other `supplementing` annotations of text (`texts`: a page's words, a transcription,
   a translation), which with a search service or a plain-text rendering are what `hasOf`
-  calls text. The answer marks the resource `untrusted: true` and says what it did not
-  read.
+  calls text. Annotations given as the resource are read too (2026-12-12), as Clover's
+  loader opens them: an Annotation, an AnnotationPage, or an AnnotationCollection by the
+  page it holds or its first page, which `structureRead` reads as the resource was read
+  (`firstPageOf`), and no further; their targets counted (`targets`: the Manifests their
+  `partOf` names, their views, and those naming none), Presentation 2's AnnotationList
+  and Layer as those. The answer marks the resource `untrusted: true` and says what it
+  did not read.
+- A resource may be given whole, as JSON, in place of its address (Mat, 2026-12-12:
+  "any iiiif resource clover handles should be able to be handed direct as on the fly
+  created json", and "Clover is not just about showing resources that already exist in
+  digital collections, but creating new ones and reimagining resources as mutable
+  objects"): one made for a page or a conversation, or a published one reshaped, as an
+  object or its JSON's text, wherever a tool takes a resource (`clover_suggest_layout`'s
+  `resource`, a layout's `resource` and `resources`, the server's preview). What is
+  given whole is what Clover's loader shows as it is given, never a content state or a
+  resource only named, which the loader follows to its address and the reader reads
+  from there (`wholeOf`, held to the loader, as an object and as text, by
+  `read-resource.test.ts`). It is read as it is given, with nothing fetched, held to
+  `MOST_BYTES`, and its structure read as an address's answer is; an answer has no
+  `address` for it and never says its JSON again (`resourceNamed`: "the resource given
+  as JSON"). A layout holds it as its JSON's text on one line (`resourceText`,
+  `layout.ts`), so the same resource given twice is one, and its code declares it: in
+  React a constant the module declares before the markup, `const resource = {…};` laid
+  out as Prettier would (`CodeTree.constants`, `literalLines`, `live-code.ts`), named
+  `resource1` to `resource4` side by side, and in HTML its JSON in `iiif-content`, which
+  the Root's and the Viewer's specs say they take. A suggestion for one leaves it out of
+  its layout and says so, as the agent gave it already.
 - A preview is an example, held to WCAG 2.2 AA as every example is. It takes the place of
   the first example frame the page shows, in document order, never one it hides, as Get
   started hides the setups not chosen (`preview-store.ts`), until the reader presses "Show
@@ -2250,6 +2422,10 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
     as an element (`<word>ElementGzip` in `build/element-size.mjs`'s `PAGES`, Default's being
     `webComponentsGzip`), which its page's head shows beside React's; and its use case
     in `use-cases.ts`, as its page's lede ends.
+  - A new element of the page's own a layout may hold (`ELEMENTS`, `layout.ts`): Clover
+    for MCP servers' viewer app builds only those it knows (`PLAIN_ELEMENTS`,
+    `packages/clover-mcp/viewer/src/elements.ts`), and its test fails until the two are
+    alike. A new part needs nothing there: the app loads every element of Clover's.
   - A new prop: its spec's attribute is enough; its description opens "Alone:" or "Inside a
     root:" where it is read in one place only. A prop only code can give (a function) goes
     in the spec's `properties`, and a layout leaves it out with a note. A callback's event
@@ -2275,6 +2451,10 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
     `page`, never left for an agent to assume of Clover, and what only code gives its
     parts for it is its `code`, each a code prop its part has (`catalog.test.ts`); one
     with a `page` and no sample is listed with a note, never placed.
+  - A new rule for fitting a layout to a question: a worked question in
+    `fit-questions.ts`, which `fit.test.ts` then holds and `/test/fit` draws, judged by
+    Mat there before the rule is kept; a part that sits beside the Body, its line in
+    `SIDES` (`arrange.ts`).
   - A new section a Panel shows by itself: its word in `PANEL_SECTIONS` (`suggest.ts`),
     which `catalog.test.ts` holds to the package's `PanelSection`.
   - Something new to find in a resource (a format, a service, a motivation): a count in
@@ -2285,10 +2465,13 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   - A new tool, with Mat's agreement: a name in `TOOL_NAMES`, a definition in
     `agentTools()` (`tools.ts`), its description and schema from the catalog, never lists
     written into it, and a case in `run.ts` that works through the engine
-    (`tools.test.ts` fails while a name has no runner). It registers itself, and
-    `llms.txt` lists it. The e2e stand-in's `open` waits for the tools by count (three),
-    and the suite's first test lists their names, titles and hints, and how many the page
-    had as its hold on them ended.
+    (`tools.test.ts` fails while a name has no runner). One that needs no page is named
+    in `ENGINE_TOOLS` and answered by `runTool` (`docs/lib/compose/run.ts`) instead, and
+    the server for coding agents then offers it with no more, so its words say nothing of
+    a page ("One engine, two places"). It registers itself, and `llms.txt` lists it. The
+    e2e stand-in's `open` waits for the tools by count (three), and the suite's first
+    test lists their names, titles and hints, and how many the page had as its hold on
+    them ended.
   - A new tool or answer: check it in `e2e/specs/agent-tools.spec.ts`, and say what a
     reader can now ask, in a reader's words, on Build with an agent, which never names the
     tools or says how they work.

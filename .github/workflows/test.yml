@@ -42,12 +42,14 @@ jobs:
       - name: Run tests
         run: npm run test:ci
 
-      # The package as consumers get it: its entries, what each loads and when, and
-      # `<clover-viewer>` built with Preact, each held to its budget (`build/*.test.mjs`).
-      - name: Build the package
+      # The packages as consumers get them. Clover: its entries, what each loads and
+      # when, and `<clover-viewer>` built with Preact, each held to its budget. Clover for
+      # MCP servers, built over it: its library, the viewer app's one page, and its
+      # example server over stdio (each package's `build/*.test.mjs`).
+      - name: Build the packages
         run: npm run build
 
-      - name: Check the build
+      - name: Check the builds
         run: npm run test:build
 
   # The sizes the site states for each page's first view, held to what Chrome fetches
@@ -71,7 +73,7 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Build the package
-        run: npm run build
+        run: npm run build -w @nulib/clover
 
       - name: Check the sizes against a browser
         run: npm run check:first-view -w @nulib/clover

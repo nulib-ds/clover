@@ -172,6 +172,30 @@ test("writes a layout's code, or says what is wrong and how to put it right", as
   });
 });
 
+test("suggests for annotations given as the resource, where Clover opens them", async ({
+  page,
+  baseURL,
+}) => {
+  await open(page, "/docs/composing");
+  const address = `${baseURL}/annotations/james-turner.json`;
+  const answer = await call(page, "clover_suggest_layout", {
+    resource: address,
+  });
+  expect(answer).toMatchObject({
+    ok: true,
+    resource: { address, untrusted: true },
+    has: [
+      {
+        capability: "annotations",
+        evidence: "15 annotations (tagging) on 12 views of 12 Manifests",
+      },
+    ],
+    notes: expect.arrayContaining([
+      "Annotations on 12 Manifests: a Root opens the Manifest the first one is on, at its view, and the Viewer in its Gallery template shows a cell for each annotation, each opening in its Manifest.",
+    ]),
+  });
+});
+
 test("suggests from a resource's structure, never its words, marked untrusted", async ({
   page,
   baseURL,
@@ -184,11 +208,13 @@ test("suggests from a resource's structure, never its words, marked untrusted", 
   expect(answer).toMatchObject({
     ok: true,
     resource: { address, untrusted: true },
+    // Its title over a Split: the Body, and beside it the Panel of all it has.
     layout: {
       resource: address,
-      parts: [{ part: "Label" }, { part: "Body" }, { part: "Panel" }],
+      parts: [{ part: "Label" }, { part: "Split" }],
     },
   });
+  expect(JSON.stringify(answer.layout)).toContain('{"part":"Panel"}');
   expect(
     (answer.has as { capability: string }[]).map((each) => each.capability),
   ).toEqual(
@@ -459,6 +485,62 @@ test("compares resources side by side: suggested, written and previewed, each ti
   expect(await violations(page)).toEqual([]);
 });
 
+/*
+ * A resource made or reshaped by the agent, given whole, as JSON (Mat, 2026-12-12): shown
+ * as it is given, its code declaring it, and never said back in the answer.
+ */
+test("previews a resource the agent made, as JSON, and writes it into the code", async ({
+  page,
+  baseURL,
+}) => {
+  await open(page, "/docs/composing");
+  const catalog = await page.evaluate(
+    async (address) => (await fetch(address)).json(),
+    `${baseURL}/mocks/paged/manifest.json`,
+  );
+  const title = "Four pages, chosen";
+  // Reshaped: four of the catalog's pages, each a view of its own (`individuals`), where
+  // the catalog's `paged` would pair them.
+  const made = {
+    ...catalog,
+    id: "https://iiif.example.org/made/manifest",
+    label: { en: [title] },
+    behavior: ["individuals"],
+    items: catalog.items.slice(2, 6),
+    structures: undefined,
+  };
+  const layout = {
+    resource: made,
+    parts: [
+      { part: "Label", props: { as: "h2" } },
+      { part: "Body" },
+      { part: "Items" },
+    ],
+  };
+  const answer = await call(page, "clover_preview_layout", { layout });
+  expect(answer).toMatchObject({
+    ok: true,
+    shows: "Label, Body and Items",
+    over: "the resource given as JSON",
+  });
+  expect(JSON.stringify(answer)).not.toContain(title);
+
+  const preview = page.getByRole("group", { name: "Preview from your agent" });
+  const example = preview.getByRole("group", { name: "Example" });
+  await expect(
+    example.getByRole("heading", { level: 2, name: title }),
+  ).toBeVisible();
+  await expect(
+    example.getByRole("listbox", { name: "Items" }).getByRole("option"),
+  ).toHaveCount(4);
+  // Its code declares it, as a constant the module holds, and reads it where it is shown.
+  const code = preview.locator("code").first();
+  await expect(code).toContainText("const resource = {");
+  await expect(code).toContainText("<Clover.Root iiifContent={resource}>");
+
+  expect(await violations(page)).toEqual([]);
+});
+
 test("says when a preview's resource could not be loaded, or its layout does not hold", async ({
   page,
   baseURL,
@@ -576,6 +658,66 @@ test("previews an agent's layout, brought into view without moving focus", async
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe(
     "BODY",
   );
+
+  // axe, on the preview: no serious or critical violations.
+  expect(await violations(page)).toEqual([]);
+});
+
+test("previews what sits beside the Body with its toggle, shut by a press or a drag", async ({
+  page,
+}) => {
+  await open(page, "/docs/annotations");
+  expect(await call(page, "clover_preview_layout", {})).toMatchObject({
+    ok: true,
+    shows: "Split, SplitPane, Body, PanelToggle, SplitHandle and Annotations",
+  });
+  const preview = page.getByRole("group", { name: "Preview from your agent" });
+  const example = preview.getByRole("group", { name: "Example" });
+  // The pane's toggle is among the Body's controls, naming the pane.
+  const toggle = example.getByRole("button", { name: "More information" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const id = await toggle.getAttribute("aria-controls");
+  const pane = page.locator(`[id="${id}"]`);
+  await expect(pane.getByRole("list").first()).toBeVisible();
+
+  // A press shuts it, and another opens it again (WCAG 2.5.7: a press does what a drag does).
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(pane).toBeHidden();
+  await expect(example.getByRole("separator")).toBeHidden();
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(pane).toBeVisible();
+  // Opened, it slides in, and its handle with it: wait until it is in place (no
+  // `data-shutting`), so the handle is pressed where it rests.
+  await expect(pane).not.toHaveAttribute("data-shutting");
+
+  // The handle dragged past half the pane's narrowest shuts it, focus going to the toggle.
+  const handle = example.getByRole("separator");
+  const box = (await handle.boundingBox())!;
+  const width = (await pane.boundingBox())!.width;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + width, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(pane).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toBeFocused();
+
+  // React's code holds whether it is open; HTML's toggle keeps it itself.
+  const react = await preview
+    .locator('[data-code-flavor="react"]')
+    .first()
+    .textContent();
+  expect(react).toContain("useState(true)");
+  expect(react).toContain("hidden={!open}");
+  const html = await preview
+    .locator('[data-code-flavor="web-components"]')
+    .first()
+    .textContent();
+  expect(html).toContain('<clover-panel-toggle controls="annotations-pane">');
+  expect(html).not.toContain("hidden");
 
   // axe, on the preview: no serious or critical violations.
   expect(await violations(page)).toEqual([]);

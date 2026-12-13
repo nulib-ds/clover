@@ -4,6 +4,7 @@ import {
   findPart,
   findTemplate,
 } from "docs/lib/compose/catalog";
+import { wholeOf } from "docs/lib/compose/read-resource";
 
 /**
  * A layout, as the compose helpers take it (AGENTS.md, "Agent tools (WebMCP)"): plain
@@ -53,7 +54,10 @@ export interface ElementNode {
 export type LayoutNode = PartNode | ElementNode;
 
 export interface ViewerLayout {
-  /** What to show: a Manifest, Collection or Canvas by its address, or a content state. */
+  /**
+   * What to show: a Manifest, Collection or Canvas by its address, a content state, or
+   * the resource itself, given whole as JSON (`wholeOf`), held as its text.
+   */
   resource?: string;
   /** Or several to compare, each in a Viewer of its own, side by side. */
   resources?: string[];
@@ -111,6 +115,38 @@ export const titled = (nodes: LayoutNode[]): boolean =>
 
 /** Props any part or element takes as the page's own: written as HTML writes them. */
 export const OWN_PROPS = ["id", "className", "style"] as const;
+
+/**
+ * The ids a layout's `PanelToggle`s name of its own parts and elements (`controls`), each
+ * shown and hidden by its toggle: state React's code declares for it (`write.ts`) and a
+ * preview holds (`DrawnLayout.tsx`). HTML's toggle keeps it itself, by the `hidden` of
+ * what it names, so its code says nothing of it.
+ */
+export function toggledIds(nodes: readonly LayoutNode[]): string[] {
+  const ids = new Set<string>();
+  const named: string[] = [];
+  const walk = (each: readonly LayoutNode[]) => {
+    for (const node of each) {
+      if (typeof node.props?.id === "string") ids.add(node.props.id);
+      const controls =
+        "part" in node && node.part === "PanelToggle"
+          ? node.props?.controls
+          : undefined;
+      if (typeof controls === "string") named.push(controls);
+      walk(node.children ?? []);
+    }
+  };
+  walk(nodes);
+  return [...new Set(named)].filter((id) => ids.has(id));
+}
+
+/**
+ * What a layout is told of a `PanelToggle` that names nothing it holds: the toggle shows
+ * and hides what its `controls` names, by its `id`, and React's code holds whether that
+ * is open only for a part or element of the layout.
+ */
+export const CONTROLS_NOTE =
+  "A PanelToggle shows and hides what `controls` names, by its `id`: name a SplitPane or other part of this layout, given that `id`. React's code holds whether it is open only for what the layout has; HTML's finds any element of the page.";
 
 /** The closest of some names to one that is not among them, for "Did you mean…". */
 export function closest(name: string, names: readonly string[]) {
@@ -462,6 +498,20 @@ export interface Checked {
 const RESOURCE_NOTE =
   "Read `iiifContent` as the layout's `resource`, which the code writes there.";
 
+/**
+ * A resource as a layout holds it, as text: an address or a content state as given, or
+ * the resource itself, given whole as JSON (`wholeOf`), an object or its text, held as
+ * JSON's text on one line, which the code writes (`write.ts`) and Clover reads as it
+ * reads a content state's.
+ */
+export const resourceText = (value: unknown): string | undefined => {
+  if (isObject(value)) return JSON.stringify(value);
+  if (typeof value !== "string") return undefined;
+  // Its JSON's text, as one line, however it was laid out.
+  const whole = wholeOf(value);
+  return whole ? JSON.stringify(whole) : value.trim() || undefined;
+};
+
 /** A layout, checked against Clover's parts, props and templates, and read as its code is. */
 export function checkLayout(input: unknown): Checked {
   const issues: Issue[] = [];
@@ -474,29 +524,24 @@ export function checkLayout(input: unknown): Checked {
     issues.push({ level: "error", at: "", says: "A layout is an object." });
     return done();
   }
-  let resource =
-    typeof input.resource === "string" && input.resource.trim()
-      ? input.resource.trim()
-      : undefined;
+  let resource = resourceText(input.resource);
   if (input.resource !== undefined && !resource)
     issues.push({
       level: "error",
       at: "resource",
-      says: "The resource is an address, or a content state, as text.",
+      says: "The resource is an address or a content state, as text, or the resource itself, as JSON.",
     });
   // Resources to compare, side by side: two to four, in place of the one.
   let resources: string[] | undefined;
   if (input.resources !== undefined) {
     const given = Array.isArray(input.resources)
-      ? input.resources.map((each) =>
-          typeof each === "string" ? each.trim() : "",
-        )
+      ? input.resources.map((each) => resourceText(each) ?? "")
       : undefined;
     if (!given || given.some((each) => !each))
       issues.push({
         level: "error",
         at: "resources",
-        says: "Resources are a list of addresses, or content states, as text: two to four, shown side by side.",
+        says: "Resources are a list, each an address or a content state, as text, or the resource itself, as JSON: two to four, shown side by side.",
       });
     else if (given.length > MOST_BESIDE)
       issues.push({
@@ -508,7 +553,7 @@ export function checkLayout(input: unknown): Checked {
       issues.push({
         level: "note",
         at: "resources",
-        says: "Read the one address in `resources` as the layout's `resource`.",
+        says: "Read the one resource in `resources` as the layout's `resource`.",
       });
       resource ??= given[0];
     } else if (given.length) {
@@ -570,9 +615,10 @@ export function checkLayout(input: unknown): Checked {
       },
       issues,
     });
-    const iiifContent = isObject(given.props) && given.props.iiifContent;
-    if (!resource && !resources && typeof iiifContent === "string")
-      resource = iiifContent;
+    const iiifContent = isObject(given.props)
+      ? resourceText(given.props.iiifContent)
+      : undefined;
+    if (!resource && !resources && iiifContent) resource = iiifContent;
     return done({
       ...shown(),
       viewer: {
@@ -601,9 +647,10 @@ export function checkLayout(input: unknown): Checked {
         skip: { iiifContent: RESOURCE_NOTE },
         issues,
       });
-  const iiifContent = isObject(input.root) && input.root.iiifContent;
-  if (!resource && !resources && typeof iiifContent === "string")
-    resource = iiifContent;
+  const iiifContent = isObject(input.root)
+    ? resourceText(input.root.iiifContent)
+    : undefined;
+  if (!resource && !resources && iiifContent) resource = iiifContent;
   const parts = checkNodes(input.parts, "parts", !alone, undefined, issues);
   if (!parts.length && !issues.length)
     issues.push({
@@ -614,6 +661,24 @@ export function checkLayout(input: unknown): Checked {
   // In Roots side by side, each is titled: the Viewer titles itself.
   if (resources && !alone && parts.length && !titled(parts))
     issues.push({ level: "note", at: "resources", says: TITLE_EACH });
+  // A toggle shows and hides a part of the layout, which React's code holds as state.
+  const toggled = new Set(toggledIds(parts));
+  const toggles = (nodes: readonly LayoutNode[], at: string): void =>
+    nodes.forEach((node, index) => {
+      const here = `${at}[${index}]`;
+      if (
+        "part" in node &&
+        node.part === "PanelToggle" &&
+        !toggled.has(String(node.props?.controls))
+      )
+        issues.push({
+          level: "note",
+          at: `${here}.props.controls`,
+          says: CONTROLS_NOTE,
+        });
+      toggles(node.children ?? [], `${here}.children`);
+    });
+  toggles(parts, "parts");
   return done({
     ...shown(),
     ...(alone
@@ -638,15 +703,15 @@ export function layoutSchema() {
     type: "object",
     properties: {
       resource: {
-        type: "string",
+        type: ["string", "object"],
         description:
-          "What to show: a IIIF Manifest, Collection or Canvas by its address, or a content state.",
+          "What to show: a IIIF Manifest, Collection or Canvas by its address, a content state, or the resource itself, as JSON.",
       },
       resources: {
         type: "array",
-        items: { type: "string" },
+        items: { type: ["string", "object"] },
         description:
-          "To compare: two to four addresses in place of resource, each shown in a Root or Viewer of its own, side by side.",
+          "To compare: two to four in place of resource, each as resource takes one, shown in a Root or Viewer of its own, side by side.",
       },
       viewer: {
         type: "object",

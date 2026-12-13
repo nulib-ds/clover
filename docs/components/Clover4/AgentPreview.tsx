@@ -2,15 +2,12 @@
 
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 
+import { DrawnLayout, useClover } from "docs/components/Clover4/DrawnLayout";
 import { LiveCode } from "docs/components/Clover4/LiveCode";
 import styles from "docs/components/Clover4/ViewerDocs.module.css";
-import { findPart } from "docs/lib/compose/catalog";
-import { type LayoutNode, isViewer } from "docs/lib/compose/layout";
-import { partsOf } from "docs/lib/compose/preview";
+import { isViewer } from "docs/lib/compose/layout";
 import { BESIDE } from "docs/lib/compose/write";
 import { EXAMPLE, example } from "docs/lib/example";
-import { loadMapWorker } from "docs/lib/map-worker";
-import { MOCK_SEARCH } from "docs/lib/mock-search";
 import { RESOURCES } from "docs/lib/part-demo-resources";
 import { useMock } from "docs/lib/useMock";
 import {
@@ -24,54 +21,13 @@ import {
  * (WebMCP)"): what it is, and the way back to the page's own example, over the layout
  * drawn live and its code in both flavors, as every example on the docs is (`LiveCode`),
  * marked as an example. It draws a checked layout (`docs/lib/compose/preview.ts`) with
- * the package itself: the Root and its parts, the page's own elements, the Viewer in a
- * template, or `Map` with its worker; resources to compare, the layout once for each,
- * side by side as its code lays them out. Loaded the first time a preview is shown
+ * the package itself (`DrawnLayout.tsx`); resources to compare, the layout once for
+ * each, side by side as its code lays them out. Loaded the first time a preview is shown
  * (`PreviewHost.tsx`). Once it has drawn, its resources loaded or found not to, it says
  * so (`previewDrawn`), and the tool that showed it answers.
  */
 
-type Component = React.ComponentType<Record<string, unknown>>;
-
-interface Loaded {
-  clover: Record<string, unknown>;
-  templates?: Record<string, unknown>;
-  Map?: Component;
-  request?: { fetch: typeof fetch };
-}
-
 const noChange = () => {};
-
-/** The package, and what the layout needs besides: a template, the Map and its worker. */
-function useLoaded(shown: Shown) {
-  const { layout } = shown.plan;
-  const viewer = isViewer(layout);
-  const mapped = !viewer && partsOf(layout.parts).includes("Map");
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  useEffect(() => {
-    let live = true;
-    Promise.all([
-      import("@nulib/clover"),
-      viewer ? import("@nulib/clover/templates") : undefined,
-      mapped
-        ? loadMapWorker().then(() => import("@nulib/clover/map"))
-        : undefined,
-    ]).then(([clover, templates, map]) => {
-      if (!live) return;
-      setLoaded({
-        clover: clover as unknown as Record<string, unknown>,
-        templates: templates as unknown as Record<string, unknown> | undefined,
-        Map: map?.Map as unknown as Component | undefined,
-        // The mocks' searches, answered here: the static site cannot read `?q=`.
-        request: MOCK_SEARCH,
-      });
-    });
-    return () => {
-      live = false;
-    };
-  }, [viewer, mapped]);
-  return loaded;
-}
 
 /** The resource it is drawn over: the agent's, or the sample's, from this site. */
 function useAddress(shown: Shown) {
@@ -83,7 +39,7 @@ function useAddress(shown: Shown) {
 }
 
 function Drawn({ shown }: { shown: Shown }) {
-  const loaded = useLoaded(shown);
+  const loaded = useClover(shown.plan.layout);
   const one = useAddress(shown);
   const { layout } = shown.plan;
   const several = layout.resources;
@@ -138,77 +94,22 @@ function Layout({
   hear,
 }: {
   shown: Shown;
-  loaded: Loaded;
+  loaded: NonNullable<ReturnType<typeof useClover>>;
   url: string;
   at: number;
   hear: (at: number, status: string) => void;
 }) {
-  const { layout } = shown.plan;
-  const { clover, templates, Map, request } = loaded;
   const onStatusChange = useCallback(
     (status: string) => hear(at, status),
     [hear, at],
   );
-
-  if (isViewer(layout)) {
-    const Viewer = clover.default as Component;
-    const name = layout.viewer.template;
-    return (
-      <Viewer
-        iiifContent={url}
-        onStatusChange={onStatusChange}
-        {...(request && { request })}
-        {...(name && templates && { template: templates[name] })}
-        // On the Viewer's own root, where each template sets its default.
-        style={{
-          ["--clover-body-height" as string]: "22rem",
-          ["--clover-template-document-height" as string]: "26rem",
-        }}
-        {...layout.viewer.props}
-      />
-    );
-  }
-
-  const inRoot = layout.root !== false;
-  const draw = (node: LayoutNode, key: number): React.ReactNode => {
-    const children = node.children?.map(draw);
-    if ("element" in node)
-      return React.createElement(
-        node.element,
-        { key, ...node.props },
-        children,
-      );
-    const Part = (node.part === "Map" ? Map : clover[node.part]) as
-      | Component
-      | undefined;
-    if (!Part) return null;
-    // Alone, a part that reads a resource reads the preview's.
-    const reads =
-      !inRoot &&
-      findPart(node.part)?.props.some((prop) => prop.prop === "iiifContent");
-    return (
-      <Part
-        key={key}
-        {...(reads && { iiifContent: url })}
-        {...(reads && request && { request })}
-        {...node.props}
-      >
-        {children}
-      </Part>
-    );
-  };
-  const parts = layout.parts.map(draw);
-  if (!inRoot) return <>{parts}</>;
-  const Root = clover.Root as Component;
   return (
-    <Root
-      iiifContent={url}
+    <DrawnLayout
+      layout={shown.plan.layout}
+      loaded={loaded}
+      url={url}
       onStatusChange={onStatusChange}
-      {...(request && { request })}
-      {...(layout.root || undefined)}
-    >
-      {parts}
-    </Root>
+    />
   );
 }
 
