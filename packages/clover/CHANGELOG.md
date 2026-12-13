@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.14.8] - 2026-12-12
+
 ### Added
 
 - **A toggle slides its pane in and out beside the others.** Shut by its toggle (a
