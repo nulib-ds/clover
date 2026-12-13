@@ -13,7 +13,7 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- **Clover for MCP servers, `@nulib/clover/mcp`**, a package of its own,
+- **Clover for MCP servers, `@nulib/clover/mcp`**, which was a package of its own,
   `@nulib/clover-mcp`, through 0.3.0. It shows IIIF content in a conversation, in
   Clover's Viewer, where the host shows MCP Apps, and gives coding agents Clover's agent
   tools. A server of your own registers `CloverUIResource` from it, beside
