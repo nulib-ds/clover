@@ -73,6 +73,51 @@ function closeAroundCurrent() {
     });
 }
 
+/** The desktop sidebar's box, which scrolls its list. */
+const SIDEBAR_BOX = ".nextra-sidebar .nextra-scrollbar";
+
+/** How far Nextra fades the box's top and bottom (`.nextra-mask`). */
+const FADE = 20;
+
+/** Whether the last press was in the sidebar, as a page opened from it was. */
+let pressedInSidebar = false;
+
+/*
+ * Keeps the current page's link in view in the sidebar (Mat, 2026-12-13: "clicking ai +
+ * mcp bring you to the agents page by sidebar menu is scrolled too far down and amke it so
+ * other aspect of clover are not visible."). As a page opens, Nextra puts the sidebar
+ * back where it was on the page before, so AI + MCP, opened from the Map's page, showed
+ * neither its link nor anything of Use Clover; and on the first page it centers the
+ * link, which in a short window scrolls past the menu's top. So a link that shows with
+ * the sidebar at its top shows the sidebar from its top, and one lower down, out of view,
+ * is centered, as Nextra centers it; but a page opened by a press in the sidebar leaves
+ * the sidebar where it is while its link is in view, so the list never moves under the
+ * pointer (`held`).
+ */
+function keepCurrentInView(held: boolean) {
+  const box = document.querySelector<HTMLElement>(SIDEBAR_BOX);
+  const link = box?.querySelector<HTMLElement>('a[aria-current="page"]');
+  if (!box || !link || !box.clientHeight) return;
+  const top =
+    link.getBoundingClientRect().top -
+    box.getBoundingClientRect().top +
+    box.scrollTop;
+  const bottom = top + link.offsetHeight;
+  // Where the system asks for more contrast, Nextra fades nothing.
+  const fade = getComputedStyle(box).maskImage === "none" ? 0 : FADE;
+  const inView =
+    top >= box.scrollTop + fade &&
+    bottom <= box.scrollTop + box.clientHeight - fade;
+  if (inView && held) return;
+  if (bottom <= box.clientHeight - fade) {
+    if (box.scrollTop) box.scrollTo({ top: 0, behavior: "instant" });
+  } else if (!inView)
+    box.scrollTo({
+      top: (top + bottom - box.clientHeight) / 2,
+      behavior: "instant",
+    });
+}
+
 /**
  * What every page does once it is in the browser, from the root layout.
  */
@@ -85,8 +130,20 @@ export default function SiteEffects() {
    */
   useEffect(() => {
     markCurrent(pathname);
-    // Once Nextra has opened the new page's folder, the others beside it close.
-    const frame = requestAnimationFrame(closeAroundCurrent);
+    /*
+     * Once Nextra has opened the new page's folder, the others beside it close, and the
+     * sidebar shows the page's link; again once the folders have settled, as Nextra takes
+     * a closed one's height away a frame on, and a sidebar just mounted may hold its
+     * folders open for a frame or two.
+     */
+    const held = pressedInSidebar;
+    let frame = requestAnimationFrame(() => {
+      closeAroundCurrent();
+      keepCurrentInView(held);
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => keepCurrentInView(held));
+      });
+    });
     const observer = new MutationObserver(() => markCurrent(pathname));
     document
       .querySelectorAll(SIDEBARS)
@@ -98,6 +155,24 @@ export default function SiteEffects() {
       observer.disconnect();
     };
   }, [pathname]);
+
+  // Where the last press was, which says whether a page opened from the sidebar.
+  useEffect(() => {
+    const pressed = (event: MouseEvent) => {
+      pressedInSidebar = Boolean(
+        (event.target as Element | null)?.closest?.(".nextra-sidebar"),
+      );
+    };
+    const moved = () => {
+      pressedInSidebar = false;
+    };
+    document.addEventListener("click", pressed, true);
+    window.addEventListener("popstate", moved);
+    return () => {
+      document.removeEventListener("click", pressed, true);
+      window.removeEventListener("popstate", moved);
+    };
+  }, []);
 
   // A folder opened by a press (a pointer's, or Enter on it) closes the others beside it.
   useEffect(() => {

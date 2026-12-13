@@ -1365,15 +1365,15 @@ nav.nextra-toc:empty ~ article {
  * rework this area up here as an entry point to docs. I want to see Viewer Composing AI +
  * MCP as three primary items."): the link home at its start, its wordmark never fading as
  * Nextra's links do (its stroke always under it, `Logo.tsx`), and at its end the three
- * ("align menu items right"), `l` apart, then the search and the repository's link. The
- * start, Nextra's box for a logo, takes the row's room, so the three go to its end; the
- * code switch is under each docs page's description (above). The links are muted, at
- * the navbar's 1rem.
- * Pointed at, one takes the text's color and its underline; the one shown, or the one a
- * page is under, keeps the text's color, underlined in the text accent, so more than its
- * color says so (WCAG 1.4.1). Each is 24px tall at the least (2.5.8), with the site's
- * focus ring (2.4.7). Under 48rem, where Nextra's phone menu takes the navbar's links,
- * they give way.
+ * ("align menu items right"), their words `l` apart, then the search and the
+ * repository's link. The start, Nextra's box for a logo, takes the row's room, so the
+ * three go to its end; the code switch is under each docs page's description (above).
+ * The links are muted, at the navbar's 1rem. Pointed at or focused, one takes the text's
+ * color, over Clover's light gray, which slides from link to link (`.site-nav::before`,
+ * below); the one shown, or the one a page is under, keeps the text's color, underlined
+ * in the text accent, so more than its color says so (WCAG 1.4.1). Each is 32px tall, as
+ * the switches' choices are (2.5.8), with the site's focus ring (2.4.7). Under 48rem,
+ * where Nextra's phone menu takes the navbar's links, they give way.
  */
 .nextra-navbar {
   /*
@@ -1400,18 +1400,70 @@ nav.nextra-toc:empty ~ article {
 }
 
 /*
- * The links, `l` apart, and a space more between them and the search and the
- * repository's link, which keep Nextra's `m` between them, so the two groups read apart
- * (Mat, 2026-12-13: "more gap between search and last menu item").
+ * The links, each with the switches' room inside it (`m`) and `xs` between them, as the
+ * switches' choices are, so the fill under one has a choice's room around its words; and
+ * `xl` from the last one's words to the search and the repository's link, which keep
+ * Nextra's `m` between them, so the two groups read apart (Mat, 2026-12-13: "more gap
+ * between search and last menu item").
  */
 .site-nav {
   align-items: center;
   display: flex;
-  gap: var(--clover-space-l, 1.618rem);
+  gap: var(--clover-space-xs, 0.382rem);
+  isolation: isolate;
   list-style: none;
-  margin: 0 calc(var(--clover-space-xl, 2.618rem) - var(--clover-space-m, 1rem))
-    0 auto;
+  margin: 0 var(--clover-space-s, 0.618rem) 0 auto;
   padding: 0;
+  position: relative;
+}
+
+/*
+ * The fill under the link pointed at or focused (`SiteNav.tsx`): the wordmark's stroke's
+ * gradient, the accent from 30% to all of it (`Logo.tsx`), at 42% of that strength (Mat,
+ * 2026-12-13: "make overlay a gradient like the line that goes under logo"). At full
+ * strength the words over it fall under 4.5:1, black to 4.2:1 on Clover blue and 1.3:1 on
+ * Texas A&M's maroon, white on a dark page to 3.0:1 on Princeton's orange (WCAG 1.4.3);
+ * at 42%, in every accent the site offers, light or dark, they keep 7.6:1 or more, and
+ * the current link's underline 3.1:1 (1.4.11), which at half would fall to 2.8:1 on
+ * Princeton's orange. Its corners are a switch's (`--radius-2`). Its two ends move apart (`left`, `right`): the one toward
+ * the next link goes first and the other waits, so it worms across and gathers around
+ * the link ("it should move between the items as if it is alive and worming its way
+ * across and wrapping the hovered item."), each end on the Digital Collections toggle's
+ * `cubic-bezier(0.3, 1, 0.3, 1)` ("the functionality for the toggle slide between should
+ * be what you emulate"). It shows at once where none showed, fades as the pointer leaves
+ * the links, and moves at once where motion is reduced.
+ */
+.site-nav::before {
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--accent-9) calc(30% * 0.42), transparent),
+    color-mix(in srgb, var(--accent-9) 42%, transparent)
+  );
+  border-radius: var(--radius-2);
+  content: "";
+  inset-block: 0;
+  left: var(--fill-start, 0);
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  right: var(--fill-end, 100%);
+  transition:
+    left var(--fill-move, 0ms) cubic-bezier(0.3, 1, 0.3, 1)
+      var(--fill-start-wait, 0ms),
+    right var(--fill-move, 0ms) cubic-bezier(0.3, 1, 0.3, 1)
+      var(--fill-end-wait, 0ms),
+    opacity var(--fill-fade, 0ms) cubic-bezier(0.3, 1, 0.3, 1);
+  z-index: -1;
+}
+
+.site-nav[data-fill]::before {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-nav::before {
+    transition: none;
+  }
 }
 
 .site-nav a {
@@ -1421,15 +1473,16 @@ nav.nextra-toc:empty ~ article {
   display: flex;
   font-size: 1rem;
   font-weight: 500;
-  min-height: 24px;
+  min-height: 2rem;
+  padding: 0 var(--clover-space-m, 1rem);
   text-decoration: none;
   text-underline-offset: 0.382em;
   white-space: nowrap;
 }
 
-.site-nav a:hover {
+/* A link over the fill, or on its way, is in the text's color (`data-under`). */
+.site-nav a:is(:hover, :focus-visible, [data-under]) {
   color: var(--nav-text);
-  text-decoration: underline;
 }
 
 .site-nav a[aria-current] {
@@ -1437,9 +1490,13 @@ nav.nextra-toc:empty ~ article {
   text-decoration: underline 2px var(--accent-11);
 }
 
+/*
+ * The site's focus ring, and an outline that shows only where colors are forced, which
+ * take the ring's shadow away (2.4.7).
+ */
 :is(.site-home, .site-nav a):focus-visible {
   box-shadow: var(--focus-ring);
-  outline: none;
+  outline: 2px solid transparent;
 }
 
 @media (max-width: 47.9375rem) {
