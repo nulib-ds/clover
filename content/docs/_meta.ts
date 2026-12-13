@@ -15,28 +15,29 @@ const meta: MetaRecord = {
   viewer: "Viewer",
   composing: "Composing",
   styling: "Styling",
-  // Mat, 2026-12-13: "add a section called IIIF, place Internationalization, Content
-  // State, Authorization under it.", then "move this up above ai + mcp".
+  // After Styling (Mat, 2026-11-05: "move this under styling"), under Technical before.
+  // "Internationalization" in the menu, "Internationalization (i18n)" its title (Mat,
+  // 2026-11-05); its address stays.
+  i18n: "Internationalization",
+  /*
+   * At Use Clover's end, under Internationalization (Mat, 2026-12-13: "I meant that
+   * internationalization and ai + mcp should be under use clover. at the bottom."), named
+   * as the navbar names it (`docs/lib/site-nav.ts`). Hidden from 2026-10-26 ("let's hide
+   * this page for now"). Out of search, the sitemap, `llms.txt` and the Markdown still
+   * (`searchable: false`, which `docs/lib/agents.ts` reads too).
+   */
+  agents: "AI + MCP",
+  // Mat, 2026-12-13: "add a section called IIIF", then "only IIIF should have content
+  // state and authorization".
   "--iiif": {
     type: "separator",
     title: "IIIF",
   },
-  // "Internationalization" in the menu, "Internationalization (i18n)" its title (Mat,
-  // 2026-11-05); its address stays. After Styling from 2026-11-05 ("move this under
-  // styling"), under Technical before.
-  i18n: "Internationalization",
-  // Under i18n (Mat, 2026-11-05: "Move Content State under i18n"), under Technical before.
+  // Under IIIF; under i18n from 2026-11-05 (Mat: "Move Content State under i18n"), under
+  // Technical before.
   "content-state": "Content State",
   // IIIF Authorization Flow 2.0 (2026-12-07): what Clover asks, and what a page needs.
   authorization: "Authorization",
-  /*
-   * Under Authorization, the last page before the Components (Mat, 2026-12-13: "add this
-   * page at bottom of menus under authorization"), named as the navbar names it
-   * (`docs/lib/site-nav.ts`). Hidden from 2026-10-26 ("let's hide this page for now").
-   * Out of search, the sitemap, `llms.txt` and the Markdown still (`searchable: false`,
-   * which `docs/lib/agents.ts` reads too).
-   */
-  agents: "AI + MCP",
   // Hidden, and before the Components, which the menu's readers count to the next
   // separator (`counts.ts`, `catalog.test.ts`).
   mocks: { title: "Mocks", display: "hidden" },

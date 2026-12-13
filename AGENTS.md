@@ -477,14 +477,15 @@ deadline.
     "everything should be about a quick start"), Viewer (`/docs/viewer`,
     the templates on it: their old page, `/docs/viewer/templates`, forwards to
     `#templates`), Composing, Styling (the menu's names, short; "Composing" for the page
-    titled "Composing layouts"; Mat, 2026-10-23). Then IIIF, a section of the menu (Mat,
-    2026-12-13: "add a section called IIIF, place Internationalization, Content State,
-    Authorization under it.", then "move this up above ai + mcp"): i18n (after Styling
-    from 2026-11-05, "move this under styling"), Content State under it ("Move Content
-    State under i18n") and Authorization, then AI + MCP, Build with an agent (below; "add
-    this page at bottom of menus under authorization"); the Technical group, which held
-    the first two and the Technical overview, went on 2026-11-05 ("this section will go
-    away once we move the Structure tree to glossary page"). Helpers (`/docs/composing/helpers`; Mat,
+    titled "Composing layouts"; Mat, 2026-10-23), then i18n (after Styling since
+    2026-11-05, "move this under styling") and, at its end, AI + MCP, Build with an agent
+    (below; Mat, 2026-12-13: "I meant that internationalization and ai + mcp should be
+    under use clover. at the bottom."). Then IIIF, a section of the menu, holds Content
+    State and Authorization (Mat, 2026-12-13: "add a section called IIIF", then "only
+    IIIF should have content state and authorization"); Content State was under i18n
+    from 2026-11-05 ("Move Content State under i18n"). The Technical group, which held
+    i18n, Content State and the Technical overview, went on 2026-11-05 ("this section
+    will go away once we move the Structure tree to glossary page"). Helpers (`/docs/composing/helpers`; Mat,
     2026-11-04: "helpers should have its own page", then "Move helpers under composing":
     Composing is a folder, its page the index, Helpers in its menu under it) documents
     every helper a package entry exports: the functions that read IIIF resources
@@ -518,11 +519,11 @@ deadline.
     Security Policy out ("I don't think we need this section"), the 3.x table out ("this
     is covered in Upgrading", whose "Replace the other components" names what only it
     did).
-    Build with an agent (`/docs/agents`; Mat, 2026-10-26) is in the menu, under
-    Authorization, the last page before the Components, as AI + MCP, the navbar's name
-    for it, where the navbar's AI + MCP leads too
-    (Mat, 2026-12-13: "add this page at bottom of menus under authorization"; "The navbar
-    is the way into the docs", below), and still out of search, the sitemap, `llms.txt`,
+    Build with an agent (`/docs/agents`; Mat, 2026-10-26) is in the menu, at Use Clover's
+    end under Internationalization, as AI + MCP, the navbar's name for it, where the
+    navbar's AI + MCP leads too (Mat, 2026-12-13: "add this page at bottom of menus",
+    then "internationalization and ai + mcp should be under use clover. at the bottom";
+    "The navbar is the way into the docs", below), and still out of search, the sitemap, `llms.txt`,
     the package's guide and the Markdown (`searchable: false`, which `docs/lib/agents.ts`
     reads for the last two). It was hidden from the menu from 2026-10-26 (Mat: "let's
     hide this page for now"). It is for a
@@ -1871,8 +1872,8 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
 
 ## i18n
 
-- The docs' i18n page (`content/docs/i18n.mdx`, under IIIF since 2026-12-13, under Use
-  Clover after Styling from 2026-11-05, under Technical before; Mat, 2026-10-20) is
+- The docs' i18n page (`content/docs/i18n.mdx`, under Use Clover after Styling since
+  2026-11-05, under Technical before; Mat, 2026-10-20) is
   for readers and contributors: the languages shipped, how one is chosen, and adding a
   language, with a demo that switches one Viewer between them (`LanguagesDemo.tsx`).
   Keep it in step with what follows.
