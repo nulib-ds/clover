@@ -23,8 +23,8 @@ const meta: MetaRecord = {
    * At Use Clover's end, under Internationalization (Mat, 2026-12-13: "I meant that
    * internationalization and ai + mcp should be under use clover. at the bottom."), named
    * as the navbar names it (`docs/lib/site-nav.ts`). Hidden from 2026-10-26 ("let's hide
-   * this page for now"). Out of search, the sitemap, `llms.txt` and the Markdown still
-   * (`searchable: false`, which `docs/lib/agents.ts` reads too).
+   * this page for now"). In search, the sitemap, `llms.txt` and the Markdown since
+   * 2026-12-13 (Mat: "Yes, add it").
    */
   agents: "AI + MCP",
   // Mat, 2026-12-13: "add a section called IIIF", then "only IIIF should have content

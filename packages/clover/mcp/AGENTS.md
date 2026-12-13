@@ -1383,9 +1383,10 @@ in Chromium and WebKit: in a window 844 by 390 the Viewer was 573 pixels tall, I
 foot 157 pixels under the window's, with nothing to scroll; in one 700 tall it fit.
 The app's page sets it for its own frame; Clover's own fix is a change to its source.
 
-Waiting on him from the second phase, none of it done: the call that registers the
-tools in a server of someone's own (an addition to the library's API); a page for the
-server in the docs, where Build with an agent is hidden by his word of 2026-10-26, and
-the docs cite only what npm has; a word of the server in `llms.txt` and in the guide
-`@nulib/clover` carries, which name no tool on purpose; and notices for the code of
-others the page and the server carry, before a release.
+Waiting on him from the second phase: the call that registers the tools in a server of
+someone's own (an addition to the library's API); a word of the server in the guide
+`@nulib/clover` carries, which names no tool on purpose; and notices for the code of
+others the page and the server carry, before a release. Done since: a page for the
+server in the docs, Build with an agent's "In Claude and ChatGPT" (AI + MCP in the menu,
+nulib-ds/clover#504), the page in search, and a word of the server in `llms.txt`
+(`serverNote`; Mat, 2026-12-13: "Yes, add it").

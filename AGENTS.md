@@ -536,10 +536,12 @@ deadline.
     end under Internationalization, as AI + MCP, the navbar's name for it, where the
     navbar's AI + MCP leads too (Mat, 2026-12-13: "add this page at bottom of menus",
     then "internationalization and ai + mcp should be under use clover. at the bottom";
-    "The navbar is the way into the docs", below), and still out of search, the sitemap, `llms.txt`,
-    the package's guide and the Markdown (`searchable: false`, which `docs/lib/agents.ts`
-    reads for the last two). It was hidden from the menu from 2026-10-26 (Mat: "let's
-    hide this page for now"). It is for a
+    "The navbar is the way into the docs", below), and in search, the sitemap, `llms.txt`,
+    the package's guide and the Markdown since the same day (Mat: "Yes, add it", to "Make
+    the AI + MCP page findable by search and agents in #504?"), so an agent that reads
+    `llms.txt` learns of Clover's MCP server, which `llms.txt` names after the page's
+    tools too (`serverNote`, `docs/lib/agents.ts`). It was hidden from 2026-10-26 (Mat:
+    "let's hide this page for now"). It is for a
     reader with an AI agent in the browser, in plain sentences to that reader, what to
     ask, what happens on the page, what it reads and never sends, and what they need, with
     an example of its own (under the lede, so a preview there sits under the page's title)
@@ -1550,7 +1552,7 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
     offers an agent in the reader's browser, about Clover and never the examples' sample
     material, one of them drawing a preview in the page's first example frame. Readers meet
     them on Build with an agent (`content/docs/agents.mdx`, AI + MCP in the menu and the
-    navbar, out of search for now), written for a
+    navbar), written for a
     reader with an AI agent in the browser, never as notes on the tools (Mat, 2026-10-26:
     "it reads like notes to a developer"). What they may do and read, their engine and how
     they grow are under "Agent tools (WebMCP)" below.
@@ -2278,9 +2280,12 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   carries, `node_modules/@nulib/clover/llms.txt` ("What agents and crawlers read"); with
   Chrome DevTools' MCP server it can call a page's tools too, where the browser offers
   WebMCP. Clover for MCP servers' server gives such an agent the first two tools
-  themselves ("One engine, two places"). It is not released yet: the guide the package
-  carries names its entry, `@nulib/clover/mcp`, with its types, as it names every entry,
-  and saying more of it there or in `llms.txt` is Mat's to decide.
+  themselves ("One engine, two places"). It was released in 4.15.0 (2026-12-13).
+  `llms.txt` names it after the page's tools, with its command, the engine's tools and
+  its own preview, and links Build with an agent for adding it to each host (Mat,
+  2026-12-13: "Yes, add it"). The guide the package carries names its entry,
+  `@nulib/clover/mcp`, with its types, as it names every entry, and lists Build with an
+  agent among the docs' pages; saying more of it there is Mat's to decide.
 - `clover_suggest_layout` finds the parts for needs, in a reader's words or by name ("3d",
   "captions", "Items"), for a resource's address, or both: each part with its props and
   docs, and a layout to start from; it answers "does Clover handle…?" too. A need may
