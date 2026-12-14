@@ -155,6 +155,14 @@ export const instructions = (
 /** MCP Apps, as a client says it shows them: the extension's name among its capabilities. */
 const APPS_EXTENSION = "io.modelcontextprotocol/ui";
 
+/**
+ * What a client that shows MCP Apps says of itself, at the least: for a server that did
+ * not hear it say so, told what a session's id carries (`hosted.ts`).
+ */
+export const APPS_CAPABILITIES = {
+  extensions: { [APPS_EXTENSION]: { mimeTypes: [APP_MIME_TYPE] } },
+};
+
 /** Whether a client's capabilities say it shows MCP Apps, as the extension has one say it. */
 export const showsApps = (capabilities: unknown): boolean => {
   const extensions = asRecord(asRecord(capabilities)?.extensions);
@@ -280,6 +288,11 @@ export const APP_ONLY = { ui: { visibility: ["app"] } };
 export interface CloverServerOptions extends GuardOptions {
   /** What fetches a resource, in place of the guarded one: a test's stand-in. */
   fetch?: typeof globalThis.fetch;
+  /**
+   * What the client said of itself as it connected, for a server that did not hear it:
+   * a fresh one for each request, told what the session's id carries (`hosted.ts`).
+   */
+  client?: unknown;
 }
 
 /**
@@ -290,6 +303,7 @@ export interface CloverServerOptions extends GuardOptions {
 export const createCloverServer = ({
   allow,
   fetch = guardedFetch({ allow }),
+  client,
 }: CloverServerOptions = {}): McpServer => {
   const tools = serverTools();
   const shows = previewTool();
@@ -307,15 +321,31 @@ export const createCloverServer = ({
     {
       instructions: instructions(tools, shows),
       jsonSchemaValidator: UNCHECKED,
+      /*
+       * Nothing it lists changes once it is made, and it says so. Left unsaid, the SDK
+       * says a server's tools and resources may change as one is registered, and a
+       * client at the 2026-07-28 revision listens for that on a stream kept open
+       * (`subscriptions/listen`), which at the address for everyone held a function for
+       * the whole of its time (`hosted.ts`). Said so, a listen is acknowledged with
+       * nothing to hear of and closed at once.
+       */
+      capabilities: {
+        tools: { listChanged: false },
+        resources: { listChanged: false },
+      },
     },
   );
 
-  /** What a client said of itself: with the request where the protocol sends it so. */
+  /**
+   * What a client said of itself: with the request where the protocol sends it so, as it
+   * connected otherwise, and else as the server was told it.
+   */
   const clientOf = (context: {
     mcpReq: { envelope?: Record<string, unknown> };
   }): unknown =>
     context.mcpReq.envelope?.[CLIENT_CAPABILITIES_META_KEY] ??
-    server.server.getClientCapabilities();
+    server.server.getClientCapabilities() ??
+    client;
 
   for (const tool of tools)
     server.registerTool(

@@ -11,6 +11,13 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- **Clover's MCP server as a service.** The package carries `dist/mcp/lambda.mjs`, the
+  function that runs the server as a service, as Northwestern University Libraries runs
+  it from each release npm has. No entry names it, so nothing a page or a server of your
+  own loads changes; the package is about 1 MB larger unpacked.
+
 ### Changed
 
 - **Clover's MCP server is titled "Clover - An open IIIF viewer for research and
@@ -18,6 +25,21 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   experience rooted in IIIF". A host shows the title where it lists its servers, and the
   Claude plugin's manifest gives the same. Its `name`, `clover-mcp`, is as it was.
   Nothing to change.
+
+- **Clover's MCP server reads no web page for the viewer app.** What a host keeps the
+  app from loading, the server reads for it, but no longer an answer typed `text/html`
+  or `application/xhtml+xml` that opens as a page does, with `<`: Clover opens no web
+  page, so every IIIF item shows as before. JSON a server labels a page is passed on as
+  it came, and a failure that came as a page as its status alone. A part of a file,
+  which only a `Video` or a `Sound` is read in, is refused by its type alone, as its
+  first characters may come after a page's `<`. The app says why it shows nothing from
+  such an address: an answer there is a web page.
+
+- **Clover's MCP server says its tools and resources never change.** It advertises
+  `listChanged: false` for both, where the SDK had it advertise `true`, as nothing it
+  lists changes once it starts. A client at the 2026-07-28 revision that listens for
+  changes (`subscriptions/listen`) is answered at once, with nothing to hear of, and the
+  stream closes, where it was held open. Nothing to change.
 
 ## [4.15.0] - 2026-12-13
 

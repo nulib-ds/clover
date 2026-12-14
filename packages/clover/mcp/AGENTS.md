@@ -829,6 +829,17 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   little enough to catch a second copy of Zod or of the SDK, or a module of the docs
   that brought React or the page with it. Find what joined it before raising it, and
   write down what did here.
+- **The function** of the service for everyone ("The service for everyone"),
+  `dist/mcp/lambda.mjs` (`buildLambda`), built as the command is (`buildServer`): one
+  file with all it needs inside it but the library beside it, which no entry names, nor
+  `hosted.ts` (Mat, 2026-12-14, of its release: "it'll be a patch"), so serving the
+  service is NUL's, never an API of the package's. On
+  2026-12-13 it was 956,291 B, 218.9 kB gzipped (218,906 B), some 7.6 kB under the
+  command, which carries stdio and its command line where the function carries the
+  service. Its budget is `lambdaGzip`, 226,000 B, for the same reasons as `binGzip`.
+  Measured that day on Node 24, as Lambda runs it, it loads in 42 ms, and the most one
+  request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB, which
+  the function's 1,024 MB holds.
 - The SDKs and SystemJS are pinned exactly: the page is their code, and a build should be
   the same page until someone changes one on purpose.
 - A build prints no warning. Zod's misplaced `@__PURE__` mark is filtered, by its code
@@ -850,7 +861,14 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   its answers the engine's, the agent's cancel), its command line (`cli.test.ts`), the
   server over HTTP (`http.test.ts`: its secret path, a client's session holding what it
   said, the 2026-07-28 revision, a page from another site and what is said of it, the session used longest ago
-  closed, no stream to wait on, and a client's name shown only as words) and
+  closed, no stream to wait on, and a client's name shown only as words), the service
+  for everyone (`hosted.test.ts`: each request answered by a service of its own, at both
+  revisions, a session's id read back, a 2026-07-28 listen closed at once,
+  CloudFront's header, the one path, refused origins, said once, 405, and which faults
+  are reported; `lambda.test.ts`: an event as a function URL hands it, a header it
+  cannot hold left out, a request let go of before the function's time is up, and an
+  answer streamed past 6 MB, its status and first part out before its last part comes)
+  and
   its guard (`guard.test.ts`: every block of addresses, a name that answers two ways,
   each redirect, what a request carries), over a server of the test's own on 127.0.0.1
   with `node:dns` wrapped, so nothing reaches the network. The preview
@@ -893,7 +911,12 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   with what it is allowed. A look: carried only where the call asks for one, resolved,
   and refused with what would hold. And the web read for the app: listed by a template,
   passed on to a client that says it shows MCP Apps and to no other, only what the
-  server may read, with why not in a word.
+  server may read, with why not in a word. And the service on AWS Lambda, as its
+  function URL hands it a request: one file but the library, answering as the deploy
+  checks a release, an answer streamed past what Lambda holds at once, and its budget;
+  and the deploy itself (`deploy.test.mjs`), over AWS stood in for, with the built
+  function as each version it publishes: an address that hangs, a move back that
+  fails, and a version that is not one among them.
 - **In a frame** (`npm run e2e:mcp -w @nulib/clover`, which builds first; Chromium,
   WebKit and Firefox; local only, as the repository's other end-to-end suites are): the
   built app in the test host, `e2e/serve.mjs`, which frames it as the reference host
@@ -1123,11 +1146,12 @@ that tool: "Yes, add it").
   app alone.
 - **What the server answers** (`readWeb`, `src/web.ts`): two contents, first what it
   says of the read, as JSON (`WebAnswer`: the status and how many bytes came, or one
-  word for why nothing did, `address`, `private`, `large`, `slow` or `unreachable`),
+  word for why nothing did, `address`, `private`, `large`, `slow`, `unreachable` or
+  `page`),
   then the bytes with their type. A GET alone, through the guard: the public web and
   each `--allow-origin`, nothing of the user's sent, 16 MiB at the most
   (`MOST_WEB_BYTES`) and 30 seconds (`WEB_WAIT`). An answer that is not a success is
-  passed on as it came. A part of a file is asked of the web as a `Range`, and where
+  passed on as it came, a page's words aside (below). A part of a file is asked of the web as a `Range`, and where
   the web answers with one (206) the answer says which byte it begins at and how many
   the whole file has (`from`, `of`); a part is 16 MiB at the most too. Where a redirect
   led the read to another address, the answer says which (`at`), and the app gives
@@ -1136,6 +1160,21 @@ that tool: "Yes, add it").
   origin: that is said to whoever runs the server, never to a page.
 - **Only for a client that shows MCP Apps** (`showsApps`, `WEB_FOR_APPS`): any other is
   refused the read, so an agent with no app is given no reader of the web.
+- **Never a web page** (Mat, 2026-12-14: "Yes, make them", put to him as the reader,
+  served for everyone, would be an open proxy on Northwestern's AWS: any client may say
+  it shows MCP Apps, and strangers could browse behind it). An answer typed `text/html`
+  or `application/xhtml+xml` that opens with `<`, past white space and a byte order
+  mark, is refused, `page`, and no more of it is read than tells it is one
+  (`opensWithTag`, `src/web.ts`). Clover opens no web page, so every IIIF item stays
+  viewable: JSON never opens with `<`, so JSON a publisher labels a page is passed on
+  as it came; a failure that came as a page (a server's own page for a 404) is passed
+  on as its status alone, as Clover reads a failure by its status; and what a redirect
+  led to is what is judged, as it is what was read. A part of a file, asked for or
+  answered (206), is judged by its type alone, as from its second byte on a page opens
+  past its `<`, and only a `Video` or a `Sound` is read in parts (2026-12-14, found in
+  review, where a range of a page from its second byte came back whole). One rule wherever the
+  server reads for the app, over stdio, `--http` or hosted, so the three read alike. The app says
+  why in its own words (`NOT_PASSED`, `MEDIA_WHY`, `viewer/src/app.ts`).
 - **Clover's requests** (`webOrServer`, `viewer/src/through-server.ts`): the `fetch` the
   app gives Clover tries the web, and where that fails asks the server (`serverAsks`,
   six at once). An origin the server read is asked of the server from then on, so a
@@ -1335,6 +1374,143 @@ side's golden share (38.2%, 14rem to 24rem); and a CollectionSelect over the lay
 more than four where a part is asked for, where the plan has "a select to move among
 them" and its table the Gallery.
 
+## The service for everyone
+
+Northwestern University Libraries serves the server for everyone, at
+`https://clover.iiif.library.northwestern.edu/mcp`, so a person adds Clover to an
+assistant with the address alone (Mat, 2026-12-13: "if it is too complex or too many
+options, then users will be turned off. if they can connect "oh! I have claude!"-- and
+do a simple integration, then we will have a better success"; "clover is already being
+hosted in our aws account at NUL. so we shoiuld just continue to go there. we already
+use cloudfront there. no need to think through tiers. we'd likely just tack onto our
+current plans."; and, of the plan, "do it. make sure we keep it simple and bullet
+proof."). It has the fewest moving parts: one Lambda function at one path of the docs'
+CloudFront distribution, with a small WAF in front of it (Mat, the same day: "Yes, add
+it"), no database and no other service (`terraform/mcp.tf`; `terraform/README.md`,
+"Clover's MCP service", which says how it is applied, checked, turned off and rolled
+back). Until Mat applies it and the first
+deploy runs, the address answers nothing.
+
+- **The service** is `src/hosted.ts`: the ready server, `createCloverServer`, at one
+  path, `/mcp`, with no secret in it, and a fresh server for each request, so nothing is
+  kept from one request to the next and any of the function's instances answers any
+  request. At the 2025 revisions a session's id carries what the client said of itself
+  as it connected, whether it shows MCP Apps (`apps.` or `plain.`, then 16 random bytes),
+  and the next request's server is told it (`client`, `CloverServerOptions`;
+  `clientOfSession`). An id it never made is a session gone (404), so a client opens
+  another. At the 2026-07-28 revision each request says it itself (`createMcpHandler`).
+  Each answer comes whole, as JSON, as over `--http`. A page in a browser is refused
+  unless it is one of the computer's own (`originValidationResponse` with
+  `localhostAllowedOrigins()`), with no CORS headers, and a GET is 405. What it reads is
+  as the command reads: `guard.ts` and `readWeb`'s limits, the public web alone. It says
+  that its tools and resources never change (`listChanged: false`, `server.ts`), so a
+  2026-07-28 listen (`subscriptions/listen`) is acknowledged and closed at once. Said
+  otherwise, as the SDK says by default, the SDK holds a listen open, and each would
+  hold a function, one of `mcp_concurrency`, for all of its time (2026-12-14, found in
+  review).
+- **CloudFront's header.** CloudFront adds `x-clover-from-cloudfront` to each request it
+  passes on, a secret Terraform makes, and the service answers 403 to a request without
+  it. A function URL is public, and an origin access control cannot sign a POST's body,
+  so the header keeps the URL of use through CloudFront alone.
+- **The function** is `src/lambda.ts`: the service behind a function URL that streams
+  (`RESPONSE_STREAM`, `awslambda.streamifyResponse`), as Lambda holds an answer handed it
+  whole to 6 MB, and a read for the viewer app comes to 22 MB. The header's value is its
+  environment's `CLOVER_FROM_CLOUDFRONT`; without one it answers 503, and logs why each
+  time. It lets go of a request 5 seconds before Lambda would stop it (`deadlineOf`), so
+  anything still being answered then ends, and a header the web's `Headers` cannot hold
+  (a character past 255) is left out, never failing the request before it is read. No entry names it ("Build"): whether to export the service, for others to serve,
+  is Mat's call.
+- **Its faults reach Mat.** A request answered with 500 or more, or one that threw, is
+  reported once (`onerror`), with what the SDK said of it; a client's mistake (400, 404,
+  406, 415) is not, nor a tool's failure, which is the tool's result. A page turned away
+  for its `Origin` is, once for each page an instance turns away, as `--http` says one:
+  a host that sends one from its own server would otherwise fail with no trace, as the
+  site answers the refusal with its 404 page (below). The function logs
+  each as one line, at ERROR, the one level its log keeps, and logs no request. Its
+  alarm counts those lines, the function's errors and its throttles, and emails Mat
+  (`mcp.tf`).
+- **Its WAF** is a web ACL on the docs' distribution: the addresses `blocked_addresses`
+  lists, blocked from the whole site, the service with it; then, looking at `/mcp` alone,
+  so the docs site is untouched by them, AWS's IP reputation list, blocking as it sets;
+  and a rate per address
+  (`mcp_rate_limit`), counted and never blocked, with an alarm, so its line is set from
+  real traffic. The rate rule counts on purpose: Claude's and ChatGPT's servers send all
+  their users' requests from a few shared addresses, and a limit that blocked would cut
+  off every one of their users at once. AWS's core rule set
+  (`AWSManagedRulesCommonRuleSet`) is left out on purpose: it blocks a request body over
+  8 KB, which a resource handed over whole as JSON may be, and its cross-site scripting
+  rules may take a layout's code for an attack. Never add it. Metrics are on; WAF's
+  logging and its sampled requests are off, as nothing else keeps the requests.
+- **What the site sends** (Mat, 2026-12-14: "Yes, make them"): an alarm on the
+  distribution's `BytesDownloaded` past `transfer_alarm_gb` in an hour, emailed as the
+  others are, and on while the service is off, as what it watches is the site's; an
+  address it leads to goes in `blocked_addresses`. CloudFront counts answers to GET and
+  HEAD alone, so it sees none of the service's, which come back to POSTs: those are
+  bounded by 16 MiB an answer and `mcp_concurrency`, and counting them is put to Mat.
+- **Its tags**: `Service = mcp` on each of its resources, which its budget finds its
+  costs by, beside the `Component = clover` every AWS resource of Clover's carries, made
+  by Terraform or by hand, and none overrides (Mat, 2026-12-14: "be sure we are tagging
+  things so I can watch budgets later. `clover` is the tag for all clover things,
+  including what already exists.", then "make it a rule for tag to always be `clover`";
+  root `AGENTS.md`, `terraform/README.md`, "Tags"). Never `Component` of its own.
+- **The timeouts nest**: the service's reads give up at 30 seconds, CloudFront waits 60,
+  the function 90.
+- **A request is 6 MB at the most**, Lambda's limit for a request to a function, which
+  streaming lifts for answers alone. The tools take a resource given whole of up to
+  8,000,000 bytes (`MOST_BYTES`, `read-resource.ts`), so one past about 6 MB never
+  reaches the service: Lambda answers 413 itself, with no JSON-RPC answer. The tools'
+  own words say nothing of it, as they are the same wherever the server runs;
+  `terraform/README.md` says it, and that such a resource is for a server run yourself.
+- **Its 403s and 404s are the site's.** The docs' custom error responses (`main.tf`) are
+  the distribution's, `/mcp` included: CloudFront answers the service's 404 with the
+  site's 404 page, its status kept, and its 403 with the same page as a 404. A client
+  goes by the status, so a session gone is still one, and it opens another; but the
+  JSON-RPC error in such an answer never reaches it. A method the 2026-07-28 revision
+  does not know, which the SDK answers with 404 (2.5.0), comes as an address not found,
+  not as `MethodNotFound`, and a page turned away, as a 404 too. Checking by hand, read
+  the status and the service's log, never the body.
+- **The deploy** (`build/deploy.mjs`, `.github/workflows/deploy-mcp.yml`) runs only
+  what npm has: after each Release run, the release that run's commit names, once npm
+  has it. It publishes the release's two files as a version of the function, invokes it
+  directly as its function URL would (`build/function-url.mjs`), with an `initialize`
+  that must say the release and open an `apps.` session and a `tools/list` that must
+  list every tool, and only then moves the alias `live`, which the URL answers with. It
+  then asks the public address the same, and moves `live` back where it does not
+  answer. After a Release run (`--newer`) it deploys only a release newer than the
+  newest made live, which `live`'s description records, so a version `live` is moved
+  back to by hand holds until the next release; otherwise it asks the version `live` is
+  on which release it is, and the public address whether it answers as that release, so
+  every Release run checks the service. A version is known by what it answers, never by
+  its description: Terraform publishes a version for a change of settings, described as
+  the function, and where nothing changed since, AWS gives that version back to the
+  deploy as it is. A function turned off (reserved concurrency 0) is left off. A
+  version typed by hand that is not one (`v4.15.0`, `4.15`) stops it before anything
+  is asked (`parseVersion`); each ask of the public address gives up after 20 seconds
+  (`ASK_WAIT`), so `live` is moved back well inside the job's 30 minutes; and where
+  moving `live` back fails too, it says both failures and the command that moves it
+  back by hand.
+- **The deploy's rights are its own** (2026-12-14, found in review). It runs from main
+  alone: by hand on main, or after a Release run on main. It runs in the repository's
+  `mcp` environment, which only main may deploy to, as a branch could edit the
+  workflow's guard away. It takes a role Terraform makes for it, which GitHub's token
+  for that environment alone may take, and which can do nothing but deploy the function
+  (`terraform/mcp.tf`, `MCP_AWS_ROLE_ARN`). The role's trust names the repository as its
+  tokens do, by GitHub's immutable subject: its owner's and its own IDs beside their
+  names (`repo:nulib-ds@79535802/clover@407293674`). A trust by names alone never
+  matches them, so every deploy would be refused as it signs in, and the names added
+  beside it would let in a repository made again under the same name (2026-12-14,
+  found in review). The docs' deploy, in `production`, installs packages and builds the
+  site, and has no rights to the function: a package's install script there could
+  otherwise replace what answers at `/mcp`.
+- **A request with CloudFront's header and another value is reported** (`onerror`),
+  where one with none is not: the value is a version's setting, so a new value reaches
+  CloudFront at an apply and `live` only with the next deploy, and every request is
+  refused meanwhile. Reported, the alarm hears of it.
+- **In a frame**, the end-to-end suite runs again with the test host a client of the
+  built function, served on the computer as its function URL serves it
+  (`npm run e2e:mcp:hosted -w @nulib/clover`, `MCP_SERVER=hosted`, `e2e/serve.mjs`).
+- **Never apply the Terraform or run the deploy.** Both are Mat's.
+
 ## What comes next
 
 A new tool, a tool's name, hosting, and what a model is told of a resource's text are
@@ -1384,14 +1560,33 @@ in Chromium and WebKit: in a window 844 by 390 the Viewer was 573 pixels tall, I
 foot 157 pixels under the window's, with nothing to scroll; in one 700 tall it fit.
 The app's page sets it for its own frame; Clover's own fix is a change to its source.
 
+Waiting on him from 2026-12-13, of the service for everyone, each a default chosen to
+build it: a ceiling of 10 requests at once (`mcp_concurrency`), where the viewer app
+reads up to six things at once through the service, so a second person viewing may be
+turned away (the alarm says when); a budget of 20 US dollars a month; that the service
+reads the public web, web pages aside, for anyone who asks it, within that ceiling; and
+reading a large file in parts, where a read now holds all of it. From 2026-12-14:
+whether what the service sends is counted, which no alarm does, as CloudFront's
+`BytesDownloaded` counts no answer to a POST (Lambda's streamed bytes, if the console
+shows them for the function, or a number per answer in its log, which now keeps no
+request; in dollars, it is among the distribution's costs, under `Component = clover`).
+The docs that give the address, for Claude, ChatGPT and Codex, come once Mat has tried
+the server there, in a docs update of his own, where every release's come with it (root
+`AGENTS.md`, "Releasing"; Mat, 2026-12-14: "still keep ai + mcp out of the menus. I
+will handle a docs update after testing the server. we can commit everything else."):
+Build with an agent, the homepage's Install, `llms.txt`, the READMEs and the changelog,
+the address first and running the server yourself after it. Until then none of them
+names it.
+
 Waiting on him from the second phase: the call that registers the tools in a server of
 someone's own (an addition to the library's API); a word of the server in the guide
 `@nulib/clover` carries, which names no tool on purpose; and notices for the code of
 others the page and the server carry, before a release. Done since: a page for the
 server in the docs, Build with an agent's "In Claude and ChatGPT" (nulib-ds/clover#504),
 hidden at its address. The page in the menu, the navbar and search, a word of the
-server in `llms.txt` after the page's tools, and the homepage's Install for Claude and
-ChatGPT come with the pull request that puts the server at its address, the last of
-that work (Mat, 2026-12-14: "remove ai + mcp from menus and search index until the end.
-that should be the final PR. keep all of other docs changes.", then "this should also
-include reverting the install section at the bottom of the homepage.").
+server in `llms.txt` after the page's tools, its address first, and the homepage's
+Install for Claude and ChatGPT come with Mat's docs update, once he has tried the server
+at its address (Mat, 2026-12-14: "remove ai + mcp from menus and search index until the
+end. that should be the final PR. keep all of other docs changes.", then "this should
+also include reverting the install section at the bottom of the homepage.", and, as the
+server's pull request opened, "I will handle a docs update after testing the server").

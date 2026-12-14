@@ -30,6 +30,50 @@ const partsOf = ({ contents }: Read) => {
 const answering = (body: BodyInit | null, init?: ResponseInit) =>
   vi.fn<typeof globalThis.fetch>(async () => new Response(body, init));
 
+/** A text's bytes in UTF-8, as a body is given them. */
+const utf8 = (text: string) => new Uint8Array(Buffer.from(text));
+
+/** A text in UTF-16, after the byte order mark that says which way round. */
+const utf16 = (order: "le" | "be", text: string) => {
+  const units = Buffer.from(text, "utf16le");
+  if (order === "be") units.swap16();
+  return new Uint8Array([
+    ...(order === "le" ? [0xff, 0xfe] : [0xfe, 0xff]),
+    ...units,
+  ]);
+};
+
+/** A UTF-8 byte order mark. */
+const MARK = [0xef, 0xbb, 0xbf];
+
+/** What a web page is typed, and an answer of one. */
+const HTML = { "content-type": "text/html; charset=utf-8" };
+const PAGE = "<!doctype html><title>Sign in</title>";
+
+/**
+ * An answer whose body comes in the parts given, and then, with `more`, part after part
+ * of it until it is let go: how many parts were read, so it can be told it stopped.
+ */
+const inParts = (parts: number[][], more = false) => {
+  let pulled = 0;
+  const fetch = vi.fn<typeof globalThis.fetch>(
+    async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          pull(controller) {
+            const part = parts[pulled];
+            pulled += 1;
+            if (part) controller.enqueue(new Uint8Array(part));
+            else if (more) controller.enqueue(new Uint8Array(400).fill(0x61));
+            else controller.close();
+          },
+        }),
+        { headers: HTML },
+      ),
+  );
+  return { fetch, pulled: () => pulled };
+};
+
 describe("the web, read for the viewer app", () => {
   it("passes on what the web answered: its status, its type and its bytes", async () => {
     const bytes = Buffer.from([0, 1, 2, 253, 254, 255]);
@@ -259,6 +303,164 @@ describe("the web, read for the viewer app", () => {
       expect(partsOf(read).answer).toEqual({ refused: "unreachable" });
       expect(JSON.stringify(read)).not.toContain("MARKED");
     }
+  });
+
+  it("refuses a web page, by its type and how it opens, and passes on nothing of it", async () => {
+    const pages: Array<[string, BodyInit]> = [
+      ["text/html", PAGE],
+      ["Text/HTML; charset=UTF-8", "\r\n\t <html lang=en>"],
+      [
+        "application/xhtml+xml",
+        '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"/>',
+      ],
+      ["text/html", new Uint8Array([...MARK, ...utf8(" <p>A page")])],
+      ["text/html", utf16("le", "\n<html>")],
+      ["text/html", utf16("be", "<html>")],
+    ];
+    for (const [type, body] of pages) {
+      const fetch = answering(body, { headers: { "content-type": type } });
+      const read = partsOf(await readWeb(URI, { fetch }));
+      expect(read.answer).toEqual({ refused: "page" });
+      expect(read.bytes).toBeUndefined();
+    }
+  });
+
+  it("refuses a part of a page by its type alone, however the part opens", async () => {
+    // From its second byte on, a page opens with no `<`: a part asked for, or one a
+    // server answers with unasked, is judged by its type, and none of it is read.
+    let pulled = 0;
+    const part = (status: number) =>
+      vi.fn<typeof globalThis.fetch>(
+        async () =>
+          new Response(
+            new ReadableStream<Uint8Array>(
+              {
+                pull(controller) {
+                  pulled += 1;
+                  controller.enqueue(utf8(PAGE.slice(1)));
+                  controller.close();
+                },
+              },
+              { highWaterMark: 0 },
+            ),
+            {
+              status,
+              headers: {
+                ...HTML,
+                "content-range": `bytes 1-${PAGE.length - 1}/${PAGE.length}`,
+              },
+            },
+          ),
+      );
+    const asked = webUri({ address: ADDRESS, range: [1, MOST_WEB_BYTES - 1] });
+    for (const [uri, status] of [
+      [asked, 206],
+      [asked, 200],
+      [URI, 206],
+    ] as const) {
+      const read = partsOf(await readWeb(uri, { fetch: part(status) }));
+      expect(read.answer, `${status}`).toEqual({ refused: "page" });
+      expect(read.bytes).toBeUndefined();
+    }
+    expect(pulled).toBe(0);
+
+    // A part a server cannot give, answered as a page: its status alone.
+    const unsatisfiable = answering(PAGE, { status: 416, headers: HTML });
+    expect(
+      partsOf(await readWeb(asked, { fetch: unsatisfiable })).answer,
+    ).toEqual({ status: 416, bytes: 0 });
+  });
+
+  it("passes on JSON a server labels a page, and all else that does not open as one", async () => {
+    const manifest =
+      '{"id":"https://iiif.example.org/works/abc/manifest.json","type":"Manifest"}';
+    const bodies = [
+      utf8(manifest),
+      utf8(` \n${manifest}`),
+      new Uint8Array([...MARK, ...utf8(manifest)]),
+      utf8("[1, 2]"),
+      utf8('"<a string of JSON>"'),
+      utf16("le", "{}"),
+      utf8(" \n "),
+    ];
+    for (const body of bodies) {
+      const fetch = answering(body, { headers: HTML });
+      const read = partsOf(await readWeb(URI, { fetch }));
+      expect(read.answer).toEqual({ status: 200, bytes: body.byteLength });
+      expect(read.type).toBe(HTML["content-type"]);
+      expect(read.bytes).toEqual(Buffer.from(body));
+    }
+    // Nothing at all is no page either: a status alone.
+    const empty = partsOf(
+      await readWeb(URI, { fetch: answering("", { headers: HTML }) }),
+    );
+    expect(empty.answer).toEqual({ status: 200, bytes: 0 });
+
+    // What opens with `<` is a page only by a page's type: an SVG, XML or captions are not.
+    for (const [type, body] of [
+      ["image/svg+xml", '<svg xmlns="http://www.w3.org/2000/svg"/>'],
+      ["application/xml", '<?xml version="1.0"?><list/>'],
+      ["text/plain", "<b>A transcript</b>"],
+    ]) {
+      const fetch = answering(body, { headers: { "content-type": type } });
+      const read = partsOf(await readWeb(URI, { fetch }));
+      expect(read.answer).toEqual({ status: 200, bytes: body.length });
+      expect(read.bytes?.toString()).toBe(body);
+    }
+  });
+
+  it("passes on a failure that came as a page as its status alone", async () => {
+    const fetch = answering("<html><h1>404 Not Found</h1></html>", {
+      status: 404,
+      headers: HTML,
+    });
+    const read = partsOf(await readWeb(URI, { fetch }));
+    expect(read.answer).toEqual({ status: 404, bytes: 0 });
+    expect(read.bytes).toBeUndefined();
+    // And one that came as JSON, labeled a page, as it came.
+    const json = answering('{"type":"ImageService3"}', {
+      status: 401,
+      headers: HTML,
+    });
+    const said = partsOf(await readWeb(URI, { fetch: json }));
+    expect(said.answer).toEqual({ status: 401, bytes: 24 });
+    expect(said.bytes?.toString()).toBe('{"type":"ImageService3"}');
+  });
+
+  it("tells a page by how it opens however its bytes come, and reads no more of it", async () => {
+    // A byte order mark and white space in parts, then the page, which goes on.
+    const page = inParts(
+      [[0xef], [0xbb, 0xbf], [0x20, 0x0a], [0x3c, 0x21]],
+      true,
+    );
+    expect(partsOf(await readWeb(URI, { fetch: page.fetch })).answer).toEqual({
+      refused: "page",
+    });
+    expect(page.pulled()).toBeLessThan(8);
+
+    // UTF-16, each character split across parts.
+    const wide = inParts([[0xff], [0xfe, 0x20], [0x00, 0x3c], [0x00]], true);
+    expect(partsOf(await readWeb(URI, { fetch: wide.fetch })).answer).toEqual({
+      refused: "page",
+    });
+    expect(wide.pulled()).toBeLessThan(8);
+
+    // JSON in parts is read to its end and passed on whole.
+    const json = inParts([[0xef], [0xbb], [0xbf, 0x20], [0x7b], [0x7d]]);
+    const read = partsOf(await readWeb(URI, { fetch: json.fetch }));
+    expect(read.answer).toEqual({ status: 200, bytes: 6 });
+    expect(read.bytes).toEqual(Buffer.from([...MARK, 0x20, 0x7b, 0x7d]));
+  });
+
+  it("refuses a page a redirect led to, as what is judged is the answer read", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+      Object.defineProperty(new Response(PAGE, { headers: HTML }), "url", {
+        value: "https://login.example.org/sign-in",
+      }),
+    );
+    expect(partsOf(await readWeb(URI, { fetch })).answer).toEqual({
+      refused: "page",
+    });
   });
 
   it("passes on no more than its most, by what the answer says or by what comes", async () => {

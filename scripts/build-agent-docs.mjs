@@ -266,6 +266,19 @@ function absolute(main, pageUrl) {
   }
 }
 
+/*
+ * A link's query as its address has it. `mdast-util-to-markdown` escapes each `&` a
+ * letter follows, as one could start a character reference, so `?a=1&b=2` came out
+ * `?a=1\&b=2`, which an agent copying the address takes whole (2026-12-14: the link that
+ * adds Clover's MCP server to Claude, on Build with an agent). A reference ends in `;`,
+ * so an `&` before a name and its `=` never starts one: those are put back.
+ */
+const plainQueries = (markdown) =>
+  markdown.replace(
+    /\]\(([^)\s]*)\)/g,
+    (link, address) => `](${address.replace(/\\&(?=[\w-]+=)/g, "&")})`,
+  );
+
 const meta = (html, pattern) => html.match(pattern)?.[1];
 const unescape = (text) =>
   text
@@ -299,7 +312,7 @@ function markdownOf(html, url) {
   });
   clean(main);
   absolute(main, url);
-  const body = toMarkdown(toMdast(main), {
+  const markdown = toMarkdown(toMdast(main), {
     bullet: "-",
     /*
      * Tables unpadded: padding each column to its widest cell was a third of
@@ -309,6 +322,7 @@ function markdownOf(html, url) {
     fences: true,
     rule: "-",
   }).trim();
+  const body = plainQueries(markdown);
   const route = routeOf(url);
   const earlier =
     route === "/docs/deprecated-versions" ||

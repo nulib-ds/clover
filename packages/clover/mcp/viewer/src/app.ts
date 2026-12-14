@@ -151,6 +151,7 @@ export const NOT_PASSED: Record<NotPassedWhy, string> = {
   large: "an answer there is larger than it passes on",
   slow: "it did not answer in time",
   unreachable: "it could not be reached",
+  page: "an answer there is a web page, and Clover opens no web pages",
   host: "this host did not pass the viewer's request on, or the server refused it",
 };
 
@@ -188,6 +189,7 @@ export const MEDIA_WHY: Record<MediaWhy, string> = {
   large: "it comes only whole, and is larger than the server passes on at once",
   slow: "it did not come in time",
   unreachable: "it could not be reached",
+  page: "its address answered with a web page, and Clover opens no web pages",
   host: "this host did not pass the viewer's request on, or the server refused it",
   size: `it is larger than ${Math.round(MOST_MEDIA / (1024 * 1024))} MB, the most the server reads for one`,
   frame: "this host's frame plays nothing the server reads for it",

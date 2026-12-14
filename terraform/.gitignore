@@ -4,3 +4,8 @@
 *.tfvars
 !example.tfvars
 *.tfplan
+# What the MCP service's function runs until its first deploy, written by `mcp.tf`.
+mcp-placeholder.zip
+# The check of what a version answers ("Its first apply", README.md), removed after.
+event.json
+answer.bin

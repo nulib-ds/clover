@@ -77,6 +77,7 @@ describe("asking the server", () => {
       "large",
       "slow",
       "unreachable",
+      "page",
     ] as const) {
       const asks = serverAsks(async () => read({ refused: why }));
       await expect(asks(ADDRESS)).rejects.toMatchObject({

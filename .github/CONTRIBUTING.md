@@ -104,7 +104,9 @@ A release is a version of `@nulib/clover` on `main` that npm does not have yet. 
 
 3. Once the Tests workflow passes on `main`, the Release workflow (`.github/workflows/release.yml`) builds and checks the package, publishes it to npm, tags the commit `@nulib/clover@4.13.0` and makes the GitHub release "Clover 4.13.0", whose words are that version's section of the changelog. A prerelease goes out under its own npm tag (`beta` for `5.0.0-beta.1`) and is a prerelease on GitHub too.
 
-On every other push the workflow finds nothing to release. It stops, publishing nothing, if the version has no section in the changelog or is behind npm's `latest`.
+4. Then the Deploy MCP workflow (`.github/workflows/deploy-mcp.yml`) puts the release on Clover's MCP service, `https://clover.iiif.library.northwestern.edu/mcp`, once npm has it, and makes it live only once it answers. A prerelease stays off the service. How the service is set up, turned off and rolled back is in `terraform/README.md`, "Clover's MCP service".
+
+On every other push the workflow finds nothing to release. It stops, publishing nothing, if the version has no section in the changelog or is behind npm's `latest`. The Deploy MCP workflow then checks that the service answers as the release it has.
 
 ### Publishing to npm
 

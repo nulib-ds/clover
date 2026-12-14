@@ -100,13 +100,18 @@ export const connectedNote = (server: McpServer): string => {
 /**
  * What a person is told of a request turned away for the page it says it came from (its
  * `Origin`), once for each: a host on the web that sends one would otherwise fail to
- * connect, and nobody would know why.
+ * connect, and nobody would know why. What is let in is this computer's own pages,
+ * unless said otherwise: the log of the service for everyone says what it lets in
+ * (`hosted.ts`).
  */
-export const turnedAwayNote = (origin: string): string =>
-  `${SERVER_NAME}: turned away a request that says it came from a page at ${shown(origin) || "no address"}: only this computer's own pages are let in.`;
+export const turnedAwayNote = (
+  origin: string,
+  letIn = "only this computer's own pages are let in",
+): string =>
+  `${SERVER_NAME}: turned away a request that says it came from a page at ${shown(origin) || "no address"}: ${letIn}.`;
 
 /** The answer for a session that is not open, in the words the SDK's transport uses. */
-const sessionGone = (): Response =>
+export const sessionGone = (): Response =>
   new Response(
     JSON.stringify({
       jsonrpc: "2.0",
@@ -123,7 +128,7 @@ const sessionGone = (): Response =>
  * nothing, and through a tunnel that does not carry one, as Cloudflare's quick tunnels do
  * not carry Server-Sent Events, it would keep its client waiting.
  */
-const notAllowed = (): Response =>
+export const notAllowed = (): Response =>
   new Response(
     JSON.stringify({
       jsonrpc: "2.0",

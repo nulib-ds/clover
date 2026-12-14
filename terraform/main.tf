@@ -6,9 +6,21 @@ terraform {
   }
 
   required_providers {
+    # 6.49 or later: the MCP service's function runs on Node.js 24 (6.21), its URL is
+    # given the permissions a URL open to anyone needs as it is made (6.28, `mcp.tf`),
+    # the bucket's encryption reads as S3 now sets it, with no change to plan (6.40),
+    # and the site's CloudFront functions take the default tags, `Component` too (6.49).
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 5.0"
+      version = "~> 6.49"
+    }
+    archive = {
+      source  = "hashicorp/archive"
+      version = "~> 2.4"
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6"
     }
   }
 }
@@ -23,13 +35,18 @@ locals {
   environment_name = "production"
   fqdn             = "${var.hostname}.${var.domain_name}"
 
+  # Every Clover resource carries `Component = clover`, so budgets can follow it (Mat,
+  # 2026-12-14: "`clover` is the tag for all clover things, including what already
+  # exists.", then "make it a rule for tag to always be `clover`"). The provider gives
+  # these to every resource, merged after `tags`, which never overrides them, and no
+  # resource sets `Component`: `mcp.tf` tells the MCP service apart by `Service`.
   tags = merge(
+    var.tags,
     {
       Component = "clover",
       Git       = "github.com/nulib-ds/clover",
       Project   = "Clover"
-    },
-    var.tags
+    }
   )
 }
 
@@ -164,6 +181,16 @@ data "aws_cloudfront_cache_policy" "optimized" {
   name = "Managed-CachingOptimized"
 }
 
+# Clover's MCP service (`mcp.tf`): never cached, and handed every header a client sent
+# but Host, as its function URL answers to its own.
+data "aws_cloudfront_cache_policy" "disabled" {
+  name = "Managed-CachingDisabled"
+}
+
+data "aws_cloudfront_origin_request_policy" "all_but_host" {
+  name = "Managed-AllViewerExceptHostHeader"
+}
+
 # The security headers, and CORS open to any origin: the mocks and the 3.x fixtures are
 # IIIF resources published for any viewer to open, which needs CORS. The preflight
 # policy, not `Managed-CORS-and-SecurityHeadersPolicy`, which sends no CORS header to a
@@ -180,10 +207,36 @@ resource "aws_cloudfront_distribution" "site" {
   price_class         = var.price_class
   aliases             = [local.fqdn]
 
+  # The MCP service's small WAF (`mcp.tf`). It is the whole distribution's, as CloudFront
+  # takes one, and its rules look at `/mcp` alone, but for the addresses blocked by hand.
+  web_acl_id = aws_wafv2_web_acl.mcp.arn
+
   origin {
     origin_id                = "s3-${aws_s3_bucket.site.id}"
     domain_name              = aws_s3_bucket.site.bucket_regional_domain_name
     origin_access_control_id = aws_cloudfront_origin_access_control.site.id
+  }
+
+  # Clover's MCP service (`mcp.tf`): its function URL, which answers only with the
+  # header CloudFront adds. It has 60 seconds to answer, past the 30 the service's own
+  # reads of the web give up at, and within the function's 90.
+  origin {
+    origin_id   = "mcp"
+    domain_name = local.mcp_origin
+
+    custom_origin_config {
+      http_port                = 80
+      https_port               = 443
+      origin_protocol_policy   = "https-only"
+      origin_ssl_protocols     = ["TLSv1.2"]
+      origin_read_timeout      = 60
+      origin_keepalive_timeout = 5
+    }
+
+    custom_header {
+      name  = "x-clover-from-cloudfront"
+      value = random_password.mcp_from_cloudfront.result
+    }
   }
 
   default_cache_behavior {
@@ -207,8 +260,24 @@ resource "aws_cloudfront_distribution" "site" {
     }
   }
 
+  # `/mcp` alone goes to the MCP service: every method, as MCP's requests are POSTs,
+  # never cached. No function and no headers policy: the site's rewrite is the site's,
+  # and the service answers no browser's CORS request.
+  ordered_cache_behavior {
+    path_pattern             = "/mcp"
+    target_origin_id         = "mcp"
+    viewer_protocol_policy   = "https-only"
+    allowed_methods          = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]
+    cached_methods           = ["GET", "HEAD"]
+    compress                 = false
+    cache_policy_id          = data.aws_cloudfront_cache_policy.disabled.id
+    origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_but_host.id
+  }
+
   # The site is a static export: a missing path is served the exported 404 page,
-  # which forwards URLs that moved.
+  # which forwards URLs that moved. The MCP service seldom answers 403 or 404 (a
+  # session it never opened, or a browser's origin it refuses), so its clients seldom
+  # meet the page in their place.
   custom_error_response {
     error_code            = 403
     response_code         = 404
