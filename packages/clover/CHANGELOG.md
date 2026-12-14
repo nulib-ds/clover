@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.15.1] - 2026-12-14
+
 ### Added
 
 - **Clover's MCP server as a service.** The package carries `dist/mcp/lambda.mjs`, the
