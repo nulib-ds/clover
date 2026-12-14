@@ -23,7 +23,7 @@ import { FULL_WIDTH } from "docs/lib/full-width";
 import { BrandCode, BrandControls } from "docs/components/Home/BrandPicker";
 import { FormatPicker } from "docs/components/Home/FormatPicker";
 import { IIIFLogo } from "docs/components/Home/IIIFLogo";
-import { Install } from "docs/components/Home/Install";
+import { InstallCommand } from "docs/components/Home/InstallCommand";
 import { RecipeSelect } from "docs/components/Home/RecipeSelect";
 import { SectionIntro } from "docs/components/Home/SectionIntro";
 import { Swoosh } from "docs/components/Home/Swoosh";
@@ -494,7 +494,17 @@ const Homepage: React.FC<{
            * Install, last in the stories' column, beside the held viewer: the room the
            * viewer needs to stay held while Natural reads its recipe, put to use.
            */}
-          <Install />
+          <SectionIntro
+            title="Install is easy."
+            note="Use it in React or as web components, and you’re up and running in seconds."
+            cta={{
+              href: "/docs",
+              label: "Get started",
+              primary: true,
+              section: "install",
+            }}
+            beside={<InstallCommand />}
+          />
         </Parts>
       </div>
     </div>

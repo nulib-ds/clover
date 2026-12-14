@@ -491,9 +491,10 @@ deadline.
     the templates on it: their old page, `/docs/viewer/templates`, forwards to
     `#templates`), Composing, Styling (the menu's names, short; "Composing" for the page
     titled "Composing layouts"; Mat, 2026-10-23), then i18n (after Styling since
-    2026-11-05, "move this under styling") and, at its end, AI + MCP, Build with an agent
-    (below; Mat, 2026-12-13: "I meant that internationalization and ai + mcp should be
-    under use clover. at the bottom."). Then IIIF, a section of the menu, holds Content
+    2026-11-05, "move this under styling") and, at its end, AI + MCP, Build with an agent,
+    hidden until Clover's MCP server has its address (below; Mat, 2026-12-13: "I meant
+    that internationalization and ai + mcp should be under use clover. at the bottom.").
+    Then IIIF, a section of the menu, holds Content
     State and Authorization (Mat, 2026-12-13: "add a section called IIIF", then "only
     IIIF should have content state and authorization"); Content State was under i18n
     from 2026-11-05 ("Move Content State under i18n"). The Technical group, which held
@@ -532,16 +533,20 @@ deadline.
     Security Policy out ("I don't think we need this section"), the 3.x table out ("this
     is covered in Upgrading", whose "Replace the other components" names what only it
     did).
-    Build with an agent (`/docs/agents`; Mat, 2026-10-26) is in the menu, at Use Clover's
-    end under Internationalization, as AI + MCP, the navbar's name for it, where the
-    navbar's AI + MCP leads too (Mat, 2026-12-13: "add this page at bottom of menus",
-    then "internationalization and ai + mcp should be under use clover. at the bottom";
-    "The navbar is the way into the docs", below), and in search, the sitemap, `llms.txt`,
-    the package's guide and the Markdown since the same day (Mat: "Yes, add it", to "Make
-    the AI + MCP page findable by search and agents in #504?"), so an agent that reads
-    `llms.txt` learns of Clover's MCP server, which `llms.txt` names after the page's
-    tools too (`serverNote`, `docs/lib/agents.ts`). It was hidden from 2026-10-26 (Mat:
-    "let's hide this page for now"). It is for a
+    Build with an agent (`/docs/agents`; Mat, 2026-10-26) has its place in the menu, at
+    Use Clover's end under Internationalization, as AI + MCP, the name the navbar gives
+    it too (Mat, 2026-12-13: "add this page at bottom of menus", then
+    "internationalization and ai + mcp should be under use clover. at the bottom"), but
+    is hidden: out of the menu and the navbar ("The navbar is the way into the docs",
+    below), and out of search, the sitemap, `llms.txt`, the package's guide and the
+    Markdown (`display: "hidden"`, `searchable: false`), at its address still. The pull
+    request that puts Clover's MCP server at its address, the last of that work, shows it
+    in all of them at once, with the homepage's Install for Claude and ChatGPT and a word
+    of the server in `llms.txt` after the page's tools (Mat, 2026-12-14: "remove ai + mcp
+    from menus and search index until the end. that should be the final PR. keep all of
+    other docs changes.", then "this should also include reverting the install section at
+    the bottom of the homepage."). It has been hidden since 2026-10-26 (Mat: "let's hide
+    this page for now"). It is for a
     reader with an AI agent in the browser, in plain sentences to that reader, what to
     ask, what happens on the page, what it reads and never sends, and what they need, with
     an example of its own (under the lede, so a preview there sits under the page's title)
@@ -549,8 +554,8 @@ deadline.
     work ("Agent tools (WebMCP)", below, does). With a coding agent (2026-12-06) is for an
     agent that works in a project's code, with no page to preview on: the guide the
     package carries, and the line that points an agent at it. Its last section, In Claude
-    and ChatGPT (2026-12-13, where the homepage's Install leads, its `#in-claude` and
-    `#in-chatgpt`), adds Clover's MCP server to each app: Claude Code's and Codex's one
+    and ChatGPT (2026-12-13, `#in-claude` and `#in-chatgpt`, where the homepage's Install
+    is to lead), adds Clover's MCP server to each app: Claude Code's and Codex's one
     command, Claude Desktop's settings file, and for Claude.ai and ChatGPT the server over
     HTTP behind a tunnel, its secret path the key.
   - Get started (Mat, 2026-10-26) is a quick start: its title, a lede of two lines (what
@@ -861,7 +866,7 @@ deadline.
     3 to 4ms), and no frame of 802 over 16.8ms.
   - That section is one `Root` for that resource. On the left its parts make a small
     viewer, held in view (by its foot, once taller than the window), and held so that
-    at the page's end its foot meets Install's block's (where the grid ends, whichever way is chosen;
+    at the page's end its foot meets the npm block's (Install's, where the grid ends;
     lower on a window too tall for the page to scroll so far, `--assembled-end`); where
     the columns stack (64rem and under) it is not shown at all, nor its code (Mat,
     2026-10-25: "should just go away when the columns stack"), with
@@ -1026,37 +1031,17 @@ deadline.
     2026-10-21), a title ending in a period under the hero's stroke, one short note (`--text-lede`, as the hero's sentence and the choice's), and one call to action (`cta-solid` or `cta-outline`,
     `tokens.css`), under the note, always (Mat, 2026-10-25: "place it under the description paragraph"),
     all of it centered under 64rem, where the example viewer is no longer held (Install's
-    command then as wide as it needs, 24rem at the least, beside its button where the
-    column holds both, the pair centered). The parts' is the choice's right half, above. Why Clover (titled "Thoughtful and flexible.", Mat, 2026-10-22; "Read the
+    command then its own width, 24rem at most, beside its button, the pair centered). The parts' is the choice's right half, above. Why Clover (titled "Thoughtful and flexible.", Mat, 2026-10-22; "Read the
     docs", solid in the accent since 2026-10-25; its note one conversational sentence of why, the full spectrum of user experience,
-    every visitor, layout and IIIF resource, never "intention", a colon, or the title's words, never the stories in brief, which would say them twice; Mat, 2026-10-22) and Install ("Install is easy."), the last in the gap after Natural, beside the
-    held viewer, the grid ending with its block (its Copy drawn as the example viewer's
+    every visitor, layout and IIIF resource, never "intention", a colon, or the title's words, never the stories in brief, which would say them twice; Mat, 2026-10-22) and Install ("Install is easy.", "Get started"), the last in the gap after Natural, beside the
+    held viewer, the grid ending with its npm block (its Copy drawn as the example viewer's
     editor's is, `.installCopy`; the block beside its button, `SectionIntro`'s `beside`, as
     tall as it, and under it where the column is narrow; Mat, 2026-10-22), and a few rem under it, no more
     (`4.236rem`, the page's own; Nextra's empty room under the article hidden on full
-    pages, `full-width.ts`), before the footer (Mat, 2026-10-21).
-  - Install offers three ways to install, a switch under its title (`Install.tsx`; Mat,
-    2026-12-13: "make this section multi variance. use cases should be installing (npm),
-    claude, chat gpt.", then "account for chatgpt codex as well. does this? claude should
-    also account for all claude states include claude code."): npm, Claude and ChatGPT,
-    and for an assistant its apps beside it, a second switch with "App" set into its
-    edge (Claude Code, Claude Desktop and Claude.ai; ChatGPT and Codex), each way keeping
-    its app for the visit. Both are drawn as the docs' switches are (`.code-switch-frame`,
-    `layout.css`), the first named "Install with" for assistive technology alone, as the
-    header's switch was, and on a phone each spans the column. The note, the call to
-    action and the block follow the choice (`SectionIntro`'s `choices`, between the title
-    and the note, since the note changes with it): npm's sentence, its install and Get
-    started (`/docs`); Claude Code's and Codex's one command; Claude Desktop's settings
-    file, its lines under the button across the column, Copy at their top; and for
-    Claude.ai and ChatGPT, which reach servers on the web, the command that starts
-    Clover's server over HTTP. An assistant's button is "Use with Claude" or "Use with
-    ChatGPT", to its section on AI + MCP (`/docs/agents#in-claude`, `#in-chatgpt`). A
-    command breaks only between its pieces, each line after its first set in by two
-    characters, and Copy's status names what it copied. The block keeps `#install`, which
-    the analytics watch, and the button `cta_section` `install` (`docs/README.md`).
-    Each app's sentence says what it gives, and only what Clover's server does there:
-    Claude Code and Codex find the parts and write their code; Claude Desktop, Claude.ai
-    and ChatGPT show IIIF content in the conversation.
+    pages, `full-width.ts`), before the footer (Mat, 2026-10-21). Install's switch for
+    npm, Claude and ChatGPT (2026-12-13) comes with the pull request that puts Clover's
+    MCP server at its address (Mat, 2026-12-14: "this should also include reverting the
+    install section at the bottom of the homepage.").
   - The footer (`docs/components/SiteFooter.tsx`, inside Nextra's `Footer`, styled in
     `layout.css`; Mat, 2026-10-20 and 2026-10-21) is one column on the page's white
     (`--color-background`), set off by white space alone, no line over it, its text at
@@ -1221,11 +1206,13 @@ deadline.
   - The navbar is the way into the docs (Mat, 2026-12-13: "I want to rework this area up
     here as an entry point to docs. I want to see Viewer Composing AI + MCP as three
     primary items. search can tuck away a bit more and expand if someone clicks into
-    it."): after the wordmark, its link home, three links at the row's end ("align menu
-    items right"), `l` apart (Mat, 2026-12-13: "do bring in the gap now that we don't have
-    the rectangle box."), Viewer (`/docs/viewer`), Composing (`/docs/composing`) and
-    AI + MCP (`/docs/agents`, Build with an agent, named so in the menu too), then, `xl`
-    after them ("more gap between search and last menu item"), the search, and `m` after
+    it."): after the wordmark, its link home, links at the row's end ("align menu items
+    right"), `l` apart (Mat, 2026-12-13: "do bring in the gap now that we don't have the
+    rectangle box."), Viewer (`/docs/viewer`) and Composing (`/docs/composing`), which
+    AI + MCP (`/docs/agents`, Build with an agent, named so in the menu too) joins in the
+    pull request that puts Clover's MCP server at its address (Mat, 2026-12-14: "remove
+    ai + mcp from menus and search index until the end. that should be the final PR."),
+    then, `xl` after them ("more gap between search and last menu item"), the search, and `m` after
     it the repository's link (`docs/components/SiteNav.tsx`; `SITE_NAV` in
     `docs/lib/site-nav.ts`, whose test holds each link to a page). They are in Nextra's
     logo slot, the navbar's first, so the keyboard meets them in the order they are seen
@@ -1552,7 +1539,7 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
     offers an agent in the reader's browser, about Clover and never the examples' sample
     material, one of them drawing a preview in the page's first example frame. Readers meet
     them on Build with an agent (`content/docs/agents.mdx`, AI + MCP in the menu and the
-    navbar), written for a
+    navbar, hidden until Clover's MCP server has its address), written for a
     reader with an AI agent in the browser, never as notes on the tools (Mat, 2026-10-26:
     "it reads like notes to a developer"). What they may do and read, their engine and how
     they grow are under "Agent tools (WebMCP)" below.
@@ -2280,12 +2267,12 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   carries, `node_modules/@nulib/clover/llms.txt` ("What agents and crawlers read"); with
   Chrome DevTools' MCP server it can call a page's tools too, where the browser offers
   WebMCP. Clover for MCP servers' server gives such an agent the first two tools
-  themselves ("One engine, two places"). It was released in 4.15.0 (2026-12-13).
-  `llms.txt` names it after the page's tools, with its command, the engine's tools and
-  its own preview, and links Build with an agent for adding it to each host (Mat,
-  2026-12-13: "Yes, add it"). The guide the package carries names its entry,
-  `@nulib/clover/mcp`, with its types, as it names every entry, and lists Build with an
-  agent among the docs' pages; saying more of it there is Mat's to decide.
+  themselves ("One engine, two places"). It was released in 4.15.0 (2026-12-13). The
+  guide the package carries names its entry, `@nulib/clover/mcp`, with its types, as it
+  names every entry; saying more of it there is Mat's to decide. `llms.txt` names the
+  server after the page's tools, and lists Build with an agent, with the pull request
+  that puts the server at its address, the last of that work (Mat, 2026-12-14: "remove
+  ai + mcp from menus and search index until the end. that should be the final PR.").
 - `clover_suggest_layout` finds the parts for needs, in a reader's words or by name ("3d",
   "captions", "Items"), for a resource's address, or both: each part with its props and
   docs, and a layout to start from; it answers "does Clover handle…?" too. A need may

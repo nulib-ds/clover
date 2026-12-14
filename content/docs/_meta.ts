@@ -23,10 +23,13 @@ const meta: MetaRecord = {
    * At Use Clover's end, under Internationalization (Mat, 2026-12-13: "I meant that
    * internationalization and ai + mcp should be under use clover. at the bottom."), named
    * as the navbar names it (`docs/lib/site-nav.ts`). Hidden from 2026-10-26 ("let's hide
-   * this page for now"). In search, the sitemap, `llms.txt` and the Markdown since
-   * 2026-12-13 (Mat: "Yes, add it").
+   * this page for now"), and again: out of the menu, the navbar, search, the sitemap,
+   * `llms.txt` and the Markdown (`searchable: false`) until the pull request that puts
+   * Clover's MCP server at its address, the last of that work, shows it (Mat,
+   * 2026-12-14: "remove ai + mcp from menus and search index until the end. that should
+   * be the final PR. keep all of other docs changes.").
    */
-  agents: "AI + MCP",
+  agents: { title: "AI + MCP", display: "hidden" },
   // Mat, 2026-12-13: "add a section called IIIF", then "only IIIF should have content
   // state and authorization".
   "--iiif": {

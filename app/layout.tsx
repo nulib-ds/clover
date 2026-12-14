@@ -118,14 +118,15 @@ export default async function RootLayout({
            * (Mat, 2026-10-20): font and color are chosen on the homepage, in "Why
            * Clover", and appearance in the footer; the docs' code switch is under each
            * page's description (Mat, 2026-12-13; `mdx-components.tsx`). It is the way
-           * into the docs (Mat, 2026-12-13): the link home, and at the row's end Viewer,
-           * Composing and AI + MCP (`SiteNav.tsx`, in the logo's place, so Nextra draws
-           * no link home of its own). Its Documentation link stays hidden (`layout.css`).
+           * into the docs (Mat, 2026-12-13): the link home, and at the row's end Viewer
+           * and Composing (`SiteNav.tsx`, in the logo's place, so Nextra draws no link
+           * home of its own; `site-nav.ts` says when AI + MCP joins them). Its
+           * Documentation link stays hidden (`layout.css`).
            */
           navbar={
             <>
               {/*
-               * After the three links, the search, tucked into a round button
+               * After the links, the search, tucked into a round button
                * (`layout.css`), then the repository's link beside it (Mat, 2026-12-13:
                * "place search by github icon"), drawn as Nextra draws its own, which it
                * would put first, at the search button's size.

@@ -202,17 +202,14 @@ absolute destination without query parameters or a fragment). The page context
 stays the homepage's canonical URL. The section distinguishes the two links
 that say Get started:
 
-| Section (`cta_section`) | Link (`cta_label`)   | Destination    |
-| ----------------------- | -------------------- | -------------- |
-| `templates`             | Get started          | `/docs`        |
-| `components`            | See all … components | `/docs/body`   |
-| `why_clover`            | Read the docs        | `/docs`        |
-| `install`               | Get started          | `/docs`        |
-| `install`               | Use with Claude      | `/docs/agents` |
-| `install`               | Use with ChatGPT     | `/docs/agents` |
+| Section (`cta_section`) | Link (`cta_label`)   | Destination  |
+| ----------------------- | -------------------- | ------------ |
+| `templates`             | Get started          | `/docs`      |
+| `components`            | See all … components | `/docs/body` |
+| `why_clover`            | Read the docs        | `/docs`      |
+| `install`               | Get started          | `/docs`      |
 
-Install's link is the one its switch shows: Get started for npm, else the
-assistant's. The components link records its current count as shown. Each activation counts,
+The components link records its current count as shown. Each activation counts,
 including Enter, modified clicks, and middle clicks that open another tab.
 Right clicks, opening menus, Copy, component tiles, and unmarked links do not
 count. Tracking runs before Next's navigation without preventing or delaying

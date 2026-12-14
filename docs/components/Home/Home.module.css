@@ -1075,85 +1075,20 @@
   box-sizing: border-box;
   color: var(--code-text);
   display: flex;
-  flex-wrap: wrap;
   font-family: var(--font-mono);
   font-size: var(--text-sm);
-  gap: 0 1rem;
+  gap: 1rem;
   min-block-size: calc(2 * 0.625rem + 1lh);
   padding: 0 0.618rem 0 1.618rem;
-  position: relative;
 }
 
-/*
- * The call to action's padding is the command's own, so one line is exactly that tall.
- * Never narrower than the command's longest word, set in: where the block cannot give it
- * that beside Copy (a phone), Copy goes under it, at its end, so no word breaks.
- */
+/* The call to action's padding is the command's own, so one line is exactly that tall. */
 .installCode {
-  flex: 1 1 22ch;
+  flex: 1;
   margin: 0;
   min-width: 0;
   padding: 0.625rem 0;
   white-space: pre-wrap;
-}
-
-/*
- * A command breaks only between its pieces (`InstallCommand.tsx`), each whole on a line
- * where it fits, so a long one reads as one command, `claude mcp add clover --` over the
- * server's; a piece wider than the line wraps within itself. Each line after the first is
- * set in by two characters, as a command's continuation is.
- */
-.install:not([data-settings]) .installCode {
-  padding-inline-start: 2ch;
-  text-indent: -2ch;
-}
-
-.installPiece {
-  display: inline-block;
-  max-width: 100%;
-  text-indent: 0;
-}
-
-/*
- * The first piece hangs too, where a phone wraps it, so every line after a command's
- * first is set in alike. On one line it is as wide as its words.
- */
-.installPiece:first-child {
-  padding-inline-start: 2ch;
-  text-indent: -2ch;
-}
-
-/*
- * Settings, several lines, the block's width theirs: Copy at its top, by their first
- * line, `{`, which leaves it room.
- */
-.install[data-settings] .installCopy {
-  inset-block-start: 0.5rem;
-  inset-inline-end: 0.618rem;
-  margin: 0;
-  position: absolute;
-}
-
-/*
- * Each line of the settings set in as deep as the file has it, and where a narrow block
- * wraps one, its rest two characters deeper, so the nesting still shows.
- */
-.installLine {
-  display: block;
-  padding-inline-start: calc(var(--indent, 0) * 1ch + 2ch);
-  text-indent: -2ch;
-}
-
-.installLine[data-indent="2"] {
-  --indent: 2;
-}
-
-.installLine[data-indent="4"] {
-  --indent: 4;
-}
-
-.installLine[data-indent="6"] {
-  --indent: 6;
 }
 
 /*
@@ -1170,8 +1105,6 @@
   flex: none;
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  margin-block: 0.382rem;
-  margin-inline-start: auto;
   min-block-size: 24px;
   min-inline-size: 24px;
   padding: 0.236rem 0.382rem;

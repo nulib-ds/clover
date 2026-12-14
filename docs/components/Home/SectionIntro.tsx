@@ -8,16 +8,14 @@ import type { CtaSection } from "docs/lib/tag-manager";
 /**
  * A section's intro on the homepage: its title, under the hero's stroke, one sentence,
  * and where to go from it, a button (`cta-solid` for the page's one primary way on,
- * `cta-outline` otherwise), under the words. What goes `beside` the button (Install's
- * command) shares its row, and `choices` (Install's ways in) go between the title and the
- * sentence, before all they change.
+ * `cta-outline` otherwise), under the words. What goes `beside` the button (Install's npm
+ * command) shares its row.
  */
 export function SectionIntro({
   title,
   note,
   cta,
   beside,
-  choices,
   as: Heading = "h2",
   className,
   id,
@@ -26,7 +24,6 @@ export function SectionIntro({
   note: React.ReactNode;
   cta: { href: string; label: string; primary?: boolean; section?: CtaSection };
   beside?: React.ReactNode;
-  choices?: React.ReactNode;
   as?: "h2" | "h3";
   className?: string;
   id?: string;
@@ -55,7 +52,6 @@ export function SectionIntro({
             {title}
           </Swoosh>
         </Heading>
-        {choices}
         <p className={styles.note}>{note}</p>
       </div>
       {beside ? (

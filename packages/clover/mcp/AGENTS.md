@@ -1387,6 +1387,10 @@ Waiting on him from the second phase: the call that registers the tools in a ser
 someone's own (an addition to the library's API); a word of the server in the guide
 `@nulib/clover` carries, which names no tool on purpose; and notices for the code of
 others the page and the server carry, before a release. Done since: a page for the
-server in the docs, Build with an agent's "In Claude and ChatGPT" (AI + MCP in the menu,
-nulib-ds/clover#504), the page in search, and a word of the server in `llms.txt`
-(`serverNote`; Mat, 2026-12-13: "Yes, add it").
+server in the docs, Build with an agent's "In Claude and ChatGPT" (nulib-ds/clover#504),
+hidden at its address. The page in the menu, the navbar and search, a word of the
+server in `llms.txt` after the page's tools, and the homepage's Install for Claude and
+ChatGPT come with the pull request that puts the server at its address, the last of
+that work (Mat, 2026-12-14: "remove ai + mcp from menus and search index until the end.
+that should be the final PR. keep all of other docs changes.", then "this should also
+include reverting the install section at the bottom of the homepage.").

@@ -1,12 +1,15 @@
 /*
  * The navbar's way into the docs (Mat, 2026-12-13: "I want to rework this area up here as
  * an entry point to docs. I want to see Viewer Composing AI + MCP as three primary
- * items."), after its link home (`docs/components/SiteNav.tsx`).
+ * items."), after its link home (`docs/components/SiteNav.tsx`). AI + MCP
+ * (`/docs/agents`) joins them in the pull request that puts Clover's MCP server at its
+ * address, the last of that work (Mat, 2026-12-14: "remove ai + mcp from menus and
+ * search index until the end. that should be the final PR. keep all of other docs
+ * changes.").
  */
 export const SITE_NAV = [
   { href: "/docs/viewer", label: "Viewer" },
   { href: "/docs/composing", label: "Composing" },
-  { href: "/docs/agents", label: "AI + MCP" },
 ] as const;
 
 /**
