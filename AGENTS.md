@@ -289,7 +289,20 @@ deadline.
     state knows, and never as focus moves (`docs/components/SiteEffects.tsx`; Nextra's
     `autoCollapse` stays off, as it hid what had focus); and a folder opens and closes
     at once, with no animation ("don't animate the collapse/expand of sections. just do
-    it.", `layout.css`).
+    it.", `layout.css`). As a page opens, the sidebar shows its link (Mat, 2026-12-13:
+    "clicking ai + mcp bring you to the agents page by sidebar menu is scrolled too far
+    down and amke it so other aspect of clover are not visible."): Nextra puts the list
+    back where it was on the page before, or centers the link on the first, so a link that
+    shows with the list at its top shows the list from its top, and one further down, out
+    of view, is centered; a page opened by a press in the sidebar leaves the list where it
+    is while its link shows, so it never moves under the pointer (`keepCurrentInView`,
+    `SiteEffects.tsx`). A page paints with its folders and the list so, never the page
+    before's (Mat, 2026-12-13: "toggle between viewer/composing in head does something
+    weird with the submenu in the load/transition."): Nextra keeps which folders were open
+    from page to page, so Composing opened from Viewer's page painted with Viewer's folder
+    open and settled a frame or two on, its link moving 117px; the folders are pressed
+    before the paint (a layout effect), and each list takes its height from its class
+    (`layout.css`), where Nextra's timers took a frame, or half a second, to.
   - Every part the homepage shows has a page under "Components" (Mat, 2026-10-20; the
     group named "Root components" on 2026-10-26, "Components" again on 2026-11-01), led
     by Root's own (`content/docs/root.mdx`; Mat, 2026-11-01), light: what it is, one
@@ -432,18 +445,18 @@ deadline.
     A switch over an example (`ExampleSwitch.tsx`: an `OptionsExample`'s values, the Viewer
     page's templates, the Gallery page's resources, the i18n page's languages) sits above its card, outside it, every one
     in one look: a fieldset at the example's start, in the frame every switch has, the
-    header's too (`.code-switch-frame`, `layout.css`), its hairline the line under the
+    code switch's too (`.code-switch-frame`, `layout.css`), its hairline the line under the
     header (`--header-edge`, Nextra's own border there, by the properties it reads; Mat,
     2026-12-02: "border here and in other control toggles should match"; `--gray-8` from
     2026-11-01), a group's bound, so it needs no 3:1 of its own (WCAG 1.4.11), its legend set
     into the top edge, its letters a little over the line, small (`--clover-text-xs`) and
     muted (Mat, 2026-11-01: "don't center", "hit the left/right edges of the resource
     label"), the same room inside the edge all around; its choices worked and drawn as the
-    header's code switch is (Mat, 2026-11-01: "work more like the react/wc toggle"): native
+    code switch is (Mat, 2026-11-01: "work more like the react/wc toggle"): native
     radios, one tab stop, small, the chosen one in the controls' dark fill and holding still under
     the pointer, the others the menus' light gray under it (`--clover-color-secondary-muted`),
     the accent when focused, their corners `--radius-2`, never pills, as every
-    `code-switch` on the site (the header's smaller, below); the card `l` under it. Clover's labels and titles drawn as
+    `code-switch` on the site, the code switch's at their size too (below); the card `l` under it. Clover's labels and titles drawn as
     headings in an example take the site's size for their level (`tokens.css`, a golden
     step a level), as a page's own do: Clover leaves a title's size to the page.
   - Every code block on the site is drawn as the homepage's editor is (`CodeBlock`,
@@ -477,10 +490,16 @@ deadline.
     "everything should be about a quick start"), Viewer (`/docs/viewer`,
     the templates on it: their old page, `/docs/viewer/templates`, forwards to
     `#templates`), Composing, Styling (the menu's names, short; "Composing" for the page
-    titled "Composing layouts"; Mat, 2026-10-23). Then i18n (after Styling since 2026-11-05, "move this under
-    styling") and Content State under it ("Move Content State under i18n"); the
-    Technical group, which held them and the Technical overview, went that day ("this
-    section will go away once we move the Structure tree to glossary page"). Helpers (`/docs/composing/helpers`; Mat,
+    titled "Composing layouts"; Mat, 2026-10-23), then i18n (after Styling since
+    2026-11-05, "move this under styling") and, at its end, AI + MCP, Build with an agent,
+    hidden until Clover's MCP server has its address (below; Mat, 2026-12-13: "I meant
+    that internationalization and ai + mcp should be under use clover. at the bottom.").
+    Then IIIF, a section of the menu, holds Content
+    State and Authorization (Mat, 2026-12-13: "add a section called IIIF", then "only
+    IIIF should have content state and authorization"); Content State was under i18n
+    from 2026-11-05 ("Move Content State under i18n"). The Technical group, which held
+    i18n, Content State and the Technical overview, went on 2026-11-05 ("this section
+    will go away once we move the Structure tree to glossary page"). Helpers (`/docs/composing/helpers`; Mat,
     2026-11-04: "helpers should have its own page", then "Move helpers under composing":
     Composing is a folder, its page the index, Helpers in its menu under it) documents
     every helper a package entry exports: the functions that read IIIF resources
@@ -514,24 +533,38 @@ deadline.
     Security Policy out ("I don't think we need this section"), the 3.x table out ("this
     is covered in Upgrading", whose "Replace the other components" names what only it
     did).
-    Build with an agent (`/docs/agents`; Mat, 2026-10-26) is hidden for now (Mat,
-    2026-10-26: "let's hide this page for now"): out of the menu (`display: "hidden"` in
-    `content/docs/_meta.ts`, its place after Styling kept) and of search, the sitemap,
-    `llms.txt` and the Markdown (`searchable: false`), at its address still. It is for a
+    Build with an agent (`/docs/agents`; Mat, 2026-10-26) has its place in the menu, at
+    Use Clover's end under Internationalization, as AI + MCP, the name the navbar gives
+    it too (Mat, 2026-12-13: "add this page at bottom of menus", then
+    "internationalization and ai + mcp should be under use clover. at the bottom"), but
+    is hidden: out of the menu and the navbar ("The navbar is the way into the docs",
+    below), and out of search, the sitemap, `llms.txt`, the package's guide and the
+    Markdown (`display: "hidden"`, `searchable: false`), at its address still. The pull
+    request that puts Clover's MCP server at its address, the last of that work, shows it
+    in all of them at once, with the homepage's Install for Claude and ChatGPT and a word
+    of the server in `llms.txt` after the page's tools (Mat, 2026-12-14: "remove ai + mcp
+    from menus and search index until the end. that should be the final PR. keep all of
+    other docs changes.", then "this should also include reverting the install section at
+    the bottom of the homepage."). It has been hidden since 2026-10-26 (Mat: "let's hide
+    this page for now"). It is for a
     reader with an AI agent in the browser, in plain sentences to that reader, what to
     ask, what happens on the page, what it reads and never sends, and what they need, with
     an example of its own (under the lede, so a preview there sits under the page's title)
     for an agent's preview to take the place of. It never names the tools or says how they
-    work ("Agent tools (WebMCP)", below, does). Its last section, With a coding agent
-    (2026-12-06), is for an agent that works in a project's code, with no page to preview
-    on: the guide the package carries, and the line that points an agent at it.
+    work ("Agent tools (WebMCP)", below, does). With a coding agent (2026-12-06) is for an
+    agent that works in a project's code, with no page to preview on: the guide the
+    package carries, and the line that points an agent at it. Its last section, In Claude
+    and ChatGPT (2026-12-13, `#in-claude` and `#in-chatgpt`, where the homepage's Install
+    is to lead), adds Clover's MCP server to each app: Claude Code's and Codex's one
+    command, Claude Desktop's settings file, and for Claude.ai and ChatGPT the server over
+    HTTP behind a tunnel, its secret path the key.
   - Get started (Mat, 2026-10-26) is a quick start: its title, a lede of two lines (what
     Clover is: no renderer named), then Install, in steps (`<div className="docs-steps">`,
     numbered by `layout.css`; not Nextra's `Steps`, which numbers every heading in it, an
     example's Viewer's title too). Its first step, "Choose your setup", offers three
     ways as radio cards (`InstallGuide.tsx`, `RadioCards.tsx`): React, Web components
     (npm) and Web components (CDN), each in a plain sentence (Mat, 2026-10-26: "say this
-    less technically"), in step with the header's code switch (React chooses React's
+    less technically"), in step with the code switch (React chooses React's
     code across the docs, either other the web components'); the chosen way's steps
     count on from it. Each way's "Add it to a page" step holds the example
     (`StartExample.tsx`): its two ways in as radio cards, stacked, "Start with the Viewer"
@@ -620,9 +653,9 @@ deadline.
     unreleased or still to come ("in development", "not on npm yet", "until Clover 4 is
     released").
   - The homepage (`docs/components/Home/`) opens, `l` under the navbar and `2xl` over the
-    resource field (Mat, 2026-10-25: swapped, so the field has room), with its headline, "A viewer as distinctive /
-    as your collections." (two lines, its stroke under "distinctive") (`Hero.tsx`, the page's `h1`), standing out (Mat, 2026-10-25): 8vw, so each line keeps to one from 320px up, to 5.236rem, under `.hero .headline` so the docs pages' title rule (`.nextra-sidebar ~ article > main h1`, which matches the homepage too, its sidebar only hidden) never holds it small, and one sentence, on one line where it fits
-    (Mat, 2026-10-20; his rewording, 2026-10-22: one verb, no commas, IIIF given a role and never a tack-on): "Design a user experience rooted in IIIF." ("with Clover" taken off, Mat, 2026-10-25; the homepage's description then names Clover, `homeDescription`). Its size is set by the headline's (`clamp(var(--text-lg), 3vw, 2rem)`; Mat, 2026-10-25: "make relative to hero size. try to keep one line"), never under the stories' words at their smallest (`--text-lg`, 1.125rem, `--text-lede`'s floor; Mat, 2026-10-25), balanced over two lines on the narrowest phones; nothing after it (its "Docs →" link was removed, 2026-10-25). It has two halves: the templates live under it
+    resource field (Mat, 2026-10-25: swapped, so the field has room), with its headline, "An open IIIF viewer for /
+    research and discovery." (two lines, its stroke under "research and discovery"; Mat, 2026-12-13: "I may want to invert these two. and add words research and discovery", "I need the h1 to use words viewer", "'iiif viewer' is common verbiage I want to zero in on", then "highlight reseearch and discovery"; "open" since 2026-12-14, Mat: "adjust header to be "An open IIIF viewer..."", then "adress everywhere."; "A viewer as distinctive / as your collections.", its stroke under "distinctive", until then) (`Hero.tsx`, the page's `h1`), standing out (Mat, 2026-10-25), a tad less since 2026-12-14 (Mat: "make this slightly smaller in font size. just a tad..."; 8vw to 5.236rem until then): 7.4vw, so each line keeps to one from 320px up, to 4.854rem, under `.hero .headline` so the docs pages' title rule (`.nextra-sidebar ~ article > main h1`, which matches the homepage too, its sidebar only hidden) never holds it small, and one sentence, on one line where it fits
+    (Mat, 2026-10-20; his rewording, 2026-10-22: one verb, no commas, IIIF given a role and never a tack-on): "Design a user experience as distinctive as your collections." (Mat, 2026-12-13, the headline's earlier promise, carried with it wherever the brand speaks: "Yes, carry them"; "Design a user experience rooted in IIIF." until then, "with Clover" taken off on 2026-10-25; the homepage's description then names Clover, `homeDescription`). Its size is set by the headline's, over 2.618 (`clamp(var(--text-lg), 2.8vw, 1.854rem)`, a tad less with it on 2026-12-14; Mat, 2026-10-25: "make relative to hero size. try to keep one line"), never under the stories' words at their smallest (`--text-lg`, 1.125rem, `--text-lede`'s floor; Mat, 2026-10-25), balanced over two lines on the narrowest phones; nothing after it (its "Docs →" link was removed, 2026-10-25). It has two halves: the templates live under it
     (`docs/components/Playground/`), and below them the same resource shown one IIIF
     property at a time by the components the templates are made of (`Parts.tsx` and
     `PartsLive.tsx`), with no heading of its own in sight. The playground's `h2`, "Try the templates", is
@@ -665,8 +698,8 @@ deadline.
     48rem, each half centered. The
     room over the card is `l` to `xl`, and under it `2xl` (`Parts.module.css`'s
     `.section`). Viewer
-    documentation is not offered there (Mat, 2026-10-23); the navbar has no link to the
-    docs. No figure and no code. The parts follow the playground: `Homepage` holds the resource the playground reports
+    documentation is not offered there (Mat, 2026-10-23); the navbar's links lead into the
+    docs (Mat, 2026-12-13). No figure and no code. The parts follow the playground: `Homepage` holds the resource the playground reports
     (`onResourceChange`) and hands it down, and the section's chips put another of the
     playground's resources in its Viewer (`pickResource`). A member the reader opens
     from the Collection's tile goes up to the playground too (Root's `onManifestChange`,
@@ -789,11 +822,11 @@ deadline.
     Princeton's orange, McGill red, Carolina blue) or the reader's system asks for more contrast. In the column the
     other stories give their figures, and under its words its figures, smaller and side by
     side, then the CSS a page would write (Mat, 2026-10-21): `1rem` ("Inherited sizing") and `CSS` ("Variables for
-    styling"), a word, never a count (Mat, 2026-10-21). The navbar's one
-    control is the code switch (below); it has no settings (its gear was removed on
-    2026-10-20), appearance being in the footer, and no Documentation link (Mat,
-    2026-10-21: hidden in `layout.css`, as hiding the docs' folder in `_meta.ts` empties
-    their sidebar).
+    styling"), a word, never a count (Mat, 2026-10-21). The navbar has no settings (its
+    gear was removed on 2026-10-20), appearance being in the footer, and no Documentation
+    link (Mat, 2026-10-21); its one control is the search, and its links the way into the
+    docs (Mat, 2026-12-13; below), the code switch being under each docs page's
+    description.
   - Scrolling there stays smooth (Mat, 2026-10-20: "everything should VERY SMOOTH"; and
     2026-10-21: "really dial in the smoothness"). Keep it so: nothing the scroll drives
     re-renders React (lights are `data-lit`, written by `StoryLines`; the rest are a
@@ -1005,7 +1038,10 @@ deadline.
     editor's is, `.installCopy`; the block beside its button, `SectionIntro`'s `beside`, as
     tall as it, and under it where the column is narrow; Mat, 2026-10-22), and a few rem under it, no more
     (`4.236rem`, the page's own; Nextra's empty room under the article hidden on full
-    pages, `full-width.ts`), before the footer (Mat, 2026-10-21).
+    pages, `full-width.ts`), before the footer (Mat, 2026-10-21). Install's switch for
+    npm, Claude and ChatGPT (2026-12-13) comes with the pull request that puts Clover's
+    MCP server at its address (Mat, 2026-12-14: "this should also include reverting the
+    install section at the bottom of the homepage.").
   - The footer (`docs/components/SiteFooter.tsx`, inside Nextra's `Footer`, styled in
     `layout.css`; Mat, 2026-10-20 and 2026-10-21) is one column on the page's white
     (`--color-background`), set off by white space alone, no line over it, its text at
@@ -1167,26 +1203,103 @@ deadline.
     While the bar can hold, `useStuck` sets the page's `scroll-padding-top` to the navbar
     and the bar, measured, so a control that takes focus in the Viewer comes into view
     below the bar (WCAG 2.4.11).
-  - The navbar holds the docs' code switch, React or Web components (Mat, 2026-10-21;
-    React by default; `docs/components/CodeSwitch.tsx`), after the search and before the
-    repository's link: a pair of native radios, one tab stop, named "Code examples", drawn
-    as the examples' switches are (`ExampleSwitch.tsx`; Mat, 2026-11-01: small semibold
+  - The navbar is the way into the docs (Mat, 2026-12-13: "I want to rework this area up
+    here as an entry point to docs. I want to see Viewer Composing AI + MCP as three
+    primary items. search can tuck away a bit more and expand if someone clicks into
+    it."): after the wordmark, its link home, links at the row's end ("align menu items
+    right"), `l` apart (Mat, 2026-12-13: "do bring in the gap now that we don't have the
+    rectangle box."), Viewer (`/docs/viewer`) and Composing (`/docs/composing`), which
+    AI + MCP (`/docs/agents`, Build with an agent, named so in the menu too) joins in the
+    pull request that puts Clover's MCP server at its address (Mat, 2026-12-14: "remove
+    ai + mcp from menus and search index until the end. that should be the final PR."),
+    then, `xl` after them ("more gap between search and last menu item"), the search, and `m` after
+    it the repository's link (`docs/components/SiteNav.tsx`; `SITE_NAV` in
+    `docs/lib/site-nav.ts`, whose test holds each link to a page). They are in Nextra's
+    logo slot, the navbar's first, so the keyboard meets them in the order they are seen
+    (WCAG 2.4.3). Each is the muted gray (`--gray-11`), and the text's color pointed at,
+    focused, or where its section is shown (`aria-current`: `page` on its page, `true` on
+    one under it), which is semibold too, as the menu's current page is (1.4.1; Mat,
+    2026-12-13: "Keep semibold"), each as wide as its words are semibold, so nothing in
+    the row moves as the page changes, and 24px tall at the least (2.5.8). One line, in
+    the wordmark's stroke's gradient, the accent from 30% to all of it, 2px, lies under
+    the current link's words (Mat, 2026-12-13: "make overlay a gradient like the line that
+    goes under logo", then "just do an underline instead of a rectangle box bg. keep the
+    live motion.", in place of a fill of that gradient and, before it, Clover's light
+    gray, earlier that day), and moves to the link pointed at, or focused by the keyboard,
+    and back as it is let go, and from link to link as the page shown moves from one
+    section to another ("if hover occus, the active underline should move. the unhovered
+    one should be styled like the one that moves. essentially, there should only be one
+    underline and it can move."). It worms ("it should move between the items as if it is
+    alive and worming its way across"): its end toward the next link goes first and the
+    other follows 100ms on, each in 240ms on the easing of the toggle of work types on
+    Northwestern's Digital Collections, `cubic-bezier(0.3, 1, 0.3, 1)` (Mat, 2026-12-13:
+    "make the menu up top work like this toggle on northwestern dc", then "the toggle in
+    header should still match clover's asthetics. the functionality for the toggle slide
+    between should be what you emulate"), so it stretches across, thinning to half, then
+    gathers under the link. Where no link is current, it shows at once under the one
+    pointed at and fades as the pointer leaves the links; it moves at once where motion is
+    reduced. Its faded start is under 3:1 against the navbar in every accent, and all of
+    it in Northwestern purple, Texas A&M maroon and Tulane green on a dark page, so the
+    weight is what says which page is shown (1.4.11); where colors are forced, the current
+    link's line is a border. At rest it is the current link's `::after`, there as the page
+    first paints; moving, it is the list's `::before`, placed by custom properties
+    `SiteNav` writes, never React's state, which hands it back as it settles there. Under
+    48rem they give way to the phone's menu, which holds every page.
+    The search waits, tucked, as Clover's small Search button, round, with Clover's glyph
+    (`FieldPill`'s `size="small"`: `max(24px, var(--clover-space-l))`, about 26px; "this
+    should be ~26px like search button in search compoent"), in the controls' black and
+    white glyph, as the sidebar's Collapse button is ("should be black"), light on a dark
+    page, where black would vanish, the accent under the pointer, beside the repository's
+    link ("place search by github icon"), whose mark is as large ("make this the size of
+    a search button in search component") and takes the accent as the search does, under
+    the pointer ("make bg here go accent", "on hover") or focused by the keyboard, Clover's
+    white glyph set behind its cat. Focused, by a press or the keyboard, it opens
+    at once into Clover's field pill, 16rem wide, the button at its end, over the links
+    beside it; it tucks away as focus leaves, and once a result is
+    chosen (`SiteEffects.tsx`: a pointer's choice hands focus back to the field a frame
+    on, which is let go, as a choice by the keyboard leaves it). The phone's menu keeps
+    Nextra's own field. The docs' folder shows its pages in its place
+    (`display: "children"`, `content/_meta.ts`; "documentation is not a header here. we
+    should just immediately be in the next level"), so the phone's menu opens on them, as
+    the sidebar does, and Nextra makes no Documentation link; its `title` and `theme`
+    still reach every page.
+  - The docs' code switch, React or Web components (Mat, 2026-10-21; React by default;
+    `docs/components/CodeSwitch.tsx`), is under the description of every Clover 4 docs
+    page with code in both flavors (Mat, 2026-12-13: "this would be for inner docs pages
+    or sections where react/wc toggle actually adjusts content examples", "let's move this
+    out of header for now", then "maybe move it down by the templare toggle. under the
+    description. can we do this commonly elsewhere?"; the navbar's from 2026-10-21, then,
+    briefly that day, the line under it). The loader that gives each fence its twin puts
+    it after the page's `docs-lede` (`withCodeSwitch` in `docs/lib/code-flavors.mjs`, as
+    `<PageCodeSwitch />`, `mdx-components.tsx`), so a page gets it from its description; a
+    page with none (the unlisted Progress) has none, nor one whose front matter says
+    `codeSwitch: false` (Authorization, Spacing and Variables, which hold no code in
+    either flavor), nor 3.x's pages, which the loader never reads, their code React's
+    alone. `scripts/build-agent-docs.mjs` leaves it out of the Markdown and fails the
+    build for a page that shows it with nothing in either flavor, or has code in both
+    and no switch, saying which. The homepage has none: its editor and Lightweight's
+    figures follow the choice made on a docs page, or `?code=`. It sits `xl` under the
+    description and `l` over what follows, as an example's switch sits over its card;
+    where one follows it (the Viewer page's template), the two share a line while it holds
+    them, the code switch first, as the keyboard meets them (WCAG 2.4.3), their frames'
+    feet on one line, and under 30rem one under the other, each across the column. It is
+    a pair of native radios, one tab stop, named "Code examples", drawn as the examples'
+    switches are, at their size (`ExampleSwitch.tsx`; Mat, 2026-11-01: small semibold
     text, muted until chosen, corners `--radius-2`, never pills), in their frame (Mat,
     2026-12-02: "make reac/web component toggle look like this"; no frame from 2026-11-01
-    until then), but smaller and with no legend over it ("make it smaller remove key
-    label": its choices 28px tall, the frame about the search field's height, its corners
-    `--radius-3`, its name for assistive technology alone), its hairline the line under
-    the header ("border should be same border underheader"), the chosen one in the Viewer's controls' dark fill (light on a dark page),
-    never the accent at rest (it drew the eye from the page), the accent under the pointer
-    or focused. The choice is the reader's (`docs/lib/code-flavor.ts`): stored, in step
-    across tabs, and set on the root as `data-code` before the page paints
-    (`code-flavor-script.ts`, in the root layout's head), so CSS shows an example's code in
-    the chosen flavor (`data-code-flavor`, `layout.css`) with no flash and no re-render;
-    both flavors stay in the HTML, for agents and pages read without scripts. Get started's
-    install choice sets it too (`InstallGuide.tsx`). On a phone the header's reads
-    "React | Web", the rest of the name still read (2.5.3); under 360px the
-    repository's icon gives way (the footer links the source), so the header fits at
-    320px (1.4.10).
+    until then), but with no legend over it (Mat, 2026-12-02, of the navbar's: "make it
+    smaller remove key label"; its name for assistive technology alone), its hairline the
+    line under the header ("border should be same border underheader"), the chosen one in
+    the Viewer's controls' dark fill (light on a dark page), never the accent at rest (it
+    drew the eye from the page), the accent under the pointer or focused. The choice is
+    the reader's (`docs/lib/code-flavor.ts`): stored, in step across tabs, and set on the
+    root as `data-code` before the page paints (`code-flavor-script.ts`, in the root
+    layout's head), so CSS shows an example's code in the chosen flavor
+    (`data-code-flavor`, `layout.css`) with no flash and no re-render; both flavors stay
+    in the HTML, for agents and pages read without scripts. Get started's install choice
+    sets it too (`InstallGuide.tsx`). Its whole name has room at every width, a 320px
+    phone's too (1.4.10); in the header, a phone showed "React | Web", the rest of the
+    name still read (2.5.3), and under 360px the repository's icon gave way.
   - Menus, calls to action, headings, titles, tabs and labels are in sentence case, on
     the site as in Clover (`packages/clover/DESIGN.md` §8; Mat, 2026-10-22): "Get
     started", "Composing layouts", "API reference", "Viewer documentation", "On this page"
@@ -1232,8 +1345,8 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
     from the package's build).
   - Titles and share cards are `pageMetadata` (`docs/lib/site.ts`), the root layout's
     `metadata` and each page's `generateMetadata` (`app/[[...mdxPath]]/page.tsx`): the
-    homepage's title is "Clover IIIF – A viewer as distinctive as your collections"; the
-    site's name, which a search result shows over the title, is its publisher's,
+    homepage's title is "Clover IIIF – An open IIIF viewer for research and discovery";
+    the site's name, which a search result shows over the title, is its publisher's,
     "Northwestern University Libraries", "Clover IIIF" its `alternateName` (the `WebSite`
     data and `og:site_name`, `siteName`; Mat, 2026-11-01: Google had fallen back to the
     parent domain's "Northwestern University"), every title keeping "Clover IIIF"; and the site's
@@ -1392,7 +1505,7 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
     stylesheets (read from `exports`, so a new one is named with no more); then the docs'
     own pages, each by its menu name and its page's description, as `llms.txt` lists it
     (`guidePages`: the menu's, but the components', which the guide links where it names
-    their parts, the hidden and 3.x's), and the tag that holds the docs as they were for
+    their parts, the hidden, those out of search and 3.x's), and the tag that holds the docs as they were for
     that version. It names none of the browser's tools. The package's build
     writes it last (`build:guide`, `scripts/build-package-guide.mjs`, after
     `build/sizes.mjs`, so its sizes are that build's), loading the docs' modules through
@@ -1425,7 +1538,8 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
   - Agents' helpers (WebMCP; Mat, 2026-10-25 and 2026-10-26): three tools every docs page
     offers an agent in the reader's browser, about Clover and never the examples' sample
     material, one of them drawing a preview in the page's first example frame. Readers meet
-    them on Build with an agent (`content/docs/agents.mdx`, hidden for now), written for a
+    them on Build with an agent (`content/docs/agents.mdx`, AI + MCP in the menu and the
+    navbar, hidden until Clover's MCP server has its address), written for a
     reader with an AI agent in the browser, never as notes on the tools (Mat, 2026-10-26:
     "it reads like notes to a developer"). What they may do and read, their engine and how
     they grow are under "Agent tools (WebMCP)" below.
@@ -1524,7 +1638,8 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
   `out/_pagefind`, then writes the pages' Markdown (`scripts/build-agent-docs.mjs`). In
   `npm run dev` search answers only after a build, and the Markdown is not there; `llms.txt`,
   the sitemap and `robots.txt` are. Front matter `searchable: false` keeps a page out of
-  search, the sitemap and the Markdown. A 3.x page is out of search alone: the page
+  search, the sitemap and the Markdown, and so out of `llms.txt` and the package's guide,
+  even where the menu shows it (`docs/lib/agents.ts`). A 3.x page is out of search alone: the page
   route hands Nextra's wrapper `searchable: false` for it, so its `main` is no Pagefind
   body, and Pagefind indexes only pages that have one; the Markdown builder finds any
   page's `main`.
@@ -1722,10 +1837,12 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   made in the conversation or a published one reshaped (Mat, 2026-12-12: "any iiiif
   resource clover handles should be able to be handed direct as on the fly created
   json"; "the resources themselves are also shiftable"), wherever the tools take one
-  ("Agent tools (WebMCP)"). The server is titled as Mat named it
-  (2026-12-09: "Clover - Design a user experience rooted in IIIF", `homeTagline` after
-  "Clover", with the site's icon), and a Claude plugin's manifest for it is in
-  `packages/clover/mcp/plugin`, installed and listed nowhere. No origin is named for an
+  ("Agent tools (WebMCP)"). The server is titled "Clover - An open IIIF viewer for
+  research and discovery", Clover and the homepage's headline (Mat, 2026-12-13: "Yes,
+  rename it", and 2026-12-14, "adress everywhere.";
+  "Clover - Design a user experience rooted in IIIF" from 2026-12-09, as he named it
+  then, the homepage's line after "Clover"), with the site's icon, and a Claude plugin's
+  manifest for it is in `packages/clover/mcp/plugin`, installed and listed nowhere. No origin is named for an
   item (Mat, 2026-12-09: "All items should be viewable. there should not need to be
   manual process for allowed origin on items being opened."): what a host keeps the
   viewer app from loading, the app asks that server for, which reads the public web
@@ -2151,9 +2268,12 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   carries, `node_modules/@nulib/clover/llms.txt` ("What agents and crawlers read"); with
   Chrome DevTools' MCP server it can call a page's tools too, where the browser offers
   WebMCP. Clover for MCP servers' server gives such an agent the first two tools
-  themselves ("One engine, two places"). It is not released yet: the guide the package
-  carries names its entry, `@nulib/clover/mcp`, with its types, as it names every entry,
-  and saying more of it there or in `llms.txt` is Mat's to decide.
+  themselves ("One engine, two places"). It was released in 4.15.0 (2026-12-13). The
+  guide the package carries names its entry, `@nulib/clover/mcp`, with its types, as it
+  names every entry; saying more of it there is Mat's to decide. `llms.txt` names the
+  server after the page's tools, and lists Build with an agent, with the pull request
+  that puts the server at its address, the last of that work (Mat, 2026-12-14: "remove
+  ai + mcp from menus and search index until the end. that should be the final PR.").
 - `clover_suggest_layout` finds the parts for needs, in a reader's words or by name ("3d",
   "captions", "Items"), for a resource's address, or both: each part with its props and
   docs, and a layout to start from; it answers "does Clover handle…?" too. A need may

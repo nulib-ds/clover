@@ -10,11 +10,18 @@ export const siteTitle = "Clover IIIF";
 /*
  * The hero's headline and the line under it (`docs/components/Home/Hero.tsx`), the brand's
  * words, written once: the hero and the footer show them, and the homepage's title,
- * description and structured data and `llms.txt` carry them (Mat, 2026-10-22).
+ * description and structured data, `llms.txt` and the READMEs carry them (Mat,
+ * 2026-10-22). The headline names Clover as it is searched for, a IIIF viewer, and the
+ * line keeps the earlier headline's promise (Mat, 2026-12-13: "I may want to invert these
+ * two. and add words research and discovery", "I need the h1 to use words viewer",
+ * "'iiif viewer' is common verbiage I want to zero in on", then "Yes, carry them"; "A
+ * viewer as distinctive as your collections." and "Design a user experience rooted in
+ * IIIF." until then). It says "open" since 2026-12-14 (Mat: "adjust header to be "An
+ * open IIIF viewer..."", then "adress everywhere.").
  */
-export const homeHeadline = "A viewer as distinctive as your collections.";
-// "with Clover" taken off (Mat, 2026-10-25): the headline and the page say whose it is.
-export const homeTagline = "Design a user experience rooted in IIIF.";
+export const homeHeadline = "An open IIIF viewer for research and discovery.";
+export const homeTagline =
+  "Design a user experience as distinctive as your collections.";
 
 /* The homepage's title, and any page's without one of its own: the name and the headline. */
 export const homeTitle = `${siteTitle} – ${homeHeadline.replace(/\.$/, "")}`;

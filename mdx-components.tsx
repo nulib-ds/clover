@@ -3,6 +3,7 @@ import { Children, isValidElement } from "react";
 import { useMDXComponents as getThemeComponents } from "nextra-theme-docs";
 
 import { CodeBlock } from "docs/components/CodeBlock";
+import { CodeSwitch } from "docs/components/CodeSwitch";
 import { ScrollTable } from "docs/components/ScrollTable";
 
 /*
@@ -59,12 +60,31 @@ function Code({
   );
 }
 
+/*
+ * The docs' code switch under a page's description, where the page's loader puts it
+ * (`withCodeSwitch`, `docs/lib/code-flavors.mjs`): out of search engines' snippets and the
+ * docs' search, as it is on every page, and out of the page's Markdown
+ * (`scripts/build-agent-docs.mjs`), which names each flavor over its code.
+ */
+function PageCodeSwitch() {
+  return (
+    <div
+      className="docs-page-code"
+      data-nosnippet=""
+      data-pagefind-ignore="all"
+    >
+      <CodeSwitch />
+    </div>
+  );
+}
+
 export function useMDXComponents(components?: Record<string, unknown>) {
   return {
     ...themeComponents,
     table: ScrollTable,
     code: Code,
     pre: Pre,
+    PageCodeSwitch,
     ...components,
   };
 }

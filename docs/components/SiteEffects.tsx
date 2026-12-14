@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { restorePageTheme, watchReaderContrast } from "docs/lib/page-theme";
 import { basePath } from "docs/lib/router";
 import { showFlavorOfTarget } from "docs/lib/code-flavor";
@@ -73,6 +73,51 @@ function closeAroundCurrent() {
     });
 }
 
+/** The desktop sidebar's box, which scrolls its list. */
+const SIDEBAR_BOX = ".nextra-sidebar .nextra-scrollbar";
+
+/** How far Nextra fades the box's top and bottom (`.nextra-mask`). */
+const FADE = 20;
+
+/** Whether the last press was in the sidebar, as a page opened from it was. */
+let pressedInSidebar = false;
+
+/*
+ * Keeps the current page's link in view in the sidebar (Mat, 2026-12-13: "clicking ai +
+ * mcp bring you to the agents page by sidebar menu is scrolled too far down and amke it so
+ * other aspect of clover are not visible."). As a page opens, Nextra puts the sidebar
+ * back where it was on the page before, so AI + MCP, opened from the Map's page, showed
+ * neither its link nor anything of Use Clover; and on the first page it centers the
+ * link, which in a short window scrolls past the menu's top. So a link that shows with
+ * the sidebar at its top shows the sidebar from its top, and one lower down, out of view,
+ * is centered, as Nextra centers it; but a page opened by a press in the sidebar leaves
+ * the sidebar where it is while its link is in view, so the list never moves under the
+ * pointer (`held`).
+ */
+function keepCurrentInView(held: boolean) {
+  const box = document.querySelector<HTMLElement>(SIDEBAR_BOX);
+  const link = box?.querySelector<HTMLElement>('a[aria-current="page"]');
+  if (!box || !link || !box.clientHeight) return;
+  const top =
+    link.getBoundingClientRect().top -
+    box.getBoundingClientRect().top +
+    box.scrollTop;
+  const bottom = top + link.offsetHeight;
+  // Where the system asks for more contrast, Nextra fades nothing.
+  const fade = getComputedStyle(box).maskImage === "none" ? 0 : FADE;
+  const inView =
+    top >= box.scrollTop + fade &&
+    bottom <= box.scrollTop + box.clientHeight - fade;
+  if (inView && held) return;
+  if (bottom <= box.clientHeight - fade) {
+    if (box.scrollTop) box.scrollTo({ top: 0, behavior: "instant" });
+  } else if (!inView)
+    box.scrollTo({
+      top: (top + bottom - box.clientHeight) / 2,
+      behavior: "instant",
+    });
+}
+
 /**
  * What every page does once it is in the browser, from the root layout.
  */
@@ -83,10 +128,26 @@ export default function SiteEffects() {
    * Again whenever a sidebar draws new links (a folder opening, the phone menu), which
    * Nextra renders without the attribute.
    */
-  useEffect(() => {
+  useLayoutEffect(() => {
     markCurrent(pathname);
-    // Once Nextra has opened the new page's folder, the others beside it close.
-    const frame = requestAnimationFrame(closeAroundCurrent);
+    /*
+     * Before the page paints, the folders around its link are as they should be, and the
+     * sidebar shows the link (Mat, 2026-12-13: "toggle between viewer/composing in head
+     * does something weird with the submenu in the load/transition."). Nextra keeps which
+     * folders were open from page to page (`TreeState`), so Composing, opened from
+     * Viewer's page, painted with Viewer's folder still open, and its own shut where a
+     * press had shut it, then settled a frame or two on, its link moving 117px. Pressed
+     * here, the folders render again before the paint, a press's update being
+     * synchronous, and each list takes its height from its class (`layout.css`).
+     */
+    const held = pressedInSidebar;
+    closeAroundCurrent();
+    // Once the presses have rendered, still before the paint.
+    queueMicrotask(() => keepCurrentInView(held));
+    // And once a frame or two on, should anything have moved the folders since.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => keepCurrentInView(held));
+    });
     const observer = new MutationObserver(() => markCurrent(pathname));
     document
       .querySelectorAll(SIDEBARS)
@@ -98,6 +159,26 @@ export default function SiteEffects() {
       observer.disconnect();
     };
   }, [pathname]);
+
+  // Where the last press was, which says whether a page opened from the sidebar.
+  useEffect(() => {
+    const pressed = (event: MouseEvent) => {
+      // Not the presses that open and close folders as a page opens.
+      if (!event.isTrusted) return;
+      pressedInSidebar = Boolean(
+        (event.target as Element | null)?.closest?.(".nextra-sidebar"),
+      );
+    };
+    const moved = () => {
+      pressedInSidebar = false;
+    };
+    document.addEventListener("click", pressed, true);
+    window.addEventListener("popstate", moved);
+    return () => {
+      document.removeEventListener("click", pressed, true);
+      window.removeEventListener("popstate", moved);
+    };
+  }, []);
 
   // A folder opened by a press (a pointer's, or Enter on it) closes the others beside it.
   useEffect(() => {
@@ -168,6 +249,32 @@ export default function SiteEffects() {
     };
     document.addEventListener("keydown", keepSlash);
     return () => document.removeEventListener("keydown", keepSlash);
+  }, []);
+
+  /*
+   * The navbar's search, tucked into a button until it has focus (`layout.css`), tucks
+   * away again once a result is chosen. Nextra lets go of the field as it opens one, but a
+   * pointer's choice hands focus back to it (Headless UI's, a frame on), which would hold
+   * it open, empty, on the page it opened. So, a frame after that, it lets go again, as a
+   * choice by the keyboard leaves it.
+   */
+  useEffect(() => {
+    const chosen = (event: MouseEvent) => {
+      if (
+        !(event.target as Element | null)?.closest?.(".nextra-search-results a")
+      )
+        return;
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const field = document.querySelector<HTMLInputElement>(
+            ".nextra-navbar .nextra-search input",
+          );
+          if (field && field === document.activeElement) field.blur();
+        }),
+      );
+    };
+    document.addEventListener("click", chosen);
+    return () => document.removeEventListener("click", chosen);
   }, []);
 
   return null;

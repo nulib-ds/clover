@@ -1,8 +1,8 @@
 import React from "react";
 
 /**
- * Something the docs say in each of their flavors, React and web components (the header's
- * switch, `CodeSwitch.tsx`): both are in the page, and its CSS shows the reader's
+ * Something the docs say in each of their flavors, React and web components (the code
+ * switch, `CodeSwitch.tsx`, under each docs page's description): both are in the page, and its CSS shows the reader's
  * (`data-code-flavor`, `layout.css`), as it shows an example's code. No re-render and no
  * flash when the reader switches, and both are there for agents and pages read without
  * scripts. The hidden one is out of the accessibility tree (`display: none`).

@@ -75,7 +75,7 @@ interface Story {
   /** A figure, and its unit (`kB`), which is set smaller than it. */
   /**
    * Its figures: each for both of the docs' flavors, or for one (`flavor`), shown when the
-   * reader chose it (the header's switch), as a story's sizes are each technology's own.
+   * reader chose it (the code switch), as a story's sizes are each technology's own.
    */
   figures: {
     value: string;

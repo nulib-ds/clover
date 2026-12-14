@@ -1075,16 +1075,21 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
 
 ## The name, the icon and the plugin
 
-- **The name** (Mat, 2026-12-09: "I want the plugin to be called `Clover - Design a user
-experience rooted in IIIF` and have the clover icon/logo"): Clover, then the homepage's
-  line (`homeTagline`, `docs/lib/site.ts`) less its period. It is the server's `title`
-  (`SERVER_TITLE`, `src/server.ts`) and the plugin's `displayName`
-  (`plugin/.claude-plugin/plugin.json`). The server's `name`, `clover-mcp`, and the
-  plugin's, `clover`, are for programs and stay, as do the addresses the app and the
-  server share (`ui://clover-mcp/viewer`, `clover-mcp://web/`), which a host may have
-  kept: the move into `@nulib/clover` (2026-12-12) changed none of them.
-  `src/plugin.test.ts` holds the title to the docs' line, and the manifest to the
-  server, to the package's command and to the holder its `LICENSE` names.
+- **The name** (Mat, 2026-12-13: "Yes, rename it"): Clover, then the homepage's headline
+  (`homeHeadline`, `docs/lib/site.ts`, "An open IIIF viewer for research and discovery.",
+  "open" since 2026-12-14, Mat: "adress everywhere."), less its period. From 2026-12-09
+  it was Clover and the homepage's line, as Mat named it then
+  ("I want the plugin to be called `Clover - Design a user experience rooted in IIIF` and
+  have the clover icon/logo"), until the line changed on 2026-12-13. A name Mat gives
+  stays his to change. It is the server's `title` (`SERVER_TITLE`, `src/server.ts`) and
+  the plugin's `displayName` (`plugin/.claude-plugin/plugin.json`). The server's `name`,
+  `clover-mcp`, and the plugin's, `clover`, are for programs and stay, as do the
+  addresses the app and the server share (`ui://clover-mcp/viewer`, `clover-mcp://web/`),
+  which a host may have kept: neither the move into `@nulib/clover` (2026-12-12) nor the
+  new title changed them. `src/plugin.test.ts` holds the title to the headline as it is,
+  so a change to the headline fails it until Mat says whether the name follows, and the
+  manifest to the server, to the package's command and to the holder its `LICENSE`
+  names. A new title is a change a host shows: it gets a changelog entry.
 - **The icon** is the site's, Clover's Next control (`app/icon.svg`), never a mark of
   its own. `npm run build:icons` draws it as `plugin/icon.png` too (128 pixels, round),
   and the server gives it inline, one PNG as a `data:` address (`SERVER_ICON`,
@@ -1379,9 +1384,14 @@ in Chromium and WebKit: in a window 844 by 390 the Viewer was 573 pixels tall, I
 foot 157 pixels under the window's, with nothing to scroll; in one 700 tall it fit.
 The app's page sets it for its own frame; Clover's own fix is a change to its source.
 
-Waiting on him from the second phase, none of it done: the call that registers the
-tools in a server of someone's own (an addition to the library's API); a page for the
-server in the docs, where Build with an agent is hidden by his word of 2026-10-26, and
-the docs cite only what npm has; a word of the server in `llms.txt` and in the guide
-`@nulib/clover` carries, which name no tool on purpose; and notices for the code of
-others the page and the server carry, before a release.
+Waiting on him from the second phase: the call that registers the tools in a server of
+someone's own (an addition to the library's API); a word of the server in the guide
+`@nulib/clover` carries, which names no tool on purpose; and notices for the code of
+others the page and the server carry, before a release. Done since: a page for the
+server in the docs, Build with an agent's "In Claude and ChatGPT" (nulib-ds/clover#504),
+hidden at its address. The page in the menu, the navbar and search, a word of the
+server in `llms.txt` after the page's tools, and the homepage's Install for Claude and
+ChatGPT come with the pull request that puts the server at its address, the last of
+that work (Mat, 2026-12-14: "remove ai + mcp from menus and search index until the end.
+that should be the final PR. keep all of other docs changes.", then "this should also
+include reverting the install section at the bottom of the homepage.").

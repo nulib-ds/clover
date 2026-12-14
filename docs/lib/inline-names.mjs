@@ -1,6 +1,6 @@
 /**
  * Clover's names in a page's prose, as web components write them (Mat, 2026-10-22: the
- * header's switch drives everything a reader sees, not only the examples' code): a part,
+ * code switch drives everything a reader sees, not only the examples' code): a part,
  * `Root` or `<Clover.Root>`, is `<clover-root>`; a prop, `iiifContent`, its attribute,
  * `iiif-content`, or its property, `.renderValue`; a callback, `onCanvasChange`, its event,
  * `clover-canvas-change`; a hook, `useNavigation()`, the root's API, `root.clover.navigation()`;

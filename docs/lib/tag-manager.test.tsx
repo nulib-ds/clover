@@ -168,9 +168,9 @@ describe("Tag Manager page views", () => {
     robots.name = "robots";
     robots.content = "noindex";
     document.head.append(robots);
-    route.pathname = "/docs/agents";
+    route.pathname = "/docs/viewer/progress";
     document.querySelector<HTMLLinkElement>('link[rel="canonical"]')!.href =
-      `${siteUrl}/docs/agents`;
+      `${siteUrl}/docs/viewer/progress`;
     render(tracker());
     expect(target.dataLayer).toBeUndefined();
   });

@@ -155,7 +155,8 @@ export const folderKeys = () => Object.keys(FOLDERS);
 
 /**
  * The docs as their menu lists them (`content/docs/_meta.ts`): a section for each of its
- * separators, each page by its menu title with its own description, hidden pages left
+ * separators, each page by its menu title with its own description, hidden pages and
+ * those out of search (`searchable: false`, whose Markdown is never written) left
  * out. A folder's pages follow its own (the Viewer's Default template), the Primitives
  * a section of their own; Clover 3.x, deprecated, apart (`earlier`).
  */
@@ -172,9 +173,11 @@ export async function docsIndex(): Promise<{
       ...(typeof description === "string" && { description }),
     };
   };
+  const listed = (route: string, entry: Entry) =>
+    !isHidden(entry) && front.get(route)?.searchable !== false;
   const folder = (key: string, route: string) =>
     Object.entries(FOLDERS[key] ?? {})
-      .filter(([, entry]) => !isHidden(entry))
+      .filter(([name, entry]) => listed(`${route}/${name}`, entry))
       .map(([name, entry]) => page(`${route}/${name}`, entry));
 
   const sections: DocsSection[] = [];
@@ -186,8 +189,8 @@ export async function docsIndex(): Promise<{
       sections.push(section);
       continue;
     }
-    if (!section || isHidden(entry)) continue;
     const route = key === "index" ? "/docs" : `/docs/${key}`;
+    if (!section || !listed(route, entry)) continue;
     if (isEarlierVersion(route)) earlier = page(route, entry);
     else if (key === "primitives")
       sections.push({
@@ -469,12 +472,8 @@ export function agentGuides({ tools = true }: { tools?: boolean } = {}) {
 const listedPage = (page: DocsPage) =>
   `- [${page.title}](${markdownUrl(page.route)})${page.description ? `: ${page.description}` : ""}`;
 
-/**
- * A docs page's description, from its file's front matter: what `llms.txt` and a search
- * result say under its title. Read from the file, as the package's build has none of
- * Nextra's page map. A page without one fails that build, saying which.
- */
-function descriptionOf(key: string) {
+/** A docs page's file, by its key in the menu, and its front matter as written. */
+function pageMatter(key: string) {
   const docs = path.join(process.cwd(), "content/docs");
   const file = [
     path.join(docs, `${key}.mdx`),
@@ -486,6 +485,16 @@ function descriptionOf(key: string) {
     );
   const [, matter = ""] =
     /^---\n([\s\S]*?)\n---/.exec(readFileSync(file, "utf8")) ?? [];
+  return { file, matter };
+}
+
+/**
+ * A docs page's description, from its file's front matter: what `llms.txt` and a search
+ * result say under its title. Read from the file, as the package's build has none of
+ * Nextra's page map. A page without one fails that build, saying which.
+ */
+function descriptionOf(key: string) {
+  const { file, matter } = pageMatter(key);
   const [, written = ""] = /^description:[ \t]*(.+)$/m.exec(matter) ?? [];
   let description = written.trim();
   try {
@@ -505,9 +514,9 @@ function descriptionOf(key: string) {
 /**
  * The docs' pages the package's guide lists at its end (`packageGuide`): the menu's own,
  * each by its menu name with its page's description, as `llms.txt` lists it. All but the
- * components', whose pages "What Clover handles" links where it names them, the hidden
- * and 3.x's. So a page added to the menu is in the guide with no more, and one renamed
- * or described anew reads so there.
+ * components', whose pages "What Clover handles" links where it names them, the hidden,
+ * those out of search (`searchable: false`), and 3.x's. So a page added to the menu is
+ * in the guide with no more, and one renamed or described anew reads so there.
  */
 export function guidePages(): DocsPage[] {
   const pages: DocsPage[] = [];
@@ -520,6 +529,8 @@ export function guidePages(): DocsPage[] {
     if (section === "components" || isHidden(entry)) continue;
     const route = key === "index" ? "/docs" : `/docs/${key}`;
     if (isEarlierVersion(route)) continue;
+    if (/^searchable:[ \t]*false[ \t]*$/m.test(pageMatter(key).matter))
+      continue;
     pages.push({
       title: titleOf(entry),
       route,

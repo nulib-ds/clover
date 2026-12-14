@@ -36,17 +36,19 @@ const holder = /^Copyright \(c\) \d{4} (.+)$/m.exec(
 const PNG = "89504e470d0a1a0a";
 const sizeOf = (png: Buffer) => [png.readUInt32BE(16), png.readUInt32BE(20)];
 
-/** The homepage's line, as the docs write it once (`homeTagline`). */
-const tagline = /export const homeTagline = "([^"]+)";/.exec(
+/** The homepage's headline, as the docs write it once (`homeHeadline`). */
+const headline = /export const homeHeadline = "([^"]+)";/.exec(
   read("../../../../docs/lib/site.ts").toString(),
 )?.[1];
 
 describe("the plugin", () => {
   it("is called what the server is, in the words it was given", () => {
-    // Mat, 2026-12-09: Clover, then the homepage's line. Change the line in the docs,
-    // and this says the name still carries the old one: a name he gave is his to change.
-    expect(tagline).toBe("Design a user experience rooted in IIIF.");
-    expect(SERVER_TITLE).toBe(`Clover - ${tagline?.replace(/\.$/, "")}`);
+    // Mat, 2026-12-13: Clover, then the homepage's headline ("Yes, rename it"; its line
+    // from 2026-12-09; "open" in it from 2026-12-14, "adress everywhere."). Change the
+    // headline in the docs, and this says the name still carries the old one: a name he
+    // gives is his to change.
+    expect(headline).toBe("An open IIIF viewer for research and discovery.");
+    expect(SERVER_TITLE).toBe(`Clover - ${headline?.replace(/\.$/, "")}`);
     expect(manifest.displayName).toBe(SERVER_TITLE);
   });
 

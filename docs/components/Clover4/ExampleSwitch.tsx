@@ -7,11 +7,11 @@ import styles from "docs/components/Clover4/ViewerDocs.module.css";
  * A switch over an example, outside its card (Mat, 2026-11-01: "move this above the
  * example, out of the dropshadow container … keep styling the same for all segmented
  * controls"): a fieldset named by its legend, its choices worked and drawn as the
- * header's code switch is (`CodeSwitch`; Mat, 2026-11-01: "work more like the react/wc
+ * code switch is (`CodeSwitch`; Mat, 2026-11-01: "work more like the react/wc
  * toggle"): radio buttons, one stop in the tab order, the arrow keys moving between them,
  * small pills, the chosen one in the controls' dark fill and the accent only under the
  * pointer or focused (`.code-switch`, `layout.css`). One look for every example's and
- * the header's: the frame and its legend (`.code-switch-frame`, `.code-switch-legend`,
+ * the code switch's: the frame and its legend (`.code-switch-frame`, `.code-switch-legend`,
  * `layout.css`), with its place over its card (`switchAbove`, `ViewerDocs.module.css`).
  */
 export function ExampleSwitch({

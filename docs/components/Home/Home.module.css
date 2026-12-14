@@ -43,15 +43,16 @@
 
 /*
  * Two lines, each a `.line`, wrapping within itself, balanced, where it must. It stands
- * out (Mat, 2026-10-25: "make it standout. bigger"): 8vw, so its longer line (10.5em)
- * keeps to one line from 320px up, to 5.236rem (5.854rem was a little much, Mat,
- * 2026-10-25). Tighter as it grows, as display type is.
+ * out (Mat, 2026-10-25: "make it standout. bigger"), a tad less since 2026-12-14 (Mat:
+ * "make this slightly smaller in font size. just a tad..."): 7.4vw, so its longer line
+ * (10.8em) keeps to one line from 320px up, to 4.854rem (8vw and 5.236rem until then;
+ * 5.854rem was a little much, Mat, 2026-10-25). Tighter as it grows, as display type is.
  * Under the hero (`.hero .headline`), so it outranks the docs pages' title
  * (`.nextra-sidebar ~ article > main h1`, `layout.css`), which matches the homepage too,
  * whose sidebar is only hidden, and held it at 1.618rem to 2.618rem.
  */
 .hero .headline {
-  font-size: clamp(1.618rem, 8vw, 5.236rem);
+  font-size: clamp(1.618rem, 7.4vw, 4.854rem);
   font-weight: var(--weight-bold);
   letter-spacing: -0.04em;
   line-height: 1.06;
@@ -133,6 +134,17 @@
 .mark::after {
   animation: mark-draw 700ms cubic-bezier(0.65, 0, 0.35, 1) 300ms both;
   content: "";
+}
+
+/*
+ * The hero's, under "research and discovery" (Mat, 2026-12-13: "highlight reseearch and
+ * discovery"), more than twice as long as a word: turned that much less, so its ends rise
+ * and fall as far as "distinctive"'s did, its ink as far under the letters (Mat,
+ * 2026-10-21: one shape, set one way). 1.5° times 4.73em ("distinctive") over the words'
+ * width, 10.59em: turn it again when they change.
+ */
+.hero .mark::after {
+  rotate: 0.67deg;
 }
 
 /* A mark `Swoosh` draws has its stroke in spans instead. */
@@ -219,12 +231,13 @@
 .subtitle {
   color: var(--gray-11);
   /*
-   * Set by the headline's size (Mat, 2026-10-25): its 8vw and 5.236rem over 2.618 and
-   * a little, never under the stories' words at their smallest (`--text-lg`, 1.125rem,
-   * `--text-lede`'s floor; Mat, 2026-10-25), so it is never smaller than the text below
-   * it. Balanced over two lines where a phone is too narrow for one.
+   * Set by the headline's size (Mat, 2026-10-25): its 7.4vw and 4.854rem over 2.618
+   * (a tad less with it, 2026-12-14), never under the stories' words at their smallest
+   * (`--text-lg`, 1.125rem, `--text-lede`'s floor; Mat, 2026-10-25), so it is never
+   * smaller than the text below it. Balanced over two lines where a phone is too narrow
+   * for one.
    */
-  font-size: clamp(var(--text-lg), 3vw, 2rem);
+  font-size: clamp(var(--text-lg), 2.8vw, 1.854rem);
   line-height: 1.5;
   /* No bottom margin: the hero's own bottom padding sets the gap to the playground. */
   margin: 0 auto;

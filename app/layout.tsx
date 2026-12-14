@@ -22,15 +22,14 @@ import { GitHubIcon } from "nextra/icons";
 import { getPageMap } from "nextra/page-map";
 import { Footer, Layout, Navbar } from "nextra-theme-docs";
 import { SiteFooter } from "docs/components/SiteFooter";
-import { CodeSwitch } from "docs/components/CodeSwitch";
 import { CODE_FLAVOR_SCRIPT } from "docs/lib/code-flavor-script";
 import { NoLastUpdated } from "docs/components/NoLastUpdated";
 import React from "react";
 
 import AgentTools from "docs/components/AgentTools";
 import GoogleTagManager from "docs/components/GoogleTagManager";
-import Logo from "docs/components/Logo";
 import SiteEffects from "docs/components/SiteEffects";
+import { SiteNav } from "docs/components/SiteNav";
 import Subheader from "docs/components/Subheader";
 import { pageMetadata, siteTitle, siteUrl } from "docs/lib/site";
 import { tagManagerId } from "docs/lib/tag-manager";
@@ -117,18 +116,22 @@ export default async function RootLayout({
            * project Clover is, which is not held: it follows the navbar's sticky box rather
            * than sitting in it, so it scrolls away with the page. No settings of its own
            * (Mat, 2026-10-20): font and color are chosen on the homepage, in "Why
-           * Clover", and appearance in the footer; its one control is the docs' code
-           * switch (Mat, 2026-10-21). No Documentation link either (`layout.css`).
+           * Clover", and appearance in the footer; the docs' code switch is under each
+           * page's description (Mat, 2026-12-13; `mdx-components.tsx`). It is the way
+           * into the docs (Mat, 2026-12-13): the link home, and at the row's end Viewer
+           * and Composing (`SiteNav.tsx`, in the logo's place, so Nextra draws no link
+           * home of its own; `site-nav.ts` says when AI + MCP joins them). Its
+           * Documentation link stays hidden (`layout.css`).
            */
           navbar={
             <>
               {/*
-               * After the search, the switch for the docs' code, React or Web components
-               * (Mat, 2026-10-21), then the repository's link, drawn as Nextra draws its
-               * own, which it would put first.
+               * After the links, the search, tucked into a round button
+               * (`layout.css`), then the repository's link beside it (Mat, 2026-12-13:
+               * "place search by github icon"), drawn as Nextra draws its own, which it
+               * would put first, at the search button's size.
                */}
-              <Navbar logo={<Logo />}>
-                <CodeSwitch />
+              <Navbar logo={<SiteNav />} logoLink={false}>
                 <Anchor href="https://github.com/nulib-ds/clover">
                   <GitHubIcon height="24" aria-label="Project repository" />
                 </Anchor>
