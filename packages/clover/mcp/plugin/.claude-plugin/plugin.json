@@ -1,6 +1,6 @@
 {
   "name": "clover",
-  "displayName": "Clover - A IIIF viewer for research and discovery",
+  "displayName": "Clover - An open IIIF viewer for research and discovery",
   "description": "Build with Clover, a IIIF viewer and its parts, in React or as web components: find the parts for what a page needs or a IIIF resource has, have a layout checked and written as code, and see IIIF content in the conversation.",
   "author": {
     "name": "Northwestern University Libraries"

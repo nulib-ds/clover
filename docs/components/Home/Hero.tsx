@@ -17,7 +17,7 @@ const Hero: React.FC = () => (
   <header className={styles.hero}>
     <div className={styles.shell}>
       <h1 className={styles.headline}>
-        <span className={styles.line}>A IIIF viewer for</span>{" "}
+        <span className={styles.line}>An open IIIF viewer for</span>{" "}
         <span className={styles.line}>
           <span className={styles.mark}>research and discovery</span>.
         </span>

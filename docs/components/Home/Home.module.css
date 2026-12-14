@@ -45,7 +45,7 @@
  * Two lines, each a `.line`, wrapping within itself, balanced, where it must. It stands
  * out (Mat, 2026-10-25: "make it standout. bigger"), a tad less since 2026-12-14 (Mat:
  * "make this slightly smaller in font size. just a tad..."): 7.4vw, so its longer line
- * (10.5em) keeps to one line from 320px up, to 4.854rem (8vw and 5.236rem until then;
+ * (10.8em) keeps to one line from 320px up, to 4.854rem (8vw and 5.236rem until then;
  * 5.854rem was a little much, Mat, 2026-10-25). Tighter as it grows, as display type is.
  * Under the hero (`.hero .headline`), so it outranks the docs pages' title
  * (`.nextra-sidebar ~ article > main h1`, `layout.css`), which matches the homepage too,

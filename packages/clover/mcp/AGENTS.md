@@ -1076,8 +1076,9 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
 ## The name, the icon and the plugin
 
 - **The name** (Mat, 2026-12-13: "Yes, rename it"): Clover, then the homepage's headline
-  (`homeHeadline`, `docs/lib/site.ts`, "A IIIF viewer for research and discovery."), less
-  its period. From 2026-12-09 it was Clover and the homepage's line, as Mat named it then
+  (`homeHeadline`, `docs/lib/site.ts`, "An open IIIF viewer for research and discovery.",
+  "open" since 2026-12-14, Mat: "adress everywhere."), less its period. From 2026-12-09
+  it was Clover and the homepage's line, as Mat named it then
   ("I want the plugin to be called `Clover - Design a user experience rooted in IIIF` and
   have the clover icon/logo"), until the line changed on 2026-12-13. A name Mat gives
   stays his to change. It is the server's `title` (`SERVER_TITLE`, `src/server.ts`) and

@@ -653,8 +653,8 @@ deadline.
     unreleased or still to come ("in development", "not on npm yet", "until Clover 4 is
     released").
   - The homepage (`docs/components/Home/`) opens, `l` under the navbar and `2xl` over the
-    resource field (Mat, 2026-10-25: swapped, so the field has room), with its headline, "A IIIF viewer for /
-    research and discovery." (two lines, its stroke under "research and discovery"; Mat, 2026-12-13: "I may want to invert these two. and add words research and discovery", "I need the h1 to use words viewer", "'iiif viewer' is common verbiage I want to zero in on", then "highlight reseearch and discovery"; "A viewer as distinctive / as your collections.", its stroke under "distinctive", until then) (`Hero.tsx`, the page's `h1`), standing out (Mat, 2026-10-25), a tad less since 2026-12-14 (Mat: "make this slightly smaller in font size. just a tad..."; 8vw to 5.236rem until then): 7.4vw, so each line keeps to one from 320px up, to 4.854rem, under `.hero .headline` so the docs pages' title rule (`.nextra-sidebar ~ article > main h1`, which matches the homepage too, its sidebar only hidden) never holds it small, and one sentence, on one line where it fits
+    resource field (Mat, 2026-10-25: swapped, so the field has room), with its headline, "An open IIIF viewer for /
+    research and discovery." (two lines, its stroke under "research and discovery"; Mat, 2026-12-13: "I may want to invert these two. and add words research and discovery", "I need the h1 to use words viewer", "'iiif viewer' is common verbiage I want to zero in on", then "highlight reseearch and discovery"; "open" since 2026-12-14, Mat: "adjust header to be "An open IIIF viewer..."", then "adress everywhere."; "A viewer as distinctive / as your collections.", its stroke under "distinctive", until then) (`Hero.tsx`, the page's `h1`), standing out (Mat, 2026-10-25), a tad less since 2026-12-14 (Mat: "make this slightly smaller in font size. just a tad..."; 8vw to 5.236rem until then): 7.4vw, so each line keeps to one from 320px up, to 4.854rem, under `.hero .headline` so the docs pages' title rule (`.nextra-sidebar ~ article > main h1`, which matches the homepage too, its sidebar only hidden) never holds it small, and one sentence, on one line where it fits
     (Mat, 2026-10-20; his rewording, 2026-10-22: one verb, no commas, IIIF given a role and never a tack-on): "Design a user experience as distinctive as your collections." (Mat, 2026-12-13, the headline's earlier promise, carried with it wherever the brand speaks: "Yes, carry them"; "Design a user experience rooted in IIIF." until then, "with Clover" taken off on 2026-10-25; the homepage's description then names Clover, `homeDescription`). Its size is set by the headline's, over 2.618 (`clamp(var(--text-lg), 2.8vw, 1.854rem)`, a tad less with it on 2026-12-14; Mat, 2026-10-25: "make relative to hero size. try to keep one line"), never under the stories' words at their smallest (`--text-lg`, 1.125rem, `--text-lede`'s floor; Mat, 2026-10-25), balanced over two lines on the narrowest phones; nothing after it (its "Docs →" link was removed, 2026-10-25). It has two halves: the templates live under it
     (`docs/components/Playground/`), and below them the same resource shown one IIIF
     property at a time by the components the templates are made of (`Parts.tsx` and
@@ -1345,8 +1345,8 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
     from the package's build).
   - Titles and share cards are `pageMetadata` (`docs/lib/site.ts`), the root layout's
     `metadata` and each page's `generateMetadata` (`app/[[...mdxPath]]/page.tsx`): the
-    homepage's title is "Clover IIIF – A IIIF viewer for research and discovery"; the
-    site's name, which a search result shows over the title, is its publisher's,
+    homepage's title is "Clover IIIF – An open IIIF viewer for research and discovery";
+    the site's name, which a search result shows over the title, is its publisher's,
     "Northwestern University Libraries", "Clover IIIF" its `alternateName` (the `WebSite`
     data and `og:site_name`, `siteName`; Mat, 2026-11-01: Google had fallen back to the
     parent domain's "Northwestern University"), every title keeping "Clover IIIF"; and the site's
@@ -1837,8 +1837,9 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   made in the conversation or a published one reshaped (Mat, 2026-12-12: "any iiiif
   resource clover handles should be able to be handed direct as on the fly created
   json"; "the resources themselves are also shiftable"), wherever the tools take one
-  ("Agent tools (WebMCP)"). The server is titled "Clover - A IIIF viewer for research
-  and discovery", Clover and the homepage's headline (Mat, 2026-12-13: "Yes, rename it";
+  ("Agent tools (WebMCP)"). The server is titled "Clover - An open IIIF viewer for
+  research and discovery", Clover and the homepage's headline (Mat, 2026-12-13: "Yes,
+  rename it", and 2026-12-14, "adress everywhere.";
   "Clover - Design a user experience rooted in IIIF" from 2026-12-09, as he named it
   then, the homepage's line after "Clover"), with the site's icon, and a Claude plugin's
   manifest for it is in `packages/clover/mcp/plugin`, installed and listed nowhere. No origin is named for an

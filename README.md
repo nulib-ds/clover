@@ -7,11 +7,12 @@
 
 # Clover
 
-**A IIIF viewer for research and discovery.** Design a user experience as distinctive as
-your collections. Clover, a IIIF viewer made to fit any collection or project, is better
-than ever. Use the Viewer as it is, or compose whatever suits your vision and your
-materials. Install from npm as [`@nulib/clover`](https://www.npmjs.com/package/@nulib/clover) and
-use as React or web components.
+**An open IIIF viewer for research and discovery.** Design a user experience as
+distinctive as your collections. Clover, a IIIF viewer made to fit any collection or
+project, is better than ever. Use the Viewer as it is, or compose whatever suits your
+vision and your materials. Install from npm as
+[`@nulib/clover`](https://www.npmjs.com/package/@nulib/clover) and use as React or web
+components.
 
 Try Clover with your own collections:\
 https://clover.iiif.library.northwestern.edu

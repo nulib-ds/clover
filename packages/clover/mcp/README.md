@@ -63,8 +63,8 @@ command = "npx"
 args = ["-y", "@nulib/clover@latest", "mcp"]
 ```
 
-The server names itself to a client as `clover-mcp`, and has a title, "Clover - A IIIF
-viewer for research and discovery", and Clover's icon, for a client that shows them.
+The server names itself to a client as `clover-mcp`, and has a title, "Clover - An open
+IIIF viewer for research and discovery", and Clover's icon, for a client that shows them.
 
 Then ask for what you are building: "Make a page for
 https://iiif.io/api/cookbook/recipe/0219-using-caption-file/manifest.json with its

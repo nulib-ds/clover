@@ -44,9 +44,10 @@ const headline = /export const homeHeadline = "([^"]+)";/.exec(
 describe("the plugin", () => {
   it("is called what the server is, in the words it was given", () => {
     // Mat, 2026-12-13: Clover, then the homepage's headline ("Yes, rename it"; its line
-    // from 2026-12-09). Change the headline in the docs, and this says the name still
-    // carries the old one: a name he gives is his to change.
-    expect(headline).toBe("A IIIF viewer for research and discovery.");
+    // from 2026-12-09; "open" in it from 2026-12-14, "adress everywhere."). Change the
+    // headline in the docs, and this says the name still carries the old one: a name he
+    // gives is his to change.
+    expect(headline).toBe("An open IIIF viewer for research and discovery.");
     expect(SERVER_TITLE).toBe(`Clover - ${headline?.replace(/\.$/, "")}`);
     expect(manifest.displayName).toBe(SERVER_TITLE);
   });

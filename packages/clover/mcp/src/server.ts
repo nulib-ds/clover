@@ -52,11 +52,13 @@ export const SERVER_NAME = "clover-mcp";
  * The name a person reads, where a host shows one: Clover, then the homepage's headline,
  * less its period (Mat, 2026-12-13: "Yes, rename it"). From 2026-12-09 it was Clover and
  * the homepage's line ("I want the plugin to be called `Clover - Design a user experience
- * rooted in IIIF` and have the clover icon/logo"), until the line changed. A name he
+ * rooted in IIIF` and have the clover icon/logo"), until the line changed; the headline
+ * says "open" since 2026-12-14 (Mat: "adress everywhere."). A name he
  * gives stays his to change: `plugin.test.ts` holds it to the headline as it is, and the
  * plugin's manifest says the same (`plugin/.claude-plugin/plugin.json`, `displayName`).
  */
-export const SERVER_TITLE = "Clover - A IIIF viewer for research and discovery";
+export const SERVER_TITLE =
+  "Clover - An open IIIF viewer for research and discovery";
 
 /**
  * And its icon: the site's own, Clover's Next control (`app/icon.svg`), as the PNG the

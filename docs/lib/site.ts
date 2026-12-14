@@ -16,9 +16,10 @@ export const siteTitle = "Clover IIIF";
  * two. and add words research and discovery", "I need the h1 to use words viewer",
  * "'iiif viewer' is common verbiage I want to zero in on", then "Yes, carry them"; "A
  * viewer as distinctive as your collections." and "Design a user experience rooted in
- * IIIF." until then).
+ * IIIF." until then). It says "open" since 2026-12-14 (Mat: "adjust header to be "An
+ * open IIIF viewer..."", then "adress everywhere.").
  */
-export const homeHeadline = "A IIIF viewer for research and discovery.";
+export const homeHeadline = "An open IIIF viewer for research and discovery.";
 export const homeTagline =
   "Design a user experience as distinctive as your collections.";
 

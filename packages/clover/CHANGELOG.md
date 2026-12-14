@@ -13,11 +13,11 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- **Clover's MCP server is titled "Clover - A IIIF viewer for research and discovery"**,
-  Clover and the docs' new headline, where it was "Clover - Design a user experience
-  rooted in IIIF". A host shows the title where it lists its servers, and the Claude
-  plugin's manifest gives the same. Its `name`, `clover-mcp`, is as it was. Nothing to
-  change.
+- **Clover's MCP server is titled "Clover - An open IIIF viewer for research and
+  discovery"**, Clover and the docs' new headline, where it was "Clover - Design a user
+  experience rooted in IIIF". A host shows the title where it lists its servers, and the
+  Claude plugin's manifest gives the same. Its `name`, `clover-mcp`, is as it was.
+  Nothing to change.
 
 ## [4.15.0] - 2026-12-13
 
