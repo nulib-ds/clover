@@ -101,7 +101,7 @@ const BASE = [
 
 /** The look: colors, edges, shadows, corners, type and motion. */
 const LOOK = [
-  /^(color|accent-color|caret-color|color-scheme|forced-color-adjust)$/,
+  /^(color|accent-color|caret-color|flood-color|color-scheme|forced-color-adjust)$/,
   /^(background|border|outline|mask|fill|stroke)(-|$)/,
   /^(box-shadow|text-shadow|filter|backdrop-filter|mix-blend-mode)$/,
   /^(font|text-decoration|text-underline|text-emphasis)(-|$)/,

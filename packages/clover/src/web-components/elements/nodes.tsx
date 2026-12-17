@@ -12,12 +12,15 @@ import React, {
  * page's (`renderItem`).
  */
 
-/** Every element and text the page writes inside an element can change what it reads. */
+/**
+ * Every element and text the page writes inside an element can change what it reads: a
+ * provider's `<clover-logo>`s by their `alt` and `blend` too.
+ */
 const WATCHED = {
   childList: true,
   subtree: true,
   attributes: true,
-  attributeFilter: ["value", "label", "slot", "controls"],
+  attributeFilter: ["value", "label", "slot", "controls", "alt", "blend"],
 };
 
 /**

@@ -35,8 +35,9 @@
  * frame's policy will not let it load (`viewer/src/through-server.ts`). The server reads
  * with requests of its own, so what it is asked for there is on this host's origin too:
  * a book whose every address is (`/iiif/pictures.json`), a `Video` and a `Sound` by
- * their files, streaming media (`m3u8`), and a sheet with geospatial data under a
- * basemap of this host's own (`/iiif/places.json`, `/map/style.json`).
+ * their files, streaming media (`m3u8`), a sheet with geospatial data under a basemap
+ * of this host's own (`/iiif/places.json`, `/map/style.json`), and a page under three
+ * providers' logos (`/iiif/logos.json`).
  *
  * Run `npm run build -w @nulib/clover` first: the app's HTML is read from `dist/mcp/`
  * through the resource `CloverUIResource` registers, as a host reads it, and read again
@@ -47,6 +48,7 @@ import { existsSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
+import { deflateSync } from "node:zlib";
 import {
   Client,
   StreamableHTTPClientTransport,
@@ -191,6 +193,7 @@ const MADE = {
       format: "video/webm",
     }),
   "places.json": () => placesManifest(),
+  "logos.json": () => logosManifest(),
 };
 
 /** A 64 × 64 PNG of one gray, which a browser decodes: every picture this host gives. */
@@ -268,6 +271,98 @@ const imageInfo = (id) => ({
   sizes: [{ width: 64, height: 64 }],
   tiles: [{ width: 512, scaleFactors: [1, 2, 4, 8] }],
 });
+
+/** A PNG of `width` by `height` pixels, each as `at` paints it: red, green, blue, alpha. */
+const pngOf = (width, height, at) => {
+  const crc = (bytes) => {
+    let value = ~0;
+    for (const byte of bytes) {
+      value ^= byte;
+      for (let bit = 0; bit < 8; bit += 1)
+        value = (value >>> 1) ^ (0xedb88320 & -(value & 1));
+    }
+    return ~value >>> 0;
+  };
+  const chunk = (name, data) => {
+    const named = Buffer.concat([Buffer.from(name, "ascii"), data]);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc(named));
+    return Buffer.concat([length, named, sum]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 6, 0, 0, 0], 8); // 8 bits a channel, with alpha.
+  const rows = Buffer.alloc((width * 4 + 1) * height);
+  for (let y = 0; y < height; y += 1)
+    for (let x = 0; x < width; x += 1)
+      rows.set(at(x, y), y * (width * 4 + 1) + 1 + x * 4);
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+};
+
+/**
+ * Providers' logos as publishers print them (`/logos/…`): lettering across the middle,
+ * black and then purple, on a white box (`boxed.png`), and white on nothing, for a dark
+ * page (`light.png`); and the box again from a server that does not let other sites
+ * read it (`/logos-closed/boxed.png`). `/iiif/logos.json` names the three providers.
+ */
+const LOGO = { width: 160, height: 48 };
+const lettered = (x, y) => x >= 16 && x < 144 && y >= 14 && y < 34;
+const LOGOS = {
+  "boxed.png": pngOf(LOGO.width, LOGO.height, (x, y) =>
+    !lettered(x, y)
+      ? [255, 255, 255, 255]
+      : x < LOGO.width / 2
+        ? [0, 0, 0, 255]
+        : [78, 42, 132, 255],
+  ),
+  "light.png": pngOf(LOGO.width, LOGO.height, (x, y) =>
+    lettered(x, y) ? [255, 255, 255, 255] : [0, 0, 0, 0],
+  ),
+};
+
+/** A logo of `LOGOS`, with `headers`. */
+const logo = (folder, headers) => (url, response) => {
+  const file = LOGOS[url.pathname.slice(folder.length)];
+  if (!file) return send(response, 404, "text/plain", "Not found", headers);
+  response.writeHead(200, {
+    "Content-Type": "image/png",
+    "Cache-Control": "no-store",
+    ...headers,
+  });
+  response.end(file);
+};
+
+/** A book's first page, under three providers, each with its logo. */
+const logosManifest = () => {
+  const base = `${ORIGIN}/iiif`;
+  const [page] = pictureBook(base).items;
+  const agent = (name, label, address) => ({
+    id: `${base}/logos/${name}`,
+    type: "Agent",
+    label: { en: [label] },
+    logo: [{ id: address, type: "Image", format: "image/png", ...LOGO }],
+  });
+  return {
+    "@context": "http://iiif.io/api/presentation/3/context.json",
+    id: `${base}/logos.json`,
+    type: "Manifest",
+    label: { en: ["A page from three presses"] },
+    provider: [
+      agent("boxed", "The boxed press", `${ORIGIN}/logos/boxed.png`),
+      agent("light", "The light press", `${ORIGIN}/logos/light.png`),
+      agent("closed", "The closed press", `${ORIGIN}/logos-closed/boxed.png`),
+    ],
+    items: [page],
+  };
+};
 
 /**
  * A sheet with geospatial data, every address on this host: a navPlace feature on the
@@ -782,6 +877,9 @@ const host = createServer(
     // that does not let other sites read it does: with no header that says they may.
     ...pictures("iiif", CORS),
     ...pictures("closed", {}),
+    // Providers' logos, the same two ways.
+    "/logos/": logo("/logos/", CORS),
+    "/logos-closed/": logo("/logos-closed/", {}),
     // Clover's fixtures, as a IIIF server open to any origin gives them.
     "/iiif/": async (url, response) => {
       const name = url.pathname.slice("/iiif/".length);

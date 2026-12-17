@@ -8,6 +8,7 @@ import {
   GONE,
   LOCAL_BASEMAP,
   LOCAL_BOOK,
+  LOCAL_LOGOS,
   LOCAL_ORIGIN,
   LOCAL_PICTURES,
   LOCAL_PLACES,
@@ -15,6 +16,7 @@ import {
   LOCAL_SOUND,
   LOCAL_STREAM,
   LOCAL_VIDEO,
+  LOGOS_TITLE,
   MAPPED,
   MOVED_STREAM,
   NOTES,
@@ -1556,6 +1558,141 @@ test("keeps the round controls as the light palette has them, in a dark host as 
     ).toBe("solid");
     await page.mouse.move(0, 0);
   }
+});
+
+test.describe("A provider's logo", () => {
+  /** The ink of the light palette and the dark one: the text's color in each. */
+  const LIGHT_INK = [26, 29, 30];
+  const DARK_INK = [237, 238, 240];
+  const BOXED = "The boxed press";
+  const LIGHT = "The light press";
+  const CLOSED = "The closed press";
+
+  const logo = (page: Parameters<typeof open>[0], name: string) =>
+    app(page).getByRole("img", { name }).first();
+
+  /** The filter a logo is drawn through, once it has been read: none before. */
+  const blendOf = (page: Parameters<typeof open>[0], name: string) =>
+    logo(page, name).evaluate((image) =>
+      (image as HTMLImageElement).style.getPropertyValue("--clover-logo-blend"),
+    );
+
+  /**
+   * What a person sees of a logo (`serve.mjs`, `LOGOS`): a corner of its box, and its
+   * lettering across the middle, black at the left and purple at the right (white, the
+   * light press's); and the host's ground, beside the frame.
+   */
+  const seen = async (page: Parameters<typeof open>[0], name: string) => {
+    const box = (await logo(page, name).boundingBox())!;
+    const frame = (await page.locator("#app").boundingBox())!;
+    const middle = Math.round(box.y + box.height / 2);
+    return {
+      corner: await pixelAt(page, Math.round(box.x + 2), Math.round(box.y + 2)),
+      left: await pixelAt(page, Math.round(box.x + box.width * 0.3), middle),
+      right: await pixelAt(page, Math.round(box.x + box.width * 0.7), middle),
+      ground: await pixelAt(page, Math.round(frame.x - 8), middle),
+    };
+  };
+
+  /** Each channel of `color` within `by` of `expected`'s. */
+  const near = (color: number[], expected: number[], by = 3) =>
+    color.every((value, at) => Math.abs(value - expected[at]) <= by);
+
+  /** A logo blended into the page: its box gone, its lettering all in `ink`. */
+  const blendedIn = async (
+    page: Parameters<typeof open>[0],
+    name: string,
+    ink: number[],
+  ) => {
+    const { corner, left, right, ground } = await seen(page, name);
+    return near(corner, ground) && near(left, ink) && near(right, ink);
+  };
+
+  test("reads as dark on a light host and light on a dark one, read through the server as Claude's frame has it", async ({
+    page,
+  }) => {
+    await open(page, {
+      content: LOCAL_LOGOS,
+      policy: "closed",
+      can: WITH_SERVER,
+      theme: "dark",
+    });
+    const viewer = app(page);
+    await expect(
+      viewer.getByRole("heading", { level: 2, name: LOGOS_TITLE }),
+    ).toBeVisible();
+    for (const name of [BOXED, LIGHT, CLOSED]) {
+      // Each by what the server passed on, which the page may read as it loads.
+      await expect(logo(page, name)).toHaveAttribute("src", /^(data|blob):/);
+      await expect.poll(() => blendOf(page, name)).not.toBe("");
+      await expect(logo(page, name)).not.toHaveAttribute("data-blend");
+      await expect
+        .poll(() => blendedIn(page, name, DARK_INK), { message: name })
+        .toBe(true);
+    }
+
+    // And as the host turns, with no script of the page's: its ink is the text's color.
+    await page.evaluate(() => window.host.context({ theme: "light" }));
+    await expect(viewer.locator("html")).toHaveAttribute("data-theme", "light");
+    for (const name of [BOXED, LIGHT, CLOSED])
+      await expect
+        .poll(() => blendedIn(page, name, LIGHT_INK), { message: name })
+        .toBe(true);
+  });
+
+  test("is read from a copy where the page may not read it, and is as published where none can be read", async ({
+    page,
+  }) => {
+    // The policy lets the page load from there, and no read is passed on to the server.
+    await open(page, {
+      content: LOCAL_LOGOS,
+      policy: "reference",
+      domains: [LOCAL_ORIGIN],
+      theme: "dark",
+    });
+    await expect(
+      app(page).getByRole("heading", { level: 2, name: LOGOS_TITLE }),
+    ).toBeVisible();
+    for (const name of [BOXED, LIGHT]) {
+      await expect(logo(page, name)).toHaveAttribute(
+        "src",
+        new RegExp(`^${LOCAL_ORIGIN}/logos/`),
+      );
+      await expect
+        .poll(() => blendedIn(page, name, DARK_INK), { message: name })
+        .toBe(true);
+    }
+    // Its publisher lets no other site read it: as published, never out of sight.
+    await expect(logo(page, CLOSED)).not.toHaveAttribute("data-blend", {
+      timeout: 5_000,
+    });
+    expect(await blendOf(page, CLOSED)).toBe("");
+    const closed = await seen(page, CLOSED);
+    expect(near(closed.corner, [255, 255, 255])).toBe(true);
+    expect(near(closed.left, [0, 0, 0])).toBe(true);
+  });
+
+  test("is as published where the system forces its colors", async ({
+    page,
+  }) => {
+    await open(page, {
+      content: LOCAL_LOGOS,
+      policy: "closed",
+      can: WITH_SERVER,
+      theme: "dark",
+    });
+    await expect.poll(() => blendOf(page, BOXED)).not.toBe("");
+    await page.emulateMedia({ forcedColors: "active" });
+    const forced = await logo(page, BOXED).evaluate(
+      () => matchMedia("(forced-colors: active)").matches,
+    );
+    test.skip(!forced, "This browser does not emulate forced colors.");
+    expect(
+      await logo(page, BOXED).evaluate(
+        (image) => getComputedStyle(image).filter,
+      ),
+    ).toBe("none");
+  });
 });
 
 test("asks for the height it needs, and leaves nothing to scroll", async ({

@@ -146,6 +146,35 @@ describe("The parts that read a root's state, as elements", () => {
     );
   });
 
+  it("blends each logo into the page, but where its clover-logo says blend=false", async () => {
+    const element = root(`
+      <clover-provider data-test="logos"><clover-logo blend="false"></clover-logo></clover-provider>
+      <clover-logo data-test="alone"></clover-logo>
+      <clover-logo data-test="published" blend="false"></clover-logo>
+    `);
+    const part = (name: string) =>
+      element.querySelector<HTMLElement>(`[data-test="${name}"]`)!;
+    await waitFor(() =>
+      expect(part("alone").querySelector("img")).not.toBeNull(),
+    );
+    await waitFor(() =>
+      expect(part("logos").querySelector("img")).not.toBeNull(),
+    );
+    await waitFor(() =>
+      expect(part("published").querySelector("img")).not.toBeNull(),
+    );
+    expect(part("alone").querySelector("svg.clover-logo-blend")).not.toBeNull();
+    expect(part("published").querySelector("svg")).toBeNull();
+    expect(part("logos").querySelector("svg")).toBeNull();
+    // A provider's clover-logo is watched: blended again once its blend goes.
+    part("logos").querySelector("clover-logo")!.removeAttribute("blend");
+    await waitFor(() =>
+      expect(
+        part("logos").querySelector("svg.clover-logo-blend"),
+      ).not.toBeNull(),
+    );
+  });
+
   it("draws no broken logo, and drops a provider its logo alone stood for", async () => {
     const element = root(`
       <clover-provider data-test="whole"></clover-provider>

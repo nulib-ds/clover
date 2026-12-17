@@ -110,6 +110,8 @@ const LAZY_MODULES = [
    */
   "/components/Split/floating.ts",
   "/components/Split/FloatParts.tsx",
+  // A logo blended into the page, loaded with the first logo to blend.
+  "/components/Provider/blend.ts",
   // Every language but English, the first time Clover is to speak it.
   ...[
     "es",

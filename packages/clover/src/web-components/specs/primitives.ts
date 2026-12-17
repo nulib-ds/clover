@@ -190,6 +190,7 @@ export const providerDocs = /* @__PURE__ */ propertyDocs(
  */
 export const logo = property("clover-logo", {
   alt: { prop: "alt", type: "string" },
+  blend: { prop: "blend", type: ["false"] },
 });
 export const logoDocs = /* @__PURE__ */ propertyDocs(
   "CloverLogoElement",
@@ -202,6 +203,10 @@ export const logoDocs = /* @__PURE__ */ propertyDocs(
     alt: {
       description:
         'Its alt text instead of the provider\'s name: "" where the name is written beside it.',
+    },
+    blend: {
+      description:
+        '"false" shows the logo as published, its own colors on its own ground. Else it is blended into the page: its ground taken out, the rest in the text\'s color.',
     },
   },
 );
