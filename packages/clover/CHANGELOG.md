@@ -119,6 +119,16 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the page's policy refuses: in Clover's MCP viewer, in a host's frame, no logo showed
   there, as it went before the viewer could load it through its server. Only a page
   drawn on the server, whose pictures can fail before Clover listens, is checked so now.
+- **Clover's MCP server as a service says the length of an answer with no body.** The
+  function in `dist/mcp/lambda.mjs` answers a notification (a client sends
+  `notifications/initialized` as it connects) with 202 and no body, and it ended that
+  answer at once. But a Lambda function URL sends what a function streams in chunks,
+  and for an answer with none it may never send the chunk that ends it, so CloudFront
+  in front of it kept the answer open until its origin read timeout, then broke it off.
+  An MCP client reads no body from a 202 and went on, but a client that waits for the
+  end, as curl does, waited and then failed. Such an answer now says its length is 0
+  among its headers, so it is whole once they are; a 204 or 304 still says none.
+  Nothing to change.
 
 ## [4.15.1] - 2026-12-14
 

@@ -1,3 +1,4 @@
+import type { Writable } from "node:stream";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   functionUrlEvent,
@@ -240,6 +241,51 @@ describe("Clover's MCP server as a Lambda function", () => {
     );
     expect(accepted.status).toBe(202);
     expect(accepted.body.length).toBe(0);
+  });
+
+  it("ends an answer with no body at once, saying its length is 0", async () => {
+    const opened = await answered(lambda.handler, eventOf(INITIALIZE));
+    // One with a body streams as it comes, its length unsaid.
+    expect(opened.headers).not.toHaveProperty("content-length");
+
+    // A notification, as a client sends one once it has connected, is answered 202 with
+    // no body. Sent in chunks with none, a function URL may never end it, and CloudFront
+    // waited a minute for the rest (`answerInto`).
+    let given: Writable | undefined;
+    const accepted = readStreamed(
+      await invoke(
+        async (event: FunctionUrlEvent, stream: Writable) => {
+          given = stream;
+          await (lambda.handler as Handler)(event, stream);
+        },
+        eventOf(
+          { method: "notifications/initialized" },
+          {
+            headers: {
+              "mcp-session-id": opened.headers["mcp-session-id"],
+              "mcp-protocol-version": "2025-06-18",
+            },
+          },
+        ),
+      ),
+    );
+    expect(accepted.status).toBe(202);
+    expect(accepted.headers["content-length"]).toBe("0");
+    expect(accepted.body.length).toBe(0);
+    expect(given?.writableEnded).toBe(true);
+
+    // A status that never has a body says no length (RFC 9110).
+    const none = readStreamed(
+      await invoke(async (_event: FunctionUrlEvent, stream: Writable) => {
+        await lambda.answerInto(
+          new Response(null, { status: 204 }),
+          stream,
+          standInRuntime() as Runtime,
+        );
+      }, functionUrlEvent({})),
+    );
+    expect(none.status).toBe(204);
+    expect(none.headers).not.toHaveProperty("content-length");
   });
 
   it("logs a fault as one line, with what caused it", () => {

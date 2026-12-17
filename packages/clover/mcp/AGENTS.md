@@ -917,8 +917,9 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   revisions, a session's id read back, a 2026-07-28 listen closed at once,
   CloudFront's header, the one path, refused origins, said once, 405, and which faults
   are reported; `lambda.test.ts`: an event as a function URL hands it, a header it
-  cannot hold left out, a request let go of before the function's time is up, and an
-  answer streamed past 6 MB, its status and first part out before its last part comes)
+  cannot hold left out, a request let go of before the function's time is up, an
+  answer streamed past 6 MB, its status and first part out before its last part comes,
+  and a notification's 202 ended at once, its length said to be 0)
   and
   its guard (`guard.test.ts`: every block of addresses, a name that answers two ways,
   each redirect, what a request carries), over a server of the test's own on 127.0.0.1
@@ -1488,7 +1489,15 @@ deploy runs, the address answers nothing.
   environment's `CLOVER_FROM_CLOUDFRONT`; without one it answers 503, and logs why each
   time. It lets go of a request 5 seconds before Lambda would stop it (`deadlineOf`), so
   anything still being answered then ends, and a header the web's `Headers` cannot hold
-  (a character past 255) is left out, never failing the request before it is read. No entry names it ("Build"): whether to export the service, for others to serve,
+  (a character past 255) is left out, never failing the request before it is read. An
+  answer with no body (the 202 a notification is answered with, a 404) says its length
+  is 0 among its headers (`answerInto`; 2026-12-17): a function URL sends what streams
+  in chunks, and for an answer with none it may never send the chunk that ends it
+  (aws/aws-lambda-nodejs-runtime-interface-client#95), so CloudFront waited out its
+  minute (`origin_read_timeout`) and broke the answer off, though the function had ended
+  it at once. A 204 or 304 says none, as HTTP has it. Should the wait come back with
+  the length said, the way known to work is a body of one byte, which MCP's "202 … with
+  no body" forbids, though no client reads it: Mat's call. No entry names it ("Build"): whether to export the service, for others to serve,
   is Mat's call.
 - **Its faults reach Mat.** A request answered with 500 or more, or one that threw, is
   reported once (`onerror`), with what the SDK said of it; a client's mistake (400, 404,
