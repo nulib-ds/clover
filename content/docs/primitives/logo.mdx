@@ -44,6 +44,13 @@ Its `alt` is the provider's name, else its homepage's, else "Logo": give your ow
 `alt=""` where the name is written beside it. It is `--clover-logo-height` tall, 1.618rem
 by default, and as wide as that makes it, never wider than its room.
 
+Each logo is blended into the page, so it reads on a light page and a dark one alike: the
+ground it is printed on, a box of any color or none, is taken out, and the rest takes
+Clover's text color, `--clover-color-primary`, in place of its own colors. A logo from
+another site is read from a copy, out of sight for that moment; one that cannot be read,
+and every logo where the system forces its colors, shows as published, as `blend={false}`
+shows it.
+
 <ApiReference elements="clover-logo">
 
 | Prop        | Type                               | Default             | Description                                               |
@@ -51,6 +58,7 @@ by default, and as wide as that makes it, never wider than its room.
 | `of`        | `"manifest" \| "canvas"`           | `"manifest"`        | Whose providers: the resource's, or the current Canvas's. |
 | `value`     | `{ id, width, height }`, providers | —                   | Logos to show instead: images, or providers with theirs.  |
 | `alt`       | `string`                           | the provider's name | Its alt text.                                             |
+| `blend`     | `boolean`                          | `true`              | Blend it into the page; `false` shows it as published.    |
 | `className` | `string`                           | —                   | Added to `clover-logo`.                                   |
 
 </ApiReference>
@@ -66,6 +74,19 @@ Set `--clover-logo-height` for a larger or smaller logo; its width follows.
 
 ```jsx
 <Clover.Logo style={{ "--clover-logo-height": "2.618rem" }} />
+```
+
+</Example>
+
+### As published
+
+Use `blend={false}` to show a logo in its own colors, on the ground it is printed on.
+
+<Example>
+<PartDemo part="Logo" props={{ blend: false }} />
+
+```jsx
+<Clover.Logo blend={false} />
 ```
 
 </Example>

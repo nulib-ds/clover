@@ -56,6 +56,9 @@ export const PLACES_TITLE = "A sheet of a town";
 export const PLACE = "The town hall";
 export const SHEET = "Sheet 1";
 export const LOCAL_BASEMAP = `${LOCAL_ORIGIN}/map/style.json`;
+/** A page under three providers, each with its logo (`serve.mjs`, `LOGOS`). */
+export const LOCAL_LOGOS = `${LOCAL}/logos.json`;
+export const LOGOS_TITLE = "A page from three presses";
 /** A layout that shows it: its title, its Body, and the Map component over that basemap. */
 export const MAPPED = {
   resource: LOCAL_PLACES,

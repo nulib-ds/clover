@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -9,6 +10,8 @@ import React from "react";
 
 import { initCloverI18n } from "../../i18n";
 import * as Clover from "../../index";
+import { tablesFor } from "./blend";
+import { READ_WAIT, loadBlend } from "./loadBlend";
 
 const library = {
   id: "https://example.org/about",
@@ -205,6 +208,16 @@ describe("Logo", () => {
     expect(onError).toHaveBeenCalledTimes(1);
   });
 
+  /** A page drawn on the server, then hydrated: its markup, then the same tree over it. */
+  const hydrated = (ui: React.ReactElement) => {
+    const drawn = render(ui);
+    const markup = drawn.container.innerHTML;
+    drawn.unmount();
+    const container = document.body.appendChild(document.createElement("div"));
+    container.innerHTML = markup;
+    return render(ui, { container, hydrate: true });
+  };
+
   it("draws nothing for a logo that failed before it could listen", async () => {
     // A page drawn on the server: the picture is done, with no size, and will not decode.
     const done = vi
@@ -214,7 +227,7 @@ describe("Logo", () => {
     HTMLImageElement.prototype.decode = () =>
       Promise.reject(new Error("The source image cannot be decoded."));
     try {
-      render(<Clover.Logo value={library} />);
+      hydrated(<Clover.Logo value={library} />);
       await waitFor(() => expect(screen.queryByRole("img")).toBeNull());
     } finally {
       done.mockRestore();
@@ -230,12 +243,33 @@ describe("Logo", () => {
     const decoded = Promise.resolve();
     HTMLImageElement.prototype.decode = () => decoded;
     try {
-      render(<Clover.Logo value={{ id: "https://example.org/mark.svg" }} />);
+      hydrated(<Clover.Logo value={{ id: "https://example.org/mark.svg" }} />);
       await decoded;
       expect(screen.getByRole("img", { name: "Logo" })).toBeInTheDocument();
     } finally {
       done.mockRestore();
       HTMLImageElement.prototype.decode = decode;
+    }
+  });
+
+  it("keeps a logo drawn in the page until it says it failed, for a frame to load it another way", async () => {
+    // Refused at once, as WebKit refuses a picture the page's policy blocks.
+    const done = vi
+      .spyOn(HTMLImageElement.prototype, "complete", "get")
+      .mockReturnValue(true);
+    const decode = vi
+      .spyOn(HTMLImageElement.prototype, "decode")
+      .mockRejectedValue(new Error("The source image cannot be decoded."));
+    try {
+      render(<Clover.Logo value={library} />);
+      await act(async () => {});
+      expect(decode).not.toHaveBeenCalled();
+      const image = screen.getByRole("img", { name: "Bibliothèque d'exemple" });
+      fireEvent.error(image);
+      expect(screen.queryByRole("img")).toBeNull();
+    } finally {
+      done.mockRestore();
+      decode.mockRestore();
     }
   });
 
@@ -248,5 +282,176 @@ describe("Logo", () => {
     expect(
       await screen.findByRole("img", { name: "Bibliothèque d'exemple" }),
     ).toHaveAttribute("src", "https://example.org/logo.png");
+  });
+});
+
+describe("Logo's blend", () => {
+  // Its code, which a page loads with the first logo to blend (`loadBlend.ts`).
+  beforeAll(() => loadBlend());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  /** Pixels of a white box with black ink in it, or refused where an `img` is tainted. */
+  function stubCanvas(tainted = false) {
+    let source: unknown;
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+      function (this: HTMLCanvasElement) {
+        const { width, height } = this;
+        return {
+          drawImage: (drawn: unknown) => (source = drawn),
+          getImageData: () => {
+            if (tainted && source instanceof HTMLImageElement)
+              throw new DOMException("The canvas is tainted.", "SecurityError");
+            const data = new Uint8ClampedArray(width * height * 4).fill(255);
+            data.fill(
+              0,
+              (width * height * 4) / 2,
+              (width * height * 4) / 2 + 4,
+            );
+            data[(width * height * 4) / 2 + 3] = 255;
+            return { data, width, height };
+          },
+        } as unknown as RenderingContext;
+      },
+    );
+  }
+
+  /** A logo's picture as it loads, 240 by 60. */
+  function load(image: HTMLElement) {
+    Object.defineProperties(image, {
+      complete: { value: true },
+      naturalWidth: { value: 240 },
+      naturalHeight: { value: 60 },
+    });
+    fireEvent.load(image);
+  }
+
+  const blended = (image: HTMLElement) =>
+    image.style.getPropertyValue("--clover-logo-blend");
+
+  it("gives each logo a filter of its own, out of the accessibility tree", () => {
+    stubCanvas();
+    const { container } = render(<Clover.Logo value={[library, unnamed]} />);
+    const boxes = [...container.querySelectorAll("svg.clover-logo-blend")];
+    expect(boxes).toHaveLength(2);
+    expect(boxes[0]).toHaveAttribute("aria-hidden", "true");
+    screen.getAllByRole("img").forEach(load);
+    const ids = boxes.map((svg) => svg.querySelector("filter")!.id);
+    expect(new Set(ids).size).toBe(2);
+    expect(screen.getAllByRole("img")).toHaveLength(2);
+  });
+
+  it("loads its code with the first logo to blend, the logo out of sight until it has", async () => {
+    // A page that has loaded none of it yet.
+    vi.resetModules();
+    const { Logo } = await import("./Provider");
+    stubCanvas();
+    const { container } = render(<Logo value={library} />);
+    const image = screen.getByRole("img");
+    load(image);
+    expect(image).toHaveAttribute("data-blend", "reading");
+    await waitFor(() => expect(blended(image)).not.toBe(""));
+    expect(container.querySelector("filter")).not.toBeNull();
+    expect(image).not.toHaveAttribute("data-blend");
+  });
+
+  it("draws a logo through its filter once it has read what it is printed on", () => {
+    stubCanvas();
+    const { container } = render(<Clover.Logo value={library} />);
+    const image = screen.getByRole("img", { name: "Bibliothèque d'exemple" });
+    // Nothing until it is read: a filter not there yet would hide it in Firefox.
+    expect(blended(image)).toBe("");
+    expect(container.querySelector("filter")).toBeNull();
+    load(image);
+    const id = container.querySelector("filter")!.id;
+    expect(blended(image)).toBe(`url("#${id}")`);
+    const tables = [...container.querySelectorAll("feFuncR, feFuncG, feFuncB")];
+    expect(tables.map((table) => table.getAttribute("tableValues"))).toEqual(
+      tablesFor([255, 255, 255]),
+    );
+    expect(image).not.toHaveAttribute("data-blend");
+  });
+
+  it("shows each logo as published with blend={false}, and again when turned off", () => {
+    stubCanvas();
+    const { container, rerender } = render(<Clover.Logo value={library} />);
+    const image = screen.getByRole("img");
+    load(image);
+    expect(blended(image)).not.toBe("");
+    rerender(<Clover.Logo value={library} blend={false} />);
+    expect(blended(image)).toBe("");
+    expect(container.querySelector("svg")).toBeNull();
+    // Turned on again, read again.
+    rerender(<Clover.Logo value={library} />);
+    expect(blended(image)).toBe(
+      `url("#${container.querySelector("filter")!.id}")`,
+    );
+  });
+
+  it("reads another site's logo from a copy, through the Root's fetch, out of sight meanwhile", async () => {
+    stubCanvas(true);
+    const bitmap = { width: 240, height: 60, close: vi.fn() };
+    vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(bitmap));
+    let answer: (response: Response) => void = () => {};
+    const fetch = vi.fn(
+      () => new Promise<Response>((resolve) => (answer = resolve)),
+    );
+    render(
+      <Clover.Root iiifContent={manifest} request={{ fetch }}>
+        <Clover.Logo />
+      </Clover.Root>,
+    );
+    const image = await screen.findByRole("img", {
+      name: "Bibliothèque d'exemple",
+    });
+    load(image);
+    expect(image).toHaveAttribute("data-blend", "reading");
+    // Out of sight, it keeps its name.
+    expect(screen.getByRole("img")).toBe(image);
+    expect(fetch).toHaveBeenCalledWith(
+      "https://example.org/logo.png",
+      expect.anything(),
+    );
+    await act(async () => answer(new Response(new Blob(["png"]))));
+    await waitFor(() => expect(blended(image)).not.toBe(""));
+    expect(image).not.toHaveAttribute("data-blend");
+  });
+
+  it("shows a logo it cannot read as published, never out of sight for long", async () => {
+    stubCanvas(true);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    // A copy that never answers, and then one refused.
+    let refuse = () => {};
+    class Copy {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      crossOrigin: string | null = null;
+      set src(_: string) {
+        refuse = () => this.onerror?.();
+      }
+    }
+    vi.stubGlobal("Image", Copy);
+    render(<Clover.Logo value={library} />);
+    const image = screen.getByRole("img");
+    load(image);
+    expect(image).toHaveAttribute("data-blend", "reading");
+    act(() => vi.advanceTimersByTime(READ_WAIT));
+    expect(image).not.toHaveAttribute("data-blend");
+    await act(async () => refuse());
+    expect(blended(image)).toBe("");
+  });
+
+  it("keeps a provider's link named by its logo", () => {
+    render(
+      <Clover.Provider value={[unnamed]}>
+        <Clover.Logo />
+      </Clover.Provider>,
+    );
+    expect(
+      screen.getByRole("link", { name: "The press" }).querySelector("svg"),
+    ).toHaveClass("clover-logo-blend");
   });
 });

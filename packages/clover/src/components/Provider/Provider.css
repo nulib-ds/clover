@@ -56,3 +56,37 @@
   height: var(--clover-logo-height, 1.618rem);
   object-fit: contain;
 }
+
+/*
+ * A logo blended into the page (`blend`, `blend.ts`; Mat, 2026-12-17: "make them always
+ * appear light/white against the dark OR dark/black against white. it is okay if color
+ * is desaturated."): drawn through its own filter, which `Logo` names once it has read
+ * the logo, as nothing at all until then, and its ink the text's color, wherever it
+ * stands. A logo read from a copy, or waiting for the code that reads it, is out of sight
+ * meanwhile, keeping its room and, as a link's name or an image, its alt text. Where the
+ * system forces its colors, it is as published, as the browser leaves every picture.
+ */
+.clover-logo {
+  filter: var(--clover-logo-blend);
+}
+
+.clover-logo[data-blend="reading"] {
+  opacity: 0;
+}
+
+.clover-logo-blend {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.clover-logo-blend feFlood {
+  flood-color: var(--clover-color-primary, #1a1d1e);
+}
+
+@media (forced-colors: active) {
+  .clover-logo {
+    filter: none;
+  }
+}

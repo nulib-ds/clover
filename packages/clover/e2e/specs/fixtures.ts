@@ -10,9 +10,13 @@ const FIXTURES = resolve(__dirname, "../../src/fixtures/iiif-cookbook");
 const MOCKS = resolve(__dirname, "../../src/fixtures/mocks");
 const MOCKS_URL = "https://clover.iiif.library.northwestern.edu/mocks/";
 
-/** A 64 × 64 gray PNG, for every image any part asks for. */
+/**
+ * A 64 × 64 gray PNG, for every image any part asks for. Whole and valid: Firefox found
+ * the one before corrupt ("Image corrupt or truncated."), and sent an `error` for it now
+ * and then, so a logo went (a provider's, in the Default template's header).
+ */
 const PNG = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAQUlEQVR42u3PMQ0AAAgDIN8/9K3hHFQgFzNlQISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhIS8XfRqRCG36lFQAAAAAElFTkSuQmCC",
+  "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAS0lEQVR42u3PMQ0AAAwDoEqv9ErYvQQckD4XAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAYHLAB8+AWnmfUycAAAAAElFTkSuQmCC",
   "base64",
 );
 

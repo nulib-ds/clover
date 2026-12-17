@@ -138,6 +138,21 @@ viewer app is Clover's Viewer, so Clover's rules hold in it (`packages/clover/AG
   it is on Clover's own colors. (Until 2026-12-10 the page pinned the two: on 4.13.1,
   under the palette's light fill, the time's words over dark artwork had measured
   2.10:1.)
+- **A logo reads on the host's ground, light or dark** (Mat, 2026-12-17, of the
+  `paged` mock in Claude's dark theme, its provider's logo black lettering on a white
+  box under About's Provider: "logos should be treated special as well in both light or
+  dark mode. use css blending, filters, to make them always appear light/white against
+  the dark OR dark/black against white. it is okay if color is desaturated."; then "do
+  this everywhere. not just mcp."). It is Clover's to see to, as every logo blends by
+  default (`Logo`'s `blend`, `packages/clover/AGENTS.md`, "A logo blends into the
+  page"): its box taken out and its ink the palette's text color (`#1a1d1e` on the light
+  palette, `#edeef0` on the dark), so the page sets nothing of a logo's. A logo the host
+  keeps the app from loading is read through the server as a `data:` or `blob:` address
+  ("Pictures an element loads"), which the page may read as it loads, so it is blended
+  before it is seen; one the page loads from another site without CORS is read through
+  the app's `request.fetch`. `viewer.spec.ts` holds that a logo's box is gone and its ink
+  is the text's color in a light host and a dark one, as the host turns, on three
+  browsers, and as published under forced colors.
 - **axe finds nothing** in any state the app shows, in a light host and a dark one
   (`e2e/specs/axe.spec.ts`: every rule of any impact, on three browsers), each in
   Clover's palette for it on the host's ground. axe reads a frame's document as a page
@@ -1230,11 +1245,14 @@ that tool: "Yes, add it").
   in the docs' pages alone (`MOCK_SEARCH`), the mocks being files on the docs' site, so
   in a conversation each says the search could not be completed, and the server does
   not answer them (Mat, 2026-12-17: "No, live services only").
-- **Pictures an element loads** (`imagesThroughServer`): Items' and a placeholder's are
-  `<img>`, which no `fetch` covers. One that fails is asked of the server and given to
-  its element as a `data:` address, then as a `blob:` one if that does not show, and is
-  out of sight meanwhile (`data-asking-server`, `viewer.css`: its box kept, so nothing
-  moves and no broken picture shows).
+- **Pictures an element loads** (`imagesThroughServer`): Items', a placeholder's and a
+  provider's logo are `<img>`, which no `fetch` covers. One that fails is asked of the
+  server and given to its element as a `data:` address, then as a `blob:` one if that
+  does not show, and is out of sight meanwhile (`data-asking-server`, `viewer.css`: its
+  box kept, so nothing moves and no broken picture shows). It is heard by its `error`
+  event, which WebKit sends a moment after it has marked a picture the policy refuses
+  broken, as it is drawn: a part must not take such a picture away before then (Clover's
+  `Logo` did, by decoding it, until 2026-12-17, so Safari showed no logo).
 - **A `Video` or a `Sound` by its file** (`mediaThroughServer`, `viewer/src/media.ts`;
   Mat, 2026-12-10: "do video, sound, streaming media, and mapping."). A media element
   asks for its own file, which no `fetch` covers. One whose address the page's policy

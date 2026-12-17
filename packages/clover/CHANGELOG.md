@@ -31,6 +31,37 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   over what is measured (`build/size-budget.json`): a Timeline's to first view 56,850 B
   gzip.
 
+- **`Logo` blends each logo into the page.** The ground a logo is printed on, a white
+  box or any other color, or none, is taken out, and the rest takes Clover's text color
+  (`--clover-color-primary`), so it reads dark on a light page and light on a dark one,
+  in Clover's MCP viewer too, where a host's dark theme showed a logo's white box. Its
+  own colors are let go. A logo from another site is read from a copy, through the
+  Root's `request.fetch` where one is given, else with CORS, and kept out of sight for
+  that moment (3 seconds at the most); one that cannot be read shows as published, as
+  every logo does where the system forces its colors. To keep a logo as published, set
+  `blend` to `false`:
+
+  ```jsx
+  <Clover.Logo blend={false} />
+  ```
+
+  ```html
+  <clover-logo blend="false"></clover-logo>
+  ```
+
+  A `<clover-provider>` holding `<clover-logo>`s now follows a change to their `alt`, as
+  it does to their `blend`.
+
+  What reads a logo and takes its ground out, 1.7 kB gzip, loads with the first logo to
+  blend, so a page with none loads none of it; what starts it, and its styles, load with
+  every `Logo`, 0.5 kB gzip. Budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`): the Default template 89,500 B gzip and to first view
+  105,500, Document's 93,000 and 113,100, the Gallery's to first view 56,100,
+  `styles.css` 13,200, `<clover-viewer>` 140,950, the layout page 139,150, a
+  `<clover-canvas>` alone 98,050, Document's and the Gallery's elements 160,950 and
+  144,400, and `<clover-viewer>`'s own entry 116,650. An element with no logo grows a
+  little too, as the styles every element adopts hold a logo's.
+
 ### Fixed
 
 - **The Panel's sections sit in the viewer app as close as Clover sets them.** The
@@ -42,6 +73,12 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   it (About's Download) squeezed its label to one letter a line. The app now marks the
   elements it lays out `data-plain`, which none of Clover's carries, and the Panel shows
   as it does on any page. Nothing to change.
+
+- **A logo in a page drawn in the browser stays until the browser says it failed.**
+  Clover took away a logo it found broken as it drew it, which Safari finds of a picture
+  the page's policy refuses: in Clover's MCP viewer, in a host's frame, no logo showed
+  there, as it went before the viewer could load it through its server. Only a page
+  drawn on the server, whose pictures can fail before Clover listens, is checked so now.
 
 ## [4.15.1] - 2026-12-14
 

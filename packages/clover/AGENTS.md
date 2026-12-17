@@ -2497,6 +2497,39 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   its image is found, then the image with that `width` and `height`; nothing where no
   shape is known. Items' `Picture` takes the same shape, kept once its image is in. A
   new picture of a resource takes its room from it too, never from its image's load.
+- **A logo blends into the page** (`Logo`'s `blend`, on by default; Mat, 2026-12-17:
+  "logos should be treated special as well in both light or dark mode. use css blending,
+  filters, to make them always appear light/white against the dark OR dark/black against
+  white. it is okay if color is desaturated.", first for Clover's MCP viewer, then "do
+  this everywhere. not just mcp. add a prop to the logo component that can disable this.",
+  "call it `blend`", "make `true` default."). A logo is ink on paper: a box of one color,
+  white most often, or nothing. `Provider/blend.ts` reads the paper from the logo's pixels
+  (`paperOf`: the edge's middle color where at least half of it is opaque, else white
+  under dark ink and black under light), and each logo's own SVG filter (`filterOf`),
+  written into the `svg` after its `img`, out of the layout, keeps of each pixel how far
+  it is from the paper, its most distant channel, as the share of ink there, in
+  `--clover-color-primary`, which `Provider.css` gives the filter's `feFlood`: so the box
+  goes whatever its color, and a theme's change needs no script. `mix-blend-mode` could
+  not: it takes a white box out only on a light ground, and nothing in a frame of its own
+  (an MCP App's) over a ground it cannot see. The `img` wears the filter through its
+  `--clover-logo-blend` only once its filter is written, as Firefox hides an element whose
+  filter is not there. `blend.ts` loads with the first logo to blend, as its `Logo` mounts
+  (`loadBlend.ts`, held lazy by `build/bundle.test.mjs`), so a page with none loads none
+  of it and a template's first view, on a resource with no logo, is as light as before.
+  Its own pixels are read in its `load` event, before it is painted; where the page may
+  not read them (another site's, sent without CORS, as an `img` asks), a copy is, through
+  the Root's `request.fetch` where one is given (with none of the request's credentials or
+  headers, as a logo is often another site's), else with CORS, the logo out of sight
+  meanwhile (`data-blend="reading"`, opacity alone, so a link it names keeps its name) for
+  `READ_WAIT` at the most, as it is while the code is still coming. One that cannot be
+  read shows as published, never a guess that could make a light logo vanish on white, and
+  so does every logo where the system forces its colors, as the browser leaves pictures
+  there. The higher-contrast mode keeps the blend, its ink the text's color. A logo that
+  fails to load draws nothing (`LogoImage`), as its `error` event tells; only a page
+  hydrated from a server's markup, whose pictures can fail before Clover listens, decodes
+  one with no size to tell. WebKit refuses to decode a picture the page's policy blocks
+  before it sends that event, which took the logos away in Clover's MCP viewer in Safari,
+  before it could load them through its server, until 2026-12-17.
 - **Cue times** (Mat, 2026-10-26: "make sure cues in vtt transcripts and annotations on
   time use the same component. DRY"): `ui/Cue.tsx`'s `CueTime` and `ui/Cue.css`, the one
   time element wherever a row starts on a recording's time (Transcript cues, annotations
