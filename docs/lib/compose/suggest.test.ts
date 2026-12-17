@@ -4,7 +4,13 @@ import { CAPABILITIES, type Capability, GROUPS } from "./capabilities";
 import { catalog } from "./catalog";
 import { checkLayout, isViewer } from "./layout";
 import { structureOf } from "./structure";
-import { MOST_NEEDS, needWords, overview, suggest } from "./suggest";
+import {
+  MOST_NEEDS,
+  NAMES_NO_MANIFEST,
+  needWords,
+  overview,
+  suggest,
+} from "./suggest";
 import { publishedAddress } from "docs/lib/live-code";
 import { RESOURCES } from "docs/lib/part-demo-resources";
 import { readFileSync } from "node:fs";
@@ -955,5 +961,62 @@ describe("suggest", () => {
       "Annotations on 12 Manifests: a Root opens the Manifest the first one is on, at its view, and the Viewer in its Gallery template shows a cell for each annotation, each opening in its Manifest.",
     );
     expect(checkLayout(result.layout).ok).toBe(true);
+  });
+
+  it("says annotations given as the resource that name no Manifest have nothing to open in", () => {
+    /*
+     * Annotations made apart from any Manifest, as a person may keep them: each on a
+     * region of an image, its Manifest named only as the target's `scope`, which Clover
+     * does not open (#488).
+     */
+    const comment = (n: number, image: string) => ({
+      id: `https://example.org/annotations/${n}`,
+      type: "Annotation",
+      motivation: "commenting",
+      body: {
+        type: "TextualBody",
+        format: "text/plain",
+        value: `Comment ${n}`,
+      },
+      target: {
+        type: "SpecificResource",
+        source: {
+          id: `https://example.org/${image}/full/!960,960/0/default.jpg`,
+          type: "Image",
+          format: "image/jpeg",
+        },
+        scope: `https://example.org/${image}/manifest.json`,
+        selector: {
+          type: "FragmentSelector",
+          conformsTo: "http://www.w3.org/TR/media-frags/",
+          value: `xywh=pixel:${n * 10},${n * 20},150,150`,
+        },
+      },
+    });
+    const page = {
+      "@context": "http://www.w3.org/ns/anno.jsonld",
+      id: "https://example.org/annotations/page.json",
+      type: "AnnotationPage",
+      items: [
+        comment(1, "painting"),
+        comment(2, "painting"),
+        comment(3, "print"),
+      ],
+    };
+    const result = suggest(
+      {},
+      { address: page.id, structure: structureOf(page)! },
+    );
+    if (!result.ok || !("handled" in result)) throw new Error("no suggestion");
+    expect(result.has).toEqual([
+      {
+        capability: "annotations",
+        evidence:
+          "3 annotations (commenting), their targets naming no Manifest",
+      },
+    ]);
+    // What the fitter says of them too, and never that a Root opens them.
+    expect(result.notes).toContain(NAMES_NO_MANIFEST);
+    expect(result.notes.join(" ")).not.toMatch(/a Root opens the Manifest/);
   });
 });

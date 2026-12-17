@@ -12,6 +12,7 @@ import {
   app,
   appFrame,
   displayedWork,
+  fixture,
   json,
   open,
   violations,
@@ -352,6 +353,145 @@ test.describe("a resource made in the conversation, as JSON", () => {
     await expect
       .poll(() => displayedWork(page))
       .toMatchObject({ type: "Manifest", label: MADE_TITLE, itemCount: 3 });
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("opens each of its annotations at its region, on its own Canvas", async ({
+    page,
+  }) => {
+    /*
+     * A Manifest as a person makes one for a gallery (#488), at an address that
+     * answers nothing: Canvases, each with commenting annotations on regions of it,
+     * embedded, an annotation's title on its first line. Here three of the book's
+     * pages, each region under a third of its page either way, less than it fills of
+     * the Body once brought into view (below).
+     */
+    const at = "https://gallery.invalid/iiif/details";
+    const title = "Details of a book";
+    const book = fixture("0009-book-1");
+    const pages = [
+      {
+        canvas: book.items[1],
+        label: "Frontispiece",
+        annotations: [
+          ["The engraved border", [150, 200, 900, 1200]],
+          ["The figure at its middle", [1100, 1700, 900, 1300]],
+        ],
+      },
+      {
+        canvas: book.items[2],
+        label: "Title page",
+        annotations: [
+          ["The title's capitals", [1150, 800, 900, 500]],
+          ["The printer's mark", [1200, 3000, 800, 900]],
+        ],
+      },
+      {
+        canvas: book.items[4],
+        label: "Bookplate",
+        annotations: [
+          ["The crest", [1150, 900, 900, 1200]],
+          ["The owner's name", [1100, 2600, 950, 600]],
+        ],
+      },
+    ] as const;
+    const gallery = {
+      "@context": "http://iiif.io/api/presentation/3/context.json",
+      id: `${at}/manifest.json`,
+      type: "Manifest",
+      label: { en: [title] },
+      behavior: ["individuals"],
+      items: pages.map(({ canvas, annotations }, index) => {
+        const id = `${at}/canvas/${index + 1}`;
+        const [painted] = canvas.items;
+        return {
+          ...canvas,
+          id,
+          items: [
+            {
+              ...painted,
+              id: `${id}/painting`,
+              items: [{ ...painted.items[0], id: `${id}/image`, target: id }],
+            },
+          ],
+          annotations: [
+            {
+              id: `${id}/annotations`,
+              type: "AnnotationPage",
+              items: annotations.map(([words, region], n) => ({
+                id: `${id}/annotation/${n + 1}`,
+                type: "Annotation",
+                motivation: "commenting",
+                body: {
+                  type: "TextualBody",
+                  format: "text/plain",
+                  language: "en",
+                  value: `${words}\nWhat the annotation says of it.`,
+                },
+                target: `${id}#xywh=${region.join(",")}`,
+              })),
+            },
+          ],
+        };
+      }),
+    };
+
+    await open(page, { preview: { resource: gallery } });
+    const { answer, failed } = await answered(page);
+    expect(failed).toBe(false);
+    expect(answer).toMatchObject({
+      ok: true,
+      shown: true,
+      shows: "the Viewer",
+      resource: { type: "Manifest", untrusted: true },
+    });
+    expect(answer.resource).not.toHaveProperty("address");
+
+    const viewer = app(page);
+    await expect(
+      viewer.getByRole("heading", { level: 2, name: title }),
+    ).toBeVisible();
+    await drawn(page);
+    await viewer
+      .locator(".clover-sections-button", { hasText: "Annotations" })
+      .click();
+    const figure = viewer.locator("figure.clover-canvas");
+    const items = viewer.getByRole("listbox", { name: "Items" });
+    for (const { label, annotations } of pages)
+      for (const [words] of annotations) {
+        const entry = viewer.locator(".clover-annotations-entry", {
+          hasText: words,
+        });
+        await entry.click();
+        await expect(entry).toHaveAttribute("data-selected", "true");
+        // Its own Canvas, and its own region on it, picked.
+        await expect(
+          items.getByRole("option", { selected: true }),
+        ).toContainText(label);
+        const picked = viewer.locator(
+          ".clover-canvas-overlays input[type=radio]:checked",
+        );
+        // Named by what the annotation says, its title first.
+        await expect(picked).toHaveAttribute(
+          "aria-label",
+          new RegExp(`^${words}\n`),
+        );
+        // Brought into view: inside the Body, and larger than the whole page shows it.
+        await expect
+          .poll(async () => {
+            const body = (await figure.boundingBox())!;
+            const region = (await picked.locator("..").boundingBox())!;
+            return (
+              region.x >= body.x - 1 &&
+              region.y >= body.y - 1 &&
+              region.x + region.width <= body.x + body.width + 1 &&
+              region.y + region.height <= body.y + body.height + 1 &&
+              Math.max(region.width / body.width, region.height / body.height) >
+                0.4
+            );
+          })
+          .toBe(true);
+      }
     expect(await violations(page)).toEqual([]);
   });
 

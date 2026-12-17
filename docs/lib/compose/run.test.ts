@@ -4,7 +4,7 @@ import { Refused } from "./read-resource";
 import { ENGINE_TOOLS, isEngineTool, runTool } from "./run";
 import { structureOf } from "./structure";
 import { suggest } from "./suggest";
-import { compose } from "./write";
+import { type Composed, compose } from "./write";
 
 const ADDRESS = "https://example.org/iiif/manifest.json";
 
@@ -21,6 +21,88 @@ const answering = () =>
   vi.fn<typeof globalThis.fetch>(
     async () => new Response(JSON.stringify(MANIFEST)),
   );
+
+/**
+ * A Manifest as a person makes one for a gallery in a conversation (#488), at an address
+ * that answers nothing: three Canvases of different sizes, each painted with a reduced
+ * image and the image service it came from, with commenting annotations on regions of
+ * each, embedded.
+ */
+const GALLERY_AT = "https://gallery.invalid/iiif/gallery";
+const canvasOf = (
+  name: string,
+  [width, height]: [number, number],
+  service: "ImageService2" | "ImageService3",
+  comments: number,
+) => {
+  const canvas = `${GALLERY_AT}/canvas/${name}`;
+  const server = `https://images.example.org/iiif/${name}`;
+  return {
+    id: canvas,
+    type: "Canvas",
+    label: { en: [`The ${name}`] },
+    width,
+    height,
+    items: [
+      {
+        id: `${canvas}/painting`,
+        type: "AnnotationPage",
+        items: [
+          {
+            id: `${canvas}/painting/image`,
+            type: "Annotation",
+            motivation: "painting",
+            target: canvas,
+            body: {
+              id: `${server}/full/!960,960/0/default.jpg`,
+              type: "Image",
+              format: "image/jpeg",
+              service: [
+                {
+                  id: server,
+                  type: service,
+                  profile:
+                    service === "ImageService2"
+                      ? "http://iiif.io/api/image/2/level2.json"
+                      : "level2",
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+    annotations: [
+      {
+        id: `${canvas}/annotations`,
+        type: "AnnotationPage",
+        items: Array.from({ length: comments }, (_, n) => ({
+          id: `${canvas}/annotation/${n + 1}`,
+          type: "Annotation",
+          motivation: "commenting",
+          body: {
+            type: "TextualBody",
+            format: "text/plain",
+            language: "en",
+            value: `Region ${n + 1}\nA comment on the ${name}.`,
+          },
+          target: `${canvas}#xywh=${(n + 1) * 100},${(n + 1) * 150},300,200`,
+        })),
+      },
+    ],
+  };
+};
+const GALLERY = {
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  id: `${GALLERY_AT}/manifest.json`,
+  type: "Manifest",
+  label: { en: ["A gallery made in the conversation"] },
+  items: [
+    canvasOf("painting", [2003, 2500], "ImageService2", 5),
+    canvasOf("lithograph", [8350, 12000], "ImageService3", 4),
+    canvasOf("photograph", [3385, 3744], "ImageService3", 4),
+  ],
+};
 
 describe("runTool", () => {
   it("knows the tools the engine answers with no page", () => {
@@ -102,6 +184,75 @@ describe("runTool", () => {
       );
     }
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("reads a gallery made in the conversation, and writes it into a module to keep", async () => {
+    const fetch = answering();
+    for (const resource of [GALLERY, JSON.stringify(GALLERY, null, 2)]) {
+      const answer = await runTool(
+        "clover_suggest_layout",
+        { resource },
+        { fetch },
+      );
+      expect(answer).toMatchObject({
+        ok: true,
+        resource: {
+          untrusted: true,
+          structure: {
+            type: "Manifest",
+            containers: { Canvas: 3 },
+            painting: { image: 3 },
+            annotations: { embedded: 13, motivations: ["commenting"] },
+          },
+        },
+        has: expect.arrayContaining([
+          {
+            capability: "image",
+            evidence:
+              "3 views painted with images, with IIIF Image API services (image-2, image-3, image-level-2)",
+          },
+          {
+            capability: "annotations",
+            evidence: "13 annotations (commenting)",
+          },
+        ]),
+      });
+    }
+    // Its own address answers nothing, and is never asked.
+    expect(fetch).not.toHaveBeenCalled();
+
+    const layout = {
+      resource: GALLERY,
+      parts: [{ part: "Label" }, { part: "Body" }, { part: "Annotations" }],
+    };
+    /** Every address the code names: the gallery's own, and its images'. */
+    const named = (code: string) =>
+      [...code.matchAll(/https?:\/\/[^\s"'`<>\\]+/g)].map(([found]) => found);
+    const gallery = JSON.stringify(GALLERY);
+
+    // React: a constant the module declares, the gallery as it was given.
+    const react = (await runTool("clover_compose_layout", layout)) as Composed;
+    if (!react.ok) throw new Error(JSON.stringify(react.issues));
+    const declared = /^const resource = (\{[\s\S]*?^\});$/m.exec(react.code);
+    expect(declared).not.toBeNull();
+    expect(new Function(`return ${declared![1]};`)()).toEqual(GALLERY);
+    expect(react.code).toContain("<Clover.Root iiifContent={resource}>");
+    expect(named(react.code).every((found) => gallery.includes(found))).toBe(
+      true,
+    );
+
+    // HTML: its JSON in the Root's `iiif-content`, read back as the gallery.
+    const html = (await runTool("clover_compose_layout", {
+      ...layout,
+      flavor: "html",
+    })) as Composed;
+    if (!html.ok) throw new Error(JSON.stringify(html.issues));
+    const attribute = /<clover-root\s+iiif-content='([^']*)'/.exec(html.code);
+    expect(attribute).not.toBeNull();
+    expect(JSON.parse(attribute![1].replaceAll("&amp;", "&"))).toEqual(GALLERY);
+    expect(named(html.code).every((found) => gallery.includes(found))).toBe(
+      true,
+    );
   });
 
   it("answers with why a fetch will not read an address, in its own words", async () => {

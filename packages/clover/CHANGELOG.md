@@ -42,6 +42,13 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   it (About's Download) squeezed its label to one letter a line. The app now marks the
   elements it lays out `data-plain`, which none of Clover's carries, and the Panel shows
   as it does on any page. Nothing to change.
+- **Clover's MCP server says when annotations name no Manifest to open them in.** Given
+  annotations whose targets name no Manifest (commenting annotations on regions of an
+  image, say, each naming its Manifest only as the target's `scope`),
+  `clover_suggest_layout` said a Root would open the Manifest they are on. Clover opens
+  annotations in the Manifest each target is `partOf`, so it has none to open for these.
+  The suggestion now says so, as a preview of them did: give each target a `partOf`
+  naming its Manifest. Nothing to change.
 
 ## [4.15.1] - 2026-12-14
 

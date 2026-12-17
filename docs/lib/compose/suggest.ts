@@ -611,10 +611,14 @@ const counted = (n: number, one: string, many = `${one}s`) =>
   `${n} ${n === 1 ? one : many}`;
 
 /**
- * What a resource has, as Clover's capabilities, each with its evidence: counts and
- * tokens its structure checked, in words of Clover's own. Its IIIF properties are its
- * structure's `properties`, each a capability by its own name.
+ * What is said of annotations given as the resource whose targets name no Manifest:
+ * Clover's loader opens annotations in the Manifest each one's target is `partOf`
+ * (`core/annotations-content.ts`), and has nothing to open for these. A suggestion says
+ * it beside the parts for them, and the fitter, which shows nothing for them (`fit.ts`).
  */
+export const NAMES_NO_MANIFEST =
+  "Its annotations name no Manifest, and Clover opens annotations in the Manifest each one's target is `partOf`: give each target a `partOf` naming its Manifest.";
+
 /**
  * Annotations given as the resource, in Clover's words: how many were read, of how many
  * it says it has, their motivations, and where they open, by the views and Manifests
@@ -636,6 +640,11 @@ function annotationsGiven({ type, annotations, targets }: Structure) {
   return `${read}${from}${where}`;
 }
 
+/**
+ * What a resource has, as Clover's capabilities, each with its evidence: counts and
+ * tokens its structure checked, in words of Clover's own. Its IIIF properties are its
+ * structure's `properties`, each a capability by its own name.
+ */
 export function hasOf(structure: Structure) {
   const found: { capability: string; evidence: string }[] = [];
   const add = (capability: string, evidence: string) =>
@@ -1049,7 +1058,13 @@ export function suggest(
           ? "Georeferences: a Root opens what they georeference with its map laid on each Canvas, an image no Manifest names as a Canvas of its own, and a Map by itself, given them as `iiifContent`, lays every image over one map."
           : structure.targets.Manifest > 1
             ? `Annotations on ${structure.targets.Manifest} Manifests: a Root opens the Manifest the first one is on, at its view, and the Viewer in its Gallery template shows a cell for each annotation, each opening in its Manifest.`
-            : "Annotations: a Root opens the Manifest they are on, at the first one's view, and lists them in Annotations.",
+            : // Read, and none on a Manifest: nothing for Clover to open them in. One
+              // annotation alone is a content state, which opens what it targets.
+              !structure.targets.Manifest &&
+                structure.annotations.embedded &&
+                structure.type !== "Annotation"
+              ? NAMES_NO_MANIFEST
+              : "Annotations: a Root opens the Manifest they are on, at the first one's view, and lists them in Annotations.",
       );
     if (structure.targets && structure.annotations.referenced)
       notes.push(

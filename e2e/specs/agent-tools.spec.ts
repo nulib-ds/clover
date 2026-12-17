@@ -541,6 +541,191 @@ test("previews a resource the agent made, as JSON, and writes it into the code",
   expect(await violations(page)).toEqual([]);
 });
 
+/*
+ * A Manifest the agent made for a gallery, its annotations in it (#488): read as it is
+ * given, written into the code to keep, and previewed with each annotation opening its
+ * region on its own Canvas.
+ */
+test("previews a gallery the agent made, each of its annotations opening its region", async ({
+  page,
+  baseURL,
+}) => {
+  await open(page, "/docs/composing");
+  const catalog = await page.evaluate(
+    async (address) => (await fetch(address)).json(),
+    `${baseURL}/mocks/paged/manifest.json`,
+  );
+  /*
+   * Three of the catalog's pages, each with commenting annotations on regions of it, an
+   * annotation's title on its first line, at an address that answers nothing. Each
+   * region, as a share of its page, is under the share of the Body it fills once
+   * brought into view (below).
+   */
+  const at = "https://gallery.invalid/iiif/details";
+  const pages = [
+    {
+      at: 3,
+      annotations: [
+        ["The heading", [0.2, 0.05, 0.3, 0.1]],
+        ["The lower plate", [0.35, 0.6, 0.3, 0.25]],
+      ],
+    },
+    {
+      at: 4,
+      annotations: [["The upper left corner", [0.05, 0.05, 0.25, 0.25]]],
+    },
+    {
+      at: 6,
+      annotations: [
+        ["The middle", [0.35, 0.35, 0.3, 0.3]],
+        ["The foot", [0.4, 0.8, 0.2, 0.15]],
+      ],
+    },
+  ] as const;
+  const canvases = pages.map(({ at: index }) => catalog.items[index]);
+  const gallery = {
+    "@context": "http://iiif.io/api/presentation/3/context.json",
+    id: `${at}/manifest.json`,
+    type: "Manifest",
+    label: { en: ["Details of a catalog"] },
+    behavior: ["individuals"],
+    items: pages.map(({ annotations }, index) => {
+      const canvas = canvases[index];
+      const id = `${at}/canvas/${index + 1}`;
+      const [painted] = canvas.items;
+      return {
+        ...canvas,
+        id,
+        // As a gallery's Canvas has none here: the Body opens on its image.
+        placeholderCanvas: undefined,
+        items: [
+          {
+            ...painted,
+            id: `${id}/painting`,
+            items: [{ ...painted.items[0], id: `${id}/image`, target: id }],
+          },
+        ],
+        annotations: [
+          {
+            id: `${id}/annotations`,
+            type: "AnnotationPage",
+            items: annotations.map(([words, [x, y, w, h]], n) => ({
+              id: `${id}/annotation/${n + 1}`,
+              type: "Annotation",
+              motivation: "commenting",
+              body: {
+                type: "TextualBody",
+                format: "text/plain",
+                language: "en",
+                value: `${words}\nWhat the annotation says of it.`,
+              },
+              target: `${id}#xywh=${[
+                x * canvas.width,
+                y * canvas.height,
+                w * canvas.width,
+                h * canvas.height,
+              ]
+                .map(Math.round)
+                .join(",")}`,
+            })),
+          },
+        ],
+      };
+    }),
+  };
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("gallery.invalid")) asked.push(request.url());
+  });
+
+  // Read as it is given, as an object or its text.
+  for (const resource of [gallery, JSON.stringify(gallery)])
+    expect(
+      await call(page, "clover_suggest_layout", { resource }),
+    ).toMatchObject({
+      ok: true,
+      resource: {
+        untrusted: true,
+        structure: {
+          containers: { Canvas: 3 },
+          painting: { image: 3 },
+          annotations: { embedded: 5, motivations: ["commenting"] },
+        },
+      },
+    });
+  const suggestion = (await call(page, "clover_suggest_layout", {
+    resource: gallery,
+  })) as { layout: Record<string, unknown> };
+  const layout = { ...suggestion.layout, resource: gallery };
+
+  // Written into the code to keep: in React, a constant the module declares; in HTML,
+  // its JSON in the Root's `iiif-content`.
+  const react = (await call(page, "clover_compose_layout", layout)) as {
+    code: string;
+  };
+  expect(react.code).toContain("const resource = {");
+  expect(react.code).toContain("<Clover.Root iiifContent={resource}>");
+  const html = (await call(page, "clover_compose_layout", {
+    ...layout,
+    flavor: "html",
+  })) as { code: string };
+  const content = /<clover-root\s+iiif-content='([^']*)'/.exec(html.code);
+  expect(JSON.parse(content![1].replaceAll("&amp;", "&"))).toEqual(gallery);
+
+  const answer = await call(page, "clover_preview_layout", {
+    layout,
+    reveal: true,
+  });
+  expect(answer).toMatchObject({
+    ok: true,
+    over: "the resource given as JSON",
+  });
+  const example = page
+    .getByRole("group", { name: "Preview from your agent" })
+    .getByRole("group", { name: "Example" });
+  const figure = example.locator("figure.clover-canvas");
+  await expect(figure).toHaveAttribute("data-status", "ready");
+  await example
+    .locator(".clover-sections-button", { hasText: "Annotations" })
+    .click();
+  const items = example.getByRole("navigation", { name: "Items" });
+  for (const [index, { annotations }] of pages.entries())
+    for (const [words] of annotations) {
+      const entry = example.locator(".clover-annotations-entry", {
+        hasText: words,
+      });
+      await entry.click();
+      await expect(entry).toHaveAttribute("data-selected", "true");
+      // Its own Canvas, and its own region on it, picked.
+      await expect(items).toContainText(`Item ${index + 1} of 3`);
+      const picked = figure.locator(
+        ".clover-canvas-overlays input[type=radio]:checked",
+      );
+      await expect(picked).toHaveAttribute(
+        "aria-label",
+        new RegExp(`^${words}\\n`),
+      );
+      // Brought into view: inside the Body, and larger than the whole page shows it.
+      await expect
+        .poll(async () => {
+          const body = (await figure.boundingBox())!;
+          const region = (await picked.locator("..").boundingBox())!;
+          return (
+            region.x >= body.x - 1 &&
+            region.y >= body.y - 1 &&
+            region.x + region.width <= body.x + body.width + 1 &&
+            region.y + region.height <= body.y + body.height + 1 &&
+            Math.max(region.width / body.width, region.height / body.height) >
+              0.4
+          );
+        })
+        .toBe(true);
+    }
+  // Its own address answers nothing, and was never asked.
+  expect(asked).toEqual([]);
+  expect(await violations(page)).toEqual([]);
+});
+
 test("says when a preview's resource could not be loaded, or its layout does not hold", async ({
   page,
   baseURL,
