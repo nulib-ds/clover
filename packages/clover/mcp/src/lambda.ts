@@ -8,9 +8,11 @@
  * Lambda's Node.js runtime gives a function that streams its global `awslambda`:
  * `streamifyResponse` hands the handler the stream its answer is written to, and
  * `HttpResponseStream.from` writes ahead of the body the status and headers the
- * function URL answers with. The function's environment gives the value of the header
- * CloudFront adds (`CLOVER_FROM_CLOUDFRONT`); without one it answers nothing, and says
- * so each time it is asked.
+ * function URL answers with. An answer with no body, as the 202 a notification is
+ * answered with, says its length is 0 among them (`answerInto`), or the function URL
+ * may leave it open and CloudFront wait out its minute for the rest. The function's
+ * environment gives the value of the header CloudFront adds (`CLOVER_FROM_CLOUDFRONT`);
+ * without one it answers nothing, and says so each time it is asked.
  *
  * It is written into `dist/mcp/lambda.mjs` by the build, beside the library it imports,
  * and the deploy runs those two files as npm has them (`build/deploy.mjs`).
@@ -123,18 +125,35 @@ export const requestOf = (
 };
 
 /**
+ * The statuses an answer never has a body for, and so never says a length for (RFC
+ * 9110, 8.6): a function URL ends them by itself.
+ */
+const NEVER_A_BODY = new Set([204, 304]);
+
+/**
  * An answer, written to the stream the runtime gave: its status and headers, which the
  * runtime writes ahead of the first write (and an answer with no body makes one), then
  * its body as it comes, so a large one starts at once.
+ *
+ * An answer with no body, as the 202 a notification is answered with, says its length
+ * is 0, and is ended at once. A function URL sends what a function streams in chunks,
+ * and for an answer with none it may never send the chunk that ends it
+ * (aws/aws-lambda-nodejs-runtime-interface-client#95,
+ * awslabs/aws-lambda-web-adapter#499): the function had long since ended it, but
+ * CloudFront waited a minute for the rest (`origin_read_timeout`), then broke the
+ * answer off. One whose length is said is whole once its headers are.
  */
 export const answerInto = async (
   response: Response,
   stream: Writable,
   runtime: Runtime,
 ): Promise<void> => {
+  const headers = Object.fromEntries(response.headers);
+  if (!response.body && !NEVER_A_BODY.has(response.status))
+    headers["content-length"] = "0";
   const answer = runtime.HttpResponseStream.from(stream, {
     statusCode: response.status,
-    headers: Object.fromEntries(response.headers),
+    headers,
   });
   answer.write("");
   if (!response.body) {
