@@ -1200,13 +1200,15 @@ describe("the viewer app", () => {
       await start(asApp, { fetcher });
       app.ontoolresult!(beside(MANIFEST, OTHER));
       expect(main().hasAttribute("data-beside")).toBe(true);
-      // The page's own elements are marked, for the page's styles to lay out.
+      // The page's own elements are marked, for the page's styles to lay out, by an
+      // attribute none of Clover's own carries (it keys its layouts on `data-layout`).
       expect(
-        [...main().querySelectorAll("[data-layout]")].map(
+        [...main().querySelectorAll("[data-plain]")].map(
           (each) => each.localName,
         ),
       ).toEqual(["div", "div", "div"]);
-      expect(document.querySelector("clover-root[data-layout]")).toBeNull();
+      expect(document.querySelector("clover-root[data-plain]")).toBeNull();
+      expect(main().querySelector("[data-layout]")).toBeNull();
       expect(
         [...main().querySelectorAll('[role="group"]')].map((cell) =>
           cell.getAttribute("aria-label"),

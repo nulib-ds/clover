@@ -1406,6 +1406,66 @@ test("leaves a sound's player its own colors in the dark palette", async ({
   expect(await colors()).toEqual(light);
 });
 
+/**
+ * The docs' catalog of bicycles, as its copy among Clover's fixtures answers: a Panel of
+ * About, Contents, Search and Annotations.
+ */
+const CATALOG =
+  "https://clover.iiif.library.northwestern.edu/mocks/paged/manifest.json";
+const CATALOG_TITLE =
+  "Portfolio of illustrations showing the White bicycles : then and now";
+
+test.describe("Clover's own parts, laid out as Clover lays them out", () => {
+  test("keeps the Panel's sections as close as Clover sets them", async ({
+    page,
+  }) => {
+    await open(page, { content: CATALOG, width: 772 });
+    const viewer = app(page);
+    await expect(
+      viewer.getByRole("heading", { level: 2, name: CATALOG_TITLE }),
+    ).toBeVisible();
+    await expect(viewer.locator(".clover-sections-heading")).toHaveCount(4);
+    const frame = await appFrame(page);
+    const laid = await frame.evaluate(() => {
+      const list = document.querySelector(".clover-sections")!;
+      const boxes = [...list.querySelectorAll(".clover-sections-heading")].map(
+        (heading) => heading.getBoundingClientRect(),
+      );
+      return {
+        display: getComputedStyle(list).display,
+        // Each closed section's heading carries the room over it as its own padding
+        // (`ui/Sections.css`): it meets the one before, with nothing between them.
+        // (Rounded, as a browser may place each a fraction of a pixel off, and -0 as 0.)
+        between: boxes
+          .slice(2)
+          .map((box, at) => Math.round(box.top - boxes[at + 1].bottom) || 0),
+      };
+    });
+    expect(laid).toEqual({ display: "flex", between: [0, 0] });
+  });
+
+  test("keeps a section's label on its line beside the controls by its heading", async ({
+    page,
+  }) => {
+    // A Manifest with a rendering: About has its Download control beside its heading.
+    await open(page, { content: `${FIXTURES}/0046-rendering.json` });
+    const viewer = app(page);
+    const about = viewer.locator(".clover-sections-heading").first();
+    await expect(about).toHaveText("About");
+    await expect(
+      viewer.getByRole("button", { name: "Download", exact: true }),
+    ).toBeVisible();
+    const lines = await about.evaluate((heading) => {
+      const label = heading.querySelector(".clover-sections-label")!;
+      return (
+        label.getBoundingClientRect().height /
+        parseFloat(getComputedStyle(label).lineHeight)
+      );
+    });
+    expect(Math.round(lines)).toBe(1);
+  });
+});
+
 test("asks for the height it needs, and leaves nothing to scroll", async ({
   page,
 }) => {
