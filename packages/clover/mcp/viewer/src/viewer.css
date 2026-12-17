@@ -128,18 +128,21 @@ main[data-room] {
 /*
  * A layout's parts, one under the next, `m` apart, as Clover's scale has a region's
  * parts (`scale.css`), in a column no wider than the frame (WCAG 1.4.10): in a Root, and
- * in each element of the page's own a layout places (`data-layout`), wherever the layout
+ * in each element of the page's own a layout places (`data-plain`), wherever the layout
  * does not say otherwise in that element's own style. A part with nothing to show for a
- * resource leaves its element empty, and takes no room.
+ * resource leaves its element empty, and takes no room. Never by `data-layout`: Clover
+ * keys its own layouts on it (Items, the Panel and its sections), and this rule, outside
+ * Clover's layer, would outweigh them there (2026-12-17: the Panel's sections were a
+ * grid, a space between each heading and the next).
  */
-:is(clover-root, [data-layout]):not([hidden]) {
+:is(clover-root, [data-plain]):not([hidden]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--clover-space-m, 1rem);
 }
 
-:is(clover-root, [data-layout]) > :empty {
+:is(clover-root, [data-plain]) > :empty {
   display: none;
 }
 

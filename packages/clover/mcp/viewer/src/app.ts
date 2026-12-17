@@ -1043,7 +1043,10 @@ export const start = async (
   /**
    * Put on the page what a result asks for, in place of what the last one did: its
    * elements, the Roots and Viewers among them, and those of the page's own, which the
-   * page's styles lay out where the layout does not say how (`viewer.css`).
+   * page's styles lay out where the layout does not say how (`viewer.css`). Those are
+   * marked `data-plain`, an attribute none of Clover's elements carries: Clover keys its
+   * own layouts on `data-layout` (Items, the Panel and its sections), which the page's
+   * styles would otherwise reach.
    */
   const place = (
     elements: HTMLElement[],
@@ -1052,7 +1055,7 @@ export const start = async (
   ) => {
     for (const element of onPage) element.remove();
     onPage = elements;
-    for (const element of plain) element.setAttribute("data-layout", "");
+    for (const element of plain) element.setAttribute("data-plain", "");
     shown = roots.map((root) => follows(root as ViewerElement));
     // A resource given whole, as JSON: Clover asks for nothing of it, so each is told here.
     for (const { element, tracker } of shown)

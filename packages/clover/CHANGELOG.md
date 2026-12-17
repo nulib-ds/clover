@@ -11,6 +11,18 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **The Panel's sections sit in the viewer app as close as Clover sets them.** The
+  viewer app, which shows Clover's Viewer in a conversation for Clover's MCP server and
+  for a server of your own through `CloverUIResource`, laid out the elements of a
+  layout by the attribute Clover keys its own layouts on, `data-layout`. Its rule,
+  outside Clover's layer, made a grid of Items, the Panel and its sections too: a space
+  came between each section's heading and the next, and a heading with a control beside
+  it (About's Download) squeezed its label to one letter a line. The app now marks the
+  elements it lays out `data-plain`, which none of Clover's carries, and the Panel shows
+  as it does on any page. Nothing to change.
+
 ## [4.15.1] - 2026-12-14
 
 ### Added

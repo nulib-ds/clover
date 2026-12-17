@@ -262,13 +262,19 @@ dc-api-v2?").
   (`structuredContent.works`, `displayedWorks`; one work as it was, `displayedWork`),
   and how many of what the page was given could not be shown.
 - **The page lays out a layout's parts** (`viewer.css`), since a Root draws no box: each
-  Root, and each plain element a layout holds (`data-layout`), is a grid of one column
+  Root, and each plain element a layout holds (`data-plain`), is a grid of one column
   no wider than the frame, its parts a space apart (`--clover-space-m`), wherever the
   layout's own style does not say otherwise; a part with nothing to show for a resource
-  leaves its element empty, and takes no room (`:empty`); and a heading or a paragraph
-  takes no margin of the browser's, in a layer before Clover's (`@layer page`), so
-  Clover's own rule wins wherever it sets one. A layout of parts has room around it
-  (`data-room`); the Viewer runs to the frame's edges.
+  leaves its element empty, and takes no room (`:empty`). The page's rules reach only
+  those, never an element of Clover's: they are outside Clover's layer, so they outweigh
+  its own wherever they match. Clover keys its own layouts on `data-layout` (Items, the
+  Panel and its sections), which the page marked its plain elements with until
+  2026-12-17, when the Panel's sections were a grid under it, a space between each
+  heading and the next, and About's label went one letter a line beside its Download
+  control (`viewer.spec.ts`, "Clover's own parts, laid out as Clover lays them out").
+  And a heading or a paragraph takes no margin of the browser's, in a layer before
+  Clover's (`@layer page`), so Clover's own rule wins wherever it sets one. A layout of
+  parts has room around it (`data-room`); the Viewer runs to the frame's edges.
 - **Heights go by the frame's width** (`viewer.css`, "Heights"), since in a frame that
   grows with what it holds the window's height is the frame's own: a Body's
   (`--clover-body-height`), and a whole layout's, the Document template's and the
@@ -991,6 +997,12 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   a read of the host's own basemap instead (`ownBasemapFromThisHost`), which the
   server was started to read, and whatever else is asked of the web is refused and
   fails the test.
+- **Clover's own parts, as Clover lays them out** (`viewer.spec.ts`, "Clover's own
+  parts, laid out as Clover lays them out"): the docs' catalog in the Viewer, its
+  Panel's closed sections each meeting the one before, as Clover sets them (a flex
+  column, the room over a heading its own padding), and a section's label on one line
+  beside the control by its heading (About's Download, Cookbook 0046). Each fails where
+  the page's styles reach Clover's own elements.
 - **The media** are the test host's own, since Clover's fixtures paint theirs from
   addresses on the network: each under a Manifest the host makes (`MADE`,
   `e2e/serve.mjs`), its file answered by the range a player asks for, as one seeks
@@ -1180,7 +1192,14 @@ that tool: "Yes, add it").
   six at once). An origin the server read is asked of the server from then on, so a
   tile costs one request, not two. That is every resource, an image's sizes and its
   tiles, annotations, captions, a transcript, a search and a model. What a publisher
-  does not let other sites read (no CORS header) is shown the same way.
+  does not let other sites read (no CORS header) is shown the same way. A search is
+  read as any request is, its words in its address and its answer JSON
+  (`through-server.test.ts`; checked against Wellcome Collection's on 2026-12-17, by a
+  read and by the tool, through the service for everyone). Only a service that answers
+  gives results: the docs' mocks' searches (the catalog's, the newspaper's) are answered
+  in the docs' pages alone (`MOCK_SEARCH`), the mocks being files on the docs' site, so
+  in a conversation each says the search could not be completed, and the server does
+  not answer them (Mat, 2026-12-17: "No, live services only").
 - **Pictures an element loads** (`imagesThroughServer`): Items' and a placeholder's are
   `<img>`, which no `fetch` covers. One that fails is asked of the server and given to
   its element as a `data:` address, then as a `blob:` one if that does not show, and is

@@ -504,6 +504,38 @@ describe("a fetch that tries the web, then the server", () => {
     expect(await response.json()).toEqual({ type: "Manifest" });
   });
 
+  it("asks the server for a search with its words, and gives Clover the results it read", async () => {
+    const fetcher = vi.fn<typeof fetch>(refused);
+    // A Content Search service's answer, as the server passes it on.
+    const results = {
+      "@context": "http://iiif.io/api/search/2/context.json",
+      type: "AnnotationPage",
+      items: [{ type: "Annotation", motivation: "highlighting" }],
+    };
+    const asks = vi.fn<Asks>(async () => ({
+      status: 200,
+      type: "application/json",
+      blob: base64(JSON.stringify(results)),
+    }));
+    const { fetch } = webOrServer(fetcher, asks, () => true);
+    const search = `${ORIGIN}/works/abc/search?q=crank%20arm&motivation=highlighting`;
+    const response = await fetch(search, {
+      headers: { Accept: "application/json" },
+    });
+    expect(asks).toHaveBeenCalledWith(search, {
+      accept: "application/json",
+      signal: null,
+    });
+    expect(response.url).toBe(search);
+    expect(await response.json()).toEqual(results);
+    // A service that does not answer the search, whose page the server left behind, is
+    // said as the web said it.
+    asks.mockResolvedValueOnce({ status: 404, type: "", blob: "" });
+    expect((await fetch(`${ORIGIN}/works/abc/search?q=bicycle`)).status).toBe(
+      404,
+    );
+  });
+
   it("asks the server first for an origin it has read for the page, and the web for any other", async () => {
     const fetcher = vi.fn<typeof fetch>(refused);
     const asks = vi.fn<Asks>(async () => passed);
