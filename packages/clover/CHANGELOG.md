@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.15.2] - 2026-12-17
+
 ### Added
 
 - **The Viewer's `controls`**, in every template: which of the Body's controls it shows,
