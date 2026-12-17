@@ -151,6 +151,7 @@
     "budgets": "node build/budgets.mjs",
     "e2e": "playwright test --config=e2e/playwright.config.ts",
     "e2e:mcp": "npm run build:mcp && playwright test --config=mcp/e2e/playwright.config.ts",
+    "e2e:mcp:hosted": "npm run build:mcp && MCP_SERVER=hosted playwright test --config=mcp/e2e/playwright.config.ts",
     "check:mcp-consumer": "node mcp/e2e/consumer/run.mjs"
   },
   "dependencies": {
@@ -185,5 +186,5 @@
     "three": "^0.186.1",
     "zod": "^4.6.7"
   },
-  "version": "4.15.0"
+  "version": "4.15.1"
 }

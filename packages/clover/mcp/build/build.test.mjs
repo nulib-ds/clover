@@ -4,7 +4,8 @@
  * app as the one page a host is given, the example server over stdio, as a host starts
  * it, the app from a server that answers over HTTP, and the ready server, Clover's agent
  * tools over stdio, as an agent starts it (`clover mcp`): the two that answer, held to
- * the docs' own source, and the one that shows IIIF content in the conversation. Run
+ * the docs' own source, and the one that shows IIIF content in the conversation, and the
+ * same server as a service on AWS Lambda, as its function URL hands it a request. Run
  * `npm run build -w @nulib/clover` first.
  */
 import assert from "node:assert/strict";
@@ -93,11 +94,13 @@ describe("the library", () => {
       default: "./dist/mcp/index.mjs",
     });
     // The server SDK is a peer a server names itself, as three.js is for a Scene.
-    assert.equal(pkg.peerDependencies["@modelcontextprotocol/server"], "^2.0.0");
-    assert.deepEqual(
-      pkg.peerDependenciesMeta["@modelcontextprotocol/server"],
-      { optional: true },
+    assert.equal(
+      pkg.peerDependencies["@modelcontextprotocol/server"],
+      "^2.0.0",
     );
+    assert.deepEqual(pkg.peerDependenciesMeta["@modelcontextprotocol/server"], {
+      optional: true,
+    });
   });
 
   it("exports its names to an import, and to a require() from CommonJS", async () => {
@@ -106,7 +109,9 @@ describe("the library", () => {
 
     assert.deepEqual(Object.keys(imported).sort(), EXPORTS);
     assert.deepEqual(
-      Object.keys(required).filter((name) => name !== "__esModule").sort(),
+      Object.keys(required)
+        .filter((name) => name !== "__esModule")
+        .sort(),
       EXPORTS,
     );
     assert.equal(required.CloverUIResource, imported.CloverUIResource);
@@ -1549,6 +1554,165 @@ describe("the viewer app, from a server that answers over HTTP", () => {
         `${budget.bufferedResponse} B (build/size-budget.json): a server that ` +
         "returns it whole from an AWS Lambda has 6 MB, so find what grew " +
         "(`node build/sizes.mjs`) before raising it",
+    );
+  });
+});
+
+describe("the service on AWS Lambda", () => {
+  const SECRET = "known-to-cloudfront-alone";
+  /** The function, its runtime stood in for, as Lambda loads it. */
+  let lambda;
+  let runtime;
+  /** A server of large files, which only a function told of its origin reads. */
+  let files;
+  let origin;
+  const LARGE = 16 * 1024 * 1024 - 1024;
+
+  before(async () => {
+    const { standInRuntime } = await import("./function-url.mjs");
+    runtime = standInRuntime();
+    globalThis.awslambda = runtime;
+    process.env.CLOVER_FROM_CLOUDFRONT = SECRET;
+    lambda = await import(built("lambda.mjs"));
+    delete process.env.CLOVER_FROM_CLOUDFRONT;
+    files = createHttpServer((request, response) => {
+      response.writeHead(200, {
+        "content-type": "image/jpeg",
+        "content-length": LARGE,
+      });
+      response.end(Buffer.alloc(LARGE, 1));
+    });
+    await new Promise((listening) => files.listen(0, "127.0.0.1", listening));
+    origin = `http://127.0.0.1:${files.address().port}`;
+  });
+
+  after(async () => {
+    delete globalThis.awslambda;
+    files?.closeAllConnections();
+    await new Promise((closed) => files?.close(closed));
+  });
+
+  it("is one file, with all it needs inside it but the library, and no entry names it", () => {
+    const text = readFileSync(built("lambda.mjs"), "utf8");
+    const imported = [
+      ...text.matchAll(/^import\s[^;]*?from\s*"([^"]+)";$/gm),
+      ...text.matchAll(/^import\s*"([^"]+)";$/gm),
+    ].map(([, name]) => name);
+    assert.ok(imported.length > 0);
+    assert.deepEqual(
+      imported.filter((name) => !name.startsWith("node:")),
+      ["./index.mjs"],
+      "dist/mcp/lambda.mjs imports a package: bundle it in, as the function is it and the library alone",
+    );
+    assert.doesNotMatch(text, /\bimport\(\s*["'`](?!node:)/);
+    assert.ok(
+      text.length < 1_500_000,
+      "dist/mcp/lambda.mjs holds the viewer app: it is the library's, beside it",
+    );
+    assert.doesNotMatch(text, /AjvJsonSchemaValidator/);
+    assert.equal(typeof lambda.handler, "function");
+    assert.ok(
+      !JSON.stringify(pkg.exports).includes("lambda"),
+      "an entry names the function: whether it is exported is Mat's to say",
+    );
+  });
+
+  it("answers as the deploy checks a release, for the version it comes with", async (t) => {
+    const { invoke } = await import("./function-url.mjs");
+    const { askVersion, checkAnswers } = await import("./deploy.mjs");
+    const asked = (secret) =>
+      askVersion((event) => invoke(lambda.handler, event), secret);
+    await checkAnswers(asked(SECRET), pkg.version);
+    // Another value of CloudFront's header is refused, and logged as a fault, once.
+    const said = t.mock.method(console, "error", () => {});
+    await assert.rejects(
+      checkAnswers(asked("a guess"), pkg.version),
+      /answered initialize with 403/,
+    );
+    assert.equal(said.mock.callCount(), 1);
+    assert.match(
+      String(said.mock.calls[0].arguments[0]),
+      /not the value the service was given/,
+    );
+    said.mock.restore();
+    await assert.rejects(
+      checkAnswers(asked(SECRET), "0.0.0"),
+      new RegExp(
+        `It says it is clover-mcp ${pkg.version}, not @nulib/clover 0\\.0\\.0`,
+      ),
+    );
+  });
+
+  it("streams an answer larger than Lambda holds at once", async () => {
+    const { functionUrlEvent, invoke, readStreamed } = await import(
+      "./function-url.mjs"
+    );
+    const handler = lambda.handlerFor(runtime, SECRET, { allow: [origin] });
+    const ask = async (message, headers = {}) =>
+      readStreamed(
+        await invoke(
+          handler,
+          functionUrlEvent({
+            headers: {
+              "content-type": "application/json",
+              accept: "application/json, text/event-stream",
+              "x-clover-from-cloudfront": SECRET,
+              ...headers,
+            },
+            body: JSON.stringify({ jsonrpc: "2.0", ...message }),
+          }),
+        ),
+      );
+    const opened = await ask({
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-06-18",
+        capabilities: {
+          extensions: {
+            "io.modelcontextprotocol/ui": {
+              mimeTypes: ["text/html;profile=mcp-app"],
+            },
+          },
+        },
+        clientInfo: { name: "build-test", version: "1.0.0" },
+      },
+    });
+    const read = await ask(
+      {
+        id: 2,
+        method: "resources/read",
+        params: {
+          uri: `clover-mcp://web/${encodeURIComponent(`${origin}/large.jpg`)}`,
+        },
+      },
+      {
+        "mcp-session-id": opened.headers["mcp-session-id"],
+        "mcp-protocol-version": "2025-06-18",
+      },
+    );
+    assert.equal(read.status, 200);
+    assert.ok(
+      read.body.length > 6_000_000,
+      `the read came to ${read.body.length} B`,
+    );
+    const [said, file] = JSON.parse(read.body.toString("utf8")).result.contents;
+    assert.deepEqual(JSON.parse(said.text), { status: 200, bytes: LARGE });
+    assert.equal(Buffer.from(file.blob, "base64").length, LARGE);
+  });
+
+  it("stays within its budget", (t) => {
+    const size = gzipSync(readFileSync(built("lambda.mjs")), {
+      level: 9,
+    }).length;
+    t.diagnostic(
+      `The function ${kB(size)} gzip (budget ${kB(budget.lambdaGzip)})`,
+    );
+    assert.ok(
+      size <= budget.lambdaGzip,
+      `dist/mcp/lambda.mjs is ${size} B gzipped, over its budget of ${budget.lambdaGzip} B ` +
+        "(build/size-budget.json): it is the command's server, answering over a " +
+        "function URL, so find what joined it before raising it",
     );
   });
 });

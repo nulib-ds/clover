@@ -1798,6 +1798,9 @@ describe("the viewer app", () => {
         );
         expect(said("slow")).toBe("it did not answer in time.");
         expect(said("unreachable")).toBe("it could not be reached.");
+        expect(said("page")).toBe(
+          "an answer there is a web page, and Clover opens no web pages.",
+        );
         expect(said("host")).toBe(
           "this host did not pass the viewer's request on, or the server refused it.",
         );
@@ -2406,6 +2409,9 @@ describe("the viewer app", () => {
           );
           expect(mediaNotLoaded("video", "slow")).toBe(
             "The video could not be loaded through the viewer's server: it did not come in time.",
+          );
+          expect(mediaNotLoaded("sound", "page")).toBe(
+            "The sound could not be loaded through the viewer's server: its address answered with a web page, and Clover opens no web pages.",
           );
           const { text } = told(app).content[0];
           expect(text).toContain(refusedNote([MEDIA]));

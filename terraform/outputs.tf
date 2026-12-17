@@ -32,3 +32,28 @@ output "zone_id" {
   description = "Route 53 hosted zone the record was written to."
   value       = data.aws_route53_zone.site.zone_id
 }
+
+output "mcp_url" {
+  description = "The address of Clover's MCP service."
+  value       = "https://${local.fqdn}/mcp"
+}
+
+output "mcp_function_name" {
+  description = "The MCP service's function: the repository's MCP_FUNCTION_NAME, which the deploy reads."
+  value       = aws_lambda_function.mcp.function_name
+}
+
+output "mcp_deploy_role_arn" {
+  description = "The role Deploy MCP takes, in the repository's mcp environment: the repository's MCP_AWS_ROLE_ARN."
+  value       = aws_iam_role.mcp_deploy.arn
+}
+
+output "mcp_web_acl_id" {
+  description = "The MCP service's WAF, by its id, which a list of the addresses past its rate rule's line asks for."
+  value       = aws_wafv2_web_acl.mcp.id
+}
+
+output "mcp_alerts_topic_arn" {
+  description = "The topic the MCP service's alarm tells, whose email subscription must be confirmed."
+  value       = aws_sns_topic.mcp_alerts.arn
+}

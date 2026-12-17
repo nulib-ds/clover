@@ -19,7 +19,11 @@
  *   node e2e/serve.mjs      then http://localhost:4330/?content=<a IIIF address>
  *
  * It is a client of the ready server too (`dist/mcp/bin.mjs`, started over stdio as an
- * agent's client starts it, `clover mcp`): the page's `preview` is what
+ * agent's client starts it, `clover mcp`), or, with `MCP_SERVER=hosted`, of the same
+ * server as the service on AWS Lambda (`dist/mcp/lambda.mjs`), served on this computer
+ * as its function URL and CloudFront serve it (`build/function-url.mjs`), over HTTP as a
+ * host on the web reaches it, with nothing kept from one request to the next
+ * (`npm run e2e:mcp:hosted -w @nulib/clover`). The page's `preview` is what
  * `clover_preview_layout` is asked, the server's answer is the result the app is sent,
  * and the app is the one the server gives, allowed what the server declares. So a
  * layout is tried as a conversation has it, from the tool to the frame. The server is
@@ -36,15 +40,20 @@
  *
  * Run `npm run build -w @nulib/clover` first: the app's HTML is read from `dist/mcp/`
  * through the resource `CloverUIResource` registers, as a host reads it, and read again
- * whenever the build changes, as the server is started again.
+ * whenever the build changes, as the server is started again. The service is loaded
+ * once: start the host again after a build.
  */
 import { existsSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
-import { Client } from "@modelcontextprotocol/client";
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { build } from "esbuild";
+import { serveFunctionUrl, standInRuntime } from "../build/function-url.mjs";
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -52,7 +61,8 @@ const HOST_PORT = Number(process.env.HOST_PORT) || 4330;
 const SANDBOX_PORT = Number(process.env.SANDBOX_PORT) || 4331;
 const ORIGIN = `http://localhost:${HOST_PORT}`;
 const LIBRARY = here("../../dist/mcp/index.mjs");
-const SERVER = here("../../dist/mcp/bin.mjs");
+const HOSTED = process.env.MCP_SERVER === "hosted";
+const SERVER = here(`../../dist/mcp/${HOSTED ? "lambda" : "bin"}.mjs`);
 const RESOURCE_URI = "ui://clover-mcp-test-host/viewer";
 const PREVIEW_TOOL = "clover_preview_layout";
 
@@ -521,12 +531,29 @@ const SHOWS_APPS = {
 };
 
 /**
+ * The service on AWS Lambda, served on this computer as its function URL serves it,
+ * with CloudFront's header added: loaded the first time it is asked for, and allowed to
+ * read this host's origin, as the command is started to.
+ */
+let hosted;
+const functionUrl = () =>
+  (hosted ??= (async () => {
+    globalThis.awslambda = standInRuntime();
+    const { handlerFor } = await import(SERVER);
+    const secret = "known-to-the-test-host-alone";
+    return serveFunctionUrl({
+      handler: handlerFor(globalThis.awslambda, secret, { allow: [ORIGIN] }),
+      secret,
+    });
+  })());
+
+/**
  * The ready server on a client, one that shows MCP Apps and one that does not say so:
  * each started the first time it is asked for, and again once the build has changed.
  */
 const servers = new Map();
 const serverFor = async (apps) => {
-  const built = statSync(SERVER).mtimeMs;
+  const built = HOSTED ? 0 : statSync(SERVER).mtimeMs;
   const running = servers.get(apps);
   if (running?.built === built) return running.client;
   await running?.client.close().catch(() => undefined);
@@ -535,11 +562,13 @@ const serverFor = async (apps) => {
     apps ? SHOWS_APPS : undefined,
   );
   await client.connect(
-    new StdioClientTransport({
-      command: process.execPath,
-      args: [SERVER, "mcp", "--allow-origin", ORIGIN],
-      stderr: "inherit",
-    }),
+    HOSTED
+      ? new StreamableHTTPClientTransport(new URL((await functionUrl()).url))
+      : new StdioClientTransport({
+          command: process.execPath,
+          args: [SERVER, "mcp", "--allow-origin", ORIGIN],
+          stderr: "inherit",
+        }),
   );
   servers.set(apps, { built, client });
   return client;
@@ -846,7 +875,11 @@ const sandbox = createServer(
   }),
 );
 
-host.listen(HOST_PORT, () => console.log(`Test host: ${ORIGIN}`));
+host.listen(HOST_PORT, () =>
+  console.log(
+    `Test host: ${ORIGIN}, a client of ${HOSTED ? "the service on AWS Lambda" : "the command"}`,
+  ),
+);
 sandbox.listen(SANDBOX_PORT, () =>
   console.log(`Its sandbox: http://localhost:${SANDBOX_PORT}`),
 );

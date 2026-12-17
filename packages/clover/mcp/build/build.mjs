@@ -1,5 +1,5 @@
 /*
- * Builds `@nulib/clover/mcp`, Clover for MCP servers, into `dist/mcp/`, in four steps
+ * Builds `@nulib/clover/mcp`, Clover for MCP servers, into `dist/mcp/`, in five steps
  * (`npm run build:mcp -w @nulib/clover`, which `npm run build` runs after the web
  * components and the sizes):
  *
@@ -12,6 +12,10 @@
  * 4. The ready server (`src/bin.ts`), Clover's agent tools over stdio, as one file with
  *    all it needs inside it but the library, the file beside it, whose viewer app it
  *    gives a host: the package's `bin`, `clover`, whose `mcp` a coding agent starts.
+ * 5. The same server as a service on AWS Lambda (`src/lambda.ts`), built as the command
+ *    is, for Northwestern University Libraries' address for everyone
+ *    (https://clover.iiif.library.northwestern.edu/mcp). No entry names it: it is in the
+ *    package so the function runs only what npm has (`deploy.mjs`).
  *
  * Its types are written after it, into `dist/mcp/index.d.mts`.
  */
@@ -187,8 +191,9 @@ const buildExample = () =>
   });
 
 /**
- * The ready server: one file to run with Node, the package's `bin`. Everything it needs
- * is inside it or beside it, so `npx` starts it with nothing more to install, on the MCP
+ * The ready server, as one file to run with Node: the package's `bin`, and the service on
+ * Lambda (`buildLambda`). Everything it needs is inside it or beside it, so `npx` starts
+ * it with nothing more to install, on the MCP
  * SDK it was built and tested with: the SDK and Zod, and the docs' engine
  * (`src/engine.ts`), taken from the docs' own source by the root's names for it
  * (`docs/…`, `content/…`), with what the engine reads of Clover's source and of the sizes
@@ -198,8 +203,8 @@ const buildExample = () =>
  * is the library's, the file beside it, as the example server's is: the app is in the
  * package once, not again here.
  */
-const buildBin = async () => {
-  await build({
+const buildServer = ({ name, input, banner }) =>
+  build({
     ...shared,
     define: {
       __APP_ICON__: JSON.stringify(icon),
@@ -239,13 +244,13 @@ const buildBin = async () => {
       reportCompressedSize: false,
       ssr: true,
       rollupOptions: {
-        input: { bin: own("src/bin.ts") },
+        input: { [name]: own(input) },
         external: [/^node:/, "@nulib/clover/mcp"],
         onwarn,
         output: {
           format: "es",
           entryFileNames: "[name].mjs",
-          banner: "#!/usr/bin/env node",
+          ...(banner && { banner }),
           inlineDynamicImports: true,
           paths: { "@nulib/clover/mcp": "./index.mjs" },
         },
@@ -253,9 +258,25 @@ const buildBin = async () => {
     },
     ssr: { noExternal: true },
   });
+
+const buildBin = async () => {
+  await buildServer({
+    name: "bin",
+    input: "src/bin.ts",
+    banner: "#!/usr/bin/env node",
+  });
   // Run as a command, as `npx` and a `bin` run it.
   await chmod(`${outDir}bin.mjs`, 0o755);
 };
+
+/**
+ * The service on AWS Lambda: the ready server as the hosted handler answers for it
+ * (`src/hosted.ts`), its answers streamed from a function URL. One file with all it
+ * needs inside it but the library, the file beside it, as the command is: the function
+ * is those two files, as the release that npm has gives them.
+ */
+const buildLambda = () =>
+  buildServer({ name: "lambda", input: "src/lambda.ts" });
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // Written anew, so nothing an earlier build named stays beside it.
@@ -264,4 +285,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await buildLibrary(html);
   await buildExample();
   await buildBin();
+  await buildLambda();
 }

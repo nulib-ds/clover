@@ -1,0 +1,110 @@
+name: Deploy MCP
+
+# Puts Clover for MCP servers online for everyone, at
+# https://clover.iiif.library.northwestern.edu/mcp (`terraform/README.md`, "Clover's MCP
+# service"): the release npm has, as its Lambda function, once that release answers. What
+# it checks, and how it moves the function's alias `live` back where the address does not
+# answer, is `packages/clover/mcp/build/deploy.mjs`.
+
+on:
+  # After each Release run. One that published deploys that release; one that had
+  # nothing to publish finds it live already, and checks that it answers.
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+  # By hand: an earlier release, to roll back, or the same one again, to bring a change
+  # of the function's settings to `live`.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Which release of @nulib/clover (npm's latest if empty)"
+        required: false
+        type: string
+      again:
+        description: "Deploy it again, even where it is live already"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  # Required for the OIDC token that configure-aws-credentials exchanges for a role.
+  id-token: write
+
+jobs:
+  deploy:
+    # Only once the function and the deploy's role exist (`MCP_FUNCTION_NAME`,
+    # `MCP_AWS_ROLE_ARN`, `terraform/README.md`), and only from main: by hand, a run on
+    # main; after a Release run, one that passed on main in this repository. A Release
+    # run follows a Tests run, so its event is `workflow_run`, never `push`: the docs'
+    # deploy asks `push` of a Tests run, which here would stop every deploy. The `mcp`
+    # environment lets only main deploy too, as a branch could edit this guard away.
+    if: >-
+      ${{ vars.MCP_FUNCTION_NAME != '' && vars.MCP_AWS_ROLE_ARN != '' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)) }}
+    # One deploy at a time, and never one cut off between moving `live` and checking it.
+    concurrency:
+      group: deploy-mcp
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    # Room for the longest deploy: up to 10 minutes for npm to have the release, the
+    # function updated, published and asked directly, then the address asked once `live`
+    # moves, six tries at most, each ask given up after 20 seconds (`ASK_WAIT`), so
+    # `live` is moved back well before the job could be cut off.
+    timeout-minutes: 30
+    # Its own environment, which the deploy's role trusts alone (`terraform/mcp.tf`): the
+    # docs' deploy, in `production`, installs packages and builds the site, and none of
+    # what it installs can take this role, or replace the function behind /mcp.
+    environment:
+      name: mcp
+      url: https://clover.iiif.library.northwestern.edu/mcp
+    steps:
+      # The deploy alone, which has no dependencies: what the function runs is npm's. A
+      # folder brings the files beside each folder above it, `packages/clover/package.json`
+      # among them; `packages/clover/build` has how versions are ordered (`release.mjs`).
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            packages/clover/mcp/build
+            packages/clover/build
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.MCP_AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      # The release: by hand, the one asked for; after a Release run, the version its
+      # commit names, unless it is a prerelease, which stays off the service as it stays
+      # off npm's `latest`; else npm's `latest`. After a Release run, only a release newer
+      # than the newest made live is deployed (`--newer`), so a version `live` is moved
+      # back to by hand holds until the next release, and the rest is checked.
+      - name: Deploy
+        env:
+          FUNCTION: ${{ vars.MCP_FUNCTION_NAME }}
+          ASKED: ${{ inputs.version }}
+          AGAIN: ${{ inputs.again }}
+        run: |
+          VERSION="$ASKED"
+          if [ -z "$VERSION" ] && [ "$GITHUB_EVENT_NAME" = "workflow_run" ]; then
+            VERSION="$(node -p "require('./packages/clover/package.json').version")"
+            case "$VERSION" in *-*) VERSION="" ;; esac
+          fi
+          set -- "$FUNCTION"
+          if [ -n "$VERSION" ]; then set -- "$@" "$VERSION"; fi
+          if [ "$GITHUB_EVENT_NAME" = "workflow_run" ]; then set -- "$@" --newer; fi
+          if [ "$AGAIN" = "true" ]; then set -- "$@" --again; fi
+          node packages/clover/mcp/build/deploy.mjs "$@"

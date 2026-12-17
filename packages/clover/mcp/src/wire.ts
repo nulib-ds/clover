@@ -180,14 +180,16 @@ export const webRequestOf = (uri: string): WebRequest | null => {
 /**
  * Why the server passed nothing on: the address is not one it reads; it is on this
  * computer or a private network; the answer is larger than it passes on; it did not come
- * in time; or the address could not be reached.
+ * in time; the address could not be reached; or the answer is a web page, which Clover
+ * never opens (`web.ts`).
  */
 export type WebRefusal =
   | "address"
   | "private"
   | "large"
   | "slow"
-  | "unreachable";
+  | "unreachable"
+  | "page";
 
 /**
  * What the server answers a read with, first, as JSON: the status the web answered with

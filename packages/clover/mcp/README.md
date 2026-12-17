@@ -259,8 +259,9 @@ MCP Apps is given the code alone.
   map, the Map component's or the one a Body opens from its Map control, its basemap
   and a georeferenced image. What a publisher does not let other sites read comes the
   same way. The rule is the one above: the public web and each `--allow-origin`, with
-  nothing of yours sent. One answer is 16 MiB at the most, and the server reads for a
-  client that shows MCP Apps and for no other. The app tells the conversation that the
+  nothing of yours sent. One answer is 16 MiB at the most, never a web page, which
+  Clover never opens (JSON a server labels a page still comes), and the server reads
+  for a client that shows MCP Apps and for no other. The app tells the conversation that the
   server read for it, or which origin it did not read and why.
 - **What does not come that way**: a `Video` or a `Sound` whose file is larger than
   256 MiB (16 MiB in a frame that plays a `data:` address alone); streaming media and

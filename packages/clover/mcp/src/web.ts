@@ -10,6 +10,14 @@
  * for it a part at a time (`WebRequest.range`), and the answer says which part of how
  * much came.
  *
+ * A web page is never passed on (Mat, 2026-12-14: "Yes, make them"). Clover opens none,
+ * so every IIIF item stays viewable, and the server's addresses are no way to read the
+ * web for anything else: served for everyone (`hosted.ts`), the server would otherwise
+ * be a proxy anyone could browse through. So it is refused alike wherever the server
+ * reads for the app, over stdio, `--http` or hosted. Where the web answered with a page
+ * as a failure (a server's own page for a 404, say), the failure's status alone is
+ * passed on, as Clover reads a failure by its status.
+ *
  * The app asks by a read of a resource, which a host passes on, or, through a host that
  * passes no read on, as ChatGPT does not, by a call of the server's tool for the app
  * alone (`WEB_TOOL`), whose result holds the same contents (`webResult`).
@@ -67,6 +75,80 @@ const typeOf = (response: Response): string => {
 /** An address as long as one is passed on. */
 const MOST_ADDRESS = 2048;
 
+/** The types a web page is given. */
+const PAGE_TYPES = new Set(["text/html", "application/xhtml+xml"]);
+
+/** Whether an answer's type is a web page's, whatever its parameters or capitals. */
+const typedAsPage = (response: Response): boolean =>
+  PAGE_TYPES.has(
+    (response.headers.get("content-type") ?? "")
+      .split(";", 1)[0]
+      .trim()
+      .toLowerCase(),
+  );
+
+/** White space, which a page and JSON alike may open with. */
+const SPACE = new Set([0x09, 0x0a, 0x0c, 0x0d, 0x20]);
+
+/** How a text's characters are written, by its byte order mark: one byte each, or two. */
+const MARKS: ReadonlyArray<[readonly number[], 1 | "le" | "be"]> = [
+  [[0xef, 0xbb, 0xbf], 1],
+  [[0xff, 0xfe], "le"],
+  [[0xfe, 0xff], "be"],
+];
+
+/**
+ * Whether a text opens with `<`, past white space and a byte order mark, as a page does
+ * and JSON never does: so JSON a server mislabels as a page is passed on, and a
+ * publisher's mistake hides no item. Told the text's bytes as they come, it says `true`
+ * or `false` once it can tell, and nothing until then: a text of white space alone, or
+ * none, opens with nothing.
+ */
+const opensWithTag = () => {
+  /** The text's first bytes, while they may be the start of a byte order mark. */
+  let start: number[] = [];
+  let width: 1 | "le" | "be" | undefined;
+  /** A two-byte character's first byte, its second yet to come. */
+  let half: number | undefined;
+  let opens: boolean | undefined;
+
+  const character = (code: number) => {
+    if (opens === undefined && !SPACE.has(code)) opens = code === 0x3c;
+  };
+  const byte = (value: number) => {
+    if (width === 1) character(value);
+    else if (half === undefined) half = value;
+    else {
+      character(width === "le" ? half | (value << 8) : (half << 8) | value);
+      half = undefined;
+    }
+  };
+  return (bytes: Uint8Array): boolean | undefined => {
+    for (const value of bytes) {
+      if (opens !== undefined) break;
+      if (width) {
+        byte(value);
+        continue;
+      }
+      start.push(value);
+      const mark = MARKS.find(([marked]) =>
+        start.every((each, at) => marked[at] === each),
+      );
+      if (mark && mark[0].length === start.length) {
+        width = mark[1];
+        start = [];
+      } else if (!mark) {
+        // No mark: the bytes held for one are the text's own.
+        width = 1;
+        const held = start;
+        start = [];
+        held.forEach(byte);
+      }
+    }
+    return opens;
+  };
+};
+
 /**
  * Where an answer came from, where that is not the address asked for: a redirect led
  * the read there, on the public web as every address it reads is (`guard.ts`).
@@ -101,12 +183,22 @@ const partOf = (response: Response): Pick<WebAnswer, "from" | "of"> => {
   };
 };
 
-/** An answer's bytes, or nothing where there are more of them than are passed on. */
+/**
+ * An answer's bytes, or why they are not passed on: there are more of them than are, or
+ * they are a web page, told by its type and its first characters, as they come, so no
+ * more of a page is read than tells it is one. A part of a file (`partial`) is told by
+ * its type alone: its first characters may come after a page's first `<`, as a part
+ * from its second byte on does. Only a `Video` or a `Sound` is read in parts.
+ */
 const bytesOf = async (
   response: Response,
   most: number,
-): Promise<Buffer | undefined> => {
-  if (Number(response.headers.get("content-length")) > most) return undefined;
+  partial: boolean,
+): Promise<Buffer | "large" | "page"> => {
+  if (Number(response.headers.get("content-length")) > most) return "large";
+  const typed = typedAsPage(response);
+  if (typed && partial) return "page";
+  const page = typed ? opensWithTag() : undefined;
   const chunks: Uint8Array[] = [];
   let size = 0;
   const reader = response.body?.getReader();
@@ -114,7 +206,8 @@ const bytesOf = async (
     const { done, value } = (await reader?.read()) ?? { done: true };
     if (done || !value) break;
     size += value.byteLength;
-    if (size > most) return undefined;
+    if (size > most) return "large";
+    if (page?.(value)) return "page";
     chunks.push(value);
   }
   return Buffer.concat(chunks, size);
@@ -183,8 +276,20 @@ export const readWeb = async (
       signal: controller.signal,
     });
     // A server that takes no range answers with the whole file, which may be too much.
-    const bytes = await bytesOf(response, most);
-    if (!bytes) return answered({ refused: "large" });
+    // What is judged a page is the answer read, where a redirect led the read too, and
+    // a part asked for, or answered, is judged by its type alone.
+    const bytes = await bytesOf(
+      response,
+      most,
+      Boolean(range) || response.status === 206,
+    );
+    if (bytes === "large") return answered({ refused: "large" });
+    if (bytes === "page")
+      return answered(
+        response.ok
+          ? { refused: "page" }
+          : { status: response.status, bytes: 0 },
+      );
     return answered(
       {
         status: response.status,

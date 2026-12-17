@@ -93,9 +93,23 @@ deadline.
     root) and `NEXT_PUBLIC_SITE_URL` (canonical links, `docs/lib/site.ts`, from
     `vars.DOCS_SITE_URL`). Without them, a build is for
     `clover.iiif.library.northwestern.edu` at its root. The infrastructure itself is
-    `terraform/`, applied by Mat: how, and what must be done before the next apply (the
-    response-headers function, made by hand on 2026-12-10, imported first), is
-    `terraform/README.md`; a change made in AWS by hand is written down there. Its CloudFront runs two functions, each tested in
+    `terraform/`, applied by Mat with the production account's Administrator role (its
+    Power User role can neither make nor read the IAM roles the MCP service has), as
+    `terraform/README.md` says (the response-headers function, made by hand on
+    2026-12-10, was imported at the MCP service's first apply, 2026-12-17); a change
+    made in AWS by hand is written down there. Every
+    AWS resource of Clover's, the docs site's and the MCP service's, made by Terraform or
+    by hand, carries the tag `Component = clover`, and nothing overrides it (Mat,
+    2026-12-14: "be sure we are tagging things so I can watch budgets later. `clover` is
+    the tag for all clover things, including what already exists.", then "make it a rule
+    for tag to always be `clover`"), so budgets can follow it: the provider gives it to
+    each resource Terraform makes, merged after `var.tags`, which may not name
+    `Component`, no resource sets `Component` (the MCP service is told apart by
+    `Service = mcp`; `docs/lib/terraform-tags.test.ts` holds it), and anything of Clover's
+    made outside Terraform is tagged by hand, as `terraform/README.md` ("Tags") lists it.
+    It holds Clover's MCP service too, at `/mcp` on the same distribution
+    (`terraform/mcp.tf`, "Packages"). Its
+    CloudFront runs two functions, each tested in
     `docs/lib/`: `rewrite.js`, as a request comes in, puts a page's address back to its
     file, and `response-headers.js`, as the answer goes out, tells search engines how to
     treat the copies agents read and the export's text files (below). CORS is open to any origin, for the mocks and fixtures, through the
@@ -492,8 +506,9 @@ deadline.
     `#templates`), Composing, Styling (the menu's names, short; "Composing" for the page
     titled "Composing layouts"; Mat, 2026-10-23), then i18n (after Styling since
     2026-11-05, "move this under styling") and, at its end, AI + MCP, Build with an agent,
-    hidden until Clover's MCP server has its address (below; Mat, 2026-12-13: "I meant
-    that internationalization and ai + mcp should be under use clover. at the bottom.").
+    hidden until Mat has tried Clover's MCP server at its address (below; Mat,
+    2026-12-13: "I meant that internationalization and ai + mcp should be under use
+    clover. at the bottom.").
     Then IIIF, a section of the menu, holds Content
     State and Authorization (Mat, 2026-12-13: "add a section called IIIF", then "only
     IIIF should have content state and authorization"); Content State was under i18n
@@ -539,14 +554,18 @@ deadline.
     "internationalization and ai + mcp should be under use clover. at the bottom"), but
     is hidden: out of the menu and the navbar ("The navbar is the way into the docs",
     below), and out of search, the sitemap, `llms.txt`, the package's guide and the
-    Markdown (`display: "hidden"`, `searchable: false`), at its address still. The pull
-    request that puts Clover's MCP server at its address, the last of that work, shows it
-    in all of them at once, with the homepage's Install for Claude and ChatGPT and a word
-    of the server in `llms.txt` after the page's tools (Mat, 2026-12-14: "remove ai + mcp
-    from menus and search index until the end. that should be the final PR. keep all of
-    other docs changes.", then "this should also include reverting the install section at
-    the bottom of the homepage."). It has been hidden since 2026-10-26 (Mat: "let's hide
-    this page for now"). It is for a
+    Markdown (`display: "hidden"`, `searchable: false`), at its address still. Mat's own
+    docs update, once he has tried Clover's MCP server at its address, shows it in all of
+    them at once, with the homepage's Install for Claude and ChatGPT and a word of the
+    server in `llms.txt` after the page's tools (Mat, 2026-12-14: "remove ai + mcp from
+    menus and search index until the end. that should be the final PR. keep all of other
+    docs changes.", then "this should also include reverting the install section at the
+    bottom of the homepage."; and, as the server's pull request opened, "still keep ai +
+    mcp out of the menus. I will handle a docs update after testing the server. we can
+    commit everything else.").
+    The READMEs and the changelog name the server's address with it, never before (Mat,
+    the same day, choosing to "Hold them back"). It has been hidden since 2026-10-26 (Mat:
+    "let's hide this page for now"). It is for a
     reader with an AI agent in the browser, in plain sentences to that reader, what to
     ask, what happens on the page, what it reads and never sends, and what they need, with
     an example of its own (under the lede, so a preview there sits under the page's title)
@@ -1039,9 +1058,10 @@ deadline.
     tall as it, and under it where the column is narrow; Mat, 2026-10-22), and a few rem under it, no more
     (`4.236rem`, the page's own; Nextra's empty room under the article hidden on full
     pages, `full-width.ts`), before the footer (Mat, 2026-10-21). Install's switch for
-    npm, Claude and ChatGPT (2026-12-13) comes with the pull request that puts Clover's
-    MCP server at its address (Mat, 2026-12-14: "this should also include reverting the
-    install section at the bottom of the homepage.").
+    npm, Claude and ChatGPT (2026-12-13) comes with Mat's docs update, once he has tried
+    Clover's MCP server at its address (Mat, 2026-12-14: "this should also include
+    reverting the install section at the bottom of the homepage.", then "I will handle a
+    docs update after testing the server").
   - The footer (`docs/components/SiteFooter.tsx`, inside Nextra's `Footer`, styled in
     `layout.css`; Mat, 2026-10-20 and 2026-10-21) is one column on the page's white
     (`--color-background`), set off by white space alone, no line over it, its text at
@@ -1209,9 +1229,10 @@ deadline.
     it."): after the wordmark, its link home, links at the row's end ("align menu items
     right"), `l` apart (Mat, 2026-12-13: "do bring in the gap now that we don't have the
     rectangle box."), Viewer (`/docs/viewer`) and Composing (`/docs/composing`), which
-    AI + MCP (`/docs/agents`, Build with an agent, named so in the menu too) joins in the
-    pull request that puts Clover's MCP server at its address (Mat, 2026-12-14: "remove
-    ai + mcp from menus and search index until the end. that should be the final PR."),
+    AI + MCP (`/docs/agents`, Build with an agent, named so in the menu too) joins with
+    Mat's docs update, once he has tried Clover's MCP server at its address (Mat,
+    2026-12-14: "still keep ai + mcp out of the menus. I will handle a docs update after
+    testing the server."),
     then, `xl` after them ("more gap between search and last menu item"), the search, and `m` after
     it the repository's link (`docs/components/SiteNav.tsx`; `SITE_NAV` in
     `docs/lib/site-nav.ts`, whose test holds each link to a page). They are in Nextra's
@@ -1539,7 +1560,7 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
     offers an agent in the reader's browser, about Clover and never the examples' sample
     material, one of them drawing a preview in the page's first example frame. Readers meet
     them on Build with an agent (`content/docs/agents.mdx`, AI + MCP in the menu and the
-    navbar, hidden until Clover's MCP server has its address), written for a
+    navbar, hidden until Mat has tried Clover's MCP server at its address), written for a
     reader with an AI agent in the browser, never as notes on the tools (Mat, 2026-10-26:
     "it reads like notes to a developer"). What they may do and read, their engine and how
     they grow are under "Agent tools (WebMCP)" below.
@@ -1586,7 +1607,8 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
   The end-to-end suites run locally only (`npm run e2e`): the package's
   (`packages/clover/e2e/`), then Clover for MCP servers' (`packages/clover/mcp/e2e/`,
   `npm run e2e:mcp -w @nulib/clover`, its viewer app in a host's frame, and what its
-  server shows there, which builds that entry first), then the docs
+  server shows there, which builds that entry first; `npm run e2e:mcp:hosted`, the same
+  with the server as the service for everyone, alone), then the docs
   site's (`e2e/` at the root, `npm run e2e:docs`, Chromium over `npm run dev`, a running
   one reused), which checks the agent tools with a stand-in `document.modelContext`.
   Against a build instead: `npm run build:docs` (in a copy of the tree while
@@ -1846,9 +1868,10 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   item (Mat, 2026-12-09: "All items should be viewable. there should not need to be
   manual process for allowed origin on items being opened."): what a host keeps the
   viewer app from loading, the app asks that server for, which reads the public web
-  for it (2026-12-10), a `Video` or a `Sound` by its file, streaming media (`m3u8`)
-  and the Map component's basemap and georeferenced images among it (Mat, the same
-  day: "do video, sound, streaming media, and mapping."); the last two come through
+  for it (2026-12-10; never a web page, Mat, 2026-12-14: "Yes, make them"), a `Video`
+  or a `Sound` by its file, streaming media (`m3u8`) and the Map component's basemap
+  and georeferenced images among it (Mat, the same day: "do video, sound, streaming
+  media, and mapping."); the last two come through
   the `fetch` a page gives Clover, which hls.js and MapLibre ask through since then
   (`packages/clover/AGENTS.md`, "Every request to a server goes through
   `cloverFetch`"). It asks by a read of the server's resource, or, where a host passes
@@ -1861,7 +1884,23 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   2026-12-10, until then), and in another look only where the person's prompt asks for
   one or suggests it (Mat, 2026-12-10: "only switch clover colors/fonts/stylings if
   requested suggested as part of prompts. do be suggestable to this but don't make the
-  decision unless pushed."): the tool's `styling`, held to WCAG's contrast. Its rules are in
+  decision unless pushed."): the tool's `styling`, held to WCAG's contrast. And
+  Northwestern University Libraries serves it for everyone, at
+  `https://clover.iiif.library.northwestern.edu/mcp`, so a person adds Clover to an
+  assistant with the address alone (Mat, 2026-12-13: "if it is too complex or too many
+  options, then users will be turned off. if they can connect "oh! I have claude!"--
+  and do a simple integration, then we will have a better success"; "clover is already
+  being hosted in our aws account at NUL. so we shoiuld just continue to go there. we
+  already use cloudfront there. no need to think through tiers. we'd likely just tack
+  onto our current plans."; then "do it. make sure we keep it simple and bullet
+  proof."): one Lambda function at that path of the docs' CloudFront, behind a small WAF
+  (Mat, the same day: "Yes, add it"; `terraform/mcp.tf`, which Mat applies), its code
+  each release npm has, deployed after the Release workflow and made live only once it
+  answers (`.github/workflows/deploy-mcp.yml`), and released as a patch (Mat,
+  2026-12-14: "it'll be a patch"). The docs, `llms.txt`, the READMEs and the changelog
+  name that address only once Mat has tried the server there, in a docs update of his
+  own (Mat, 2026-12-14: "still keep ai + mcp out of the menus. I will handle a docs
+  update after testing the server. we can commit everything else."). Its rules are in
   `packages/clover/mcp/AGENTS.md`, and a change a server's author or an agent's user
   could notice gets an entry under `## Unreleased` in the package's `CHANGELOG.md`, as
   any change to Clover does. It is released with Clover, at Clover's version, by
@@ -1915,7 +1954,13 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   changelog it dates holds all of it, the checks run again on it, and the PR's description
   says so under `## Release`, as every PR's says what it releases ("Commit & Pull Request
   Guidelines"). Merging that PR is the release, and stays Mat's. A major he makes by hand
-  ("major must be done manually").
+  ("major must be done manually"). A release is documented in the pull request that
+  releases it (Mat, 2026-12-14, choosing a patch for the MCP service for everyone: "it'll
+  be a patch. give me a check list of all things that need to happen. before release, I
+  always want to properly document"): the docs pages, `llms.txt` and the guide the package
+  carries, the READMEs, the AGENTS files and the changelog say what it brings in that pull
+  request, never in a later one, but for the address of Clover's MCP server for everyone,
+  which Mat names in a docs update of his own once he has tried it there (above).
 - The package's source (`packages/clover/src`) never imports the docs or 3.x
   (`@samvera/clover-iiif`): ESLint forbids it, and the package's build rejects undeclared
   imports. Only the 3.x docs pages import 3.x. Clover for MCP servers
@@ -2270,10 +2315,10 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   WebMCP. Clover for MCP servers' server gives such an agent the first two tools
   themselves ("One engine, two places"). It was released in 4.15.0 (2026-12-13). The
   guide the package carries names its entry, `@nulib/clover/mcp`, with its types, as it
-  names every entry; saying more of it there is Mat's to decide. `llms.txt` names the
-  server after the page's tools, and lists Build with an agent, with the pull request
-  that puts the server at its address, the last of that work (Mat, 2026-12-14: "remove
-  ai + mcp from menus and search index until the end. that should be the final PR.").
+  names every entry; saying more of it there is Mat's to decide. A word of the server in
+  `llms.txt`, after the page's tools, and Build with an agent in its list come with
+  Mat's docs update, once he has tried the server at its address (Mat, 2026-12-14: "I
+  will handle a docs update after testing the server").
 - `clover_suggest_layout` finds the parts for needs, in a reader's words or by name ("3d",
   "captions", "Items"), for a resource's address, or both: each part with its props and
   docs, and a layout to start from; it answers "does Clover handle…?" too. A need may

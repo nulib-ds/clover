@@ -44,6 +44,7 @@ const REFUSALS: readonly string[] = [
   "large",
   "slow",
   "unreachable",
+  "page",
 ] satisfies WebRefusal[];
 
 /** The server passed nothing on, or the host did not ask it. */
