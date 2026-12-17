@@ -282,6 +282,8 @@
 .clover-canvas-player-part-of {
   margin: 0;
   overflow-wrap: break-word;
+  /* Its words' own line breaks show, as plain text keeps them. */
+  white-space: pre-line;
 }
 
 /*

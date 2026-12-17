@@ -106,6 +106,89 @@ describe("annotationName", () => {
     ).toEqual({ text: "1 < 2" });
   });
 
+  /*
+   * Its lines are the Annotations list's (`EntryBodies`), and no others: a hotspot's
+   * popover, a point's on the seek bar and a recording's cue show each line break in it.
+   */
+  describe("its lines", () => {
+    const named = (value: string, format?: string) =>
+      annotationName(readBodies(annotation(text(value, undefined, format))))
+        .text;
+
+    it("are a plain text's own, each of its line breaks one", () => {
+      const lines = "Gilt headdress\nA ridge of gold ornament frames the face.";
+      expect(named(lines, "text/plain")).toBe(lines);
+      // With no format, as IIIF's rule reads it: plain, as no "<" opens it.
+      expect(named(lines)).toBe(lines);
+      expect(named("Then\r\n\r\nFamily rides by.\n", "text/plain")).toBe(
+        "Then\r\n\r\nFamily rides by.",
+      );
+    });
+
+    it("are HTML's as a browser lays it out: at a `<br>` and a paragraph", () => {
+      // Its own line breaks, as written in its source, are spaces.
+      expect(
+        named(
+          "<p>Gilt headdress<br/>\n  A ridge of gold\n  ornament.</p>",
+          "text/html",
+        ),
+      ).toBe("Gilt headdress\nA ridge of gold ornament.");
+      expect(named("<p>One</p>\n<p>Two</p>", "text/html")).toBe("One\nTwo");
+      // A non-breaking space stays one.
+      expect(named("<p>1&nbsp;mile</p>")).toBe("1\u00a0mile");
+    });
+
+    it("are Markdown's blocks and hard breaks, its soft breaks spaces", () => {
+      // One paragraph, wrapped: one line, as Markdown shows it.
+      expect(
+        named(
+          "**Gilt headdress**\nA ridge of gold\nornament.",
+          "text/markdown",
+        ),
+      ).toBe("Gilt headdress A ridge of gold ornament.");
+      expect(
+        named("# Gilt headdress\nA ridge of gold ornament.", "text/markdown"),
+      ).toBe("Gilt headdress\nA ridge of gold ornament.");
+      expect(named("Gilt headdress\\\nA ridge.", "text/markdown")).toBe(
+        "Gilt headdress\nA ridge.",
+      );
+      expect(named("Gilt headdress  \nA ridge.", "text/markdown")).toBe(
+        "Gilt headdress\nA ridge.",
+      );
+      expect(
+        named("One paragraph\nwrapped.\n\nAnother.", "text/markdown"),
+      ).toBe("One paragraph wrapped.\nAnother.");
+      // A list may follow a line of text, and a line carries an item on.
+      expect(
+        named("Steps:\n1. one\n   carried on\n2. two", "text/markdown"),
+      ).toBe("Steps:\none carried on\ntwo");
+      // A line numbered other than 1 carries a paragraph on, as a year opening it does.
+      expect(named("Built in\n1896. It rode", "text/markdown")).toBe(
+        "Built in 1896. It rode",
+      );
+    });
+
+    // The lines Clover's own Markdown shows, held to it, so the two never part.
+    it.each([
+      "**Gilt headdress**\nA ridge of gold\nornament.",
+      "# Gilt headdress\nA ridge of gold ornament.\n## Below\nMore",
+      "Gilt headdress\\\nA ridge.\nStill the ridge.",
+      "Gilt headdress  \nA ridge.",
+      "One paragraph\nwrapped.\n\n\nAnother.",
+      "Steps:\n- one\n  carried on\n- two\n3. three\n\nBuilt in\n1896. It rode",
+      "1. first\n2. second\n   carried on\n- another list",
+    ])("are the lines Clover's Markdown shows: %j", async (value) => {
+      const { markdownToHtml } = await import("./markdown");
+      const shown = markdownToHtml(value)
+        .replace(/<br>|<\/(?:p|li)>|<[ou]l[^>]*>/g, "\n")
+        .replace(/<[^>]+>/g, "")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+      expect(named(value, "text/markdown")!.split("\n")).toEqual(shown);
+    });
+  });
+
   it("is an image's label where it has no text, else nothing", () => {
     expect(
       annotationName(

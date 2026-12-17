@@ -147,6 +147,8 @@
   margin: 0 0 var(--clover-space-xs);
   font-size: inherit;
   font-weight: 700;
+  /* Its Canvas's label in its own lines, as plain text keeps them. */
+  white-space: pre-line;
 }
 
 /*

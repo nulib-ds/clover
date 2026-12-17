@@ -585,6 +585,8 @@
   min-width: 0;
   margin: 0;
   color: var(--clover-color-primary-muted, #26292b);
+  /* Its words' own line breaks show, as plain text keeps them. */
+  white-space: pre-line;
 }
 
 .clover-template-document-aside
@@ -1672,6 +1674,14 @@ button.clover-template-document-live-play:focus-visible {
   padding: 0;
   overflow: hidden;
   clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
+ * Out of sight, each of its words runs on in one line, its labels' own line breaks too
+ * (`Items.css` keeps them in sight), so no word stands alone on a line of its own.
+ */
+.clover-template-document-map .clover-geomap-items:not(:focus-within) * {
   white-space: nowrap;
 }
 

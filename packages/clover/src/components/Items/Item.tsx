@@ -9,6 +9,7 @@ import {
   thumbnailFallback,
   thumbnailSource,
 } from "../../core/thumbnail";
+import { textLines } from "../../core/text";
 import { localize } from "../../core/value";
 import { NEAR_VIEWPORT_MARGIN, useNearViewport } from "../Body/useNearViewport";
 import { watchClamp } from "./clamped";
@@ -309,8 +310,8 @@ export function ItemFigure({
               className="clover-items-summary"
               {...languageProps(summary.lang)}
             >
-              {/* IIIF allows a little HTML here; shown as text, its tags go. */}
-              {summary.text.replace(/<[^>]*>/g, "")}
+              {/* IIIF allows a little HTML here: shown as its words, in their lines. */}
+              {textLines(summary.text)}
             </span>
           )}
         </figcaption>

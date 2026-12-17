@@ -302,4 +302,40 @@ describe("AnnotationMenu, as the Annotations section lists", () => {
       screen.getAllByRole("checkbox", { name: "Hide annotations" }),
     ).toHaveLength(1);
   });
+
+  // As the section and a hotspot's popover show it: a title, then its sentence under it.
+  it("keeps the line breaks of an annotation's words", () => {
+    const lines = "Gilt headdress\nA ridge of gold ornament frames the face.";
+    const plain = textual("headdress", left.id, lines);
+    plain.source.annotation.body = {
+      type: "TextualBody",
+      value: lines,
+      format: "text/plain",
+    };
+    render(
+      <>
+        <button id="annotations-trigger" type="button">
+          Annotations
+        </button>
+        <AnnotationMenu
+          id="annotations"
+          triggerId="annotations-trigger"
+          label="Annotations"
+          annotations={[plain] as any}
+          canvases={[left]}
+          hiddenPages={[]}
+          onPageVisibilityChange={() => {}}
+          selected="headdress"
+          onSelect={() => {}}
+          onActivate={() => {}}
+          onClose={() => {}}
+        />
+      </>,
+    );
+    const radio = screen.getByRole("radio", { name: /^Gilt headdress/ });
+    expect(
+      radio.closest("label")!.querySelector(".clover-annotations-text")!
+        .textContent,
+    ).toBe(lines);
+  });
 });

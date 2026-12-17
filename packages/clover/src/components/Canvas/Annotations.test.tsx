@@ -607,6 +607,29 @@ describe("a hotspot's popover", () => {
     expect(hotspot).not.toHaveAttribute("title");
   });
 
+  // As the Annotations list shows it: a title, then its sentence on a line of its own.
+  it("keeps the line breaks of its annotation's text", async () => {
+    const lines = "Gilt headdress\nA ridge of gold ornament frames the face.";
+    const placed = placeAnnotations(
+      [
+        {
+          annotation: {
+            id: "headdress",
+            type: "Annotation",
+            motivation: ["commenting"],
+            body: { type: "TextualBody", format: "text/plain", value: lines },
+            target: `${canvas}#xywh=0,0,10,10`,
+          } as never,
+          targetIndex: 0,
+        },
+      ],
+      place,
+    );
+    const { hotspots, radios } = await renderHotspots(placed);
+    expect(hotspots()[0].querySelector(".clover-tip")!.textContent).toBe(lines);
+    expect(radios()[0]).toHaveAttribute("aria-label", lines);
+  });
+
   it("keeps the hotspot active while the pointer moves onto it", async () => {
     const onActivate = vi.fn();
     const { hotspots } = await renderHotspots(one(), { onActivate });

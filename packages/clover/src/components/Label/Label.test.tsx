@@ -21,6 +21,16 @@ describe("Label", () => {
     expect(heading).toHaveAttribute("dir", "rtl");
   });
 
+  // A label is plain text (IIIF): each of its own lines shows (`Label.css`).
+  it("keeps its label's own line breaks", () => {
+    render(
+      <Clover.Label as="h2" label={{ en: ["Ira Aldridge\nas Othello"] }} />,
+    );
+    expect(screen.getByRole("heading").textContent).toBe(
+      "Ira Aldridge\nas Othello",
+    );
+  });
+
   it("leaves a label in English to the page's direction", () => {
     render(<Clover.Label as="h2" label={{ en: ["Manuscript"] }} />);
     expect(

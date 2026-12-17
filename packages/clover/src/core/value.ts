@@ -16,21 +16,32 @@ export interface LocalizedValue {
   lang?: string;
 }
 
+/*
+ * A value's blank lines at its start and its end, which data converted from indented XML
+ * often carries ("\n    Title\n  "): where plain text shows its own lines
+ * (`white-space: pre-line`, `Markup`'s `<br>`), each would be an empty line. Its lines
+ * between, and a line's own indentation, stay.
+ */
+const BLANK_ENDS = /^\s*[\r\n]|[\r\n]\s*$/g;
+
 export function localize(
   value: LanguageMapLike,
   language?: string,
   separator = ", ",
 ): LocalizedValue {
   if (!value) return { text: "" };
-  if (typeof value === "string") return { text: value };
+  if (typeof value === "string") return { text: value.replace(BLANK_ENDS, "") };
 
   const tags = Object.keys(value).filter((tag) => value[tag]?.length);
   if (!tags.length) return { text: "" };
   // Falls back to `none`, then to the first language given, when nothing matches.
   const tag = languageToRead(tags, language)!;
 
-  const entry = value[tag];
-  const text = Array.isArray(entry) ? entry.join(separator) : String(entry);
+  // Each of its values, as `join` reads them (none for a missing one), without blank ends.
+  const text = [value[tag]]
+    .flat()
+    .map((one) => `${one ?? ""}`.replace(BLANK_ENDS, ""))
+    .join(separator);
   // `none` (and Presentation 2's `@none`) is no language: the text takes the page's.
   return { text, lang: tag === "none" || tag === "@none" ? undefined : tag };
 }

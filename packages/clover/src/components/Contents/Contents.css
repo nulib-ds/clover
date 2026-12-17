@@ -17,6 +17,8 @@
 /* Its radio lies over it (`Rows.css`). */
 .clover-contents-entry {
   display: block;
+  /* A Range's label in its own lines, as plain text keeps them. */
+  white-space: pre-line;
 }
 
 /*

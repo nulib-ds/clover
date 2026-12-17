@@ -67,8 +67,8 @@ export function useRegionSource(
 
 /**
  * An entry's time, picture and words, in that order, inside the element a list gives it:
- * `children` are its words, the section's in full (`EntryBodies`) and the menu's as one
- * line of text (`EntryWords`), with anything a list adds after them.
+ * `children` are its words, the section's in full (`EntryBodies`) and the menu's as plain
+ * text in its lines (`EntryWords`), with anything a list adds after them.
  */
 export function EntryContent({
   start,
@@ -94,10 +94,11 @@ export function EntryContent({
 }
 
 /**
- * What an annotation says, as plain words: each text body's text (`EntryBodies` shows
- * its markup), a place by its name, and an image as an image. For a list whose entries
- * are labels, where links and headings of the annotation's own cannot go: the Canvas's
- * annotations menu. With nothing to say, `fallback`, its number.
+ * What an annotation says, as plain words: each text body's text in its lines
+ * (`plainTextOf`; `EntryBodies` shows its markup), a place by its name, and an image as
+ * an image. For a list whose entries are labels, where links and headings of the
+ * annotation's own cannot go: the Canvas's annotations menu. With nothing to say,
+ * `fallback`, its number.
  */
 export function EntryWords({
   bodies,

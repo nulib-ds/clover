@@ -35,6 +35,8 @@
   align-items: baseline;
   gap: var(--clover-space-xs) var(--clover-space-m);
   margin-bottom: var(--clover-space-s);
+  /* Its title's and description's own line breaks show, as plain text keeps them. */
+  white-space: pre-line;
 }
 
 .clover-items-description {
@@ -326,6 +328,9 @@
 .clover-items-label {
   position: relative;
   contain: inline-size;
+  /* An item's label in its own lines, as plain text keeps them: an annotation's title
+   * over its sentence (`annotationName`). Cut short, they count among its lines. */
+  white-space: pre-line;
 }
 
 /*
@@ -396,6 +401,8 @@
 .clover-items-summary {
   grid-column: 1 / -1;
   color: var(--clover-color-primary-muted, #26292b);
+  /* Its words' own line breaks show (`textLines`). */
+  white-space: pre-line;
 }
 
 /* Slider: a common picture height, each picture at its own aspect. */

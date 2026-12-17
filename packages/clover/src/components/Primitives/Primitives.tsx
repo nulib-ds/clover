@@ -8,7 +8,7 @@ import {
   thumbnailSource,
 } from "../../core/thumbnail";
 import { markdownToPlainText } from "../../core/markdown-text";
-import { toPlainText } from "../../core/text";
+import { textLines, toPlainText } from "../../core/text";
 import { type LanguageMapLike, hrefLangOf, localize } from "../../core/value";
 import { join } from "../../lib/classnames";
 import {
@@ -262,7 +262,7 @@ function Links({
               hrefLang={hrefLangOf(resource)}
               {...languageProps(label.text ? label.lang : undefined)}
             >
-              {label.text ? toPlainText(label.text) : resource.id}
+              {label.text ? textLines(label.text) : resource.id}
             </a>
             {resource.format && (
               <span className="clover-link-format"> ({resource.format})</span>

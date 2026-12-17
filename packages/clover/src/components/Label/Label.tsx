@@ -1,7 +1,7 @@
 import React, { forwardRef } from "react";
 
 import { selectCanvas } from "../../core/selectors";
-import { toPlainText } from "../../core/text";
+import { textLines } from "../../core/text";
 import { type LanguageMapLike, localize } from "../../core/value";
 import { join } from "../../lib/classnames";
 import {
@@ -79,7 +79,7 @@ export const Label = forwardRef<HTMLElement, LabelProps>(function Label(
       {...languageProps(lang)}
       {...rest}
     >
-      {toPlainText(text)}
+      {textLines(text)}
     </Tag>
   );
 });
