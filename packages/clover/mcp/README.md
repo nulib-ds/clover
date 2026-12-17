@@ -172,13 +172,16 @@ nothing is shown. Nothing is written to the resource: a place is a IIIF content 
 and the annotations are an AnnotationPage the Viewer is given.
 
 What is shown follows the host: its light or dark theme, in Clover's colors for it, on
-the host's own background, and in the host's font. Ask for another look in your prompt
-("show it in dark mode", "use our purple, #4e2a84", "set it in Georgia") and the model
-gives it as `styling`; it is told to give none by itself. A look keeps WCAG 2.2 AA's
-contrast: an accent is worn with a darker or a lighter step of it for its text where
-the color itself would not read, or in Clover's higher-contrast mode where it cannot
-fill a control under a white glyph, and one that could not ring at 3:1 on white is
-answered with a darker one that holds. An accent asked for with no theme is worn in the
+the host's own background, and in the host's font. Its round controls are as Clover's
+light colors have them in either theme: a dark fill and a white glyph, and Clover's blue
+under the pointer, focused or pressed. Ask for another look in your prompt ("show it in
+dark mode", "use our purple, #4e2a84", "set it in Georgia") and the model gives it as
+`styling`; it is told to give none by itself. A look keeps WCAG 2.2 AA's contrast. An
+accent is worn with a darker or a lighter step of it where the color itself would not
+read: for its text, and on a dark ground for its rings too, while the color itself fills
+a control under its white glyph. Where it cannot carry a white glyph, the view is in
+Clover's higher-contrast mode, and one that could not ring at 3:1 on white is answered
+with a darker one that holds. An accent asked for with no theme is worn in the
 host's, as each of Clover's palettes needs it. A font shows where your computer has
 it. Each call says its own look, so the model gives it again for as long as you want
 it kept.
@@ -465,7 +468,9 @@ what it declares: the read of the web that the package's own server gives its ap
   light host the page is Clover's colors, and in a dark one Clover's dark palette, each
   on the host's own background, which shows through where Clover's colors keep WCAG 2.2
   AA's contrast on every background the host names (`--color-background-primary`,
-  `-secondary` and `-tertiary`), and on a background of its own otherwise. Its text is in
+  `-secondary` and `-tertiary`), and on a background of its own otherwise. Its round
+  controls are Clover's dark fill and white glyph in both, and Clover's blue under the
+  pointer, focused or pressed. Its text is in
   the host's font (`--font-sans`, and `styles.css.fonts`). A host that says nothing of
   its theme gets Clover's light look; the system's color scheme is not followed by
   itself. A system that asks for more contrast, or for forced colors, is followed as

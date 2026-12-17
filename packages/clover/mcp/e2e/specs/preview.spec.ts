@@ -777,6 +777,7 @@ test.describe("a look the conversation asked for", () => {
         theme: root.getAttribute("data-theme"),
         ground: getComputedStyle(root).backgroundColor,
         accent: root.style.getPropertyValue("--clover-color-accent"),
+        fill: root.style.getPropertyValue("--clover-accent-fill"),
         font: getComputedStyle(document.body).fontFamily,
         chosen: chosen && getComputedStyle(chosen).color,
       };
@@ -786,6 +787,7 @@ test.describe("a look the conversation asked for", () => {
     theme: "light",
     ground: "rgba(0, 0, 0, 0)",
     accent: "",
+    fill: "",
     font: "system-ui, sans-serif",
     chosen: "rgb(0, 101, 195)",
   };
@@ -822,9 +824,10 @@ test.describe("a look the conversation asked for", () => {
     expect(failed).toBe(false);
     expect(view).toBeDefined();
     const notes = answer.notes as string[];
-    // The purple is worn lighter on the dark ground, and the model is told which.
+    // The purple is worn lighter on the dark ground, and fills a control under the
+    // pointer itself, and the model is told which.
     const [, accent] =
-      /^Styled as asked: the dark palette; the accent (#[0-9a-f]{6}); the font Georgia, serif\.$/.exec(
+      /^Styled as asked: the dark palette; the accent (#[0-9a-f]{6}), filling a control with #4e2a84; the font Georgia, serif\.$/.exec(
         notes[0],
       )!;
     expect(accent).not.toBe("#4e2a84");
@@ -839,6 +842,7 @@ test.describe("a look the conversation asked for", () => {
       // In a light host: the dark palette's own ground.
       ground: "rgb(17, 17, 19)",
       accent,
+      fill: "#4e2a84",
       font: "Georgia, serif, system-ui, sans-serif",
     });
     // What is chosen in Items is in that accent, as the page computes it.
@@ -867,14 +871,18 @@ test.describe("a look the conversation asked for", () => {
     expect(failed).toBe(false);
     // The model is told the accent each theme wears.
     const [, darker] =
-      /^Styled as asked, in the host's theme: the accent #4e2a84 in a light view, and (#[0-9a-f]{6}) in a dark one\.$/.exec(
+      /^Styled as asked, in the host's theme: the accent #4e2a84 in a light view, and (#[0-9a-f]{6}), filling a control with #4e2a84, in a dark one\.$/.exec(
         (answer.notes as string[])[0],
       )!;
     expect(darker).not.toBe("#4e2a84");
     await expect(
       app(page).getByRole("listbox", { name: "Items" }),
     ).toBeVisible();
-    expect(await worn(page)).toMatchObject({ theme: "dark", accent: darker });
+    expect(await worn(page)).toMatchObject({
+      theme: "dark",
+      accent: darker,
+      fill: "#4e2a84",
+    });
 
     // The host turns light: the same answer, in the light palette.
     await page.evaluate(() => window.host.context({ theme: "light" }));

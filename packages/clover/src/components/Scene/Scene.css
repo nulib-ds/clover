@@ -139,10 +139,14 @@
    * it), falling off to a darker rim on its lower right, a faint highlight where the
    * light is, and a soft shadow cast beneath it. Its lit side stays dark enough for the
    * globe's white lines to keep 3:1 there (WCAG 1.4.11). The globe's lines lie on its face.
-   * Its hue is the accent (`--clover-scene-ball`), or in the higher-contrast mode the
-   * controls' dark fill, edged in the accent (`styles/contrast.css`).
+   * Its hue is the accent's fill (`--clover-scene-ball`), as a control's under the
+   * pointer: the accent, or in the higher-contrast mode the controls' dark fill, edged in
+   * the accent (`styles/contrast.css`).
    */
-  --clover-scene-ball: var(--clover-color-accent, #0065c3);
+  --clover-scene-ball: var(
+    --clover-accent-fill,
+    var(--clover-color-accent, #0065c3)
+  );
   background-color: var(--clover-scene-ball);
   background-image:
     radial-gradient(
@@ -170,7 +174,6 @@
 }
 
 :where([data-high-contrast]) .clover-scene-rotate-disc {
-  --clover-scene-ball: var(--clover-accent-fill);
   transition: none;
 }
 

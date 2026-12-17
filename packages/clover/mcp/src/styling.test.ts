@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { ratio as docsRatio, rgb } from "docs/lib/accent-contrast";
 import {
+  DARK_FILL,
   DARK_PALETTE,
   GROUNDS,
   LIGHT_PALETTE,
@@ -30,6 +31,10 @@ const cloverStyles = () => {
     .join("\n");
 };
 
+/** `color-mix(in srgb, a p, b)`, as the docs' contrast guide mixes a placeholder. */
+const srgbMix = (a: number[], p: number, b: number[]) =>
+  a.map((c, i) => c * p + b[i] * (1 - p));
+
 /** A color as six hex digits, in lowercase, however a stylesheet wrote it. */
 const six = (hex: string) => {
   const digits = hex.slice(1).toLowerCase();
@@ -49,6 +54,85 @@ describe("the colors a look is held against", () => {
     // And its ground and its text are the palette's own.
     expect(rule).toContain(`background: ${DARK_PALETTE.secondary}`);
     expect(rule).toContain(`color: ${DARK_PALETTE.primary}`);
+  });
+
+  it("has the dark palette's controls as the light one has them, and its fill as the stylesheet does", () => {
+    // Mat, 2026-12-17: "the buttons even in dark mode should be dark with light text."
+    expect(DARK_PALETTE.control).toBe(LIGHT_PALETTE.control);
+    expect(DARK_PALETTE["control-glyph"]).toBe(LIGHT_PALETTE["control-glyph"]);
+    expect(GROUNDS.dark.glyph).toBe(LIGHT_PALETTE["control-glyph"]);
+    // Under the pointer, Clover's own blue, but in the higher-contrast mode, whose fill
+    // is the controls' own (`styles/contrast.css`).
+    expect(DARK_FILL).toBe(LIGHT_PALETTE.accent);
+    const css = read("../viewer/src/viewer.css");
+    const rule =
+      /:root\[data-theme="dark"\]:not\(\[data-high-contrast\]\)\s*\{([^}]+)\}/.exec(
+        css,
+      )![1];
+    expect(rule.trim()).toBe(`--clover-accent-fill: ${DARK_FILL};`);
+  });
+
+  it("holds each palette, as the page wears it, to every row of the docs' contrast guide", () => {
+    // `docs/components/ContrastGuide.tsx`, `PAIRS`: each row that asks for a ratio, the
+    // fill under a control's glyph read as the page's, the dark palette's own.
+    for (const [palette, fill] of [
+      [LIGHT_PALETTE, LIGHT_PALETTE.accent],
+      [DARK_PALETTE, DARK_FILL],
+    ] as const) {
+      const hex = (color: number[]) =>
+        `#${color
+          .map((c) =>
+            Math.round(c * 255)
+              .toString(16)
+              .padStart(2, "0"),
+          )
+          .join("")}`;
+      const placeholder = hex(
+        srgbMix(rgb(palette.primary), 0.65, rgb(palette.secondary)),
+      );
+      const rows: [name: string, fg: string, bg: string, needs: number][] = [
+        ["Text", palette.primary, palette.secondary, 4.5],
+        ["Quieter text", palette["primary-muted"], palette.secondary, 4.5],
+        [
+          "Text under the pointer",
+          palette.primary,
+          palette["secondary-muted"],
+          4.5,
+        ],
+        [
+          "Text under the pointer",
+          palette["primary-muted"],
+          palette["secondary-muted"],
+          4.5,
+        ],
+        [
+          "Quieter text in a popover",
+          palette["secondary-alt"],
+          palette.primary,
+          4.5,
+        ],
+        ["Placeholder", placeholder, palette.secondary, 4.5],
+        ["Accent text", palette["accent-text"], palette.secondary, 4.5],
+        [
+          "Accent text under the pointer",
+          palette["accent-text"],
+          palette["secondary-muted"],
+          4.5,
+        ],
+        ["Rings", palette.accent, palette.secondary, 3],
+        ["Control glyphs", palette["control-glyph"], palette.control, 4.5],
+        ["Glyphs on the accent", palette["control-glyph"], fill, 4.5],
+        ["Over a picture", palette.primary, palette.secondary, 9],
+        ["A point at rest", palette.control, palette["control-glyph"], 3],
+      ];
+      for (const [name, fg, bg, needs] of rows)
+        expect(
+          ratio(fg, bg),
+          `${palette.secondary} ${name}`,
+        ).toBeGreaterThanOrEqual(needs);
+    }
+    // The dark palette's accent rings and marks: it would carry the glyphs at 2.67:1.
+    expect(ratio(GROUNDS.dark.glyph, DARK_PALETTE.accent)).toBeLessThan(WORDS);
   });
 
   it("has the light ones as Clover's stylesheets fall back to them", () => {
@@ -95,13 +179,24 @@ describe("the colors a look is held against", () => {
   });
 
   it("holds each palette's own accent to what it asks of one given", () => {
-    for (const [theme, accent] of [
-      [undefined, "#0065c3"],
-      ["dark", DARK_PALETTE.accent],
-    ] as const)
-      expect(
-        stylingHolds({ ...(theme && { theme }), accent, accentText: accent }),
-      ).not.toBeNull();
+    for (const look of [
+      { accent: "#0065c3", accentText: "#0065c3" },
+      {
+        theme: "dark",
+        accent: DARK_PALETTE.accent,
+        accentText: DARK_PALETTE["accent-text"],
+        accentFill: DARK_FILL,
+      },
+    ])
+      expect(stylingHolds(look)).toEqual(look);
+    // The dark palette's accent fills no control by itself.
+    expect(
+      stylingHolds({
+        theme: "dark",
+        accent: DARK_PALETTE.accent,
+        accentText: DARK_PALETTE["accent-text"],
+      }),
+    ).toBeNull();
   });
 });
 
@@ -115,8 +210,9 @@ describe("a look the page may wear", () => {
     });
     const whole = {
       theme: "dark",
-      accent: "#b9a5e0",
-      accentText: "#b9a5e0",
+      accent: "#ab9fcb",
+      accentText: "#ab9fcb",
+      accentFill: "#4e2a84",
       font: '"Helvetica Neue", Arial, sans-serif',
     };
     expect(stylingHolds(whole)).toEqual(whole);
@@ -137,6 +233,22 @@ describe("a look the page may wear", () => {
       { accentText: "#4e2a84" },
       { highContrast: true },
       { accent: "#4e2a84", highContrast: "yes" },
+      // A fill of its own is a dark look's, with an accent, and no mode's.
+      { accent: "#4e2a84", accentFill: "#4e2a84" },
+      { theme: "light", accent: "#4e2a84", accentFill: "#4e2a84" },
+      { theme: "dark", accentFill: "#4e2a84" },
+      {
+        theme: "dark",
+        accent: "#ab9fcb",
+        accentFill: "#4e2a84",
+        highContrast: true,
+      },
+      {
+        theme: "dark",
+        accent: "#ab9fcb",
+        accentText: "#ab9fcb",
+        accentFill: "purple",
+      },
       { font: "url(https://example.org/font.woff2)" },
     ])
       expect(stylingHolds(given), JSON.stringify(given)).toBeNull();
@@ -164,6 +276,25 @@ describe("a look the page may wear", () => {
     });
   });
 
+  it("holds a dark look's fill to 4.5:1 under the controls' white glyphs, or to the mode", () => {
+    // A lilac that reads on the dark ground, and cannot carry white: 2.2:1.
+    const lilac = "#b9a5e0";
+    expect(ratio(lilac, GROUNDS.dark.hover)).toBeGreaterThanOrEqual(WORDS);
+    expect(ratio(GROUNDS.dark.glyph, lilac)).toBeLessThan(WORDS);
+    const dark = { theme: "dark", accent: lilac, accentText: lilac } as const;
+    expect(stylingHolds(dark)).toBeNull();
+    expect(stylingHolds({ ...dark, accentFill: lilac })).toBeNull();
+    expect(stylingHolds({ ...dark, highContrast: true })).toEqual({
+      ...dark,
+      highContrast: true,
+    });
+    // Filled with the purple it was worked out from, at 10.56:1.
+    expect(stylingHolds({ ...dark, accentFill: "#4e2a84" })).toEqual({
+      ...dark,
+      accentFill: "#4e2a84",
+    });
+  });
+
   it("holds the text in an accent to 4.5:1, on the ground and on a row pointed at", () => {
     // A blue that carries white, and falls under 4.5:1 on a row under the pointer.
     const blue = "#0f62fe";
@@ -185,7 +316,12 @@ describe("a look the page may wear", () => {
 
 describe("a look for each palette", () => {
   const light = { theme: "light", accent: "#4e2a84", accentText: "#4e2a84" };
-  const dark = { theme: "dark", accent: "#b9a5e0", accentText: "#b9a5e0" };
+  const dark = {
+    theme: "dark",
+    accent: "#ab9fcb",
+    accentText: "#ab9fcb",
+    accentFill: "#4e2a84",
+  };
 
   it("holds where each half holds in its own palette", () => {
     const looks = askedHolds({ light, dark });

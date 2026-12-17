@@ -1881,11 +1881,13 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   palette for it, on the host's own background where Clover's colors keep WCAG's
   contrast there, and in the host's font (Mat, 2026-12-11: "Follow Claude's theme", then
   "can you follow claude font as well"; Clover's own light look whatever the host, from
-  2026-12-10, until then), and in another look only where the person's prompt asks for
-  one or suggests it (Mat, 2026-12-10: "only switch clover colors/fonts/stylings if
-  requested suggested as part of prompts. do be suggestable to this but don't make the
-  decision unless pushed."): the tool's `styling`, held to WCAG's contrast. And
-  Northwestern University Libraries serves it for everyone, at
+  2026-12-10, until then), but for its round controls, which are as Clover's light
+  palette has them in either theme (Mat, 2026-12-17: "this is for clover mcp ONLY. this
+  is for all control buttons."), and in another look only where the person's
+  prompt asks for one or suggests it (Mat, 2026-12-10: "only switch clover
+  colors/fonts/stylings if requested suggested as part of prompts. do be suggestable
+  to this but don't make the decision unless pushed."): the tool's `styling`, held to
+  WCAG's contrast. And Northwestern University Libraries serves it for everyone, at
   `https://clover.iiif.library.northwestern.edu/mcp`, so a person adds Clover to an
   assistant with the address alone (Mat, 2026-12-13: "if it is too complex or too many
   options, then users will be turned off. if they can connect "oh! I have claude!"--

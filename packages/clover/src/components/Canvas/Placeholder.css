@@ -113,7 +113,10 @@ button.clover-canvas-placeholder-toggle {
     > .clover-canvas-placeholder[data-media="true"]:hover
   )
   > button.clover-canvas-placeholder-toggle {
-  background-color: var(--clover-color-accent, #0065c3);
+  background-color: var(
+    --clover-accent-fill,
+    var(--clover-color-accent, #0065c3)
+  );
 }
 
 /*
@@ -121,17 +124,6 @@ button.clover-canvas-placeholder-toggle {
  * the accent as Items rings an item, 1px clear: at half strength under the pointer. Focused,
  * its own ring.
  */
-:where([data-high-contrast])
-  .clover-canvas[data-placeholder="true"][data-recording]
-  > button.clover-canvas-placeholder-toggle:is(:hover, :focus-visible),
-:where([data-high-contrast])
-  .clover-canvas[data-placeholder="true"][data-recording]:has(
-    > .clover-canvas-placeholder[data-media="true"]:hover
-  )
-  > button.clover-canvas-placeholder-toggle {
-  background-color: var(--clover-accent-fill);
-}
-
 :where([data-high-contrast])
   .clover-canvas[data-placeholder="true"][data-recording]
   > button.clover-canvas-placeholder-toggle:hover:not(:focus-visible),

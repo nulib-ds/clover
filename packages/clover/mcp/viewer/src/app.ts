@@ -1102,9 +1102,9 @@ export const start = async (
    * 2026-12-10: "only switch clover colors/fonts/stylings if requested suggested as part
    * of prompts"): its palette, else the light one where it gives an accent, which was
    * held to that palette's ground; its accent; its font. The palette is the
-   * stylesheet's (`data-theme`); the accent and the text in it are Clover's custom
-   * properties; the higher-contrast mode is the attribute every Clover on the page
-   * reads; the font is the page's.
+   * stylesheet's (`data-theme`); the accent, the text in it and a dark look's fill of a
+   * control under the pointer are Clover's custom properties; the higher-contrast mode
+   * is the attribute every Clover on the page reads; the font is the page's.
    */
   const dress = () => {
     dressed = true;
@@ -1126,6 +1126,8 @@ export const start = async (
       "--clover-color-accent-text",
       look?.accentText ?? (look?.highContrast ? undefined : look?.accent),
     );
+    // A dark look's own: the dark palette's is the stylesheet's, Clover's own blue.
+    set("--clover-accent-fill", look?.accentFill);
     root.toggleAttribute("data-high-contrast", look?.highContrast === true);
     // The host's font, after one asked for, its rules taken once (the SDK's): a family
     // the person's computer does not have falls back to the next, then the page's own.

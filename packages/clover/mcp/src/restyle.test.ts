@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { BLACK, WHITE, mix, rgb } from "./engine";
-import { STYLING_TAKES, cssOf, restyle } from "./restyle";
+import { STYLING_TAKES, cssOf, pageLook, restyle } from "./restyle";
 import {
+  DARK_FILL,
   DARK_PALETTE,
   GROUNDS,
   RING,
   WORDS,
   askedHolds,
+  isLooks,
   ratio,
+  stylingHolds,
 } from "./styling";
+import type { Styling } from "./wire";
 
 /** What `styling` resolves to, with what was said to be wrong with it. */
 const asked = (styling: unknown) => {
@@ -118,7 +122,8 @@ describe("a look that was asked for", () => {
       font: "Georgia, serif",
     });
     expect(wrong).toEqual([]);
-    // Light, as it is; dark, a lighter step of it (below); the font in both.
+    // Light, as it is; dark, a lighter step of it (below), filling a control with the
+    // color itself; the font in both.
     const step = hexOf(mix(rgb(purple), 0.44, WHITE));
     expect(styling).toEqual({
       light: {
@@ -131,6 +136,7 @@ describe("a look that was asked for", () => {
         theme: "dark",
         accent: step,
         accentText: step,
+        accentFill: purple,
         font: "Georgia, serif",
       },
     });
@@ -146,23 +152,33 @@ describe("a look that was asked for", () => {
 
   it("keeps Clover's own accent in a light view where one asked for cannot ring there", () => {
     const { styling, notes, wrong } = asked({ accent: "#ffdd00" });
-    // Nothing is refused: a dark view wears it as it is.
+    // Nothing is refused: a dark view wears it as it is, ringing its controls, as it
+    // carries no white glyph.
     expect(wrong).toEqual([]);
     expect(styling).toEqual({
       light: { theme: "light" },
-      dark: { theme: "dark", accent: "#ffdd00", accentText: "#ffdd00" },
+      dark: {
+        theme: "dark",
+        accent: "#ffdd00",
+        accentText: "#ffdd00",
+        highContrast: true,
+      },
     });
     expect(notes[1]).toMatch(
       /^#ffdd00 is 1\.\d+:1 against Clover's light ground, #ffffff, .+ give a darker one, as #[0-9a-f]{6}\. Until then a light view shows Clover's own accent, and a dark one wears it\.$/,
     );
+    expect(notes[2]).toMatch(
+      /^#ffdd00 is 1\.\d+:1 under Clover's white glyphs, which need 4\.5:1, so a dark view is in Clover's higher-contrast mode/,
+    );
   });
 
   it("wears an accent lighter on the dark ground, as Clover's own blue is there", () => {
-    // Clover's blue, asked for by name, is the dark palette's own accent.
+    // Clover's blue, asked for by name, is the dark palette's own accent and fill.
     expect(asked({ theme: "dark", accent: "#0065c3" }).styling).toEqual({
       theme: "dark",
       accent: DARK_PALETTE.accent,
       accentText: DARK_PALETTE["accent-text"],
+      accentFill: DARK_FILL,
     });
 
     const purple = "#4e2a84";
@@ -174,17 +190,35 @@ describe("a look that was asked for", () => {
     expect(ratio(first, GROUNDS.dark.hover)).toBeLessThan(WORDS);
     const step = hexOf(mix(rgb(purple), 0.44, WHITE));
     expect(ratio(step, GROUNDS.dark.hover)).toBeGreaterThanOrEqual(WORDS);
-    expect(styling).toEqual({ theme: "dark", accent: step, accentText: step });
+    // And the color itself fills a control under its white glyph, as in a light view.
+    expect(ratio(GROUNDS.dark.glyph, purple)).toBeGreaterThanOrEqual(WORDS);
+    expect(styling).toEqual({
+      theme: "dark",
+      accent: step,
+      accentText: step,
+      accentFill: purple,
+    });
     expect(notes).toHaveLength(1);
     expect(notes[0]).toContain(purple);
     expect(notes[0]).toContain(step);
+  });
 
-    // One that reads there already is worn as it is.
-    expect(asked({ theme: "dark", accent: "#b9a5e0" })).toEqual({
-      styling: { theme: "dark", accent: "#b9a5e0", accentText: "#b9a5e0" },
-      notes: [],
-      wrong: [],
+  it("goes to the higher-contrast mode on the dark palette for an accent that cannot carry a white glyph", () => {
+    // A lilac that reads on the dark ground already is worn as it is, ringing.
+    const { styling, notes, wrong } = asked({
+      theme: "dark",
+      accent: "#b9a5e0",
     });
+    expect(wrong).toEqual([]);
+    expect(styling).toEqual({
+      theme: "dark",
+      accent: "#b9a5e0",
+      accentText: "#b9a5e0",
+      highContrast: true,
+    });
+    expect(notes).toEqual([
+      "#b9a5e0 is 2.2:1 under Clover's white glyphs, which need 4.5:1, so a dark view is in Clover's higher-contrast mode: the accent rings a control and fills none.",
+    ]);
   });
 
   it("takes a font as families, and says where one shows", () => {
@@ -241,6 +275,15 @@ describe("a look that was asked for", () => {
               continue;
             }
             expect(askedHolds(styling), `${theme} ${accent}`).toEqual(styling);
+            // And as a page of someone's own wears it, in its CSS.
+            const looks = isLooks(styling!)
+              ? [styling.light, styling.dark]
+              : [styling as Styling];
+            for (const look of looks)
+              expect(
+                stylingHolds(pageLook(look)),
+                `${theme} ${accent} in a page`,
+              ).toEqual(pageLook(look));
           }
         }
   });
@@ -264,20 +307,55 @@ describe("a look as a page's CSS", () => {
     );
   });
 
-  it("is the whole dark palette with its ground, an accent given in its place", () => {
-    const css = cssOf({
-      theme: "dark",
-      accent: "#b9a5e0",
-      accentText: "#b9a5e0",
-    });
+  it("is the dark palette's own colors with its ground, its fill the accent where it rings", () => {
+    const css = cssOf({ theme: "dark" });
     expect(css).toMatch(
       /^:root \{ color-scheme: dark; background: #111113; color: #edeef0; /,
     );
-    for (const [name, value] of Object.entries(DARK_PALETTE))
-      if (!name.startsWith("accent"))
-        expect(css).toContain(`--clover-color-${name}: ${value};`);
-    expect(css).toContain("--clover-color-accent: #b9a5e0;");
-    expect(css).toContain("--clover-color-accent-text: #b9a5e0;");
-    expect(css).not.toContain(DARK_PALETTE.accent);
+    for (const name of [
+      "primary",
+      "primary-muted",
+      "secondary",
+      "secondary-muted",
+      "secondary-alt",
+    ] as const)
+      expect(css).toContain(`--clover-color-${name}: ${DARK_PALETTE[name]};`);
+    // One accent rings and fills in a page: Clover's blue, which rings the dark ground
+    // at 3.28:1, with its lighter step for text, as Clover's docs advise a dark mode.
+    expect(ratio(DARK_FILL, GROUNDS.dark.ground)).toBeGreaterThanOrEqual(RING);
+    expect(css).toContain(`--clover-color-accent: ${DARK_FILL};`);
+    expect(css).toContain(
+      `--clover-color-accent-text: ${DARK_PALETTE["accent-text"]};`,
+    );
+    // The controls are Clover's own, as on a light page.
+    expect(css).not.toContain("--clover-color-control");
+    expect(pageLook({ theme: "dark" }).highContrast).toBeUndefined();
+  });
+
+  it("is a dark look's lighter accent in the higher-contrast mode where its fill cannot ring there", () => {
+    // Northwestern's purple, 1.79:1 on the dark ground, fills a control in the app.
+    const purple = {
+      theme: "dark",
+      accent: "#ab9fcb",
+      accentText: "#ab9fcb",
+      accentFill: "#4e2a84",
+    } as const;
+    expect(ratio(purple.accentFill, GROUNDS.dark.ground)).toBeLessThan(RING);
+    expect(pageLook(purple)).toEqual({
+      theme: "dark",
+      accent: "#ab9fcb",
+      accentText: "#ab9fcb",
+      highContrast: true,
+    });
+    expect(cssOf(purple)).toContain("--clover-color-accent: #ab9fcb;");
+    expect(cssOf(purple)).not.toContain(purple.accentFill);
+    // One in the mode already stays in it.
+    const lilac = {
+      theme: "dark",
+      accent: "#b9a5e0",
+      accentText: "#b9a5e0",
+      highContrast: true,
+    } as const;
+    expect(pageLook(lilac)).toEqual(lilac);
   });
 });

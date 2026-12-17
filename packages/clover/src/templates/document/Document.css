@@ -297,17 +297,11 @@
     button.clover-canvas-button,
     button.clover-languages-button
   )[aria-expanded="true"] {
-  background-color: var(--clover-color-accent, #0065c3);
+  background-color: var(
+    --clover-accent-fill,
+    var(--clover-color-accent, #0065c3)
+  );
   box-shadow: inset 0 0 0 2px var(--clover-color-control-glyph, #fff);
-}
-
-:where([data-high-contrast])
-  .clover-template-document-bar
-  :is(
-    button.clover-canvas-button,
-    button.clover-languages-button
-  )[aria-expanded="true"] {
-  background-color: var(--clover-accent-fill);
 }
 
 .clover-template-document-bar
@@ -695,7 +689,10 @@ button.clover-template-document-sidebar-toggle {
 }
 
 button.clover-template-document-sidebar-toggle:is(:hover, :focus-visible) {
-  background-color: var(--clover-color-accent, #0065c3);
+  background-color: var(
+    --clover-accent-fill,
+    var(--clover-color-accent, #0065c3)
+  );
 }
 
 /*
@@ -703,11 +700,6 @@ button.clover-template-document-sidebar-toggle:is(:hover, :focus-visible) {
  * the accent as Items rings an item, 1px clear: at half strength under the pointer. Focused,
  * its own ring.
  */
-:where([data-high-contrast])
-  button.clover-template-document-sidebar-toggle:is(:hover, :focus-visible) {
-  background-color: var(--clover-accent-fill);
-}
-
 :where([data-high-contrast])
   button.clover-template-document-sidebar-toggle:hover:not(:focus-visible) {
   outline: var(--clover-accent-ring-hover);
@@ -1156,15 +1148,10 @@ button.clover-template-document-live-play {
 button.clover-template-document-live-play:is(:hover, :focus-visible),
 .clover-template-document-live[data-media]:hover
   > button.clover-template-document-live-play {
-  background-color: var(--clover-color-accent, #0065c3);
-}
-
-:where([data-high-contrast])
-  button.clover-template-document-live-play:is(:hover, :focus-visible),
-:where([data-high-contrast])
-  .clover-template-document-live[data-media]:hover
-  > button.clover-template-document-live-play {
-  background-color: var(--clover-accent-fill);
+  background-color: var(
+    --clover-accent-fill,
+    var(--clover-color-accent, #0065c3)
+  );
 }
 
 button.clover-template-document-live-play:focus-visible {
@@ -1212,13 +1199,15 @@ button.clover-template-document-live-play:focus-visible {
 }
 
 .clover-template-document-sheet:hover > .clover-template-document-play {
-  background-color: var(--clover-color-accent, #0065c3);
+  background-color: var(
+    --clover-accent-fill,
+    var(--clover-color-accent, #0065c3)
+  );
 }
 
 :where([data-high-contrast])
   .clover-template-document-sheet:hover
   > .clover-template-document-play {
-  background-color: var(--clover-accent-fill);
   outline: var(--clover-accent-ring-hover);
   outline-offset: 1px;
 }

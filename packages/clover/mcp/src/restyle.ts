@@ -8,15 +8,20 @@
  * be worked out, and is worn as the docs' site wears a color of its own: as it is where
  * it holds, with a step of it for text where the color itself would not keep 4.5:1 as
  * words, and in Clover's higher-contrast mode where it cannot fill a control under a
- * white glyph. On the dark palette it is worn lighter, as Clover's own blue is there. An
- * accent that cannot ring at 3:1 against a light ground is refused, with one that holds.
+ * white glyph. On the dark palette it is worn lighter, as Clover's own blue is there,
+ * and the color itself fills a control under its white glyph, as in a light view (Mat,
+ * 2026-12-17: "essentially it should look the way it works in light mode in all
+ * places."), or the higher-contrast mode, where it cannot. An accent that cannot ring at
+ * 3:1 against a light ground is refused, with one that holds.
  * One asked for with no theme is worn in the host's (`Looks`): it is worked out for each
  * palette, and where it cannot be worn on the light one, a light view keeps Clover's.
  */
 import { BLACK, WHITE, mix, rgb } from "./engine";
 import {
+  DARK_FILL,
   DARK_PALETTE,
   GROUNDS,
+  LIGHT_PALETTE,
   RING,
   WORDS,
   askedHolds,
@@ -84,18 +89,30 @@ type Worn = { look: Styling; notes: string[] } | { refused: string };
 const accentIn = (color: string, theme: Theme): Worn => {
   const grounds = GROUNDS[theme];
   if (theme === "dark") {
-    // Worn at the first step that reads on the dark ground, the color itself first.
+    // Its rings, its marks and text in it: the first step that reads on the dark ground,
+    // the color itself first.
     const worn = [color, ...steps(color, LIGHTER, WHITE)].find((each) =>
       reads(each, grounds),
     )!;
+    const lighter =
+      worn === color
+        ? []
+        : [
+            `On the dark ground the accent is a lighter step of ${color}, ${worn}: ${color} is ${said(ratio(color, grounds.ground))} there, and ${worn} keeps ${WORDS}:1, as Clover's own blue is worn lighter in this palette.`,
+          ];
+    // What fills a control under its white glyph, as in a light view: the color itself,
+    // which is never the step that reads on the dark ground, where it carries the glyph.
+    if (ratio(grounds.glyph, color) >= WORDS)
+      return {
+        look: { accent: worn, accentText: worn, accentFill: color },
+        notes: lighter,
+      };
     return {
-      look: { accent: worn, accentText: worn },
-      notes:
-        worn === color
-          ? []
-          : [
-              `On the dark ground the accent is a lighter step of ${color}, ${worn}: ${color} is ${said(ratio(color, grounds.ground))} there, and ${worn} keeps ${WORDS}:1, as Clover's own blue is worn lighter in this palette.`,
-            ],
+      look: { accent: worn, accentText: worn, highContrast: true },
+      notes: [
+        ...lighter,
+        `${color} is ${said(ratio(grounds.glyph, color))} under Clover's white glyphs, which need ${WORDS}:1, so a dark view is in Clover's higher-contrast mode: the accent rings a control and fills none.`,
+      ],
     };
   }
   // No mode helps an accent that cannot ring: it is said, with one that holds.
@@ -224,13 +241,41 @@ export const restyle = (
 };
 
 /**
- * A look as the CSS a page of someone's own would write for it: what code is given in
- * the view's place, since Clover reads its colors from custom properties and its font
- * from the page. Nothing, for Clover's own colors alone.
+ * A look as a page of someone's own wears it, in the custom properties Clover documents,
+ * where one accent both rings and fills (`/docs/styling/variables`). So on the dark
+ * palette, the fill a control takes under the pointer is the page's accent, where it
+ * also rings at 3:1 on the dark ground, with its lighter step for text in it, as Clover's
+ * docs advise a dark mode (`/docs/styling/colors`): Clover's own blue so, where no accent
+ * was asked for. Else the page keeps the lighter accent, in Clover's higher-contrast
+ * mode, which fills nothing with it. A light look is worn as it is.
  */
-export const cssOf = ({ theme, accent, accentText, font }: Styling): string => {
+export const pageLook = (look: Styling): Styling => {
+  if (look.theme !== "dark") return look;
+  const { accentFill, ...rest } = look;
+  const accent = look.accent ?? DARK_PALETTE.accent;
+  const accentText = look.accentText ?? DARK_PALETTE["accent-text"];
+  const fill = look.accent ? accentFill : DARK_FILL;
+  if (look.highContrast) return { ...rest, accent, accentText };
+  return fill && ratio(fill, GROUNDS.dark.ground) >= RING
+    ? { ...rest, accent: fill, accentText }
+    : { ...rest, accent, accentText, highContrast: true };
+};
+
+/** The dark palette's colors that are not Clover's own, which a dark page sets. */
+const DARK_OWN = Object.entries(DARK_PALETTE).filter(
+  ([name, value]) =>
+    LIGHT_PALETTE[name as keyof typeof LIGHT_PALETTE] !== value,
+);
+
+/**
+ * A look as the CSS a page of someone's own would write for it (`pageLook`): what code
+ * is given in the view's place, since Clover reads its colors from custom properties and
+ * its font from the page. Nothing, for Clover's own colors alone.
+ */
+export const cssOf = (look: Styling): string => {
+  const { theme, accent, accentText, font } = pageLook(look);
   const palette: Record<string, string> = {
-    ...(theme === "dark" && DARK_PALETTE),
+    ...(theme === "dark" && Object.fromEntries(DARK_OWN)),
     ...(accent && { accent }),
     ...(accentText && { "accent-text": accentText }),
   };

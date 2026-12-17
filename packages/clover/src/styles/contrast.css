@@ -8,11 +8,13 @@
  * What it fills under a glyph or words (a control under the pointer or focused, the
  * chosen language, the submit) takes the controls' own dark fill instead, `control-glyph`
  * on `control`, 4.5:1 in either mode (WCAG 1.4.3), and keeps the accent as its ring. Each
- * part's fill reads `--clover-accent-fill` first, which is set here alone, so the mode's
- * fill takes the accent's place inside the mode, and gives its rings under
- * `[data-high-contrast]`, from these. Text in
- * the accent is the page's `accent-text` where it sets one, which a page keeps at 4.5:1,
- * else the text's own color.
+ * part's fill reads `--clover-accent-fill` first (`contrast.test.tsx` holds every one to
+ * it), so the mode's fill takes the accent's place inside the mode, and gives its rings
+ * under `[data-high-contrast]`, from these. It is set here, and by Clover for MCP
+ * servers' dark palette (`mcp/viewer/src/viewer.css`), whose controls keep their light
+ * look: Clover's own blue under their white glyphs, while its accent, lighter, rings and
+ * marks on the dark ground. Text in the accent is the page's `accent-text` where it sets
+ * one, which a page keeps at 4.5:1, else the text's own color.
  *
  * Clover sets `data-high-contrast` on the root of what it draws (a `Root`, or a part
  * standing alone) where the page asks for the mode, or the reader's system does

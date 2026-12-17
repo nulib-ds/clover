@@ -833,16 +833,24 @@ describe("the viewer app", () => {
     app.ontoolresult!(
       styled(MANIFEST, {
         light: { theme: "light", accent: "#4e2a84", accentText: "#4e2a84" },
-        dark: { theme: "dark", accent: "#b9a5e0", accentText: "#b9a5e0" },
+        dark: {
+          theme: "dark",
+          accent: "#ab9fcb",
+          accentText: "#ab9fcb",
+          accentFill: "#4e2a84",
+        },
       }),
     );
     expect(root.getAttribute("data-theme")).toBe("dark");
-    expect(property("--clover-color-accent")).toBe("#b9a5e0");
+    expect(property("--clover-color-accent")).toBe("#ab9fcb");
+    // The purple itself fills a control under the pointer, as in a light view.
+    expect(property("--clover-accent-fill")).toBe("#4e2a84");
     expect(root.hasAttribute("data-host-ground")).toBe(true);
 
     app.onhostcontextchanged!(hostIn("light"));
     expect(root.getAttribute("data-theme")).toBe("light");
     expect(property("--clover-color-accent")).toBe("#4e2a84");
+    expect(property("--clover-accent-fill")).toBe("");
     expect(root.hasAttribute("data-host-ground")).toBe(true);
   });
 
@@ -877,14 +885,16 @@ describe("the viewer app", () => {
     app.ontoolresult!(
       styled(MANIFEST, {
         theme: "dark",
-        accent: "#b9a5e0",
-        accentText: "#b9a5e0",
+        accent: "#ab9fcb",
+        accentText: "#ab9fcb",
+        accentFill: "#4e2a84",
         font: "Georgia, serif",
       }),
     );
     expect(root.getAttribute("data-theme")).toBe("dark");
-    expect(property("--clover-color-accent")).toBe("#b9a5e0");
-    expect(property("--clover-color-accent-text")).toBe("#b9a5e0");
+    expect(property("--clover-color-accent")).toBe("#ab9fcb");
+    expect(property("--clover-color-accent-text")).toBe("#ab9fcb");
+    expect(property("--clover-accent-fill")).toBe("#4e2a84");
     expect(property("--page-font")).toBe(
       "Georgia, serif, system-ui, sans-serif",
     );
@@ -898,7 +908,23 @@ describe("the viewer app", () => {
     expect(root.hasAttribute("data-high-contrast")).toBe(true);
     expect(property("--clover-color-accent")).toBe("#d96a00");
     expect(property("--clover-color-accent-text")).toBe("");
+    expect(property("--clover-accent-fill")).toBe("");
     expect(property("--page-font")).toBe("");
+
+    // And on the dark palette, where the accent rings and the mode's fill is the
+    // controls' own: no fill of the look's.
+    app.ontoolresult!(
+      styled(MANIFEST, {
+        theme: "dark",
+        accent: "#b9a5e0",
+        accentText: "#b9a5e0",
+        highContrast: true,
+      }),
+    );
+    expect(root.getAttribute("data-theme")).toBe("dark");
+    expect(root.hasAttribute("data-high-contrast")).toBe(true);
+    expect(property("--clover-color-accent-text")).toBe("#b9a5e0");
+    expect(property("--clover-accent-fill")).toBe("");
 
     // A result with nothing to show leaves the page as it is.
     app.ontoolresult!({ content: [{ type: "text", text: "No works." }] });
@@ -928,6 +954,16 @@ describe("the viewer app", () => {
       { light: { theme: "dark" }, dark: { theme: "dark" } },
       { dark: { theme: "dark", accent: "#b9a5e0", accentText: "#b9a5e0" } },
       { light: { theme: "light" }, dark: { theme: "dark" }, more: true },
+      // On the dark palette, an accent that fills under the white glyphs, by itself or
+      // as a fill of its own, at 2.2:1; and a fill of its own on the light palette.
+      { theme: "dark", accent: "#b9a5e0", accentText: "#b9a5e0" },
+      {
+        theme: "dark",
+        accent: "#ab9fcb",
+        accentText: "#ab9fcb",
+        accentFill: "#b9a5e0",
+      },
+      { accent: "#4e2a84", accentText: "#4e2a84", accentFill: "#4e2a84" },
     ]) {
       app.ontoolresult!(styled(MANIFEST, look));
       expect(root.getAttribute("data-theme"), JSON.stringify(look)).toBe(

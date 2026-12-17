@@ -20,7 +20,10 @@ import type { Asked, Looks, Styling } from "./wire";
 /**
  * The dark palette, as the page's stylesheet has it (`viewer/src/viewer.css`, which
  * `styling.test.ts` holds this to): Clover's colors by the name each goes by once
- * `--clover-color-` is dropped.
+ * `--clover-color-` is dropped. The round controls are as the light palette has them
+ * (Mat, 2026-12-17: "the buttons even in dark mode should be dark with light text. this
+ * should be the way it works in both light and dark mode."): Clover's own dark fill and
+ * white glyphs, filled with `DARK_FILL` under the pointer.
  */
 export const DARK_PALETTE = {
   primary: "#edeef0",
@@ -30,8 +33,8 @@ export const DARK_PALETTE = {
   "secondary-alt": "#363a3f",
   accent: "#71a1dd",
   "accent-text": "#71a1dd",
-  control: "#edeef0",
-  "control-glyph": "#111113",
+  control: "#1a1d1e",
+  "control-glyph": "#ffffff",
 } as const;
 
 /**
@@ -50,13 +53,22 @@ export const LIGHT_PALETTE = {
   "control-glyph": "#ffffff",
 } as const;
 
+/**
+ * What fills a control under its glyph in the dark palette, pointed at, focused or
+ * pressed (`--clover-accent-fill`, which every such fill of Clover's reads before the
+ * accent): Clover's own blue, as in the light palette. The dark palette's accent, a
+ * lighter step of it that rings and marks on the dark ground, would carry the controls'
+ * white glyphs at 2.67:1, under the 4.5:1 they need.
+ */
+export const DARK_FILL = LIGHT_PALETTE.accent;
+
 /** The palettes, by the theme each is worn for. */
 export type Theme = "light" | "dark";
 
 /**
  * What an accent is seen against in each palette: the ground (`secondary`), a row under
- * the pointer (`secondary-muted`), and the glyph a control keeps while the accent fills
- * it (`control-glyph`).
+ * the pointer (`secondary-muted`), and the glyph a control keeps while it is filled
+ * (`control-glyph`), white in both.
  */
 export const GROUNDS = {
   light: {
@@ -131,14 +143,15 @@ const isHex = (color: unknown): color is string =>
 /**
  * A look as the page may wear it, or null where it is not one: a key it does not know, a
  * color that is not six hex digits, a font that is not families, or a pair of colors
- * under what WCAG asks of it. The accent keeps 3:1 against the ground as a ring; fills a
- * control under its glyph at 4.5:1, unless the higher-contrast mode has it ring the
- * control instead; and the text in it keeps 4.5:1 on the ground and on a row under the
- * pointer.
+ * under what WCAG asks of it. The accent keeps 3:1 against the ground as a ring; what
+ * fills a control under its glyph (the accent, or on the dark palette the look's own
+ * fill, `accentFill`) keeps 4.5:1 under it, unless the higher-contrast mode has the
+ * accent ring the control instead; and the text in it keeps 4.5:1 on the ground and on a
+ * row under the pointer.
  */
 export const stylingHolds = (given: unknown): Styling | null => {
   if (!given || typeof given !== "object" || Array.isArray(given)) return null;
-  const { theme, accent, accentText, highContrast, font, ...rest } =
+  const { theme, accent, accentText, accentFill, highContrast, font, ...rest } =
     given as Record<string, unknown>;
   if (Object.keys(rest).length) return null;
   if (theme !== undefined && theme !== "dark" && theme !== "light") return null;
@@ -146,13 +159,21 @@ export const stylingHolds = (given: unknown): Styling | null => {
   if (font !== undefined && !fontHolds(font)) return null;
   if (accent !== undefined && !isHex(accent)) return null;
   if (accentText !== undefined && !isHex(accentText)) return null;
-  if (accent === undefined && (accentText !== undefined || highContrast))
+  if (accentFill !== undefined && !isHex(accentFill)) return null;
+  if (
+    accent === undefined &&
+    (accentText !== undefined || accentFill !== undefined || highContrast)
+  )
+    return null;
+  // A fill of its own is the dark palette's, and the higher-contrast mode fills nothing.
+  if (accentFill !== undefined && (theme !== "dark" || highContrast))
     return null;
 
   const { ground, hover, glyph } = GROUNDS[theme ?? "light"];
   if (accent !== undefined) {
     if (ratio(accent, ground) < RING) return null;
-    if (!highContrast && ratio(glyph, accent) < WORDS) return null;
+    if (!highContrast && ratio(glyph, accentFill ?? accent) < WORDS)
+      return null;
     const words = accentText ?? (highContrast ? undefined : accent);
     if (
       words !== undefined &&
@@ -164,6 +185,7 @@ export const stylingHolds = (given: unknown): Styling | null => {
     ...((theme === "dark" || theme === "light") && { theme }),
     ...(accent !== undefined && { accent }),
     ...(accentText !== undefined && { accentText }),
+    ...(accentFill !== undefined && { accentFill }),
     ...(highContrast === true && { highContrast }),
     ...(font !== undefined && { font }),
   };
@@ -200,9 +222,12 @@ export const askedHolds = (given: unknown): Asked | null => {
  * color Clover sets on its ground keeps what WCAG asks of it on this one. The text, and
  * the text in the accent, 4.5:1 (1.4.3). The accent 4.5:1 too, as the ground is the
  * color of words set on the accent in places, or 3:1 as a ring in the higher-contrast
- * mode, which fills nothing with it (1.4.11). The round controls 3:1. Clover's own
- * ground (`secondary`) stays what it paints itself, the Body's and a heading's held over
- * what scrolls, so the pairs it makes there hold as they do in the palette.
+ * mode, which fills nothing with it (1.4.11). The round controls ask nothing of it: in
+ * either palette they are told by their white glyphs on their own dark fill, 16.95:1,
+ * as over a picture (Mat, 2026-12-17), and a point at rest by its light ring or its dark
+ * edge, one of which keeps 3:1 on any ground. Clover's own ground (`secondary`) stays
+ * what it paints itself, the Body's and a heading's held over what scrolls, so the pairs
+ * it makes there hold as they do in the palette.
  */
 export const groundHolds = (
   ground: string,
@@ -223,7 +248,6 @@ export const groundHolds = (
     [palette["primary-muted"], WORDS],
     [words, WORDS],
     [accent, styling?.highContrast ? RING : WORDS],
-    [palette.control, RING],
   ];
   return needs.every(([color, need]) => ratio(color, ground) >= need);
 };

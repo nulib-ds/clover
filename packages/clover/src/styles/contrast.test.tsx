@@ -9,10 +9,11 @@ import * as Clover from "../index";
 /*
  * The higher-contrast mode (`contrast.css`; Mat, 2026-10-29): where the accent fills what
  * carries a glyph or words, the part's fill reads the mode's dark fill first
- * (`var(--clover-accent-fill, …)`), or gives it beside it, so an accent that cannot carry
- * white text still serves. Every stylesheet in the package is read. A fill of the bare
- * accent with neither is named, and a fill that is decoration alone, a line or a mark with
- * nothing on it, is named here.
+ * (`var(--clover-accent-fill, …)`), so an accent that cannot carry white text still
+ * serves, and so Clover for MCP servers' dark palette can fill its controls with Clover's
+ * own blue apart from its lighter accent (Mat, 2026-12-17). Every stylesheet in the
+ * package is read. A fill of the bare accent is named, a Scene's ball among them, and a
+ * fill that is decoration alone, a line or a mark with nothing on it, is named here.
  */
 const SRC = resolve(__dirname, "..");
 
@@ -43,32 +44,18 @@ const rules = (css: string) =>
 const classes = (selector: string) =>
   new Set(selector.match(/\.clover-[\w-]+/g)?.map((name) => name.slice(1)));
 
-const FILLED = /background(?:-color)?:\s*var\(--clover-color-accent, #0065c3\)/;
+const FILLED =
+  /(?:background(?:-color)?|--clover-scene-ball):\s*var\(--clover-color-accent, #0065c3\)/;
 
 describe("the higher-contrast mode", () => {
   it.each(stylesheets(SRC).map((path) => [relative(SRC, path), path]))(
-    "%s gives every accent fill under a glyph or words the mode's fill",
+    "%s fills with the accent under a glyph or words through the mode's fill",
     (_, path) => {
-      const all = rules(readFileSync(path, "utf8"));
-      const modes = all.filter((rule) =>
-        rule.selector.includes("[data-high-contrast]"),
-      );
-      const missing = all
+      const missing = rules(readFileSync(path, "utf8"))
         .filter(
           (rule) =>
             FILLED.test(rule.body) &&
-            !rule.selector.includes("[data-high-contrast]") &&
             !DECORATION.some((name) => classes(rule.selector).has(name)),
-        )
-        .filter(
-          (rule) =>
-            !modes.some(
-              (mode) =>
-                /var\(--clover-accent-fill\)/.test(mode.body) &&
-                [...classes(rule.selector)].every((name) =>
-                  classes(mode.selector).has(name),
-                ),
-            ),
         )
         .map((rule) => rule.selector.replace(/\s+/g, " "));
       expect(missing).toEqual([]);

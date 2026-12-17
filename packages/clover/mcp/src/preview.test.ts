@@ -1789,14 +1789,16 @@ describe("a look, where the user asked for one", () => {
     const styling = previewed.styling as Styling;
     expect(styling.theme).toBe("dark");
     expect(styling.font).toBe("Georgia, serif");
-    // Worn lighter on the dark ground, and held as the app holds it.
+    // Worn lighter on the dark ground, filling a control with the color itself, as in a
+    // light view, and held as the app holds it.
     expect(styling.accent).not.toBe("#4e2a84");
     expect(styling.accentText).toBe(styling.accent);
+    expect(styling.accentFill).toBe("#4e2a84");
     expect(stylingHolds(styling)).toEqual(styling);
 
     const notes = previewed.answer.notes as string[];
     expect(notes[0]).toBe(
-      `Styled as asked: the dark palette; the accent ${styling.accent}; the font Georgia, serif.`,
+      `Styled as asked: the dark palette; the accent ${styling.accent}, filling a control with #4e2a84; the font Georgia, serif.`,
     );
     expect(notes.some((note) => note.includes("#4e2a84"))).toBe(true);
     // And how the look is kept, then what every shown answer ends on.
@@ -1841,7 +1843,7 @@ describe("a look, where the user asked for one", () => {
     expect(askedHolds(looks)).toEqual(looks);
     const notes = previewed.answer.notes as string[];
     expect(notes[0]).toBe(
-      `Styled as asked, in the host's theme: the accent #4e2a84 in a light view, and ${looks.dark.accent} in a dark one.`,
+      `Styled as asked, in the host's theme: the accent #4e2a84 in a light view, and ${looks.dark.accent}, filling a control with #4e2a84, in a dark one.`,
     );
     expect(notes).toContain(
       "With no theme, the accent is worn in the host's, light or dark.",
@@ -1853,7 +1855,7 @@ describe("a look, where the user asked for one", () => {
     );
     expect((yellow.styling as Looks).light).toEqual({ theme: "light" });
     expect((yellow.answer.notes as string[])[0]).toBe(
-      "Styled as asked, in the host's theme: Clover's own accent in a light view, and #ffdd00 in a dark one.",
+      "Styled as asked, in the host's theme: Clover's own accent in a light view, and #ffdd00 in the higher-contrast mode in a dark one.",
     );
   });
 
@@ -1914,8 +1916,16 @@ describe("a look, where the user asked for one", () => {
       await written({ resource: ADDRESS, styling: { accent: "#4e2a84" } }),
     );
     expect((purple.answer.notes as string[])[0]).toMatch(
-      /^Styled as asked, in the host's theme: the accent #4e2a84 in a light view, and #[0-9a-f]{6} in a dark one\. In a light page it is the page's CSS: :root \{ --clover-color-accent: #4e2a84; --clover-color-accent-text: #4e2a84; \}; in a dark one, :root \{ color-scheme: dark; /,
+      /^Styled as asked, in the host's theme: the accent #4e2a84 in a light view, and #[0-9a-f]{6}, filling a control with #4e2a84, in a dark one\. In a light page it is the page's CSS: :root \{ --clover-color-accent: #4e2a84; --clover-color-accent-text: #4e2a84; \}; in a dark one, :root \{ color-scheme: dark; /,
     );
+    // A dark page has one accent to ring and fill with, and the purple rings nothing on
+    // the dark ground: there it is the lighter accent, in the higher-contrast mode.
+    expect((purple.answer.notes as string[])[0]).toMatch(
+      /And, in a dark one, `highContrast` on the Viewer or the Root\.$/,
+    );
+    expect(
+      (notes[0].match(/--clover-color-accent: (#[0-9a-f]{6})/) ?? [])[1],
+    ).toBe("#0065c3");
   });
 });
 
