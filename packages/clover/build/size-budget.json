@@ -8,8 +8,8 @@
   "defaultTemplateGzip": 89500,
   "documentTemplateGzip": 93000,
   "galleryTemplateGzip": 34500,
-  "defaultTemplateFirstViewGzip": 105500,
-  "documentTemplateFirstViewGzip": 113100,
+  "defaultTemplateFirstViewGzip": 105550,
+  "documentTemplateFirstViewGzip": 113150,
   "galleryTemplateFirstViewGzip": 56100,
   "canvasFirstViewGzip": 53650,
   "timelineFirstViewGzip": 56850,
@@ -29,7 +29,7 @@
   "composedPageGzip": 114500,
   "layoutPageGzip": 139150,
   "canvasElementGzip": 98050,
-  "documentElementGzip": 160950,
+  "documentElementGzip": 161000,
   "galleryElementGzip": 144400,
   "viewerEntryGzip": 116650
 }
