@@ -8,10 +8,10 @@
  * host's font. Where the host gives no ground, or one they would not keep it on, the
  * page paints its palette's own. A look the conversation asked for comes first
  * (`src/styling.ts`): a palette, an accent, a font. The dark palette is the docs' dark
- * grays, with the accent at its text step there and the round controls turned light, so
- * a point at rest keeps 3:1 against the ground. Each palette is held to the docs'
- * contrast guide (`/docs/styling/colors`, every row), and `src/styling.ts` holds the
- * colors to these and to Clover's own.
+ * grays, with the accent at its text step there, and the round controls as the light
+ * palette has them (below). Each palette is held to the docs' contrast guide
+ * (`/docs/styling/colors`, every row), and `src/styling.ts` holds the colors to these
+ * and to Clover's own.
  */
 
 /*
@@ -30,6 +30,17 @@
   color: #1a1d1e;
 }
 
+/*
+ * The dark palette. Its round controls are the light palette's, Clover's own (Mat,
+ * 2026-12-17: "the buttons even in dark mode should be dark with light text. this should
+ * be the way it works in both light and dark mode. (essentially it should look the way
+ * it works in light mode in all places.)"): the dark fill and white glyphs, 16.95:1, and
+ * pointed at, focused or pressed, Clover's own blue under the glyph, 5.75:1
+ * (`--clover-accent-fill`, which every fill under a control's glyph reads before the
+ * accent, `src/styles/contrast.css`). The accent itself, the blue's lighter step, rings
+ * and marks a choice on the dark ground, 7.05:1, where white on it would be 2.67:1. In
+ * the higher-contrast mode, the mode's fill, as in the light palette.
+ */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --clover-color-primary: #edeef0;
@@ -39,10 +50,14 @@
   --clover-color-secondary-alt: #363a3f;
   --clover-color-accent: #71a1dd;
   --clover-color-accent-text: #71a1dd;
-  --clover-color-control: #edeef0;
-  --clover-color-control-glyph: #111113;
+  --clover-color-control: #1a1d1e;
+  --clover-color-control-glyph: #ffffff;
   background: #111113;
   color: #edeef0;
+}
+
+:root[data-theme="dark"]:not([data-high-contrast]) {
+  --clover-accent-fill: #0065c3;
 }
 
 /*

@@ -62,6 +62,27 @@ viewer app is Clover's Viewer, so Clover's rules hold in it (`packages/clover/AG
   loads only from an origin the resource names, so the ready server names it
   (`HOST_FONT_ORIGINS`, `src/server.ts`); a host reads a declared origin for styles and
   scripts too, and this one is the host's own.
+- **Its controls are as Clover's light palette has them, in either theme** (Mat,
+  2026-12-17: "the buttons even in dark mode should be dark with light text. this should
+  be the way it works in both light and dark mode. (essentially it should look the way
+  it works in light mode in all places.) this is for clover mcp ONLY. this is for all
+  control buttons. canvas, scene, items, etc..."): every round control (the Canvas's
+  control cluster and its tray, a Scene's controls, a recording's transport, Items'
+  steps and its pager, the PanelToggle, the Map's controls, Document's toolbar, the
+  Lightbox's) keeps Clover's dark fill and white glyphs in the dark palette, 16.95:1,
+  and under the pointer, focused or pressed, Clover's own blue under the glyph, 5.75:1,
+  as in the light one. The page sets them (`viewer.css`), never a part: the controls'
+  two colors, and the fill under a control's glyph (`--clover-accent-fill`, which every
+  such fill of Clover's reads before the accent, held by
+  `src/styles/contrast.test.tsx`), apart from the accent, which stays the dark palette's
+  lighter step, ringing and marking a choice on the dark ground at 7.05:1, where white
+  on it would be 2.67:1. Everything else follows the host's theme: text, the Panel,
+  fields, grounds. A dark look asked for is worn so too (`accentFill`,
+  `src/restyle.ts`): the color itself fills a control where it carries the white glyph
+  at 4.5:1, else the view is in the higher-contrast mode, as on the light palette. In
+  that mode, and under forced colors, the controls are as Clover has them anywhere. It
+  is the app's alone: Clover's other palettes, the docs' dark grays and a page's own,
+  are as they were.
 - **A look of another kind is the person's to ask for, in their prompt** (Mat,
   2026-12-10: "only switch clover colors/fonts/stylings if requested suggested as part
   of prompts. do be suggestable to this but don't make the decision unless pushed."):
@@ -76,14 +97,16 @@ viewer app is Clover's Viewer, so Clover's rules hold in it (`packages/clover/AG
 - **Two palettes** (`viewer/src/viewer.css`), since Clover has no dark mode of its own:
   Clover's colors on white (`data-theme="light"`), and, in a dark host or where a look
   asks for it (`data-theme="dark"`), the docs' dark grays with the accent at its text
-  step and the round controls turned light, so a point at rest keeps 3:1 against the
-  ground. Each is held to every row of the docs' contrast guide
-  (`docs/components/ContrastGuide.tsx`, `PAIRS`). A color changed there is checked
-  against each row again, never by eye. `src/styling.ts` has both (`LIGHT_PALETTE`,
-  `DARK_PALETTE`), which `styling.test.ts` holds to the stylesheet and to the colors
-  Clover's stylesheets fall back to. Clover's light palette holds on a host's gray
-  ground from #e4e4e4 up, and its dark one up to #363636; Claude's grounds are within
-  both (`styling.test.ts`).
+  step, and the round controls as the light palette has them (above; turned light until
+  2026-12-17), whose fill under a glyph is Clover's own blue (`DARK_FILL`). A point at
+  rest keeps 3:1 against any ground by one of its two tones. Each is held to every row
+  of the docs' contrast guide (`docs/components/ContrastGuide.tsx`, `PAIRS`), the fill
+  standing for the accent under a glyph, as `styling.test.ts` holds them. A color
+  changed there is checked against each row again, never by eye. `src/styling.ts` has
+  both (`LIGHT_PALETTE`, `DARK_PALETTE`), which `styling.test.ts` holds to the
+  stylesheet and to the colors Clover's stylesheets fall back to. Clover's light palette
+  holds on a host's gray ground from #e4e4e4 up, and its dark one up to #363636;
+  Claude's grounds are within both (`styling.test.ts`).
 - **A look that was asked for keeps WCAG's contrast, or is not worn** (`stylingHolds`,
   `src/styling.ts`: the guide's rows that name the accent). An accent rings at 3:1
   against its palette's ground (1.4.11). Where it fills a control, the glyph on it
@@ -93,22 +116,28 @@ viewer app is Clover's Viewer, so Clover's rules hold in it (`packages/clover/AG
   `src/restyle.ts`): a darker step of the accent for its text, mixed in oklab as the
   docs' site mixes its own (`docs/lib/accent-contrast.ts`, through `engine.ts`), the
   higher-contrast mode for one that cannot carry a white glyph, a lighter step on the
-  dark palette, as Clover's own blue is worn there. An accent that cannot ring on
-  white is refused where the light palette was asked for, with a darker one that holds,
-  since no step or mode helps it; asked for with no theme, a light view keeps Clover's
-  own accent and a dark one wears it, and the model is told so. Set on a host's ground,
-  each color is held to that ground too (`groundHolds`), or the page paints its own. The
-  app checks what it is sent again before wearing any of it, whichever server sent it.
-  A ratio is said as it is, never rounded up (`said`). A font is families by name
-  alone (`fontHolds`), never a `url()` or anything CSS could read more into, and one
-  the person's computer lacks falls back to the page's own.
+  dark palette, as Clover's own blue is worn there, the color itself filling a control
+  under its white glyph (`accentFill`), or, where it cannot, the higher-contrast mode
+  there too. A client that shows no MCP Apps is given the CSS of a page of its own
+  (`cssOf`), in Clover's documented properties alone, where one accent rings and fills:
+  on a dark page that is the fill, where it rings the dark ground at 3:1, with the
+  lighter step for text, else the lighter step in the mode (`pageLook`). An accent that
+  cannot ring on white is refused where the light palette was asked for, with a darker
+  one that holds, since no step or mode helps it; asked for with no theme, a light view
+  keeps Clover's own accent and a dark one wears it, and the model is told so. Set on a
+  host's ground, each color is held to that ground too (`groundHolds`), or the page
+  paints its own. The app checks what it is sent again before wearing any of it,
+  whichever server sent it. A ratio is said as it is, never rounded up (`said`). A font
+  is families by name alone (`fontHolds`), never a `url()` or anything CSS could read
+  more into, and one the person's computer lacks falls back to the page's own.
 - **A `Sound`'s player keeps its own colors in the dark palette**, which is Clover's
   to see to: since 4.14.1 the player's ground and its words are its own in every theme
   (`--clover-player-surface`, `--clover-player-text`), and the round controls' two
-  colors, which the dark palette turns around, no longer reach it. So the page sets
-  nothing of the player's, and `viewer.spec.ts` holds that its title is as it is on
-  Clover's own colors. (Until 2026-12-10 the page pinned the two: on 4.13.1, under the
-  palette's light fill, the time's words over dark artwork had measured 2.10:1.)
+  colors, which the dark palette turned around until 2026-12-17, no longer reach it. So
+  the page sets nothing of the player's, and `viewer.spec.ts` holds that its title is as
+  it is on Clover's own colors. (Until 2026-12-10 the page pinned the two: on 4.13.1,
+  under the palette's light fill, the time's words over dark artwork had measured
+  2.10:1.)
 - **axe finds nothing** in any state the app shows, in a light host and a dark one
   (`e2e/specs/axe.spec.ts`: every rule of any impact, on three browsers), each in
   Clover's palette for it on the host's ground. axe reads a frame's document as a page
@@ -118,11 +147,12 @@ viewer app is Clover's Viewer, so Clover's rules hold in it (`packages/clover/AG
   on its own ground. The states that show the most in the accent (`IN_THE_ACCENT`) are
   audited in an accent and a font of a conversation's own, each as the ready server
   resolves it (`ASKED_LOOKS`: one whose text takes a darker step, one in the
-  higher-contrast mode, one with a font, one worn lighter on the dark palette, and one
-  asked for with no theme, in a dark host). One rule is off there, `page-has-heading-one`,
-  which asks a first-level heading of the document it runs in: here that is the
-  frame's, whose first heading is the Viewer's `h2`. A new state the app can show gets
-  a row in `STATES`, and a new thing a look may change, a row in `ASKED_LOOKS`.
+  higher-contrast mode, one with a font, one worn lighter on the dark palette, one in
+  that mode there, and one asked for with no theme, in a dark host). One rule is off
+  there, `page-has-heading-one`, which asks a first-level heading of the document it
+  runs in: here that is the frame's, whose first heading is the Viewer's `h2`. A new
+  state the app can show gets a row in `STATES`, and a new thing a look may change, a
+  row in `ASKED_LOOKS`.
 - **The keyboard gets in and out of the frame** (2.1.2), and the app reflows in a frame
   320 pixels wide (1.4.10): both in `viewer.spec.ts`. In a frame fixed too short for the
   Viewer, the document scrolls and clips nothing.

@@ -1318,8 +1318,9 @@ test("wears the look a result carries, and the host's again with the next", asyn
     content: BOOK,
     styling: {
       theme: "dark",
-      accent: "#b9a5e0",
-      accentText: "#b9a5e0",
+      accent: "#ab9fcb",
+      accentText: "#ab9fcb",
+      accentFill: "#4e2a84",
       font: "Georgia, serif",
     },
   });
@@ -1333,10 +1334,21 @@ test("wears the look a result carries, and the host's again with the next", asyn
     ground: "rgb(17, 17, 19)",
     words: "rgb(237, 238, 240)",
     font: "Georgia, serif, system-ui, sans-serif",
-    accent: "#b9a5e0",
-    chosen: "rgb(185, 165, 224)",
+    accent: "#ab9fcb",
+    chosen: "rgb(171, 159, 203)",
     hostFonts: false,
   });
+  // And the purple it was worked out from fills a control under the pointer.
+  const next = (await appFrame(page)).locator(
+    "button.clover-items-scroll-next",
+  );
+  await next.hover();
+  await expect
+    .poll(() =>
+      next.evaluate((button) => getComputedStyle(button).backgroundColor),
+    )
+    .toBe("rgb(78, 42, 132)");
+  await page.mouse.move(0, 0);
 
   // An accent that cannot fill a control under a white glyph: Clover's higher-contrast
   // mode, where text in the accent takes the text's color, on the host's ground.
@@ -1394,9 +1406,8 @@ test("leaves a sound's player its own colors in the dark palette", async ({
   const light = await colors();
   expect(light.title).toBe("rgb(255, 255, 255)");
 
-  // The dark palette turns the round controls' two colors around, and dark words on a
-  // ground of dark artwork would be lost: the palette sets nothing of the player's, and
-  // the controls' colors do not reach it.
+  // Dark words on a ground of dark artwork would be lost: the dark palette sets nothing
+  // of the player's, and the round controls' two colors do not reach it.
   await page.evaluate(
     (sound) => window.host.show(sound, { theme: "dark" }),
     `${FIXTURES}/0002-mvm-audio.json`,
@@ -1464,6 +1475,87 @@ test.describe("Clover's own parts, laid out as Clover lays them out", () => {
     });
     expect(Math.round(lines)).toBe(1);
   });
+});
+
+/** A round control at rest, as the light palette has it in every theme. */
+const AT_REST = { fill: "rgb(26, 29, 30)", glyph: "rgb(255, 255, 255)" };
+
+/** And under the pointer, pressed or focused: Clover's own blue under its glyph. */
+const FILLED = { fill: "rgb(0, 101, 195)", glyph: "rgb(255, 255, 255)" };
+
+test("keeps the round controls as the light palette has them, in a dark host as in a light one", async ({
+  page,
+  browserName,
+}) => {
+  // Mat, 2026-12-17: "the buttons even in dark mode should be dark with light text."
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme, contrast: "no-preference" });
+    await open(page, { content: BOOK, theme });
+    await expect(
+      app(page).getByRole("listbox", { name: "Items" }),
+    ).toBeVisible();
+    const frame = await appFrame(page);
+    // Items' Next: every round control is drawn by the same rules (`ui/Button.css`),
+    // and reads the same properties.
+    const next = frame.locator("button.clover-items-scroll-next");
+    const look = () =>
+      next.evaluate((button) => {
+        const style = getComputedStyle(button);
+        return { fill: style.backgroundColor, glyph: style.color };
+      });
+    const said = `in a ${theme} host`;
+
+    // The dark fill and its white glyph, 16.95:1.
+    await page.mouse.move(0, 0);
+    await expect.poll(look, said).toEqual(AT_REST);
+    // Under the pointer and pressed, white on Clover's blue, 5.75:1.
+    await next.hover();
+    await expect.poll(look, said).toEqual(FILLED);
+    await page.mouse.down();
+    await expect.poll(look, said).toEqual(FILLED);
+    await page.mouse.up();
+    await page.mouse.move(0, 0);
+    // Focused by the keyboard, the same, and the browser's ring around it.
+    await next.evaluate((button) => {
+      const stops = [
+        ...button.ownerDocument.querySelectorAll<HTMLElement>(
+          'button, a[href], input, [tabindex]:not([tabindex="-1"])',
+        ),
+      ].filter((stop) => stop.getClientRects().length > 0);
+      stops[stops.indexOf(button as HTMLElement) - 1].focus();
+    });
+    await page.keyboard.press("Tab");
+    await expect(next).toBeFocused();
+    expect(
+      await next.evaluate((button) => button.matches(":focus-visible")),
+    ).toBe(true);
+    await expect.poll(look, said).toEqual(FILLED);
+    expect(
+      await next.evaluate((button) => getComputedStyle(button).outlineStyle),
+      said,
+    ).not.toBe("none");
+
+    // What is chosen keeps the palette's accent: on the dark ground its lighter step.
+    expect((await lookOf(page)).chosen, said).toBe(
+      theme === "dark" ? HOST_DARK.chosen : HOST_LIGHT.chosen,
+    );
+
+    // In the higher-contrast mode, the controls' own fill under the pointer, ringed in
+    // the accent (`styles/contrast.css`), as in the light palette. Emulated where the
+    // browser can. Not focused, as a focused control keeps its focus ring.
+    if (browserName !== "chromium") continue;
+    await page.emulateMedia({ contrast: "more" });
+    await expect(frame.locator("[data-high-contrast]").first()).toBeAttached();
+    await next.blur();
+    await page.mouse.move(0, 0);
+    await next.hover();
+    await expect.poll(look, said).toEqual(AT_REST);
+    expect(
+      await next.evaluate((button) => getComputedStyle(button).outlineStyle),
+      said,
+    ).toBe("solid");
+    await page.mouse.move(0, 0);
+  }
 });
 
 test("asks for the height it needs, and leaves nothing to scroll", async ({

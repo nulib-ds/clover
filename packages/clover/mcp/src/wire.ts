@@ -41,13 +41,23 @@ export interface Styling {
    * palette's ground; one that does not is light.
    */
   theme?: "light" | "dark";
-  /** Clover's accent: its rings, what is selected, a control under the pointer. */
+  /**
+   * Clover's accent: its rings, what is selected, and, but for a dark look's own fill
+   * (`accentFill`), a control under the pointer.
+   */
   accent?: string;
   /**
    * Text in the accent. Left out in the higher-contrast mode, where such text takes the
    * text's own color.
    */
   accentText?: string;
+  /**
+   * A dark look's: what fills a control under its white glyph, pointed at, focused or
+   * pressed, as the accent does in a light one. On a dark ground the accent is a lighter
+   * step, which rings and marks there and carries no white glyph; the fill is the color
+   * itself (`--clover-accent-fill`).
+   */
+  accentFill?: string;
   /** Clover's higher-contrast mode: the accent rings a control, and fills none. */
   highContrast?: true;
   /** The page's font: a family or several, as CSS lists them. */

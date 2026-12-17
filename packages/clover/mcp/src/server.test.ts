@@ -970,8 +970,9 @@ describe("a look, in a preview's result", () => {
     const view = { elements: [{ tag: "clover-viewer" }] };
     const styling = {
       theme: "dark" as const,
-      accent: "#b9a5e0",
-      accentText: "#b9a5e0",
+      accent: "#ab9fcb",
+      accentText: "#ab9fcb",
+      accentFill: "#4e2a84",
     };
     const result = previewResult({
       ok: true,

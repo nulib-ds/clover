@@ -941,7 +941,8 @@ describe("the ready server, over stdio", () => {
       const plain = await call(host, { resource });
       assert.equal("cloverStyling" in plain.structuredContent, false);
 
-      // A purple on the dark palette: worn lighter, where it reads.
+      // A purple on the dark palette: worn lighter, where it reads, and itself filling a
+      // control under its white glyph, as Clover's blue does there (Mat, 2026-12-17).
       const styled = await call(host, {
         resource,
         styling: { theme: "dark", accent: "#4e2a84", font: "Georgia, serif" },
@@ -957,16 +958,18 @@ describe("the ready server, over stdio", () => {
         "theme",
         "accent",
         "accentText",
+        "accentFill",
         "font",
       ]);
       assert.equal(cloverStyling.theme, "dark");
       assert.match(cloverStyling.accent, /^#[0-9a-f]{6}$/);
       assert.notEqual(cloverStyling.accent, "#4e2a84");
       assert.equal(cloverStyling.accentText, cloverStyling.accent);
+      assert.equal(cloverStyling.accentFill, "#4e2a84");
       assert.equal(cloverStyling.font, "Georgia, serif");
       assert.equal(
         notes[0],
-        `Styled as asked: the dark palette; the accent ${cloverStyling.accent}; the font Georgia, serif.`,
+        `Styled as asked: the dark palette; the accent ${cloverStyling.accent}, filling a control with #4e2a84; the font Georgia, serif.`,
       );
 
       // An accent with no theme: a look for each palette, which the app wears as the
@@ -983,9 +986,10 @@ describe("the ready server, over stdio", () => {
       assert.equal(looks.dark.theme, "dark");
       assert.match(looks.dark.accent, /^#[0-9a-f]{6}$/);
       assert.notEqual(looks.dark.accent, "#4e2a84");
+      assert.equal(looks.dark.accentFill, "#4e2a84");
       assert.equal(
         either.structuredContent.notes[0],
-        `Styled as asked, in the host's theme: the accent #4e2a84 in a light view, and ${looks.dark.accent} in a dark one.`,
+        `Styled as asked, in the host's theme: the accent #4e2a84 in a light view, and ${looks.dark.accent}, filling a control with #4e2a84, in a dark one.`,
       );
 
       // In the light palette, one that cannot ring on white: an error, with one that

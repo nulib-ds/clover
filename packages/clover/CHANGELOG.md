@@ -11,6 +11,26 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Changed
+
+- **In a dark conversation, Clover's MCP server shows its controls as in a light one.**
+  Every round control in the viewer app's dark palette (the Canvas's controls, a
+  Scene's, a recording's transport, Items' steps and pager, the Map's, Document's
+  toolbar) keeps Clover's dark fill and white glyph, where it was light with a dark
+  glyph, and under the pointer, focused or pressed, fills with Clover's own blue,
+  `#0065c3`, under the glyph, where it filled with the palette's lighter accent,
+  `#71a1dd`. That accent still rings and marks a choice there, and the text, the Panel
+  and the ground still follow the host's theme. A dark look asked for through
+  `clover_preview_layout`'s `styling` is worn the same way: the color asked for fills a
+  control where it keeps 4.5:1 under the white glyph, else the view is in Clover's
+  higher-contrast mode, as on the light palette, and the notes say which. The CSS given
+  for a dark page in place of a view sets the accent to that fill where it rings the
+  dark ground at 3:1, else the mode. Nothing to change: a page of your own looks as it
+  did, a Timeline loading 16 B gzip more to first view for the property a control's fill
+  reads (`--clover-accent-fill`, which only Clover sets). Budget raised to the next 50 B
+  over what is measured (`build/size-budget.json`): a Timeline's to first view 56,850 B
+  gzip.
+
 ### Fixed
 
 - **The Panel's sections sit in the viewer app as close as Clover sets them.** The

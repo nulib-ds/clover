@@ -90,7 +90,7 @@ import {
   startingAt,
   stateOf,
 } from "./places";
-import { cssOf, restyle, type Restyled } from "./restyle";
+import { cssOf, pageLook, restyle, type Restyled } from "./restyle";
 import { viewOf } from "./view";
 import { isLooks } from "./styling";
 import type { Asked, Styling, View } from "./wire";
@@ -290,17 +290,23 @@ export const NOT_SHOWN_LINK = `${NOT_SHOWN} The link opens it in the playground 
 export const SHOWN =
   "Shown in the conversation by the viewer app, which says what loaded, or what could not, once it is on screen.";
 
-/** An accent as a look wears it, in the higher-contrast mode where it is. */
-const accentSaid = ({ accent, highContrast }: Styling): string =>
-  `the accent ${accent}${highContrast ? " in the higher-contrast mode" : ""}`;
+/**
+ * An accent as a look wears it: with what fills a control under the pointer where that
+ * is not the accent, or in the higher-contrast mode where it is.
+ */
+const accentSaid = ({ accent, accentFill, highContrast }: Styling): string =>
+  `the accent ${accent}${accentFill ? `, filling a control with ${accentFill}` : ""}${highContrast ? " in the higher-contrast mode" : ""}`;
 
 /** What a look that was asked for is said as, so the model knows what the page wears. */
 const lookSaid = (asked: Asked): string => {
   if (isLooks(asked)) {
     const { light, dark } = asked;
+    const inDark = dark.accentFill
+      ? `${dark.accent}, filling a control with ${dark.accentFill}, in a dark one`
+      : `${dark.accent}${dark.highContrast ? " in the higher-contrast mode" : ""} in a dark one`;
     const accents = light.accent
-      ? `${accentSaid(light)} in a light view, and ${dark.accent} in a dark one`
-      : `Clover's own accent in a light view, and ${dark.accent} in a dark one`;
+      ? `${accentSaid(light)} in a light view, and ${inDark}`
+      : `Clover's own accent in a light view, and ${inDark}`;
     return `Styled as asked, in the host's theme: ${accents}${dark.font ? `; the font ${dark.font}` : ""}.`;
   }
   const { theme, accent, font } = asked;
@@ -319,9 +325,17 @@ const lookSaid = (asked: Asked): string => {
 const pageSaid = (asked: Asked): string => {
   if (isLooks(asked)) {
     const light = cssOf(asked.light);
+    const modes = [asked.light, asked.dark].map(
+      (look) => pageLook(look).highContrast === true,
+    );
+    const where = modes.every(Boolean)
+      ? "either"
+      : modes[0]
+        ? "a light one"
+        : "a dark one";
     return `In a light page it is the page's CSS${light ? `: ${light}` : ", none, as it is Clover's own accent"}; in a dark one, ${cssOf(asked.dark)}${
-      asked.light.highContrast
-        ? " And, in a light one, `highContrast` on the Viewer or the Root."
+      modes.some(Boolean)
+        ? ` And, in ${where}, \`highContrast\` on the Viewer or the Root.`
         : ""
     }`;
   }
@@ -330,7 +344,7 @@ const pageSaid = (asked: Asked): string => {
     css
       ? `In a page it is the page's CSS: ${css}`
       : "In a page it is Clover's own colors, which need no CSS."
-  }${asked.highContrast ? " And `highContrast` on the Viewer or the Root." : ""}`;
+  }${pageLook(asked).highContrast ? " And `highContrast` on the Viewer or the Root." : ""}`;
 };
 
 /** And what keeps it: each call says its own look, and one that says none is the host's. */

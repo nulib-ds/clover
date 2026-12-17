@@ -698,8 +698,9 @@ test("axe: nothing wrong in a book in the dark palette, in a light host", async 
  * An accent and a font of a conversation's own, each as the ready server resolves it, in a
  * light host: one whose text takes a darker step, one that cannot fill a control under a
  * white glyph, so the view is in Clover's higher-contrast mode, one worn as it is with a
- * font, one worn lighter on the dark palette, and, in a dark host, one asked for with no
- * theme, worn lighter as that host's is dark. In the states that show the most in the
+ * font, one worn lighter on the dark palette, filling its controls itself, one there in
+ * the higher-contrast mode, as it carries no white glyph, and, in a dark host, one asked
+ * for with no theme, worn lighter as that host's is dark. In the states that show the most in the
  * accent: what is chosen in Items, an annotation picked, the Gallery's grid, a video's
  * controls, and views side by side.
  */
@@ -739,6 +740,16 @@ const ASKED_LOOKS = [
     look: "the dark palette with that purple, worn lighter",
     styling: { theme: "dark", accent: "#4e2a84" },
     wears: { theme: "dark", highContrast: false, font: HOST_FONT },
+  },
+  {
+    look: "the dark palette with an orange, in the higher-contrast mode",
+    styling: { theme: "dark", accent: "#e77500" },
+    wears: {
+      theme: "dark",
+      highContrast: true,
+      accent: "#e77500",
+      font: HOST_FONT,
+    },
   },
   {
     look: "that purple in a dark host, worn lighter",
