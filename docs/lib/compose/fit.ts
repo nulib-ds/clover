@@ -16,6 +16,7 @@ import {
 import type { Structure } from "docs/lib/compose/structure";
 import {
   type Meaning,
+  NAMES_NO_MANIFEST,
   hasOf,
   needsWrong,
   readNeeds,
@@ -611,10 +612,7 @@ export function fit({
           : `${templateSaid("Default")}: its annotations are in pages not read here, and the Viewer opens what the first one targets`,
         { viewer: {} },
       );
-    return {
-      ok: false,
-      says: "Its annotations name no Manifest, and Clover opens annotations in the Manifest each one's target is `partOf`: give each target a `partOf` naming its Manifest.",
-    };
+    return { ok: false, says: NAMES_NO_MANIFEST };
   }
 
   // A Collection: the Gallery, whose lightbox opens each member with what it has.
