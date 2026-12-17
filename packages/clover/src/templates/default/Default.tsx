@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 
 import * as Clover from "../../parts";
 import type {
+  CanvasControlsConfig,
   CloverCanvasOptions,
   PanelLayout,
   PanelSection,
@@ -9,6 +10,7 @@ import type {
   ItemsLayout,
   RootProps,
 } from "../../parts";
+import { bodyControls } from "../shared/bodyControls";
 import { PanelPane, usePanelPane } from "../shared/PanelPane";
 import { BESIDE_REM, PAGE_MIN, useWideEnough } from "../shared/useSlide";
 import { useFollowFocus } from "../shared/useFollowFocus";
@@ -113,6 +115,12 @@ export type DefaultProps = Omit<RootProps, "children"> & {
    * The Body's `collapseControls`.
    */
   collapseControls?: "auto" | "always";
+  /**
+   * Which of the Body's controls it shows, as the Body's `controls` takes them: `false`
+   * for none of them, or some (`{ fullPage: false }`). The panel's toggle stays among
+   * them. Default `true`.
+   */
+  controls?: boolean | CanvasControlsConfig;
   /** The Body's Canvas `options`: its gestures, zoom limits and motion. */
   canvasOptions?: CloverCanvasOptions;
 };
@@ -151,6 +159,7 @@ export function Default({
   animatePanes,
   fill = false,
   collapseControls,
+  controls,
   canvasOptions,
   ...root
 }: DefaultProps) {
@@ -245,6 +254,7 @@ export function Default({
                 key="body"
                 className="clover-template-default-body"
                 collapseControls={collapseControls}
+                controls={bodyControls(controls)}
                 options={canvasOptions}
               >
                 {panel && !docked && pane.toggle}

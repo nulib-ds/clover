@@ -310,6 +310,8 @@ describe("catalog", () => {
       "animatePanes",
       // Its lightbox's Body's, when the view's controls wait behind More.
       "collapseControls",
+      // Its lightbox's Body's controls, some left out (Mat, 2026-12-17: "Yes, add it").
+      "controls",
       "size",
       "height",
       "gap",

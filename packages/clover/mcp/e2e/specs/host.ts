@@ -96,6 +96,8 @@ export type Asked = {
   width?: number;
   can?: string[];
   refuse?: string[];
+  /** `1`: the host's frame may go full screen, and the app's inside it. */
+  fullscreen?: 1;
 };
 
 /** The test host's address for what a test asks of it. */

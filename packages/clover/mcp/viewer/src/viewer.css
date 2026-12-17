@@ -189,7 +189,7 @@ main[data-beside] {
 }
 
 /* The Default template sets its Body's height on itself: here, the page's. */
-.clover-template-default:not([data-fill], [data-fill-screen], :fullscreen) {
+.clover-template-default:not([data-fill]) {
   --clover-body-height: inherit;
 }
 
@@ -205,9 +205,6 @@ main[data-beside] {
  */
 .clover-template-gallery {
   box-sizing: border-box;
-}
-
-.clover-template-gallery:not([data-fill-screen]) {
   max-height: var(--frame-tall);
 }
 
@@ -220,38 +217,8 @@ main[data-beside] {
   padding: var(--clover-items-ring-room, 4px);
 }
 
-.clover-template-gallery:not([data-fill-screen]):has(
-    > .clover-template-lightbox:not([hidden])
-  ) {
+.clover-template-gallery:has(> .clover-template-lightbox:not([hidden])) {
   height: var(--frame-tall);
-}
-
-/*
- * A view that fills the frame. A frame is seldom allowed full screen, and there Clover's
- * Full screen fills the window in its place (`lib/fullscreen.ts`, since 4.13.2), which
- * here is the frame: the view is fixed over the page, out of its flow, so the page under
- * it would measure nothing tall, and a host that makes the frame as tall as the app says
- * would shut the frame on the view. The page keeps the height the frame had as the view
- * began to fill it (`data-filled` and `--filled-tall`, a figure `app.ts` reads once: the
- * frame's height as it goes, `100vh`, would have a host that makes its frame other than
- * it is told resize it over and over). And the view keeps within the frame, scrolling
- * in itself what a short frame does not hold, as a browser has an element in full
- * screen (its `min-height: 0`): the Default template's least height would have it grow
- * past the frame, where nothing scrolls while a view fills it. It keeps its room too: a
- * layout's Root the room the page gave it, and the Gallery its own inset, where Clover
- * gives a view that fills the window what a screen keeps for itself (a notch), and a
- * frame has none.
- */
-:root[data-filled] {
-  min-height: var(--filled-tall);
-}
-
-:is(.clover-root, .clover-canvas)[data-fill-screen] {
-  min-height: 0;
-}
-
-:is(clover-root, .clover-template-gallery)[data-fill-screen] {
-  padding: var(--clover-inset, 1.618rem);
 }
 
 /*

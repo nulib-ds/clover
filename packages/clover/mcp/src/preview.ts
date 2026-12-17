@@ -93,7 +93,14 @@ import {
 import { cssOf, pageLook, restyle, type Restyled } from "./restyle";
 import { viewOf } from "./view";
 import { isLooks } from "./styling";
-import type { Asked, Styling, View } from "./wire";
+import {
+  FULL_SCREEN_PARTS,
+  noControls,
+  type Asked,
+  type Styling,
+  type View,
+  type ViewElement,
+} from "./wire";
 
 export const PREVIEW_TOOL = "clover_preview_layout";
 
@@ -350,6 +357,24 @@ const pageSaid = (asked: Asked): string => {
 /** And what keeps it: each call says its own look, and one that says none is the host's. */
 export const STYLED_EACH_CALL =
   "Give `styling` again with each call to keep this look: a call without it follows the host's theme and font.";
+
+/**
+ * And where a layout asked for a view's controls: all of them are shown but Full screen,
+ * which the app leaves out of every view in the conversation (Mat, 2026-12-17: "make sure
+ * clover mcp always disables full screen in all instances").
+ */
+export const NO_FULL_SCREEN =
+  "Its controls are shown without Full screen, which the viewer app never offers in the conversation.";
+
+/** Whether a view asks for the controls of a part that would offer Full screen. */
+const asksControls = (elements: ViewElement[]): boolean =>
+  elements.some(
+    ({ tag, attrs, children }) =>
+      ((FULL_SCREEN_PARTS as readonly string[]).includes(tag) &&
+        attrs?.controls !== undefined &&
+        !noControls(attrs.controls)) ||
+      asksControls(children ?? []),
+  );
 
 /**
  * The homepage's playground, opened on a Viewer layout's resource in its template: what
@@ -832,7 +857,11 @@ export async function preview(
       answer: {
         ...answer,
         shown: true,
-        notes: [...notes, SHOWN],
+        notes: [
+          ...notes,
+          ...(asksControls(view.elements) ? [NO_FULL_SCREEN] : []),
+          SHOWN,
+        ],
       },
       described,
       view,

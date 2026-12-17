@@ -4,12 +4,15 @@
  * It holds the frame the app runs in, writes the app's HTML into it, so the app's
  * document takes this page's policy, and passes messages between the host and the app.
  *
- * `?frame=srcdoc` gives the app's HTML as the frame's `srcdoc` instead of writing it.
+ * `?frame=srcdoc` gives the app's HTML as the frame's `srcdoc` instead of writing it, and
+ * `?fullscreen=1` lets the frame go full screen, as the host's lets this page.
  * Every refusal the policy makes in the app's document is kept in `window.violations`,
  * for a test to read.
  */
 const HOST = new URL(document.referrer).origin;
 const SRCDOC = new URLSearchParams(location.search).get("frame") === "srcdoc";
+const FULLSCREEN =
+  new URLSearchParams(location.search).get("fullscreen") === "1";
 
 const READY = "ui/notifications/sandbox-proxy-ready";
 const RESOURCE = "ui/notifications/sandbox-resource-ready";
@@ -28,6 +31,8 @@ const inner = document.createElement("iframe");
 inner.title = "Clover IIIF Viewer";
 // As the specification has it: scripts and its own origin, and no downloads or new windows.
 inner.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms");
+// Before it is in the page: the document it holds is allowed what it was created with.
+if (FULLSCREEN) inner.allow = "fullscreen";
 document.body.append(inner);
 
 /*

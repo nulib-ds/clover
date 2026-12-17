@@ -11,6 +11,7 @@ import React, {
 
 import * as Clover from "../../parts";
 import type {
+  CanvasControlsConfig,
   CloverCanvasOptions,
   PanelLayout,
   PanelSection,
@@ -131,6 +132,13 @@ export type DocumentProps = Omit<RootProps, "children"> & {
    * The Body's `collapseControls`.
    */
   collapseControls?: "auto" | "always";
+  /**
+   * Which of the Body's controls it shows, as the Body's `controls` takes them: `false`
+   * for none of them, or some (`{ fullPage: false }`). It leaves controls out of Document's
+   * own, the view's in its full viewer and a video's full screen, and never adds one: its
+   * pages show none of the view's. Default `true`.
+   */
+  controls?: boolean | CanvasControlsConfig;
   /** The Body's Canvas `options`: its gestures, zoom limits and motion. */
   canvasOptions?: CloverCanvasOptions;
   /**
@@ -171,6 +179,7 @@ export function Document({
   storageKey = "clover-template-document",
   animatePanes,
   collapseControls,
+  controls,
   canvasOptions,
   defaultAnnotationsShown,
   pageLayout = true,
@@ -210,6 +219,7 @@ export function Document({
         storageKey={storageKey}
         animatePanes={animatePanes}
         collapseControls={collapseControls}
+        controls={controls}
         canvasOptions={canvasOptions}
         defaultAnnotationsShown={defaultAnnotationsShown}
         pageLayout={pageLayout}
@@ -260,6 +270,7 @@ function DocumentLayout({
   partOfCollection,
   panelLabels,
   collapseControls,
+  controls,
   canvasOptions,
   defaultAnnotationsShown,
   pageLayout,
@@ -279,6 +290,7 @@ function DocumentLayout({
   | "partOfCollection"
   | "panelLabels"
   | "collapseControls"
+  | "controls"
   | "canvasOptions"
   | "defaultAnnotationsShown"
   | "pageLayout"
@@ -1027,6 +1039,7 @@ function DocumentLayout({
           {/* The pages, a Body entry for each view, the one in view live. */}
           <Sheets
             collapseControls={collapseControls}
+            controls={controls}
             canvasOptions={canvasOptions}
             expanded={full}
             onExpandedChange={setExpanded}

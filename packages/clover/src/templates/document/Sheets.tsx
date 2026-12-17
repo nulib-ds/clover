@@ -7,6 +7,7 @@ import React, {
 } from "react";
 
 import * as Clover from "../../parts";
+import { bodyControls } from "../shared/bodyControls";
 import { mediaOf } from "./media";
 
 /**
@@ -105,6 +106,7 @@ const ratioOf = (canvas: Canvas) => {
 
 export function Sheets({
   collapseControls,
+  controls,
   canvasOptions,
   expanded = false,
   onExpandedChange,
@@ -114,6 +116,8 @@ export function Sheets({
 }: {
   /** The Body's, as the template is given them. */
   collapseControls?: "auto" | "always";
+  /** Which of its own controls the Body shows (`bodyControls`): the Viewer's `controls`. */
+  controls?: boolean | Clover.CanvasControlsConfig;
   canvasOptions?: Clover.CloverCanvasOptions;
   /**
    * The full viewer: the live Canvas over the whole of the column's view, the sheets
@@ -1118,16 +1122,17 @@ export function Sheets({
             /*
              * The view's controls (zoom, the turns, reset, full screen) only in the full
              * viewer, a video's its player's; among the pages the Canvas keeps its own
-             * (Choice; `OWN_CONTROLS`). Open at once: the
-             * sheet's still is its placeholder.
+             * (Choice; `OWN_CONTROLS`). Those the Viewer's `controls` leaves (`bodyControls`).
+             * Open at once: the sheet's still is its placeholder.
              */
-            controls={
+            controls={bodyControls(
+              controls,
               mediaOf(sheets[position]?.canvases ?? []) === "video"
                 ? VIDEO_CONTROLS
                 : expanded
                   ? VIEW_CONTROLS
-                  : OWN_CONTROLS
-            }
+                  : OWN_CONTROLS,
+            )}
             placeholder={false}
             options={canvasOptions}
             /*

@@ -355,19 +355,6 @@ const STATES: State[] = [
     ready: titled("Simple Manifest - Book"),
   },
   {
-    // Full screen in a frame not allowed it: the Viewer fixed over the frame's page.
-    name: "a book filling the frame in place of full screen",
-    asked: { content: BOOK },
-    ready: async (page) => {
-      await shown(page);
-      await app(page).getByRole("button", { name: "Full screen" }).click();
-      await expect(app(page).locator("html")).toHaveAttribute(
-        "data-filled",
-        "",
-      );
-    },
-  },
-  {
     name: "a Collection",
     asked: { content: SHELF },
     answers: shelved,

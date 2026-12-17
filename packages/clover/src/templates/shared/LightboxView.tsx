@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 
 import * as Clover from "../../parts";
+import { bodyControls } from "./bodyControls";
 import type { LightboxProps } from "./Lightbox";
 import { PanelPane, usePanelPane } from "./PanelPane";
 import { useFollowFocus } from "./useFollowFocus";
@@ -31,6 +32,7 @@ export default function LightboxView({
   storageKey,
   animatePanes,
   collapseControls,
+  controls,
   canvasOptions,
   placeholder,
   caption = true,
@@ -103,6 +105,7 @@ export default function LightboxView({
         <Clover.Body
           className="clover-template-lightbox-body"
           collapseControls={collapseControls}
+          controls={bodyControls(controls)}
           options={canvasOptions}
           placeholder={placeholder}
         >

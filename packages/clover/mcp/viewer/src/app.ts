@@ -9,6 +9,7 @@
 import {
   applyHostFonts,
   type App,
+  type McpUiAppCapabilities,
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps";
 import {
@@ -24,6 +25,8 @@ import {
   type Theme,
 } from "../../src/styling";
 import {
+  FULL_SCREEN_PARTS,
+  noControls,
   STYLING_KEY,
   WEB_TOOL,
   type Asked,
@@ -58,6 +61,42 @@ import {
 } from "./through-server";
 
 export const APP_NAME = "Clover IIIF Viewer";
+
+/**
+ * What the app tells its host it offers (`ui/initialize`): its tool, whose description
+ * changes with the work displayed, and the one display mode it supports, in the
+ * conversation's flow. A host "MUST NOT switch the View to a display mode that does not
+ * appear in its appCapabilities.availableDisplayModes" (the MCP Apps specification,
+ * 2026-01-26), so none makes it full screen (Mat, 2026-12-17: "make sure clover mcp
+ * always disables full screen in all instances").
+ */
+export const APP_CAPABILITIES = {
+  tools: { listChanged: true },
+  availableDisplayModes: ["inline"],
+} satisfies McpUiAppCapabilities;
+
+/** Clover's elements that would offer Full screen among their controls. */
+const HAS_FULL_SCREEN = FULL_SCREEN_PARTS.join(", ");
+
+/** The controls a view keeps in a frame: every one but Full screen. */
+export const IN_A_FRAME = Object.freeze({ fullPage: false });
+
+/**
+ * Full screen is off in every view the app shows (Mat, 2026-12-17: "make sure clover mcp
+ * always disables full screen in all instances"): each part that would offer it among
+ * its controls is told to leave it out, whatever a layout gave it. One given no controls
+ * (`controls="false"`) offers none, and is left as it is: the property wins over the
+ * attribute, and would give it the others back.
+ */
+const withoutFullScreen = (elements: HTMLElement[]) => {
+  for (const element of elements)
+    for (const each of [
+      ...(element.matches(HAS_FULL_SCREEN) ? [element] : []),
+      ...element.querySelectorAll<HTMLElement>(HAS_FULL_SCREEN),
+    ])
+      if (!noControls(each.getAttribute("controls")))
+        (each as HTMLElement & { controls?: unknown }).controls = IN_A_FRAME;
+};
 
 export const DISPLAYED_WORK_TOOL = "get_displayed_work";
 
@@ -1066,6 +1105,7 @@ export const start = async (
         root.setAttribute("storage-key", "false");
     }
     withoutDownload(elements);
+    withoutFullScreen(elements);
     fills()?.toggleAttribute("fill", fixed);
     // Several side by side share the frame's width: each is sized for its share.
     main.toggleAttribute("data-beside", roots.length > 1);
@@ -1320,40 +1360,13 @@ export const start = async (
     publish();
   };
 
-  /**
-   * A view that fills the frame in place of full screen, which a frame is seldom allowed
-   * (Clover's `lib/fullscreen.ts`: the view fixed over the page, `data-fill-screen`). The
-   * page is marked while one does, and keeps the height the frame had as the view began
-   * to fill it (`--filled-tall`, `viewer.css`): out of the page's flow, the view would
-   * leave the page nothing tall, and the host is told the page's height. That height is
-   * a figure, read once and rounded up as the host is told it, never the frame's height
-   * as it goes (`100vh`): a host that makes its frame a little taller or shorter than it
-   * is told would then be told again, and again, and the frame would grow or shrink by
-   * itself. Clover says when a view fills the window and when it stops with
-   * `fullscreenchange`, as a browser does of full screen itself.
-   */
-  const fill = () => {
-    const root = doc.documentElement;
-    const filled = !!doc.querySelector("[data-fill-screen]");
-    if (!filled) {
-      root.style.removeProperty("--filled-tall");
-    } else if (!root.hasAttribute("data-filled")) {
-      const frame = doc.defaultView;
-      const tall = frame?.visualViewport?.height ?? frame?.innerHeight ?? 0;
-      root.style.setProperty("--filled-tall", `${Math.ceil(tall)}px`);
-    }
-    root.toggleAttribute("data-filled", filled);
-  };
-
   doc.addEventListener("click", saveFile, true);
   doc.addEventListener("click", openLink);
   doc.addEventListener("securitypolicyviolation", refuse);
-  doc.addEventListener("fullscreenchange", fill);
   const stop = () => {
     doc.removeEventListener("click", saveFile, true);
     doc.removeEventListener("click", openLink);
     doc.removeEventListener("securitypolicyviolation", refuse);
-    doc.removeEventListener("fullscreenchange", fill);
     stopImages();
     media.stop();
   };

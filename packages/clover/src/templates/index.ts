@@ -43,6 +43,9 @@ export {
   useWideEnough,
 } from "./shared/useSlide";
 
+// The Body's controls, as the Viewer's `controls` leaves them.
+export { bodyControls } from "./shared/bodyControls";
+
 // The Gallery's lightbox, and the annotations it walks.
 export { Lightbox, preloadLightbox } from "./shared/Lightbox";
 export type { LightboxProps } from "./shared/Lightbox";

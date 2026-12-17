@@ -18,6 +18,7 @@ import {
   webUri,
 } from "../../src/wire";
 import {
+  APP_CAPABILITIES,
   CANCELED,
   contentOf,
   COULD_NOT_SHOW,
@@ -27,6 +28,7 @@ import {
   DISPLAYED_WORK_DESCRIPTION,
   DISPLAYED_WORK_TOOL,
   FILE_NOT_SAVED,
+  IN_A_FRAME,
   LINK_NOT_OPENED,
   loadedMedia,
   loadingMedia,
@@ -201,7 +203,6 @@ beforeEach(() => {
   document.documentElement.removeAttribute("data-theme");
   document.documentElement.removeAttribute("data-high-contrast");
   document.documentElement.removeAttribute("data-fixed-height");
-  document.documentElement.removeAttribute("data-filled");
   document.documentElement.removeAttribute("data-host-ground");
   document.documentElement.removeAttribute("style");
   document.getElementById("__mcp-host-fonts")?.remove();
@@ -263,6 +264,13 @@ describe("the viewer app", () => {
     });
     expect(status()).toBe("Loading the viewer.");
     expect(viewer()).toBeNull();
+  });
+
+  it("tells its host it is shown inline alone, so no host makes it full screen", () => {
+    expect(APP_CAPABILITIES).toEqual({
+      tools: { listChanged: true },
+      availableDisplayModes: ["inline"],
+    });
   });
 
   it("shows a tool's result in the Viewer", async () => {
@@ -997,73 +1005,6 @@ describe("the viewer app", () => {
     ).toBe("500px");
   });
 
-  it("marks the page while a view fills the frame in place of full screen", async () => {
-    const { app, asApp } = host();
-    await start(asApp, { fetcher });
-    app.ontoolresult!(result(MANIFEST));
-    const marked = () => document.documentElement.hasAttribute("data-filled");
-    expect(marked()).toBe(false);
-
-    // As Clover does where an element cannot go full screen (`lib/fullscreen.ts`).
-    viewer()!.setAttribute("data-fill-screen", "");
-    document.dispatchEvent(new Event("fullscreenchange"));
-    expect(marked()).toBe(true);
-
-    viewer()!.removeAttribute("data-fill-screen");
-    document.dispatchEvent(new Event("fullscreenchange"));
-    expect(marked()).toBe(false);
-
-    // Full screen itself, in a frame allowed it, is the browser's: nothing is marked.
-    document.dispatchEvent(new Event("fullscreenchange"));
-    expect(marked()).toBe(false);
-  });
-
-  it("holds the height the frame had as a view began to fill it, as a figure", async () => {
-    const { app, asApp } = host();
-    await start(asApp, { fetcher });
-    app.ontoolresult!(result(MANIFEST));
-    const held = () =>
-      document.documentElement.style.getPropertyValue("--filled-tall");
-    const tall = vi.spyOn(window, "innerHeight", "get");
-    expect(held()).toBe("");
-
-    // A frame's height may fall between two pixels: rounded up, as the host is told it.
-    tall.mockReturnValue(599.4);
-    viewer()!.setAttribute("data-fill-screen", "");
-    document.dispatchEvent(new Event("fullscreenchange"));
-    expect(held()).toBe("600px");
-
-    // A host that makes the frame other than it was told: the figure stays, so the
-    // host is told nothing new, and the frame does not grow or shrink by itself.
-    tall.mockReturnValue(616);
-    document.dispatchEvent(new Event("fullscreenchange"));
-    window.dispatchEvent(new Event("resize"));
-    expect(held()).toBe("600px");
-
-    viewer()!.removeAttribute("data-fill-screen");
-    document.dispatchEvent(new Event("fullscreenchange"));
-    expect(held()).toBe("");
-
-    // The next view to fill it reads the frame's height anew.
-    viewer()!.setAttribute("data-fill-screen", "");
-    document.dispatchEvent(new Event("fullscreenchange"));
-    expect(held()).toBe("616px");
-    viewer()!.removeAttribute("data-fill-screen");
-    document.dispatchEvent(new Event("fullscreenchange"));
-    tall.mockRestore();
-  });
-
-  it("no longer marks the page once it is stopped", async () => {
-    const { app, asApp } = host();
-    const stop = await startApp(asApp, { fetcher });
-    app.ontoolresult!(result(MANIFEST));
-    stop();
-
-    viewer()!.setAttribute("data-fill-screen", "");
-    document.dispatchEvent(new Event("fullscreenchange"));
-    expect(document.documentElement.hasAttribute("data-filled")).toBe(false);
-  });
-
   /**
    * Presses the link in `html`, and says whether the app kept the frame from following it
    * (`prevented`) and whether the press came to the link's own handler (`reached`), as it
@@ -1458,6 +1399,84 @@ describe("the viewer app", () => {
       opens.app.ontoolresult!(layout());
       expect(downloads()).toEqual([null, null, null, null]);
       expect(document.querySelector("clover-download")).not.toBeNull();
+    });
+
+    it("leaves Full screen out of every part that would offer it, whatever the layout gave", async () => {
+      const { app, asApp } = host();
+      await start(asApp, { fetcher });
+      const offering = (attrs?: Record<string, string>) =>
+        ["clover-body", "clover-canvas", "clover-scene", "clover-timeline"].map(
+          (tag) => ({ tag, ...(attrs && { attrs }) }),
+        );
+
+      app.ontoolresult!(
+        drawn(
+          root(MANIFEST, ...offering(), {
+            tag: "section",
+            children: offering({ controls: "" }),
+          }),
+          ...offering({ controls: "true" }),
+          { tag: "clover-body", attrs: { controls: " False " } },
+          { tag: "clover-items" },
+        ),
+      );
+
+      const told = (tag: string) =>
+        [...document.querySelectorAll(tag)].map(
+          (each) => (each as HTMLElement & { controls?: unknown }).controls,
+        );
+      // Each keeps every control but Full screen, its controls asked for or not.
+      for (const tag of ["clover-canvas", "clover-scene", "clover-timeline"])
+        expect(told(tag), tag).toEqual([IN_A_FRAME, IN_A_FRAME, IN_A_FRAME]);
+      // A Body given none keeps none: the property would give it the rest back.
+      expect(told("clover-body")).toEqual([
+        IN_A_FRAME,
+        IN_A_FRAME,
+        IN_A_FRAME,
+        undefined,
+      ]);
+      expect(IN_A_FRAME).toEqual({ fullPage: false });
+      // A part that offers no Full screen is told nothing.
+      expect(told("clover-items")).toEqual([undefined]);
+    });
+
+    it("leaves Full screen out of the Viewer in each template, as of the parts", async () => {
+      const { app, asApp } = host();
+      await start(asApp, { fetcher });
+      const told = () =>
+        [...document.querySelectorAll("clover-viewer")].map(
+          (each) => (each as HTMLElement & { controls?: unknown }).controls,
+        );
+
+      // A resource alone, which opens in the Viewer.
+      app.ontoolresult!(result(MANIFEST));
+      expect(told()).toEqual([IN_A_FRAME]);
+
+      // A layout's Viewers in each template, its controls asked for or not; but the one
+      // given none, which the property would give the rest back.
+      app.ontoolresult!(
+        drawn(
+          ...["default", "document", "gallery"].map((template) => ({
+            tag: "clover-viewer",
+            attrs: { "iiif-content": MANIFEST, template },
+          })),
+          {
+            tag: "clover-viewer",
+            attrs: { "iiif-content": MANIFEST, controls: "" },
+          },
+          {
+            tag: "clover-viewer",
+            attrs: { "iiif-content": MANIFEST, controls: "false" },
+          },
+        ),
+      );
+      expect(told()).toEqual([
+        IN_A_FRAME,
+        IN_A_FRAME,
+        IN_A_FRAME,
+        IN_A_FRAME,
+        undefined,
+      ]);
     });
 
     it("fills a frame of a fixed height with the one Viewer in its Default template, and nothing else", async () => {

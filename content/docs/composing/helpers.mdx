@@ -1524,6 +1524,15 @@ export function MyItemsViewer(props) {
 
 </Example>
 
+### The Body's controls
+
+The Viewer's `controls` reaches each template's Body through `bodyControls`, so it leaves
+out the same controls in every template.
+
+| Helper                        | Description                                                                                                                                                                                                                                                                                                       |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bodyControls(controls, own)` | Returns the Body's `controls` for a template: the template's own (`own`, a value for each of the Body's controls, else every one), less each that `controls` sets `false`, or every one where it is `false`. It never adds one, and the Body keeps what the template puts among its controls, as the PanelToggle. |
+
 ### Lightbox
 
 | Helper                  | Description                                                                                                                                                               |
