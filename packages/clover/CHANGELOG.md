@@ -64,6 +64,15 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A floating pane follows a finger's drag at any speed, from anywhere in it.** On a
+  phone, a slow drag back off a floating pane's edge that started in a box that scrolls
+  inside it (the Panel's open section since 4.14.6, a Search's results or a
+  Transcript's list, Document's aside) was taken by the browser, which let it go
+  midway, and the pane sprang back open; only a quick flick closed it. Each such box now
+  leaves a sideways drag to the pane while the pane floats, and still scrolls up and
+  down. Nothing to change. Budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`), for the rules' few bytes: Default to first view 105,550 B
+  gzip, Document 113,150 B, and a `<clover-viewer>` in Document 161,000 B.
 - **The Panel's sections sit in the viewer app as close as Clover sets them.** The
   viewer app, which shows Clover's Viewer in a conversation for Clover's MCP server and
   for a server of your own through `CloverUIResource`, laid out the elements of a

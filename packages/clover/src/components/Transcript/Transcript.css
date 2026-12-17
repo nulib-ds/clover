@@ -167,6 +167,14 @@
 }
 
 /*
+ * In a pane floating over the page, a finger's drag sideways is the pane's, at any speed,
+ * as in an open section's box (`ui/Sections.css`).
+ */
+:where(.clover-split-pane[data-float="over"]) .clover-transcript-scroll {
+  touch-action: pan-y;
+}
+
+/*
  * The box shows that it scrolls, faintly, as Search's results do: a soft shadow at its
  * top once it has scrolled, and at its foot while there is more, holding at its edges
  * (sticky) and taking no room. Its scroll drives them, no script; where that is not

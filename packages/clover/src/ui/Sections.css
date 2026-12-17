@@ -543,6 +543,18 @@ button.clover-sections-scroll-next {
   scroll-padding-block: var(--clover-space-s);
 }
 
+/*
+ * In a pane floating over the page, a finger's drag sideways is the pane's, back off its
+ * edge, at any speed (`dragToClose.ts`). A browser reads `touch-action` only as far up as
+ * the nearest box that scrolls, so the pane's `pan-y` stops at this box: without its own,
+ * the browser took a slow drag here for itself and let it go midway. Held Search and
+ * Transcript lists, and Document's boxes, say the same. Where the box does not scroll
+ * (no `data-fit`), it changes nothing: the pane's `pan-y` reaches it anyway.
+ */
+:where(.clover-split-pane[data-float="over"]) .clover-sections-panel {
+  touch-action: pan-y;
+}
+
 /* An accordion's box keeps its `s` inside and its `m` under its content. */
 .clover-sections[data-fit][data-layout="accordion"] .clover-sections-panel {
   --clover-sections-inline: var(--clover-space-s);

@@ -1059,8 +1059,17 @@ every rule below.
   that motion running and leaves it be. Never clear the drag's `translate` under the
   slide (`reset` waits for a drag's way out to finish): it did, and the pane jumped back
   to where it opened before sliding away. A drag follows from where it is told to be one,
-  never jumping the slop. `e2e` has no drag; the unit tests and a frame-by-frame log of a
-  synthetic touch drag in Chromium, and a real one in the iOS Simulator, checked it.
+  never jumping the slop. A box that scrolls inside a pane that floats (the Panel's open
+  section, a held Search or Transcript list, Document's aside and thumbnails) says
+  `touch-action: pan-y` itself while the pane floats, in its own sheet: a browser reads
+  `touch-action` only as far up as the nearest box that scrolls, so the pane's stops
+  there, and a slow drag inside was the browser's, which let it go midway and the pane
+  sprang back (from 4.14.6, whose open section scrolls in its own box, to 2026-12-17; Mat:
+  "the drag should be smooth and natural feeling regardless of its speed"). A new box
+  that scrolls in such a pane takes the same rule. `e2e/specs/mobile.spec.ts` drags as a
+  finger does, slowly, through Chromium's own input (CDP touches, the `android` project),
+  from inside such boxes; a synthetic `PointerEvent`, as `split-layouts.spec.ts` fires,
+  skips `touch-action`, so it never saw this. A real drag in the iOS Simulator checks it too.
 - **The panel over the page** (2026-10-27; the Split's since 2026-12-04): a pane over
   the others, the wash beside it and their reduced-motion rule are `Split.css`'s
   (`components/Split/`, in `styles.css`), on `data-float="over"` and

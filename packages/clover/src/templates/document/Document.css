@@ -480,6 +480,20 @@
 }
 
 /*
+ * Floating over the page, a finger's drag sideways is the pane's, back off its edge, at
+ * any speed, as in an open section's box (`ui/Sections.css`): the browser reads the pane's
+ * `touch-action` only as far as the box inside it that scrolls, the aside's or the
+ * thumbnails' (below).
+ */
+.clover-split-pane[data-float="over"]
+  > :is(
+    .clover-template-document-aside-scroll,
+    .clover-template-document-thumbnails
+  ) {
+  touch-action: pan-y;
+}
+
+/*
  * A part that holds its field in view (`sticky`: the Transcript) scrolls its own list
  * under it (`Transcript.css`), and the aside, its title and the field stay where they
  * are: so the part takes the room left under the title, and its list reaches across the
