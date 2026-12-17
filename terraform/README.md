@@ -8,42 +8,27 @@ MCP service (`mcp.tf`, below). The site's files are deployed by GitHub Actions
 (`.github/workflows/deploy-s3.yml`), and so is the service's code
 (`.github/workflows/deploy-mcp.yml`), never by Terraform.
 
-## Before the next apply
-
-Two changes were made in AWS by hand, so Terraform's record of the site (its state, last
-written 2026-10-28) does not hold them:
-
-- The response headers policy became `Managed-CORS-with-preflight-and-SecurityHeadersPolicy`
-  in the console on 2026-11-16 (`CORS.md`), and `main.tf` was changed to match. Nothing to
-  do: Terraform reads the live distribution before it plans.
-- The function `clover-iiif-library-northwestern-edu-response-headers` was created with the
-  AWS CLI on 2026-12-10 and attached to the distribution as `viewer-response`. Terraform
-  does not know it exists: an apply would try to create it, and AWS would refuse, as the
-  name is taken. **Import it first** (step 3 below), once.
-
-That apply is also the first with Clover's MCP service, which needs more than an apply
-has needed before (below, "Its first apply"). Make it, and the rest of "Its first apply",
-from the branch of the pull request that adds the service, before it merges. The merge
-then releases the first version that carries the function, and the deploy puts it on the
-function minutes later (until then the address answers 503, saying the service is not
-there yet), so the docs that give the address go live with a service behind it.
-`terraform init -upgrade` (step 2) writes `.terraform.lock.hcl` anew, for the providers
-`main.tf` names now: commit it to that branch, so it merges with the rest.
-
-Once the import is done and an apply has gone through, delete this section.
-
 ## Applying
 
 Terraform 1.7.4 wrote the state; any 1.5 or later reads it.
 
-1. Install Terraform and sign in:
+1. Install Terraform and sign in with the production account's Administrator role. Its
+   Power User role, which the `production` profile takes, can make everything here but
+   IAM roles, which the MCP service has two of, and a plan cannot even read them with it
+   (2026-12-17: `iam:ListOpenIDConnectProviders` refused). A `production-admin` profile
+   takes the same account's `AWSAdministratorAccess`; the second command adds it, once,
+   from the `production` profile:
 
    ```bash
    brew install hashicorp/tap/terraform
    ```
 
    ```bash
-   aws sso login --profile production
+   for key in sso_start_url sso_region sso_account_id region; do aws configure set $key "$(aws configure get $key --profile production)" --profile production-admin; done && aws configure set sso_role_name AWSAdministratorAccess --profile production-admin
+   ```
+
+   ```bash
+   aws sso login --profile production-admin
    ```
 
 2. Set up the folder. The state is `clover-site.tfstate` in the `nulterra-state-sandbox`
@@ -51,7 +36,7 @@ Terraform 1.7.4 wrote the state; any 1.5 or later reads it.
    file then records: commit `.terraform.lock.hcl` after.
 
    ```bash
-   cd terraform && export AWS_PROFILE=production && terraform init -upgrade -backend-config="bucket=nulterra-state-sandbox" -backend-config="region=us-east-1"
+   cd terraform && export AWS_PROFILE=production-admin && terraform init -upgrade -backend-config="bucket=nulterra-state-sandbox" -backend-config="region=us-east-1"
    ```
 
    The site's name comes from two variables, and the MCP service's alerts go to an
@@ -66,38 +51,19 @@ Terraform 1.7.4 wrote the state; any 1.5 or later reads it.
 
    `terraform.tfvars` is ignored by Git.
 
-3. Import the function made by hand (once, see above):
-
-   ```bash
-   terraform import aws_cloudfront_function.response_headers clover-iiif-library-northwestern-edu-response-headers
-   ```
-
-4. Plan, and read it before applying:
+3. Plan, and read it before applying:
 
    ```bash
    terraform plan -out=apply.tfplan
    ```
 
-   After the import, expect at most:
-   - an update to the rewrite function's code (its live copy differs from `rewrite.js` by
-     one word in a comment);
-   - on both CloudFront functions, their tags: the provider tags a function since 6.49,
-     with the default tags (`Component`, `Git`, `Project`), and the apply publishes each
-     again, with the code it has;
-   - on the function just imported, `publish = true`, which an import does not read;
-   - until the MCP service is applied once, what it adds: the resources of `mcp.tf`, and
-     on the distribution one origin, one cache behavior, `/mcp`, and its WAF
-     (`web_acl_id`).
+   With nothing changed here since the last apply, it says `No changes.` Otherwise it
+   lists what your change makes. Where the distribution changes, the bucket's policy,
+   which names the distribution, is listed as known after apply: the apply finds it the
+   same and leaves it (2026-12-17: 4 changes planned, 3 made). Anything else you did not
+   expect: stop and find out why.
 
-   Nothing else of the distribution changes. Anything you did not expect: stop and find
-   out why. The plan reads the functions' tags now, so the profile needs
-   `cloudfront:ListTagsForResource`, and the apply `cloudfront:TagResource`. The apply
-   makes the WAF and gives it to the distribution, so the profile needs WAF's own
-   permissions (`wafv2:…`) too, and it makes the MCP deploy's role, so IAM's (`iam:…`):
-   to make, tag and read a role and its policy, and to find GitHub's identity provider
-   (`iam:ListOpenIDConnectProviders`, `iam:GetOpenIDConnectProvider`).
-
-5. Apply that plan:
+4. Apply that plan:
 
    ```bash
    terraform apply apply.tfplan
@@ -109,10 +75,11 @@ Terraform 1.7.4 wrote the state; any 1.5 or later reads it.
 ## Check it
 
 ```bash
-curl -sS -o /dev/null -D - -H "Priority: u=1, i" https://clover.iiif.library.northwestern.edu/index.txt | grep -iE "x-robots-tag|access-control"
+curl -sS -o /dev/null -D - -H "Origin: https://example.org" -H "Priority: u=1, i" https://clover.iiif.library.northwestern.edu/index.txt | grep -iE "x-robots-tag|access-control"
 ```
 
-It prints `x-robots-tag: noindex` and `access-control-allow-origin: *`. A page's Markdown
+It prints `x-robots-tag: noindex` and `access-control-allow-origin: *`, the second only
+for a request with an `Origin`, as a browser's has. A page's Markdown
 (`/docs/items.md`) has a `link: <…/docs/items>; rel="canonical"` header instead.
 
 ## Tags
@@ -130,24 +97,16 @@ clover things, including what already exists.", then "make it a rule for tag to 
   `tags` of `terraform.tfvars` are merged before it, so they never override it, and one
   named `Component` is refused. No resource sets `Component`: the MCP service is told
   apart by another key, `Service = mcp`. `docs/lib/terraform-tags.test.ts` holds this.
-- What exists already takes it at the next apply, whose plan shows each: the two
+- What existed already took it at the MCP service's first apply (2026-12-17): the two
   CloudFront functions (the provider tags a function since 6.49), the response-headers
-  function once it is imported (step 3 of "Applying"), and anything else here that lacks
-  it.
-- What is made outside this Terraform is tagged by hand. Two things are Clover's:
-  - The response-headers function, until its import, after which the apply tags it. To
-    tag it before then:
+  function among them, imported first. What is added here takes it as it is made.
+- What is made outside this Terraform is tagged by hand. One thing is Clover's: the docs
+  site's deploy role, the one the repository's `AWS_ROLE_ARN` names, if it is Clover's
+  alone. Where it is managed, or by hand, its name in place of `ROLE`:
 
-    ```bash
-    aws cloudfront tag-resource --resource "$(aws cloudfront describe-function --name clover-iiif-library-northwestern-edu-response-headers --query FunctionSummary.FunctionMetadata.FunctionARN --output text)" --tags 'Items=[{Key=Component,Value=clover}]'
-    ```
-
-  - The docs site's deploy role, the one the repository's `AWS_ROLE_ARN` names, if it is
-    Clover's alone: where it is managed, or by hand, its name in place of `ROLE`:
-
-    ```bash
-    aws iam tag-role --role-name ROLE --tags Key=Component,Value=clover
-    ```
+  ```bash
+  aws iam tag-role --role-name ROLE --tags Key=Component,Value=clover
+  ```
 
   The DNS zone, the state's bucket and GitHub's identity provider are NUL's, shared, and
   keep their own tags.

@@ -93,9 +93,11 @@ deadline.
     root) and `NEXT_PUBLIC_SITE_URL` (canonical links, `docs/lib/site.ts`, from
     `vars.DOCS_SITE_URL`). Without them, a build is for
     `clover.iiif.library.northwestern.edu` at its root. The infrastructure itself is
-    `terraform/`, applied by Mat: how, and what must be done before the next apply (the
-    response-headers function, made by hand on 2026-12-10, imported first), is
-    `terraform/README.md`; a change made in AWS by hand is written down there. Every
+    `terraform/`, applied by Mat with the production account's Administrator role (its
+    Power User role can neither make nor read the IAM roles the MCP service has), as
+    `terraform/README.md` says (the response-headers function, made by hand on
+    2026-12-10, was imported at the MCP service's first apply, 2026-12-17); a change
+    made in AWS by hand is written down there. Every
     AWS resource of Clover's, the docs site's and the MCP service's, made by Terraform or
     by hand, carries the tag `Component = clover`, and nothing overrides it (Mat,
     2026-12-14: "be sure we are tagging things so I can watch budgets later. `clover` is
