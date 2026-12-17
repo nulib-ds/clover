@@ -133,6 +133,37 @@ describe("<clover-viewer>", () => {
     expect(element.querySelector(".clover-items")).toBeNull();
   });
 
+  it("controls leaves out the Body's controls: some by the property, every one by the attribute", async () => {
+    // Offered by default.
+    const given = mount();
+    expect(
+      await within(given).findByRole("button", { name: "Full screen" }),
+    ).toBeInTheDocument();
+    given.remove();
+
+    // The property, which wins over the attribute: every control but Full screen.
+    const some = mount({ controls: "false" }) as CloverViewer & {
+      controls?: unknown;
+    };
+    some.controls = { fullPage: false };
+    expect(
+      await within(some).findByRole("button", { name: "Zoom in" }),
+    ).toBeInTheDocument();
+    expect(
+      within(some).queryByRole("button", { name: "Full screen" }),
+    ).toBeNull();
+    some.remove();
+
+    // The attribute: none of them, the Body's row kept for what the template puts in it.
+    const none = mount({ controls: " False " });
+    await drawn(none);
+    await waitFor(() =>
+      expect(none.querySelector(".clover-canvas-controls")).not.toBeNull(),
+    );
+    for (const name of ["Zoom in", "Full screen"])
+      expect(within(none).queryByRole("button", { name }), name).toBeNull();
+  });
+
   it("download=false leaves out About's Download button", async () => {
     const shown = mount({}, renderingJson);
     expect(

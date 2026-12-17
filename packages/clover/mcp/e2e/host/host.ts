@@ -26,6 +26,9 @@
  *             `tools`: it passes a call of the ready server's tool on, and says so, as
  *             ChatGPT's frames do, which pass no read on
  *   refuse    `links`: the host answers that it could not open one
+ *   fullscreen  `1`: the host's frame may go full screen (`allow="fullscreen"`), and
+ *             the app's inside the sandbox's with it; by default neither may, as a
+ *             host's frame seldom may
  *
  * A test reads what the app sent from `window.host.sent`, and drives the host through
  * `window.host`.
@@ -33,6 +36,7 @@
 import {
   AppBridge,
   PostMessageTransport,
+  type McpUiAppCapabilities,
   type McpUiHostCapabilities,
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
@@ -64,10 +68,13 @@ const styling: unknown = query.get("styling")
   ? JSON.parse(query.get("styling")!)
   : undefined;
 const apps = query.get("apps") !== "0";
+const fullscreen = query.get("fullscreen") === "1";
 
 /** What the app has sent, in the order it came. */
 const sent = {
   initialized: false,
+  /** What the app told the host it offers, as it initialized (`ui/initialize`). */
+  capabilities: undefined as McpUiAppCapabilities | undefined,
   sizes: [] as Size[],
   context: [] as unknown[],
   links: [] as string[],
@@ -229,6 +236,7 @@ bridge.onsandboxready = () =>
   void bridge.sendSandboxResourceReady({ html: resource.text, csp });
 bridge.oninitialized = () => {
   sent.initialized = true;
+  sent.capabilities = bridge.getAppCapabilities();
   log("Initialized");
   if (preview) void ask(JSON.parse(preview));
   else if (content) void show(content);
@@ -328,5 +336,9 @@ sandbox.searchParams.set("policy", policy);
 sandbox.searchParams.set("csp", JSON.stringify(csp));
 if (query.get("frame") === "srcdoc")
   sandbox.searchParams.set("frame", "srcdoc");
+if (fullscreen) {
+  frame.allow = "fullscreen";
+  sandbox.searchParams.set("fullscreen", "1");
+}
 frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms");
 frame.src = sandbox.href;

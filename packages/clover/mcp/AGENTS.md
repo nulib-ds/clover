@@ -171,12 +171,11 @@ viewer app is Clover's Viewer, so Clover's rules hold in it (`packages/clover/AG
 - **The keyboard gets in and out of the frame** (2.1.2), and the app reflows in a frame
   320 pixels wide (1.4.10): both in `viewer.spec.ts`. In a frame fixed too short for the
   Viewer, the document scrolls and clips nothing.
-- **A view that fills the frame in place of full screen stays whole and in reach**
-  ("The viewer app"): it is the frame's size and scrolls in itself what a short frame
-  does not hold, so nothing it shows is past the frame with no way to it, and what
-  takes focus can be brought into sight (2.4.11); what it covers is `inert`, as Clover
-  makes it, so focus stays in the view (2.4.3); and Exit full screen, or Escape, gives
-  the page back. Held in `viewer.spec.ts`, and audited in `axe.spec.ts`.
+- **A cluster without Full screen reads whole** ("The viewer app", "Full screen,
+  never in the conversation"): the rest of its controls in Clover's order by keyboard,
+  with no stop where Full screen was (2.4.3), each named, its Tip saying the same
+  (2.5.3, 4.1.2), and More's tray holding the rest of the view's. Held in
+  `full-screen.spec.ts`.
 - **A link out and a file to save go to the host**, which a frame's sandbox requires, and
   the status says so where the host answers that it did not (4.1.3). Download is not
   shown where the host does neither, so no control does nothing.
@@ -379,29 +378,30 @@ dc-api-v2?").
   holds: the Body's height goes by the frame's width, never the window's height, which
   there is the frame's own, and keeps within the most the host lets the frame grow
   (`--frame-most`). A frame whose height the host fixes: the Viewer fills it (`fill`).
-- **Full screen fills the frame** (2026-12-10). A host's frame is seldom allowed full
-  screen, and since Clover 4.13.2 its Full screen control shows there all the same and
-  fills the window in its place (`lib/fullscreen.ts`: the view fixed over the page,
-  `data-fill-screen`, until Exit full screen or Escape), where 4.13.1 showed no control.
-  The window is the frame. Out of the page's flow, the view left the page nothing
-  tall, and the app told its host a height of 0: a host that takes its word shuts the
-  frame on the view. So the page is marked while a view fills it (`data-filled`, set
-  as Clover says `fullscreenchange`, `app.ts`) and keeps the height the frame had as
-  the view began to fill it (`viewer.css`, "A view that fills the frame"), and the host
-  hears nothing new. That height is a figure, read once and rounded up as a host is
-  told it (`--filled-tall`), never the frame's height as it goes (`100vh`): the page's
-  height would then follow the frame's, which follows the page's, and a host that
-  makes its frame a little taller or shorter than it is told would be told again and
-  again, its frame growing or shrinking by itself. No host is known to; none here can
-  be made to. There
-  too: the view keeps within the frame and scrolls in itself what a short frame does
-  not hold, as a browser has an element in full screen, where the Default template's
-  least height had it grow 84 pixels past a frame of 500 with nothing to scroll them
-  by; the Default template's Body and the Gallery's height give way to it; and a
-  layout's Root keeps the page's room about it, the Gallery its own inset, where
-  Clover gives what a screen keeps for itself. Several side by side: the one pressed
-  has the frame, the rest are under it and `inert`, as Clover makes them. Full screen
-  itself, in a frame allowed it, is the browser's, and nothing is marked.
+- **Full screen, never in the conversation** (Mat, 2026-12-17: "make sure clover mcp
+  always disables full screen in all instances"). The app tells its host it is shown
+  inline alone (`APP_CAPABILITIES`, `app.ts`: `availableDisplayModes: ["inline"]`),
+  and a host "MUST NOT switch the View to a display mode that does not appear in its
+  appCapabilities.availableDisplayModes" (the MCP Apps specification, 2026-01-26); the
+  app never asks for one either (`ui/request-display-mode`). Each element that would
+  offer Full screen among its controls, the Viewer in each template and a layout's
+  Body, Canvas, Scene and Timeline (`FULL_SCREEN_PARTS`, `src/wire.ts`), is given
+  every control but that one (`withoutFullScreen` in `place`: `controls`, `IN_A_FRAME`,
+  `{ fullPage: false }`, as a property, which wins over the attribute a layout gave),
+  so no layout turns it back on. The Viewer passes it to its Body in every template,
+  the Gallery's lightbox and Document's full viewer and video among them (its
+  `controls`, which Mat added to Clover for this, the same day: "Yes, add it"). Where a
+  layout asks for a view's controls (`controls: true`), the tool's answer says Full
+  screen is left out (`NO_FULL_SCREEN`, `preview.ts`); the code a client with no apps
+  is given is a page's, and keeps it. An element given no controls (`controls="false"`)
+  is left as it is: the property would give it the others back. The rest of each
+  cluster is as Clover lays it out, More's tray among it, and where a Body's map is
+  expanded over it, of the view's controls (Full screen alone, there) none is left.
+  Clover offers full screen nowhere else: no key, double press or gesture enters it, a
+  Map's Expand is an inset over the Body, and a `Video` has no controls of the
+  browser's. So no view fills the frame in its place either, as Clover's Full screen
+  did where a frame was not allowed full screen (2026-12-10 to 2026-12-17: the page
+  marked `data-filled` and held at `--filled-tall`; gone with it).
 - **It wears a look only where a result carries one** (`stylingIn`, `wear`, `app.ts`:
   `structuredContent.cloverStyling`, `STYLING_KEY` and `Styling` in `src/wire.ts`),
   and only one that holds (`askedHolds`): a palette as `data-theme` on the document's
@@ -974,25 +974,29 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   does, the host's page on one origin (port 4330) and on another (4331) a sandbox page,
   served with the policy as a header, that writes the app into a frame inside it. A test
   asks the host for a policy, a framing, domains, a theme of the host's own, a look the
-  result carries, a size, and what the host can do or refuses (`Asked`,
-  `e2e/specs/host.ts`). The host tells the app its theme with style variables and a
-  font's rules, as one that themes its apps does, in every test: `viewer.spec.ts` holds
-  the app to taking none of it, in a dark host under a system in its dark mode, to
-  wearing a look a result carries (as the page computes it: its ground, its font, and
-  the accent on what Items has chosen), and to wearing none that does not hold. It
-  presses Full screen there too, in a frame not allowed full screen ("a view that
-  fills the frame in place of full screen"): the Viewer, an item opened from the
-  Gallery's grid and a layout's Root each take all of the frame with nothing past its
-  edges, the frame keeps its height and the host is told no other, a short frame's
-  view scrolls to its last part, and of two side by side the other is covered and
-  `inert`; that the height is held as a figure, whatever the frame's becomes, is
-  `app.test.ts`'s. Every
+  result carries, a size, what the host can do or refuses, and whether its frame may go
+  full screen (`Asked`, `e2e/specs/host.ts`), and reads what the app told it it offers
+  as it initialized (`sent.capabilities`). The host tells the app its theme with style
+  variables and a font's rules, as one that themes its apps does, in every test:
+  `viewer.spec.ts` holds the app to taking none of it, in a dark host under a system in
+  its dark mode, to wearing a look a result carries (as the page computes it: its
+  ground, its font, and the accent on what Items has chosen), and to wearing none that
+  does not hold. Every
   resource and picture is answered from disk by routing, with Clover's fixtures, so
   nothing reaches the network. Each other kind and version of resource the Viewer
   opens has one of its own there (`others`: a Presentation 2 Manifest and its
   Collection, a Canvas by itself, annotations, an image service, and one that is not
   there), told to the conversation in `viewer.spec.ts` and audited in `axe.spec.ts`: a
   new kind gets one, and a state.
+- **No Full screen** (`full-screen.spec.ts`): the app told its host it is shown
+  inline alone; and in a frame that may go full screen (`fullscreen=1`), where a
+  `Sound`'s player would offer it too, no view offers Full screen: the Viewer in its
+  Default template, Document's full viewer and its `Video`, and the Gallery's lightbox,
+  the answer saying so where a layout asked for the Viewer's controls; a Body over a
+  picture, a Scene, a `Video` and the map beside the Map component, a Canvas, a Scene
+  and a Timeline over a `Sound` by themselves with their controls asked for, the answer
+  saying so, a Body's map expanded over it, and the view's controls behind More. Each
+  cluster's stops are held, in order, each named, with its Tip.
 - **The preview, from the tool to the frame** (`preview.spec.ts`, and `PREVIEWS` in
   `axe.spec.ts`): the test host is a client of the server as built too. Given `preview`
   (what to ask the tool, as JSON), it reads the app from the server
@@ -1132,11 +1136,10 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   window was hidden both times, the server read nothing in the 15 minutes after the
   first, and what it shows there is not yet known. Not tried there:
   a look asked for with `styling`, which waits for a prompt of his that asks for one;
-  a chat rather than a Code session; and
-  Full screen, which no one has pressed in a real host: whether Claude's frames are
-  allowed full screen is not known, and a host that is told a height it does not expect
-  may do what the test host does not. Full screen itself, in a frame allowed it, is not
-  in the suite either, whose frames are not allowed it, as a host's sandbox seldom is.
+  and a chat rather than a Code session. No view offers Full screen since 2026-12-17
+  ("Full screen, never in the conversation"); the suite's frames are not allowed it, as
+  a host's sandbox seldom is, but where a test asks (`fullscreen=1`), to hold that no
+  view offers it there either.
   The frames the suite holds are the test host's, by its five policies. A `Video` in
   H.264, as the Cookbook's are, is not in the suite, since Playwright's Chromium has no
   codec for one:
@@ -1612,20 +1615,24 @@ that `prefers-contrast: more` and forced colors are still followed. Decided that
 a layout's own `style` is not limited ("Showing in the conversation"), so what a look
 does not name is a layout's `style` to set.
 
-Waiting on him from 2026-12-10 as well, not built: Full screen that asks the host. MCP
-Apps let an app ask its host for a `fullscreen` display mode (`requestDisplayMode`,
-where the host's `availableDisplayModes` has it), which is the host's whole window,
-where filling the frame is only the frame. Clover's control would have to hand the
-press to the page in place of filling the window, which it has no way to do: a change
-to `@nulib/clover`. And in Clover itself, on any page: a view that fills the window in
-place of full screen keeps the Default template's least height, so in a window
-shorter than that (a phone on its side) it runs past the window's foot, with the
-page's scroll locked and nothing of its own to scroll (`ExitFullscreen.css` gives it
-no `min-height: 0`, which a browser gives an element in full screen). Measured on
-2026-12-10 on a bare page of Clover 4.14.4's built elements with no Fullscreen API,
-in Chromium and WebKit: in a window 844 by 390 the Viewer was 573 pixels tall, Items'
-foot 157 pixels under the window's, with nothing to scroll; in one 700 tall it fit.
-The app's page sets it for its own frame; Clover's own fix is a change to its source.
+Decided on 2026-12-17, of what waited from 2026-12-10: no Full screen that asks the
+host. MCP Apps let an app ask its host for a `fullscreen` display mode
+(`requestDisplayMode`), the host's whole window; Mat's word that day was no full screen
+in any instance, so the app tells its host it is shown inline alone ("Full screen,
+never in the conversation"). Decided the same day: the Viewer's `controls`, which
+leaves Full screen out of its templates' controls as `controls` does a Body's (Mat:
+"Yes, add it"). The app sets it as it does a layout's parts', so no view fills the frame
+any more, and the app's hold on its height while one did is gone.
+
+Waiting on him from 2026-12-10 as well, in Clover itself, on any page: a view that fills
+the window in place of full screen keeps the Default template's least height, so in a
+window shorter than that (a phone on its side) it runs past the window's foot, with the
+page's scroll locked and nothing of its own to scroll (`ExitFullscreen.css` gives it no
+`min-height: 0`, which a browser gives an element in full screen). Measured on
+2026-12-10 on a bare page of Clover 4.14.4's built elements with no Fullscreen API, in
+Chromium and WebKit: in a window 844 by 390 the Viewer was 573 pixels tall, Items' foot
+157 pixels under the window's, with nothing to scroll; in one 700 tall it fit. No view of
+the app's fills its frame since 2026-12-17; Clover's own fix is a change to its source.
 
 Waiting on him from 2026-12-13, of the service for everyone, each a default chosen to
 build it: a ceiling of 10 requests at once (`mcp_concurrency`), where the viewer app

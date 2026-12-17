@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useRef } from "react";
 
 import * as Clover from "../../parts";
 import type {
+  CanvasControlsConfig,
   CloverCanvasOptions,
   PanelLayout,
   PanelSection,
@@ -70,6 +71,8 @@ export interface LightboxProps {
   animatePanes?: boolean;
   /** The Body's `collapseControls`: when the view's controls collapse behind one button. */
   collapseControls?: "auto" | "always";
+  /** Which of the Body's controls it shows: the Viewer's `controls` (`bodyControls`). */
+  controls?: boolean | CanvasControlsConfig;
   /** The Body's Canvas `options`: its gestures, zoom limits and motion. */
   canvasOptions?: CloverCanvasOptions;
   /**

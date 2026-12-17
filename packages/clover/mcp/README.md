@@ -480,8 +480,10 @@ what it declares: the read of the web that the package's own server gives its ap
   worn as the host's theme has it. The app wears it only where it keeps WCAG 2.2 AA's
   contrast. In a frame that grows with what
   it holds, it asks for the height it needs; in one of a fixed height, the Viewer
-  fills it. A frame is seldom allowed full screen: there Clover's Full screen has the
-  view fill the frame, at the height the frame has, until Exit full screen or Escape.
+  fills it. It tells the host it is shown inline alone, so no host makes it full
+  screen, and no view offers Full screen among its controls: not the Viewer in any
+  template, the Gallery's lightbox among them, nor a layout's Body, Canvas, Scene or
+  Timeline (their `controls`, `{ fullPage: false }`).
 - **Leaves links and files to the host.** A frame may neither open a window nor save a
   file, so a link out is opened by the host, and a file from Clover's Download is saved
   by it, where the host offers to. Where it offers neither, Download is not shown.

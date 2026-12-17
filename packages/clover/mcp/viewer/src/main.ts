@@ -8,14 +8,10 @@
 import "./no-eval";
 import "@nulib/clover/web-components";
 import { App } from "@modelcontextprotocol/ext-apps";
-import { APP_NAME, start } from "./app";
+import { APP_CAPABILITIES, APP_NAME, start } from "./app";
 
 declare const __CLOVER_VERSION__: string;
 
 void start(
-  new App(
-    { name: APP_NAME, version: __CLOVER_VERSION__ },
-    // `get_displayed_work`'s description changes with the work displayed.
-    { tools: { listChanged: true } },
-  ),
+  new App({ name: APP_NAME, version: __CLOVER_VERSION__ }, APP_CAPABILITIES),
 );

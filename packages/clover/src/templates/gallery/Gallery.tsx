@@ -2,6 +2,7 @@ import React, { useCallback, useState } from "react";
 
 import * as Clover from "../../parts";
 import type {
+  CanvasControlsConfig,
   CloverCanvasOptions,
   ItemsLayout,
   ItemsProps,
@@ -115,6 +116,12 @@ export type GalleryProps = Omit<RootProps, "children"> & {
    * Its lightbox's Body's `collapseControls`.
    */
   collapseControls?: "auto" | "always";
+  /**
+   * Which of its lightbox's Body's controls it shows, as the Body's `controls` takes
+   * them: `false` for none of them, or some (`{ fullPage: false }`). It leaves controls
+   * out; the panel's toggle stays. Default `true`.
+   */
+  controls?: boolean | CanvasControlsConfig;
   /** Its lightbox's Body's Canvas `options`: its gestures, zoom limits and motion. */
   canvasOptions?: CloverCanvasOptions;
 };
@@ -154,6 +161,7 @@ export function Gallery({
   animatePanes,
   headingLevel = 2,
   collapseControls,
+  controls,
   canvasOptions,
   style,
   ...root
@@ -211,6 +219,7 @@ export function Gallery({
         storageKey={storageKey}
         animatePanes={animatePanes}
         collapseControls={collapseControls}
+        controls={controls}
         canvasOptions={canvasOptions}
       />
     </Clover.Root>

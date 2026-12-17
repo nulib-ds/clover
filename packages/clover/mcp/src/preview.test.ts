@@ -21,6 +21,7 @@ import {
 } from "./places";
 import {
   CONVERSATION_COLLECTION,
+  NO_FULL_SCREEN,
   NOT_SHOWN,
   NOT_SHOWN_LINK,
   PREVIEW_TOOL,
@@ -574,6 +575,54 @@ describe("a layout, shown in the conversation", () => {
         ok: false,
         says: "Give a `resource` to show, a `layout` to show it in, or both.",
       });
+  });
+
+  it("says Full screen is left out where a layout asks for a view's controls", async () => {
+    const notesFor = async (
+      parts: unknown[],
+      ask: typeof shown = shown,
+    ): Promise<unknown> =>
+      held(await ask({ layout: { resource: ADDRESS, parts } })).answer.notes;
+
+    // Asked for, a Body's controls or a Scene's, wherever it is in the layout.
+    for (const parts of [
+      [{ part: "Body", props: { controls: true } }],
+      [
+        {
+          element: "section",
+          children: [{ part: "Body", props: { controls: true } }],
+        },
+      ],
+      [{ part: "Body" }, { part: "Scene", props: { controls: true } }],
+    ])
+      expect(await notesFor(parts), JSON.stringify(parts)).toEqual([
+        NO_FULL_SCREEN,
+        SHOWN,
+      ]);
+    // Not asked for, or none: nothing to say of a control the view never offers.
+    for (const parts of [
+      [{ part: "Body" }],
+      [{ part: "Body", props: { controls: false } }],
+      [{ part: "Label", props: { as: "h2" } }],
+    ])
+      expect(await notesFor(parts), JSON.stringify(parts)).toEqual([SHOWN]);
+    // A client that shows nothing is given the code, for a page that offers it.
+    expect(
+      await notesFor([{ part: "Body", props: { controls: true } }], written),
+    ).toBeUndefined();
+
+    // So too of the Viewer, in any template: its controls asked for, or not.
+    const viewerNotes = async (viewer: Record<string, unknown>) =>
+      held(await shown({ layout: { resource: ADDRESS, viewer } })).answer.notes;
+    for (const template of [undefined, "document", "gallery"])
+      expect(
+        await viewerNotes({ template, props: { controls: true } }),
+        template,
+      ).toContain(NO_FULL_SCREEN);
+    for (const props of [{}, { controls: false }])
+      expect(await viewerNotes({ props }), JSON.stringify(props)).not.toContain(
+        NO_FULL_SCREEN,
+      );
   });
 });
 

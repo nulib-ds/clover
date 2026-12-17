@@ -11,6 +11,22 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- **The Viewer's `controls`**, in every template: which of the Body's controls it shows,
+  as the Body's `controls` takes them, the Gallery's in its lightbox. `false` leaves out
+  every one of Clover's, and an object those set `false`, as `{ fullPage: false }` leaves
+  out Full screen. It never adds a control a template leaves out (Document's pages show
+  none of the view's), and the panel's toggle stays. As an element, `controls="false"`,
+  or the `controls` property for some of them. `@nulib/clover/templates` exports
+  `bodyControls`, which hands it to each template's Body, for a template of your own.
+  A page with the Default or Document template loads about 0.1 kB gzip more, and the
+  Gallery's first view a few bytes. Budgets raised to the next 50 B over what is
+  measured (`build/size-budget.json`): the Default and Document templates
+  89,600 and 93,100 B gzip, and to first view 105,600 and 113,250; `<clover-viewer>`
+  141,050, the Viewer's entry 116,750, and Document's and the Gallery's elements 161,150
+  and 144,500.
+
 ### Changed
 
 - **In a dark conversation, Clover's MCP server shows its controls as in a light one.**
@@ -61,6 +77,14 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `<clover-canvas>` alone 98,050, Document's and the Gallery's elements 160,950 and
   144,400, and `<clover-viewer>`'s own entry 116,650. An element with no logo grows a
   little too, as the styles every element adopts hold a logo's.
+
+- **Clover's MCP server offers no Full screen.** The viewer app leaves Full screen out
+  of the controls of every view it shows: the Viewer in each template, the Gallery's
+  lightbox among them, and every Body, Canvas, Scene and Timeline a layout shows, even
+  where the layout asks for their controls, and `clover_preview_layout`'s answer then
+  says so; the rest of each cluster is as it was. The app also tells its host it is
+  shown inline alone (`availableDisplayModes`), so no host makes it full screen, and no
+  view fills the frame in its place any more. Nothing to change.
 
 ### Fixed
 

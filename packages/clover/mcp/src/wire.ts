@@ -93,6 +93,26 @@ export interface View {
   elements: ViewElement[];
 }
 
+/**
+ * Clover's elements that show a view with its controls over it, Full screen among them:
+ * the Viewer in each template, a layout's Body, and a Canvas, a Scene or a Timeline by
+ * itself. A view in the conversation never offers Full screen (Mat, 2026-12-17: "make
+ * sure clover mcp always disables full screen in all instances"): the app leaves it out
+ * of each (`app.ts`), and the server says so where a layout asked for one's controls
+ * (`preview.ts`).
+ */
+export const FULL_SCREEN_PARTS = [
+  "clover-viewer",
+  "clover-body",
+  "clover-canvas",
+  "clover-scene",
+  "clover-timeline",
+] as const;
+
+/** Whether an element's `controls` gives it none, as Clover reads the attribute. */
+export const noControls = (controls: string | null | undefined): boolean =>
+  controls?.trim().toLowerCase() === "false";
+
 /*
  * The web, through the server. A host frames the app under a policy that may refuse it
  * the web, whatever the server declares for it, and IIIF comes from anywhere. So what

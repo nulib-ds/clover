@@ -1413,6 +1413,47 @@ describe("templates", () => {
     expect(await more()).toBeNull();
   });
 
+  it("Default, Document and Gallery hand their Body controls, leaving out what it turns off", async () => {
+    // The view's controls, once in reach: Default's Body, Document's full viewer, the
+    // Gallery's lightbox.
+    const fullScreen = async () => {
+      await screen.findByRole("button", { name: "Zoom in" });
+      return screen.queryByRole("button", { name: "Full screen" });
+    };
+    const openDocument = async () => {
+      await waitFor(() =>
+        expect(
+          window.document.querySelector(".clover-template-document-sheet"),
+        ).not.toBeNull(),
+      );
+      fireEvent.click(
+        window.document.querySelector(".clover-template-document-sheet")!,
+      );
+    };
+    const openGallery = async () =>
+      fireEvent.click((await screen.findAllByRole("option"))[0]);
+    for (const [Template, opened] of [
+      [Templates.Default, async () => {}],
+      [Templates.Document, openDocument],
+      [Templates.Gallery, openGallery],
+    ] as const) {
+      const given = render(<Template iiifContent={bookJson} />);
+      await opened();
+      // Offered by default, as in every template.
+      expect(await fullScreen(), Template.name).not.toBeNull();
+      given.unmount();
+      const off = render(
+        <Template iiifContent={bookJson} controls={{ fullPage: false }} />,
+      );
+      await opened();
+      // Every other control stays.
+      expect(await fullScreen(), Template.name).toBeNull();
+      for (const name of ["Zoom out", "Rotate right", "Reset zoom"])
+        expect(screen.getByRole("button", { name }), name).toBeVisible();
+      off.unmount();
+    }
+  });
+
   it("Gallery: a grid even of one view, its cell opening the lightbox", async () => {
     const model = render(<Templates.Gallery iiifContent={modelJson} />);
     expect(await screen.findAllByRole("option")).toHaveLength(1);

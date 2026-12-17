@@ -1,4 +1,5 @@
 import type { ElementDocs, ElementSpec } from "../spec";
+import { handleDocs } from "./canvas";
 
 /** `<clover-viewer>`: the Viewer, in one of its templates, Default unless it names another. */
 export const viewer: ElementSpec = {
@@ -41,6 +42,7 @@ export const viewer: ElementSpec = {
     "animate-panes": { prop: "animatePanes", type: "boolean" },
     fill: { prop: "fill", type: "boolean" },
     "collapse-controls": { prop: "collapseControls", type: ["auto", "always"] },
+    controls: { prop: "controls", type: "boolean" },
     size: { prop: "size", type: "string" },
     height: { prop: "height", type: "string" },
     gap: { prop: "gap", type: "string" },
@@ -54,6 +56,7 @@ export const viewer: ElementSpec = {
     "request",
     "renderers",
     "canvasOptions",
+    "controls",
   ],
   events: {
     "clover-canvas-change": { prop: "onCanvasChange", detail: ["canvasId"] },
@@ -205,6 +208,11 @@ export const viewerDocs: ElementDocs = {
         "Default, Document and Gallery: when the Body's view controls (zoom, the turns, reset, full screen) collapse behind one button, the Gallery's in its lightbox: auto, only where the row cannot hold them all; always, wherever there are any, leaving the media more room. Document's view controls are its own, behind its magnifier: there, it is the Body's others (Views, a Canvas's information).",
       default: "auto",
     },
+    controls: {
+      description:
+        "Default, Document and Gallery: \"false\" leaves out the Body's controls, the Gallery's in its lightbox. The panel's toggle stays, and the controls property leaves out some of them ({ fullPage: false }).",
+      default: "true",
+    },
     size: {
       description: "Gallery: the size of a cell in the grid.",
       default: "10rem",
@@ -254,6 +262,11 @@ export const viewerDocs: ElementDocs = {
       type: "CloverCanvasOptions | null",
       description:
         "Default, Document and Gallery: the Body's Canvas options (its gestures, zoom limits and motion), the Gallery's in its lightbox.",
+    },
+    controls: {
+      type: handleDocs.controls.type,
+      description:
+        "Default, Document and Gallery: which of the Body's controls it shows, the Gallery's in its lightbox, in place of the attribute: false for none of them, or some ({ fullPage: false }). It leaves controls out, never adding one a template leaves out (Document's pages show none of the view's), and the panel's toggle stays.",
     },
     iiifContent: {
       type: "string | Record<string, unknown> | null",
