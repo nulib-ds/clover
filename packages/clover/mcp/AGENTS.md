@@ -1192,7 +1192,14 @@ that tool: "Yes, add it").
   six at once). An origin the server read is asked of the server from then on, so a
   tile costs one request, not two. That is every resource, an image's sizes and its
   tiles, annotations, captions, a transcript, a search and a model. What a publisher
-  does not let other sites read (no CORS header) is shown the same way.
+  does not let other sites read (no CORS header) is shown the same way. A search is
+  read as any request is, its words in its address and its answer JSON
+  (`through-server.test.ts`; checked against Wellcome Collection's on 2026-12-17, by a
+  read and by the tool, through the service for everyone). Only a service that answers
+  gives results: the docs' mocks' searches (the catalog's, the newspaper's) are answered
+  in the docs' pages alone (`MOCK_SEARCH`), the mocks being files on the docs' site, so
+  in a conversation each says the search could not be completed, and the server does
+  not answer them (Mat, 2026-12-17: "No, live services only").
 - **Pictures an element loads** (`imagesThroughServer`): Items' and a placeholder's are
   `<img>`, which no `fetch` covers. One that fails is asked of the server and given to
   its element as a `data:` address, then as a `blob:` one if that does not show, and is
