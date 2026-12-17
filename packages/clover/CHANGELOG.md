@@ -130,6 +130,47 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   among its headers, so it is whole once they are; a 204 or 304 still says none.
   Nothing to change.
 
+- **Plain text keeps its own line breaks wherever Clover shows it, as Summary, Metadata's
+  values and the Annotations list already did.** A label, which IIIF makes plain text, or
+  an annotation in plain text of a title, a line break, then a sentence ("Gilt headdress",
+  then "A ridge of gold ornament frames the face.") read as one run of words in most
+  places. Each element that shows such text now sets `white-space: pre-line` in its part's
+  stylesheet, so each line break shows and the words still wrap: every title `Label` draws
+  (`.clover-label`), Items' labels, summaries and header (`.clover-items-label`,
+  `.clover-items-summary`, `.clover-items-header`), Contents' entries, the Canvas's menus
+  (`.clover-canvas-menu legend`, `.clover-canvas-menu label`), a hotspot's popover
+  (`.clover-canvas-annotation > .clover-tip`) and a point's on a recording's seek bar
+  (`.clover-canvas-transport-mark-words`), the transport's captions menu, a transcript's
+  cues, Search's and the Annotations list's Canvas headings, the list's place names,
+  About's places and the Manifests a Canvas is part of, the information box's label, a
+  recording's title, the access prompt's heading and label, Metadata's and
+  RequiredStatement's labels, the link lists' words, Download's files and Document's aside
+  title. Every other Tip keeps one flow, Document's title keeps to its one line (`Label`'s
+  rule, `text-wrap: balance` with it, now has no specificity, so a layout's rule for its
+  title wins wherever its sheet comes), and markup keeps its own lines. Items' summaries
+  and the standalone Items' description show IIIF's HTML as a browser lays it out: a line
+  at each `<br>` and paragraph, which ran together ("One" and "Two" read "OneTwo"), its
+  source's own line breaks spaces and its character references decoded. An annotation's
+  name, which its hotspot, its point, its words over a recording, its menu entry and its
+  item in Items show, breaks only where the list does: in HTML at a `<br>` and between
+  paragraphs, and in Markdown between blocks and at a hard line break, a paragraph's next
+  line joining it and a number that opens such a line staying (`Built in\n1896. It rode`
+  read "Built in" and "It rode"). A value's blank lines at its start and its end, which
+  data converted from indented XML often carries (`"\n    Title\n  "`), are dropped as it
+  is read, so none shows as an empty line, a plain Summary's or Metadata value's first
+  `<br>` too. Nothing to change; to run a part's lines together again, set
+  `white-space: normal` on its class. The text helpers (`textLines`) add about 110 B gzip
+  to a page with `Label` or a list of links, and 373 B to one with Items, which loaded
+  none before (`<clover-items>` 707 B, its elements' text chunk carrying Markdown's helper
+  too). Budgets raised to the next 50 B over what is measured (`build/size-budget.json`):
+  a Canvas, a Timeline and a Scene before what each loads later 46,500, 30,250 and 20,850
+  B gzip, a Map before MapLibre 27,050; the Default, Document and Gallery templates
+  89,700, 93,250 and 34,650, and to first view 105,750, 113,400 and 56,300; a Canvas and a
+  Map to first view 53,700 and 50,750; `styles.css` 13,250; `<clover-viewer>` 141,200, the
+  Viewer's own entry 116,950, Document's and the Gallery's elements 161,250 and 144,600,
+  `<clover-canvas>` 98,100, and the label, composed and layout pages 38,650, 114,650 and
+  139,250.
+
 ## [4.15.1] - 2026-12-14
 
 ### Added

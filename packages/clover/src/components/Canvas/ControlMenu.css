@@ -113,10 +113,16 @@
   margin-top: var(--clover-space-s);
 }
 
+/*
+ * A menu's legends and entries show their words' own line breaks, as plain text keeps
+ * them: an annotation's title over its sentence (`EntryWords`), a Canvas's or a Choice's
+ * label. They still wrap to the menu's width (WCAG 1.4.10, 1.4.12).
+ */
 .clover-canvas-menu legend {
   padding: var(--clover-space-2xs) var(--clover-space-s);
   color: var(--clover-color-primary-muted, #26292b);
   font-size: var(--clover-text-s);
+  white-space: pre-line;
 }
 
 .clover-canvas-menu label {
@@ -126,6 +132,7 @@
   padding: var(--clover-space-xs) var(--clover-space-s);
   border-radius: var(--clover-radius, 6px);
   cursor: pointer;
+  white-space: pre-line;
 }
 
 .clover-canvas-menu label:hover,

@@ -263,6 +263,13 @@
    * (Mat, 2026-10-29).
    */
   text-align: start;
+  /*
+   * In its annotation's lines, as the Annotations list shows them: a line break in its
+   * text is one here (`plainTextOf`, `core/annotation-name.ts`), as a title over its
+   * sentence. Its words still wrap to the room there is (WCAG 1.4.10, 1.4.12); a
+   * control's popover keeps one flow (`ui/Tip.css`).
+   */
+  white-space: pre-line;
   --clover-tip-top: var(--clover-canvas-clear-top, var(--clover-space-xs));
   --clover-tip-bottom: var(
     --clover-canvas-clear-bottom,

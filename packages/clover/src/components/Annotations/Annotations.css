@@ -117,6 +117,15 @@
 }
 
 /*
+ * A place's name in its own lines, as plain text keeps them (the menu's words keep theirs
+ * with every menu's, `ControlMenu.css`). Only the place's: the list's other words are
+ * markup (`EntryBodies`), whose lines are its `<br>`s and paragraphs.
+ */
+.clover-annotations-place .clover-annotations-text {
+  white-space: pre-line;
+}
+
+/*
  * A Markdown body's lists: flush with its paragraphs, their markers in `l`. Each entry is
  * itself a list item, so a body's bullets are set as a list's own, not a nested one's.
  */
@@ -210,6 +219,8 @@ a.clover-annotations-link svg {
   color: var(--clover-color-primary-muted, #26292b);
   font-size: var(--clover-text-s);
   font-weight: 600;
+  /* Its Canvas's label in its own lines, as plain text keeps them. */
+  white-space: pre-line;
 }
 
 .clover-annotations-canvas[aria-current="true"]

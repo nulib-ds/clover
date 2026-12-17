@@ -65,6 +65,8 @@
   margin: 0 0 var(--clover-space-s);
   font-size: inherit;
   font-weight: 600;
+  /* Its words' own line breaks show, as plain text keeps them. */
+  white-space: pre-line;
 }
 
 .clover-canvas-caption p {

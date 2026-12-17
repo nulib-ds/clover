@@ -588,6 +588,36 @@ describe("Items standalone", () => {
     expect(second).toHaveAccessibleName("The Colosseum 1776");
   });
 
+  // Plain text keeps its own lines (`Items.css` shows each), as an annotation's name
+  // does, its title over its sentence; a summary's HTML is laid out as a browser lays it
+  // out, its source's line breaks spaces and each paragraph a line.
+  it("keeps a label's and a summary's lines", () => {
+    const [castel, colosseum] = romeJson.items;
+    render(
+      <Clover.Items
+        items={[
+          castel,
+          {
+            ...colosseum,
+            label: { en: ["The Colosseum\nFlavian Amphitheater"] },
+            summary: {
+              en: [
+                "<p>Rome's great\namphitheater.</p><p>Built 70&#8211;80.</p>",
+              ],
+            },
+          },
+        ]}
+      />,
+    );
+    const second = screen.getAllByRole("link")[1];
+    expect(second.querySelector(".clover-items-label-text")!.textContent).toBe(
+      "The Colosseum\nFlavian Amphitheater",
+    );
+    expect(second.querySelector(".clover-items-summary")!.textContent).toBe(
+      "Rome's great amphitheater.\nBuilt 70–80.",
+    );
+  });
+
   it("shows a member's summary under its label by default, and neither with `none`", () => {
     const [castel, colosseum] = romeJson.items;
     const members = [

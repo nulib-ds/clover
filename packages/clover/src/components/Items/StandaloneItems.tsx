@@ -25,6 +25,7 @@ import type {
   Presentation4Collection,
   Manifest,
 } from "../../core/presentation";
+import { textLines } from "../../core/text";
 import { type LanguageMapLike, hrefLangOf, localize } from "../../core/value";
 import { languageProps } from "../../i18n/direction";
 import { titleTag } from "../../ui/heading";
@@ -206,7 +207,7 @@ export default function StandaloneItems({
                         className="clover-items-description"
                         {...languageProps(summary.lang)}
                       >
-                        {summary.text.replace(/<[^>]*>/g, "")}
+                        {textLines(summary.text)}
                       </p>
                     )}
                     {homepage && (

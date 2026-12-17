@@ -45,6 +45,8 @@
 
 .clover-transcript-text {
   grid-column: 3;
+  /* A cue in its captions' own lines, as the recording shows it (`MediaBody.css`). */
+  white-space: pre-line;
 }
 
 /*

@@ -1,7 +1,7 @@
 import type { AnnotationBodyEntry } from "./annotation-bodies";
 import { languageToRead } from "../i18n/languages";
 import { markdownToPlainText } from "./markdown-text";
-import { readAs, toPlainText } from "./text";
+import { htmlBreaks, readAs, toPlainText } from "./text";
 import { localize } from "./value";
 
 /*
@@ -54,17 +54,59 @@ export function annotationName(
 }
 
 /**
- * A text body as plain text, read by its format (`readAs`): HTML for its text, never as
- * markup; Markdown without its syntax; any other format as written.
+ * A text body as plain text, read by its format (`readAs`), with a line break only where
+ * the Annotations list shows one (`EntryBodies`). Wherever Clover shows it, each line
+ * shows (`white-space: pre-line`): a hotspot's popover, a point's on the seek bar, a
+ * recording's cue, the Canvas's annotations menu (`EntryWords`) and an annotation's item
+ * in Items. HTML for its text, never as markup, as a browser lays it out (`htmlBreaks`):
+ * its whitespace one space, a line break in its source too, and a line at each `<br>`
+ * and paragraph.
+ * Markdown without its syntax, a line that carries a paragraph or an item on joined to
+ * the one before, as its soft line break shows. Any other format as written, each of its
+ * line breaks kept.
  */
 export function plainTextOf(body: AnnotationBodyEntry): string {
   const value = body.value ?? "";
   const kind = readAs(body.format, value);
+  if (kind === "plain") return value.trim();
   return (
     kind === "markdown"
-      ? markdownToPlainText(value)
-      : kind === "html"
-        ? toPlainText(value)
-        : value
-  ).trim();
+      ? markdownToPlainText(joinSoftBreaks(value))
+      : toPlainText(htmlBreaks(value))
+  )
+    .replace(/[ \t]*\n[ \t]*/g, "\n")
+    .trim();
+}
+
+/**
+ * Markdown's soft line breaks as spaces, as Clover's Markdown shows them (`blocksOf` in
+ * `markdown.ts`, whose rules these follow): a line that carries a paragraph or a list's
+ * item on joins the line before it. Its other line breaks stay: between blocks (a blank
+ * line, a heading, a note, a list's item) and after a hard break. A line numbered other
+ * than 1 carries a paragraph on, as a year opening a line does.
+ */
+function joinSoftBreaks(markdown: string): string {
+  const lines: string[] = [];
+  // In no block yet (0), a paragraph (1) or a list (2).
+  let open = 0;
+  for (const line of markdown.split(/\r\n?|\n/)) {
+    const number = /^\s*(\d+)[.)]\s+/.exec(line);
+    // A line that starts a block, or ends one: blank, a heading, a note's definition.
+    if (/^(?:[ \t]*$|#{1,6}\s+\S|\[\^[^\]]+\]:)/.test(line)) open = 0;
+    // A list's item, by its bullet or its number (`BULLET`, `NUMBER` in `markdown.ts`):
+    // a number other than 1 never breaks into a paragraph.
+    else if (
+      /^\s*[-*+]\s+/.test(line) ||
+      (number && (open !== 1 || +number[1] === 1))
+    )
+      open = 2;
+    // Else joined to the line before, unless that one ends in a hard break: two spaces,
+    // or a backslash.
+    else if (open && !/(?: {2}|\\)$/.test(lines.at(-1)!)) {
+      lines.push(`${lines.pop()!.trimEnd()} ${line.trimStart()}`);
+      continue;
+    } else open ||= 1;
+    lines.push(line);
+  }
+  return lines.join("\n");
 }

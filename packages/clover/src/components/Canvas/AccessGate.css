@@ -54,15 +54,20 @@
   margin-top: var(--clover-space-s);
 }
 
+/*
+ * The service's heading and label show their own line breaks, as plain text keeps them.
+ */
 .clover-access-title {
   font-size: var(--clover-text-m);
   font-weight: 600;
+  white-space: pre-line;
 }
 
 .clover-access-label,
 .clover-access-hint {
   color: var(--clover-color-primary-muted, #26292b);
   font-size: var(--clover-text-s);
+  white-space: pre-line;
 }
 
 /* The provider's note: its paragraphs and lists `xs` apart. */

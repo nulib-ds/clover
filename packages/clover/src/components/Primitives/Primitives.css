@@ -37,6 +37,8 @@
 :is(.clover-metadata, .clover-required-statement) dt {
   margin: 0;
   font-weight: 500;
+  /* Its label's own line breaks show, as its value's do (`Markup`). */
+  white-space: pre-line;
 }
 
 :is(.clover-metadata, .clover-required-statement) dd {
@@ -70,11 +72,13 @@
 /*
  * Lists of links (`Homepage`, `Rendering`, `SeeAlso`, `PartOf`): each item at least 24px
  * tall, in CSS px as the criterion is, so the links' centers are 24px apart whatever the
- * page's type size and leading (WCAG 2.5.8).
+ * page's type size and leading (WCAG 2.5.8). A label's own line breaks show
+ * (`textLines`), as plain text keeps them.
  */
 :is(.clover-homepage, .clover-rendering, .clover-see-also, .clover-part-of)
   > li {
   min-block-size: 24px;
+  white-space: pre-line;
 }
 
 /*

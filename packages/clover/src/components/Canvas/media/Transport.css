@@ -435,9 +435,15 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
   );
 }
 
+/*
+ * In its annotation's lines, as a hotspot's popover shows them (`Canvas/Annotations.css`)
+ * and the Annotations list does: a line break in its text is one here, its words still
+ * wrapping to the room there is (WCAG 1.4.10, 1.4.12).
+ */
 .clover-canvas-transport-mark-words {
   min-height: 0;
   overflow-y: auto;
+  white-space: pre-line;
 }
 
 /*
@@ -690,6 +696,8 @@ button.clover-canvas-transport-time:focus-visible {
   border-radius: var(--clover-radius, 3px);
   font-size: var(--clover-text-s);
   cursor: pointer;
+  /* Its label's own line breaks show, as plain text keeps them. */
+  white-space: pre-line;
 }
 
 .clover-canvas-transport-option:hover {

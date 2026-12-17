@@ -264,6 +264,8 @@
   text-align: center;
   overflow-wrap: anywhere;
   pointer-events: none;
+  /* Its words' own line breaks show, as plain text keeps them. */
+  white-space: pre-line;
 }
 
 /*

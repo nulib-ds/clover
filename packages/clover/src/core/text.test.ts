@@ -1,5 +1,5 @@
 import { markdownToPlainText } from "./markdown-text";
-import { readAs, toPlainText } from "./text";
+import { readAs, textLines, toPlainText } from "./text";
 
 describe("markdownToPlainText", () => {
   it("takes Markdown's syntax off, so a name never reads it out", () => {
@@ -85,5 +85,27 @@ describe("toPlainText", () => {
       "&#0;&#99999999999999999999;",
     );
     expect(toPlainText("&#x10FFFF;")).toBe("\u{10ffff}");
+  });
+});
+
+describe("textLines", () => {
+  // Plain text, as a label is (IIIF), keeps each of its own lines, as `Markup` does.
+  it("keeps plain text's line breaks, the text trimmed and its tags gone", () => {
+    expect(textLines("\nIra Aldridge\nas Othello\n")).toBe(
+      "Ira Aldridge\nas Othello",
+    );
+    expect(textLines("A print, <i>c.</i> 1825\nlithograph")).toBe(
+      "A print, c. 1825\nlithograph",
+    );
+  });
+
+  // HTML as a browser lays it out: its source's line breaks are spaces, and each `<br>`
+  // and paragraph is a line.
+  it("lays HTML out as a browser does", () => {
+    expect(
+      textLines(
+        "<p>Rome's great\n  amphitheater.</p><p>Built 70&#8211;80.<br>Restored &amp; kept.</p>",
+      ),
+    ).toBe("Rome's great amphitheater.\nBuilt 70–80.\nRestored & kept.");
   });
 });

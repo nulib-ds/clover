@@ -34,4 +34,6 @@
   color: var(--clover-color-primary-muted, #26292b);
   font-size: var(--clover-text-s);
   text-align: center;
+  /* Its words' own line breaks show, as plain text keeps them. */
+  white-space: pre-line;
 }

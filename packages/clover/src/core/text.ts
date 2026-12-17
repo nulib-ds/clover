@@ -58,3 +58,24 @@ export function readAs(
   const text = value.trim();
   return text.startsWith("<") && text.endsWith(">") ? "html" : "plain";
 }
+
+/**
+ * HTML's whitespace as a browser lays it out, for `toPlainText` to read: any run of it
+ * one space, a line break in its source too, and a `<br>` between paragraphs, so each
+ * `<br>` and each paragraph is a line of the plain text.
+ */
+export const htmlBreaks = (html: string) =>
+  html
+    .replace(/[ \t\n\f\r]+/g, " ")
+    .replace(/(?: ?<\/?p\b[^>]*> ?)+/gi, "<br>");
+
+/**
+ * A IIIF value's words in their lines, for an element that shows each line
+ * (`white-space: pre-line`): its markup gone and its references decoded (`toPlainText`),
+ * a `<br>` a line, and HTML (IIIF's rule, `readAs`) laid out as a browser lays it out
+ * (`htmlBreaks`). Plain text keeps each of its own line breaks.
+ */
+export const textLines = (value: string) =>
+  toPlainText(
+    readAs(undefined, value) === "html" ? htmlBreaks(value) : value,
+  ).trim();

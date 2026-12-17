@@ -2277,6 +2277,25 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   `Markup` keeps its line breaks as `<br>` and never loads the sanitizer. The Markdown
   converter (`core/markdown.ts`, footnotes included, 1.7 kB gzip, loaded with the
   sanitizer) is Clover's own; no GFM library (Mat: package size).
+  Plain text keeps its own line breaks wherever Clover shows it (Mat, 2026-12-17:
+  "respect newlines in plain text"), as `Markup` keeps a plain value's with a `<br>`. A
+  label is plain text (IIIF); an annotation's words are `plainTextOf`'s
+  (`core/annotation-name.ts`), which breaks only where `EntryBodies` does (HTML at a
+  `<br>` and between paragraphs, its source's own line breaks spaces; Markdown between
+  blocks and at a hard break, by `markdown.ts`'s rules, held to them by its test); and a
+  value shown as its words is `textLines`'s (`core/text.ts`: its markup out, HTML laid
+  out as a browser lays it out, `htmlBreaks`). `localize` drops a value's blank lines at
+  its start and end (`BLANK_ENDS`, `core/value.ts`), which indented XML leaves and
+  `pre-line` would show as empty lines. Each element that shows such text sets
+  `white-space: pre-line` in its part's sheet, which wraps its words still, and has its
+  row in `styles/plain-lines.test.ts`; a new one gets its own. Not a control's name or
+  its Tip, which keep one flow (the Tips that show an annotation, a hotspot's popover and
+  a point's on the seek bar, keep its lines), a line a layout keeps to one (Document's
+  title, the chapter by the transport's time), text out of sight (`visuallyHidden`'s
+  `nowrap`, kept for Document's hidden list of places), a name for assistive technology,
+  a native `<option>`, or the words read off a page (the text layer, Search's results),
+  whose lines are the page's layout. Markup keeps its markup's lines (the Annotations
+  list's words, Summary's HTML).
 - **What a value is drawn in** (Mat, 2026-10-29, Cookbook 0007: "make this DRY across
   all primitives"): one rule, in `ui/Markup.tsx`, which every primitive's value and every
   copy of one passes through. A part's element (`as`) holds its value: Summary's `p`,

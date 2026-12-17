@@ -5,6 +5,8 @@
  */
 .clover-collection-title {
   text-wrap: balance;
+  /* Its label's own line breaks show, as plain text keeps them. */
+  white-space: pre-line;
 }
 
 /*
