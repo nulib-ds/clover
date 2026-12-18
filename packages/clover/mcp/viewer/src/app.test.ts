@@ -1173,6 +1173,60 @@ describe("the viewer app", () => {
       expect(main().hasAttribute("data-room")).toBe(false);
     });
 
+    it("tells the conversation the Gallery's grid shows the Collection, and a cell opened over it the Manifest chosen", async () => {
+      const { app, asApp } = host();
+      await start(asApp, { fetcher });
+      app.ontoolresult!(
+        drawn({
+          tag: "clover-viewer",
+          attrs: { "iiif-content": COLLECTION, template: "gallery" },
+        }),
+      );
+      const gallery = viewer()!;
+      const told = () => app.updateModelContext.mock.calls.at(-1)![0];
+
+      await gallery.request.fetch(COLLECTION);
+      // The Root opens the first member behind the grid, and its content state names it.
+      await gallery.request.fetch(MANIFEST);
+      gallery.dispatchEvent(
+        new CustomEvent("clover-content-state-change", {
+          detail: contentState(MANIFEST),
+        }),
+      );
+      expect(told().structuredContent.displayedWork).toMatchObject({
+        id: COLLECTION,
+        type: "Collection",
+      });
+
+      // The template, drawn: its grid, and its lightbox, hidden until a cell opens.
+      const template = document.createElement("div");
+      template.className = "clover-root clover-template-gallery";
+      const lightbox = document.createElement("div");
+      lightbox.className = "clover-template-lightbox";
+      lightbox.hidden = true;
+      template.append(lightbox);
+      gallery.append(template);
+
+      // The first cell, opened: its Manifest, chosen.
+      lightbox.hidden = false;
+      await vi.waitFor(() =>
+        expect(told().structuredContent.displayedWork).toMatchObject({
+          id: MANIFEST,
+        }),
+      );
+      expect(told().content[0].text).toMatch(
+        /^The user has navigated to this Manifest/,
+      );
+
+      // Closed: the grid again.
+      lightbox.hidden = true;
+      await vi.waitFor(() =>
+        expect(told().structuredContent.displayedWork).toMatchObject({
+          id: COLLECTION,
+        }),
+      );
+    });
+
     it("tells of several side by side, each in its order", async () => {
       const { app, asApp, tool, callTool } = host();
       await start(asApp, { fetcher });

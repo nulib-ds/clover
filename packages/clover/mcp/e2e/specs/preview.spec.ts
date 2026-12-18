@@ -15,6 +15,7 @@ import {
   fixture,
   json,
   open,
+  sent,
   violations,
 } from "./host";
 
@@ -48,6 +49,15 @@ const GROUND = {
   ],
 };
 const titled = { part: "Label", props: { as: "h2" } };
+
+/** What the app last told the conversation is displayed, as the model reads it. */
+const toldLast = async (page: Page) => {
+  const { context } = await sent(page);
+  const last = context.at(-1) as
+    | { content?: { type: string; text?: string }[] }
+    | undefined;
+  return last?.content?.[0]?.text ?? "";
+};
 
 /** A record with metadata and a required statement, as Cookbook 0029 gives one. */
 const RECORD = `${LOCAL}/0029-metadata-anywhere.json`;
@@ -540,14 +550,31 @@ test.describe("a resource made in the conversation, as JSON", () => {
     const cells = viewer.getByRole("option");
     await expect(cells).toHaveCount(2);
     await expect(cells.first()).toContainText(BOOK_TITLE);
+    // The grid is what the conversation is told is displayed, never the member the
+    // Root opens behind it.
     await expect
       .poll(() => displayedWork(page))
       .toMatchObject({ type: "Collection", label: title });
     expect(await violations(page)).toEqual([]);
-    // A cell opens its Manifest in the lightbox.
+    // A cell opens its Manifest in the lightbox: that one, chosen.
     await cells.first().click();
     await drawn(page);
+    await expect
+      .poll(() => displayedWork(page))
+      .toMatchObject({ type: "Manifest", label: BOOK_TITLE });
+    expect(await toldLast(page)).toMatch(
+      /^The user has navigated to this Manifest/,
+    );
     expect(await violations(page)).toEqual([]);
+    // Closed, the grid again: the Collection, with its member loaded behind it.
+    await viewer
+      .getByRole("dialog")
+      .getByRole("button", { name: "Close", exact: true })
+      .click();
+    await expect(viewer.getByRole("dialog")).toHaveCount(0);
+    await expect
+      .poll(() => displayedWork(page))
+      .toMatchObject({ type: "Collection", label: title });
   });
 });
 
@@ -783,10 +810,19 @@ test("moves nothing by itself where the system asks for less motion", async ({
 
 /**
  * The figure shown over a view numbered by its place, as its style gives it: the text,
- * then what assistive technology is given of it, which is nothing.
+ * then what assistive technology is given of it, which is nothing. Firefox gives the
+ * style as written, `attr(aria-label)`, where Chromium and WebKit give the text it comes
+ * to, so the attribute is read in its place. It shows the figure and leaves it unread
+ * all the same (2026-12-18: a screenshot of each browser, and Firefox's own
+ * accessibility tree, the figure's text empty in the group named by it).
  */
 const shownOver = (view: Locator) =>
-  view.evaluate((element) => getComputedStyle(element, "::before").content);
+  view.evaluate((element) =>
+    getComputedStyle(element, "::before").content.replace(
+      /^attr\(\s*([\w-]+)\s*\)/,
+      (_, name: string) => JSON.stringify(element.getAttribute(name) ?? ""),
+    ),
+  );
 
 test.describe("resources side by side with the same label", () => {
   const preview = {

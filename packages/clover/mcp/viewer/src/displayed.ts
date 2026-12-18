@@ -52,6 +52,12 @@ export type Displayed = {
   /** The Viewer shows this Manifest: its content state names it, or someone moved to it. */
   shows(manifestId: string): void;
   /**
+   * The Viewer is in the Gallery template, which shows a grid of what it was given and
+   * the Manifest its Root holds only as a cell is opened in its lightbox: `true` while
+   * the grid is all that is on screen, `false` while the lightbox is open over it.
+   */
+  grid(shown: boolean): void;
+  /**
    * What Clover says of what it was asked for (`clover-status-change`): it is `loading`,
    * it is `ready` and shown, or an `error` is shown in its place.
    */
@@ -153,6 +159,13 @@ export const trackDisplayed = (
   /** A Collection has loaded since a Manifest was last shown: the next is its default. */
   let entered = false;
   let current: { id: string; source: DisplaySource } | null = null;
+  /**
+   * The Gallery's (`grid`): its grid, or a cell opened over it in the lightbox. Null in
+   * every other template and layout, which show the Manifest the Root holds.
+   */
+  let gallery: "grid" | "open" | null = null;
+  /** A Collection entered from the Gallery's lightbox: the grid behind it is its members. */
+  let gridOf: IIIFResource | null = null;
   /** Clover says it has what it was last asked for shown. */
   let ready = false;
   /** An error is on screen, until Clover has something shown again. */
@@ -174,7 +187,16 @@ export const trackDisplayed = (
   const resolve = (): DisplayedWork | null => {
     // In place of what the Viewer was asked for: nothing is displayed.
     if (failed) return null;
-    if (current) {
+    /*
+     * The Gallery's grid is of what the Viewer was given, or of a Collection entered from
+     * its lightbox. The Manifest its Root holds behind the grid, such as a Collection's
+     * first member, is not on screen until a cell opens it.
+     */
+    if (gallery === "grid" && gridOf) {
+      const work = projectWork(gridOf);
+      if (work) return { work, source: "collection-selection" };
+    }
+    if (current && gallery !== "grid") {
       const work = projectWork(manifests.get(current.id) ?? member(current.id));
       // Annotations the Viewer was given, on the Manifest their Canvas is part of.
       const annotations =
@@ -221,6 +243,13 @@ export const trackDisplayed = (
         if (key !== current?.id) manifests.delete(key);
       }
     } else if (type === "Collection") {
+      /*
+       * Entered from the Gallery's lightbox, from a member Collection's cell or its
+       * Panel: the first Collection since a Manifest was shown is the one entered, whose
+       * members the grid behind the lightbox then shows. Any after it are on Clover's
+       * way to that Collection's first Manifest.
+       */
+      if (gallery === "open" && !entered) gridOf = resource;
       collections = [...collections, resource].slice(-MOST_COLLECTIONS);
       entered = true;
     } else if (type === "CollectionPage") {
@@ -255,7 +284,11 @@ export const trackDisplayed = (
 
     shows(manifestId) {
       // The same Manifest, as its view moves: nothing to say. Once it loads, `keep` says.
-      if (current?.id === manifestId) return;
+      // A Collection entered since opened on it again: the next one is someone's choice.
+      if (current?.id === manifestId) {
+        entered = false;
+        return;
+      }
       current = {
         id: manifestId,
         source: !collections.length
@@ -265,6 +298,20 @@ export const trackDisplayed = (
             : "collection-selection",
       };
       entered = false;
+      report();
+    },
+
+    grid(shown) {
+      const next = shown ? "grid" : "open";
+      if (gallery === next) return;
+      /*
+       * A cell opened: what the lightbox shows is someone's choice. That includes the
+       * Manifest the Root opened by default, which the first cell opens with nothing
+       * more to load, and so with nothing more said of it.
+       */
+      if (next === "open" && current?.source === "collection-default")
+        current = { ...current, source: "collection-selection" };
+      gallery = next;
       report();
     },
 
@@ -288,6 +335,8 @@ export const trackDisplayed = (
       alone = false;
       entered = false;
       current = null;
+      // Whether the Gallery's lightbox is open is the page's to say, not the content's.
+      gridOf = null;
       ready = false;
       failed = false;
       const resource = resourceIn(content);

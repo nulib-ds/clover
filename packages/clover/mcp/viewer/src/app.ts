@@ -416,7 +416,43 @@ interface Shown {
   failed: boolean;
   /** The origin of the first address it asked for: where what it was given is. */
   asked: string | null;
+  /** Stop following it, once another result takes its place. */
+  stop: () => void;
 }
+
+/** The Gallery's lightbox, which opens a cell of its grid over it (`Lightbox.tsx`). */
+const LIGHTBOX = ".clover-template-gallery > .clover-template-lightbox";
+
+/**
+ * A Viewer in the Gallery template shows a grid of what it was given, and the Manifest
+ * its Root holds behind the grid only as a cell is opened in the lightbox, which the
+ * template keeps `hidden` until then. So its tracker is told which is on screen, as it
+ * changes (`grid`, `displayed.ts`). Returns the way to stop following it.
+ */
+const followGallery = (
+  element: ViewerElement,
+  tracker: Displayed,
+): (() => void) => {
+  if (
+    element.localName !== "clover-viewer" ||
+    element.getAttribute("template") !== "gallery"
+  )
+    return () => undefined;
+  let box: HTMLElement | null = null;
+  const read = () => {
+    // The template draws its lightbox once it has loaded, and keeps it.
+    if (!box?.isConnected) box = element.querySelector<HTMLElement>(LIGHTBOX);
+    tracker.grid(!box || box.hidden);
+  };
+  const observer = new MutationObserver(read);
+  observer.observe(element, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ["hidden"],
+  });
+  read();
+  return () => observer.disconnect();
+};
 
 /** Clover's elements with a Download of their own, which each may be told to leave out. */
 const HAS_DOWNLOAD = "clover-viewer, clover-panel, clover-about";
@@ -1125,8 +1161,11 @@ export const start = async (
         entry.displayed = next;
         publish();
       }, loads.fetch),
+      stop: () => undefined,
     };
     const { tracker } = entry;
+    // The Gallery's grid, or a cell opened in its lightbox.
+    entry.stop = followGallery(element, tracker);
     element.request = {
       fetch: (input, init) => {
         entry.asked ??= originOf(addressOf(input));
@@ -1194,6 +1233,7 @@ export const start = async (
     plain: HTMLElement[] = [],
   ) => {
     for (const element of onPage) element.remove();
+    for (const { stop } of shown) stop();
     onPage = elements;
     for (const element of plain) element.setAttribute("data-plain", "");
     shown = roots.map((root) => follows(root as ViewerElement));

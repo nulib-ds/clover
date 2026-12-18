@@ -38,6 +38,13 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   conversation is told how many of them, with which statuses ("429 (too many
   requests)"), and that what they asked for is not shown; a site that answered only
   with errors is no longer said to be read from.
+- **Clover's MCP server says what the Gallery shows.** Given a Collection, the Gallery
+  shows a grid of its members, and the viewer app told the conversation that the
+  Collection's first member was displayed, a moment after the Viewer loaded it behind
+  the grid. It now tells the conversation the Collection, and a member only once a cell
+  opens it in the lightbox, as the person's choice, the first member too. Once the
+  lightbox closes, it is the Collection again, or a Collection entered from the
+  lightbox. Nothing to change.
 
 ## [4.15.5] - 2026-12-18
 
