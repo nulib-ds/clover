@@ -341,7 +341,14 @@ dc-api-v2?").
   Collection loaded: nobody chose it), `collection-selection` (someone moved to it) or
   `annotations` (the Viewer was given annotations, and opened the Manifest their Canvas
   is part of to show them). The model is told which, so it never invents a reason for
-  "the first item".
+  "the first item". The Gallery shows a grid of what it was given, and the Manifest its
+  Root holds behind the grid (a Collection's first member) only as a cell opens it in
+  the lightbox, which the template keeps `hidden` until then. So the app follows the
+  lightbox (`followGallery`, `app.ts`) and tells the tracker (`grid`): while the grid
+  shows, what is displayed is what the Viewer was given, or a Collection entered from
+  the lightbox; once a cell opens, the Manifest it shows, someone's choice, the first
+  member too (2026-12-18: the app said the first member a moment after it loaded, while
+  the grid showed the Collection).
 - **What it keeps is what Clover's loader opens** (`packages/clover/src/core/load.ts`),
   in any version: Manifests and Collections, the pages of a Collection that lists its
   members in pages, and what the Viewer shows in a Manifest's place, a Canvas, a
