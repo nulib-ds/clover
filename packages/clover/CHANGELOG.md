@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.15.4] - 2026-12-18
+
 ### Added
 
 - **Clover's MCP server as a service records each call in its log**: the tool, how it
