@@ -11,11 +11,14 @@
 import {
   type CallToolResult,
   CLIENT_CAPABILITIES_META_KEY,
+  CLIENT_INFO_META_KEY,
   fromJsonSchema,
   type JsonSchemaType,
   type JsonSchemaValidator,
   type jsonSchemaValidator,
   McpServer,
+  PROTOCOL_VERSION_META_KEY,
+  type ReadResourceResult,
   ResourceTemplate,
   type ToolAnnotations,
 } from "@modelcontextprotocol/server";
@@ -33,6 +36,17 @@ import {
 import { type GuardOptions, guardedFetch } from "./guard";
 import { asRecord } from "./iiif";
 import { preview, type Previewed, previewTool } from "./preview";
+import {
+  callOf,
+  type Identity,
+  identityOf,
+  readOf,
+  type ReadRecord,
+  type Recorder,
+  say,
+  thrownOf,
+  unreadOf,
+} from "./record";
 import { readWeb, WEB_FOR_APPS, webResult } from "./web";
 import {
   APP_MIME_TYPE,
@@ -293,6 +307,20 @@ export interface CloverServerOptions extends GuardOptions {
    * a fresh one for each request, told what the session's id carries (`hosted.ts`).
    */
   client?: unknown;
+  /** And its name and version (`clientInfo`), and the revision of MCP it speaks. */
+  clientInfo?: unknown;
+  revision?: string;
+  /**
+   * What takes a line for each call, each read of the web for the viewer app and each
+   * client that connects (`record.ts`): the service's log (`lambda.ts`). Left out, as it
+   * is on a person's own computer, nothing is recorded.
+   */
+  record?: Recorder;
+}
+
+/** A request's context, as much of it as the server reads. */
+interface Called {
+  mcpReq: { signal?: AbortSignal; envelope?: Record<string, unknown> };
 }
 
 /**
@@ -304,6 +332,9 @@ export const createCloverServer = ({
   allow,
   fetch = guardedFetch({ allow }),
   client,
+  clientInfo,
+  revision,
+  record,
 }: CloverServerOptions = {}): McpServer => {
   const tools = serverTools();
   const shows = previewTool();
@@ -340,12 +371,109 @@ export const createCloverServer = ({
    * What a client said of itself: with the request where the protocol sends it so, as it
    * connected otherwise, and else as the server was told it.
    */
-  const clientOf = (context: {
-    mcpReq: { envelope?: Record<string, unknown> };
-  }): unknown =>
+  const clientOf = (context: Called): unknown =>
     context.mcpReq.envelope?.[CLIENT_CAPABILITIES_META_KEY] ??
     server.server.getClientCapabilities() ??
     client;
+
+  /**
+   * Who asked, as a line records it (`record.ts`): what the request says of its client,
+   * where the protocol sends it so, else what it said as it connected, else what the
+   * server was told of it.
+   */
+  const identity = (context?: Called): Identity =>
+    identityOf({
+      clientInfo:
+        context?.mcpReq.envelope?.[CLIENT_INFO_META_KEY] ??
+        server.server.getClientVersion() ??
+        clientInfo,
+      revision:
+        context?.mcpReq.envelope?.[PROTOCOL_VERSION_META_KEY] ??
+        server.server.getNegotiatedProtocolVersion() ??
+        revision,
+      apps: showsApps(
+        context
+          ? clientOf(context)
+          : (server.server.getClientCapabilities() ?? client),
+      ),
+    });
+
+  /**
+   * A tool's handler, with a line for each call where there is a recorder: once it is
+   * answered, or once it fails, as the client let go or the server could not answer.
+   */
+  const recorded =
+    <Answer>(
+      tool: string,
+      answer: (input: unknown, context: Called) => Promise<Answer>,
+      resulting: (answered: Answer) => CallToolResult,
+    ) =>
+    async (input: unknown, context: Called): Promise<CallToolResult> => {
+      if (!record) return resulting(await answer(input, context));
+      const started = performance.now();
+      try {
+        const answered = await answer(input, context);
+        const result = resulting(answered);
+        say(record, () =>
+          callOf(tool, input, answered, result, started, identity(context)),
+        );
+        return result;
+      } catch (error) {
+        say(record, () =>
+          thrownOf(
+            tool,
+            input,
+            context.mcpReq.signal?.aborted === true,
+            started,
+            identity(context),
+          ),
+        );
+        throw error;
+      }
+    };
+
+  /**
+   * A read of the web for the viewer app, with a line for it where there is a recorder:
+   * what the web answered, or that the server read nothing. A client that has not said
+   * it shows MCP Apps is read nothing (`null`).
+   */
+  const readFor = async (
+    via: ReadRecord["via"],
+    uri: string,
+    context: Called,
+  ): Promise<ReadResourceResult | null> => {
+    const started = performance.now();
+    if (!showsApps(clientOf(context))) {
+      say(record, () =>
+        unreadOf(via, uri, "failed", started, identity(context)),
+      );
+      return null;
+    }
+    try {
+      const read = await readWeb(uri, {
+        fetch,
+        signal: context.mcpReq.signal,
+      });
+      say(record, () => readOf(via, uri, read, started, identity(context)));
+      return read;
+    } catch (error) {
+      say(record, () =>
+        unreadOf(
+          via,
+          uri,
+          context.mcpReq.signal?.aborted === true ? "cancelled" : "error",
+          started,
+          identity(context),
+        ),
+      );
+      throw error;
+    }
+  };
+
+  // A client that says it is ready, as one of a revision before 2026-07-28 does.
+  if (record)
+    server.server.oninitialized = () =>
+      say(record, () => ({ event: "connect", ...identity() }));
 
   for (const tool of tools)
     server.registerTool(
@@ -359,13 +487,15 @@ export const createCloverServer = ({
         ),
         annotations: annotationsOf(tool),
       },
-      async (input, context) =>
-        resultOf(
-          await runTool(tool.name, input, {
+      recorded(
+        tool.name,
+        (input, context) =>
+          runTool(tool.name, input, {
             fetch,
             signal: context.mcpReq.signal,
           }),
-        ),
+        resultOf,
+      ),
     );
 
   /*
@@ -393,19 +523,16 @@ export const createCloverServer = ({
       ),
       annotations: annotationsOf(shows),
     },
-    async (
-      input: unknown,
-      context: {
-        mcpReq: { signal?: AbortSignal; envelope?: Record<string, unknown> };
-      },
-    ) =>
-      previewResult(
-        await preview(input, {
+    recorded(
+      shows.name,
+      (input, context): Promise<Previewed> =>
+        preview(input, {
           fetch,
           signal: context.mcpReq.signal,
           apps: showsApps(clientOf(context)),
         }),
-      ),
+      previewResult,
+    ),
   );
 
   /*
@@ -421,8 +548,9 @@ export const createCloverServer = ({
     new ResourceTemplate(WEB_TEMPLATE, { list: undefined }),
     { title: WEB_RESOURCE.title, description: WEB_RESOURCE.description },
     async (uri, _variables, context) => {
-      if (!showsApps(clientOf(context))) throw new Error(WEB_FOR_APPS);
-      return readWeb(uri.href, { fetch, signal: context.mcpReq.signal });
+      const read = await readFor("resource", uri.href, context);
+      if (!read) throw new Error(WEB_FOR_APPS);
+      return read;
     },
   );
   server.registerTool(
@@ -438,18 +566,15 @@ export const createCloverServer = ({
       _meta: APP_ONLY,
     },
     async (input, context): Promise<CallToolResult> => {
-      if (!showsApps(clientOf(context)))
-        return {
-          content: [{ type: "text", text: WEB_FOR_APPS }],
-          isError: true,
-        };
       const { uri } = (input ?? {}) as { uri?: unknown };
-      return webResult(
-        await readWeb(typeof uri === "string" ? uri : "", {
-          fetch,
-          signal: context.mcpReq.signal,
-        }),
+      const read = await readFor(
+        "tool",
+        typeof uri === "string" ? uri : "",
+        context,
       );
+      return read
+        ? webResult(read)
+        : { content: [{ type: "text", text: WEB_FOR_APPS }], isError: true };
     },
   );
 

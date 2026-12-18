@@ -11,6 +11,22 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.15.4] - 2026-12-18
+
+### Added
+
+- **Clover's MCP server as a service records each call in its log**: the tool, how it
+  went (`ok`, or the kind of failure), how long it took and how many bytes it was sent
+  and answered with, the app that called it by the name and version it gives itself,
+  what was asked in Clover's own words (the capabilities, parts and templates a need
+  matched), and each resource by its host. It keeps no resource, no address's path or
+  query, and no annotation's or search's words; of a need Clover had nothing for, its
+  first 40 characters, dropped where they hold an address, an email or a long number.
+  Each read of the web for the viewer app is a line too, by its host. The function in
+  `dist/mcp/lambda.mjs` writes each line at INFO, so a function that runs it keeps them
+  only where its log's level is INFO. The server you run yourself,
+  `npx -y @nulib/clover@latest mcp`, records nothing, over stdio or HTTP.
+
 ## [4.15.3] - 2026-12-17
 
 ### Fixed

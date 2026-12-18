@@ -94,12 +94,208 @@ resource "aws_iam_role_policy" "mcp_logs" {
   policy = data.aws_iam_policy_document.mcp_logs.json
 }
 
-# Errors alone, kept 30 days. The service logs its own faults and nothing a client
-# sent: no tool's input, no address it was asked to read.
+# A line for each call, each read of the web for the viewer app and each client that
+# connects, at INFO, and the service's faults, at ERROR, kept a year (Mat, 2026-12-18:
+# "A log line per call", "1 year"). A line says what was asked in Clover's own words,
+# and never what a client sent whole: no address but its host, no resource, no words of
+# a person's but a need Clover had nothing for, cut short and dropped where it holds an
+# address, an email or a long number (`packages/clover/mcp/src/record.ts`).
 resource "aws_cloudwatch_log_group" "mcp" {
   name              = "/aws/lambda/${local.mcp_name}"
-  retention_in_days = 30
+  retention_in_days = 365
   tags              = local.mcp_tags
+}
+
+# What the log answers: how often each tool is called and how well, what was asked, by
+# which app, of which collections, and how long it took. Each is a query saved in Logs
+# Insights, in its folder "Clover MCP", and a view on the dashboard Clover-MCP, over the
+# last 7 days (Mat, 2026-12-18: "Dashboard and saved queries"). A field is the record's
+# (`message.tool`), each listed in `record.ts`'s `FIELDS`, which a test holds these to;
+# a list (what was asked, its hosts) is read by `unnest`.
+locals {
+  mcp_views = [
+    {
+      name  = "Calls an hour"
+      view  = "timeSeries"
+      width = 12
+      query = <<-EOT
+        filter message.event = "call"
+        | stats count(*) as calls by bin(1h)
+      EOT
+    },
+    {
+      name  = "Calls by tool and outcome"
+      view  = "table"
+      width = 12
+      query = <<-EOT
+        filter message.event = "call"
+        | fields message.tool as tool, message.outcome as outcome
+        | stats count(*) as calls by tool, outcome
+        | sort calls desc
+      EOT
+    },
+    {
+      name  = "What was asked"
+      view  = "table"
+      width = 12
+      query = <<-EOT
+        filter message.event = "call"
+        | fields jsonParse(@message) as line
+        | unnest line.message.asked into asked
+        | filter ispresent(asked)
+        | stats count(*) as calls by asked
+        | sort calls desc
+        | limit 100
+      EOT
+    },
+    {
+      name  = "Needs Clover had nothing for"
+      view  = "table"
+      width = 12
+      query = <<-EOT
+        filter message.event = "call" and message.unmatched > 0
+        | fields jsonParse(@message) as line
+        | unnest line.message.unmatchedWords into words
+        | filter ispresent(words)
+        | stats count(*) as calls by words
+        | sort calls desc
+        | limit 100
+      EOT
+    },
+    {
+      name  = "Resources by host"
+      view  = "table"
+      width = 12
+      query = <<-EOT
+        filter message.event = "call"
+        | fields jsonParse(@message) as line
+        | unnest line.message.hosts into host
+        | filter ispresent(host)
+        | stats count(*) as calls by host
+        | sort calls desc
+        | limit 100
+      EOT
+    },
+    {
+      name  = "Layouts"
+      view  = "table"
+      width = 12
+      query = <<-EOT
+        filter message.event = "call" and message.outcome = "ok" and message.tool != "clover_suggest_layout"
+        | fields message.tool as tool, message.layout as layout, message.template as template
+        | stats count(*) as calls by tool, layout, template
+        | sort calls desc
+      EOT
+    },
+    {
+      name  = "Parts in layouts"
+      view  = "table"
+      width = 12
+      query = <<-EOT
+        filter message.event = "call" and message.outcome = "ok"
+        | fields jsonParse(@message) as line
+        | unnest line.message.parts into part
+        | filter ispresent(part)
+        | stats count(*) as calls by part
+        | sort calls desc
+      EOT
+    },
+    {
+      name  = "Time taken"
+      view  = "table"
+      width = 12
+      query = <<-EOT
+        filter message.event = "call" and message.outcome = "ok"
+        | fields message.tool as tool, message.ms as ms
+        | stats count(*) as calls, pct(ms, 50) as median_ms, pct(ms, 95) as slowest_twentieth_ms, max(ms) as longest_ms by tool
+        | sort calls desc
+      EOT
+    },
+    {
+      name  = "Failures"
+      view  = "table"
+      width = 12
+      query = <<-EOT
+        filter message.event = "call" and message.outcome != "ok"
+        | fields message.tool as tool, message.outcome as outcome, message.failure as failure, message.status as status
+        | stats count(*) as calls by tool, outcome, failure, status
+        | sort calls desc
+      EOT
+    },
+    {
+      name  = "Calls by app"
+      view  = "table"
+      width = 12
+      query = <<-EOT
+        filter message.event = "call"
+        | fields message.client as app, message.clientVersion as version, message.apps as shows_apps
+        | stats count(*) as calls by app, version, shows_apps
+        | sort calls desc
+      EOT
+    },
+    {
+      name  = "Connections"
+      view  = "table"
+      width = 12
+      query = <<-EOT
+        filter message.event = "connect"
+        | fields message.client as app, message.clientVersion as version, message.revision as revision, message.apps as shows_apps
+        | stats count(*) as connections by app, version, revision, shows_apps
+        | sort connections desc
+      EOT
+    },
+    {
+      name  = "Reads of the web for the viewer app"
+      view  = "table"
+      width = 12
+      query = <<-EOT
+        filter message.event = "read"
+        | fields message.host as host, message.outcome as outcome, message.refused as refused, message.bytesOut as sent
+        | stats count(*) as reads, sum(sent) as bytes_sent by host, outcome, refused
+        | sort reads desc
+        | limit 100
+      EOT
+    },
+    {
+      name  = "Faults"
+      view  = "table"
+      width = 24
+      query = <<-EOT
+        filter level = "ERROR"
+        | fields @timestamp, @message
+        | sort @timestamp desc
+        | limit 50
+      EOT
+    },
+  ]
+}
+
+# Neither can be tagged (README.md, "Tags"). Their names are the account's: one service
+# to an account.
+resource "aws_cloudwatch_query_definition" "mcp" {
+  for_each        = { for view in local.mcp_views : view.name => view.query }
+  name            = "Clover MCP/${each.key}"
+  log_group_names = [aws_cloudwatch_log_group.mcp.name]
+  query_string    = trimspace(each.value)
+}
+
+resource "aws_cloudwatch_dashboard" "mcp" {
+  dashboard_name = "Clover-MCP"
+  dashboard_body = jsonencode({
+    start          = "-P7D"
+    periodOverride = "inherit"
+    widgets = [for view in local.mcp_views : {
+      type   = "log"
+      width  = view.width
+      height = 6
+      properties = {
+        title  = view.name
+        region = aws_cloudwatch_log_group.mcp.region
+        view   = view.view
+        query  = "SOURCE '${aws_cloudwatch_log_group.mcp.name}' | ${trimspace(view.query)}"
+      }
+    }]
+  })
 }
 
 # Node.js 24, as the package is built and tested on, on arm64. 1,024 MB holds the most
@@ -130,10 +326,13 @@ resource "aws_lambda_function" "mcp" {
     }
   }
 
+  # INFO, for a line for each call; a version keeps the level it was published with, so
+  # a change here reaches `live` with the next deploy (README.md, "A change to its
+  # settings"). The runtime's own lines, a start and an end for each request, stay out.
   logging_config {
     log_format            = "JSON"
     log_group             = aws_cloudwatch_log_group.mcp.name
-    application_log_level = "ERROR"
+    application_log_level = "INFO"
     system_log_level      = "WARN"
   }
 

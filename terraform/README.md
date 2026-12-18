@@ -93,7 +93,10 @@ clover things, including what already exists.", then "make it a rule for tag to 
 - Here, the provider gives it, with `Git` and `Project`, to every resource AWS can tag:
   the bucket, the certificate, the distribution and its two functions, and the MCP
   service's function, its two roles (the function's and the deploy's), log group,
-  topic, alarms, WAF, address lists and budget. The
+  topic, alarms, WAF, address lists and budget. AWS cannot tag two things here, the
+  service's dashboard and its saved queries ("What it records"), so no budget counts
+  them: a saved query costs nothing, and the dashboard nothing as one of the account's
+  first three, then $3 a month. The
   `tags` of `terraform.tfvars` are merged before it, so they never override it, and one
   named `Component` is refused. No resource sets `Component`: the MCP service is told
   apart by another key, `Service = mcp`. `docs/lib/terraform-tags.test.ts` holds this.
@@ -171,7 +174,8 @@ and bullet proof."). It is `mcp.tf`, and a few lines of `main.tf`:
   once: the ceiling on what it can cost. The viewer app reads up to six things at once
   through the service, so 10 serves one or two people viewing at a time. Past that,
   requests are turned away (throttled), and the alarm says so: raise it then.
-- Its log keeps the service's faults alone, for 30 days, and no request.
+- Its log keeps a line for each call to a tool, with what was asked in Clover's own
+  words, and the service's faults, for a year ("What it records").
 - An alarm emails `mcp_alert_email` when, in five minutes, a request failed, one was
   turned away, or the service logged a fault. A budget emails the same address when the
   month's cost passes 80% of `mcp_monthly_budget` (20 US dollars), or is forecast past
@@ -283,6 +287,56 @@ curl -sS https://clover.iiif.library.northwestern.edu/mcp -H "content-type: appl
 
 It prints the server's name, `clover-mcp`, and the release it runs. Every deploy asks the
 same, of the release directly and then at this address.
+
+### What it records
+
+The service keeps a line in its log for each call to a tool, each read of the web it
+makes for the viewer app and each app that connects, beside its faults (Mat,
+2026-12-18: "A log line per call"), to show what is asked of it, how often and how
+well. A call's line says:
+
+- the tool, how it went (`ok`, or `failed` and why, as a status a server answered with
+  or a layout that does not hold, `error`, or `cancelled`), how long it took, and how
+  many bytes it was sent and answered with;
+- the app that called it, by the name and version it gives itself, the MCP revision it
+  speaks, whether it shows MCP Apps, and Clover's release;
+- what was asked, in Clover's own words: the capabilities, parts and templates a need
+  matched (`3d`, `transcripts`, `Items`, `Gallery template`), and of a need that matched
+  nothing its first 40 characters, unless they hold an address, an email or a long
+  number (Mat: "Unmatched, cut short");
+- each resource by its host alone (`iiif.example.org`), never one on a private network,
+  and how many were given whole, as JSON;
+- what a layout was made of, its parts, template or fitted shape, and how many
+  annotations or places it showed.
+
+It never keeps a resource, an address's path or query, an annotation's or a search's
+words, a styling, an IP address, or anything else that tells who asked. Each field is
+listed in `packages/clover/mcp/src/record.ts` (`FIELDS`). A read's line gives its host,
+status, media type and size. The lines are kept a year, the faults with them (Mat: "1
+year").
+
+To read them, sign in to the account (Applying, step 1; the `production` profile reads
+them too):
+
+- The dashboard, Clover-MCP, shows the last 7 days: calls an hour, calls by tool and
+  outcome, what was asked, needs Clover had nothing for, resources by host, layouts and
+  their parts, time taken, failures, calls by app, connections, reads of the web for the
+  viewer app, and faults. `terraform output -raw mcp_dashboard_url` gives its address.
+- The same views are queries saved in Logs Insights, in the folder Clover MCP, for any
+  time range.
+- To watch calls as they come:
+
+  ```bash
+  aws logs tail /aws/lambda/clover-iiif-library-northwestern-edu-mcp --follow --format short --filter-pattern '{ $.message.event = "call" }'
+  ```
+
+Recording starts with the first release that has it, deployed after the apply that sets
+the log's level to INFO, as a version keeps the level it was published with ("A change
+to its settings"). If that release went out first, run the deploy again.
+
+What it costs: a line is a few hundred bytes, so 10,000 calls come to a few MB, a cent
+or two to take in and keep a year. A look at the dashboard runs its 13 queries over the
+week's lines, at half a cent for each GB they read.
 
 ### Turn it off
 

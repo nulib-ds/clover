@@ -4,6 +4,7 @@ import {
 } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  clientInfoOfSession,
   clientOfSession,
   createHostedHandler,
   FROM_CLOUDFRONT,
@@ -12,7 +13,8 @@ import {
   sessionIdFor,
 } from "./hosted";
 import { PREVIEW_TOOL } from "./preview";
-import { APPS_CAPABILITIES } from "./server";
+import type { Recorded } from "./record";
+import { APPS_CAPABILITIES, CLOVER_VERSION } from "./server";
 import { VIEW_KEY } from "./wire";
 
 const ENDPOINT = "https://clover.example.org/mcp";
@@ -58,7 +60,12 @@ afterEach(async () => {
 const connect = async ({
   capabilities,
   pin,
-}: { capabilities?: object; pin?: string } = {}): Promise<{
+  record,
+}: {
+  capabilities?: object;
+  pin?: string;
+  record?: HostedOptions["record"];
+} = {}): Promise<{
   client: Client;
   transport: StreamableHTTPClientTransport;
 }> => {
@@ -71,7 +78,7 @@ const connect = async ({
     },
   );
   const transport = new StreamableHTTPClientTransport(new URL(ENDPOINT), {
-    fetch: (url, init) => copy().fetch(new Request(url, init)),
+    fetch: (url, init) => copy({ record }).fetch(new Request(url, init)),
   });
   await client.connect(transport);
   clients.push(client);
@@ -146,12 +153,12 @@ describe("Clover's MCP server as a service on the web", () => {
   it("answers the revisions before 2026-07-28 with nothing kept, each session's id carrying what its client shows", async () => {
     const apps = await connect({ capabilities: APPS_CAPABILITIES });
     expect(apps.client.getNegotiatedProtocolVersion()).not.toBe("2026-07-28");
-    expect(apps.transport.sessionId).toMatch(/^apps\.[\w-]{22}$/);
+    expect(apps.transport.sessionId).toMatch(/^apps\.[\w-]+\.[\w-]{22}$/);
     expect(await shown(apps.client)).toBe(true);
     expect(await shown(apps.client)).toBe(true);
 
     const plain = await connect();
-    expect(plain.transport.sessionId).toMatch(/^plain\.[\w-]{22}$/);
+    expect(plain.transport.sessionId).toMatch(/^plain\.[\w-]+\.[\w-]{22}$/);
     expect(await shown(plain.client)).toBe(false);
   });
 
@@ -219,6 +226,30 @@ describe("Clover's MCP server as a service on the web", () => {
     for (const other of ["", "not-a-session", `apps.${"x".repeat(21)}`])
       expect(clientOfSession(other), other).toBeNull();
 
+    // The name and version its client gave itself, kept short and printable.
+    const named = sessionIdFor(true, { name: "claude-ai", version: "0.1.0" });
+    expect(clientOfSession(named)).toEqual(APPS_CAPABILITIES);
+    expect(clientInfoOfSession(named)).toEqual({
+      name: "claude-ai",
+      version: "0.1.0",
+    });
+    const long = sessionIdFor(false, {
+      name: `${"n".repeat(100)}\u0000`,
+      version: "v".repeat(100),
+    });
+    expect(clientOfSession(long)).toEqual({});
+    expect(clientInfoOfSession(long)).toEqual({
+      name: "n".repeat(64),
+      version: "v".repeat(32),
+    });
+    expect(clientInfoOfSession(sessionIdFor(true, { version: "1" }))).toBe(
+      undefined,
+    );
+    // An id given before its client's name was in it is still read.
+    const earlier = `apps.${"A".repeat(22)}`;
+    expect(clientOfSession(earlier)).toEqual(APPS_CAPABILITIES);
+    expect(clientInfoOfSession(earlier)).toBeUndefined();
+
     const hosted = copy();
     const opened = await hosted.fetch(asked(INITIALIZE));
     expect(opened.status).toBe(200);
@@ -243,6 +274,53 @@ describe("Clover's MCP server as a service on the web", () => {
       error: { code: -32001, message: "Session not found" },
       id: null,
     });
+  });
+
+  it("records each call with the client it came from, at either revision", async () => {
+    const lines: Recorded[] = [];
+    const record = (line: Recorded) => lines.push(line);
+    const legacy = await connect({ capabilities: APPS_CAPABILITIES, record });
+    expect(await shown(legacy.client)).toBe(true);
+    const revision = legacy.client.getNegotiatedProtocolVersion();
+    expect(lines).toEqual([
+      {
+        event: "connect",
+        clover: CLOVER_VERSION,
+        client: "test-client",
+        clientVersion: "1.0.0",
+        revision,
+        apps: true,
+      },
+      expect.objectContaining({
+        event: "call",
+        tool: PREVIEW_TOOL,
+        outcome: "ok",
+        client: "test-client",
+        clientVersion: "1.0.0",
+        revision,
+        apps: true,
+        shown: true,
+        hosts: ["iiif.example.org"],
+      }),
+    ]);
+
+    lines.length = 0;
+    const modern = await connect({
+      capabilities: APPS_CAPABILITIES,
+      pin: "2026-07-28",
+      record,
+    });
+    expect(await shown(modern.client)).toBe(true);
+    expect(lines).toEqual([
+      expect.objectContaining({
+        event: "call",
+        tool: PREVIEW_TOOL,
+        client: "test-client",
+        clientVersion: "1.0.0",
+        revision: "2026-07-28",
+        apps: true,
+      }),
+    ]);
   });
 
   it("answers a call with no session as a client that has not said it shows MCP Apps", async () => {
