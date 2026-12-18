@@ -57,3 +57,13 @@ output "mcp_alerts_topic_arn" {
   description = "The topic the MCP service's alarm tells, whose email subscription must be confirmed."
   value       = aws_sns_topic.mcp_alerts.arn
 }
+
+output "mcp_log_group" {
+  description = "The MCP service's log: a line for each call, read of the web and client that connects, and its faults (README.md, \"What it records\")."
+  value       = aws_cloudwatch_log_group.mcp.name
+}
+
+output "mcp_dashboard_url" {
+  description = "The MCP service's dashboard in the AWS console, its last 7 days, once signed in to the account."
+  value       = "https://${aws_cloudwatch_log_group.mcp.region}.console.aws.amazon.com/cloudwatch/home?region=${aws_cloudwatch_log_group.mcp.region}#dashboards/dashboard/${aws_cloudwatch_dashboard.mcp.dashboard_name}"
+}

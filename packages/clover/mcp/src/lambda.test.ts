@@ -1,5 +1,13 @@
 import type { Writable } from "node:stream";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import {
   functionUrlEvent,
   invoke,
@@ -22,6 +30,12 @@ beforeAll(async () => {
   vi.stubEnv("CLOVER_FROM_CLOUDFRONT", SECRET);
   lambda = await import("./lambda");
   vi.unstubAllEnvs();
+});
+
+/** The function's lines at INFO, each call's (`record.ts`), kept out of the tests' output. */
+let lines: ReturnType<typeof vi.spyOn>;
+beforeEach(() => {
+  lines = vi.spyOn(console, "info").mockImplementation(() => {});
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -138,7 +152,9 @@ describe("Clover's MCP server as a Lambda function", () => {
     const opened = await answered(lambda.handler, eventOf(INITIALIZE));
     expect(opened.status).toBe(200);
     expect(opened.headers["content-type"]).toBe("application/json");
-    expect(opened.headers["mcp-session-id"]).toMatch(/^apps\.[\w-]{22}$/);
+    expect(opened.headers["mcp-session-id"]).toMatch(
+      /^apps\.[\w-]+\.[\w-]{22}$/,
+    );
     expect(JSON.parse(opened.text).result.serverInfo).toMatchObject({
       name: "clover-mcp",
       version: CLOVER_VERSION,
@@ -289,6 +305,51 @@ describe("Clover's MCP server as a Lambda function", () => {
     expect(none.status).toBe(204);
     expect(none.headers).not.toHaveProperty("content-type");
     expect(none.body.length).toBe(0);
+  });
+
+  it("logs each call as one line at INFO, its fields whole, as its log's queries read them", async () => {
+    const opened = await answered(lambda.handler, eventOf(INITIALIZE));
+    const session = {
+      "mcp-session-id": opened.headers["mcp-session-id"],
+      "mcp-protocol-version": "2025-06-18",
+    };
+    await answered(
+      lambda.handler,
+      eventOf({ method: "notifications/initialized" }, { headers: session }),
+    );
+    await answered(
+      lambda.handler,
+      eventOf(
+        {
+          id: 2,
+          method: "tools/call",
+          params: {
+            name: "clover_suggest_layout",
+            arguments: { needs: ["3d", "captions"] },
+          },
+        },
+        { headers: session },
+      ),
+    );
+    // One argument, an object, which Lambda's JSON log keeps as the line's `message`.
+    expect(lines.mock.calls.map((call) => call.length)).toEqual([1, 1]);
+    expect(lines.mock.calls.map(([line]) => line)).toEqual([
+      {
+        event: "connect",
+        clover: CLOVER_VERSION,
+        client: "deploy-check",
+        clientVersion: "1.0.0",
+        revision: "2025-06-18",
+        apps: true,
+      },
+      expect.objectContaining({
+        event: "call",
+        tool: "clover_suggest_layout",
+        outcome: "ok",
+        client: "deploy-check",
+        asked: ["3d", "transcripts"],
+      }),
+    ]);
   });
 
   it("logs a fault as one line, with what caused it", () => {

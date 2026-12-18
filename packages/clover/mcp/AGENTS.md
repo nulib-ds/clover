@@ -914,12 +914,16 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   said, the 2026-07-28 revision, a page from another site and what is said of it, the session used longest ago
   closed, no stream to wait on, and a client's name shown only as words), the service
   for everyone (`hosted.test.ts`: each request answered by a service of its own, at both
-  revisions, a session's id read back, a 2026-07-28 listen closed at once,
+  revisions, a session's id read back, its client's name with it, each call recorded
+  with the app it came from, a 2026-07-28 listen closed at once,
   CloudFront's header, the one path, refused origins, said once, 405, and which faults
   are reported; `lambda.test.ts`: an event as a function URL hands it, a header it
   cannot hold left out, a request let go of before the function's time is up, an
   answer streamed past 6 MB, its status and first part out before its last part comes,
-  and a notification's 202 ended at once, its length said to be 0)
+  a notification's 202 ended at once, its length said to be 0, and each call a line at
+  INFO; `record.test.ts`: what a line keeps of each tool's call and of each read for
+  the viewer app, the kind of each failure, and nothing of a person's words, an
+  address's path or a resource's text, and the Terraform's queries held to `FIELDS`)
   and
   its guard (`guard.test.ts`: every block of addresses, a name that answers two ways,
   each redirect, what a request carries), over a server of the test's own on 127.0.0.1
@@ -1466,10 +1470,15 @@ deploy runs, the address answers nothing.
   path, `/mcp`, with no secret in it, and a fresh server for each request, so nothing is
   kept from one request to the next and any of the function's instances answers any
   request. At the 2025 revisions a session's id carries what the client said of itself
-  as it connected, whether it shows MCP Apps (`apps.` or `plain.`, then 16 random bytes),
-  and the next request's server is told it (`client`, `CloverServerOptions`;
-  `clientOfSession`). An id it never made is a session gone (404), so a client opens
-  another. At the 2026-07-28 revision each request says it itself (`createMcpHandler`).
+  as it connected, whether it shows MCP Apps (`apps.` or `plain.`), then its name and
+  version, where it gave a name, then 16 random bytes (`sessionIdFor`), and the next
+  request's server is told them, and the revision its client speaks (`client`,
+  `clientInfo`, `revision`, `CloverServerOptions`; `clientOfSession`,
+  `clientInfoOfSession`), so each call's record names the app it came from ("What it
+  records", below). An id made before the name was in it (4.15.3 and earlier) is still
+  read; rolled back to such a release, the service reads none with a name, so each
+  client opens a session again, once. An id it never made is a session gone (404), so a
+  client opens another. At the 2026-07-28 revision each request says it itself (`createMcpHandler`).
   Each answer comes whole, as JSON, as over `--http`. A page in a browser is refused
   unless it is one of the computer's own (`originValidationResponse` with
   `localhostAllowedOrigins()`), with no CORS headers, and a GET is 405. What it reads is
@@ -1509,9 +1518,33 @@ deploy runs, the address answers nothing.
   for its `Origin` is, once for each page an instance turns away, as `--http` says one:
   a host that sends one from its own server would otherwise fail with no trace, as the
   site answers the refusal with its 404 page (below). The function logs
-  each as one line, at ERROR, the one level its log keeps, and logs no request. Its
-  alarm counts those lines, the function's errors and its throttles, and emails Mat
-  (`mcp.tf`).
+  each as one line, at ERROR. Its alarm counts those lines, the function's errors and
+  its throttles, and emails Mat (`mcp.tf`).
+- **What it records** (Mat, 2026-12-18: "develop a method for tracking of queries and
+  tool calls", then, of the plan, "A log line per call", "Unmatched, cut short", "1
+  year", "Dashboard and saved queries"): a line in the function's log for each call,
+  at INFO, so Mat sees what is asked, how often and how well (`src/record.ts`). It says
+  the tool, its outcome (`ok`, `failed` with the kind of failure, read from the engine's
+  own words, `error` or `cancelled`), how long it took, the bytes asked and answered,
+  the app by the name and version it gives itself, the revision, whether it shows MCP
+  Apps and Clover's release; what was asked in Clover's own words, as the engine reads
+  a need (`readNeeds`: a capability, a part, a template), and of a need that matched
+  nothing its first 40 characters, dropped where they hold an address, an email or a
+  long number (`wordsOf`); each resource by its host alone, never an IP address's, a
+  private network's or a name with no dot (`hostOf`), and how many were given as JSON;
+  what a layout was made of (its parts by Clover's names, its template, the fit's
+  rule) and how many annotations or places it showed. It never keeps a resource, an
+  address's path or query, an annotation's or a search's words, a styling, an IP
+  address or anything that tells who asked. Each read of the web for the viewer app is
+  a line too, by its host, its status, its media type and the bytes it answered with,
+  and each client that connects at a 2025 revision another. They are kept a year, the
+  faults with them (`terraform/mcp.tf`), and read on the dashboard Clover-MCP and in
+  the same queries saved in Logs Insights (`terraform/README.md`, "What it records").
+  Only the function records (`recorded`, `lambda.ts`, its `record`): the command, over
+  stdio or `--http`, records nothing, by default or otherwise. A recorder that throws
+  never fails a call (`say`). A new field goes in `FIELDS`: a query of `mcp.tf` that
+  names a field not there fails `record.test.ts`, as do any words of a person's that
+  reach a line.
 - **Its WAF** is a web ACL on the docs' distribution: the addresses `blocked_addresses`
   lists, blocked from the whole site, the service with it; then, looking at `/mcp` alone,
   so the docs site is untouched by them, AWS's IP reputation list, blocking as it sets;
@@ -1529,7 +1562,9 @@ deploy runs, the address answers nothing.
   others are, and on while the service is off, as what it watches is the site's; an
   address it leads to goes in `blocked_addresses`. CloudFront counts answers to GET and
   HEAD alone, so it sees none of the service's, which come back to POSTs: those are
-  bounded by 16 MiB an answer and `mcp_concurrency`, and counting them is put to Mat.
+  bounded by 16 MiB an answer and `mcp_concurrency`. Since 2026-12-18 the service's log
+  says each answer's size (`bytesOut`, "What it records"), and the dashboard sums the
+  viewer app's reads by host; an alarm on them is put to Mat.
 - **Its tags**: `Service = mcp` on each of its resources, which its budget finds its
   costs by, beside the `Component = clover` every AWS resource of Clover's carries, made
   by Terraform or by hand, and none overrides (Mat, 2026-12-14: "be sure we are tagging
@@ -1653,10 +1688,10 @@ reads up to six things at once through the service, so a second person viewing m
 turned away (the alarm says when); a budget of 20 US dollars a month; that the service
 reads the public web, web pages aside, for anyone who asks it, within that ceiling; and
 reading a large file in parts, where a read now holds all of it. From 2026-12-14:
-whether what the service sends is counted, which no alarm does, as CloudFront's
-`BytesDownloaded` counts no answer to a POST (Lambda's streamed bytes, if the console
-shows them for the function, or a number per answer in its log, which now keeps no
-request; in dollars, it is among the distribution's costs, under `Component = clover`).
+whether what the service sends is watched, which no alarm does, as CloudFront's
+`BytesDownloaded` counts no answer to a POST: since 2026-12-18 its log says each
+answer's size, and its dashboard sums the viewer app's reads ("What it records"); in
+dollars, it is among the distribution's costs, under `Component = clover`.
 The docs that give the address, for Claude, ChatGPT and Codex, come once Mat has tried
 the server there, in a docs update of his own, where every release's come with it (root
 `AGENTS.md`, "Releasing"; Mat, 2026-12-14: "still keep ai + mcp out of the menus. I

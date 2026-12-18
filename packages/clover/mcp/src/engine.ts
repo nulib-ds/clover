@@ -40,6 +40,17 @@ export {
   isEngineTool,
   runTool,
 } from "docs/lib/compose/run";
+/*
+ * What a need means, as the engine reads it: what the service records of a call says
+ * what was asked in Clover's own words (`record.ts`), never in the agent's.
+ */
+export {
+  type Meaning,
+  MOST_NEEDS,
+  needsWrong,
+  readNeeds,
+} from "docs/lib/compose/suggest";
+export { findPart, findTemplate } from "docs/lib/compose/catalog";
 export { writeLayout } from "docs/lib/compose/write";
 export {
   type CodeNode,

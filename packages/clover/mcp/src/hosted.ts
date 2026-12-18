@@ -11,9 +11,10 @@
  * alike, however many run at once. The 2026-07-28 revision is answered so by the SDK's
  * own handler, each request saying what its client shows. The revisions before it are
  * answered in sessions with no memory: a client's session id carries what it said as it
- * connected that decides an answer, whether it shows MCP Apps, and a random part, which
- * is nothing secret. Each later call comes to a fresh server told what the id says, so a
- * preview's call still shows its view.
+ * connected that decides an answer, whether it shows MCP Apps, the name and version it
+ * gave itself, which the line each call is recorded by carries (`record.ts`), and a
+ * random part, none of which is secret. Each later call comes to a fresh server told
+ * what the id says, so a preview's call still shows its view.
  *
  * It is no page's. A request a page in a browser makes from another site is turned away
  * (the SDK's `originValidationResponse`), nothing it answers lets a page read it (no
@@ -33,6 +34,8 @@ import {
   WebStandardStreamableHTTPServerTransport,
 } from "@modelcontextprotocol/server";
 import { MOST_SESSIONS, notAllowed, sessionGone, turnedAwayNote } from "./http";
+import { asRecord } from "./iiif";
+import { MOST_NAME, MOST_VERSION, printable } from "./record";
 import {
   APPS_CAPABILITIES,
   type CloverServerOptions,
@@ -49,8 +52,12 @@ export const FROM_CLOUDFRONT = "x-clover-from-cloudfront";
 /** The random part of a session's id, in random bytes: 128 bits, as the SDK's own ids are. */
 const SESSION_BYTES = 16;
 
-/** A session's id as this service gives one: what its client shows, then the random part. */
-const SESSION_ID = /^(apps|plain)\.[\w-]{22}$/;
+/**
+ * A session's id as this service gives one: what its client shows, the name and version
+ * it gave itself, then the random part. An id of 4.15.3 and before has no name in it,
+ * and is still read.
+ */
+const SESSION_ID = /^(apps|plain)(?:\.([\w-]{1,132}))?\.([\w-]{22})$/;
 
 export interface HostedOptions extends CloverServerOptions {
   /**
@@ -75,10 +82,19 @@ export interface Hosted {
 
 /**
  * A session's id, as a client is given it as it connects: whether it said it shows MCP
- * Apps, then the random part, so no two are alike.
+ * Apps, the name and version it gave itself (`clientInfo`), so each call in the session
+ * is recorded with them (`record.ts`), then the random part, so no two are alike. A
+ * client's own words, which it is given back, and nothing of the person using it.
  */
-export const sessionIdFor = (apps: boolean): string =>
-  `${apps ? "apps" : "plain"}.${randomBytes(SESSION_BYTES).toString("base64url")}`;
+export const sessionIdFor = (apps: boolean, clientInfo?: unknown): string => {
+  const info = asRecord(clientInfo);
+  const name = printable(info?.name, MOST_NAME);
+  const version = printable(info?.version, MOST_VERSION) ?? "";
+  const named = name
+    ? `.${Buffer.from(`${name}\n${version}`).toString("base64url")}`
+    : "";
+  return `${apps ? "apps" : "plain"}${named}.${randomBytes(SESSION_BYTES).toString("base64url")}`;
+};
 
 /**
  * What a session's id says its client said of itself, as a server is told it
@@ -88,6 +104,23 @@ export const clientOfSession = (id: string): object | null => {
   const read = SESSION_ID.exec(id);
   if (!read) return null;
   return read[1] === "apps" ? APPS_CAPABILITIES : {};
+};
+
+/**
+ * And the name and version it gave itself, where its id carries them, as a server is
+ * told them (`createCloverServer`'s `clientInfo`).
+ */
+export const clientInfoOfSession = (
+  id: string,
+): { name: string; version?: string } | undefined => {
+  const named = SESSION_ID.exec(id)?.[2];
+  if (!named) return undefined;
+  const [name, version] = Buffer.from(named, "base64url")
+    .toString("utf8")
+    .split("\n");
+  const kept = printable(name, MOST_NAME);
+  const of = printable(version, MOST_VERSION);
+  return kept ? { name: kept, ...(of && { version: of }) } : undefined;
 };
 
 /** A text as its digest, so two are compared in a time that says nothing of either. */
@@ -131,8 +164,9 @@ export const createHostedHandler = ({
   if (fromCloudFront === "")
     throw new Error("The header CloudFront adds needs a value.");
   const expected = fromCloudFront === undefined ? null : digest(fromCloudFront);
-  const make = (client?: object): McpServer =>
-    createCloverServer({ ...options, client });
+  const make = (
+    told: Pick<CloverServerOptions, "client" | "clientInfo" | "revision"> = {},
+  ): McpServer => createCloverServer({ ...options, ...told });
 
   /*
    * What the SDK reports is kept with the request it reports of, and said only where
@@ -161,12 +195,19 @@ export const createHostedHandler = ({
     onerror: report,
   });
 
-  /** The revisions before it: a server for each request, told what its session's id says. */
+  /**
+   * The revisions before it: a server for each request, told what its session's id says,
+   * and the revision its client speaks, which it sends with each request after the first.
+   */
   const legacy = async (request: Request): Promise<Response> => {
     const id = request.headers.get("mcp-session-id");
     const client = id === null ? undefined : clientOfSession(id);
     if (client === null) return sessionGone();
-    const server = make(client);
+    const server = make({
+      client,
+      clientInfo: id === null ? undefined : clientInfoOfSession(id),
+      revision: request.headers.get("mcp-protocol-version") ?? undefined,
+    });
     server.server.onerror = report;
     // A transport that keeps no session: the id is this service's, read above.
     const transport = new WebStandardStreamableHTTPServerTransport({
@@ -183,7 +224,10 @@ export const createHostedHandler = ({
       const headers = new Headers(response.headers);
       headers.set(
         "mcp-session-id",
-        sessionIdFor(showsApps(server.server.getClientCapabilities())),
+        sessionIdFor(
+          showsApps(server.server.getClientCapabilities()),
+          server.server.getClientVersion(),
+        ),
       );
       return new Response(response.body, {
         status: response.status,

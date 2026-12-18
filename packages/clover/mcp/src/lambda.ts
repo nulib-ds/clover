@@ -14,6 +14,10 @@
  * environment gives the value of the header CloudFront adds (`CLOVER_FROM_CLOUDFRONT`);
  * without one it answers nothing, and says so each time it is asked.
  *
+ * Each call it answers is a line of its log (`recorded`, `record.ts`), at INFO, as is
+ * each read of the web for the viewer app and each client that connects; its faults are
+ * lines at ERROR. Its log keeps both a year (`terraform/mcp.tf`).
+ *
  * It is written into `dist/mcp/lambda.mjs` by the build, beside the library it imports,
  * and the deploy runs those two files as npm has them (`build/deploy.mjs`).
  */
@@ -26,6 +30,7 @@ import {
   type Hosted,
   type HostedOptions,
 } from "./hosted";
+import type { Recorder } from "./record";
 
 /** A request as a function URL hands it to the function: its event, version 2.0. */
 export interface FunctionUrlEvent {
@@ -174,9 +179,17 @@ export const answerInto = async (
   );
 };
 
-/** A fault, said as one line of the function's log, which keeps errors alone. */
+/** A fault, said as one line of the function's log, at its level, ERROR. */
 export const logged = (error: unknown): void =>
   console.error(inspect(error, { depth: 4, breakLength: Infinity }));
+
+/**
+ * A call, a read of the web for the viewer app, or a client connecting, said as one line
+ * of the function's log (`record.ts`), at INFO. The log is JSON, and a line given one
+ * object keeps it whole, as the line's `message`, so its queries name each field
+ * (`message.tool`).
+ */
+export const recorded: Recorder = (line) => console.info(line);
 
 /** The answer while the function has no value for CloudFront's header. */
 const unready = (): Response =>
@@ -191,9 +204,9 @@ const unready = (): Response =>
 
 /**
  * The function's handler: each request the function URL hands over answered by the
- * service, its faults to the log, and let go of before Lambda would stop it
- * (`deadlineOf`). With no value for CloudFront's header, every request is answered as
- * unavailable, and logged.
+ * service, a line for each call to the log and its faults too, and let go of before
+ * Lambda would stop it (`deadlineOf`). With no value for CloudFront's header, every
+ * request is answered as unavailable, and logged.
  */
 export const handlerFor = (
   runtime: Runtime,
@@ -202,6 +215,7 @@ export const handlerFor = (
 ): unknown => {
   const hosted: Hosted | null = secret
     ? createHostedHandler({
+        record: recorded,
         ...options,
         fromCloudFront: secret,
         onerror: logged,

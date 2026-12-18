@@ -1899,7 +1899,12 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   (Mat, the same day: "Yes, add it"; `terraform/mcp.tf`, which Mat applies), its code
   each release npm has, deployed after the Release workflow and made live only once it
   answers (`.github/workflows/deploy-mcp.yml`), and released as a patch (Mat,
-  2026-12-14: "it'll be a patch"). The docs, `llms.txt`, the READMEs and the changelog
+  2026-12-14: "it'll be a patch"). It records a line in its log for each call, what was
+  asked in Clover's own words and each resource by its host alone, never a resource or
+  a person's words but a need Clover had nothing for, cut short, kept a year and read on
+  a dashboard (Mat, 2026-12-18: "A log line per call", "1 year";
+  `packages/clover/mcp/AGENTS.md`, "What it records"); the server a person runs records
+  nothing. The docs, `llms.txt`, the READMEs and the changelog
   name that address only once Mat has tried the server there, in a docs update of his
   own (Mat, 2026-12-14: "still keep ai + mcp out of the menus. I will handle a docs
   update after testing the server. we can commit everything else."). Its rules are in
