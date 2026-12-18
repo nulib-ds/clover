@@ -100,9 +100,14 @@ structured content too, where the view for the app is.
 where to look. One call may carry several of these:
 
 - `resource`: a IIIF resource's address, a content state, or the resource itself, as
-  JSON. By itself it opens in the Viewer, and the model is given a short summary of the
-  item, labeled as data. A resource given whole is shown as it is given, with nothing
-  read for it and nothing of it said back ("A resource of your own", below).
+  JSON. By itself it is shown as what it is: a Collection in the Viewer's Gallery
+  template, annotations where Clover opens them, and anything else in its Document
+  template, which gives what it shows a wider view ("A layout fitted to the question",
+  below). Opened where an answer is, at a place, with annotations made in the
+  conversation, or as a content state, it is in the Default template, which opens
+  there. The model is given a short summary of the item, labeled as data. A resource
+  given whole is shown as it is given, with nothing read for it and nothing of it said
+  back ("A resource of your own", below).
 - `needs`: what the question needs, in a need's words (`["annotations"]`, `["map"]`,
   `["compare"]`), as `clover_suggest_layout` reads them. The layout is fitted to them and
   to what each resource has, so a model names what a question needs and never writes
@@ -131,8 +136,8 @@ that time and a comment on the frame.
 
 #### A layout fitted to the question
 
-Given `needs`, `search` or several `resources`, and no `layout`, the server fits one, by
-rules, to what was asked and to what each resource has:
+Given `needs`, `search`, several `resources` or one by itself, and no `layout`, the server
+fits one, by rules, to what was asked and to what each resource has:
 
 | Asked for                   | The resource has                | Shown                               |
 | --------------------------- | ------------------------------- | ----------------------------------- |
@@ -144,7 +149,8 @@ rules, to what was asked and to what each resource has:
 | Comparing two to four       | Two to four `resources`         | A Root for each, side by side       |
 | A set to browse             | A Collection, or more than four | The Viewer in its Gallery template  |
 | A long document             | Eight or more paged views       | The Viewer in its Document template |
-| Only to look                |                                 | The Viewer in its Default template  |
+| Only to look                |                                 | The Viewer in its Document template |
+| To open at a place          | A place `at` or a content state | The Viewer in its Default template  |
 
 The resource's title is over what is shown, and Items is a pager under the Body where
 there are views to move among. Two or more beside the Body share a Panel, a section
@@ -233,8 +239,10 @@ MCP Apps is given the code alone.
   read as it is given, held to the same size as an address's answer, and nothing is
   fetched for it.
 - **The public web alone.** An address on your computer or on a private network is
-  refused, and so is a redirect that leads to one. To read from a dev server, start the
-  server with its origin, a scheme, a host and a port:
+  refused, and so is a redirect that leads to one. A link-local address, where a cloud
+  keeps what it tells the machines it runs (169.254.169.254, say), is refused with no
+  word of how to allow it. To read from a dev server, start the server with its origin,
+  a scheme, a host and a port:
 
   ```bash
   claude mcp add clover -- npx -y @nulib/clover@latest mcp --allow-origin http://localhost:3000

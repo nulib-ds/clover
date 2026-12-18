@@ -49,6 +49,7 @@ import {
   CLOVER,
   MOST_BESIDE,
   MOST_GATHERED,
+  PRESENTING,
   TITLE_EACH,
   addressOf,
   agentTools,
@@ -70,8 +71,10 @@ import {
 import {
   asRecord,
   describeWork,
+  flattenLabel,
   projectWork,
   resourceType,
+  type IIIFLabel,
   type IIIFResource,
 } from "./iiif";
 import {
@@ -157,7 +160,7 @@ export const previewTool = (): ToolDefinition => {
         resource: {
           type: ["string", "object"],
           description:
-            "What to show: a IIIF resource's address, a content state, or the resource itself as JSON, made or reshaped. Alone, it opens in the Viewer.",
+            "What to show: a IIIF resource's address, a content state, or the resource itself as JSON, made or reshaped. Alone, it is fitted to what it is.",
         },
         resources: {
           type: "array",
@@ -384,6 +387,66 @@ const playgroundLink = (resource: string, template = "Default") =>
   `${pageAddress("/")}?iiif-content=${encodeURIComponent(resource)}&t=${template.toLowerCase()}`;
 
 /**
+ * Resources side by side whose labels read alike, each group by their places in
+ * `resources`, from 1: their titles say the same, to a screen reader too (2026-12-18: two
+ * records labeled "Painting", two headings alike). Only labels a resource has: one with
+ * none is titled by nothing, which `TITLE_EACH` says.
+ */
+export function sameLabels(resources: readonly { json: unknown }[]) {
+  const at = new Map<string, number[]>();
+  resources.forEach(({ json }, index) => {
+    const label = flattenLabel(asRecord(json)?.label as IIIFLabel | undefined)
+      .trim()
+      .toLowerCase();
+    if (label) at.set(label, [...(at.get(label) ?? []), index + 1]);
+  });
+  return [...at.values()].filter((places) => places.length > 1);
+}
+
+/** Places joined as a sentence lists them: "1, 2 and 4". */
+const placesSaid = (places: readonly number[]) =>
+  places.length > 1
+    ? `${places.slice(0, -1).join(", ")} and ${places.at(-1)}`
+    : `${places[0]}`;
+
+/**
+ * What the model is told of resources labeled alike: their places, never the label,
+ * which is the resource's words, and how to tell them apart. Shown, each view is
+ * numbered by its place among `of` (`numbered`); as code, their titles read alike.
+ */
+export function alikeSaid(groups: readonly (readonly number[])[], of?: number) {
+  const [first, ...more] = groups.map(placesSaid);
+  const also = more.map((places) => `, as do ${places}`).join("");
+  const own =
+    "give each as JSON with a label of its own (from its summary, say)";
+  return of
+    ? `Resources ${first} have the same label${also}, so each view is numbered by its place, 1 / ${of} to ${of} / ${of}, over it and to a screen reader: say which is which by its number, or ${own}.`
+    : `Resources ${first} have the same label${also}, so their titles read alike side by side, to a screen reader too: say which is which, or ${own}.`;
+}
+
+/**
+ * Views side by side numbered by their places among them, each a group so named, "1 /
+ * 2": places in one resource, which share a title, and resources whose titles read alike
+ * (Mat, 2026-12-18: "Yes, number them"). Assistive technology says the number as it
+ * enters each, where a heading would say the same of each (WCAG 1.3.1, 4.1.2), and the
+ * app shows it over each, as it is read (`viewer.css`). How many there are.
+ */
+function numbered(view: View): number {
+  const [grid] = view.elements;
+  const cells = grid?.children ?? [];
+  if (grid)
+    grid.children = cells.map(({ attrs, ...rest }, index) => ({
+      ...rest,
+      attrs: {
+        ...attrs,
+        role: "group",
+        "aria-label": `${index + 1} / ${cells.length}`,
+      },
+    }));
+  return cells.length;
+}
+
+/**
  * What `clover_preview_layout` answers: a view for the app with what the model is told of
  * it, or what does not hold and how to put it right.
  */
@@ -444,14 +507,34 @@ export async function preview(
     typeof asked.search === "string" ? asked.search.trim() : undefined;
   if (given(asked.search) && !search)
     wrong("search", "`search` is words to search the resource for, as text.");
+  // A look the person asked for, held to WCAG's contrast: none is chosen here.
+  const restyled: Restyled = given(asked.styling)
+    ? restyle(asked.styling, wrong)
+    : { notes: [] };
   if (issues.length) return fail("What to show does not hold.");
   if (!given(asked.layout) && !resource && !several)
     return fail(
       "Give a `resource` to show, a `layout` to show it in, or both.",
     );
+  // What to draw as an answer is in one resource, which a Root or the Viewer opens.
+  const answers = (["at", "annotations", "compare"] as const).filter((key) =>
+    given(asked[key]),
+  );
+  // A content state opens at what it names, as an answer does.
+  const stated =
+    Boolean(resource) && !wholeOf(resource) && addressOf(resource) !== resource;
+  const answering = answers.length > 0 || stated;
 
-  // The layout: the one given, checked by the engine, or the Viewer.
-  let layout: Layout = { viewer: {} };
+  /*
+   * The layout: the one given, checked by the engine; else the Viewer, which presents
+   * the resource in Document (`PRESENTING`; Mat, 2026-12-18: "the document viewer is
+   * better as it gives a wider view for presented images, media, etc..."), and opens at
+   * an answer in Default, which starts a recording at its time and shows an
+   * annotation's words on the Body.
+   */
+  let layout: Layout = {
+    viewer: answering ? {} : { template: PRESENTING },
+  };
   if (given(asked.layout)) {
     const checked = checkLayout(asked.layout);
     if (!checked.ok || !checked.layout) {
@@ -464,15 +547,24 @@ export async function preview(
   /*
    * A layout fitted to the question, where none is given and the call says what the
    * question needs, words to search for, or several resources: each is read first, for
-   * its structure alone, and kept, so it is read once.
+   * its structure alone, and kept, so it is read once. A resource asked for alone is
+   * fitted too, to what it is, as the engine lays out what it is given whatever is
+   * asked: annotations where Clover opens them, a Collection in the Gallery, and
+   * anything else presented in the Viewer, in Document.
    */
+  const alone =
+    Boolean(resource) &&
+    !given(asked.layout) &&
+    !given(asked.needs) &&
+    search === undefined &&
+    !answering;
   const early = new Map<string, ReadJson>();
   let fitted: Extract<Fitted, { ok: true }> | undefined;
   // More than four, read as members of the Collection made of them.
   let gathered: { address: string; type: string; json: unknown }[] = [];
   if (
     !given(asked.layout) &&
-    (given(asked.needs) || search !== undefined || several)
+    (given(asked.needs) || search !== undefined || several || alone)
   ) {
     const list = several ?? [resource];
     const answered = await Promise.all(
@@ -511,19 +603,29 @@ export async function preview(
       read.map(({ json }) => structureRead(json, { fetch, signal })),
     );
     const loose = structures.findIndex((structure) => !structure);
-    if (loose >= 0)
+    // Alone, what no layout is fitted to (an image service) is presented as it is.
+    if (loose >= 0 && !alone)
       return fail(
         `${several ? `Resource ${loose + 1}` : "The resource"} is ${indefinite(read[loose].type)}, which no layout is fitted to: show it alone, or give a layout.`,
       );
-    const result = fit({
-      needs: asked.needs,
-      structures: structures as NonNullable<(typeof structures)[number]>[],
-      places: Array.isArray(asked.compare) ? asked.compare.length : 0,
-      searchQuery: search,
-    });
-    if (!result.ok) return fail(result.says);
-    fitted = result;
-    if (result.gather) {
+    const result =
+      loose < 0
+        ? fit({
+            needs: asked.needs,
+            structures: structures as NonNullable<
+              (typeof structures)[number]
+            >[],
+            places: Array.isArray(asked.compare) ? asked.compare.length : 0,
+            searchQuery: search,
+            answering,
+          })
+        : undefined;
+    if (result && !result.ok) return fail(result.says);
+    // Alone and only to look at, it is presented as any resource is: no fit to tell of.
+    if (result && !(alone && result.rule === "look" && !structures[0]?.targets))
+      fitted = result;
+    // Not fitted, it is presented in the Viewer, as the layout is already.
+    if (result?.gather) {
       const members = read.map(({ address, type, json }) =>
         address ? gatheredOf(json, address, type) : undefined,
       );
@@ -542,7 +644,7 @@ export async function preview(
           }),
         ),
       };
-    } else
+    } else if (result)
       layout = several
         ? { ...result.layout, resources: several }
         : result.layout;
@@ -561,10 +663,6 @@ export async function preview(
     );
   const one = resource || layout.resource || "";
 
-  // What to draw as an answer is in one resource, which a Root or the Viewer opens.
-  const answers = (["at", "annotations", "compare"] as const).filter((key) =>
-    given(asked[key]),
-  );
   if (answers.length) {
     if (several)
       wrong(
@@ -597,10 +695,6 @@ export async function preview(
       "search",
       "A Root or the Viewer runs a search: leave `root: false` out to give `search`.",
     );
-  // A look the person asked for, held to WCAG's contrast: none is chosen here.
-  const restyled: Restyled = given(asked.styling)
-    ? restyle(asked.styling, wrong)
-    : { notes: [] };
   if (issues.length) return fail("What to show does not hold.");
 
   // Each resource, read by the server itself: what it may not read, nothing is shown of.
@@ -768,32 +862,30 @@ export async function preview(
       "No resource was given: shown over a sample from Clover's docs.",
     );
   if (compared.length) {
-    /*
-     * Places in one resource have one title between them, so each view is named by its
-     * place among them, as a group: told apart by assistive technology, where a heading
-     * would say the same of each (WCAG 1.3.1, 4.1.2).
-     */
-    const [grid] = view.elements;
-    const cells = grid?.children ?? [];
-    if (grid)
-      grid.children = cells.map(({ tag, attrs, ...rest }, index) => ({
-        tag,
-        attrs: {
-          ...attrs,
-          role: "group",
-          "aria-label": `${index + 1} / ${cells.length}`,
-        },
-        ...rest,
-      }));
-    notes.push(
-      `Named each view by its place, 1 / ${cells.length} to ${cells.length} / ${cells.length}, in \`compare\`'s order.`,
-    );
+    // Places in one resource have one title between them: each is numbered by its place.
+    const of = numbered(view);
+    if (apps)
+      notes.push(
+        `Numbered each view by its place, 1 / ${of} to ${of} / ${of}, over it and to a screen reader, in \`compare\`'s order.`,
+      );
   }
   notes.push(
     ...plan.notes.filter(
       (note) => !(compared.length && note.endsWith(TITLE_EACH)),
     ),
   );
+  /*
+   * Resources side by side whose titles read alike, a view each in the engine's grid:
+   * each view numbered by its place, as places are, and the model told which, by their
+   * places, never their words.
+   */
+  const beside =
+    view.elements.length === 1 &&
+    view.elements[0].children?.length === resources.length;
+  const alike =
+    gathered.length || compared.length || !beside ? [] : sameLabels(resources);
+  if (alike.length)
+    notes.push(alikeSaid(alike, apps ? numbered(view) : undefined));
   const { styling } = restyled;
   if (styling && apps)
     notes.push(lookSaid(styling), ...restyled.notes, STYLED_EACH_CALL);

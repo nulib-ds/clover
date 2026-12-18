@@ -2342,7 +2342,11 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   found by its words' inflections and by words apart (2026-12-07: `stem` in `suggest.ts`,
   `together` in `capabilities.ts`), so "zoom locked together" is views in step, never an
   image's zoom, and "by collection" a field of the page's index, never the Collection
-  part.
+  part; but browsing a Collection given as the resource is browsing its members, the
+  Collection part (`browsedIn`, 2026-12-18). A need of several words that matches
+  nothing is answered with what the resource has, to ask for by name, never as a thing
+  Clover lacks (`unknownNeed`, 2026-12-18), and "listen", "hear", "speech" and "talk"
+  are sound, met by a video's sound too.
   `clover_compose_layout` checks a layout (the Viewer in a template, or parts in a Root, in
   the page's own `div`, `section`, `aside`, `header`, `footer` and `nav`) and writes it as
   a whole module (in React a component, its default export, `CloverLayout`, a file to
@@ -2369,10 +2373,13 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   to assistive technology (each a figure, its controls named the same) until a heading
   tells them apart. A layout of several in Roots with no Label as a heading gets a note
   saying so with its code (`TITLE_EACH`, `layout.ts`); a preview gives its Label a heading
-  at its frame's level and says so; the Viewer titles itself. A suggestion for a need that
-  is comparing starts in that shape (2026-12-07): its layout has `resources`, the two
-  samples, with a note to put the resources chosen in their place, and no Split, whose
-  panes are one Root's.
+  at its frame's level and says so; the Viewer titles itself. Where the titles still say
+  the same, Clover for MCP servers' preview numbers each view by its place, "1 / 2",
+  shown over it and read as its name, as it does places in one resource (Mat,
+  2026-12-18: "Yes, number them"; `numbered`, `packages/clover/mcp/src/preview.ts`). A
+  suggestion for a need that is comparing starts in that shape (2026-12-07): its layout
+  has `resources`, the two samples, with a note to put the resources chosen in their
+  place, and no Split, whose panes are one Root's.
 - Layouts are fitted to a question (2026-12-12, Mat: "Start phase 4"; the plan's fourth
   phase): `fit.ts`, plain data in, a layout out, from what was asked (a need's words,
   words to search for), what each resource has (`hasOf`), how much there is, and the
@@ -2383,20 +2390,27 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   Panel; two to four resources a Root each, side by side, the Body over what was asked
   for in a box that scrolls; a Collection, or more than four (one Collection made of
   them, `gatheredOf`, `collectionOf`), in the Gallery; a long paged document in
-  Document; else the Viewer. Annotations given as the resource (2026-12-12, Mat: "yes
-  build fit rules", then, judged on `/test/fit`, "keep them") are shown where Clover
-  opens them, whatever is asked: georeferences alone, the Map by itself, every image
-  over one map; on two Manifests or more, the Gallery, a cell for each, each opening in
-  its Manifest; on one, the Body beside Annotations; an AnnotationCollection is told by
-  its first page, which its caller reads (`structureRead`). A Collection is the Gallery,
+  Document; else the Viewer, in Document where it presents a resource, which gives what
+  it shows a wider view, and in Default where it opens at an answer (a place, annotations
+  made for it, a content state), which Document cannot yet (`PRESENTING`, `ANSWERING`;
+  Mat, 2026-12-18: "MCP should lean toward the Document viewer rather than default for
+  MCP responses that do not require composing"). Annotations given as the resource
+  (2026-12-12, Mat: "yes build fit rules", then, judged on `/test/fit`, "keep them")
+  are shown where Clover opens them, whatever is asked: georeferences alone, the Map by
+  itself, every image over one map; on two Manifests or more, the Gallery, a cell for
+  each, each opening in its Manifest; on one, the Body beside Annotations; an
+  AnnotationCollection is told by its first page, which its caller reads
+  (`structureRead`). A Collection is the Gallery,
   whatever is asked of it. A need a resource cannot meet is said, never drawn as an
   empty box, and one that what Clover reads only as it opens may meet (a Collection's
   members, the Manifests annotations are on) is said not to be known, never to be
   missing. Clover for MCP servers' preview fits with it (`needs`, `search`,
-  `resources`), and `clover_suggest_layout` arranges what it places the same way
-  (`arrange.ts`): the title over a Split, the Body and Items as a pager in its first
-  pane, what sits beside it in its second, the golden share of the width (38.2%, between
-  14rem and 24rem), scrolling in itself and floating over the Body where the two do not
+  `resources`, or a resource by itself), and `clover_suggest_layout` gives the fitter's
+  layout where a resource's kind decides it (a Collection, annotations, a book to read;
+  2026-12-18) and arranges what it places the same way (`arrange.ts`): the title over a
+  Split, the Body and Items as a pager in its first pane, what sits beside it in its
+  second, the golden share of the width (38.2%, between 14rem and 24rem), scrolling in
+  itself and floating over the Body where the two do not
   fit. That pane has a toggle among the Body's controls, and its handle dragged past
   half its narrowest shuts it (Mat, 2026-12-12: "lean into building panes with visible
   toggles and ones that can be dragged to close using the split."): a `PanelToggle`

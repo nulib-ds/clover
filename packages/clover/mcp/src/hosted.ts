@@ -166,7 +166,7 @@ export const createHostedHandler = ({
   const expected = fromCloudFront === undefined ? null : digest(fromCloudFront);
   const make = (
     told: Pick<CloverServerOptions, "client" | "clientInfo" | "revision"> = {},
-  ): McpServer => createCloverServer({ ...options, ...told });
+  ): McpServer => createCloverServer({ ...options, hosted: true, ...told });
 
   /*
    * What the SDK reports is kept with the request it reports of, and said only where

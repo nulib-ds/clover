@@ -23,7 +23,13 @@ import {
   findPart,
   findTemplate,
 } from "docs/lib/compose/catalog";
-import { type Layout, type LayoutNode, closest } from "docs/lib/compose/layout";
+import { type Fitted, fit } from "docs/lib/compose/fit";
+import {
+  type Layout,
+  type LayoutNode,
+  closest,
+  isViewer,
+} from "docs/lib/compose/layout";
 import type { Structure } from "docs/lib/compose/structure";
 import { USE_CASES } from "docs/lib/compose/use-cases";
 import { pageAddress, publishedAddress } from "docs/lib/live-code";
@@ -46,7 +52,11 @@ import { type PartDemoResource, RESOURCES } from "docs/lib/part-demo-resources";
  *
  * Given a resource's structure (`read-resource.ts`), it says what the resource
  * has, in Clover's terms, each with its evidence in counts and checked tokens, and starts
- * the layout from it. The resource is untrusted, and said so: its words never reach here.
+ * the layout from it: where the fitter lays a resource out by what it is (`fit.ts`), its
+ * layout, so a suggestion and a layout fitted to the same question agree (a Collection in
+ * the Gallery, annotations where Clover opens them, a long book to read in Document);
+ * else the parts placed. The resource is untrusted, and said so: its words never reach
+ * here.
  */
 
 /** A need, matched: what handles it. A need that means several things has one of each. */
@@ -223,6 +233,12 @@ const UNTRUSTED =
 
 /** The most needs a call takes, so an answer stays small. */
 export const MOST_NEEDS = 12;
+
+/** Words joined as a sentence lists them: "Search, Contents and Annotations". */
+const listedAs = (names: string[]) =>
+  names.length > 1
+    ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
+    : (names[0] ?? "");
 
 /** A need's words, plainly: lowercase, no articles or punctuation. */
 const plainly = (text: string) =>
@@ -427,28 +443,60 @@ export function needsWrong(given: unknown): string | undefined {
   return undefined;
 }
 
-/** A need Clover has nothing by, with what it might have meant. */
-const unknownNeed = (need: string, { words }: Vocabulary) => {
-  const near = closest(plainly(need), [...words.keys()]);
-  return {
-    need,
-    says: `Clover has nothing by that name.${near ? ` Did you mean "${near}"?` : ""} Ask with no needs for everything it handles.`,
-  };
+/**
+ * What a resource read has, as capabilities to ask for by name, and how a sentence says
+ * whose they are: "The resource has", or, of several, "Every resource has".
+ */
+export interface HasNames {
+  of: string;
+  names: readonly string[];
+}
+
+/**
+ * A need Clover reads nothing in, with what it might have meant. One word is a name, and
+ * is said to be none of Clover's. A need of several words is in a person's own, and is
+ * said to match no capability, never that Clover has nothing for it (2026-12-18: "listen
+ * to his talk", of a recording Clover plays, read as if it could not), with what to ask
+ * for by name instead: what the resource read has (`has`), else a few of Clover's words.
+ */
+const unknownNeed = (need: string, { words }: Vocabulary, has?: HasNames) => {
+  const said = plainly(need);
+  const near = closest(said, [...words.keys()]);
+  const meant = near ? ` Did you mean "${near}"?` : "";
+  if (!said.includes(" "))
+    return {
+      need,
+      says: `Clover has nothing by that name.${meant} Ask with no needs for everything it handles.`,
+    };
+  const ask = has?.names.length
+    ? `${has.of} ${listedAs([...has.names])}: ask for any of them by name, or with no needs for everything Clover handles.`
+    : 'Name what is needed in a word or two ("sound", "captions", "compare"), or ask with no needs for everything Clover handles.';
+  return { need, says: `No capability matches these words.${meant} ${ask}` };
 };
+
+/** What a resource has, as `HasNames` gives it: each capability `hasOf` finds, once. */
+export const hasNames = (
+  found: readonly { capability: string }[],
+  of = "The resource has",
+): HasNames => ({
+  of,
+  names: [...new Set(found.map(({ capability }) => capability))],
+});
 
 /**
  * What each need means, as a suggestion reads it, every phrase's meanings in the order
- * they were found; and the needs it could not read, each with what it might have meant.
- * The fitter chooses a layout by them (`fit.ts`).
+ * they were found; and the needs it could not read, each with what it might have meant,
+ * and, where a resource was read, what it has (`has`). The fitter chooses a layout by
+ * them (`fit.ts`).
  */
-export function readNeeds(needs: readonly string[]) {
+export function readNeeds(needs: readonly string[], has?: HasNames) {
   const vocabulary = vocabularyOf();
   const meant: { need: string; meanings: Meaning[] }[] = [];
   const unknown: { need: string; says: string }[] = [];
   for (const need of needs) {
     const phrases = meaningsOf(need, vocabulary);
     if (phrases.length) meant.push({ need, meanings: phrases.flat() });
-    else unknown.push(unknownNeed(need, vocabulary));
+    else unknown.push(unknownNeed(need, vocabulary, has));
   }
   return { meant, unknown };
 }
@@ -640,6 +688,22 @@ function annotationsGiven({ type, annotations, targets }: Structure) {
   return `${read}${from}${where}`;
 }
 
+/** What a need to browse means where no resource holds what is browsed: the page's index. */
+const BROWSING = "discovery";
+
+/**
+ * What browsing is, of a resource read that holds what is browsed: a Collection's members
+ * (`collections`: the Gallery's cells, Items `of="members"`), or annotations' on several
+ * Manifests (`annotations`, a cell each); else nothing, and to browse is the page's own
+ * index (`discovery`). So "browse the volumes", of a Collection, is never read as the
+ * page's index and its facets (2026-12-18).
+ */
+export function browsedIn(structure: Structure) {
+  if (structure.type === "Collection") return "collections";
+  if ((structure.targets?.Manifest ?? 0) > 1) return "annotations";
+  return undefined;
+}
+
 /**
  * What a resource has, as Clover's capabilities, each with its evidence: counts and
  * tokens its structure checked, in words of Clover's own. Its IIIF properties are its
@@ -807,11 +871,6 @@ const codeFor = (capability: Capability) =>
 /** The parts a Split lays out, the panes of one Root. */
 const SPLIT = new Set(["Split", "SplitPane", "SplitHandle"]);
 
-const listedAs = (names: string[]) =>
-  names.length > 1
-    ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
-    : (names[0] ?? "");
-
 /**
  * Needs, and what a resource read has, as Clover's parts, and a layout to start from.
  */
@@ -837,6 +896,8 @@ export function suggest(
   if (wrong) return { ok: false, says: wrong };
 
   const vocabulary = vocabularyOf();
+  // What the resource read has: for the layout, and to ask for by name.
+  const has = read ? hasOf(read.structure) : undefined;
   const handled: Handled[] = [];
   const unknown: { need: string; says: string }[] = [];
   const notes: string[] = [];
@@ -880,15 +941,28 @@ export function suggest(
     if (!placed.includes(lead)) placed.push(lead);
   };
 
+  // What browsing is, of the resource read: what it holds, where it holds what is browsed.
+  const browsed = read && browsedIn(read.structure);
   for (const need of given as string[]) {
     const phrases = meaningsOf(need, vocabulary);
     if (!phrases.length) {
-      unknown.push(unknownNeed(need, vocabulary));
+      unknown.push(unknownNeed(need, vocabulary, has && hasNames(has)));
       continue;
     }
     const outright = partNamed(need);
     if (outright) named.add(outright);
-    for (const meanings of phrases) meant(need, meanings);
+    const seen: Meaning[] = [];
+    for (const meanings of phrases) {
+      const fresh = meanings
+        .map((meaning) =>
+          browsed && "capability" in meaning && meaning.capability === BROWSING
+            ? { capability: browsed }
+            : meaning,
+        )
+        .filter((meaning) => !seen.some(same(meaning)));
+      seen.push(...fresh);
+      if (fresh.length) meant(need, fresh);
+    }
   }
 
   /*
@@ -1017,7 +1091,6 @@ export function suggest(
    * then a Panel, which shows a section for each of the rest it has (About, Contents,
    * Search, a Map, the Transcript, Annotations, the Collection).
    */
-  const has = read ? hasOf(read.structure) : undefined;
   if (read && has) {
     const { structure } = read;
     const views =
@@ -1057,7 +1130,7 @@ export function suggest(
         structure.annotations.motivations.includes("georeferencing")
           ? "Georeferences: a Root opens what they georeference with its map laid on each Canvas, an image no Manifest names as a Canvas of its own, and a Map by itself, given them as `iiifContent`, lays every image over one map."
           : structure.targets.Manifest > 1
-            ? `Annotations on ${structure.targets.Manifest} Manifests: a Root opens the Manifest the first one is on, at its view, and the Viewer in its Gallery template shows a cell for each annotation, each opening in its Manifest.`
+            ? `Annotations on ${structure.targets.Manifest} Manifests: the Viewer in its Gallery template shows a cell for each annotation, each opening in its Manifest, and a Root opens the Manifest the first one is on, at its view.`
             : // Read, and none on a Manifest: nothing for Clover to open them in. One
               // annotation alone is a content state, which opens what it targets.
               !structure.targets.Manifest &&
@@ -1079,10 +1152,28 @@ export function suggest(
         "It is larger than this reads: what it has is of its first part.",
       );
   }
-  const nodes = arranged(placed, { pair: Boolean(pair), notes });
   /*
-   * The layout to start from: the Viewer's, where a need named it or a template, as the
-   * Viewer lays out its parts itself; else the parts placed, in a Root.
+   * The layout a question about the resource is fitted with, where the fitter lays it out
+   * by what it is (`byWhatItIs`): a suggestion starts from it, so the two agree. Its parts
+   * are what the suggestion places; for the Viewer, the parts placed are for a layout of
+   * your own.
+   */
+  const fitted = read
+    ? byWhatItIs(fit({ needs: given, structures: [read.structure] }), read)
+    : undefined;
+  if (fitted && !isViewer(fitted.layout))
+    placed.splice(0, placed.length, ...placedIn(fitted.layout.parts));
+  const arrangedNotes: string[] = [];
+  const nodes = arranged(placed, { pair: Boolean(pair), notes: arrangedNotes });
+  if (fitted)
+    notes.push(
+      `Fitted to what the resource is: ${fitted.says}`,
+      ...fitted.notes,
+    );
+  else notes.push(...arrangedNotes);
+  /*
+   * The layout to start from: the fitted one; else the Viewer's, where a need named it or
+   * a template, as the Viewer lays out its parts itself; else the parts placed, in a Root.
    */
   const ready = viewer || templates.length > 0;
   /*
@@ -1105,15 +1196,24 @@ export function suggest(
     notes.push(
       "The layout leaves out the resource given as JSON: give it as the layout's `resource`, as it is or reshaped.",
     );
-  const layout: Layout | undefined = ready
-    ? { ...resource, viewer: templates[0] ? { template: templates[0] } : {} }
-    : nodes.length
-      ? { ...resource, parts: nodes }
-      : undefined;
-  if (ready && nodes.length)
+  const layout: Layout | undefined = fitted
+    ? { ...resource, ...fitted.layout }
+    : ready
+      ? { ...resource, viewer: templates[0] ? { template: templates[0] } : {} }
+      : nodes.length
+        ? { ...resource, parts: nodes }
+        : undefined;
+  if (layout && isViewer(layout) && nodes.length)
     notes.push(
       "The Viewer lays out its parts itself, in its template: the parts here are for a layout of your own, given as `parts`.",
     );
+  // A template a layout was fitted with comes whole, as one a need names does.
+  const shown =
+    fitted && isViewer(fitted.layout)
+      ? fitted.layout.viewer.template
+      : undefined;
+  const whole =
+    shown && !templates.includes(shown) ? [...templates, shown] : templates;
   return {
     ok: true,
     ...(read && {
@@ -1146,9 +1246,47 @@ export function suggest(
     ],
     ...(layout && { layout }),
     ...(root && { root: rootSummary() }),
-    viewer: viewerSummary({ viewer, templates }),
+    viewer: viewerSummary({ viewer, templates: whole }),
     notes,
   };
+}
+
+/**
+ * A layout fitted to a question (`fit.ts`) that goes by what the resource is, which a
+ * suggestion starts from too: annotations given as the resource, shown where Clover
+ * opens them, whatever is asked; a Collection, in the Gallery; a long paged book to read,
+ * in Document. Never one that goes by what was asked for beside the Body, or by nothing,
+ * which a suggestion arranges itself, with a Panel for the rest a resource has.
+ */
+function byWhatItIs(
+  fitted: Fitted,
+  { structure }: { structure: Structure },
+): Extract<Fitted, { ok: true }> | undefined {
+  if (!fitted.ok) return undefined;
+  return structure.targets || fitted.rule === "browse" || fitted.rule === "read"
+    ? fitted
+    : undefined;
+}
+
+/** What arranges the parts a layout places, which a suggestion lists only where named. */
+const ARRANGING = new Set(["Split", "SplitPane", "SplitHandle", "PanelToggle"]);
+
+/** The parts a layout places, in order, as a suggestion lists them: each once. */
+function placedIn(nodes: readonly LayoutNode[]) {
+  const found: string[] = [];
+  const walk = (each: readonly LayoutNode[]) => {
+    for (const node of each) {
+      if (
+        "part" in node &&
+        !ARRANGING.has(node.part) &&
+        !found.includes(node.part)
+      )
+        found.push(node.part);
+      if (node.children) walk(node.children);
+    }
+  };
+  walk(nodes);
+  return found;
 }
 
 /**

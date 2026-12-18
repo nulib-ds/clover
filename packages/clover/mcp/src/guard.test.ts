@@ -20,8 +20,12 @@ import { Refused } from "./engine";
 import {
   ALLOW_FLAG,
   guardedFetch,
+  isLinkLocal,
   isPublicAddress,
+  linkLocal,
   MOST_REDIRECTS,
+  NotPublic,
+  notOnTheWeb,
   notPublic,
   originOf,
   publicLookup,
@@ -239,6 +243,33 @@ describe("the addresses of the public web", () => {
   ])("%s is not", (address) => {
     expect(isPublicAddress(address)).toBe(false);
   });
+
+  it.each([
+    "169.254.169.254",
+    "169.254.0.1",
+    "fe80::1",
+    "fe80::1%en0",
+    "febf::1",
+    "fd00:ec2::254",
+    "100.100.100.200",
+    "::ffff:169.254.169.254",
+    "64:ff9b::a9fe:a9fe",
+  ])("%s is link-local, or a cloud's metadata address", (address) => {
+    expect(isLinkLocal(address)).toBe(true);
+    expect(isPublicAddress(address)).toBe(false);
+  });
+
+  it.each([
+    "127.0.0.1",
+    "10.0.0.1",
+    "100.64.0.1",
+    "fd00:ec2::253",
+    "fec0::1",
+    "8.8.8.8",
+    "metadata.google.internal",
+  ])("%s is not link-local", (address) => {
+    expect(isLinkLocal(address)).toBe(false);
+  });
 });
 
 describe("an origin to allow", () => {
@@ -295,9 +326,22 @@ describe("a name's addresses", () => {
   it("are refused where any one is not, in the words given", async () => {
     resolveTo("8.8.8.8", "10.0.0.1");
     const [error, addresses] = await resolved("two-faced.test", { all: true });
+    expect(error).toBeInstanceOf(NotPublic);
     expect(error).toBeInstanceOf(Refused);
     expect((error as Error).message).toBe("No.");
     expect(addresses).toEqual([]);
+  });
+
+  it("are refused in the words for the address found, a link-local one first", async () => {
+    resolveTo("10.0.0.1", "169.254.169.254");
+    const said = await new Promise<unknown[]>((done) =>
+      (publicLookup((address) => `Not ${address}.`) as LookupFunction)(
+        "metadata.test",
+        { all: true },
+        (...result: unknown[]) => done(result),
+      ),
+    );
+    expect((said[0] as Error).message).toBe("Not 169.254.169.254.");
   });
 
   it("are every address the name has, whichever one was asked for", async () => {
@@ -332,7 +376,6 @@ describe("a guarded fetch", () => {
       `http://0x7f.1:${new URL(origin).port}/manifest.json`,
       "http://10.0.0.1/manifest.json",
       "http://192.168.1.1/manifest.json",
-      "http://169.254.169.254/latest/meta-data/",
       "https://[fd00::1]/manifest.json",
     ])
       expect(await refusalOf(fetch(address)), address).toBe(
@@ -341,6 +384,36 @@ describe("a guarded fetch", () => {
     expect(asked).toEqual([]);
     // Judged by its number: nothing was looked up.
     expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it("never offers to allow a link-local address, where a cloud keeps its instance metadata", async () => {
+    for (const address of [
+      "http://169.254.169.254/latest/meta-data/",
+      "http://[fd00:ec2::254]/latest/meta-data/",
+      "http://100.100.100.200/latest/meta-data/",
+      "http://[::ffff:169.254.169.254]/latest/meta-data/",
+    ])
+      for (const hosted of [false, true]) {
+        const said = await refusalOf(guardedFetch({ hosted })(address));
+        expect(said, address).toBe(linkLocal(new URL(address).origin));
+        expect(said).not.toMatch(/npx|allow|JSON/);
+      }
+    // By a name that answers with one.
+    resolveTo("169.254.169.254");
+    const named = "http://metadata.test/computeMetadata/v1/";
+    expect(await refusalOf(guardedFetch()(named))).toBe(
+      linkLocal("http://metadata.test"),
+    );
+    expect(asked).toEqual([]);
+  });
+
+  it("offers no flag on the service for everyone, which nobody starts", async () => {
+    const address = `${origin}/manifest.json`;
+    const said = await refusalOf(guardedFetch({ hosted: true })(address));
+    expect(said).toBe(notOnTheWeb(origin));
+    expect(said).toMatch(/this computer or a private network/);
+    expect(said).not.toMatch(/npx|--allow-origin|as they start it/);
+    expect(asked).toEqual([]);
   });
 
   it("reads none by name either", async () => {

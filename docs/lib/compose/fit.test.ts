@@ -121,7 +121,9 @@ describe("fit", () => {
     );
     const looked = fit({ structures: [PAGED], level: 3 });
     if (!looked.ok) throw new Error(looked.says);
-    expect(looked.layout).toEqual({ viewer: { props: { headingLevel: 3 } } });
+    expect(looked.layout).toEqual({
+      viewer: { template: "Document", props: { headingLevel: 3 } },
+    });
   });
 
   it("says a need the resource cannot meet, and draws nothing for it", () => {
@@ -213,7 +215,7 @@ describe("fit", () => {
     expect(none.unmet).toEqual([
       { need: "searchQuery", says: "It has no Content Search service." },
     ]);
-    expect(none.layout).toEqual({ viewer: {} });
+    expect(none.layout).toEqual({ viewer: { template: "Document" } });
   });
 
   it("opens the Panel on what was asked for, where the Panel is named", () => {
@@ -242,7 +244,7 @@ describe("fit", () => {
     expect(compared.notes).toEqual([]);
   });
 
-  it("reads a long paged resource as a book, and a short one as an image", () => {
+  it("reads a long paged resource as a book, and presents a short one in Document too", () => {
     const pages = (views: number) =>
       made({
         behavior: ["paged"],
@@ -251,8 +253,43 @@ describe("fit", () => {
     const long = fit({ needs: ["book"], structures: [pages(READ_FROM)] });
     const short = fit({ needs: ["book"], structures: [pages(READ_FROM - 1)] });
     if (!long.ok || !short.ok) throw new Error("not fitted");
-    expect(long.layout).toEqual({ viewer: { template: "Document" } });
-    expect(short.layout).toEqual({ viewer: {} });
+    expect(long).toMatchObject({
+      rule: "read",
+      layout: { viewer: { template: "Document" } },
+    });
+    expect(short).toMatchObject({
+      rule: "look",
+      says: expect.stringMatching(/^The Viewer in its Document template/),
+      layout: { viewer: { template: "Document" } },
+    });
+  });
+
+  it("presents a resource in Document where the Viewer is named alone, and opens a search it runs in Default", () => {
+    const named = fit({ needs: ["Viewer"], structures: [PAGED] });
+    expect(named).toMatchObject({
+      ok: true,
+      rule: "template",
+      layout: { viewer: { template: "Document" } },
+    });
+    const searched = fit({
+      needs: ["Viewer", "search"],
+      structures: [PAGED],
+      searchQuery: "tires",
+    });
+    expect(searched).toMatchObject({
+      ok: true,
+      rule: "template",
+      says: expect.stringMatching(/^The Viewer in its Default template/),
+      layout: { viewer: { props: { searchQuery: "tires" } } },
+    });
+    if (!searched.ok || !isViewer(searched.layout))
+      throw new Error("no Viewer");
+    expect(searched.layout.viewer.template).toBeUndefined();
+    // A template named is that template, a search or none.
+    expect(fit({ needs: ["Default"], structures: [PAGED] })).toMatchObject({
+      ok: true,
+      layout: { viewer: { template: "Default" } },
+    });
   });
 
   it("compares two to four, or places in one, and says so otherwise", () => {
@@ -288,7 +325,7 @@ describe("fit", () => {
     expect(named).toMatchObject({
       rule: "template",
       gather: true,
-      layout: { viewer: {} },
+      layout: { viewer: { template: "Document" } },
     });
     // Its members are Manifests and Collections, and so many at the most.
     const loose = fit({
@@ -302,6 +339,41 @@ describe("fit", () => {
       structures: Array.from({ length: MOST_GATHERED + 1 }, () => PAGED),
     });
     expect(many.ok).toBe(false);
+  });
+
+  it("meets a need to listen with a recording, or a video's sound, and says what a resource has for a need it reads nothing in", () => {
+    const sound = read("hindenburg/manifest.json");
+    const footage = read("rudolf-hess-nuremberg/manifest.json");
+    for (const [structure, need] of [
+      [sound, "listen to the broadcast"],
+      [sound, "hear his talk"],
+      [footage, "listen to the speeches"],
+    ] as const) {
+      const fitted = fit({ needs: [need], structures: [structure] });
+      if (!fitted.ok) throw new Error(fitted.says);
+      expect(fitted.unmet, need).toBeUndefined();
+    }
+    // A picture has no sound to listen to, and says so.
+    const still = fit({ needs: ["listen to the talk"], structures: [PAGED] });
+    if (!still.ok) throw new Error(still.says);
+    expect(still.unmet).toEqual([
+      { need: "listen to the talk", says: "It has no sound." },
+    ]);
+    // A need of several words nothing is read in: what the resource has, by name.
+    const unread = fit({
+      needs: ["a quiet corner for the curious"],
+      structures: [sound],
+    });
+    if (!unread.ok) throw new Error(unread.says);
+    expect(unread.unknown?.[0].says).toMatch(
+      /^No capability matches these words\. The resource has .*\baudio\b.*: ask for any of them by name, or with no needs for everything Clover handles\.$/,
+    );
+    const both = fit({
+      needs: ["a quiet corner for the curious"],
+      structures: [sound, footage],
+    });
+    if (!both.ok) throw new Error(both.says);
+    expect(both.unknown?.[0].says).toMatch(/ Every resource has /);
   });
 
   it("refuses needs it cannot read, and says what it might have meant", () => {

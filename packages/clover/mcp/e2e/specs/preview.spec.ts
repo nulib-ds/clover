@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { type Page, expect, test } from "@playwright/test";
+import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import {
   LOCAL,
@@ -102,7 +102,7 @@ const overflow = async (page: Page) =>
     () => document.documentElement.scrollWidth - innerWidth,
   );
 
-test("shows the Viewer for a resource, and the app says what loaded", async ({
+test("presents a resource in the Viewer's Document template, and the app says what loaded", async ({
   page,
 }) => {
   await open(page, { preview: { resource: LOCAL_BOOK } });
@@ -110,13 +110,14 @@ test("shows the Viewer for a resource, and the app says what loaded", async ({
   expect(failed).toBe(false);
   expect(answer).toMatchObject({
     ok: true,
-    shows: "the Viewer",
+    shows: "the Viewer (Document)",
     shown: true,
     resource: { address: LOCAL_BOOK, type: "Manifest", untrusted: true },
   });
   expect(view).toBeDefined();
 
   const viewer = app(page);
+  await expect(viewer.locator(".clover-template-document")).toBeVisible();
   await expect(
     viewer.getByRole("heading", { level: 2, name: BOOK_TITLE }),
   ).toBeVisible();
@@ -439,10 +440,11 @@ test.describe("a resource made in the conversation, as JSON", () => {
     await open(page, { preview: { resource: gallery } });
     const { answer, failed } = await answered(page);
     expect(failed).toBe(false);
+    // Presented in Document, whose aside lists its annotations.
     expect(answer).toMatchObject({
       ok: true,
       shown: true,
-      shows: "the Viewer",
+      shows: "the Viewer (Document)",
       resource: { type: "Manifest", untrusted: true },
     });
     expect(answer.resource).not.toHaveProperty("address");
@@ -452,9 +454,9 @@ test.describe("a resource made in the conversation, as JSON", () => {
       viewer.getByRole("heading", { level: 2, name: title }),
     ).toBeVisible();
     await drawn(page);
-    await viewer
-      .locator(".clover-sections-button", { hasText: "Annotations" })
-      .click();
+    const section = viewer.locator(
+      ".clover-template-document-section[data-section=annotations]",
+    );
     const figure = viewer.locator("figure.clover-canvas");
     const items = viewer.getByRole("listbox", { name: "Items" });
     for (const { label, annotations } of pages)
@@ -462,6 +464,10 @@ test.describe("a resource made in the conversation, as JSON", () => {
         const entry = viewer.locator(".clover-annotations-entry", {
           hasText: words,
         });
+        // The aside, open: where it lies over the page, it goes as one is chosen.
+        if ((await section.getAttribute("aria-expanded")) !== "true")
+          await section.click();
+        // Chosen, the full viewer opens on its page, framed on its region.
         await entry.click();
         await expect(entry).toHaveAttribute("data-selected", "true");
         // Its own Canvas, and its own region on it, picked.
@@ -495,7 +501,7 @@ test.describe("a resource made in the conversation, as JSON", () => {
     expect(await violations(page)).toEqual([]);
   });
 
-  test("is a Collection of the items found, opened at its first", async ({
+  test("is a Collection of the items found, in the Gallery, each opening in its lightbox", async ({
     page,
   }) => {
     const title = "Two books, found";
@@ -518,20 +524,29 @@ test.describe("a resource made in the conversation, as JSON", () => {
       },
     });
     const { answer } = await answered(page);
+    // A Collection is fitted to what it is, given alone: the Gallery.
     expect(answer).toMatchObject({
       ok: true,
+      shows: "the Viewer (Gallery)",
+      fitted: { rule: "browse" },
       resource: { type: "Collection", untrusted: true },
     });
 
     const viewer = app(page);
+    // Its title heads the grid, and its members are the cells.
     await expect(
-      viewer.getByRole("heading", { level: 2, name: BOOK_TITLE }),
+      viewer.getByRole("heading", { level: 2, name: title }),
     ).toBeVisible();
-    await drawn(page);
-    // Its first member, opened by default, as the conversation is told.
+    const cells = viewer.getByRole("option");
+    await expect(cells).toHaveCount(2);
+    await expect(cells.first()).toContainText(BOOK_TITLE);
     await expect
       .poll(() => displayedWork(page))
-      .toMatchObject({ type: "Manifest", label: BOOK_TITLE });
+      .toMatchObject({ type: "Collection", label: title });
+    expect(await violations(page)).toEqual([]);
+    // A cell opens its Manifest in the lightbox.
+    await cells.first().click();
+    await drawn(page);
     expect(await violations(page)).toEqual([]);
   });
 });
@@ -766,6 +781,67 @@ test("moves nothing by itself where the system asks for less motion", async ({
     .toEqual([]);
 });
 
+/**
+ * The figure shown over a view numbered by its place, as its style gives it: the text,
+ * then what assistive technology is given of it, which is nothing.
+ */
+const shownOver = (view: Locator) =>
+  view.evaluate((element) => getComputedStyle(element, "::before").content);
+
+test.describe("resources side by side with the same label", () => {
+  const preview = {
+    resources: [LOCAL_BOOK, LOCAL_SECOND, LOCAL_BOOK],
+    needs: ["compare"],
+  };
+
+  test("are each numbered by its place, shown over it and read once, as its name", async ({
+    page,
+  }) => {
+    await open(page, { preview });
+    const { answer } = await answered(page);
+    expect(answer).toMatchObject({ ok: true, shown: true });
+    expect(answer.notes).toContainEqual(
+      expect.stringMatching(
+        /^Resources 1 and 3 have the same label, so each view is numbered by its place, 1 \/ 3 to 3 \/ 3,/,
+      ),
+    );
+    const viewer = app(page);
+    for (const [name, title] of [
+      ["1 / 3", BOOK_TITLE],
+      ["2 / 3", SECOND_TITLE],
+      ["3 / 3", BOOK_TITLE],
+    ]) {
+      const view = viewer.getByRole("group", { name });
+      await expect(
+        view.getByRole("heading", { level: 2, name: title }),
+      ).toBeVisible();
+      // Shown over it, and read once: as the group's name, never again as its text.
+      expect(await shownOver(view)).toBe(`"${name}" / ""`);
+      expect(await view.ariaSnapshot()).toMatch(
+        new RegExp(`^- group "${name}":\\n  - heading`),
+      );
+    }
+    await drawn(page, 3);
+    expect(await overflow(page)).toBe(0);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("are not numbered where their labels differ", async ({ page }) => {
+    await open(page, {
+      preview: { resources: [LOCAL_BOOK, LOCAL_SECOND], needs: ["compare"] },
+    });
+    const { answer } = await answered(page);
+    expect(JSON.stringify(answer.notes)).not.toMatch(/same label|numbered/);
+    const viewer = app(page);
+    await expect(
+      viewer.getByRole("heading", { level: 2, name: SECOND_TITLE }),
+    ).toBeVisible();
+    await expect(viewer.getByRole("group", { name: /^\d \/ \d$/ })).toHaveCount(
+      0,
+    );
+  });
+});
+
 test.describe("places side by side", () => {
   const places = [
     { canvas: 1, region: REGION },
@@ -784,7 +860,10 @@ test.describe("places side by side", () => {
     });
     const viewer = app(page);
     for (const name of ["1 / 2", "2 / 2"]) {
-      await expect(viewer.getByRole("group", { name })).toBeVisible();
+      const view = viewer.getByRole("group", { name });
+      await expect(view).toBeVisible();
+      // Its number shown over it, as it is read.
+      expect(await shownOver(view)).toBe(`"${name}" / ""`);
     }
     await drawn(page, 2);
     const [first, second] = await boxes(page, "clover-body");
@@ -858,6 +937,10 @@ test("shows a map under the specification's policy, as the server declares blob:
     shown: true,
   });
   const viewer = app(page);
+  // Presented in Document: a press on the page opens its full viewer, whose controls
+  // offer the map where the page has a place.
+  await drawn(page);
+  await viewer.locator("figure.clover-canvas").click();
   await viewer.getByRole("button", { name: "Map", exact: true }).click();
   await expect(viewer.locator(".clover-geomap")).toHaveAttribute(
     "data-status",
@@ -1117,9 +1200,14 @@ test("gives a client that has not said it shows MCP Apps the code and a link, an
   const { answer, failed, view } = await answered(page);
   expect(failed).toBe(false);
   expect(view).toBeUndefined();
-  expect(answer).toMatchObject({ ok: true, shows: "the Viewer", shown: false });
-  expect(String(answer.code)).toContain(`<Viewer iiifContent="${LOCAL_BOOK}"`);
-  expect(new URL(String(answer.link)).searchParams.get("iiif-content")).toBe(
-    LOCAL_BOOK,
-  );
+  expect(answer).toMatchObject({
+    ok: true,
+    shows: "the Viewer (Document)",
+    shown: false,
+  });
+  expect(String(answer.code)).toContain(`iiifContent="${LOCAL_BOOK}"`);
+  expect(String(answer.code)).toContain("template={Document}");
+  const link = new URL(String(answer.link)).searchParams;
+  expect(link.get("iiif-content")).toBe(LOCAL_BOOK);
+  expect(link.get("t")).toBe("document");
 });

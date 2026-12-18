@@ -12,6 +12,7 @@ import {
   type HostedOptions,
   sessionIdFor,
 } from "./hosted";
+import { linkLocal, notOnTheWeb } from "./guard";
 import { PREVIEW_TOOL } from "./preview";
 import type { Recorded } from "./record";
 import { APPS_CAPABILITIES, CLOVER_VERSION } from "./server";
@@ -340,6 +341,35 @@ describe("Clover's MCP server as a service on the web", () => {
     const { result } = await response.json();
     expect(result.isError).not.toBe(true);
     expect(result.structuredContent?.[VIEW_KEY]).toBeUndefined();
+  });
+
+  it("refuses an address off the public web, offering no command to start it with, as nobody starts it", async () => {
+    // Its own guard, which refuses these by number, before any connection.
+    const hosted = copy({ fetch: undefined });
+    for (const [resource, says] of [
+      ["http://127.0.0.1:9/manifest.json", notOnTheWeb("http://127.0.0.1:9")],
+      [
+        "http://169.254.169.254/latest/meta-data/",
+        linkLocal("http://169.254.169.254"),
+      ],
+    ]) {
+      const response = await hosted.fetch(
+        asked(
+          {
+            id: 4,
+            method: "tools/call",
+            params: { name: "clover_suggest_layout", arguments: { resource } },
+          },
+          { headers: { "mcp-protocol-version": "2025-06-18" } },
+        ),
+      );
+      const { result } = await response.json();
+      expect(JSON.parse(result.content[0].text), resource).toEqual({
+        ok: false,
+        says,
+      });
+      expect(JSON.stringify(result)).not.toMatch(/npx|--allow-origin/);
+    }
   });
 
   it("ends a session as its client asks, with nothing to let go of", async () => {

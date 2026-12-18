@@ -235,6 +235,23 @@ const PREVIEWS: State[] = [
     },
   },
   {
+    name: "resources side by side with the same label, each numbered",
+    asked: {
+      preview: {
+        layout: {
+          resources: [LOCAL_BOOK, LOCAL_BOOK],
+          parts: PARTS.slice(0, 2),
+        },
+      },
+    },
+    ready: async (page) => {
+      await expect(
+        app(page).getByRole("group", { name: "2 / 2" }),
+      ).toBeVisible();
+      await allShown(page, 2);
+    },
+  },
+  {
     name: "an annotation made in the conversation, picked",
     asked: {
       preview: {

@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { Refused } from "./engine";
-import { notPublic, REDIRECTS_OFF_THE_WEB } from "./guard";
+import {
+  linkLocal,
+  NotPublic,
+  notOnTheWeb,
+  notPublic,
+  REDIRECTS_OFF_THE_WEB,
+} from "./guard";
 import { MOST_WEB_BYTES, readWeb, WEB_WAIT } from "./web";
 import { type WebAnswer, webUri } from "./wire";
 
@@ -276,12 +282,15 @@ describe("the web, read for the viewer app", () => {
   });
 
   it("says an address is not on the public web, and never in the guard's words", async () => {
+    const { origin } = new URL(ADDRESS);
     for (const message of [
-      notPublic(new URL(ADDRESS).origin),
+      notPublic(origin),
+      notOnTheWeb(origin),
+      linkLocal(origin),
       REDIRECTS_OFF_THE_WEB,
     ]) {
       const fetch = vi.fn<typeof globalThis.fetch>(async () => {
-        throw new Refused(message);
+        throw new NotPublic(message);
       });
       const read = await readWeb(URI, { fetch });
       expect(partsOf(read).answer).toEqual({ refused: "private" });

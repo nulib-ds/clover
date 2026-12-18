@@ -162,6 +162,37 @@ main[data-room] {
 }
 
 /*
+ * A view numbered by its place among those side by side (`numbered`, `preview.ts`):
+ * places in one resource, and resources whose titles read alike (Mat, 2026-12-18: "Yes,
+ * number them"). Its figure, "1 / 2", is the group's name, which assistive technology
+ * says as each view is entered, and shows over the view as Clover shows a place among
+ * many (`Steps.css`): small, semibold and muted, its digits one width. Shown, it is not
+ * read again: its text for assistive technology is none. Only the server names a
+ * layout's own element so: a layout gives them an id, a class and a style alone.
+ */
+div[data-plain][role="group"][aria-label]::before {
+  content: attr(aria-label);
+  content: attr(aria-label) / "";
+  font-size: var(--clover-text-xs, 0.75rem);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--clover-color-primary-muted, #26292b);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Over a Viewer, which has an inset of its own to the frame's edges: the figure in line
+ * with its title, the room over the title the template's header's own.
+ */
+div[data-plain][role="group"][aria-label]:has(> clover-viewer) {
+  row-gap: 0;
+}
+
+div[data-plain][role="group"][aria-label]:has(> clover-viewer)::before {
+  padding: var(--clover-inset, 1.618rem) var(--clover-inset, 1.618rem) 0;
+}
+
+/*
  * Heights. Clover's are shares of the window's height, and in a frame that grows with
  * what it holds the window is the frame, so each would follow the other. Here they go by
  * the frame's width, which the host sets, and keep within the most the host says the

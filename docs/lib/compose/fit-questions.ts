@@ -255,12 +255,13 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     layout: { viewer: { template: "Document" } },
   },
   {
+    // Only to look: the Viewer presents it in Document, which gives it the room it has.
     key: "look",
     asked: "Show me this photograph.",
     needs: [],
     resources: ["tagging/manifest.json"],
     rule: "look",
-    layout: { viewer: {} },
+    layout: { viewer: { template: "Document" } },
   },
   {
     key: "unmet",
@@ -268,7 +269,7 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     needs: ["map"],
     resources: [PAGED],
     rule: "look",
-    layout: { viewer: {} },
+    layout: { viewer: { template: "Document" } },
     unmet: { map: "It has no navPlace or georeferencing." },
   },
 ];
