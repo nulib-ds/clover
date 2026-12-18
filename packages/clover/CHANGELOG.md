@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.15.5] - 2026-12-18
+
 ### Changed
 
 - **Clover's MCP server shows a resource in the Viewer's Document template.**
