@@ -30,6 +30,7 @@ import {
   originOf,
   publicLookup,
   REDIRECTS_OFF_THE_WEB,
+  USER_AGENT,
 } from "./guard";
 
 /*
@@ -471,7 +472,11 @@ describe("a guarded fetch", () => {
     const [{ method, headers }] = asked;
     expect(method).toBe("GET");
     expect(headers.accept).toBe("*/*");
-    expect(headers["user-agent"]).toMatch(/^clover-mcp\/\d+\.\d+\.\d+/);
+    // Its name, its version, and where its makers are found.
+    expect(headers["user-agent"]).toMatch(
+      /^clover-mcp\/\d+\.\d+\.\d+\S* \(https:\/\/clover\.iiif\.library\.northwestern\.edu\)$/,
+    );
+    expect(headers["user-agent"]).toBe(USER_AGENT);
     expect(headers).not.toHaveProperty("cookie");
     expect(headers).not.toHaveProperty("authorization");
     expect(headers).not.toHaveProperty("referer");

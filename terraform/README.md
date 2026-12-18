@@ -312,7 +312,8 @@ well. A call's line says:
 It never keeps a resource, an address's path or query, an annotation's or a search's
 words, a styling, an IP address, or anything else that tells who asked. Each field is
 listed in `packages/clover/mcp/src/record.ts` (`FIELDS`). A read's line gives its host,
-status, media type and size. The lines are kept a year, the faults with them (Mat: "1
+status, media type and size, and how long a site asked to be left where it answered
+429 or 503 (`again`, in seconds), which the dashboard's reads show by host and status. The lines are kept a year, the faults with them (Mat: "1
 year").
 
 To read them, sign in to the account (Applying, step 1; the `production` profile reads

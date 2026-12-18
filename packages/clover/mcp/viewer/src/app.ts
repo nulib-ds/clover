@@ -182,6 +182,64 @@ export const ORIGINS_ARE_DATA =
 export const readByServer = (origins: string[]): string =>
   `The viewer's own server read for it what it shows from ${listed(origins)}, which the page could not load from there itself.`;
 
+/** What an error status means, as HTTP names it (RFC 9110, and 429 of RFC 6585). */
+const STATUS_WORDS: Record<number, string> = {
+  400: "bad request",
+  401: "unauthorized",
+  403: "forbidden",
+  404: "not found",
+  410: "gone",
+  429: "too many requests",
+  500: "internal server error",
+  502: "bad gateway",
+  503: "service unavailable",
+  504: "gateway timeout",
+};
+
+/** A status, and what it means where HTTP names it: "429 (too many requests)". */
+const statusSaid = (status: number): string =>
+  STATUS_WORDS[status] ? `${status} (${STATUS_WORDS[status]})` : `${status}`;
+
+/** What a site answered the requests the server made there for the page. */
+export interface SiteAnswers {
+  origin: string;
+  /** How many requests the viewer made there through its server, answered. */
+  asked: number;
+  /** How many of those were answered with an error, by status. */
+  failed: [status: number, count: number][];
+}
+
+/**
+ * What the conversation is told of each site that answered the server with an error
+ * for the page (a status of 400 or more): how many of the viewer's requests there, with
+ * which statuses. A site may answer 429 where it is asked more often than it allows, and
+ * what it did not send is not shown, which the conversation should know to say.
+ */
+export const answeredWithErrors = (sites: SiteAnswers[]): string =>
+  sites
+    .slice(0, MOST_REFUSED)
+    .map(({ origin, asked, failed }) => {
+      const count = failed.reduce((all, [, each]) => all + each, 0);
+      const which =
+        count < asked
+          ? `${count}`
+          : asked === 1
+            ? "it"
+            : asked === 2
+              ? "both"
+              : `all ${asked}`;
+      const statuses =
+        failed.length === 1
+          ? statusSaid(failed[0][0])
+          : new Intl.ListFormat("en", { type: "conjunction" }).format(
+              failed.map(
+                ([status, each]) => `${statusSaid(status)} for ${each}`,
+              ),
+            );
+      return `The viewer made ${asked} ${asked === 1 ? "request" : "requests"} to ${origin} through its server for the page, and the site answered ${which} with an error, so what ${count === 1 ? "it" : "they"} asked for is not shown: ${statuses}.`;
+    })
+    .join(" ");
+
 /** Why the server passed nothing on, in the app's own words. */
 export const NOT_PASSED: Record<NotPassedWhy, string> = {
   address: "an address there is not one it reads",
@@ -683,8 +741,16 @@ export const start = async (
   const held = new Set<string>();
   /** And of those, the ones refused a moment ago: the server may be about to be asked. */
   const fresh = new Set<string>();
-  /** The origins the server read for the page. */
+  /** The origins the server read for the page: an answer of theirs came back. */
   let served: string[] = [];
+  /**
+   * What each of those answered: how many answers were fine, and how many were errors,
+   * by status. Only an origin with a fine answer is said to be read from.
+   */
+  const answers = new Map<
+    string,
+    { fine: number; failed: Map<number, number> }
+  >();
   /** The origins it passed nothing on from, and why. */
   const unread = new Map<string, NotPassedWhy>();
   /** How many addresses of an origin the server is being asked for. */
@@ -797,6 +863,24 @@ export const start = async (
     const reading = [...files.values()].filter(
       (each) => each.state === "reading",
     );
+    // Read from: a site that sent something. And each that answered with an error.
+    const readFrom = served.filter(
+      (origin) => (answers.get(origin)?.fine ?? 0) > 0,
+    );
+    const erred: SiteAnswers[] = served.flatMap((origin) => {
+      const { fine = 0, failed } = answers.get(origin) ?? {};
+      if (!failed?.size) return [];
+      const statuses = [...failed].sort(
+        ([one, many], [other, more]) => more - many || one - other,
+      );
+      return [
+        {
+          origin,
+          asked: fine + statuses.reduce((all, [, count]) => all + count, 0),
+          failed: statuses,
+        },
+      ];
+    });
     // What the server did not read is said of its origin, with the rest it did not.
     const notShown = [...files.values()].filter(
       ({ state: at, why }) =>
@@ -811,7 +895,8 @@ export const start = async (
           : couldNotShow(failed.length, shown.length),
       rest.length ? refusedNote(rest) : "",
       origins.length ? REFUSED_WHY : "",
-      served.length ? readByServer(served) : "",
+      readFrom.length ? readByServer(readFrom) : "",
+      erred.length ? answeredWithErrors(erred) : "",
       reading.length ? readingMedia(reading) : "",
       notShown.length ? mediaNotShown(notShown) : "",
       unread.size
@@ -936,12 +1021,26 @@ export const start = async (
     try {
       const passed = await reads(address, init);
       heard = true;
-      if (asked === turn && !served.includes(origin)) {
-        served = [...served, origin];
-        // Its refusal came to nothing: the server reads from there for the page.
-        if (held.delete(origin))
-          refused = refused.filter((each) => each !== origin);
-        changed = true;
+      if (asked === turn) {
+        if (!served.includes(origin)) {
+          served = [...served, origin];
+          // Its refusal came to nothing: the server reads from there for the page.
+          if (held.delete(origin))
+            refused = refused.filter((each) => each !== origin);
+          changed = true;
+        }
+        // Told as an origin is first read from, and first answers with a status that
+        // is an error; how many is told once what was asked of it has come (below).
+        const tally = answers.get(origin) ?? { fine: 0, failed: new Map() };
+        answers.set(origin, tally);
+        if (passed.status < 400) {
+          changed ||= !tally.fine;
+          tally.fine += 1;
+        } else {
+          const before = tally.failed.get(passed.status) ?? 0;
+          tally.failed.set(passed.status, before + 1);
+          changed ||= !before;
+        }
       }
       return passed;
     } catch (error) {
@@ -963,8 +1062,9 @@ export const start = async (
       if (left > 0) asking.set(origin, left);
       else {
         asking.delete(origin);
-        // A refusal of this origin is the page's to say now, or to leave unsaid.
-        changed ||= held.has(origin);
+        // A refusal of this origin is the page's to say now, or to leave unsaid; and
+        // how many of the requests there it answered with an error.
+        changed ||= held.has(origin) || !!answers.get(origin)?.failed.size;
       }
       if (changed) {
         write();
@@ -1009,6 +1109,7 @@ export const start = async (
     held.clear();
     fresh.clear();
     served = [];
+    answers.clear();
     unread.clear();
     files.clear();
   };

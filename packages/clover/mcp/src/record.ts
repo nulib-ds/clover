@@ -146,6 +146,8 @@ export interface ReadRecord extends Identity {
   /** Why nothing was passed on (`WebRefusal`), or `apps`, for a client with no app. */
   refused?: string;
   status?: number;
+  /** How many seconds the web asked to be left before it is asked again (`Retry-After`). */
+  again?: number;
   ms: number;
   /** Where it read from: the host alone. */
   host?: string;
@@ -178,6 +180,7 @@ export const FIELDS = [
   "failure",
   "refused",
   "status",
+  "again",
   "issues",
   "ms",
   "bytesIn",
@@ -732,6 +735,7 @@ export const readOf = (
         : "ok",
     ...(refused && { refused }),
     ...(status !== undefined && { status }),
+    ...(typeof answer.again === "number" && { again: answer.again }),
     ms: since(started),
     ...identity,
     ...(host && { host }),

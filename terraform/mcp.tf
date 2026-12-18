@@ -250,8 +250,8 @@ locals {
       width = 12
       query = <<-EOT
         filter message.event = "read"
-        | fields message.host as host, message.outcome as outcome, message.refused as refused, message.bytesOut as sent
-        | stats count(*) as reads, sum(sent) as bytes_sent by host, outcome, refused
+        | fields message.host as host, message.outcome as outcome, message.status as status, message.refused as refused, message.again as again, message.bytesOut as sent
+        | stats count(*) as reads, max(again) as longest_wait_s, sum(sent) as bytes_sent by host, outcome, status, refused
         | sort reads desc
         | limit 100
       EOT
