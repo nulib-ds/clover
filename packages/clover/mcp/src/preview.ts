@@ -411,12 +411,39 @@ const placesSaid = (places: readonly number[]) =>
 
 /**
  * What the model is told of resources labeled alike: their places, never the label,
- * which is the resource's words, and how to tell them apart.
+ * which is the resource's words, and how to tell them apart. Shown, each view is
+ * numbered by its place among `of` (`numbered`); as code, their titles read alike.
  */
-export function alikeSaid(groups: readonly (readonly number[])[]) {
+export function alikeSaid(groups: readonly (readonly number[])[], of?: number) {
   const [first, ...more] = groups.map(placesSaid);
   const also = more.map((places) => `, as do ${places}`).join("");
-  return `Resources ${first} have the same label${also}, so their titles read alike side by side, to a screen reader too: say which is which, or give each as JSON with a label of its own (from its summary, say).`;
+  const own =
+    "give each as JSON with a label of its own (from its summary, say)";
+  return of
+    ? `Resources ${first} have the same label${also}, so each view is numbered by its place, 1 / ${of} to ${of} / ${of}, over it and to a screen reader: say which is which by its number, or ${own}.`
+    : `Resources ${first} have the same label${also}, so their titles read alike side by side, to a screen reader too: say which is which, or ${own}.`;
+}
+
+/**
+ * Views side by side numbered by their places among them, each a group so named, "1 /
+ * 2": places in one resource, which share a title, and resources whose titles read alike
+ * (Mat, 2026-12-18: "Yes, number them"). Assistive technology says the number as it
+ * enters each, where a heading would say the same of each (WCAG 1.3.1, 4.1.2), and the
+ * app shows it over each, as it is read (`viewer.css`). How many there are.
+ */
+function numbered(view: View): number {
+  const [grid] = view.elements;
+  const cells = grid?.children ?? [];
+  if (grid)
+    grid.children = cells.map(({ attrs, ...rest }, index) => ({
+      ...rest,
+      attrs: {
+        ...attrs,
+        role: "group",
+        "aria-label": `${index + 1} / ${cells.length}`,
+      },
+    }));
+  return cells.length;
 }
 
 /**
@@ -835,35 +862,30 @@ export async function preview(
       "No resource was given: shown over a sample from Clover's docs.",
     );
   if (compared.length) {
-    /*
-     * Places in one resource have one title between them, so each view is named by its
-     * place among them, as a group: told apart by assistive technology, where a heading
-     * would say the same of each (WCAG 1.3.1, 4.1.2).
-     */
-    const [grid] = view.elements;
-    const cells = grid?.children ?? [];
-    if (grid)
-      grid.children = cells.map(({ tag, attrs, ...rest }, index) => ({
-        tag,
-        attrs: {
-          ...attrs,
-          role: "group",
-          "aria-label": `${index + 1} / ${cells.length}`,
-        },
-        ...rest,
-      }));
-    notes.push(
-      `Named each view by its place, 1 / ${cells.length} to ${cells.length} / ${cells.length}, in \`compare\`'s order.`,
-    );
+    // Places in one resource have one title between them: each is numbered by its place.
+    const of = numbered(view);
+    if (apps)
+      notes.push(
+        `Numbered each view by its place, 1 / ${of} to ${of} / ${of}, over it and to a screen reader, in \`compare\`'s order.`,
+      );
   }
   notes.push(
     ...plan.notes.filter(
       (note) => !(compared.length && note.endsWith(TITLE_EACH)),
     ),
   );
-  // Resources side by side whose titles read alike: said by their places, never words.
-  const alike = gathered.length ? [] : sameLabels(resources);
-  if (alike.length) notes.push(alikeSaid(alike));
+  /*
+   * Resources side by side whose titles read alike, a view each in the engine's grid:
+   * each view numbered by its place, as places are, and the model told which, by their
+   * places, never their words.
+   */
+  const beside =
+    view.elements.length === 1 &&
+    view.elements[0].children?.length === resources.length;
+  const alike =
+    gathered.length || compared.length || !beside ? [] : sameLabels(resources);
+  if (alike.length)
+    notes.push(alikeSaid(alike, apps ? numbered(view) : undefined));
   const { styling } = restyled;
   if (styling && apps)
     notes.push(lookSaid(styling), ...restyled.notes, STYLED_EACH_CALL);

@@ -826,11 +826,15 @@ describe("a layout fitted to the question", () => {
       { address: ADDRESS, type: "Manifest", untrusted: true },
       { address: BOOK, type: "Manifest", untrusted: true },
     ]);
-    // Labeled apart, nothing is said of their titles.
+    // Labeled apart, nothing is said of their titles, and no view is numbered.
     expect(JSON.stringify(previewed.answer.notes)).not.toMatch(/same label/);
+    expect(grid.children?.map((cell) => cell.attrs)).toEqual([
+      undefined,
+      undefined,
+    ]);
   });
 
-  it("says which resources side by side are labeled alike, by their places, never their words", async () => {
+  it("numbers resources side by side whose labels read alike, and says which by their places, never their words", async () => {
     // Four Manifests, the first and third labeled alike, and the second and fourth.
     const fetch = everything();
     const alike = answering({
@@ -839,21 +843,42 @@ describe("a layout fitted to the question", () => {
       [MANY[2]]: manifestAt(MANY[2], " painting "),
       [MANY[3]]: manifestAt(MANY[3], "A study"),
     });
-    const previewed = held(
-      await shown({ resources: MANY.slice(0, 4), needs: ["compare"] }, alike),
+    const asked = { resources: MANY.slice(0, 4), needs: ["compare"] };
+    const previewed = held(await shown(asked, alike));
+    // Each view a group named by its place among them, as places side by side are.
+    const [grid] = previewed.view!.elements;
+    expect(grid.children?.map((cell) => cell.attrs)).toEqual(
+      ["1 / 4", "2 / 4", "3 / 4", "4 / 4"].map((name) => ({
+        role: "group",
+        "aria-label": name,
+      })),
     );
+    expect(
+      grid.children?.map((cell) => cell.children?.[0].attrs?.["iiif-content"]),
+    ).toEqual(MANY.slice(0, 4));
     const said =
-      "Resources 1 and 3 have the same label, as do 2 and 4, so their titles read alike side by side, to a screen reader too: say which is which, or give each as JSON with a label of its own (from its summary, say).";
+      "Resources 1 and 3 have the same label, as do 2 and 4, so each view is numbered by its place, 1 / 4 to 4 / 4, over it and to a screen reader: say which is which by its number, or give each as JSON with a label of its own (from its summary, say).";
     expect(previewed.answer.notes).toContain(said);
     // The label itself is the resource's words: in its summary, never in a note.
     expect(JSON.stringify(previewed.answer.notes)).not.toMatch(
       /Painting|study/i,
     );
+    // As code, nothing is numbered: their titles read alike, as the note says.
+    const code = held(await written(asked, alike));
+    expect(code.answer.notes).toContain(
+      "Resources 1 and 3 have the same label, as do 2 and 4, so their titles read alike side by side, to a screen reader too: say which is which, or give each as JSON with a label of its own (from its summary, say).",
+    );
+    expect(code.answer.code).not.toMatch(/1 \/ 4|aria-label/);
     // Gathered into one Collection, each is a cell of the Gallery, not a title.
     const gathered = held(await shown({ resources: MANY }, fetch));
-    expect(JSON.stringify(gathered.answer.notes)).not.toMatch(/same label/);
+    expect(JSON.stringify(gathered.answer.notes)).not.toMatch(
+      /same label|numbered/,
+    );
     expect(sameLabels([{ json: {} }, { json: { label: "" } }])).toEqual([]);
     expect(alikeSaid([[1, 2, 4]])).toMatch(/^Resources 1, 2 and 4 have/);
+    expect(alikeSaid([[1, 3]], 3)).toMatch(
+      /^Resources 1 and 3 have the same label, so each view is numbered by its place, 1 \/ 3 to 3 \/ 3,/,
+    );
   });
 
   it("gathers more than four into one Collection made for the conversation", async () => {
@@ -1455,7 +1480,7 @@ describe("an answer, drawn in the resource", () => {
       ],
     });
     expect(previewed.answer.notes).toEqual([
-      "Named each view by its place, 1 / 2 to 2 / 2, in `compare`'s order.",
+      "Numbered each view by its place, 1 / 2 to 2 / 2, over it and to a screen reader, in `compare`'s order.",
       SHOWN,
     ]);
     // One resource, read once and told once, however many places.
@@ -2235,9 +2260,9 @@ describe("a client that has not said it shows MCP Apps", () => {
     );
     expect(beside.answer).not.toHaveProperty("link");
     expect(beside.answer.code).toContain("<Clover.Body />");
-    expect(beside.answer.notes).toEqual([
-      "Named each view by its place, 1 / 2 to 2 / 2, in `compare`'s order.",
-    ]);
+    // Numbered only where shown: the code names no view by its place.
+    expect(beside.answer).not.toHaveProperty("notes");
+    expect(beside.answer.code).not.toMatch(/1 \/ 2|aria-label/);
   });
 
   it("writes a layout shown over a sample with the sample in it", async () => {

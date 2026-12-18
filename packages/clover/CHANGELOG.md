@@ -42,9 +42,11 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Browsing a Collection is browsing its members**: a need to browse ("browse the
   volumes"), given a Collection, finds the Collection component, where it found the
   page's own index and facets.
-- **Resources side by side with the same label are said to be alike**: the preview's
-  answer says which share a label, so the model can say which is which, or give each a
-  label of its own as JSON.
+- **Resources side by side with the same label are numbered.** In a conversation, each
+  view is numbered by its place, "1 / 3", shown over it and read as its name by a screen
+  reader, and the answer says which share a label, so the model can say which is which,
+  or give each a label of its own as JSON. Places side by side in one resource, numbered
+  so for a screen reader before, show their number over each view too.
 - **A refused address gets no wrong advice.** As a service, the server no longer says to
   start it with `--allow-origin`, which no one using it can: it says to give the
   resource as JSON, or an address on the public web. A link-local address, where a cloud

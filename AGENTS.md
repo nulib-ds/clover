@@ -2373,10 +2373,13 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   to assistive technology (each a figure, its controls named the same) until a heading
   tells them apart. A layout of several in Roots with no Label as a heading gets a note
   saying so with its code (`TITLE_EACH`, `layout.ts`); a preview gives its Label a heading
-  at its frame's level and says so; the Viewer titles itself. A suggestion for a need that
-  is comparing starts in that shape (2026-12-07): its layout has `resources`, the two
-  samples, with a note to put the resources chosen in their place, and no Split, whose
-  panes are one Root's.
+  at its frame's level and says so; the Viewer titles itself. Where the titles still say
+  the same, Clover for MCP servers' preview numbers each view by its place, "1 / 2",
+  shown over it and read as its name, as it does places in one resource (Mat,
+  2026-12-18: "Yes, number them"; `numbered`, `packages/clover/mcp/src/preview.ts`). A
+  suggestion for a need that is comparing starts in that shape (2026-12-07): its layout
+  has `resources`, the two samples, with a note to put the resources chosen in their
+  place, and no Split, whose panes are one Root's.
 - Layouts are fitted to a question (2026-12-12, Mat: "Start phase 4"; the plan's fourth
   phase): `fit.ts`, plain data in, a layout out, from what was asked (a need's words,
   words to search for), what each resource has (`hasOf`), how much there is, and the

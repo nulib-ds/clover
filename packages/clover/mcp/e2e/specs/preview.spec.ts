@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { type Page, expect, test } from "@playwright/test";
+import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import {
   LOCAL,
@@ -781,6 +781,67 @@ test("moves nothing by itself where the system asks for less motion", async ({
     .toEqual([]);
 });
 
+/**
+ * The figure shown over a view numbered by its place, as its style gives it: the text,
+ * then what assistive technology is given of it, which is nothing.
+ */
+const shownOver = (view: Locator) =>
+  view.evaluate((element) => getComputedStyle(element, "::before").content);
+
+test.describe("resources side by side with the same label", () => {
+  const preview = {
+    resources: [LOCAL_BOOK, LOCAL_SECOND, LOCAL_BOOK],
+    needs: ["compare"],
+  };
+
+  test("are each numbered by its place, shown over it and read once, as its name", async ({
+    page,
+  }) => {
+    await open(page, { preview });
+    const { answer } = await answered(page);
+    expect(answer).toMatchObject({ ok: true, shown: true });
+    expect(answer.notes).toContainEqual(
+      expect.stringMatching(
+        /^Resources 1 and 3 have the same label, so each view is numbered by its place, 1 \/ 3 to 3 \/ 3,/,
+      ),
+    );
+    const viewer = app(page);
+    for (const [name, title] of [
+      ["1 / 3", BOOK_TITLE],
+      ["2 / 3", SECOND_TITLE],
+      ["3 / 3", BOOK_TITLE],
+    ]) {
+      const view = viewer.getByRole("group", { name });
+      await expect(
+        view.getByRole("heading", { level: 2, name: title }),
+      ).toBeVisible();
+      // Shown over it, and read once: as the group's name, never again as its text.
+      expect(await shownOver(view)).toBe(`"${name}" / ""`);
+      expect(await view.ariaSnapshot()).toMatch(
+        new RegExp(`^- group "${name}":\\n  - heading`),
+      );
+    }
+    await drawn(page, 3);
+    expect(await overflow(page)).toBe(0);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("are not numbered where their labels differ", async ({ page }) => {
+    await open(page, {
+      preview: { resources: [LOCAL_BOOK, LOCAL_SECOND], needs: ["compare"] },
+    });
+    const { answer } = await answered(page);
+    expect(JSON.stringify(answer.notes)).not.toMatch(/same label|numbered/);
+    const viewer = app(page);
+    await expect(
+      viewer.getByRole("heading", { level: 2, name: SECOND_TITLE }),
+    ).toBeVisible();
+    await expect(viewer.getByRole("group", { name: /^\d \/ \d$/ })).toHaveCount(
+      0,
+    );
+  });
+});
+
 test.describe("places side by side", () => {
   const places = [
     { canvas: 1, region: REGION },
@@ -799,7 +860,10 @@ test.describe("places side by side", () => {
     });
     const viewer = app(page);
     for (const name of ["1 / 2", "2 / 2"]) {
-      await expect(viewer.getByRole("group", { name })).toBeVisible();
+      const view = viewer.getByRole("group", { name });
+      await expect(view).toBeVisible();
+      // Its number shown over it, as it is read.
+      expect(await shownOver(view)).toBe(`"${name}" / ""`);
     }
     await drawn(page, 2);
     const [first, second] = await boxes(page, "clover-body");
