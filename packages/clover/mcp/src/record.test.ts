@@ -2,7 +2,13 @@ import { readFileSync } from "node:fs";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { describe, expect, it, vi } from "vitest";
 import { runTool } from "./engine";
-import { guardedFetch, notPublic, REDIRECTS_OFF_THE_WEB } from "./guard";
+import {
+  guardedFetch,
+  linkLocal,
+  notOnTheWeb,
+  notPublic,
+  REDIRECTS_OFF_THE_WEB,
+} from "./guard";
 import { PREVIEW_TOOL, preview } from "./preview";
 import {
   FIELDS,
@@ -196,6 +202,8 @@ describe("What the service records", () => {
       ["The resource did not answer within 10 seconds.", "timeout"],
       ["The resource is larger than 16 MB, more than this reads.", "too-large"],
       [notPublic("http://10.0.0.1"), "refused"],
+      [notOnTheWeb("http://10.0.0.1"), "refused"],
+      [linkLocal("http://169.254.169.254"), "refused"],
       [REDIRECTS_OFF_THE_WEB, "refused"],
     ] as const)
       expect(failureOf("clover_suggest_layout", { ok: false, says })).toEqual({

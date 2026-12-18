@@ -491,7 +491,7 @@ const FAILURES: [RegExp, Failure][] = [
   [/is not JSON|does not parse/, "not-json"],
   [/not a IIIF|which no layout is fitted to/, "not-iiif"],
   [
-    /address is read|a user name or a password|this computer or a private network|redirected more than/,
+    /address is read|a user name or a password|this computer or a private network|a link-local address|redirected more than/,
     "refused",
   ],
 ];

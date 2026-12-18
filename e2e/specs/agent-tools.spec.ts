@@ -190,8 +190,10 @@ test("suggests for annotations given as the resource, where Clover opens them", 
         evidence: "15 annotations (tagging) on 12 views of 12 Manifests",
       },
     ],
+    // The layout a preview fits to them: the Gallery, a cell for each.
+    layout: { resource: address, viewer: { template: "Gallery" } },
     notes: expect.arrayContaining([
-      "Annotations on 12 Manifests: a Root opens the Manifest the first one is on, at its view, and the Viewer in its Gallery template shows a cell for each annotation, each opening in its Manifest.",
+      "Annotations on 12 Manifests: the Viewer in its Gallery template shows a cell for each annotation, each opening in its Manifest, and a Root opens the Manifest the first one is on, at its view.",
     ]),
   });
 });

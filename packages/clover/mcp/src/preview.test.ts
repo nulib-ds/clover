@@ -27,8 +27,10 @@ import {
   PREVIEW_TOOL,
   SHOWN,
   STYLED_EACH_CALL,
+  alikeSaid,
   preview,
   previewTool,
+  sameLabels,
   type Previewed,
 } from "./preview";
 import { askedHolds, stylingHolds } from "./styling";
@@ -195,15 +197,20 @@ describe("the tool, as a server lists it", () => {
 });
 
 describe("a resource, shown in the conversation", () => {
-  it("opens in the Viewer, read once, with a short summary of it for the model", async () => {
+  it("presents it in the Viewer's Document template, read once, with a short summary of it for the model", async () => {
     const fetch = answering();
     const previewed = held(await shown({ resource: ADDRESS }, fetch));
     expect(previewed.view).toEqual({
-      elements: [{ tag: "clover-viewer", attrs: { "iiif-content": ADDRESS } }],
+      elements: [
+        {
+          tag: "clover-viewer",
+          attrs: { "iiif-content": ADDRESS, template: "document" },
+        },
+      ],
     });
     expect(previewed.answer).toEqual({
       ok: true,
-      shows: "the Viewer",
+      shows: "the Viewer (Document)",
       resource: { address: ADDRESS, type: "Manifest", untrusted: true },
       shown: true,
       notes: [SHOWN],
@@ -233,6 +240,7 @@ describe("a resource, shown in the conversation", () => {
     const previewed = held(await shown({ resource: `  ${ADDRESS}\n` }));
     expect(previewed.view?.elements[0].attrs).toEqual({
       "iiif-content": ADDRESS,
+      template: "document",
     });
     for (const resource of [5, "", "   ", [ADDRESS], true])
       expect(await shown({ resource }), JSON.stringify(resource)).toEqual({
@@ -707,6 +715,27 @@ const manifestAt = (address: string, label: string) => ({
     { id: `${address}/canvas/1`, type: "Canvas", width: 800, height: 600 },
   ],
 });
+/** A tag on the first Canvas of a Manifest, made apart from it. */
+const tagOn = (manifest: string) => ({
+  type: "Annotation",
+  motivation: "tagging",
+  body: { type: "TextualBody", value: "A tag" },
+  target: {
+    type: "SpecificResource",
+    source: {
+      id: `${manifest}/canvas/1`,
+      type: "Canvas",
+      partOf: [{ id: manifest, type: "Manifest" }],
+    },
+  },
+});
+/** A page of tags, one on each Manifest named, given as JSON. */
+const tagsOn = (...manifests: string[]) => ({
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  id: "https://iiif.example.org/annotations/tags.json",
+  type: "AnnotationPage",
+  items: manifests.map(tagOn),
+});
 const everything = () =>
   answering({
     [ADDRESS]: MANIFEST,
@@ -750,7 +779,7 @@ describe("a layout fitted to the question", () => {
     );
     expect(previewed.answer.fitted).toEqual({
       rule: "look",
-      says: "The Viewer in its Default template (the title over the Body, the thumbnails under it, the information panel beside them).",
+      says: "The Viewer in its Document template (a PDF reader's pages, thumbnails beside them).",
       unmet: [{ need: "map", says: "It has no navPlace or georeferencing." }],
     });
     expect(previewed.view?.elements[0].tag).toBe("clover-viewer");
@@ -797,6 +826,34 @@ describe("a layout fitted to the question", () => {
       { address: ADDRESS, type: "Manifest", untrusted: true },
       { address: BOOK, type: "Manifest", untrusted: true },
     ]);
+    // Labeled apart, nothing is said of their titles.
+    expect(JSON.stringify(previewed.answer.notes)).not.toMatch(/same label/);
+  });
+
+  it("says which resources side by side are labeled alike, by their places, never their words", async () => {
+    // Four Manifests, the first and third labeled alike, and the second and fourth.
+    const fetch = everything();
+    const alike = answering({
+      [MANY[0]]: manifestAt(MANY[0], "Painting"),
+      [MANY[1]]: manifestAt(MANY[1], "A study"),
+      [MANY[2]]: manifestAt(MANY[2], " painting "),
+      [MANY[3]]: manifestAt(MANY[3], "A study"),
+    });
+    const previewed = held(
+      await shown({ resources: MANY.slice(0, 4), needs: ["compare"] }, alike),
+    );
+    const said =
+      "Resources 1 and 3 have the same label, as do 2 and 4, so their titles read alike side by side, to a screen reader too: say which is which, or give each as JSON with a label of its own (from its summary, say).";
+    expect(previewed.answer.notes).toContain(said);
+    // The label itself is the resource's words: in its summary, never in a note.
+    expect(JSON.stringify(previewed.answer.notes)).not.toMatch(
+      /Painting|study/i,
+    );
+    // Gathered into one Collection, each is a cell of the Gallery, not a title.
+    const gathered = held(await shown({ resources: MANY }, fetch));
+    expect(JSON.stringify(gathered.answer.notes)).not.toMatch(/same label/);
+    expect(sameLabels([{ json: {} }, { json: { label: "" } }])).toEqual([]);
+    expect(alikeSaid([[1, 2, 4]])).toMatch(/^Resources 1, 2 and 4 have/);
   });
 
   it("gathers more than four into one Collection made for the conversation", async () => {
@@ -881,28 +938,9 @@ describe("a layout fitted to the question", () => {
     });
 
     // Tags made apart from any Manifest, given as JSON: where their Canvases are.
-    const tag = (manifest: string) => ({
-      type: "Annotation",
-      motivation: "tagging",
-      body: { type: "TextualBody", value: "A tag" },
-      target: {
-        type: "SpecificResource",
-        source: {
-          id: `${manifest}/canvas/1`,
-          type: "Canvas",
-          partOf: [{ id: manifest, type: "Manifest" }],
-        },
-      },
-    });
-    const page = (...manifests: string[]) => ({
-      "@context": "http://iiif.io/api/presentation/3/context.json",
-      id: "https://iiif.example.org/annotations/tags.json",
-      type: "AnnotationPage",
-      items: manifests.map(tag),
-    });
     const across = held(
       await shown(
-        { resource: page(MANY[0], MANY[1]), needs: ["annotations"] },
+        { resource: tagsOn(MANY[0], MANY[1]), needs: ["annotations"] },
         everything(),
       ),
     );
@@ -916,7 +954,7 @@ describe("a layout fitted to the question", () => {
     });
     const one = held(
       await shown(
-        { resource: page(BOOK, BOOK), needs: ["annotations"] },
+        { resource: tagsOn(BOOK, BOOK), needs: ["annotations"] },
         everything(),
       ),
     );
@@ -924,6 +962,105 @@ describe("a layout fitted to the question", () => {
     const [root] = one.view!.elements;
     expect(root.tag).toBe("clover-root");
     expect(find(root.children, "clover-annotations")).toBeTruthy();
+  });
+
+  it("fits a resource given alone to what it is, as whatever is asked of it", async () => {
+    // Annotations across Manifests: a cell for each, each opening in its own.
+    const across = held(
+      await shown({ resource: tagsOn(MANY[0], MANY[1]) }, everything()),
+    );
+    expect(across.answer).toMatchObject({
+      shows: "the Viewer (Gallery)",
+      fitted: {
+        rule: "browse",
+        says: expect.stringContaining("each opening in its Manifest"),
+      },
+    });
+    expect(across.view?.elements[0]).toMatchObject({
+      tag: "clover-viewer",
+      attrs: { template: "gallery" },
+    });
+    // On one Manifest: the Body beside Annotations, in the Manifest they are on.
+    const one = held(
+      await shown({ resource: tagsOn(BOOK, BOOK) }, everything()),
+    );
+    expect(one.answer.fitted).toMatchObject({ rule: "beside" });
+    expect(
+      find(one.view!.elements[0].children, "clover-annotations"),
+    ).toBeTruthy();
+    // A Collection: the Gallery, read once, to fit it and then for the view.
+    const fetch = everything();
+    const shelf = held(await shown({ resource: OTHER }, fetch));
+    expect(shelf.answer).toMatchObject({
+      shows: "the Viewer (Gallery)",
+      fitted: { rule: "browse" },
+    });
+    expect(shelf.view?.elements[0]).toEqual({
+      tag: "clover-viewer",
+      attrs: { "iiif-content": OTHER, template: "gallery" },
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    // Anything else, the Viewer presents in Document, with no fit to tell of.
+    const book = held(await shown({ resource: BOOK }, everything()));
+    expect(book.answer.shows).toBe("the Viewer (Document)");
+    expect(book.answer).not.toHaveProperty("fitted");
+    // Annotations that name no Manifest have nowhere to open: said, and nothing shown.
+    const loose = {
+      ...tagsOn(),
+      items: [
+        {
+          type: "Annotation",
+          motivation: "tagging",
+          body: { type: "TextualBody", value: "A tag" },
+          target: `${BOOK}/canvas/1`,
+        },
+        {
+          type: "Annotation",
+          motivation: "tagging",
+          body: { type: "TextualBody", value: "Another" },
+          target: `${BOOK}/canvas/2`,
+        },
+      ],
+    };
+    expect(await shown({ resource: loose }, everything())).toEqual({
+      ok: false,
+      says: "Its annotations name no Manifest, and Clover opens annotations in the Manifest each one's target is `partOf`: give each target a `partOf` naming its Manifest.",
+    });
+  });
+
+  it("opens at an answer in the Viewer's Default template, which starts a recording at its time", async () => {
+    // A place, or annotations made in the conversation, with no layout given.
+    for (const answer of [
+      { at: { canvas: 2 } },
+      { annotations: [{ text: "A page.", canvas: 2 }] },
+    ]) {
+      const previewed = held(
+        await shown({ resource: ADDRESS, ...answer }, everything()),
+      );
+      expect(previewed.answer.shows).toBe("the Viewer");
+      expect(previewed.view?.elements[0].attrs).not.toHaveProperty("template");
+    }
+    // A content state given as the resource opens at what it names, likewise.
+    const state = encodeContentState({
+      id: `${PAGE}#state`,
+      type: "Annotation",
+      motivation: ["contentState"],
+      target: {
+        id: PAGE,
+        type: "Canvas",
+        partOf: [{ id: ADDRESS, type: "Manifest" }],
+      },
+    });
+    const stated = held(await shown({ resource: state }, everything()));
+    expect(stated.answer.shows).toBe("the Viewer");
+    // And so does a fitted layout, where nothing beside the Body was asked for.
+    const fitted = held(
+      await shown({ resource: ADDRESS, needs: ["map"], at: { canvas: 2 } }),
+    );
+    expect(fitted.answer.fitted).toMatchObject({
+      rule: "look",
+      says: expect.stringMatching(/^The Viewer in its Default template/),
+    });
   });
 
   it("refuses what cannot be fitted, saying what to give", async () => {
@@ -1540,12 +1677,15 @@ describe("a resource given whole, as JSON, made or reshaped in the conversation"
       expect(fetch).not.toHaveBeenCalled();
       expect(previewed.view).toEqual({
         elements: [
-          { tag: "clover-viewer", attrs: { "iiif-content": MADE_TEXT } },
+          {
+            tag: "clover-viewer",
+            attrs: { "iiif-content": MADE_TEXT, template: "document" },
+          },
         ],
       });
       expect(previewed.answer).toEqual({
         ok: true,
-        shows: "the Viewer",
+        shows: "the Viewer (Document)",
         resource: { type: "Manifest", untrusted: true },
         shown: true,
         notes: [SHOWN],
@@ -1792,7 +1932,9 @@ describe("a resource given whole, as JSON, made or reshaped in the conversation"
     expect(previewed.answer.says).toBe(NOT_SHOWN);
     const code = String(previewed.answer.code);
     expect(code).toMatch(/^const resource = \{$/m);
-    expect(code).toContain("<Viewer iiifContent={resource} />");
+    expect(code).toContain(
+      "<Viewer iiifContent={resource} template={Document} />",
+    );
     expect(code).toContain('label: { en: ["MADE in the conversation"] },');
     expect(previewed.described).toEqual([]);
   });
@@ -1984,19 +2126,24 @@ describe("a client that has not said it shows MCP Apps", () => {
     expect(previewed).not.toHaveProperty("view");
     expect(previewed.answer).toEqual({
       ok: true,
-      shows: "the Viewer",
+      shows: "the Viewer (Document)",
       resource: { address: ADDRESS, type: "Manifest", untrusted: true },
       shown: false,
       says: NOT_SHOWN_LINK,
-      link: `https://clover.iiif.library.northwestern.edu/?iiif-content=${encodeURIComponent(ADDRESS)}&t=default`,
+      link: `https://clover.iiif.library.northwestern.edu/?iiif-content=${encodeURIComponent(ADDRESS)}&t=document`,
       flavor: "react",
       code: [
         'import Viewer from "@nulib/clover";',
+        'import { Document } from "@nulib/clover/templates";',
         'import "@nulib/clover/styles.css";',
+        'import "@nulib/clover/templates.css";',
         "",
         "export default function CloverLayout() {",
         "  return (",
-        `    <Viewer iiifContent="${ADDRESS}" />`,
+        "    <Viewer",
+        `      iiifContent="${ADDRESS}"`,
+        "      template={Document}",
+        "    />",
         "  );",
         "}",
       ].join("\n"),

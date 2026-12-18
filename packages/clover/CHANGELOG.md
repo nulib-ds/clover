@@ -11,6 +11,47 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Changed
+
+- **Clover's MCP server shows a resource in the Viewer's Document template.**
+  `clover_preview_layout`, given a resource by itself or the Viewer with no template,
+  shows it in Document, which gives an image, a video or a book's pages a wider view.
+  Opened where an answer is (at a place, with annotations made in the conversation, at
+  places to compare, or by a content state), it stays in the Default template, which
+  opens there. A host that shows no MCP Apps is given code that names
+  `template={Document}`, and a link to the playground that opens it in Document. Nothing
+  to change.
+- **A resource given by itself is shown as what it is**: a Collection in the Gallery,
+  and annotations given as the resource where Clover opens them (georeferences on the
+  Map, annotations on several Manifests in the Gallery, those on one beside the Body),
+  as they were when the preview was given `needs`.
+- **`clover_suggest_layout` and `clover_preview_layout` agree on a resource's layout.**
+  A suggestion for a Collection, for annotations given as the resource, or for a book to
+  read gives the layout the preview shows (the Gallery, the Map, Document), where it
+  composed parts in a Root before.
+
+### Fixed
+
+- **A need to listen finds sound**: "listen", "hear", "speech", "spoken" and "talk"
+  name sound, so "listen to his talk" finds the Timeline and the Transcript, and a
+  video's sound meets such a need.
+- **A need of several words that matches nothing no longer reads as something Clover
+  lacks.** The answer says no capability matches those words and lists what the
+  resource has, to ask for by name. A single word still says Clover has nothing by that
+  name.
+- **Browsing a Collection is browsing its members**: a need to browse ("browse the
+  volumes"), given a Collection, finds the Collection component, where it found the
+  page's own index and facets.
+- **Resources side by side with the same label are said to be alike**: the preview's
+  answer says which share a label, so the model can say which is which, or give each a
+  label of its own as JSON.
+- **A refused address gets no wrong advice.** As a service, the server no longer says to
+  start it with `--allow-origin`, which no one using it can: it says to give the
+  resource as JSON, or an address on the public web. A link-local address, where a cloud
+  keeps what it tells the machines it runs (169.254.169.254, say), is refused by any of
+  Clover's servers with no word of how to allow it. Each address refused before is
+  refused still.
+
 ## [4.15.4] - 2026-12-18
 
 ### Added

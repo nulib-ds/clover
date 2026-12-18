@@ -20,6 +20,7 @@ export {
 export {
   type Fitted,
   MOST_GATHERED,
+  PRESENTING,
   collectionOf,
   fit,
   gatheredOf,

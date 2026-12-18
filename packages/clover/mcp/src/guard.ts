@@ -38,12 +38,33 @@ export const NPX_START = "npx -y @nulib/clover@latest mcp";
 export const MOST_REDIRECTS = 5;
 
 /**
- * What an agent is told of an address it gave that is not on the public web: why, and
- * how the user can have its origin read, which is theirs to choose.
+ * What an agent is told of an address it gave that is not on the public web, on a server
+ * a person starts: why, and how the user can have its origin read, which is theirs to
+ * choose.
  */
 export const notPublic = (origin: string): string =>
   `${origin} is on this computer or a private network, and this server reads only the public web, ` +
   `unless the user allows an origin as they start it: ${NPX_START} ${ALLOW_FLAG} ${origin}`;
+
+/**
+ * And on the service for everyone, which nobody starts, so no flag is offered: why, and
+ * what can be given instead (2026-12-18).
+ */
+export const notOnTheWeb = (origin: string): string =>
+  `${origin} is on this computer or a private network, and this server reads only the public web: give the resource itself as JSON, or an address on the public web.`;
+
+/**
+ * And of a link-local address, where a cloud keeps its instance metadata, on any server:
+ * why, and never how to allow its origin, which no one should (2026-12-18).
+ */
+export const linkLocal = (origin: string): string =>
+  `${origin} is a link-local address, as a cloud's instance metadata is, and this server reads only the public web.`;
+
+/**
+ * A refusal of an address off the public web, as the viewer app is told one: "private"
+ * (`web.ts`). Its words are the refusal, as any `Refused`'s are.
+ */
+export class NotPublic extends Refused {}
 
 /**
  * And of one a resource redirects to. Where it leads is the resource's word, not the
@@ -86,6 +107,17 @@ for (const [network, prefix] of SPECIAL_4)
   special.addSubnet(network, prefix, "ipv4");
 for (const [network, prefix] of SPECIAL_6)
   special.addSubnet(network, prefix, "ipv6");
+
+/*
+ * The link-local blocks, where a cloud keeps what it tells the machines it runs (their
+ * instance metadata, 169.254.169.254), and the clouds' metadata addresses outside them:
+ * AWS's over IPv6, and Alibaba Cloud's.
+ */
+const linkLocals = new BlockList();
+linkLocals.addSubnet("169.254.0.0", 16, "ipv4");
+linkLocals.addAddress("100.100.100.200", "ipv4");
+linkLocals.addSubnet("fe80::", 10, "ipv6");
+linkLocals.addAddress("fd00:ec2::254", "ipv6");
 
 /** An IPv6 address, its syntax already checked, as its eight groups. */
 const groupsOf = (address: string): number[] => {
@@ -134,20 +166,40 @@ export const isPublicAddress = (address: string): boolean => {
   return (groups[0] & 0xe000) === 0x2000 && !special.check(bare, "ipv6");
 };
 
+/** Whether an address, by number, is link-local, or a cloud's metadata address. */
+export const isLinkLocal = (address: string): boolean => {
+  const family = isIP(address);
+  if (family === 4) return linkLocals.check(address, "ipv4");
+  if (family !== 6) return false;
+  const [bare] = address.split("%");
+  const inside = standsFor(groupsOf(bare));
+  return inside
+    ? linkLocals.check(inside, "ipv4")
+    : linkLocals.check(bare, "ipv6");
+};
+
 /**
  * A lookup that gives a host's addresses only where every one of them is public: what a
  * request resolves its host with, so the address checked is the one connected to. It
- * refuses in the words given.
+ * refuses in the words given, or in those for the address found, a link-local one first.
  */
 export const publicLookup =
-  (refusal: string): LookupFunction =>
+  (refusal: string | ((address: string) => string)): LookupFunction =>
   (hostname, options, callback) => {
     resolve(hostname, { ...options, all: true }, (error, addresses) => {
       const found = addresses as LookupAddress[] | undefined;
       if (error || !found?.length)
         return callback(error ?? new Error(`${hostname} has no address.`), []);
-      if (found.some(({ address }) => !isPublicAddress(address)))
-        return callback(new Refused(refusal), []);
+      const off =
+        found.find(({ address }) => isLinkLocal(address)) ??
+        found.find(({ address }) => !isPublicAddress(address));
+      if (off)
+        return callback(
+          new NotPublic(
+            typeof refusal === "string" ? refusal : refusal(off.address),
+          ),
+          [],
+        );
       if (options.all) callback(null, found);
       else callback(null, found[0].address, found[0].family);
     });
@@ -179,12 +231,15 @@ export const originOf = (value: string): string => {
 /**
  * How an address is to be resolved: as it is, for an origin allowed; else through the
  * public lookup. An address this server will not read at all is refused here. One a
- * redirect led to is held to the same rule, whichever address led to it.
+ * redirect led to is held to the same rule, whichever address led to it. A refusal says
+ * how to allow an origin only where a person starts the server, and never for a
+ * link-local address.
  */
 const lookupFor = (
   url: URL,
   allowed: ReadonlySet<string>,
   redirected: boolean,
+  hosted: boolean,
 ): LookupFunction | undefined => {
   if (url.protocol !== "http:" && url.protocol !== "https:")
     throw new Refused("Only an http: or https: address is read.");
@@ -193,10 +248,17 @@ const lookupFor = (
       "An address with a user name or a password in it is not read.",
     );
   if (allowed.has(url.origin)) return undefined;
-  const refusal = redirected ? REDIRECTS_OFF_THE_WEB : notPublic(url.origin);
+  const refusal = (address: string) =>
+    redirected
+      ? REDIRECTS_OFF_THE_WEB
+      : isLinkLocal(address)
+        ? linkLocal(url.origin)
+        : hosted
+          ? notOnTheWeb(url.origin)
+          : notPublic(url.origin);
   // A host given by number is connected to with no lookup, so it is judged here.
   const host = url.hostname.replace(/^\[|\]$/g, "");
-  if (isIP(host) && !isPublicAddress(host)) throw new Refused(refusal);
+  if (isIP(host) && !isPublicAddress(host)) throw new NotPublic(refusal(host));
   return publicLookup(refusal);
 };
 
@@ -304,11 +366,17 @@ const cameFrom = (response: Response, url: URL): Response =>
 export interface GuardOptions {
   /** Origins to read as they are, besides the public web: a development server's. */
   allow?: readonly string[];
+  /**
+   * Whether this is the service for everyone (`hosted.ts`), which nobody starts, so a
+   * refusal offers no flag to start it with.
+   */
+  hosted?: boolean;
 }
 
 /** A `fetch` that keeps to the addresses this server may read. */
 export const guardedFetch = ({
   allow = [],
+  hosted = false,
 }: GuardOptions = {}): typeof globalThis.fetch => {
   const allowed = new Set(allow);
   return async (input, init) => {
@@ -322,7 +390,7 @@ export const guardedFetch = ({
     for (let followed = 0; ; followed += 1) {
       const answer = await ask(
         url,
-        lookupFor(url, allowed, followed > 0),
+        lookupFor(url, allowed, followed > 0, hosted),
         init?.signal ?? undefined,
         accept,
         range,

@@ -330,7 +330,8 @@ interface Called {
  */
 export const createCloverServer = ({
   allow,
-  fetch = guardedFetch({ allow }),
+  hosted,
+  fetch = guardedFetch({ allow, hosted }),
   client,
   clientInfo,
   revision,

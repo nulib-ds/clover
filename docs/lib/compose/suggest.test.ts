@@ -7,6 +7,7 @@ import { structureOf } from "./structure";
 import {
   MOST_NEEDS,
   NAMES_NO_MANIFEST,
+  type Suggested,
   needWords,
   overview,
   suggest,
@@ -559,6 +560,16 @@ describe("suggest", () => {
       "synchronise the views",
     ])
       expect(all(need), need).toContain("sync");
+    // What a person says of a recording: to listen, to hear, a talk, a speech.
+    for (const need of [
+      "listen to a recorded speech",
+      "listening to his talk",
+      "hear the interview",
+      "hearing the speeches",
+      "talks given at the conference",
+      "spoken word",
+    ])
+      expect(all(need), need).toContain("audio");
     for (const [need, capability] of [
       ["tagged regions", "annotations"],
       ["captioned video", "transcripts"],
@@ -736,6 +747,34 @@ describe("suggest", () => {
     const { unknown, handled } = suggested(["thumbnials"]);
     expect(handled).toEqual([]);
     expect(unknown?.[0].says).toMatch(/Did you mean "thumbnails"/);
+  });
+
+  it("says a need of several words matches no capability, never that Clover has nothing for it, with what the resource has", () => {
+    const need = "a quiet corner for the curious";
+    const { unknown, handled } = suggested([need]);
+    expect(handled).toEqual([]);
+    expect(unknown).toEqual([
+      {
+        need,
+        says: 'No capability matches these words. Name what is needed in a word or two ("sound", "captions", "compare"), or ask with no needs for everything Clover handles.',
+      },
+    ]);
+    // Of a resource read, what it has, by name.
+    const result = suggest({ needs: [need] }, read("hindenburg"));
+    if (!result.ok || !("handled" in result)) throw new Error("no suggestion");
+    expect(result.unknown).toEqual([
+      {
+        need,
+        says: `No capability matches these words. The resource has ${result
+          .has!.map(({ capability }) => capability)
+          .join(", ")
+          .replace(
+            /, (?=[^,]*$)/,
+            " and ",
+          )}: ask for any of them by name, or with no needs for everything Clover handles.`,
+      },
+    ]);
+    expect(result.unknown?.[0].says).toMatch(/\baudio\b/);
   });
 
   it("lists everything Clover handles, with no needs: its formats, then what is for research", () => {
@@ -918,19 +957,73 @@ describe("suggest", () => {
     expect(checkLayout(result.layout).ok).toBe(true);
   });
 
-  it("opens a Collection's first member in the Body", () => {
-    const result = suggest({}, read("cookbook", "collection.json"));
-    if (!result.ok || !("handled" in result)) throw new Error("no suggestion");
-    expect(result.has?.map((each) => each.capability)).toEqual(["collections"]);
-    if (!result.layout || isViewer(result.layout)) throw new Error("no parts");
-    expect(result.layout.parts).toEqual([
-      { part: "Label" },
-      split([{ part: "Panel" }]),
-    ]);
-    expect(result.notes[0]).toMatch(/members were not read/);
+  it("lays a Collection out in the Gallery, as a layout fitted to it is", () => {
+    // Asked nothing, or asked to exhibit it, as the audit of 2026-12-18 asked of a Collection.
+    for (const needs of [undefined, ["exhibit"]]) {
+      const result = suggest(
+        needs ? { needs } : {},
+        read("cookbook", "collection.json"),
+      );
+      if (!result.ok || !("handled" in result))
+        throw new Error("no suggestion");
+      expect(result.has?.map((each) => each.capability)).toEqual([
+        "collections",
+      ]);
+      expect(result.layout).toEqual({
+        resource: "https://example.org/cookbook/collection.json",
+        viewer: { template: "Gallery" },
+      });
+      expect(checkLayout(result.layout).ok).toBe(true);
+      expect(result.notes).toContainEqual(
+        expect.stringMatching(
+          /^Fitted to what the resource is: The Viewer in its Gallery template .*as members\.$/,
+        ),
+      );
+      expect(result.notes).toContainEqual(
+        expect.stringMatching(/members were not read/),
+      );
+      // The template it is laid out in, whole, so its props are set from this answer.
+      expect(
+        result.viewer.templates.find(({ name }) => name === "Gallery")?.props
+          ?.length,
+      ).toBeGreaterThan(0);
+    }
   });
 
-  it("opens annotations given as the resource in the Manifest they are on, and says where", () => {
+  it("lays a Collection given as JSON out in the Gallery, the resource left to the caller", () => {
+    const { structure } = read("cookbook", "collection.json");
+    const result = suggest({ needs: ["exhibit"] }, { structure });
+    if (!result.ok || !("handled" in result)) throw new Error("no suggestion");
+    expect(result.layout).toEqual({ viewer: { template: "Gallery" } });
+    expect(result.notes).toContain(
+      "The layout leaves out the resource given as JSON: give it as the layout's `resource`, as it is or reshaped.",
+    );
+  });
+
+  it("lays a long paged book out in Document where it is to be read, as a layout fitted to it is", () => {
+    const result = suggest({ needs: ["read the book"] }, read("paged"));
+    if (!result.ok || !("handled" in result)) throw new Error("no suggestion");
+    expect(result.layout).toEqual({
+      resource: "https://example.org/paged/manifest.json",
+      viewer: { template: "Document" },
+    });
+    expect(result.notes).toContainEqual(
+      expect.stringMatching(
+        /^Fitted to what the resource is: The Viewer in its Document template .*: \d+ views, paged\.$/,
+      ),
+    );
+    // The parts are for a layout of your own: the Viewer lays out its own.
+    expect(result.parts.map(({ name }) => name)).toContain("Body");
+    expect(result.notes).toContain(
+      "The Viewer lays out its parts itself, in its template: the parts here are for a layout of your own, given as `parts`.",
+    );
+    // Asked for nothing, or for what sits beside the Body, it is the suggestion's own.
+    const looked = suggest({}, read("paged"));
+    if (!looked.ok || !("handled" in looked)) throw new Error("no suggestion");
+    expect(looked.layout && isViewer(looked.layout)).toBe(false);
+  });
+
+  it("lays annotations across Manifests out in the Gallery, and says where a Root opens them", () => {
     const turner = {
       address: "https://example.org/annotations/james-turner.json",
       structure: structureOf(
@@ -945,22 +1038,104 @@ describe("suggest", () => {
         ),
       )!,
     };
-    const result = suggest({}, turner);
-    if (!result.ok || !("handled" in result)) throw new Error("no suggestion");
-    expect(result.has).toEqual([
-      {
-        capability: "annotations",
-        evidence: "15 annotations (tagging) on 12 views of 12 Manifests",
-      },
-    ]);
-    if (!result.layout || isViewer(result.layout)) throw new Error("no parts");
-    expect(JSON.stringify(result.layout.parts)).toMatch(
-      /"Body".*"Items".*"Panel"/,
+    // Asked nothing, or the audit's question of them.
+    for (const needs of [
+      undefined,
+      ["see every photo of James Turner tagged across the collection"],
+    ]) {
+      const result = suggest(needs ? { needs } : {}, turner);
+      if (!result.ok || !("handled" in result))
+        throw new Error("no suggestion");
+      expect(result.has).toEqual([
+        {
+          capability: "annotations",
+          evidence: "15 annotations (tagging) on 12 views of 12 Manifests",
+        },
+      ]);
+      expect(result.layout).toEqual({
+        resource: "https://example.org/annotations/james-turner.json",
+        viewer: { template: "Gallery" },
+      });
+      expect(checkLayout(result.layout).ok).toBe(true);
+      expect(result.notes).toContain(
+        "Annotations on 12 Manifests: the Viewer in its Gallery template shows a cell for each annotation, each opening in its Manifest, and a Root opens the Manifest the first one is on, at its view.",
+      );
+      // Across them is browsing them, a cell each: never the page's own index.
+      const capabilities = result.handled.map((each) => each.capability);
+      expect(capabilities).not.toContain("discovery");
+      if (needs) expect(capabilities).toContain("annotations");
+    }
+  });
+
+  it("reads browsing a Collection as browsing its members, and with no such resource, the page's index", () => {
+    const need = "browse the volumes and read each one";
+    const capabilities = (result: Suggested) => {
+      if (!result.ok || !("handled" in result))
+        throw new Error("no suggestion");
+      return result.handled.map((each) => each.capability);
+    };
+    const shelf = capabilities(
+      suggest(
+        { needs: [need, "across the collection", "browse by collection"] },
+        read("cookbook", "collection.json"),
+      ),
     );
-    expect(result.notes).toContain(
-      "Annotations on 12 Manifests: a Root opens the Manifest the first one is on, at its view, and the Viewer in its Gallery template shows a cell for each annotation, each opening in its Manifest.",
+    expect(shelf).toContain("collections");
+    expect(shelf).not.toContain("discovery");
+    // Each once, however many of a need's phrases ask for it.
+    expect(shelf.filter((each) => each === "collections")).toHaveLength(3);
+    // Of no resource, or one that holds no other, browsing is the page's own index.
+    expect(capabilities(suggest({ needs: [need] }))).toContain("discovery");
+    expect(capabilities(suggest({ needs: [need] }, read("paged")))).toContain(
+      "discovery",
     );
-    expect(checkLayout(result.layout).ok).toBe(true);
+  });
+
+  it("lays annotations on one Manifest out beside the Body, and georeferences by the Map alone", () => {
+    // As its caller reads it: an AnnotationCollection by its first page (`structureRead`).
+    const site = "https://clover.iiif.library.northwestern.edu";
+    const local = (file: string) =>
+      JSON.parse(
+        readFileSync(path.resolve(__dirname, "../../../public", file), "utf8"),
+      );
+    const collection = (file: string) => {
+      const json = local(file);
+      return {
+        address: `https://example.org/${file}`,
+        structure: structureOf(json, {
+          first: local(String(json.first).slice(site.length + 1)),
+        })!,
+      };
+    };
+    const lines = suggest(
+      {},
+      collection("mocks/annotation-collection/collection.json"),
+    );
+    if (!lines.ok || !("handled" in lines)) throw new Error("no suggestion");
+    expect(lines.layout).toEqual({
+      resource:
+        "https://example.org/mocks/annotation-collection/collection.json",
+      parts: [
+        { part: "Label", props: { as: "h2" } },
+        split([{ part: "Annotations" }], true),
+      ],
+    });
+    expect(checkLayout(lines.layout).ok).toBe(true);
+    // Each part it places, whole.
+    expect(lines.parts.map(({ name }) => name)).toEqual(
+      expect.arrayContaining(["Label", "Body", "Items", "Annotations"]),
+    );
+    const maps = suggest(
+      {},
+      collection("mocks/sanborn/annotation-collection.json"),
+    );
+    if (!maps.ok || !("handled" in maps)) throw new Error("no suggestion");
+    expect(maps.layout).toEqual({
+      resource: "https://example.org/mocks/sanborn/annotation-collection.json",
+      root: false,
+      parts: [{ part: "Map" }],
+    });
+    expect(checkLayout(maps.layout).ok).toBe(true);
   });
 
   it("says annotations given as the resource that name no Manifest have nothing to open in", () => {

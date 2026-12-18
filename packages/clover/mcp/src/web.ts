@@ -26,8 +26,7 @@ import type {
   CallToolResult,
   ReadResourceResult,
 } from "@modelcontextprotocol/server";
-import { Refused } from "./engine";
-import { notPublic, REDIRECTS_OFF_THE_WEB } from "./guard";
+import { NotPublic } from "./guard";
 import {
   WEB_META_KEY,
   type WebAnswer,
@@ -214,12 +213,8 @@ const bytesOf = async (
 };
 
 /** Why an address was not read, as the app is told it: never in a resource's words. */
-const refusalOf = (error: unknown, address: string): WebRefusal =>
-  error instanceof Refused &&
-  (error.message === REDIRECTS_OFF_THE_WEB ||
-    error.message === notPublic(new URL(address).origin))
-    ? "private"
-    : "unreachable";
+const refusalOf = (error: unknown): WebRefusal =>
+  error instanceof NotPublic ? "private" : "unreachable";
 
 export interface WebOptions {
   /** What reads the web: the server's guarded `fetch`. */
@@ -303,7 +298,7 @@ export const readWeb = async (
     // The asker let go: there is no one to answer.
     if (signal?.aborted) throw error;
     return answered({
-      refused: late ? "slow" : refusalOf(error, request.address),
+      refused: late ? "slow" : refusalOf(error),
     });
   } finally {
     clearTimeout(timer);

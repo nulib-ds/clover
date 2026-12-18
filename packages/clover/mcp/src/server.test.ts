@@ -505,12 +505,12 @@ describe("the preview, shown in the conversation", () => {
       ok: true,
       shown: false,
       says: NOT_SHOWN_LINK,
-      link: `https://clover.iiif.library.northwestern.edu/?iiif-content=${encodeURIComponent(ADDRESS)}&t=default`,
+      link: `https://clover.iiif.library.northwestern.edu/?iiif-content=${encodeURIComponent(ADDRESS)}&t=document`,
       flavor: "react",
       install: "npm install @nulib/clover",
     });
     expect(JSON.parse(blocks[0].text).code).toContain(
-      `<Viewer iiifContent="${ADDRESS}" />`,
+      `iiifContent="${ADDRESS}"\n      template={Document}`,
     );
     await close();
   });

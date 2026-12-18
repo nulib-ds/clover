@@ -757,6 +757,16 @@ describe("the ready server, over stdio", () => {
       says.endsWith(`npx -y @nulib/clover@latest mcp --allow-origin ${origin}`),
     );
     assert.equal(asked, 0);
+    // A link-local address, where a cloud keeps its instance metadata, is never offered.
+    const metadata = answerOf(
+      await client.callTool({
+        name: "clover_suggest_layout",
+        arguments: { resource: "http://169.254.169.254/latest/meta-data/" },
+      }),
+    );
+    assert.equal(metadata.ok, false);
+    assert.match(metadata.says, /^http:\/\/169\.254\.169\.254 is a link-local address/);
+    assert.doesNotMatch(metadata.says, /npx|--allow-origin/);
 
     const read = await allowed.callTool({
       name: "clover_suggest_layout",
@@ -907,10 +917,13 @@ describe("the ready server, over stdio", () => {
       assert.deepEqual(result._meta?.ui, { resourceUri: APP_URI });
 
       const { answer, described, view } = previewOf(result);
-      // What the app builds: the Viewer, over the resource.
+      // What the app builds: the Viewer, presenting the resource in Document.
       assert.deepEqual(view, {
         elements: [
-          { tag: "clover-viewer", attrs: { "iiif-content": resource } },
+          {
+            tag: "clover-viewer",
+            attrs: { "iiif-content": resource, template: "document" },
+          },
         ],
       });
       // Before the view, what the text says: a host may hand its model this instead.
@@ -921,7 +934,7 @@ describe("the ready server, over stdio", () => {
       assert.deepEqual(summaries, described);
       assert.equal(answer.ok, true);
       assert.equal(answer.shown, true);
-      assert.equal(answer.shows, "the Viewer");
+      assert.equal(answer.shows, "the Viewer (Document)");
       assert.deepEqual(answer.resource, {
         address: resource,
         type: "Manifest",

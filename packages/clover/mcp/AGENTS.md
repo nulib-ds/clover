@@ -565,9 +565,18 @@ Code, Codex, any that starts a server by its command. Its third tool,
   redirect out of it is held to the rule again.
 - **A refusal is the engine's answer** (`Refused`, whose message `readResource` gives as
   it is). For an address the agent gave, it names the origin and how the user allows it
-  (`notPublic`), which is the user's to choose. For where a redirect led
-  (`REDIRECTS_OFF_THE_WEB`), it repeats nothing and offers no flag: that address is the
-  resource's word, and no answer carries a string a resource wrote.
+  (`notPublic`), which is the user's to choose. On the service for everyone, which
+  nobody starts, it offers no flag, and says to give the resource itself as JSON or an
+  address on the public web (`notOnTheWeb`; `hosted` in `GuardOptions`, which
+  `hosted.ts` sets). A link-local address, where a cloud keeps what it tells the
+  machines it runs (169.254.0.0/16 and fe80::/10, with AWS's fd00:ec2::254 and Alibaba
+  Cloud's 100.100.100.200; `isLinkLocal`), is refused on any server with no word of how
+  to allow it (`linkLocal`), by number or by a name that resolves to one (2026-12-18,
+  from the testing of that day: the flag it offered would have read the metadata). For
+  where a redirect led (`REDIRECTS_OFF_THE_WEB`), it repeats nothing and offers no
+  flag: that address is the resource's word, and no answer carries a string a resource
+  wrote. Each is a `NotPublic`, which the viewer app is told of as `private` (`web.ts`)
+  and a call's record as `refused` (`record.ts`, by its words).
 - **Standard output is the protocol's alone.** What the server says to a person (a wrong
   flag, that it was started by hand in a terminal, a transport's error) goes to standard
   error, and `--help` and `--version` answer without serving. While it serves, it says
@@ -640,7 +649,7 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   inputs are the package's** (`previewTool()`), as the plan has it, held to the docs'
   limits (`preview.test.ts`: 500 characters a description, 150 a parameter). The
   inputs: `resource` (an address, a content state, or the resource itself, as JSON;
-  alone, the Viewer), `layout` (as
+  alone, fitted to what it is, "A layout fitted to the question"), `layout` (as
   `clover_compose_layout` takes one), and to answer about an item, `at` (a place: a
   Canvas by its place among the resource's, 1 the first, or by its id, a region
   `[x, y, w, h]` in its own pixels, a time in seconds or `[from, to]`), `annotations`
@@ -887,7 +896,15 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   service is NUL's, never an API of the package's. On
   2026-12-13 it was 956,291 B, 218.9 kB gzipped (218,906 B), some 7.6 kB under the
   command, which carries stdio and its command line where the function carries the
-  service. Its budget is `lambdaGzip`, 226,000 B, for the same reasons as `binGzip`.
+  service. Its budget is `lambdaGzip`, 228,000 B, for the same reasons as `binGzip`.
+  It was 225,476 B gzipped with 4.15.4, and on 2026-12-18 227,015 B, over the 226,000
+  B it had then, with the fixes of that day's testing, each module weighed minified
+  alone: suggestions that agree with the preview and say what a resource has some
+  0.54 kB (`suggest.ts`), the preview fitting a resource given alone and saying which
+  resources share a label some 0.41 kB (`preview.ts`), refusals that offer no flag on
+  the service or for a link-local address some 0.25 kB (`guard.ts`), and the Document
+  lean and a video's sound some 0.15 kB (`fit.ts`). The command grew as much, to
+  233,447 B of its 234,000.
   Measured that day on Node 24, as Lambda runs it, it loads in 42 ms, and the most one
   request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB, which
   the function's 1,024 MB holds.
@@ -1404,14 +1421,29 @@ to search a resource for) and `resources` (several), and, with no `layout`, fits
 - **The fitter is the docs' engine's** (`docs/lib/compose/fit.ts`, through `engine.ts`):
   plain data in, a layout out, the rules in its header. Its arrangement is shared with
   `clover_suggest_layout` (`arrange.ts`), so a suggestion and a fitted layout lay out a
-  part alike. The server reads each resource once, for its structure (`structureRead`,
-  which reads an AnnotationCollection's first page too, with the server's own `fetch`),
-  fits, and keeps what it read for the view.
+  part alike, and a suggestion for a resource whose kind decides its layout (a
+  Collection, annotations given as the resource, a book to read) gives the fitter's
+  (2026-12-18: the testing of that day found the two answering one resource apart). The
+  server reads each resource once, for its structure (`structureRead`, which reads an
+  AnnotationCollection's first page too, with the server's own `fetch`), fits, and keeps
+  what it read for the view.
 - **The rules are worked questions** (`docs/lib/compose/fit-questions.ts`): for each, a
   question, a resource from the docs' mocks and the layout it gives, held by
   `fit.test.ts`, and drawn live at the widths hosts give on `/test/fit`
   (`docs/components/FitQuestions/`), where Mat judges each before its rule is kept. A
   new rule is a new question there.
+- **What is presented is in the Document template, and what answers in Default** (Mat,
+  2026-12-18: "MCP should lean toward the Document viewer rather than default for MCP
+  responses that do not require composing. There may be exceptions but in general the
+  document viewer is better as it gives a wider view for presented images, media,
+  etc..."): a resource by itself, or the Viewer named with no template, is in Document
+  (`PRESENTING`, `fit.ts`); a view opened at an answer, at a place (`at`), with
+  annotations made in the conversation, at places to compare, by a content state given
+  as the resource, or running a search for an unnamed Viewer, is in Default
+  (`ANSWERING`), since Document does not yet open a recording at a content state's
+  time, show a picked annotation's words, or open its aside on a search its Root runs
+  (each tried in a frame that day). A resource by itself is fitted too, by the rules
+  below, but for a Manifest only to look, which says no rule.
 - **More than four resources are one Collection made of them** (`gatheredOf`,
   `collectionOf`): each member by its address, its label bounded and its thumbnail kept
   where it is on the web, the Collection's id `urn:clover-mcp:collection` and its label
@@ -1444,7 +1476,8 @@ to search a resource for) and `resources` (several), and, with no `layout`, fits
 
 Waiting on Mat, each a default chosen to build it: the inputs' names (`needs`,
 `search`, `resources`); the other rules, as he judges each on `/test/fit` (he kept the
-annotation and Collection rules of 2026-12-12); Document from eight paged views; the
+annotation and Collection rules of 2026-12-12); Document from eight paged views, and
+Default where a view opens at an answer (2026-12-18); the
 side's golden share (38.2%, 14rem to 24rem); and a CollectionSelect over the layout for
 more than four where a part is asked for, where the plan has "a select to move among
 them" and its table the Gallery.
@@ -1482,7 +1515,8 @@ deploy runs, the address answers nothing.
   Each answer comes whole, as JSON, as over `--http`. A page in a browser is refused
   unless it is one of the computer's own (`originValidationResponse` with
   `localhostAllowedOrigins()`), with no CORS headers, and a GET is 405. What it reads is
-  as the command reads: `guard.ts` and `readWeb`'s limits, the public web alone. It says
+  as the command reads: `guard.ts` and `readWeb`'s limits, the public web alone, a
+  refusal offering no flag, which nobody there could give (`hosted`). It says
   that its tools and resources never change (`listChanged: false`, `server.ts`), so a
   2026-07-28 listen (`subscriptions/listen`) is acknowledged and closed at once. Said
   otherwise, as the SDK says by default, the SDK holds a listen open, and each would

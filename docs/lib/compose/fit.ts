@@ -19,6 +19,7 @@ import {
   NAMES_NO_MANIFEST,
   hasOf,
   needsWrong,
+  hasNames,
   readNeeds,
 } from "docs/lib/compose/suggest";
 
@@ -54,7 +55,9 @@ import {
  *   shuts it (`besideBody`). Two or more such parts share a Panel, opened on the first
  *   asked for, as does any asked for with the Panel by name.
  * - A book of many pages to read: the Document template.
- * - Anything else, only to look: the Viewer in its Default template.
+ * - Anything else, only to look: the Viewer in its Document template (`PRESENTING`), as
+ *   the Viewer named alone is too, but where it opens at an answer (a place it is given,
+ *   a search it runs, what one annotation targets), in Default (`ANSWERING`).
  *
  * A need the resource cannot meet is said, and never drawn as an empty box. What a
  * resource opens and this does not read (a Collection's members, the Manifests
@@ -78,6 +81,12 @@ export interface FitInput {
    * conversation's frame; one under the heading it sits beneath on a page.
    */
   level?: number;
+  /**
+   * Whether the Viewer opens at an answer in the resource (a place, annotations made for
+   * it, what a content state names): in Default (`ANSWERING`), where it presents a
+   * resource otherwise in Document (`PRESENTING`).
+   */
+  answering?: boolean;
 }
 
 /** Which rule a layout was fitted by. */
@@ -138,6 +147,21 @@ export const LACKS: Readonly<Record<string, string>> = {
 
 /** The fewest views of a paged resource that a reading is fitted to the Document template. */
 export const READ_FROM = 8;
+
+/**
+ * The template the Viewer presents a resource in, where none is named: Document, whose
+ * column gives a picture, a page or a recording all the room it has (Mat, 2026-12-18:
+ * "MCP should lean toward the Document viewer rather than default for MCP responses that
+ * do not require composing … the document viewer is better as it gives a wider view for
+ * presented images, media, etc..."). The Viewer that opens at an answer stays in Default
+ * (`ANSWERING`): Document does not yet start a recording at a content state's time, show
+ * the words of an annotation its content picks, or open its aside on a search the Root
+ * runs.
+ */
+export const PRESENTING = "Document";
+
+/** The template the Viewer opens at an answer in: a place, annotations, a search. */
+export const ANSWERING = "Default";
 
 /** The most resources one Collection is made of for a question: each is read first. */
 export const MOST_GATHERED = 20;
@@ -248,18 +272,13 @@ export function fit({
   places = 0,
   searchQuery,
   level = 2,
+  answering = false,
 }: FitInput): Fitted {
   if (!structures.length)
     return { ok: false, says: "A layout is fitted to a resource: give one." };
   const given = needs ?? [];
   const wrong = needsWrong(given);
   if (wrong) return { ok: false, says: wrong };
-  const { meant, unknown } = readNeeds(given as string[]);
-  const query = searchQuery?.trim();
-  // Words to search for ask for a search, as a need to search does.
-  if (query && !meant.some(({ meanings }) => meanings.some(isSearch)))
-    meant.push({ need: "searchQuery", meanings: [{ capability: "search" }] });
-
   const several = structures.length;
   const gather = several > MOST_BESIDE;
   if (several > MOST_GATHERED)
@@ -268,15 +287,36 @@ export function fit({
       says: `Give ${MOST_GATHERED} resources at the most: they are read first, then shown as one Collection.`,
     };
   const evidence = structures.map(hasOf);
-  // What every resource has, by its capability in Clover's words (`hasOf`).
+  // What every resource has, by name, for a need nothing is read in.
+  const common = evidence[0].filter(({ capability }) =>
+    evidence.every((each) =>
+      each.some((found) => found.capability === capability),
+    ),
+  );
+  const { meant, unknown } = readNeeds(
+    given as string[],
+    hasNames(common, several > 1 ? "Every resource has" : "The resource has"),
+  );
+  const query = searchQuery?.trim();
+  // Words to search for ask for a search, as a need to search does.
+  if (query && !meant.some(({ meanings }) => meanings.some(isSearch)))
+    meant.push({ need: "searchQuery", meanings: [{ capability: "search" }] });
   /*
    * What every resource has, by its capability in Clover's words (`hasOf`). Annotations
-   * lists a page's words too, its `supplementing` text, which `hasOf` counts as text.
+   * lists a page's words too, its `supplementing` text, which `hasOf` counts as text, and
+   * a video's sound plays with it, so a need to listen is met by one: "listen to his
+   * talk", of a filmed talk, is never told the resource has no sound (a silent film is
+   * not told from its structure).
    */
+  const ALSO: Readonly<Record<string, string>> = {
+    annotations: "text",
+    audio: "video",
+  };
   const evidenceOf = (at: number, capability: string) =>
     evidence[at].find((each) => each.capability === capability)?.evidence ??
-    (capability === "annotations"
-      ? evidence[at].find((each) => each.capability === "text")?.evidence
+    (ALSO[capability]
+      ? evidence[at].find((each) => each.capability === ALSO[capability])
+          ?.evidence
       : undefined);
   const has = (capability: string) =>
     structures.every((_, at) => evidenceOf(at, capability) !== undefined);
@@ -399,6 +439,18 @@ export function fit({
   const met = sides.filter(has);
   const run =
     query && met.includes("search") ? { searchQuery: query } : undefined;
+  /*
+   * The Viewer or a template, named: in that template; the Viewer alone presents the
+   * resource in Document, or opens at an answer in Default (`ANSWERING`): the search it
+   * runs, or the place it was given.
+   */
+  const shownIn = template ?? (run || answering ? undefined : PRESENTING);
+  const named: Layout = {
+    viewer: {
+      ...(shownIn && { template: shownIn }),
+      ...(run && { props: run }),
+    },
+  };
   const notes: string[] = [];
   const names = met.map((side) => SIDES[side].part);
   const beside = met.length > 0 || panel;
@@ -476,10 +528,8 @@ export function fit({
     if (template || viewer)
       return done(
         "template",
-        `${made}, in ${templateSaid(template ?? "Default")}`,
-        {
-          viewer: { ...(template && { template }), ...(run && { props: run }) },
-        },
+        `${made}, in ${templateSaid(shownIn ?? ANSWERING)}`,
+        named,
         { gather: true },
       );
     if (beside)
@@ -505,17 +555,14 @@ export function fit({
 
   // A template or the Viewer, named: for each of several, side by side.
   if (template || viewer) {
-    const name = template ?? "Default";
-    const layout: Layout = {
-      viewer: { ...(template && { template }), ...(run && { props: run }) },
-    };
+    const said = templateSaid(shownIn ?? ANSWERING);
     return several > 1
       ? done(
           "compare",
-          `each of the ${several} resources in ${templateSaid(name)}, side by side`,
-          layout,
+          `each of the ${several} resources in ${said}, side by side`,
+          named,
         )
-      : done("template", templateSaid(name), layout);
+      : done("template", said, named);
   }
 
   // Two to four: each in a Root of its own, side by side, titled by its Label.
@@ -603,13 +650,16 @@ export function fit({
         },
       );
     }
-    // Its pages not read, or one annotation: the Viewer opens what it targets.
+    /*
+     * Its pages not read, or one annotation: the Viewer opens what it targets, at an
+     * answer, so in Default (`ANSWERING`).
+     */
     if (!annotations.embedded || structure.type === "Annotation")
       return done(
         "look",
         annotations.embedded
-          ? `${templateSaid("Default")}, opened at what it targets`
-          : `${templateSaid("Default")}: its annotations are in pages not read here, and the Viewer opens what the first one targets`,
+          ? `${templateSaid(ANSWERING)}, opened at what it targets`
+          : `${templateSaid(ANSWERING)}: its annotations are in pages not read here, and the Viewer opens what the first one targets`,
         { viewer: {} },
       );
     return { ok: false, says: NAMES_NO_MANIFEST };
@@ -645,8 +695,12 @@ export function fit({
       { viewer: { template: "Document" } },
     );
 
-  // Only to look.
-  return done("look", templateSaid("Default"), { viewer: {} });
+  // Only to look: the Viewer presents it, in Document, or opens at an answer in Default.
+  return answering
+    ? done("look", templateSaid(ANSWERING), { viewer: {} })
+    : done("look", templateSaid(PRESENTING), {
+        viewer: { template: PRESENTING },
+      });
 }
 
 /**
