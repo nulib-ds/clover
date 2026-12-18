@@ -6,6 +6,8 @@ import {
   CLOSED_PICTURES,
   FIXTURES,
   GONE,
+  LIMITED_PAGES,
+  LIMITED_TITLE,
   LOCAL_BASEMAP,
   LOCAL_LOGOS,
   LOCAL_ORIGIN,
@@ -43,6 +45,8 @@ import {
   displayedWork,
   fixture,
   json,
+  limitedPictures,
+  limitedSeen,
   missing,
   open,
   others,
@@ -364,6 +368,54 @@ test.describe("what the page may not load, read by the viewer's own server", () 
     expect(said.endsWith(`\n\n${READ_BY_SERVER}`)).toBe(true);
     expect(said).not.toContain("did not let");
     expect(await displayedWork(page)).toMatchObject({ id: LOCAL_PICTURES });
+    await expect(viewer.locator("#status")).toBeEmpty();
+  });
+
+  test("reads a publisher that answers only so much at once no faster than it allows, and shows it all", async ({
+    page,
+  }, { project }) => {
+    // Its own publisher, which no test in another browser asks at the same time.
+    const run = `${project.name}-${Date.now()}`;
+    await open(page, {
+      content: limitedPictures(run),
+      policy: "closed",
+      can: WITH_SERVER,
+    });
+    const viewer = app(page);
+    await expect(
+      viewer.getByRole("heading", { level: 2, name: LIMITED_TITLE }),
+    ).toBeVisible();
+    const figure = viewer.locator("figure.clover-canvas");
+    await expect(figure).toHaveAttribute("data-status", "ready");
+
+    // Every one of Items' pictures comes, what the publisher refused asked once more.
+    const pictures = viewer
+      .getByRole("listbox", { name: "Items" })
+      .locator("img");
+    await expect(pictures).toHaveCount(LIMITED_PAGES);
+    for (const picture of await pictures.all()) {
+      await picture.scrollIntoViewIfNeeded();
+      await expect
+        .poll(
+          () =>
+            picture.evaluate((image: HTMLImageElement) => image.naturalWidth),
+          { timeout: 15_000 },
+        )
+        .toBe(64);
+    }
+
+    // Asked two at once, then one more after a round of answers, which the publisher
+    // refused once: from then on never more than it answers.
+    const seen = (await (await page.request.get(limitedSeen(run))).json()) as {
+      answered: number;
+      refused: number;
+    };
+    expect(seen.answered).toBeGreaterThan(LIMITED_PAGES);
+    expect(seen.refused).toBeLessThanOrEqual(1);
+
+    // The conversation is told who read it, and of no request answered with an error.
+    await expect.poll(() => told(page)).toContain(READ_BY_SERVER);
+    expect(await told(page)).not.toContain("with an error");
     await expect(viewer.locator("#status")).toBeEmpty();
   });
 

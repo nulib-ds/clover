@@ -57,8 +57,9 @@ export class NotPassed extends Error {
 
 /**
  * What the server passed on: the web's status, the answer's type, its bytes in base64,
- * of a part of a file the byte it begins at and how many the whole file has, and, where
- * a redirect led the read to another address than the one asked for, that address.
+ * of a part of a file the byte it begins at and how many the whole file has, where a
+ * redirect led the read to another address than the one asked for, that address, and,
+ * where the web asked to be asked less, how many seconds it asked to be left.
  */
 export interface Passed {
   status: number;
@@ -67,6 +68,7 @@ export interface Passed {
   from?: number;
   of?: number;
   at?: string;
+  again?: number;
 }
 
 /** Asks the server for an address on the web, or for a part of the file there. */
@@ -106,8 +108,37 @@ export interface Waits {
   trial: number;
 }
 
-/** Asked of the server at once, as a browser asks only so much of one host. */
+/** Asked of the server at once, in all, as a browser asks only so much of one host. */
 export const MOST_AT_ONCE = 6;
+
+/**
+ * Asked of one site at once: to start, and at the most once it has asked to be asked
+ * less. Wikimedia's robot policy asks software for two of its files at once at the most,
+ * and answered more with 429, too many requests (2026-12-18). A site that keeps
+ * answering is asked one more at once for each round of answers, up to `MOST_AT_ONCE`,
+ * so the many tiles of a large image still come quickly.
+ */
+export const SITE_AT_ONCE = 2;
+
+/** How long a site that asked to be asked less, and said not for how long, is left. */
+export const PAUSE = 1_000;
+
+/**
+ * The longest a site is left before it is asked again, in milliseconds: one that asks
+ * for longer is not asked again for what it refused, and the rest wait no longer.
+ */
+export const MOST_PAUSE = 10_000;
+
+/**
+ * Whether an answer asks to be asked less: too many requests, or too busy for a time it
+ * names (`Retry-After`, which the server passes on as `again`).
+ */
+export const asksLess = ({ status, again }: Passed): boolean =>
+  status === 429 || (status === 503 && again !== undefined);
+
+/** How long an answer that asks to be asked less asks to be left, in milliseconds. */
+const pauseOf = ({ again }: Passed): number =>
+  again === undefined ? PAUSE : again * 1000;
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" && !Array.isArray(value)
@@ -246,43 +277,233 @@ const passedOf = (result: { contents?: unknown }): Passed => {
     ...(typeof answer.of === "number" && { of: answer.of }),
     ...(typeof answer.at === "string" &&
       originOf(answer.at) && { at: answer.at }),
+    ...(typeof answer.again === "number" &&
+      Number.isFinite(answer.again) &&
+      answer.again >= 0 && { again: answer.again }),
   };
 };
 
+/** What is known of a site the server reads from for the page, while the page is open. */
+interface Site {
+  /** Reads of it under way. */
+  running: number;
+  /** How many may be under way at once. */
+  most: number;
+  /** Answers it gave since `most` last rose. */
+  fine: number;
+  /** It asked to be asked less: never more than `SITE_AT_ONCE` at once again. */
+  held: boolean;
+  /** How many times it has: only an answer to a read asked since counts for more. */
+  refusals: number;
+  /** Not asked before this time, as `Date.now()` gives one. */
+  until: number;
+}
+
+/** A read waiting for its turn: what starts it, and what lets it go. */
+interface Waiting {
+  site: Site;
+  go: () => void;
+}
+
+/** One read, for everyone who asked for the same thing while it is under way. */
+interface Shared {
+  passed: Promise<Passed>;
+  askers: number;
+  controller: AbortController;
+}
+
+/** A promise, or the asker's own abort, whichever comes first. */
+const orGone = <T>(promise: Promise<T>, signal: AbortSignal): Promise<T> =>
+  new Promise<T>((settled, failed) => {
+    if (signal.aborted) return failed(signal.reason);
+    const gone = () => failed(signal.reason);
+    signal.addEventListener("abort", gone, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", gone);
+        settled(value);
+      },
+      (error) => {
+        signal.removeEventListener("abort", gone);
+        failed(error);
+      },
+    );
+  });
+
 /**
- * Asks the server, a few addresses at a time, through `reads`. It rejects with
- * `NotPassed` and why, or with the asker's own abort.
+ * Asks the server, through `reads`, as a site asks to be read: a few addresses at a
+ * time in all (`atOnce`), and of each site two at once to start (`SITE_AT_ONCE`), more
+ * as it keeps answering. A site that answers that it is asked too often is asked one at
+ * a time, and never more than two at once again, after the wait it asked for, and is
+ * asked once more for what it refused, where it asked for no longer a wait than
+ * `MOST_PAUSE`. Whoever asks for what is already being read is given the same answer,
+ * with no read of its own: an image a map shows beside each of its places is read once.
+ * It rejects with `NotPassed` and why, or with the asker's own abort.
  */
 export const serverAsks = (reads: Reads, atOnce = MOST_AT_ONCE): Asks => {
   let running = 0;
-  const waiting: (() => void)[] = [];
-  const turn = () =>
-    new Promise<void>((go) => {
-      const start = () => {
-        running += 1;
-        go();
+  const sites = new Map<string, Site>();
+  const waiting: Waiting[] = [];
+  const sharing = new Map<string, Shared>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const siteOf = (origin: string): Site => {
+    let site = sites.get(origin);
+    if (!site) {
+      site = {
+        running: 0,
+        most: Math.min(SITE_AT_ONCE, atOnce),
+        fine: 0,
+        held: false,
+        refusals: 0,
+        until: 0,
       };
-      if (running < atOnce) start();
-      else waiting.push(start);
+      sites.set(origin, site);
+    }
+    return site;
+  };
+
+  /** Starts each read waiting that the server and its site have room for, in turn. */
+  const pump = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    const now = Date.now();
+    let next = Number.POSITIVE_INFINITY;
+    for (const each of [...waiting]) {
+      if (running >= atOnce) break;
+      const { site } = each;
+      if (site.until > now) next = Math.min(next, site.until);
+      else if (site.running < site.most) {
+        waiting.splice(waiting.indexOf(each), 1);
+        running += 1;
+        site.running += 1;
+        each.go();
+      }
+    }
+    // A site left for a while is asked again once the while is over.
+    if (waiting.length && next < Number.POSITIVE_INFINITY)
+      timer = setTimeout(pump, next - now);
+  };
+
+  /**
+   * Waits for a turn to read from a site, or for the asker to let go: after those
+   * waiting already, or, for what a site refused, before them, as it was asked first.
+   */
+  const turn = (site: Site, signal: AbortSignal, first: boolean) =>
+    new Promise<void>((go, stop) => {
+      signal.throwIfAborted();
+      const gone = () => {
+        const at = waiting.indexOf(entry);
+        if (at >= 0) waiting.splice(at, 1);
+        stop(signal.reason);
+        pump();
+      };
+      const entry: Waiting = {
+        site,
+        go: () => {
+          signal.removeEventListener("abort", gone);
+          go();
+        },
+      };
+      signal.addEventListener("abort", gone, { once: true });
+      if (first) waiting.unshift(entry);
+      else waiting.push(entry);
+      pump();
     });
-  return async (address, { accept, range, signal } = {}) => {
-    await turn();
+
+  /** The site asked to be asked less: one at a time, after the wait it asked for. */
+  const slow = (site: Site, passed: Passed) => {
+    site.held = true;
+    site.refusals += 1;
+    site.most = 1;
+    site.fine = 0;
+    site.until = Math.max(
+      site.until,
+      Date.now() + Math.min(pauseOf(passed), MOST_PAUSE),
+    );
+  };
+
+  /** It answered: after a round of answers, one more at once, as far as it allows. */
+  const fine = (site: Site) => {
+    site.fine += 1;
+    if (site.fine < site.most) return;
+    site.fine = 0;
+    site.most = Math.min(site.most + 1, site.held ? SITE_AT_ONCE : atOnce);
+  };
+
+  /**
+   * One read of the server's, its answer judged before its turn is given up: one that
+   * asks to be asked less slows the site, and any other the site gave in good health
+   * (no 5xx, which says it is struggling) counts toward asking it more at once, where it
+   * has not asked to be asked less since the read was asked.
+   */
+  const once = async (
+    site: Site,
+    uri: string,
+    signal: AbortSignal,
+    first = false,
+  ): Promise<Passed> => {
+    await turn(site, signal, first);
+    const round = site.refusals;
     try {
-      signal?.throwIfAborted();
       let result: { contents?: unknown };
       try {
-        result = await reads(
-          webUri({ address, accept: accept ?? undefined, range }),
-          signal ?? undefined,
-        );
+        result = await reads(uri, signal);
       } catch (error) {
-        if (signal?.aborted) throw error;
+        if (signal.aborted) throw error;
         throw new NotPassed("host");
       }
-      return passedOf(result);
+      const passed = passedOf(result);
+      if (asksLess(passed)) slow(site, passed);
+      else if (passed.status < 500 && round === site.refusals) fine(site);
+      return passed;
     } finally {
       running -= 1;
-      waiting.shift()?.();
+      site.running -= 1;
+      pump();
+    }
+  };
+
+  /** A read, and, where the site asked to be asked less for a while, one more after it. */
+  const read = async (origin: string, uri: string, signal: AbortSignal) => {
+    const site = siteOf(origin);
+    const passed = await once(site, uri, signal);
+    return asksLess(passed) && pauseOf(passed) <= MOST_PAUSE
+      ? once(site, uri, signal, true)
+      : passed;
+  };
+
+  return async (address, { accept, range, signal } = {}) => {
+    signal?.throwIfAborted();
+    const uri = webUri({ address, accept: accept ?? undefined, range });
+    let shared = sharing.get(uri);
+    if (!shared) {
+      const controller = new AbortController();
+      const made: Shared = {
+        passed: read(originOf(address) ?? "", uri, controller.signal),
+        askers: 0,
+        controller,
+      };
+      // Settled, it is no longer shared: whoever asks after reads again.
+      made.passed
+        .finally(() => {
+          if (sharing.get(uri) === made) sharing.delete(uri);
+        })
+        .catch(() => undefined);
+      sharing.set(uri, made);
+      shared = made;
+    }
+    const held = shared;
+    held.askers += 1;
+    try {
+      return await (signal ? orGone(held.passed, signal) : held.passed);
+    } finally {
+      held.askers -= 1;
+      // Everyone who asked let go: the read is let go of too, and not shared again.
+      if (held.askers === 0 && signal?.aborted) {
+        if (sharing.get(uri) === held) sharing.delete(uri);
+        held.controller.abort(signal.reason);
+      }
     }
   };
 };

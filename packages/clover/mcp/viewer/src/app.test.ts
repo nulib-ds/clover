@@ -18,6 +18,7 @@ import {
   webUri,
 } from "../../src/wire";
 import {
+  answeredWithErrors,
   APP_CAPABILITIES,
   CANCELED,
   contentOf,
@@ -1745,6 +1746,14 @@ describe("the viewer app", () => {
               ...(blob ? [{ uri, mimeType: type, blob }] : []),
             ],
           });
+          // A status alone, as the server passes on a failure that came as a page; a
+          // site that asks to be asked less asks to be left no time, so it is asked again.
+          if (typeof body === "number")
+            return answer({
+              status: body,
+              bytes: 0,
+              ...(body === 429 && { again: 0 }),
+            });
           if (typeof body === "string" && !body.startsWith("picture"))
             return answer({ refused: body as WebRefusal });
           if (body === undefined) return answer({ refused: "unreachable" });
@@ -1791,7 +1800,7 @@ describe("the viewer app", () => {
               accept: "application/ld+json, application/json",
             }),
           },
-          { signal: undefined, timeout: SERVER_WAIT },
+          { signal: expect.any(AbortSignal), timeout: SERVER_WAIT },
         );
         // The refusal came to nothing: the page says none, then or a moment after.
         expect(status()).toBe("");
@@ -1940,6 +1949,103 @@ describe("the viewer app", () => {
         ).toBe(true);
       });
 
+      it("tells the conversation how many requests a site answered with an error, and with which", async () => {
+        const { app, asApp } = host({ capabilities: PASSES });
+        const at = (name: string) =>
+          `${PICTURES}/iiif/3/${name}/full/200,/0/default.jpg`;
+        app.readServerResource.mockImplementation(
+          serving({
+            [at("one")]: "picture",
+            [at("two")]: 429,
+            [at("three")]: 429,
+            [at("four")]: 404,
+          }),
+        );
+        await start(asApp, { fetcher });
+        app.ontoolresult!(result(MANIFEST));
+        await viewer()!.request.fetch(MANIFEST);
+        viewer()!.dispatchEvent(says("ready"));
+
+        const heard: string[] = [];
+        for (const name of ["one", "two", "three", "four"]) {
+          const img = document.createElement("img");
+          img.addEventListener("error", () => heard.push(name));
+          img.src = at(name);
+          viewer()!.append(img);
+          refuses(at(name), "img-src");
+          img.dispatchEvent(new Event("error"));
+        }
+        // Clover hears of each the site answered with an error, as from the web.
+        await vi.waitFor(() =>
+          expect(heard.sort()).toEqual(["four", "three", "two"]),
+        );
+        // Each that asked to be asked less was asked once more.
+        expect(app.readServerResource).toHaveBeenCalledTimes(6);
+        await grace();
+        expect(status()).toBe("");
+        const errors = answeredWithErrors([
+          {
+            origin: PICTURES,
+            asked: 4,
+            failed: [
+              [429, 2],
+              [404, 1],
+            ],
+          },
+        ]);
+        expect(errors).toBe(
+          `The viewer made 4 requests to ${PICTURES} through its server for the page, and the site answered 3 with an error, so what they asked for is not shown: 429 (too many requests) for 2 and 404 (not found) for 1.`,
+        );
+        expect(
+          told(app).content[0].text.endsWith(
+            `\n\n${readByServer([PICTURES])} ${errors} ${ORIGINS_ARE_DATA}`,
+          ),
+        ).toBe(true);
+      });
+
+      it("says a site that answered only with errors was not read from", async () => {
+        const { app, asApp } = host({ capabilities: PASSES });
+        const PICTURE = `${PICTURES}/iiif/3/abc/full/200,/0/default.jpg`;
+        app.readServerResource.mockImplementation(serving({ [PICTURE]: 429 }));
+        await start(asApp, { fetcher });
+        app.ontoolresult!(result(MANIFEST));
+        await viewer()!.request.fetch(MANIFEST);
+        viewer()!.dispatchEvent(says("ready"));
+
+        const img = document.createElement("img");
+        img.src = PICTURE;
+        viewer()!.append(img);
+        refuses(PICTURE, "img-src");
+        img.dispatchEvent(new Event("error"));
+        await grace();
+        // Its answer came through the server: the host's refusal is not to blame.
+        expect(status()).toBe("");
+        const text = told(app).content[0].text;
+        expect(text).not.toContain(readByServer([PICTURES]));
+        expect(
+          text.endsWith(
+            `\n\n${answeredWithErrors([{ origin: PICTURES, asked: 1, failed: [[429, 1]] }])} ${ORIGINS_ARE_DATA}`,
+          ),
+        ).toBe(true);
+        expect(
+          answeredWithErrors([
+            { origin: PICTURES, asked: 1, failed: [[429, 1]] },
+          ]),
+        ).toBe(
+          `The viewer made 1 request to ${PICTURES} through its server for the page, and the site answered it with an error, so what it asked for is not shown: 429 (too many requests).`,
+        );
+        // Both, all, and a status HTTP gives no name here.
+        expect(
+          answeredWithErrors([
+            { origin: PICTURES, asked: 2, failed: [[403, 2]] },
+            { origin: ORIGIN, asked: 5, failed: [[418, 5]] },
+          ]),
+        ).toBe(
+          `The viewer made 2 requests to ${PICTURES} through its server for the page, and the site answered both with an error, so what they asked for is not shown: 403 (forbidden). ` +
+            `The viewer made 5 requests to ${ORIGIN} through its server for the page, and the site answered all 5 with an error, so what they asked for is not shown: 418.`,
+        );
+      });
+
       it("says a picture's refusal where its image never asked the server", async () => {
         const { app, asApp } = host({ capabilities: PASSES });
         await start(asApp, { fetcher });
@@ -1992,13 +2098,14 @@ describe("the viewer app", () => {
         expect(app.readServerResource).toHaveBeenCalledOnce();
         // Not waited for long, where nothing said an answer would come; and nor is a
         // call of the server's tool, the other way a host may pass a request on.
+        // Each with the signal of its read, which is let go of once all who asked are.
         expect(app.readServerResource.mock.calls[0][1]).toEqual({
-          signal: undefined,
+          signal: expect.any(AbortSignal),
           timeout: TRIAL_WAIT,
         });
         expect(app.callServerTool).toHaveBeenCalledOnce();
         expect(app.callServerTool.mock.calls[0][1]).toEqual({
-          signal: undefined,
+          signal: expect.any(AbortSignal),
           timeout: TRIAL_WAIT,
         });
         expect(TRIAL_WAIT).toBeLessThan(SERVER_WAIT);
@@ -2102,7 +2209,7 @@ describe("the viewer app", () => {
               name: WEB_TOOL,
               arguments: { uri: webUri({ address: MANIFEST, accept }) },
             },
-            { signal: undefined, timeout: SERVER_WAIT },
+            { signal: expect.any(AbortSignal), timeout: SERVER_WAIT },
           );
           await grace();
           expect(status()).toBe("");

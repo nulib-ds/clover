@@ -11,6 +11,34 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Changed
+
+- **Clover's MCP server names where its makers are found.** Its requests' `user-agent`
+  is `clover-mcp/<version> (https://clover.iiif.library.northwestern.edu)`, a name, a
+  version and a contact, as a publisher's policy asks of software that reads it
+  (Wikimedia's does), so a publisher can reach Clover's makers rather than block it.
+- **It passes on how long a site asks to be left.** An answer of 429, too many
+  requests, or of 503 that says how long to wait (`Retry-After`, in seconds or as a
+  date) gives the viewer app those seconds, a day at the most (`again`), and the
+  service's log says them with the read.
+
+### Fixed
+
+- **The viewer app reads a site no faster than it allows.** It read up to six things
+  at once through its server from any one site, so a site that limits how often it is
+  read, as Wikimedia Commons does (two of its files at once), answered most of them
+  429, and their pictures did not show. It now asks a site for two at once to start,
+  and one more at once for each round of answers, up to six in all. A site that answers
+  429, or 503 with a time, is left as long as it asks (ten seconds at the most), then
+  asked one at a time, never more than two at once again, and asked once more for what
+  it refused. An address several elements ask for at once, as a map's places each show
+  their Manifest's picture, is read once for all of them. Nothing to change.
+- **The conversation hears what a site answered with an error.** Where a site answered
+  the viewer's requests through its server with a status of 400 or more, the
+  conversation is told how many of them, with which statuses ("429 (too many
+  requests)"), and that what they asked for is not shown; a site that answered only
+  with errors is no longer said to be read from.
+
 ## [4.15.5] - 2026-12-18
 
 ### Changed

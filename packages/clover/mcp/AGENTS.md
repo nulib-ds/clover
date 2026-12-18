@@ -560,8 +560,12 @@ Code, Codex, any that starts a server by its command. Its third tool,
   before any request. A redirect is followed by hand, five at the most, each held to
   the same rule. An address is `http:` or `https:`, with no user name or password in it.
 - **A request carries nothing of the user's**: `accept`, `accept-encoding` and a
-  `user-agent` of `clover-mcp/<version>`, and no cookie, credentials, referrer or
-  origin. The `accept` is the guard's own, or the types its caller names, as the app's
+  `user-agent` of `clover-mcp/<version> (https://clover.iiif.library.northwestern.edu)`
+  (`USER_AGENT`, `src/guard.ts`), its name, its version and where its makers are found,
+  as Wikimedia's User-Agent policy asks of software that reads it, a contact being an
+  email, a website or a wiki user (Mat, 2026-12-18: "use the northwestern.edu site url
+  as it has a .edu and is more legit"; the docs' site, never the service's address),
+  and no cookie, credentials, referrer or origin. The `accept` is the guard's own, or the types its caller names, as the app's
   reads do, and nothing else a caller sends goes on. How long an answer is waited for
   and how much of it is read are the engine's (`WAIT`, `MOST_BYTES`, `readResource`).
 - **It reads the web for the viewer app too**, by a read of a resource, or by a tool
@@ -1267,8 +1271,8 @@ that tool: "Yes, add it").
   why in its own words (`NOT_PASSED`, `MEDIA_WHY`, `viewer/src/app.ts`).
 - **Clover's requests** (`webOrServer`, `viewer/src/through-server.ts`): the `fetch` the
   app gives Clover tries the web, and where that fails asks the server (`serverAsks`,
-  six at once). An origin the server read is asked of the server from then on, so a
-  tile costs one request, not two. That is every resource, an image's sizes and its
+  "How fast a site is read"). An origin the server read is asked of the server from then
+  on, so a tile costs one request, not two. That is every resource, an image's sizes and its
   tiles, annotations, captions, a transcript, a search and a model. What a publisher
   does not let other sites read (no CORS header) is shown the same way. A search is
   read as any request is, its words in its address and its answer JSON
@@ -1278,6 +1282,26 @@ that tool: "Yes, add it").
   in the docs' pages alone (`MOCK_SEARCH`), the mocks being files on the docs' site, so
   in a conversation each says the search could not be completed, and the server does
   not answer them (Mat, 2026-12-17: "No, live services only").
+- **How fast a site is read** (`serverAsks`; 2026-12-18, as Wikimedia Commons answered
+  most of a view's pictures 429, too many requests, while each came one at a time from
+  a Mac): as a site asks software to read it, every site alike, none named. Six at once
+  in all (`MOST_AT_ONCE`, as a browser asks one host), and of one site two to start
+  (`SITE_AT_ONCE`, Wikimedia's robot policy's most for its files), one more at once for
+  each round of answers it gives in good health (a 5xx says it is struggling), up to
+  six, so a large image's tiles still come quickly. An answer of 429, or of 503 that says how long (`again`, the server's word
+  for its `Retry-After`, `src/web.ts`), slows the site: none asked of it for as long as
+  it says, a second where it says not (`PAUSE`), ten at the most (`MOST_PAUSE`), then one
+  at a time, never more than two at once again while the page is open, and what it
+  refused asked once more, first, where it asked to be left no longer than that; its
+  second answer is the one Clover hears. Only an answer to a read asked since the last
+  such answer counts toward asking more. An address asked for again while it is read
+  (the same types, the same part of a file) is the same read, for everyone who asked,
+  let go only once all of them have: a map shows its Manifest's picture by each of its
+  places, which was eleven reads at once of one picture. What came is not kept there:
+  `imagesThroughServer` keeps pictures. The conversation hears each site that answered
+  with an error, how many of the viewer's requests there and with which statuses, and
+  a site is said to be read from only where something came (`answeredWithErrors`,
+  `readByServer`, `viewer/src/app.ts`).
 - **Pictures an element loads** (`imagesThroughServer`): Items', a placeholder's and a
   provider's logo are `<img>`, which no `fetch` covers. One that fails is asked of the
   server and given to its element as a `data:` address, then as a `blob:` one if that
@@ -1578,7 +1602,8 @@ deploy runs, the address answers nothing.
   rule) and how many annotations or places it showed. It never keeps a resource, an
   address's path or query, an annotation's or a search's words, a styling, an IP
   address or anything that tells who asked. Each read of the web for the viewer app is
-  a line too, by its host, its status, its media type and the bytes it answered with,
+  a line too, by its host, its status, how long a site asked to be left where it asked
+  (`again`), its media type and the bytes it answered with,
   and each client that connects at a 2025 revision another. They are kept a year, the
   faults with them (`terraform/mcp.tf`), and read on the dashboard Clover-MCP and in
   the same queries saved in Logs Insights (`terraform/README.md`, "What it records").
@@ -1606,7 +1631,7 @@ deploy runs, the address answers nothing.
   HEAD alone, so it sees none of the service's, which come back to POSTs: those are
   bounded by 16 MiB an answer and `mcp_concurrency`. Since 2026-12-18 the service's log
   says each answer's size (`bytesOut`, "What it records"), and the dashboard sums the
-  viewer app's reads by host; an alarm on them is put to Mat.
+  viewer app's reads by host and status; an alarm on them is put to Mat.
 - **Its tags**: `Service = mcp` on each of its resources, which its budget finds its
   costs by, beside the `Component = clover` every AWS resource of Clover's carries, made
   by Terraform or by hand, and none overrides (Mat, 2026-12-14: "be sure we are tagging
