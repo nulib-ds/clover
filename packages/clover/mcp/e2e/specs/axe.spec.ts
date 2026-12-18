@@ -136,6 +136,18 @@ const PARTS = [
   { part: "Body" },
   { part: "Items" },
 ];
+
+/**
+ * The docs' bicycle catalog, as the fixtures copy it: Ranges, a search service and
+ * annotations, so Contents, Search, Annotations and the Panel each show, landmarks and
+ * all. Its Canvases have placeholders, which a Body shows until asked for the view.
+ */
+const PAGED = `${LOCAL}/mocks/paged/manifest.json`;
+const PAGED_TITLE =
+  "Portfolio of illustrations showing the White bicycles : then and now";
+
+/** Views side by side, each named by its place among them, "1 / 2". */
+const PLACES = ["1 / 2", "2 / 2"];
 const PREVIEWS: State[] = [
   {
     name: "the Viewer in the Document template",
@@ -234,20 +246,82 @@ const PREVIEWS: State[] = [
       await allShown(page, 2);
     },
   },
+  /*
+   * Each view's landmarks named by their own words and then by its number (Mat,
+   * 2026-12-18: "Number each view"), so no two are alike (`landmark-unique`); each
+   * Canvas's annotations a group, no landmark.
+   */
   {
-    name: "resources side by side with the same label, each numbered",
+    name: "resources side by side with the same label, each numbered, their landmarks told apart",
     asked: {
       preview: {
         layout: {
-          resources: [LOCAL_BOOK, LOCAL_BOOK],
-          parts: PARTS.slice(0, 2),
+          resources: [PAGED, PAGED],
+          parts: [
+            PARTS[0],
+            { part: "Body", props: { placeholder: false } },
+            { part: "Items", props: { layout: "pager" } },
+            { part: "Contents" },
+            { part: "Search" },
+            { part: "Annotations" },
+            { part: "Panel" },
+          ],
         },
       },
     },
     ready: async (page) => {
-      await expect(
-        app(page).getByRole("group", { name: "2 / 2" }),
-      ).toBeVisible();
+      for (const name of PLACES) {
+        const view = app(page).getByRole("group", { name });
+        for (const [role, words] of [
+          ["navigation", "Items"],
+          ["navigation", "Contents"],
+          ["search", "Search"],
+          ["complementary", "Information panel"],
+        ] as const)
+          await expect(
+            view.getByRole(role, { name: `${words} ${name}` }),
+          ).toBeAttached();
+      }
+      await allShown(page, 2);
+    },
+  },
+  {
+    name: "the Viewer side by side in the Default template, each numbered",
+    asked: {
+      preview: {
+        layout: {
+          resources: [LOCAL_BOOK, LOCAL_BOOK],
+          viewer: { template: "default" },
+        },
+      },
+    },
+    ready: async (page) => {
+      for (const name of PLACES)
+        await expect(
+          app(page)
+            .getByRole("group", { name })
+            .getByRole("complementary", { name: `Information panel ${name}` }),
+        ).toBeAttached();
+      await allShown(page, 2);
+    },
+  },
+  {
+    name: "the Viewer side by side in the Document template, each numbered",
+    asked: {
+      preview: {
+        layout: {
+          resources: [PAGED, PAGED],
+          viewer: { template: "document" },
+        },
+      },
+    },
+    ready: async (page) => {
+      for (const name of PLACES)
+        await expect(
+          app(page)
+            .getByRole("group", { name })
+            .getByRole("region", { name: `${PAGED_TITLE} ${name}` }),
+        ).toBeAttached();
       await allShown(page, 2);
     },
   },

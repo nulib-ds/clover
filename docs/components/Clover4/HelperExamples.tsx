@@ -356,6 +356,8 @@ function hookDemo(
   view: (Clover: CloverModule) => React.ComponentType,
   steps = false,
   iiifContent = BOOK,
+  /** The name the page gives the Root, where the example names it. */
+  ariaLabel?: string,
 ) {
   return dynamic(
     () =>
@@ -367,7 +369,11 @@ function hookDemo(
           return (
             <div ref={holder} className={hooks.holder}>
               {near && (
-                <Clover.Root iiifContent={iiifContent} className={hooks.hook}>
+                <Clover.Root
+                  iiifContent={iiifContent}
+                  className={hooks.hook}
+                  aria-label={ariaLabel}
+                >
                   <Clover.Body style={{ height: "12rem" }} />
                   {steps ? (
                     <div
@@ -579,6 +585,31 @@ export const UniqueIdDemo = hookDemo(
       const id = Clover.useUniqueId();
       return <p id={id}>{id}</p>;
     },
+);
+
+export const RootNameIdDemo = hookDemo(
+  (Clover) =>
+    function Pages() {
+      const id = Clover.useUniqueId();
+      const root = Clover.useRootNameId();
+      return (
+        <nav
+          aria-labelledby={root ? `${id} ${root}` : id}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--clover-space-s)",
+          }}
+        >
+          <p id={id}>Pages</p>
+          <Clover.Previous />
+          <Clover.Next />
+        </nav>
+      );
+    },
+  false,
+  BOOK,
+  "1 / 2",
 );
 
 export const CloverDemo = hookDemo(

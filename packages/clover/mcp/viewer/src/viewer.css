@@ -163,13 +163,16 @@ main[data-room] {
 
 /*
  * A view numbered by its place among those side by side (`numbered`, `preview.ts`):
- * places in one resource, and resources whose titles read alike (Mat, 2026-12-18: "Yes,
- * number them"). Its figure, "1 / 2", is the group's name, which assistive technology
- * says as each view is entered, and shows over the view as Clover shows a place among
- * many (`Steps.css`): small, semibold and muted, its digits one width. Shown, it is not
- * read again: its text for assistive technology is none. Only the server names a
- * layout's own element so: a layout gives them an id, a class and a style alone.
+ * places in one resource, and resources (Mat, 2026-12-18: "Yes, number them", then
+ * "Number each view"). Its figure, "1 / 2", is the view's name, a Root's or a Viewer's,
+ * which Clover adds to each landmark in it ("Items 1 / 2"), or a group's of parts with no
+ * Root; assistive technology says it as each view is entered, and it shows over the view
+ * as Clover shows a place among many (`Steps.css`): small, semibold and muted, its digits
+ * one width. Shown, it is not read again: its text for assistive technology is none.
+ * Only the server numbers them so, each the one view in a cell of the engine's grid, an
+ * element of the page's own that a layout never puts around a Root or a Viewer.
  */
+[data-plain] > :is(clover-root, clover-viewer)[aria-label]:only-child::before,
 div[data-plain][role="group"][aria-label]::before {
   content: attr(aria-label);
   content: attr(aria-label) / "";
@@ -184,11 +187,8 @@ div[data-plain][role="group"][aria-label]::before {
  * Over a Viewer, which has an inset of its own to the frame's edges: the figure in line
  * with its title, the room over the title the template's header's own.
  */
-div[data-plain][role="group"][aria-label]:has(> clover-viewer) {
-  row-gap: 0;
-}
-
-div[data-plain][role="group"][aria-label]:has(> clover-viewer)::before {
+[data-plain] > clover-viewer[aria-label]:only-child::before {
+  display: block;
   padding: var(--clover-inset, 1.618rem) var(--clover-inset, 1.618rem) 0;
 }
 

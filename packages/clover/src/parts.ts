@@ -153,6 +153,8 @@ export type { Shortcut } from "./ui/Tip";
 export { useOneOpen } from "./ui/useOneOpen";
 /** An id unique on the page, across Clover's roots: `useId` for a part of your own. */
 export { useUniqueId } from "./ui/useUniqueId";
+/** Where the page names its Root, the id of what holds that name, for a landmark of yours. */
+export { useRootNameId } from "./i18n/rootName";
 /** "Read more" for text of your own that its CSS cuts short, as `Summary` is. */
 export { ReadMore } from "./ui/ReadMore";
 export { Inset } from "./ui/Inset";

@@ -9,6 +9,7 @@ import { useScrollTrack } from "./useScrollTrack";
 import { useCloverTranslation } from "../i18n/useCloverTranslation";
 import { Chevron } from "./Chevron";
 import { languageProps } from "../i18n/direction";
+import { useLandmarkLabelledBy } from "../i18n/rootName";
 import { useIsomorphicLayoutEffect } from "../hooks/useIsomorphicLayoutEffect";
 import {
   SectionActionsContext,
@@ -489,6 +490,8 @@ function Panel({
   children: React.ReactNode;
 }) {
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
+  // A region, where there are no tabs, is a landmark: its root's name follows its own.
+  const region = useLandmarkLabelledBy(labelledBy);
   // Shown while its section is open, or always where it has controls of its own.
   const shown = !hidden || Boolean(own);
   // Measured while shown: hidden, it holds nothing.
@@ -528,7 +531,7 @@ function Panel({
       <div
         id={id}
         role={tabs ? "tabpanel" : "region"}
-        aria-labelledby={labelledBy}
+        aria-labelledby={tabs ? labelledBy : region}
         // A tab panel is a tab stop of its own; a region is too while it scrolls.
         tabIndex={tabs ? 0 : undefined}
         onFocus={keepFocusClear}

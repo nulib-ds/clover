@@ -27,7 +27,7 @@ import { Steps } from "../../ui/Steps";
 import { Tip } from "../../ui/Tip";
 import { CueTime } from "../../ui/Cue";
 import { useClover, useCloverSelector } from "../../react/context";
-import { useContainerName } from "../../i18n/useContainerName";
+import { useLandmarkName } from "../../i18n/useContainerName";
 import { useUniqueId } from "../../ui/useUniqueId";
 import { visuallyHidden } from "../../ui/visuallyHidden";
 import { languageProps } from "../../i18n/direction";
@@ -68,7 +68,7 @@ export const Contents = forwardRef<HTMLElement, ContentsProps>(
   function Contents({ as: Tag = "nav", className, ...rest }, ref) {
     const { t, langOf } = useCloverTranslation();
     const { clover, language } = useClover("Contents");
-    const name = useContainerName(
+    const name = useLandmarkName(
       t("informationPanelTabsContents"),
       langOf("informationPanelTabsContents"),
       rest["aria-label"] !== undefined || rest["aria-labelledby"] !== undefined,

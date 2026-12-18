@@ -70,12 +70,14 @@ export function DownloadGroups({
   const id = useUniqueId();
   // Past 6 not a heading (`ui/heading.ts`): each group is named by it either way.
   const Heading = (inPopover ? "span" : titleTag(headingLevel)) as "h3";
-  const Group = inPopover ? "div" : "section";
   const list = (titleKey: string, items: Rendering[], key: string) =>
     items.length > 0 && (
-      <Group
+      <div
         className="clover-download-group"
-        role={inPopover ? "group" : undefined}
+        // A group named by its title, as each Canvas's annotations are (Mat,
+        // 2026-12-18): a region would make "This page" a landmark of the page's. A
+        // `div`, as axe takes any named `section` for a landmark, whatever its role.
+        role="group"
         aria-labelledby={`${id}-${key}`}
       >
         <Heading
@@ -123,7 +125,7 @@ export function DownloadGroups({
             </li>
           ))}
         </ul>
-      </Group>
+      </div>
     );
   return (
     <div className="clover-download-groups">

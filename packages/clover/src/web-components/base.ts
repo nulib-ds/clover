@@ -246,11 +246,14 @@ export function defineElement(spec: ElementSpec, load: LoadPart | undefined) {
      * names nothing a reader is told of, and a name on it is not allowed (ARIA 1.2,
      * generic). Clover names what it draws itself; the page's own landmark around an
      * element can name it otherwise. An element that is the part's own box (a Split's
-     * handle) is the page's to name.
+     * handle) is the page's to name, and a root's (`<clover-root>`, `<clover-viewer>`)
+     * names it and every landmark inside, a group (`i18n/rootName.tsx`): what its spec
+     * takes goes unwarned, and its role, which Clover gives it, does not.
      */
     private warnOfAria() {
       if (spec.native) return;
       for (const name of ["aria-label", "aria-labelledby", "role"]) {
+        if (name in spec.attributes) continue;
         if (!this.hasAttribute(name) || this.warned.has(name)) continue;
         this.warned.add(name);
         console.warn(

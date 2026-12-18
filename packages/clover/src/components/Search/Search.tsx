@@ -272,9 +272,15 @@ export const Search = forwardRef<HTMLElement, SearchProps>(function Search(
             const canvas = canvases.find((item) => item.id === canvasId);
             const label = localize(canvas?.label as never, language);
             return (
-              <section
+              /*
+               * A group named by its Canvas, as Annotations' are: a region would add a
+               * landmark for every Canvas with results (Mat, 2026-12-18). A `div`, as
+               * axe takes any named `section` for a landmark, whatever its role.
+               */
+              <div
                 key={`${canvasId}-${index}`}
                 className="clover-content-search-group"
+                role="group"
                 aria-labelledby={`${id}-${index}`}
               >
                 <Heading
@@ -336,7 +342,7 @@ export const Search = forwardRef<HTMLElement, SearchProps>(function Search(
                     );
                   })}
                 </ol>
-              </section>
+              </div>
             );
           })}
           {/* Where the next chunk is asked for, as it nears the view. */}

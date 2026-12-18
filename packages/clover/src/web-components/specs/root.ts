@@ -15,6 +15,8 @@ export const root: ElementSpec = {
     "annotation-pages": { prop: "annotationPages", type: ["view", "all"] },
     "annotations-shown": { prop: "defaultAnnotationsShown", type: "boolean" },
     lang: { prop: "lang", type: "string" },
+    "aria-label": { prop: "aria-label", type: "string" },
+    "aria-labelledby": { prop: "aria-labelledby", type: "string" },
   },
   properties: [
     "iiifContent",
@@ -89,6 +91,13 @@ export const rootDocs: ElementDocs = {
     lang: {
       description:
         "The language of what is inside, as anywhere in HTML. Clover marks its own words where they differ.",
+    },
+    "aria-label": {
+      description:
+        'Its name, where several sit side by side ("1 / 2"): a group so named, whose landmarks each add it to their own ("Items 1 / 2").',
+    },
+    "aria-labelledby": {
+      description: "As aria-label, by an element of the page's that names it.",
     },
   },
   properties: {

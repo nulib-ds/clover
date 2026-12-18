@@ -41,11 +41,13 @@ describe("Download", () => {
         <Clover.Download />
       </Clover.Root>,
     );
-    const page = await screen.findByRole("region", { name: "This page" });
+    // Each a group named by its title, never a landmark (Mat, 2026-12-18).
+    const page = await screen.findByRole("group", { name: "This page" });
+    expect(screen.queryByRole("region")).toBeNull();
     expect(
       within(page).getByRole("link", { name: /Full-size image/ }),
     ).toHaveAttribute("href", "https://example.org/page-1.jpg");
-    const all = screen.getByRole("region", { name: "All pages" });
+    const all = screen.getByRole("group", { name: "All pages" });
     const pdf = within(all).getByRole("link", { name: /PDF version/ });
     expect(pdf).toHaveAttribute(
       "href",

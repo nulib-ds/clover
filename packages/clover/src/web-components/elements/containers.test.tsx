@@ -507,3 +507,39 @@ describe("What the page hands a part", () => {
     await waitFor(() => expect(options[0]).toHaveTextContent(/^Now /));
   });
 });
+
+/*
+ * Views side by side, each named by the page (Mat, 2026-12-18: "Number each view"): the
+ * element a group so named, and each landmark inside named by its own words, then by it.
+ */
+describe("A clover-root the page names", () => {
+  it("is a group so named, whose landmarks each add its name to their own, unwarned", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const element = document.createElement("clover-root") as WithContent;
+    element.setAttribute("aria-label", "1 / 2");
+    element.innerHTML = `<clover-contents></clover-contents><clover-panel></clover-panel>`;
+    element.iiifContent = pagedJson;
+    document.body.append(element);
+    await waitFor(() => expect(element).toHaveAttribute("role", "group"));
+    expect(
+      await within(element).findByRole("navigation", {
+        name: "Contents 1 / 2",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      await within(element).findByRole("complementary", {
+        name: "Information panel 1 / 2",
+      }),
+    ).toBeInTheDocument();
+    expect(warn).not.toHaveBeenCalledWith(
+      expect.stringContaining("names the element"),
+    );
+    // Its name taken away, its role goes with it, and its landmarks' names are theirs.
+    element.removeAttribute("aria-label");
+    await waitFor(() => expect(element).not.toHaveAttribute("role"));
+    expect(
+      await within(element).findByRole("navigation", { name: "Contents" }),
+    ).toBeInTheDocument();
+    warn.mockRestore();
+  });
+});

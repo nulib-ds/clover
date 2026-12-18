@@ -1151,10 +1151,27 @@ every rule below.
   imported only dynamically: a dynamic import of the parts barrel, which the template
   imports statically, would keep everything. `build/bundle.test.mjs` checks both.
 - **The panel's landmark** (`Panel`'s `aside`) is named "Information panel"
-  (`informationPanelTabs`, as its tabs are), through `useContainerName`, so a list of
+  (`informationPanelTabs`, as its tabs are), through `useLandmarkName`, so a list of
   landmarks tells it from another (`Document`'s thumbnails, "Items"). A name the host
   gives it stands, and rendered `as` an element that is no landmark it takes none: ARIA
   forbids naming a generic one.
+- **Views side by side** (Mat, 2026-12-18: "Number each view"; `i18n/rootName.tsx`). A
+  Root or Viewer the page names (`aria-label`, `"1 / 2"`, or `aria-labelledby`, an
+  element of its own), and `<clover-root>` and `<clover-viewer>` so named, is a group
+  so named, and each landmark in it names itself and then it ("Items 1 / 2"), so a list
+  of landmarks tells one view's from the next (axe's `landmark-unique`). The Root
+  provides the name's id (`RootNameContext`: a hidden copy of `aria-label`'s words, or
+  the page's own ids), and every landmark Clover draws takes it: Items' pager, Contents,
+  Search's field, the Panel and its sections as regions (`useLandmarkName`,
+  `useLandmarkLabelledBy`), the Map's canvas, and Document's column and asides
+  (`useRootNameId`, public, for a template's own landmarks). A landmark named in
+  another language than the page's keeps its words in a hidden span marked with theirs,
+  the Root's name after it. A Viewer's element is the group, and its template's Root is
+  not named again; a Root drawn `as` a landmark keeps its own role. A new landmark
+  takes the Root's name the same way, and what repeats for each Canvas (each Canvas's
+  annotations, Search's results by Canvas, Download's lists) is a `div` with
+  `role="group"`, never a landmark, and never a named `section`, which axe counts as
+  one whatever its role.
 
 ## Build and test
 
@@ -1488,8 +1505,10 @@ every rule below.
     their lookup chain, and `langWithin`, the `lang` text needs on a page in another
     language (it reads the interface language, so it is here).
   - `useCloverTranslation.ts` (`t`, `langOf`), `hostLanguage.ts` (`HostLanguageContext`),
-    `useRootLanguage.ts` (a root's reading of the page's language) and
-    `useContainerName.tsx` (a container named in another language than the page's).
+    `useRootLanguage.ts` (a root's reading of the page's language),
+    `useContainerName.tsx` (a container named in another language than the page's, and
+    `useLandmarkName`, a landmark so named and then by its Root) and `rootName.tsx` (the
+    name a page gives a Root, which its landmarks add to theirs).
   - `languageCode.ts` ("EN") and `autonym.ts` ("العربية"), what a language is called,
     only where a choice of languages is offered (the Transcript's files, the Captions
     menu, `ui/LanguageChoice.tsx`), each its own module, as the Captions menu needs only
@@ -3132,7 +3151,10 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
     of textures. It is the map's text alternative and the keyboard's way
     to its places (WCAG 2.1.1, 1.1.1). Only scope "view" (a host's Root) passes
     `current`: a standalone `iiifContent` map has no view, so it marks no place current.
-  - MapLibre's canvas is the map's one region, named `mapLabel`. Its `aria-describedby`
+  - MapLibre's canvas is the map's one region, named `mapLabel` by `aria-labelledby` a
+    hidden copy marked with its language (MapLibre's own English `aria-label` taken
+    off), and in a Root the page names, then by it ("Map 1 / 2"; "Views side by
+    side"). Its `aria-describedby`
     points to a `hidden` count (`mapPlacesListed`), never to the list itself, which would
     read every name run together. `RootMap` passes `landmark={false}`, which makes the
     canvas `role="group"`, because the panel's accordion section is already a region
