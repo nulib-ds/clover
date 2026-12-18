@@ -240,17 +240,18 @@ describe("Clover's MCP server as a Lambda function", () => {
       }, functionUrlEvent({})),
     );
     expect(accepted.status).toBe(202);
-    expect(accepted.body.length).toBe(0);
+    expect(accepted.body.toString("utf8")).toBe("\n");
   });
 
-  it("ends an answer with no body at once, saying its length is 0", async () => {
+  it("ends an answer with no body at once, giving it one byte", async () => {
     const opened = await answered(lambda.handler, eventOf(INITIALIZE));
     // One with a body streams as it comes, its length unsaid.
     expect(opened.headers).not.toHaveProperty("content-length");
 
     // A notification, as a client sends one once it has connected, is answered 202 with
     // no body. Sent in chunks with none, a function URL may never end it, and CloudFront
-    // waited a minute for the rest (`answerInto`).
+    // waited a minute for the rest; a length said for it, the function URL renames. So
+    // it is given a line's end, which a client sets aside (`answerInto`).
     let given: Writable | undefined;
     const accepted = readStreamed(
       await invoke(
@@ -270,11 +271,12 @@ describe("Clover's MCP server as a Lambda function", () => {
       ),
     );
     expect(accepted.status).toBe(202);
-    expect(accepted.headers["content-length"]).toBe("0");
-    expect(accepted.body.length).toBe(0);
+    expect(accepted.headers["content-type"]).toBe("text/plain; charset=utf-8");
+    expect(accepted.headers).not.toHaveProperty("content-length");
+    expect(accepted.body.toString("utf8")).toBe("\n");
     expect(given?.writableEnded).toBe(true);
 
-    // A status that never has a body says no length (RFC 9110).
+    // A status that never has a body is given none (RFC 9110).
     const none = readStreamed(
       await invoke(async (_event: FunctionUrlEvent, stream: Writable) => {
         await lambda.answerInto(
@@ -285,7 +287,8 @@ describe("Clover's MCP server as a Lambda function", () => {
       }, functionUrlEvent({})),
     );
     expect(none.status).toBe(204);
-    expect(none.headers).not.toHaveProperty("content-length");
+    expect(none.headers).not.toHaveProperty("content-type");
+    expect(none.body.length).toBe(0);
   });
 
   it("logs a fault as one line, with what caused it", () => {

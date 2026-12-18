@@ -1490,15 +1490,19 @@ deploy runs, the address answers nothing.
   time. It lets go of a request 5 seconds before Lambda would stop it (`deadlineOf`), so
   anything still being answered then ends, and a header the web's `Headers` cannot hold
   (a character past 255) is left out, never failing the request before it is read. An
-  answer with no body (the 202 a notification is answered with, a 404) says its length
-  is 0 among its headers (`answerInto`; 2026-12-17): a function URL sends what streams
-  in chunks, and for an answer with none it may never send the chunk that ends it
+  answer with no body (the 202 a notification is answered with, a 404) is given one
+  byte, a line's end, typed `text/plain` where it says no type (`answerInto`; Mat,
+  2026-12-17: "Fix it in 4.15.3"): a function URL sends what streams in chunks, and for
+  an answer with none it may never send the chunk that ends it
   (aws/aws-lambda-nodejs-runtime-interface-client#95), so CloudFront waited out its
   minute (`origin_read_timeout`) and broke the answer off, though the function had ended
-  it at once. A 204 or 304 says none, as HTTP has it. Should the wait come back with
-  the length said, the way known to work is a body of one byte, which MCP's "202 … with
-  no body" forbids, though no client reads it: Mat's call. No entry names it ("Build"): whether to export the service, for others to serve,
-  is Mat's call.
+  it at once. Saying its length was 0 (4.15.2) did not help: the function URL renames
+  the header (`x-amzn-remapped-content-length`) and sends the answer in chunks all the
+  same. The byte bends MCP's "202 … with no body", but a client sets aside what a 202
+  holds. The SDK's own client (`@modelcontextprotocol/client` 2.5) reads it to its end
+  first, so its `connect` had waited out the minute too (60.5 s, 2026-12-17). A 204 or
+  304 is given none, as HTTP has it. No entry names it ("Build"): whether to export the
+  service, for others to serve, is Mat's call.
 - **Its faults reach Mat.** A request answered with 500 or more, or one that threw, is
   reported once (`onerror`), with what the SDK said of it; a client's mistake (400, 404,
   406, 415) is not, nor a tool's failure, which is the tool's result. A page turned away

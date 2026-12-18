@@ -11,6 +11,20 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.15.3] - 2026-12-17
+
+### Fixed
+
+- **Clover's MCP server as a service gives an answer with no body one byte.** 4.15.2
+  had such an answer (the 202 a notification is answered with) say its length was 0, but
+  a Lambda function URL renames that header and sends the answer in chunks all the same,
+  leaving off the chunk that ends it, so CloudFront kept the answer open for its minute,
+  then broke it off. A client that reads the answer to its end waited that minute: curl,
+  and the MCP SDK's own client as it connected. The function in `dist/mcp/lambda.mjs`
+  now gives such an answer one byte, a line's end, typed `text/plain` where it says no
+  type, so the function URL ends it. MCP says a 202 has no body, but a client sets aside
+  what one holds. A 204 or 304 still has none. Nothing to change.
+
 ## [4.15.2] - 2026-12-17
 
 ### Added
