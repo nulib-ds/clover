@@ -408,6 +408,12 @@ describe("a layout, shown in the conversation", () => {
         {
           tag: "clover-root",
           attrs: { "iiif-content": ADDRESS },
+          // Its parts `m` apart, as Clover's templates space theirs.
+          style: [
+            ["display", "flex"],
+            ["flex-direction", "column"],
+            ["gap", "var(--clover-space-m)"],
+          ],
           children: [
             { tag: "clover-label", attrs: { as: "h2" } },
             { tag: "clover-body" },
@@ -1456,7 +1462,7 @@ describe("an answer, drawn in the resource", () => {
         "grid-template-columns",
         "repeat(auto-fit, minmax(min(100%, 20rem), 1fr))",
       ],
-      ["gap", "1rem"],
+      ["gap", "var(--clover-space-m)"],
     ]);
     expect(grid.children?.map(({ tag, attrs }) => ({ tag, attrs }))).toEqual([
       { tag: "div", attrs: undefined },
@@ -2255,8 +2261,8 @@ describe("a client that has not said it shows MCP Apps", () => {
     );
     expect(composed.answer).not.toHaveProperty("link");
     expect(composed.answer.says).toBe(NOT_SHOWN);
-    expect(composed.answer.code).toContain(
-      `<Clover.Root iiifContent="${ADDRESS}">`,
+    expect(composed.answer.code).toMatch(
+      /<Clover\.Root\s+iiifContent="https:\/\/iiif\.example\.org\/works\/abc\/manifest\.json"\s/,
     );
 
     const beside = held(

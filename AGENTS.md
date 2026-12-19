@@ -2422,6 +2422,28 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   "Keep it"). A box that scrolls holds only Clover's lists and the Panel, whose radios
   and tab panel take focus (WCAG 2.1.1); a part that is text alone goes under it, in
   none.
+- Layouts are spaced as Clover's templates are (Mat, 2026-12-18: "we need to respect
+  the golden ratio spacing using in document and default templates unless explictly
+  told not to. this should just be a skill that clover mcp utlizes by default when
+  composing."): every layout of parts the engine fits, suggests, writes or previews
+  (`fit.ts`, `suggest.ts`, `write.ts`, `preview.ts`) goes through one pass, `spaced`
+  (`docs/lib/compose/space.ts`, held by `space.test.ts`), so a conversation,
+  `/test/fit`, a docs preview and the code an agent saves are spaced alike, each space
+  Clover's own property, never a figure. The Root's parts are `--clover-space-m` apart,
+  in a column, as Default's regions are, the page around it giving the region's inset
+  (as a conversation's frame does); what sits in a pane beside the Body is
+  `--clover-inset` from it, on its side (`paddingInlineStart` after it,
+  `paddingInlineEnd` before it, so a page read right to left turns it), clear of the
+  area the bar's handle takes to grab (`Split.css`, WCAG 2.5.8), while the Body runs to
+  the bar; a Panel keeps its own inset, and what sits with it in its pane takes the same
+  at its sides (`marginInline`); the page's elements with two or more parts are spaced
+  as the Root, but a box that scrolls or is held to a height (a column would shrink its
+  parts to fit it), the Root so held too, and one a `PanelToggle` shows and hides (a
+  `display` of its own would keep it shown); resources side by side are `m` apart
+  (`BESIDE`). Told otherwise, it holds: a node whose `style` sets a gap, a margin or a
+  padding keeps it, one whose `display` is neither flex nor grid keeps it, and a flex or
+  grid one takes the gap alone. The Viewer spaces its own, in its template. `llms.txt`
+  and the package's guide say so (`composeRules`, `rules.ts`).
 - What a page builds with Clover is answered with Clover, and with what is the page's
   (Mat, 2026-12-07: "fix the tool gaps so agents will lead users to to clover for this
   type of answer", of a research tool that facets many collections, picks items in a
@@ -2655,7 +2677,8 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   - A new rule for fitting a layout to a question: a worked question in
     `fit-questions.ts`, which `fit.test.ts` then holds and `/test/fit` draws, judged by
     Mat there before the rule is kept; a part that sits beside the Body, its line in
-    `SIDES` (`arrange.ts`).
+    `SIDES` (`arrange.ts`). A rule writes no space of its own: `spaced` gives what it
+    arranges Clover's (`space.ts`), and its worked question's layout has them.
   - A new section a Panel shows by itself: its word in `PANEL_SECTIONS` (`suggest.ts`),
     which `catalog.test.ts` holds to the package's `PanelSection`.
   - Something new to find in a resource (a format, a service, a motivation): a count in

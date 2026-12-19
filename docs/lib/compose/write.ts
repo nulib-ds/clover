@@ -16,6 +16,7 @@ import {
   toggledIds,
 } from "docs/lib/compose/layout";
 import { wholeOf } from "docs/lib/compose/read-resource";
+import { SPACES, spaced } from "docs/lib/compose/space";
 import {
   type CodeAttr,
   type CodeNode,
@@ -73,12 +74,13 @@ function attrsOf(tag: string, props: Props = {}): CodeAttr[] {
 /**
  * How resources side by side are laid out, in the code and in a preview: columns as wide
  * as they fit, none narrower than 20rem, and one under another where there is no room
- * for two, so nothing scrolls sideways on a narrow page (WCAG 1.4.10).
+ * for two, so nothing scrolls sideways on a narrow page (WCAG 1.4.10), `m` apart, as a
+ * region's components are (`space.ts`).
  */
 export const BESIDE = {
   display: "grid",
   gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 20rem), 1fr))",
-  gap: "1rem",
+  gap: SPACES.between,
 } as const;
 
 /**
@@ -296,9 +298,11 @@ export interface Written {
 
 /**
  * A checked layout's code, as the docs' writer takes it (`live-code.ts`): what a live
- * example draws in both flavors, and an agent's preview (`AgentPreview.tsx`).
+ * example draws in both flavors, and an agent's preview (`AgentPreview.tsx`), spaced as
+ * Clover's templates are, but where the layout says otherwise (`space.ts`).
  */
-export function treeOf(layout: Layout, used = new Set<PartInfo>()): CodeTree {
+export function treeOf(asked: Layout, used = new Set<PartInfo>()): CodeTree {
+  const layout = spaced(asked);
   const tree = (resource: string, read?: Read, copy?: number) =>
     isViewer(layout)
       ? viewerTree(layout, resource, read)

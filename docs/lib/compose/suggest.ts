@@ -30,6 +30,7 @@ import {
   closest,
   isViewer,
 } from "docs/lib/compose/layout";
+import { spaced } from "docs/lib/compose/space";
 import type { Structure } from "docs/lib/compose/structure";
 import { USE_CASES } from "docs/lib/compose/use-cases";
 import { pageAddress, publishedAddress } from "docs/lib/live-code";
@@ -1201,7 +1202,7 @@ export function suggest(
     : ready
       ? { ...resource, viewer: templates[0] ? { template: templates[0] } : {} }
       : nodes.length
-        ? { ...resource, parts: nodes }
+        ? spaced({ ...resource, parts: nodes })
         : undefined;
   if (layout && isViewer(layout) && nodes.length)
     notes.push(

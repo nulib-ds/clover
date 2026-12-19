@@ -699,6 +699,19 @@ test.describe("a layout fitted to the question", () => {
     const [body, side] = await boxes(page, "clover-body, clover-annotations");
     expect(side.left).toBeGreaterThanOrEqual(body.right);
     expect(side.top).toBeLessThan(body.bottom);
+    // Spaced as Clover's templates are (`space.ts`): the title `m` over the Split, and
+    // the list the region's inset from the bar, clear of the area its handle takes to
+    // grab, as Default's Panel is from its Body, while the Body runs to the bar.
+    const [title, split] = await boxes(page, "clover-label > *, clover-split");
+    expect(split.top - title.bottom).toBe(16);
+    const inset = await viewer
+      .locator("#annotations-pane")
+      .evaluate((pane) =>
+        parseFloat(getComputedStyle(pane).paddingInlineStart),
+      );
+    expect(inset).toBeCloseTo(25.888, 1);
+    expect(side.left - body.right).toBeGreaterThanOrEqual(Math.floor(inset));
+    expect(body.left).toBe(split.left);
     expect(await overflow(page)).toBe(0);
     expect(await violations(page)).toEqual([]);
   });
@@ -759,6 +772,16 @@ test.describe("a layout fitted to the question", () => {
     await expect(
       listed.locator(".clover-annotations-text", { hasText: COMMENT }),
     ).toBeVisible();
+    // Its list the region's inset, a small screen's, in from its inner edge, where its
+    // grip is.
+    await expect(viewer.locator("#annotations-pane")).not.toHaveAttribute(
+      "data-shutting",
+    );
+    const [pane, list] = await boxes(
+      page,
+      "#annotations-pane, clover-annotations",
+    );
+    expect(list.left - pane.left).toBeGreaterThanOrEqual(16);
     expect(await overflow(page)).toBe(0);
     expect(await violations(page)).toEqual([]);
   });
