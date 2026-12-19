@@ -105,6 +105,58 @@ describe("Download", () => {
     expect(container.querySelector(".clover-download")).toBeNull();
   });
 
+  it("offers only a file by an address Clover follows", async () => {
+    const script = "javascript:alert(document.domain)";
+    const scripted = {
+      ...renderingJson,
+      items: renderingJson.items.map((canvas, index) =>
+        index === 0
+          ? {
+              ...canvas,
+              rendering: [
+                {
+                  id: script,
+                  type: "Text",
+                  label: { en: ["Its transcript"] },
+                  format: "text/html",
+                },
+              ],
+            }
+          : canvas,
+      ),
+    };
+    render(
+      <Clover.Root iiifContent={scripted}>
+        <Clover.Download />
+      </Clover.Root>,
+    );
+    const all = await screen.findByRole("group", { name: "All pages" });
+    expect(
+      within(all).getByRole("link", { name: /PDF version/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "This page" })).toBeNull();
+    expect(screen.queryByText(/Its transcript/)).toBeNull();
+    expect(document.querySelector(`[href^="javascript"]`)).toBeNull();
+  });
+
+  it("offers nothing in About where no file is by an address Clover follows", async () => {
+    const scripted = {
+      ...renderingJson,
+      rendering: [{ ...renderingJson.rendering[0], id: "vbscript:msgbox(1)" }],
+    };
+    const { container } = render(
+      <Clover.Root iiifContent={scripted}>
+        <Clover.Label as="h1" />
+        <Clover.About />
+        <Clover.Download />
+      </Clover.Root>,
+    );
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("heading", { name: "Download" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+    expect(container.querySelector(".clover-download")).toBeNull();
+  });
+
   it("lists the same downloads in About, under a Download heading", async () => {
     render(
       <Clover.Root iiifContent={withPage}>

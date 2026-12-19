@@ -2272,6 +2272,23 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   adds only what `markdownToHtml` writes: `ul`, `ol` and `li`; `role="heading"` and
   `aria-level` 1–6 on `p`; and a numeric `start` on `ol`. The hook removes these
   anywhere else. IIIF HTML never gets them.
+- **Every address Clover links to or opens from a resource passes `followable`**
+  (`core/followable.ts`): `http:`, `https:` or `mailto:`, its scheme read past white
+  space, the rule the sanitizer holds IIIF's HTML to (`FOLLOWABLE`, which `sanitize.ts`
+  takes). An `href`, a `window.open` or a frame's `src` built from a resource's data
+  takes it, never a check of its own: the property parts (`Linked`, `Primitives.tsx`,
+  where an address that fails shows its words in a `span`, unlinked; Mat, 2026-12-19),
+  Provider's homepage, Download's files (`downloads.ts` and `hasDownloads.ts` alike),
+  Items' View all and a Collection's members (their homepage, else their `id`, else left
+  out, as an `a` with no `href` takes no focus), annotations' links (`readLink`,
+  `readTagSource`), and the authorization flow's services (`describeProbe`, which leaves
+  out a service it could not open). React 19 replaces a `javascript:` `href` itself, but
+  React 18 and Preact write it as given, so each is tested in all three. It is a module
+  of its own, so a React page with no link loads none of it; as elements it rides in the
+  shared chunk (`build/web-components.config.mjs`), as a chunk of its own cost each page
+  with a link more than the 60 B it adds to one without. An address Clover writes itself
+  (Allmaps', a basemap's credit) and an image's or a medium's `src`, which runs no
+  script, need none.
 - **A strict Content Security Policy** (Mat, 2026-11-03: "do the strict csp"): Clover
   works on a page whose policy allows no `'unsafe-inline'`, no `data:` and no `blob:`, and
   where it requires Trusted Types, in both flavors. `e2e/check-csp.mjs` holds it, in a

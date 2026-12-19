@@ -7,6 +7,7 @@ import {
   thumbnailFallback,
   thumbnailSource,
 } from "../../core/thumbnail";
+import { followable } from "../../core/followable";
 import { markdownToPlainText } from "../../core/markdown-text";
 import { textLines, toPlainText } from "../../core/text";
 import { type LanguageMapLike, hrefLangOf, localize } from "../../core/value";
@@ -191,13 +192,13 @@ export function Rights({
   const rights = useProperty<string>(of, "rights", value);
   if (!rights) return null;
   return (
-    <a
+    <Linked
       href={rights}
       className={join("clover-rights", className)}
       {...(rest as React.AnchorHTMLAttributes<HTMLAnchorElement>)}
     >
       {rights}
-    </a>
+    </Linked>
   );
 }
 
@@ -211,7 +212,7 @@ export function Id({
   const id = useProperty<string>(of, "id", value);
   if (!id) return null;
   return (
-    <a
+    <Linked
       href={id}
       // Its IIIF JSON, in a tab of its own, as every link away from the viewer opens.
       target="_blank"
@@ -220,7 +221,29 @@ export function Id({
       {...(rest as React.AnchorHTMLAttributes<HTMLAnchorElement>)}
     >
       {id}
-    </a>
+    </Linked>
+  );
+}
+
+/**
+ * A link to an address the resource gives, where Clover may follow it (`followable`);
+ * else its words alone (Mat, 2026-12-19), in a `span` with the same class and language
+ * but none of the attributes Clover gives a link, which reads as text and not as a link,
+ * so what the resource says still shows: a rights statement by `urn:`, a rendering's
+ * label and format.
+ */
+function Linked({
+  href,
+  hrefLang,
+  rel,
+  target,
+  ...rest
+}: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
+  const address = followable(href);
+  return address ? (
+    <a href={address} hrefLang={hrefLang} rel={rel} target={target} {...rest} />
+  ) : (
+    <span {...rest} />
   );
 }
 
@@ -252,7 +275,7 @@ function Links({
         const label = localize(resource.label, language);
         return (
           <li key={resource.id}>
-            <a
+            <Linked
               href={resource.id}
               // Away from the viewer: in a tab of its own, as Download's files open (Mat,
               // 2026-10-29), told nothing of this page.
@@ -263,7 +286,7 @@ function Links({
               {...languageProps(label.text ? label.lang : undefined)}
             >
               {label.text ? textLines(label.text) : resource.id}
-            </a>
+            </Linked>
             {resource.format && (
               <span className="clover-link-format"> ({resource.format})</span>
             )}

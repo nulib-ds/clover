@@ -37,7 +37,9 @@ import { PartHead } from "docs/components/Clover4/PartHead";
 
 Reads `homepage` (Presentation 2's `related`) from the Root's resource and renders a `ul`:
 a link to each page, named by its label or else its address, with its `format` after it.
-It renders nothing while there is none, and its other props go to the `ul`.
+One whose address is not `http:`, `https:` or `mailto:` shows its label and format as
+text, never linked. It renders nothing while there is none, and its other props go to the
+`ul`.
 
 <ApiReference elements="clover-homepage">
 

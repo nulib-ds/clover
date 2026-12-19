@@ -40,6 +40,14 @@ function sharedChunk() {
      */
     if (/\/src\/ui\/(glyphs\/(?!Speaker|External)[^/]+|Caret)\.tsx$/.test(id))
       return "glyphs";
+    /*
+     * The one rule for what Clover links (`core/followable.ts`), a module of its own so
+     * React's pages with no link load none of it, rides with what every element loads,
+     * some 60 B (2026-12-19): alone, it was a chunk of its own that nine chunks imported,
+     * 0.15 to 0.2 kB more on each page with a link (`<clover-viewer>` 342 B, not 165),
+     * and with `text`, a Download alone loaded that chunk too (747 B).
+     */
+    if (/\/src\/core\/followable\.ts$/.test(id)) return "shared";
     if (!shared) {
       const reach = (from) => {
         const found = new Set();

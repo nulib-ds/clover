@@ -13,6 +13,7 @@
  */
 
 import { asArray } from "../../lib/asArray";
+import { followable } from "../followable";
 import type { LanguageMapLike } from "../value";
 import { type ProbeEntry, serviceId, serviceType } from "./probes";
 
@@ -84,7 +85,13 @@ function resolve(entry: unknown, defined: Map<string, Json>): Json | null {
   return definition ? { ...definition, ...(entry as Json) } : (entry as Json);
 }
 
-/** An access service and the services it holds, or nothing where it cannot be used. */
+/**
+ * An access service and the services it holds, or nothing where it cannot be used. Each
+ * page Clover opens for it, its own, its token service's and its logout service's, is by
+ * an address Clover follows (`followable`): one by any other scheme, a script's above
+ * all, would run in this page's origin in the tab or frame it opens, and is left out as
+ * a service Clover cannot use.
+ */
 function accessService(
   service: Json,
   defined: Map<string, Json>,
@@ -93,13 +100,13 @@ function accessService(
   if (!PROFILES.includes(profile)) return null;
   const id = serviceId(service);
   // An external service has no page: its `id`, if any, is ignored.
-  if (profile !== "external" && typeof id !== "string") return null;
+  if (profile !== "external" && !followable(id)) return null;
   let token: TokenService | undefined;
   let logout: LogoutService | undefined;
   for (const entry of asArray(service.service)) {
     const inner = resolve(entry, defined);
-    const innerId = inner && serviceId(inner);
-    if (!inner || typeof innerId !== "string") continue;
+    const innerId = inner ? followable(serviceId(inner)) : undefined;
+    if (!inner || !innerId) continue;
     const type = serviceType(inner);
     if (type === "AuthAccessTokenService2" && !token)
       token = {

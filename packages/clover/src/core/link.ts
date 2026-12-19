@@ -1,4 +1,5 @@
 import { parseAnnotationTarget } from "./annotations";
+import { followable } from "./followable";
 import { bodiesOf } from "./painting";
 import { asArray } from "../lib/asArray";
 
@@ -31,18 +32,19 @@ export function readLink(
     }
     if (source?.type === "Manifest" || source?.type === "Collection")
       return { id, manifestId: id };
-    // A page on the web: only by http(s), never a script's address.
-    if (/^https?:\/\//i.test(id)) return { id };
+    // A page on the web, by a scheme Clover follows, never a script's (`followable`).
+    if (followable(id)) return { id };
   }
   return undefined;
 }
 
 /**
  * What a tag names on the web (Cookbook 0258: a Wikidata entity beside its name): a
- * `tagging` or `identifying` annotation's `SpecificResource` body, its `source` by
- * http(s) only. The list offers it as a link; on the image the tag stays a tag, framed
- * when pressed, never followed. A body that is a resource itself, with an `id` of its own
- * (0139's GeoJSON Feature), names nothing to follow: its `id` only identifies it.
+ * `tagging` or `identifying` annotation's `SpecificResource` body, its `source` by a
+ * scheme Clover follows (`followable`). The list offers it as a link; on the image the
+ * tag stays a tag, framed when pressed, never followed. A body that is a resource itself,
+ * with an `id` of its own (0139's GeoJSON Feature), names nothing to follow: its `id`
+ * only identifies it.
  */
 export function readTagSource(
   annotation: Record<string, any>,
@@ -52,7 +54,7 @@ export function readTagSource(
     return undefined;
   for (const body of bodiesOf(annotation)) {
     const found = sourceOf(body);
-    if (found && /^https?:\/\//i.test(found.id)) return { id: found.id };
+    if (found && followable(found.id)) return { id: found.id };
   }
   return undefined;
 }
