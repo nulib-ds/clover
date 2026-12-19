@@ -11,6 +11,57 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- **MPEG-DASH streams play, through Clover's own player.** A `Video` or a `Sound` whose
+  body is an MPD (an address ending `.mpd`, or the `format` `application/dash+xml`, as
+  Europeana's records give theirs) plays in a Canvas, a Timeline and every template,
+  where nothing played before: no browser plays DASH by itself. Clover reads the MPD and
+  feeds its segments to the browser through Media Source Extensions (Safari's managed
+  ones on an iPhone, from iOS 17.1). Nothing to change.
+  - It reads segments by template (`$Number$` or `$Time$`, with or without a
+    `SegmentTimeline`), by list, or by the index at the head of one file
+    (`SegmentBase`).
+  - Until the stream plays, it asks only for the part at the play head, so the first
+    frame shows. Then it asks 30 seconds ahead, and a seek asks from where the play head
+    lands.
+  - It chooses a quality by how fast parts arrive and by the size the video shows at.
+    Where the MPD has audio in several languages, it starts in the one captions would
+    start in. It never chooses audio that describes the video unless the MPD has no
+    other.
+  - The stream's captions and subtitles are offered after the Manifest's: WebVTT and
+    TTML files its MPD names, WebVTT and TTML in its segments (`wvtt`, `stpp`), and the
+    CEA-608 captions in an H.264 or HEVC video, a track for each channel (CC1 to CC4)
+    the MPD names or the video turns out to carry. A file loads once its track is
+    chosen, and segments around the play head while it is. TTML's words show, without
+    its styles and regions; subtitles drawn as images are not read.
+  - It asks through your `request`, as everything else Clover fetches does: a `fetch` of
+    your own, and the request's credentials and headers.
+  - A stream that cannot go on says "This video could not be loaded." (or "This audio
+    could not be loaded.") in the Body, as an HLS stream does. That covers an MPD or a
+    segment that answers 401, 403 or 404, and a server that still fails after four
+    tries.
+  - Not played, and said the same way: a live stream (a dynamic MPD), an MPD of more
+    than one Period, and a stream that is only encrypted (`ContentProtection`).
+  - A Choice offers a DASH item where Clover's player can play it, so on an iPhone older
+    than iOS 17.1 it starts on its HLS or MP4 item instead.
+
+  The player loads only for a DASH stream: 8.6 kB gzip, with what finds CEA-608 captions
+  in a video's frames, held to a budget of its own (`dashOnDemandGzip`, 8,650 B). The
+  readers of the captions themselves load only for a stream that carries some: 3.7 kB
+  gzip at the most (`dashCaptionsOnDemandGzip`, 3,700 B). Telling a DASH stream from
+  other media adds 60 to 90 B gzip to a page that loads a Canvas or a Timeline up front,
+  and handing a stream to its player makes a Timeline's first view 0.2 kB heavier.
+  Budgets raised to the next 50 B over what is measured (`build/size-budget.json`): a
+  Canvas alone 46,600 B gzip, and to first view 53,750; a Timeline 30,300, and to first
+  view 57,100; Document's template to first view 113,800; `<clover-viewer>` 141,850; the
+  composed page 115,100; a `<clover-canvas>` alone 98,550; and `<clover-viewer>`'s own
+  entry 117,450.
+
+- **Clover for MCP servers plays MPEG-DASH streams** in a conversation. Its viewer app
+  asks the server for an MPD and its segments, as it does for an HLS stream's playlists
+  and segments, so a host's frame that blocks the stream's site still plays it.
+
 ## [4.16.1] - 2026-12-19
 
 ### Changed

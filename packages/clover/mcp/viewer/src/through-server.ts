@@ -21,8 +21,8 @@
  * A `Video` or a `Sound` by its file is the browser's own request too, made by a media
  * element (`media.ts`): where the page's policy refuses it, the app reads the file
  * through the server, a part at a time, and gives the element the whole of it. A
- * video's poster likewise. Streaming media (`m3u8`) and the Map component's own
- * requests come through the first way, the `fetch` the app gives Clover.
+ * video's poster likewise. Streaming media (HLS's `m3u8`, MPEG-DASH's `mpd`) and the Map
+ * component's own requests come through the first way, the `fetch` the app gives Clover.
  */
 import {
   WEB_META_KEY,

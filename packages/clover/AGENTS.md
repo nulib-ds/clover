@@ -86,7 +86,8 @@ every rule below.
 - **Dependencies:** peers `react` and `react-dom` (18 or 19). Dependencies are
   `@iiif/parser@4` (the Presentation 4 upgrader, loaded on demand, and P4 types),
   `@iiif/presentation-3` (types), and `dompurify`, `hls.js` and `maplibre-gl`, all loaded
-  on demand. `three` is an optional peer, needed only by a page importing
+  on demand. MPEG-DASH takes none: Clover's own player plays it (`Canvas/media/dash/`,
+  "Video and sound"). `three` is an optional peer, needed only by a page importing
   `@nulib/clover/three` (Mat, 2026-10-27). `@iiif/helpers` is a devDependency, for
   `i18n/languages.test.ts`'s parity with Clover's `closestLanguage` alone (Mat, 2026-10-27).
   The docs keep helpers 1.x, and the 3.x docs' `@samvera/clover-iiif` parser 2, at the
@@ -1273,7 +1274,8 @@ every rule below.
   both (`FIRST_VIEW`, found in the elements' chunk map by `lazyKeys`): a list of its own
   left out the map's `MapItems` from 2026-11-12 until 2026-12-05, 11.9 kB a browser
   fetched and `<clover-map>`'s figure did not say. React, MapLibre and its worker,
-  hls.js and three.js are never counted;
+  hls.js, Clover's DASH player (its own figure, `dashOnDemandGzip`, and the readers of a
+  stream's own captions, `dashCaptionsOnDemandGzip`) and three.js are never counted;
   the upgrader and React's stylesheets count for the templates only. The up-front keys
   stay, as budgets on what a page imports. After a change to what a view loads, run
   `npm run check:first-view -w @nulib/clover` (it needs Chrome, and nothing beyond the
@@ -1553,7 +1555,9 @@ every rule below.
   MapLibre for a basemap's style, tiles, sprites and glyphs and a source's data, its
   worker's requests too, by a protocol of the map's own (`Map/mapRequests.ts`). Each
   module loads only for such a page; without a `fetch`, each engine asks as it always
-  did. MapLibre's requests get the page's `fetch` alone, never the request's
+  did. Clover's DASH player (`Canvas/media/dash/player.ts`, 2026-12-19) is Clover's own
+  code, so it asks through `cloverFetch` always, a page's `fetch` or not, with hls.js's
+  time-outs and its rule for trying again. MapLibre's requests get the page's `fetch` alone, never the request's
   credentials or headers: a basemap's server is not the resource's. Every map is handed
   the request: one that follows a Root reads the Root's (`useRootMap`), and one given its
   places (`GivenMap`: the Canvas's map box, `Canvas/PlaceBox`, and a Map with a
@@ -3869,6 +3873,92 @@ Presentation 4's other containers (2026-10-23), documented on `content/docs/time
     Where the page gives a `fetch` (`request.fetch`), hls.js asks through it
     (`streamLoader.ts`, loaded only then); else it asks itself, with the request's
     credentials and headers (`xhrSetup`). Native HLS is the browser's own to ask for.
+  - MPEG-DASH (an MPD: an address ending `.mpd`, or `application/dash+xml`) plays
+    through Clover's own player, `media/dash/`, loaded only for such a source (Mat,
+    2026-12-19: "go with Clover's own DASH player"; the investigation measured Shaka
+    Player's DASH build at 189 kB gzip and dash.js at 222 kB). No browser plays DASH by
+    itself, so where the player cannot run, nothing plays and the Body says so.
+    - `mpd.ts` reads the MPD: a static one of one Period, its sets in the clear (a set
+      with `ContentProtection`, a trick mode or an essential property it does not know
+      is left out), its segments by `SegmentTemplate` (`$Number$`, `$Time$`, with a
+      `SegmentTimeline` or a duration), `SegmentList` or `SegmentBase` (the `sidx` at
+      the file's head, `readIndex`), `BaseURL` at every level. Anything else is refused
+      with its reason (`a live stream`, `2 periods`…), as a stream that cannot be loaded.
+      It reads XML through `trusted()`, as every `DOMParser` in Clover does. Its
+      captions and subtitles (`TimedText`) are one track a set, the first of its
+      Representations it reads: a WebVTT or TTML file whole, or WebVTT or TTML in MP4
+      segments (`wvtt`, `stpp`); and a video set's CEA-608 channels are those its
+      `Accessibility` names (`urn:scte:dash:cc:cea-608:2015`: `CC1=eng;CC3=spa`, or
+      languages alone, CC1 and CC3 where there are two, as Shaka Player reads them).
+      Languages are BCP 47's, where an MPD writes ISO 639-2's (`ita` is `it`,
+      `Intl.getCanonicalLocales`).
+    - `player.ts` feeds Media Source Extensions, `ManagedMediaSource` first (Safari,
+      the iPhone from iOS 17.1), which needs `disableRemotePlayback` and is fed only
+      while it asks (`streaming`), one `SourceBuffer` for video and one for audio.
+      Until the first `play` it asks only for the segment at the play head, so the
+      first frame shows; then 30 seconds ahead, letting go of what is 30 seconds
+      behind. A seek aborts what is in flight and asks from the play head, and so does
+      a step that finds the play head past what it gave, outside what is buffered:
+      WebKit moves the play head a task before it says `seeking`, and the segment after
+      the last one given was then asked for behind it (found 2026-12-19 by
+      `stream.spec.ts` under load).
+    - Each request goes through `cloverFetch` with the request as it is then, a byte
+      range as `Range`, and hls.js's time-outs for a segment (a first byte in 10 s, the
+      whole in 120 s). It tries again as hls.js does (after a time-out, or any answer
+      but a 4xx; after no answer only while the browser is offline), four tries at the
+      most, 1, 2, then 4 seconds apart.
+    - It chooses the highest quality under 70% of what parts of 16 kB or more arrived
+      at (an average weighted to the latest), no wider than the video shows at times
+      `devicePixelRatio`; `waiting` halves the estimate. Audio starts in the language
+      captions would (`startingLanguage`), never one that describes the video
+      (`Role` `description`, or the AudioPurpose `1`) unless no other is offered.
+    - It says once that it cannot go on (`failed`), which `useMediaElement` turns into
+      `STREAM_FAILED`, as hls.js's fatal errors are. It never imports `useMediaElement`
+      or `vtt`: their code comes in by its options (`captions`, `cues`, `request`), so
+      its chunk is its own and `dashOnDemandGzip` is what a DASH stream adds. The readers
+      of a stream's own captions, `text.ts` (`wvtt`, `stpp`, TTML) and `cea608.ts`, are
+      chunks of their own, each loaded the first time a stream needs it and measured
+      apart (`dashCaptionsOnDemandGzip`, by `apart` and `after` in `build/sizes.mjs`).
+      What they share with the player (`mp4.ts`, `cues.ts`) is in its chunk, which
+      Rollup then gives no facade, so the sizes find a lazy chunk with none by the
+      modules it holds.
+    - Its captions and subtitles are text tracks (`addTextTrack`), after the
+      Manifest's, `disabled` until `useCaptionTracks` chooses one (Mat, 2026-12-19:
+      "Read them first"). A WebVTT file is read by Clover's reader once its track is
+      chosen (`captions`), a TTML file by `ttmlCues`; segments in MP4 while it is chosen,
+      the one at the play head and up to 30 seconds ahead once played, one at a time,
+      each once by its start, and one that could not be had again after a seek. Every
+      cue goes on by `cues` (`addBlocks`), written as WebVTT's are, through `place`: one
+      that goes on where another with its words ends, or is given again, lengthens that
+      one, and one with an `id` given again (CEA-608's) is that cue, its end and words
+      changed. TTML's words alone are read, escaped, its styles and regions not; nor
+      subtitles drawn as images.
+    - CEA-608: `mp4.ts` reads every H.264 or HEVC segment it appends (`samplesOf`) for
+      the pairs of bytes ATSC A/53 puts in an SEI (`captionPairs`), each segment once by
+      its start, and `cea608.ts` loads once a segment has some, as most MPDs never say
+      that their video carries captions. Segments are read in order, the decoder
+      starting afresh where one does not follow the last (a seek); after each, what is
+      on screen is given to its end (`flush`), and again, longer, as the next goes on
+      with it. A channel the MPD names has its track from the start, in its language;
+      one the video turns out to carry gets one, `CC1` to `CC4`, with its first cue. It
+      reads pop-on, roll-up and paint-on, every character set, and passes over XDS and
+      the text service. A cue is what a channel shows, from a change other than its
+      words being written (a caption shown, a roll-up's carriage return, a word taken
+      back) to the next, in the words it comes to have; its row is kept, not its colors
+      or italics.
+    - `playsHere` offers a Choice's DASH item where `playsDash()` (Media Source
+      Extensions of either kind): every browser's `canPlayType` answers "" for it.
+    - Held by `mpd.test.ts`, `player.test.ts` (a fake `MediaSource` and fetch),
+      `mp4.test.ts`, `text.test.ts` and `cea608.test.ts` (their MP4 written by
+      `src/fixtures/mp4.ts`), and in a browser by `e2e/specs/stream.spec.ts`, which plays Clover for MCP servers'
+      stream fixture under its MPD (`mcp/e2e/fixtures/stream/video.mpd`, VP9, as
+      Playwright's Chromium has no H.264), asking for its parts as above, and says each
+      failure over HLS and DASH alike; over it, a stream's own captions in each way an
+      MPD carries them, chosen from the Captions menu, and CEA-608 in the frames of an
+      H.264 fixture of the suite's own (`e2e/media/h264/`, written by ffmpeg, its SEI put
+      in as the spec serves each part, through `src/fixtures/mp4.ts`), in the browsers
+      that play H.264 (WebKit and Firefox); `e2e/check-csp.mjs` plays it under a strict
+      policy that allows `media-src blob:`.
   - A video is a `SceneImage` with `media: { element }`, positioned as the real element
     in the DOM layer, never uploaded (Mat, 2026-10-27: `texture`, which drew frames into
     the canvas, was dropped). So it asks for no CORS. Should a recipe ever need a painting
@@ -3942,8 +4032,9 @@ Presentation 4's other containers (2026-10-23), documented on `content/docs/time
     and buttons styled as 3.x's Player bar. The transport's and the animation bar's
     buttons are `media/TransportButton.tsx`, the chapter at a time `chapterAt`
     (`Transport.tsx`, the player's too), a caption track's name `captionName`
-    (`useMediaElement.ts`, the menu's and the system player's), and whether a source is
-    HLS `lib/hls.ts`'s one pattern (`lib/hls.test.ts`) (2026-10-27). Sound has no
+    (`useMediaElement.ts`, the menu's and the system player's), whether a source is
+    HLS `lib/hls.ts`'s one pattern (`lib/hls.test.ts`) (2026-10-27), and DASH
+    `lib/dash.ts`'s (`lib/dash.test.ts`, 2026-12-19). Sound has no
     waveform, and `wavesurfer.js` and `@vidstack/react` are on the build's forbidden list.
   - With media, `clickToZoom` is off, and a mouse click or a hovering pen's (renderer
     `"tap"`) plays and pauses. A finger's tap, or a pen's that has not hovered, only

@@ -130,7 +130,15 @@ export const CAPABILITIES = {
   },
   video: {
     says: "Video, with its captions, chapters and annotations on its time.",
-    words: ["film", "movie", "moving image", "footage", "hls", "streaming"],
+    words: [
+      "film",
+      "movie",
+      "moving image",
+      "footage",
+      "hls",
+      "dash",
+      "streaming",
+    ],
     parts: ["Body", "Canvas", "Transcript"],
     resource: "footage",
     group: "modality",

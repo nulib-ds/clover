@@ -4,11 +4,13 @@ import {
   AS_CLAUDE,
   BOOK,
   CLOSED_PICTURES,
+  DASH_TITLE,
   FIXTURES,
   GONE,
   LIMITED_PAGES,
   LIMITED_TITLE,
   LOCAL_BASEMAP,
+  LOCAL_DASH,
   LOCAL_LOGOS,
   LOCAL_ORIGIN,
   LOCAL_PICTURES,
@@ -886,6 +888,43 @@ test.describe("a Video, a Sound, streaming media and the Map component, through 
       ),
     ).toEqual([]);
     // A stream comes as it is asked for: the page says nothing of a file being read.
+    await expect(viewer.locator("#status")).toBeEmpty();
+    await toldReadByServer(page);
+  });
+
+  test("loads an MPEG-DASH stream, its MPD and its parts read by the server", async ({
+    page,
+  }) => {
+    const loaded = loadedFrom(page, ["/media/"]);
+    await open(page, { content: LOCAL_DASH, ...AS_CLAUDE });
+    const viewer = app(page);
+    await expect(
+      viewer.getByRole("heading", { level: 2, name: DASH_TITLE }),
+    ).toBeVisible();
+    // Clover's DASH player feeds the element what the server read, through a `blob:` address.
+    await expect
+      .poll(() => media(page), { timeout: 30_000 })
+      .toEqual({
+        from: "blob",
+        loaded: true,
+        long: 6,
+        paused: true,
+        failed: false,
+      });
+    await expect(
+      viewer.getByText("This video could not be loaded."),
+    ).toHaveCount(0);
+    // The MPD, the initialization and the part at the play head; the rest once it plays.
+    for (const name of ["video.mpd", "init.mp4", "part-0.m4s"])
+      expect(await read(page, `${LOCAL_ORIGIN}/media/stream/${name}`)).toBe(
+        true,
+      );
+    expect(loaded).toEqual([]);
+    expect(
+      (await violations(page)).filter(
+        ({ directive }) => directive !== "connect-src",
+      ),
+    ).toEqual([]);
     await expect(viewer.locator("#status")).toBeEmpty();
     await toldReadByServer(page);
   });

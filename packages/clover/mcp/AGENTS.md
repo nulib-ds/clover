@@ -463,7 +463,8 @@ server's resource declares. The test host writes it five ways (`e2e/serve.mjs`,
 - `reference`, as the MCP Apps reference host writes it (`modelcontextprotocol/ext-apps`,
   `examples/basic-host`): `blob:` for media and workers, and `eval`. Everything loads.
 - `spec`, as the specification writes it: no `blob:`, no `eval`. A stream is refused its
-  source (hls.js plays through a `blob:` address: `media-src`; WebKit says nothing of
+  source (hls.js and Clover's DASH player play through a `blob:` address: `media-src`;
+  WebKit says nothing of
   it, Firefox reports no refusal) and the Map component its worker (`worker-src`,
   falling back to `script-src`), and Clover says each could not be shown. Where the
   server lists `blob:` among its `resourceDomains`, that policy lets both through, in
@@ -1134,7 +1135,11 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
     -master_pl_name master.m3u8 video.m3u8
   ```
 
-  `/iiif/stream-moved.json` paints an address that redirects to that playlist.
+  `/iiif/stream-moved.json` paints an address that redirects to that playlist, and
+  `/iiif/stream-dash.json` (`LOCAL_DASH`) the same three parts as an MPEG-DASH stream,
+  under an MPD written by hand (`video.mpd`: a `SegmentTemplate` of three parts of two
+  seconds), which the package's end-to-end suite plays too
+  (`packages/clover/e2e/specs/stream.spec.ts`).
 
 - **The geospatial data** is the host's own too (`/iiif/places.json`, `LOCAL_PLACES`): a
   Manifest with a navPlace feature, a point, and a Canvas whose image a georeferencing
@@ -1353,12 +1358,12 @@ that tool: "Yes, add it").
   `app.ts`), and that line stays, so the page moves once and not twice. A `Sound`'s
   element is never in the document, as Clover keeps it out, and is followed all the
   same: the page follows `src` itself, on every media element.
-- **Streaming media (`m3u8`)**: its player, hls.js, asks for its playlists, its parts
-  and its keys through the `fetch` Clover is given (`request.fetch`), which is the
-  app's, so each goes as Clover's own requests do (`webOrServer`): the web, then the
-  server. That is Clover's doing since 2026-12-10 (`Canvas/media/streamLoader.ts`,
-  under Unreleased in `packages/clover/CHANGELOG.md`): until then hls.js asked for
-  them itself, and a page's `fetch` saw none. The element plays what the player feeds
+- **Streaming media (`m3u8`, `mpd`)**: its player, hls.js for HLS and Clover's own for
+  MPEG-DASH (2026-12-19), asks for its playlists or MPD, its parts and its keys through
+  the `fetch` Clover is given (`request.fetch`), which is the app's, so each goes as
+  Clover's own requests do (`webOrServer`): the web, then the server. That is Clover's
+  doing since 2026-12-10 (`Canvas/media/streamLoader.ts`, released in 4.14.9): until
+  then hls.js asked for them itself, and a page's `fetch` saw none. The element plays what the player feeds
   it through a `blob:` address, so a frame that plays no `blob:` media (`spec`,
   `closed`) shows no stream, and Clover says so. The app's media module leaves a
   stream's address alone (`STREAM`): its player asks for it, never the element.

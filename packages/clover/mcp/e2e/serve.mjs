@@ -114,13 +114,15 @@ const soundFile = () => {
  * Source Extensions take in Chromium, WebKit and Firefox alike; the package's AGENTS.md
  * says how it was made). `/iiif/stream.json` paints `/media/stream/master.m3u8`, and
  * `/iiif/stream-moved.json` an address that redirects there (`/media/moved/`), as a
- * publisher's may: a playlist names its parts beside the address it came from. No test
- * plays it.
+ * publisher's may: a playlist names its parts beside the address it came from. The same
+ * parts are an MPEG-DASH stream too, under `video.mpd`, which `/iiif/stream-dash.json`
+ * paints. No test plays them.
  */
 const STREAM_FILES = here("fixtures/stream/");
 const STREAM = { width: 160, height: 120, duration: 6 };
 const STREAM_TYPES = {
   m3u8: "application/vnd.apple.mpegurl",
+  mpd: "application/dash+xml",
   mp4: "video/mp4",
   m4s: "video/iso.segment",
 };
@@ -177,6 +179,12 @@ const MADE = {
       id: `${ORIGIN}/media/stream/master.m3u8`,
       type: "Video",
       format: "application/vnd.apple.mpegurl",
+    }),
+  "stream-dash.json": () =>
+    painted("stream-dash", "Dickson Greeting, as a DASH stream", STREAM, {
+      id: `${ORIGIN}/media/stream/video.mpd`,
+      type: "Video",
+      format: "application/dash+xml",
     }),
   "stream-moved.json": () =>
     painted("stream-moved", "Dickson Greeting, as a stream", STREAM, {

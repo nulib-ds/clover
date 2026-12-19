@@ -535,8 +535,8 @@ const FAILURES = ["error", "loadstart", STREAM_FAILED];
 /**
  * Whether the element could not load what it was given: its `error` (a source that
  * answers with an error, or that the browser cannot play), until it is given another;
- * or hls.js gave up on its stream (`streamFailed`), for the element's life, as another
- * stream comes with another element.
+ * or its stream's player (hls.js, Clover's DASH player) gave up on it (`streamFailed`),
+ * for the element's life, as another stream comes with another element.
  */
 function useMediaFailed(element: HTMLVideoElement | null) {
   const [failed, setFailed] = useState(false);
