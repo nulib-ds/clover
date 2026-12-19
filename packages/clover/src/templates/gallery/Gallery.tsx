@@ -48,6 +48,14 @@ export type GalleryProps = Omit<RootProps, "children"> & {
    */
   lightboxItems?: "slider" | "pager";
   /**
+   * The lightbox's background, any CSS color (`"#fff"`,
+   * `"var(--clover-color-secondary)"`). Default none: the page shows through it, and the
+   * grid and its header are out of sight while it is open. Given a color, it paints it,
+   * and the grid stays in sight around it, dimmed where `--clover-template-lightbox-inset`
+   * and `-backdrop` give it room and a backdrop.
+   */
+  lightboxBackgroundColor?: string;
+  /**
    * The information panel beside the lightbox's view, as Default's and Document's is
    * beside theirs, and its toggle. Default `true`.
    */
@@ -148,6 +156,7 @@ export function Gallery({
   secondary,
   summary = true,
   lightboxItems = "slider",
+  lightboxBackgroundColor,
   panel = true,
   defaultPanelOpen = true,
   panelLayout = "accordion",
@@ -207,6 +216,7 @@ export function Gallery({
         onClose={close}
         headingLevel={below(headingLevel)}
         items={lightboxItems}
+        backgroundColor={lightboxBackgroundColor}
         panel={panel}
         defaultPanelOpen={defaultPanelOpen}
         panelLayout={panelLayout}

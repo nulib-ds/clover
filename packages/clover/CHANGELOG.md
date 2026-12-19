@@ -25,6 +25,24 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Lambda (234,074 to 235,087 B, and 227,763 to 228,756 B). Budgets raised to the next
   kB (`mcp/build/size-budget.json`): the command 236,000 and the service 229,000.
 
+- **The Gallery's lightbox has no background of its own.** The page shows through its
+  panel, as it does through the rest of a template, and the grid and its header are out
+  of sight while it is open, so nothing else shows through behind the view
+  (`data-lightbox="open"` on `.clover-template-gallery`). It painted
+  `--clover-color-secondary`, white by default, before. `lightboxBackgroundColor`
+  (`lightbox-background-color` on `<clover-viewer>`), any CSS color, gives it one, and
+  keeps the grid in sight around it (`data-lightbox="over"`), as a backdrop shows it
+  (`--clover-template-lightbox-inset` and `-backdrop`). In Clover's MCP viewer app, the
+  lightbox now opens on the host's ground, where it showed a box of Clover's own
+  (#111113 in the dark theme).
+
+  It adds 155 B gzip to the Gallery template in React (173 B to first view) and 211 B
+  to its element; the stylesheet every template shares 20 B, and the elements' entry,
+  which names every attribute, 21 B. Budgets raised to the next 50 B over what is
+  measured (`build/size-budget.json`): the Gallery template 35,000 B gzip, to first view
+  56,650, and its element 145,400; the templates' styles 5,750 and a Label's page
+  38,950.
+
 ### Fixed
 
 - **Items' pager of a Collection's members shows as an element.** In a `<clover-root>`,

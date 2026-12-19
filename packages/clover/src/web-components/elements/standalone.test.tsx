@@ -315,4 +315,23 @@ describe("<clover-viewer template>", () => {
     expect(plain.querySelector(".clover-template-default")).not.toBeNull();
     expect(plain.querySelector("[size]")).toBeNull();
   });
+
+  it("gives the Gallery's lightbox the background its attribute names, the Gallery in sight around it", async () => {
+    const element = viewer({
+      template: "gallery",
+      "lightbox-background-color": "#fafafa",
+    });
+    const cells = await within(element).findAllByRole(
+      "option",
+      {},
+      { timeout: 4000 },
+    );
+    fireEvent.click(cells[1]);
+    const panel = await within(element).findByRole("dialog");
+    expect(panel.style.backgroundColor).toBe("rgb(250, 250, 250)");
+    expect(element.querySelector(".clover-template-gallery")).toHaveAttribute(
+      "data-lightbox",
+      "over",
+    );
+  });
 });

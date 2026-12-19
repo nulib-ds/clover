@@ -1,4 +1,10 @@
-import React, { Suspense, lazy, useEffect, useRef } from "react";
+import React, {
+  Suspense,
+  lazy,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react";
 
 import * as Clover from "../../parts";
 import type {
@@ -24,6 +30,9 @@ const LightboxView = lazy(load);
  * a view.
  */
 export const preloadLightbox = () => void load();
+
+/** Before the page paints, where there is one: none on a server. */
+const useLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 export interface LightboxProps {
   open: boolean;
@@ -87,6 +96,15 @@ export interface LightboxProps {
    * the same, or the Canvas's where there is none.
    */
   caption?: boolean;
+  /**
+   * The panel's background, any CSS color (`"#fff"`, `"var(--clover-color-secondary)"`).
+   * Default none (Mat, 2026-12-19: "transparency should be default"): the page shows
+   * through the panel, and the rest of the layout is out of sight while it is open, so
+   * nothing else shows through. Given a color, the panel paints it, and the layout stays
+   * in sight around it, dimmed where `--clover-template-lightbox-inset` and `-backdrop`
+   * give it room and a backdrop.
+   */
+  backgroundColor?: string;
   className?: string;
 }
 
@@ -108,6 +126,12 @@ export interface LightboxProps {
  * layout positions it and holds its stacking (`position: relative` and `isolation:
  * isolate`, as the Gallery does), so its layer never stacks over the page around it.
  *
+ * Its panel paints no ground unless given one (`backgroundColor`; Mat, 2026-12-19:
+ * "transparency should be default"), as a template paints none: the page shows through.
+ * While it is open, it marks the layout (`data-lightbox`): `open`, the rest of the layout
+ * out of sight (`Lightbox.css`), so nothing but the page is behind the view; `over`, with
+ * a ground of its own, the layout in sight around it.
+ *
  * Beside the view, the information panel, as every template's is (`PanelPane`; Mat,
  * 2026-11-01: "show the pane like we have for document/default"), its every interaction
  * theirs.
@@ -122,6 +146,7 @@ export function Lightbox({
   onClose,
   headingLevel = 3,
   items = "slider",
+  backgroundColor,
   className,
   ...view
 }: LightboxProps) {
@@ -140,6 +165,28 @@ export function Lightbox({
   const given = Boolean(useGivenAnnotations());
   const closing = useRef(onClose);
   closing.current = onClose;
+  // A ground of its own, unless it is none: `transparent` is the default said aloud.
+  const ground =
+    backgroundColor?.trim() &&
+    backgroundColor.trim().toLowerCase() !== "transparent"
+      ? backgroundColor
+      : undefined;
+  const grounded = Boolean(ground);
+
+  /*
+   * The layout while it is open (`data-lightbox`): `open` with no ground of its own, the
+   * rest of the layout then out of sight (`Lightbox.css`), `over` with one. On the layout
+   * rather than each thing in it, which may be drawn again while it is open (the Status,
+   * as a member chosen loads), and by script rather than `:has()`, which Chrome before
+   * 105 and Firefox before 121 do not read. Before the page paints, so the layout never
+   * shows through the panel for a frame: Preact's effects run after it.
+   */
+  useLayout(() => {
+    const root = layer.current?.parentElement;
+    if (!open || !root) return;
+    root.setAttribute("data-lightbox", grounded ? "over" : "open");
+    return () => root.removeAttribute("data-lightbox");
+  }, [open, grounded]);
 
   useEffect(() => {
     const element = layer.current;
@@ -244,6 +291,7 @@ export function Lightbox({
           aria-modal="true"
           aria-labelledby={named}
           className="clover-template-lightbox-content"
+          style={ground ? { backgroundColor: ground } : undefined}
         >
           <header className="clover-template-lightbox-header">
             <Back onOut={onClose} />

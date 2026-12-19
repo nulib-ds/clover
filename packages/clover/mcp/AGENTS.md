@@ -54,6 +54,11 @@ viewer app is Clover's Viewer, so Clover's rules hold in it (`packages/clover/AG
   (`viewer.css`, and the `color-scheme` the head declares), so no backdrop shows under a
   frame whose host is in the scheme a person's system prefers. Clover's own ground
   stays what it paints itself, the Body's and a heading's held over what scrolls. The
+  Gallery's lightbox paints none, as Clover's default (Mat, 2026-12-19: "gallery
+  lightboxes appear to open in a black box. make it transparent like it does other
+  backgrounds", then "transparency should be default"), so the host's shows through it
+  too, the grid out of sight behind it, with no rule of the app's own; `preview.spec.ts`
+  holds it, by a screenshot's pixels on Claude's dark gray. The
   page follows the host's theme, never `prefers-color-scheme` by itself; `viewer.spec.ts`
   holds that a person sees the host's ground through the frame, under the system's
   other mode too, by a screenshot's pixels. `prefers-contrast: more` and forced colors

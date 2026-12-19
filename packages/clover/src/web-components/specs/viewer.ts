@@ -49,6 +49,10 @@ export const viewer: ElementSpec = {
     secondary: { prop: "secondary", type: ["summary", "navDate", "none"] },
     summary: { prop: "summary", type: "boolean" },
     "lightbox-items": { prop: "lightboxItems", type: ["slider", "pager"] },
+    "lightbox-background-color": {
+      prop: "lightboxBackgroundColor",
+      type: "string",
+    },
     "aria-label": { prop: "aria-label", type: "string" },
     "aria-labelledby": { prop: "aria-labelledby", type: "string" },
   },
@@ -242,6 +246,10 @@ export const viewerDocs: ElementDocs = {
       description:
         "Gallery: how its lightbox moves on from the view it shows: a short strip of thumbnails (slider), or a pager, Previous, the position and Next.",
       default: "slider",
+    },
+    "lightbox-background-color": {
+      description:
+        "Gallery: its lightbox's background, any CSS color. None unless set: the page shows through, the grid out of sight while it is open; set, the grid stays in sight around it.",
     },
     "aria-label": {
       description:
