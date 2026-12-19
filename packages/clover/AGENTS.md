@@ -2440,8 +2440,16 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   loaded apart threw in `<clover-items>`, 2026-12-19). Its count's list keeps itself in
   view (`ControlMenu`'s `inside`, Mat, 2026-10-31): opened where its corner would put it
   past what clips it (a short Collection label on a phone, the count mid-line), it is
-  moved back in before it is drawn
-  (WCAG 1.4.10). Only the menus that ask are moved: the transport's place themselves
+  moved back in before it is drawn (WCAG 1.4.10). Down its column too (Mat, 2026-12-19,
+  of a before and after: "I like the after"): where its list would run past the foot of
+  the window or of a box around it that clips it (a pager under the Body at the foot of
+  an MCP App's frame, a header pager at the foot of a short window), it opens up
+  (`data-opens="up"`, `Pager.css`), the count and steps at its foot, if all of it fits
+  there; else it takes the side with more room, held to that room, and scrolls; and it
+  is placed again as its height changes while open (an AnnotationCollection's pages
+  arriving), so a focused item is never cut off (2.4.11). About's language menu and the
+  Download menu, which have no styles to open up, are held to the room under their
+  control. Only the menus that ask are moved: the transport's place themselves
   (`media/placeMenu.ts`). Never import `Pager.tsx` where a strip loads. A step is a selection, as the
   slider's arrows' are (`followFocus`, else `onActivate` for members). Position keeps
   its widest count's room (`.clover-pager-room`, `hidden` without the stylesheet), so

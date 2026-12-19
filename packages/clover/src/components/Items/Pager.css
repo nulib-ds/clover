@@ -29,7 +29,8 @@
  * text under the pointer or focused, and focused, the accent's ring. At least `l` tall
  * (past 24px, WCAG 2.5.8). Its popup opens over the pager from its corner, `m` around it
  * (Mat, 2026-10-29), the count and steps on top and the list under them, as wide as a
- * Collection's list in the Panel, and scrolls past its height.
+ * Collection's list in the Panel, and scrolls past its height; at the foot of a frame or
+ * the window, it opens up, the list over them (below).
  */
 /*
  * Over what follows, and open, the count and steps over their popup: the pager is its
@@ -104,9 +105,23 @@
 }
 
 /*
+ * Where its list would run past the foot of what clips it (a pager at the foot of an MCP
+ * App's frame, or of the window), and there is more room over the pager, it opens up
+ * from the same corner (`data-opens="up"`, `ControlMenu`'s `inside`): the count and
+ * steps at its foot, still on top of it, and the list over them, `m` above their row.
+ * Where neither side holds all of it, it takes the one with more room and scrolls.
+ */
+.clover-pager-count > .clover-pager-menu[data-opens="up"] {
+  top: auto;
+  bottom: calc(-1 * var(--clover-space-m));
+  padding-block: 0 var(--clover-pager-menu-head);
+}
+
+/*
  * The list scrolls, under the pager's row, never the popup with it: a long one would pass
  * under the count and steps. Its rings keep their room inside the scrolling box, which
- * runs to the popup's foot (Mat, 2026-10-29: "just allow it to scroll to edge").
+ * runs to the popup's foot (Mat, 2026-10-29: "just allow it to scroll to edge"), or,
+ * opened up, to its top.
  */
 .clover-pager-count > .clover-pager-menu {
   display: flex;
@@ -127,6 +142,11 @@
   padding-block-end: var(--clover-space-m);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.clover-pager-count > .clover-pager-menu[data-opens="up"] > .clover-pager-list {
+  margin-block: 0 calc(-1 * var(--clover-items-ring-room, 4px));
+  padding-block: var(--clover-space-m) var(--clover-items-ring-room, 4px);
 }
 
 /*
@@ -171,6 +191,20 @@
     animation: clover-shade linear both;
     animation-timeline: --clover-pager-list;
     animation-range: 0 var(--clover-space-m);
+  }
+
+  /*
+   * Opened up, the row is under the list: the shadow on the list's foot, cast upward,
+   * hidden once it has scrolled to its end, with nothing more to pass under the row.
+   */
+  .clover-pager-count > .clover-pager-menu[data-opens="up"]::before {
+    top: auto;
+    bottom: calc(
+      var(--clover-pager-menu-head) - var(--clover-items-ring-room, 4px)
+    );
+    background: linear-gradient(to top, rgb(0 0 0 / 0.16), transparent);
+    animation-direction: reverse;
+    animation-range: calc(100% - var(--clover-space-m)) 100%;
   }
 }
 

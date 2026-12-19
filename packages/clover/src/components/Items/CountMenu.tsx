@@ -18,7 +18,9 @@ const ControlMenu = lazy(() => import("../Canvas/ControlMenu"));
  * opens up with the indicator/pager within it"): stepping keeps it open, and it follows.
  * Choosing one goes there and closes it, focus back on the figure; so do Escape, a press
  * outside and another popup opening (WCAG 2.4.3). Where its corner would put it past what
- * clips it (a short Collection title on a phone, the count mid-line), it is moved back in.
+ * clips it (a short Collection title on a phone, the count mid-line), it is moved back in;
+ * where its list would run past the foot (a pager at the foot of an MCP App's frame), it
+ * opens up, the list over the count and steps, or is held to the room there is.
  * A Collection's members (Cookbook 0032) and a content state's targets (0540), in the
  * Default template's header.
  */

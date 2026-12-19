@@ -34,6 +34,19 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   comes whole, in React and as elements alike, and the pagers of a content state's
   targets and an AnnotationCollection's pages load their count's menu the same way.
   Nothing to change.
+- **Items' pager keeps its count's list inside the frame or window.** The list the
+  count opens ("6 / 8") hung under the pager's row, so a pager at the foot of a frame
+  (an MCP App's, where Items is a pager under the Body) or of the window had its list
+  cut off, sometimes with the item in focus. Where the list would run past the foot of
+  the window, or of a box around it that clips it, and all of it fits over the pager, it
+  now opens up, with the count and steps at its foot. Where neither side holds all of
+  it, it takes the side with more room and scrolls. It is placed again as its list grows
+  while open (an AnnotationCollection's pages arriving). Opened up, the menu carries
+  `data-opens="up"`, and where it is held to the room there is, an inline `max-height`.
+  About's language menu and the Panel's Download menu are held to the room under their
+  control the same way. Focus, Escape, a press outside and stepping work as they did.
+  Nothing to change. Budget raised to the next 50 B over what is measured
+  (`build/size-budget.json`), for the rules' few bytes: spacing.css 4,650 B gzip.
 
 ## [4.16.0] - 2026-12-18
 
