@@ -11,6 +11,16 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **Items' pager of a Collection's members shows as an element.** In a `<clover-root>`,
+  `<clover-items layout="pager" of="members">` threw as its code came in
+  (`TypeError: … appendChild is not a function`) and showed nothing, as in a layout of
+  Clover's MCP server. Its count's menu now comes in the pager's own chunk, so the pager
+  comes whole, in React and as elements alike, and the pagers of a content state's
+  targets and an AnnotationCollection's pages load their count's menu the same way.
+  Nothing to change.
+
 ## [4.16.0] - 2026-12-18
 
 ### Added

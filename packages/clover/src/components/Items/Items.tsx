@@ -288,19 +288,9 @@ function MemberItems({
         forwardedRef={forwardedRef}
         steps={stepsOf(items, position, direction, choose)}
         nameKey="informationPanelTabsCollection"
-        position={
-          <CountMenu
-            position={position}
-            total={items.length}
-            list={(chosen) => (
-              <MemberItems
-                layout="list"
-                forwardedRef={null}
-                onSelect={chosen}
-              />
-            )}
-          />
-        }
+        menu={(chosen) => (
+          <MemberItems layout="list" forwardedRef={null} onSelect={chosen} />
+        )}
       />
     );
   }
@@ -394,11 +384,13 @@ export function stepsOf(
  * (a content state's targets, a Collection's members, an AnnotationCollection's pages, a
  * lightbox), so a page whose Items draw a strip never carries them (Mat, 2026-10-30: the
  * Default template's first view under 95 kB; they were 2 kB of it).
+ *
+ * One chunk, the menu drawn by the layout from the list it is handed (`menu`), so the
+ * boundary waits once. A count's menu loaded apart made it wait again once the pager was
+ * drawn, and Preact puts back what it hid with `appendChild`, which the stand-in parent of
+ * an element's portal (`web-components/host.tsx`) lacks: `<clover-items>` threw.
  */
 const PagerLayout = lazy(() => import("./PagerLayout"));
-const CountMenu = lazy(() =>
-  import("./PagerLayout").then(({ CountMenu }) => ({ default: CountMenu })),
-);
 
 /** Items' `pager` layout, standalone or in a Root, as it arrives (`PagerLayout`). */
 export function Pager(props: PagerProps) {
@@ -416,7 +408,7 @@ export function Pager(props: PagerProps) {
  * Collection's line in a header grew as its pager came). Nothing where the pager draws
  * nothing, and nothing without the stylesheet (`hidden`).
  */
-function PagerRoom({ steps, size, className, position }: PagerProps) {
+function PagerRoom({ steps, size, className, menu }: PagerProps) {
   if (steps.total < 2) return null;
   return (
     <span
@@ -425,7 +417,7 @@ function PagerRoom({ steps, size, className, position }: PagerProps) {
       aria-hidden="true"
       hidden
     >
-      <span data-menu={position ? "" : undefined}>
+      <span data-menu={menu ? "" : undefined}>
         {steps.total} / {steps.total}
       </span>
       <span />
