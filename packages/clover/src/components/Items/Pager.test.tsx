@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -184,6 +185,170 @@ describe("Items' pager", () => {
     );
     await screen.findByRole("heading", { name: "A letter" });
     expect(screen.queryByRole("navigation")).toBeNull();
+  });
+});
+
+/*
+ * Where the count's menu lies, as the browser would lay it out (jsdom lays out nothing):
+ * the window's size, and the menu's box under the pager's row, or opened up over it
+ * (`data-opens="up"`, which `Pager.css` lays out). Every other box is empty.
+ */
+function layOut(
+  window: { width: number; height: number },
+  menu: { under: [number, number]; over: [number, number] },
+) {
+  const box = ([top, bottom]: [number, number]) =>
+    ({
+      top,
+      bottom,
+      height: bottom - top,
+      left: 100,
+      right: 420,
+      width: 320,
+      x: 100,
+      y: top,
+    }) as DOMRect;
+  vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(
+    window.width,
+  );
+  vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(
+    window.height,
+  );
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: Element) {
+      if (!this.classList.contains("clover-pager-menu")) return box([0, 0]);
+      return box(this.hasAttribute("data-opens") ? menu.over : menu.under);
+    },
+  );
+}
+
+/** The members' pager's count, opened: its menu, once its list is in it. */
+async function openCount() {
+  render(
+    <Clover.Root iiifContent={shelf} request={{ fetch: mockFetch() }}>
+      <Clover.Label as="h1" />
+      <Clover.Items layout="pager" of="members" />
+    </Clover.Root>,
+  );
+  await screen.findByRole("heading", { name: "Simple Manifest - Book" });
+  const pager = await screen.findByRole("navigation", { name: "Collection" });
+  const count = within(pager).getByRole("button", { name: "Item 1 of 2" });
+  fireEvent.click(count);
+  const menu = await waitFor(() => {
+    const found = document.getElementById(
+      count.getAttribute("aria-controls") ?? "",
+    );
+    expect(found?.querySelector("[role=listbox]")).toBeTruthy();
+    return found!;
+  });
+  return { pager, count, menu };
+}
+
+describe("The pager's count menu", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("opens under the pager's row where all of it fits there", async () => {
+    layOut(
+      { width: 1024, height: 800 },
+      { under: [400, 736], over: [100, 436] },
+    );
+    const { menu } = await openCount();
+    expect(menu).not.toHaveAttribute("data-opens");
+    expect(menu.style.maxHeight).toBe("");
+  });
+
+  /*
+   * A pager at the foot of an MCP App's frame, or of the window: its list, hanging under
+   * its row, ran past the foot, cut off, with the item in focus perhaps under it (WCAG
+   * 2.4.11). It opens up instead, the row at its foot, and keeps every rule it had.
+   */
+  it("opens up where its list would run past the window's foot, keeping focus and keys", async () => {
+    layOut(
+      { width: 1024, height: 600 },
+      { under: [520, 856], over: [220, 556] },
+    );
+    const { pager, count, menu } = await openCount();
+    expect(menu).toHaveAttribute("data-opens", "up");
+    expect(menu.style.maxHeight).toBe("");
+    // Focus on the item shown, the list's one tab stop.
+    const [first, second] = within(menu).getAllByRole("option");
+    expect(first).toHaveAttribute("aria-selected", "true");
+    expect(first).toHaveAttribute("tabindex", "0");
+    expect(second).toHaveAttribute("tabindex", "-1");
+    await waitFor(() => expect(first).toHaveFocus());
+
+    // A step keeps it open, opened up as it was.
+    const next = within(pager).getByRole("button", { name: "Next" });
+    fireEvent.pointerDown(next);
+    fireEvent.click(next);
+    await screen.findByRole("heading", { name: "A letter" });
+    expect(document.getElementById(menu.id)).toBe(menu);
+    expect(menu).toHaveAttribute("data-opens", "up");
+
+    // Escape closes it, focus back on the count.
+    act(() => within(menu).getAllByRole("option")[1].focus());
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(document.getElementById(menu.id)).toBeNull();
+    expect(count).toHaveFocus();
+  });
+
+  it("takes the side with more room, held to it, where neither holds all of it", async () => {
+    // A frame 400px tall: 100px under the row's top, 320px over its foot.
+    layOut(
+      { width: 1024, height: 400 },
+      { under: [300, 636], over: [-16, 320] },
+    );
+    const { menu } = await openCount();
+    expect(menu).toHaveAttribute("data-opens", "up");
+    expect(menu.style.maxHeight).toBe("320px");
+  });
+
+  it("stays under its row, held to the room there, where that side has more", async () => {
+    layOut(
+      { width: 1024, height: 400 },
+      { under: [120, 456], over: [-200, 136] },
+    );
+    const { menu } = await openCount();
+    expect(menu).not.toHaveAttribute("data-opens");
+    expect(menu.style.maxHeight).toBe("280px");
+  });
+
+  /*
+   * An AnnotationCollection's pages arrive as its list reaches them, so the list grows
+   * while it is open: the menu is placed again, and never comes to run past the foot.
+   */
+  it("is placed again as its list grows while it is open", async () => {
+    const watched = new Map<Element, ResizeObserverCallback>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        callback: ResizeObserverCallback;
+        constructor(callback: ResizeObserverCallback) {
+          this.callback = callback;
+        }
+        observe(target: Element) {
+          watched.set(target, this.callback);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const boxes: Parameters<typeof layOut>[1] = {
+      under: [400, 520],
+      over: [280, 400],
+    };
+    layOut({ width: 1024, height: 600 }, boxes);
+    const { menu } = await openCount();
+    expect(menu).not.toHaveAttribute("data-opens");
+
+    boxes.under = [400, 736];
+    boxes.over = [184, 520];
+    act(() => watched.get(menu)?.([], {} as ResizeObserver));
+    await waitFor(() => expect(menu).toHaveAttribute("data-opens", "up"));
+    expect(menu.style.maxHeight).toBe("");
   });
 });
 
