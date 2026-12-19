@@ -13,6 +13,7 @@ import {
   sideOf,
   underBody,
 } from "docs/lib/compose/arrange";
+import { spaced } from "docs/lib/compose/space";
 import type { Structure } from "docs/lib/compose/structure";
 import {
   type Meaning,
@@ -505,7 +506,7 @@ export function fit({
       ok: true,
       rule,
       says: sentence(says),
-      layout: leveled(layout, level),
+      layout: spaced(leveled(layout, level)),
       ...more,
       ...(unmet.length > 0 && { unmet }),
       ...(unknown.length > 0 && { unknown }),

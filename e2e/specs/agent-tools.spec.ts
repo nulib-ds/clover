@@ -16,6 +16,12 @@ import { call, described, holds, open, standIn } from "./stand-in";
 
 const axePath = createRequire(__filename).resolve("axe-core/axe.min.js");
 
+/**
+ * Code with its lines run together, so a tag reads the same whether its attributes
+ * share its line or each have their own, as a spaced Root's `style` gives it.
+ */
+const flat = (code: string) => code.replace(/\s+/g, " ");
+
 /** axe, on the page's first example frame: its serious and critical violations, by rule. */
 async function violations(page: Page) {
   await page.addScriptTag({ path: axePath });
@@ -350,7 +356,7 @@ test("answers a research tool's needs with Clover's parts, what is the page's, a
   expect(code).toContain("\nexport default function CloverLayout() {\n");
   expect(code.trimEnd().endsWith("\n}")).toBe(true);
   for (const address of layout.resources)
-    expect(code).toContain(`<Clover.Root iiifContent="${address}">`);
+    expect(flat(code)).toContain(`<Clover.Root iiifContent="${address}"`);
   // The same needs as a user's own clauses, their words inflected or apart.
   const said = await call(page, "clover_suggest_layout", {
     needs: [
@@ -416,7 +422,9 @@ test("compares resources side by side: suggested, written and previewed, each ti
     ],
   });
   for (const address of resources)
-    expect(written.code).toContain(`<Clover.Root iiifContent="${address}">`);
+    expect(flat(written.code as string)).toContain(
+      `<Clover.Root iiifContent="${address}"`,
+    );
 
   // Previewed, the answer says what it is over, and what it gave each for a title.
   expect(await call(page, "clover_preview_layout", { layout })).toEqual({
@@ -538,7 +546,7 @@ test("previews a resource the agent made, as JSON, and writes it into the code",
   // Its code declares it, as a constant the module holds, and reads it where it is shown.
   const code = preview.locator("code").first();
   await expect(code).toContainText("const resource = {");
-  await expect(code).toContainText("<Clover.Root iiifContent={resource}>");
+  await expect(code).toContainText("<Clover.Root iiifContent={resource}");
 
   expect(await violations(page)).toEqual([]);
 });
@@ -666,7 +674,7 @@ test("previews a gallery the agent made, each of its annotations opening its reg
     code: string;
   };
   expect(react.code).toContain("const resource = {");
-  expect(react.code).toContain("<Clover.Root iiifContent={resource}>");
+  expect(flat(react.code)).toContain("<Clover.Root iiifContent={resource}");
   const html = (await call(page, "clover_compose_layout", {
     ...layout,
     flavor: "html",

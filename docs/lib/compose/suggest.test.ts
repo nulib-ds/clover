@@ -35,13 +35,15 @@ const PAIR = [RESOURCES.wave, RESOURCES.fuji].map(publishedAddress);
 /**
  * A Split with the Body, and Items as a pager, in its first pane, as a fitted layout has
  * it: the pane beside it named for what it holds first, its toggle among the Body's
- * controls.
+ * controls, and what it holds the region's inset from the Body, but a Panel, which keeps
+ * its own, and what sits with one takes the same at its sides (`space.ts`).
  */
 const split = (
   side: { part: string; props?: Record<string, unknown> }[],
   items = false,
 ) => {
   const id = `${side[0].part.toLowerCase()}-pane`;
+  const panel = side.some(({ part }) => part === "Panel");
   return {
     part: "Split",
     children: [
@@ -64,12 +66,37 @@ const split = (
           size: "38.2%",
           min: "14rem",
           max: "24rem",
-          style: { contain: "size", overflowY: "auto" },
+          style: {
+            contain: "size",
+            overflowY: "auto",
+            ...(!panel && { paddingInlineStart: "var(--clover-inset)" }),
+          },
         },
-        children: side,
+        children: panel
+          ? side.map((node) =>
+              node.part === "Panel"
+                ? node
+                : {
+                    ...node,
+                    props: {
+                      ...node.props,
+                      style: { marginInline: "var(--clover-inset)" },
+                    },
+                  },
+            )
+          : side,
       },
     ],
   };
+};
+
+/** The Root's parts `m` apart, in a column (`space.ts`). */
+const SPACED = {
+  style: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "var(--clover-space-m)",
+  },
 };
 
 /** A suggestion that matched, which must hold. */
@@ -120,6 +147,7 @@ describe("suggest", () => {
     // Two parts beside the Body share a Panel; the rest is under them, in no box that
     // scrolls, as text alone there would be out of the keyboard's reach.
     expect(layout).toEqual({
+      root: SPACED,
       parts: [
         split([
           {
@@ -154,7 +182,11 @@ describe("suggest", () => {
             { part: "SplitHandle" },
             {
               part: "SplitPane",
-              props: { size: "24rem", min: "14rem" },
+              props: {
+                size: "24rem",
+                min: "14rem",
+                style: { paddingInlineStart: "var(--clover-inset)" },
+              },
               children: [{ part: "Metadata" }],
             },
           ],
@@ -398,6 +430,7 @@ describe("suggest", () => {
       // In the shape comparing takes: two samples, for the addresses chosen to replace.
       expect(layout, need).toEqual({
         resources: PAIR,
+        root: SPACED,
         parts: [{ part: "Label" }, { part: "Body" }],
       });
       expect(checkLayout(layout).ok, need).toBe(true);
@@ -521,6 +554,7 @@ describe("suggest", () => {
     expect(handled.every((each) => each.capability)).toBe(true);
     expect(layout).toEqual({
       resources: PAIR,
+      root: SPACED,
       parts: [{ part: "Label" }, { part: "Body" }],
     });
     expect(checkLayout(layout).ok).toBe(true);
@@ -649,6 +683,7 @@ describe("suggest", () => {
     // its annotations, under its Body, in a box that scrolls, so the two stay level.
     expect(layout).toEqual({
       resources: PAIR,
+      root: SPACED,
       parts: [
         { part: "Label" },
         { part: "Body" },
@@ -878,6 +913,7 @@ describe("suggest", () => {
     ]);
     expect(result.layout).toEqual({
       resource: "https://example.org/rudolf-hess-nuremberg/manifest.json",
+      root: SPACED,
       parts: [{ part: "Label" }, split([{ part: "Panel" }])],
     });
     expect(checkLayout(result.layout).ok).toBe(true);
@@ -1115,6 +1151,7 @@ describe("suggest", () => {
     expect(lines.layout).toEqual({
       resource:
         "https://example.org/mocks/annotation-collection/collection.json",
+      root: SPACED,
       parts: [
         { part: "Label", props: { as: "h2" } },
         split([{ part: "Annotations" }], true),

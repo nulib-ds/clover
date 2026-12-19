@@ -206,7 +206,14 @@ describe("fit", () => {
   it("runs words to search for where the resource has a search, and says so where not", () => {
     const searched = fit({ structures: [PAGED], searchQuery: " tires " });
     if (!searched.ok || isViewer(searched.layout)) throw new Error("no parts");
-    expect(searched.layout.root).toEqual({ searchQuery: "tires" });
+    expect(searched.layout.root).toEqual({
+      searchQuery: "tires",
+      style: {
+        display: "flex",
+        flexDirection: "column",
+        gap: "var(--clover-space-m)",
+      },
+    });
     const none = fit({
       structures: [read("tagging/manifest.json")],
       searchQuery: "plate",

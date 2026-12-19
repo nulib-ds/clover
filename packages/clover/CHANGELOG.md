@@ -11,6 +11,20 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Changed
+
+- **Clover's MCP server spaces every layout it composes as Clover's templates are**, on
+  Clover's scale: the parts of a `Root` `--clover-space-m` apart, what sits in a pane
+  beside the Body `--clover-inset` from it, clear of the area its handle takes to grab,
+  and resources side by side `--clover-space-m` apart (`1rem` before). The spaces are in
+  each node's `style`, as Clover's custom properties, so the code `clover_compose_layout`
+  writes is spaced as the conversation shows it, and follows a page that sets them. A
+  layout whose own `style` sets a gap, a margin or a padding keeps it. Nothing to change.
+
+  The spacing adds about 1 kB gzip to Clover's MCP command and to its service on AWS
+  Lambda (234,074 to 235,087 B, and 227,763 to 228,756 B). Budgets raised to the next
+  kB (`mcp/build/size-budget.json`): the command 236,000 and the service 229,000.
+
 ### Fixed
 
 - **Items' pager of a Collection's members shows as an element.** In a `<clover-root>`,

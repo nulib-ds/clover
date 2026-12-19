@@ -329,7 +329,11 @@ dc-api-v2?").
   control (`viewer.spec.ts`, "Clover's own parts, laid out as Clover lays them out").
   And a heading or a paragraph takes no margin of the browser's, in a layer before
   Clover's (`@layer page`), so Clover's own rule wins wherever it sets one. A layout of
-  parts has room around it (`data-room`); the Viewer runs to the frame's edges.
+  parts has room around it (`data-room`); the Viewer runs to the frame's edges. Since
+  2026-12-18 the engine writes the same spaces into every layout of parts itself
+  (`space.ts`, "A layout fitted to the question"), so the code a client is given is
+  spaced as the view is; these rules space what it leaves as it is (a box held to a
+  height, whose parts a grid's rows never shrink).
 - **Heights go by the frame's width** (`viewer.css`, "Heights"), since in a frame that
   grows with what it holds the window's height is the frame's own: a Body's
   (`--clover-body-height`), and a whole layout's, the Document template's and the
@@ -1514,6 +1518,17 @@ to search a resource for) and `resources` (several), and, with no `layout`, fits
   number (`annotations-pane-1`), so each toggle names its own. Its name is Clover's
   "More information", in Clover's interface language (Mat, 2026-12-12: "Keep it"),
   never a `label` of the layout's, which would be in the page's language.
+- **Every layout of parts is spaced as Clover's templates are** (Mat, 2026-12-18: "we
+  need to respect the golden ratio spacing using in document and default templates
+  unless explictly told not to. this should just be a skill that clover mcp utlizes by
+  default when composing."): the engine's `spaced` (`docs/lib/compose/space.ts`) writes
+  Clover's spaces into a layout, fitted or given whole, as it is planned, so the view
+  and the code are spaced alike, each space Clover's own property: the Root's parts `m`
+  apart, what sits in a pane beside the Body the region's inset from it
+  (`--clover-inset`, clear of the area the bar's handle takes to grab), a Panel's own
+  inset kept and given to what sits with it, resources side by side `m` apart. A
+  `style` of the layout's own that sets a gap, a margin or a padding is kept, and the
+  Viewer spaces its own.
 - **What a resource cannot meet is said** (`fitted.unmet`), and so are needs Clover has
   nothing by (`fitted.unknown`, with what each might have meant); the answer's `fitted`
   gives the rule and a sentence of what is shown and why. What Clover reads only as it

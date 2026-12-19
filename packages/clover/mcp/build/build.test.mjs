@@ -1063,6 +1063,12 @@ describe("the ready server, over stdio", () => {
             {
               tag: "clover-root",
               attrs: { "iiif-content": resource },
+              // Its parts `m` apart, as Clover's templates space theirs (`space.ts`).
+              style: [
+                ["display", "flex"],
+                ["flex-direction", "column"],
+                ["gap", "var(--clover-space-m)"],
+              ],
               children: [{ tag: "clover-label" }, { tag: "clover-body" }],
             },
           ],

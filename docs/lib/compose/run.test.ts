@@ -236,7 +236,7 @@ describe("runTool", () => {
     const declared = /^const resource = (\{[\s\S]*?^\});$/m.exec(react.code);
     expect(declared).not.toBeNull();
     expect(new Function(`return ${declared![1]};`)()).toEqual(GALLERY);
-    expect(react.code).toContain("<Clover.Root iiifContent={resource}>");
+    expect(react.code).toMatch(/<Clover\.Root\s+iiifContent=\{resource\}\s/);
     expect(named(react.code).every((found) => gallery.includes(found))).toBe(
       true,
     );
