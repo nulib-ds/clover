@@ -9,11 +9,17 @@ import {
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
 import { useLandmarkName } from "../../i18n/useContainerName";
 import { join } from "../../lib/classnames";
+import { CountMenu } from "./CountMenu";
 import type { Forwarded, ItemsProps } from "./Items";
 import { StepButton } from "./Pager";
 import { PositionText, type Steps } from "./Position";
 
-export { CountMenu } from "./CountMenu";
+/**
+ * In place of the count, one that opens a menu of the items: the list it opens (Items'
+ * `layout="list"`), told to close once one is chosen. The count's menu is drawn here, in
+ * the pager's chunk, so the pager comes whole.
+ */
+export type PagerMenu = (chosen: () => void) => React.ReactNode;
 
 export type PagerProps = Omit<
   ItemsProps,
@@ -21,8 +27,8 @@ export type PagerProps = Omit<
 > &
   Forwarded & {
     steps: Steps;
-    /** In place of the count: one that opens a menu of the items. */
-    position?: React.ReactNode;
+    /** In place of the count, one that opens a menu of the items (`PagerMenu`). */
+    menu?: PagerMenu;
     /** The string naming its `nav`, where it is not Items'. */
     nameKey?: string;
   };
@@ -79,7 +85,7 @@ export function ItemsPager({
   className,
   forwardedRef,
   hostLanguage,
-  position,
+  menu,
   nameKey = "itemsLabel",
   size = "large",
   ...rest
@@ -88,8 +94,8 @@ export function ItemsPager({
   as?: React.ElementType;
   forwardedRef?: React.Ref<HTMLElement>;
   hostLanguage?: string;
-  /** In place of the count: one that opens a menu of the items (a content state's targets). */
-  position?: React.ReactNode;
+  /** In place of the count, one that opens a menu of the items (a content state's targets). */
+  menu?: PagerMenu;
   /** The string naming its `nav`, where it is not Items' ("Views", for the targets). */
   nameKey?: string;
   /**
@@ -107,6 +113,11 @@ export function ItemsPager({
   );
   if (steps.total < 2) return null;
   const rtl = steps.direction === "right-to-left";
+  const count = menu ? (
+    <CountMenu position={steps.position} total={steps.total} list={menu} />
+  ) : (
+    <PositionText steps={steps} />
+  );
   return (
     <Tag
       ref={forwardedRef}
@@ -119,7 +130,7 @@ export function ItemsPager({
     >
       {name.node}
       {/* A right-to-left book reads leftwards: "next" on the left, the count on the right. */}
-      {!rtl && (position ?? <PositionText steps={steps} />)}
+      {!rtl && count}
       <StepButton
         steps={steps}
         step={rtl ? "next" : "previous"}
@@ -130,7 +141,7 @@ export function ItemsPager({
         step={rtl ? "previous" : "next"}
         small={size === "small"}
       />
-      {rtl && (position ?? <PositionText steps={steps} />)}
+      {rtl && count}
     </Tag>
   );
 }

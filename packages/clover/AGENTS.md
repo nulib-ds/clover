@@ -2435,9 +2435,12 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   (`Items/PagerLayout.tsx`), loaded where one draws (Mat, 2026-10-30: the Default
   template's pagers draw only for a content state's targets, a Collection's members or
   an AnnotationCollection's pages, and its first view carried them, 2 kB, for every
-  resource). Its count's list keeps itself in view (`ControlMenu`'s `inside`, Mat,
-  2026-10-31): opened where its corner would put it past what clips it (a short
-  Collection label on a phone, the count mid-line), it is moved back in before it is drawn
+  resource). A source hands it the list its count opens (`menu`), and the layout draws
+  the menu, so `Pager`'s boundary waits once (below, "One host per document"; a menu
+  loaded apart threw in `<clover-items>`, 2026-12-19). Its count's list keeps itself in
+  view (`ControlMenu`'s `inside`, Mat, 2026-10-31): opened where its corner would put it
+  past what clips it (a short Collection label on a phone, the count mid-line), it is
+  moved back in before it is drawn
   (WCAG 1.4.10). Only the menus that ask are moved: the transport's place themselves
   (`media/placeMenu.ts`). Never import `Pager.tsx` where a strip loads. A step is a selection, as the
   slider's arrows' are (`followFocus`, else `onActivate` for members). Position keeps
@@ -4305,6 +4308,14 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
     its nearest root's provider, so every context reaches it, and a portal adds to an
     element, never replacing what the page wrote in it. A part waits for a root defined
     after it. `<clover-viewer>` is `alone`: drawn by itself even inside a root.
+  - Preact's portal draws into a stand-in parent that has no `appendChild`. So a
+    `Suspense` boundary with no element of the part's own around it (Items' `Pager` in
+    `<clover-items>`) waits only before its children first draw: one that waits again
+    puts them back with `appendChild`, which throws
+    (`TypeError: … appendChild is not a function`), and the part shows nothing. A lazy
+    chunk holds what it draws (the pager's count menu is `PagerLayout`'s), and a piece
+    loaded later has its own boundary inside an element (`CountMenu`'s `ControlMenu`).
+    `parts.test.tsx` mounts the members pager as an element (2026-12-19).
   - Ids: each element prefixes its own (`clover-<n>-`, `IdPrefixContext`). One tree does
     not make them unique: Preact counts `useId` afresh in each root and each portal, so
     never call `useId` itself (ESLint forbids it; `useUniqueId`, exported for parts of

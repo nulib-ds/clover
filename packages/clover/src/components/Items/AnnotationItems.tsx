@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import { type Forwarded, type ItemsProps, ItemsView, Pager } from "./Items";
-import { CountMenu } from "./CountMenu";
 import type { Steps } from "./Position";
 import { annotationName } from "../../core/annotation-name";
 import {
@@ -122,19 +121,13 @@ export default function AnnotationItems({
         forwardedRef={forwardedRef}
         steps={steps}
         nameKey="informationPanelTabsAnnotations"
-        position={
-          <CountMenu
-            position={position}
-            total={total}
-            list={(chosen) => (
-              <AnnotationItems
-                layout="list"
-                forwardedRef={null}
-                onSelect={chosen}
-              />
-            )}
+        menu={(chosen) => (
+          <AnnotationItems
+            layout="list"
+            forwardedRef={null}
+            onSelect={chosen}
           />
-        }
+        )}
       />
     );
   }

@@ -7,7 +7,6 @@ import {
   Pager,
   stepsOf,
 } from "./Items";
-import { CountMenu } from "./CountMenu";
 import type { ContentTarget } from "../../core/content-state";
 import type { ItemModel } from "../../core/items";
 import type { Manifest } from "../../core/presentation";
@@ -48,19 +47,9 @@ export default function TargetItems({
         forwardedRef={forwardedRef}
         steps={stepsOf(items, position, "left-to-right", choose)}
         nameKey="informationPanelTabsTargets"
-        position={
-          <CountMenu
-            position={position}
-            total={items.length}
-            list={(chosen) => (
-              <TargetItems
-                layout="list"
-                forwardedRef={null}
-                onSelect={chosen}
-              />
-            )}
-          />
-        }
+        menu={(chosen) => (
+          <TargetItems layout="list" forwardedRef={null} onSelect={chosen} />
+        )}
       />
     );
   }
