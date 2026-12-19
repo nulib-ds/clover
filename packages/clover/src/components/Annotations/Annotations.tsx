@@ -631,11 +631,18 @@ const AnnotationSheets = forwardRef<
           const labeled = grouped && Boolean(label[0]?.text);
           const current = all && grouped && shown.includes(sheet.canvasId);
           const labelId = `${id}-${index}`;
+          /*
+           * Each Canvas's annotations, a group named by its Canvas: never a region, which
+           * would put every Canvas in a list of the page's landmarks (Mat, 2026-12-18:
+           * "Make them groups"), as many as it has Canvases, alike side by side. A `div`,
+           * as axe takes any named `section` for a landmark, whatever its role.
+           */
           return (
-            <section
+            <div
               key={sheet.canvasId}
               className="clover-annotations-canvas"
               data-canvas={sheet.canvasId}
+              role={labeled ? "group" : undefined}
               aria-labelledby={labeled ? labelId : undefined}
               aria-current={current ? "true" : undefined}
             >
@@ -678,7 +685,7 @@ const AnnotationSheets = forwardRef<
                   />
                 ))}
               </ol>
-            </section>
+            </div>
           );
         })}
       </div>

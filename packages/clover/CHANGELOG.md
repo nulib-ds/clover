@@ -11,8 +11,57 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.16.0] - 2026-12-18
+
+### Added
+
+- **Views side by side are told apart by their landmarks.** Name each `Root`, `Viewer`
+  or template with `aria-label` (`"1 / 2"`) or `aria-labelledby` (an element of the
+  page's that names it), and on `<clover-root>` and `<clover-viewer>` with the same
+  attributes: it is a group so named, and each landmark in it names itself and then it,
+  "Items 1 / 2", "Contents 1 / 2", "Search 1 / 2", "Information panel 1 / 2", so a
+  screen reader's list of landmarks tells one view's from the next. A page with one view
+  needs nothing. The two elements no longer warn of these attributes.
+
+  Naming them adds 0.25 to 0.35 kB gzip to a template in React (the Default template
+  329 B, Document's 352, the Gallery's 249), 0.25 to 0.7 kB to a page of elements, and
+  at most 21 B to a Canvas, a Timeline or a Scene alone. Budgets raised to the next 50 B
+  over what is measured (`build/size-budget.json`): the Default, Document and Gallery
+  templates 90,050, 93,600 and 34,900 B gzip, and to first view 106,050, 113,750 and
+  56,550, a Timeline to first view 56,900, a Map 51,050 and before MapLibre 27,250,
+  `<clover-viewer>` 141,800, labels alone 38,900, the composed page 115,050, the layout
+  page 139,750, a `<clover-canvas>` alone 98,500, Document's and the Gallery's elements
+  162,000 and 145,250, and `<clover-viewer>`'s own entry 117,350; Clover's MCP command,
+  whose catalog now names the two attributes, 235,000 (`mcp/build/size-budget.json`).
+
+- **`useRootNameId()`**, for a landmark of your own, in a template or a part: where the
+  page names the Root, the id of what holds that name, to give after your landmark's own
+  in its `aria-labelledby`.
+
+  ```jsx
+  function Places() {
+    const id = Clover.useUniqueId();
+    const root = Clover.useRootNameId();
+    return (
+      <nav aria-labelledby={root ? `${id} ${root}` : id}>
+        <h3 id={id}>Places</h3>
+        <ul>{/* The page's own links */}</ul>
+      </nav>
+    );
+  }
+  ```
+
 ### Changed
 
+- **Each Canvas's annotations, Search's results by Canvas, and Download's "This page"
+  and "All pages" are groups, no longer landmarks.** Each is named as it was, with
+  `role="group"`, so a page's landmarks are its parts and not one for every Canvas. Each
+  is a `div`, where each was a `section` (Download's outside its popover). A test or a
+  style that found them by `role="region"`, or as a `section`, finds them by
+  `role="group"`.
+- **A Map's region is named by a hidden element of its own** (`aria-labelledby`), where
+  its canvas had `aria-label`, so the name a page gives its Root can follow it ("Map 1 /
+  2"). Its name is the same.
 - **Clover's MCP server names where its makers are found.** Its requests' `user-agent`
   is `clover-mcp/<version> (https://clover.iiif.library.northwestern.edu)`, a name, a
   version and a contact, as a publisher's policy asks of software that reads it
@@ -21,6 +70,9 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   requests, or of 503 that says how long to wait (`Retry-After`, in seconds or as a
   date) gives the viewer app those seconds, a day at the most (`again`), and the
   service's log says them with the read.
+- **Clover's MCP server numbers every view it sets side by side**, "1 / 2", on its Root
+  or Viewer, shown over the view and read as its name, where it numbered only views whose
+  titles read alike, so each view's landmarks are told from the next's too.
 
 ### Fixed
 

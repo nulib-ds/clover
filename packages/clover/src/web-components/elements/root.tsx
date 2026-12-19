@@ -8,6 +8,11 @@ import {
 } from "../../components/Root/useRootState";
 import type { Clover } from "../../core/clover";
 import { HostLanguageContext } from "../../i18n/hostLanguage";
+import {
+  RootNameContext,
+  useGroupWhenNamed,
+  useRootName,
+} from "../../i18n/rootName";
 import { CloverContext } from "../../react/context";
 import { useHighContrast } from "../../hooks/useHighContrast";
 import { useRootLanguage } from "../../i18n/useRootLanguage";
@@ -60,12 +65,16 @@ function LoadedRoot({
     highContrast,
     onReady,
     renderers,
+    "aria-label": label,
+    "aria-labelledby": labelledBy,
     ...rest
   } = props as unknown as RootStateOptions & {
     lang?: string;
     highContrast?: boolean;
     onReady?: (clover: unknown) => void;
     renderers?: unknown;
+    "aria-label"?: string;
+    "aria-labelledby"?: string;
   };
   // The mode for every part inside, as React's `Root` writes it: the page's, or the reader's.
   const contrast = useHighContrast(highContrast);
@@ -129,16 +138,29 @@ function LoadedRoot({
     () => () => element.removeAttribute("data-status"),
     [element],
   );
+  /*
+   * Its name for the page, its `aria-label` or `aria-labelledby`, which every landmark
+   * inside adds to its own ("Items 1 / 2"), as React's `Root` reads it. Named, the
+   * element is a group where the page gives it no role, as ARIA names no generic element
+   * (`rootName.tsx`).
+   */
+  const name = useRootName(label, labelledBy);
+  useGroupWhenNamed(element, name.named);
 
   return (
     <CloverContext.Provider value={context}>
       <HostLanguageContext.Provider value={root.hostLanguage}>
         <CloverApiContext.Provider value={api}>
-          {children}
-          {createPortal(
-            <Announcer clover={clover} language={language} />,
-            element,
-          )}
+          <RootNameContext.Provider value={name.context}>
+            {children}
+            {createPortal(
+              <>
+                {name.node}
+                <Announcer clover={clover} language={language} />
+              </>,
+              element,
+            )}
+          </RootNameContext.Provider>
         </CloverApiContext.Provider>
       </HostLanguageContext.Provider>
     </CloverContext.Provider>

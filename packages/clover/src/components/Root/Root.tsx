@@ -11,6 +11,7 @@ import {
 import type { CloverRequest } from "../../core/request";
 import type { GestureOptions } from "../../lib/renderer/input/GestureController";
 import { HostLanguageContext } from "../../i18n/hostLanguage";
+import { RootNameContext, useRootName } from "../../i18n/rootName";
 import { join } from "../../lib/classnames";
 import { CloverContext } from "../../react/context";
 import { useRootLanguage } from "../../i18n/useRootLanguage";
@@ -122,26 +123,37 @@ export const Root = forwardRef<HTMLElement, RootProps>(function Root(
   const root = useRootLanguage(ref, rest.lang);
   // The mode for every part inside, by its styles: the page's, or the reader's.
   const contrast = useHighContrast(highContrast);
+  /*
+   * Its name for the page, where several sit side by side: the page's `aria-label` or
+   * `aria-labelledby`, which every landmark inside adds to its own ("Items 1 / 2").
+   * Named, a generic element is a group, as ARIA names none that is not (`rootName.tsx`).
+   */
+  const name = useRootName(rest["aria-label"], rest["aria-labelledby"]);
+  const group = name.named && (Tag === "div" || Tag === "span");
 
   return (
     <CloverContext.Provider value={context}>
       <HostLanguageContext.Provider value={root.hostLanguage}>
-        <Tag
-          ref={root.ref}
-          className={join("clover-root", className)}
-          data-status={status}
-          /*
-           * Until it shows its first content, or why it has none: nothing in a layout is
-           * yet where that content will put it (a title of two lines, a Collection's
-           * line), so a layout may hold its room unseen, as the templates do.
-           */
-          data-pending={shown ? undefined : ""}
-          {...highContrastProps(contrast)}
-          {...rest}
-        >
-          {children}
-          <Announcer clover={context.clover} language={context.language} />
-        </Tag>
+        <RootNameContext.Provider value={name.context}>
+          <Tag
+            ref={root.ref}
+            className={join("clover-root", className)}
+            role={group ? "group" : undefined}
+            data-status={status}
+            /*
+             * Until it shows its first content, or why it has none: nothing in a layout is
+             * yet where that content will put it (a title of two lines, a Collection's
+             * line), so a layout may hold its room unseen, as the templates do.
+             */
+            data-pending={shown ? undefined : ""}
+            {...highContrastProps(contrast)}
+            {...rest}
+          >
+            {children}
+            {name.node}
+            <Announcer clover={context.clover} language={context.language} />
+          </Tag>
+        </RootNameContext.Provider>
       </HostLanguageContext.Provider>
     </CloverContext.Provider>
   );

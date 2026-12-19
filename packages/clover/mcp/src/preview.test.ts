@@ -826,12 +826,19 @@ describe("a layout fitted to the question", () => {
       { address: ADDRESS, type: "Manifest", untrusted: true },
       { address: BOOK, type: "Manifest", untrusted: true },
     ]);
-    // Labeled apart, nothing is said of their titles, and no view is numbered.
+    // Labeled apart, nothing is said of their titles; each view is numbered all the same
+    // (Mat, 2026-12-18: "Number each view"), its Root named so, never its cell.
     expect(JSON.stringify(previewed.answer.notes)).not.toMatch(/same label/);
+    expect(previewed.answer.notes).toContain(
+      "Numbered each view by its place, 1 / 2 to 2 / 2, over it and to a screen reader, in `resources`' order.",
+    );
     expect(grid.children?.map((cell) => cell.attrs)).toEqual([
       undefined,
       undefined,
     ]);
+    expect(
+      grid.children?.map((cell) => cell.children?.[0].attrs?.["aria-label"]),
+    ).toEqual(["1 / 2", "2 / 2"]);
   });
 
   it("numbers resources side by side whose labels read alike, and says which by their places, never their words", async () => {
@@ -845,14 +852,11 @@ describe("a layout fitted to the question", () => {
     });
     const asked = { resources: MANY.slice(0, 4), needs: ["compare"] };
     const previewed = held(await shown(asked, alike));
-    // Each view a group named by its place among them, as places side by side are.
+    // Each view's Root named by its place among them, as places side by side are.
     const [grid] = previewed.view!.elements;
-    expect(grid.children?.map((cell) => cell.attrs)).toEqual(
-      ["1 / 4", "2 / 4", "3 / 4", "4 / 4"].map((name) => ({
-        role: "group",
-        "aria-label": name,
-      })),
-    );
+    expect(
+      grid.children?.map((cell) => cell.children?.[0].attrs?.["aria-label"]),
+    ).toEqual(["1 / 4", "2 / 4", "3 / 4", "4 / 4"]);
     expect(
       grid.children?.map((cell) => cell.children?.[0].attrs?.["iiif-content"]),
     ).toEqual(MANY.slice(0, 4));
@@ -1455,13 +1459,18 @@ describe("an answer, drawn in the resource", () => {
       ["gap", "1rem"],
     ]);
     expect(grid.children?.map(({ tag, attrs }) => ({ tag, attrs }))).toEqual([
-      { tag: "div", attrs: { role: "group", "aria-label": "1 / 2" } },
-      { tag: "div", attrs: { role: "group", "aria-label": "2 / 2" } },
+      { tag: "div", attrs: undefined },
+      { tag: "div", attrs: undefined },
     ]);
     const roots = grid.children!.map((cell) => cell.children![0]);
     expect(roots.map((root) => root.tag)).toEqual([
       "clover-root",
       "clover-root",
+    ]);
+    // Each Root named by its place, a group, which Clover adds to its landmarks' names.
+    expect(roots.map((root) => root.attrs?.["aria-label"])).toEqual([
+      "1 / 2",
+      "2 / 2",
     ]);
     expect(roots.map((root) => root.children)).toEqual([
       [{ tag: "clover-body" }],
@@ -1501,11 +1510,9 @@ describe("an answer, drawn in the resource", () => {
       }),
     );
     const cells = previewed.view!.elements[0].children!;
-    expect(cells.map((cell) => cell.attrs?.["aria-label"])).toEqual([
-      "1 / 3",
-      "2 / 3",
-      "3 / 3",
-    ]);
+    expect(
+      cells.map((cell) => cell.children?.[0].attrs?.["aria-label"]),
+    ).toEqual(["1 / 3", "2 / 3", "3 / 3"]);
     for (const cell of cells) {
       const [viewer] = cell.children!;
       expect(viewer.tag).toBe("clover-viewer");

@@ -862,19 +862,33 @@ test.describe("resources side by side with the same label", () => {
     expect(await violations(page)).toEqual([]);
   });
 
-  test("are not numbered where their labels differ", async ({ page }) => {
+  // Every view side by side is numbered (Mat, 2026-12-18: "Number each view"), so each
+  // view's landmarks are told from the next's by it.
+  test("are numbered all the same where their labels differ, each Root a group so named", async ({
+    page,
+  }) => {
     await open(page, {
       preview: { resources: [LOCAL_BOOK, LOCAL_SECOND], needs: ["compare"] },
     });
     const { answer } = await answered(page);
-    expect(JSON.stringify(answer.notes)).not.toMatch(/same label|numbered/);
-    const viewer = app(page);
-    await expect(
-      viewer.getByRole("heading", { level: 2, name: SECOND_TITLE }),
-    ).toBeVisible();
-    await expect(viewer.getByRole("group", { name: /^\d \/ \d$/ })).toHaveCount(
-      0,
+    expect(JSON.stringify(answer.notes)).not.toMatch(/same label/);
+    expect(answer.notes).toContain(
+      "Numbered each view by its place, 1 / 2 to 2 / 2, over it and to a screen reader, in `resources`' order.",
     );
+    const viewer = app(page);
+    for (const [name, title] of [
+      ["1 / 2", BOOK_TITLE],
+      ["2 / 2", SECOND_TITLE],
+    ]) {
+      const view = viewer.getByRole("group", { name });
+      await expect(
+        view.getByRole("heading", { level: 2, name: title }),
+      ).toBeVisible();
+      expect(await view.evaluate((element) => element.localName)).toBe(
+        "clover-root",
+      );
+      expect(await shownOver(view)).toBe(`"${name}" / ""`);
+    }
   });
 });
 

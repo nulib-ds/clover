@@ -184,15 +184,19 @@ viewer app is Clover's Viewer, so Clover's rules hold in it (`packages/clover/AG
   side go one under the other where the frame is narrow (the engine's `BESIDE` grid;
   1.4.10), with nothing to scroll sideways at 320 pixels. Each is told from the next:
   resources by a title each (the engine's `TITLE_EACH` note, where a layout gives none),
-  and places in one resource, which share a title, each as a group named by its place
-  among them, "1 / 2" (1.3.1, 4.1.2). So are resources whose titles read alike, every
-  view among them (Mat, 2026-12-18: "Yes, number them"; `numbered`, `preview.ts`), and
-  the model is told which share a label, by their places, never their words
-  (`alikeSaid`). A numbered view shows its figure over it as Clover shows a place among
-  many, small, semibold and muted (`Steps.css`), in line with a Viewer's title where it
-  holds one, and the figure is not read again: its text for assistive technology is
-  none, the group's name says it (`viewer.css`). As code, for a host that shows no MCP
-  Apps, nothing is numbered, and the note says their titles read alike. The keyboard
+  and every view numbered by its place among them, "1 / 2" (1.3.1, 4.1.2), places in
+  one resource, which share a title, and resources alike (Mat, 2026-12-18: "Yes, number
+  them", for those whose titles read alike, then "Number each view"; `numbered`,
+  `preview.ts`). The number names each view's Root or Viewer, a group so named, and
+  Clover adds it to every landmark in it ("Items 1 / 2"; `packages/clover/AGENTS.md`,
+  "Views side by side"), so a list of landmarks tells one view's from the next; parts
+  with no Root are in a group of their cell's so named. The model is told the views are
+  numbered, and which share a label, by their places, never their words (`alikeSaid`).
+  A numbered view shows its figure over it as Clover shows a place among many, small,
+  semibold and muted (`Steps.css`), in line with a Viewer's title where it holds one,
+  and the figure is not read again: its text for assistive technology is none, the
+  view's name says it (`viewer.css`). As code, for a host that shows no MCP Apps,
+  nothing is numbered, and the note says which titles read alike. The keyboard
   goes through each view in turn and out again (2.1.2). An annotation made in the
   conversation is text, in Clover's own Tip and list, never markup.
 
@@ -719,7 +723,8 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   is the Canvas, `partOf` the Manifest by the address it was read from, in a
   SpecificResource with a FragmentSelector where it has a region or a time), given
   encoded as the view's content. Places side by side are a content state each, in a
-  view of its own, a group numbered by its place among them ("1 / 2"), where the plan
+  view of its own, its Root or Viewer numbered by its place among them ("1 / 2"), where
+  the plan
   wrote "a Canvas for each region": a content state is what Clover opens at a region
   today.
 - **A resource given whole, as JSON, is first-class** (Mat, 2026-12-12: "any iiiif
@@ -901,12 +906,12 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   (`arrange.ts`), the web read for the app as a tool some 1.6 kB (`clover_read_web`),
   resources given whole as JSON some 0.4 kB, and annotations given as the resource,
   read and suggested for, some 1.3 kB more; nothing of React, the page or the worked
-  questions, and one copy of the SDK. Its budget is `binGzip`, 234,000 B, some 9 kB
-  over what is measured: room for the engine to grow with Clover, a capability or a
-  prop at a time, as `main` grows it in changes that never touch this package, and
-  little enough to catch a second copy of Zod or of the SDK, or a module of the docs
-  that brought React or the page with it. Find what joined it before raising it, and
-  write down what did here.
+  questions, and one copy of the SDK. Its budget is `binGzip`, 235,000 B, set at
+  234,000 B some 9 kB over what was measured: room for the engine to grow with Clover, a
+  capability or a prop at a time, as `main` grows it in changes that never touch this
+  package, and little enough to catch a second copy of Zod or of the SDK, or a module of
+  the docs that brought React or the page with it. Find what joined it before raising
+  it, and write down what did here.
 - **The function** of the service for everyone ("The service for everyone"),
   `dist/mcp/lambda.mjs` (`buildLambda`), built as the command is (`buildServer`): one
   file with all it needs inside it but the library beside it, which no entry names, nor
@@ -924,6 +929,11 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   lean and a video's sound some 0.15 kB (`fit.ts`). The command grew as much, to
   233,447 B of its 234,000. Views numbered where their titles read alike, the same day,
   took them to 227,139 B and 233,550 B.
+  Its requests naming where Clover's makers are found, and passing on how long a site
+  asks to be left (`web.ts`), added some 0.25 kB to each, and every view numbered, with
+  the Root's and the Viewer's `aria-label` and `aria-labelledby` in the catalog, some
+  0.3 kB to the command and 0.37 kB to the function: 227,766 B and 234,078 B, over the
+  command's 234,000 B, which was raised to 235,000 B.
   Measured that day on Node 24, as Lambda runs it, it loads in 42 ms, and the most one
   request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB, which
   the function's 1,024 MB holds.

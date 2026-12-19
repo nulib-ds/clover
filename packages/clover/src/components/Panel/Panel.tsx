@@ -24,7 +24,7 @@ import {
   type SectionsLayout,
   Sections,
 } from "../../ui/Sections";
-import { useContainerName } from "../../i18n/useContainerName";
+import { useLandmarkName } from "../../i18n/useContainerName";
 import { languageProps } from "../../i18n/direction";
 import { useIsomorphicLayoutEffect } from "../../hooks/useIsomorphicLayoutEffect";
 import { useFloatsChain } from "../Split/useFloats";
@@ -260,7 +260,7 @@ export const Panel = forwardRef<HTMLElement, PanelProps>(function Panel(
    * (the Document template's thumbnails, "Items"). A name the host gives it stands; an
    * element that is no landmark takes none, as ARIA forbids naming a generic one.
    */
-  const name = useContainerName(
+  const name = useLandmarkName(
     t("informationPanelTabs"),
     langOf("informationPanelTabs"),
     Boolean(rest["aria-label"] || rest["aria-labelledby"]) ||

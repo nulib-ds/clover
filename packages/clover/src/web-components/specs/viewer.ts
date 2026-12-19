@@ -49,6 +49,8 @@ export const viewer: ElementSpec = {
     secondary: { prop: "secondary", type: ["summary", "navDate", "none"] },
     summary: { prop: "summary", type: "boolean" },
     "lightbox-items": { prop: "lightboxItems", type: ["slider", "pager"] },
+    "aria-label": { prop: "aria-label", type: "string" },
+    "aria-labelledby": { prop: "aria-labelledby", type: "string" },
   },
   properties: [
     "iiifContent",
@@ -240,6 +242,13 @@ export const viewerDocs: ElementDocs = {
       description:
         "Gallery: how its lightbox moves on from the view it shows: a short strip of thumbnails (slider), or a pager, Previous, the position and Next.",
       default: "slider",
+    },
+    "aria-label": {
+      description:
+        'Its name, where several sit side by side ("1 / 2"): a group so named, whose landmarks each add it to their own ("Items 1 / 2").',
+    },
+    "aria-labelledby": {
+      description: "As aria-label, by an element of the page's that names it.",
     },
   },
   properties: {

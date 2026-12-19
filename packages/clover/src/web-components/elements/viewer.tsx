@@ -1,6 +1,11 @@
 import React, { Suspense, lazy, useMemo } from "react";
 
 import type { ViewerProps } from "../../components/Viewer/Viewer";
+import {
+  RootNameContext,
+  useGroupWhenNamed,
+  useRootName,
+} from "../../i18n/rootName";
 import { Default } from "../../templates/default/Default";
 import type { HostedProps } from "../host";
 import { loadRenderers, useLoaded } from "./later";
@@ -62,14 +67,26 @@ const wordOf = (value: string) => value.trim().toLowerCase();
  * does (present, its header; `"false"`, none), but for `"collection"`, Default's
  * `header="collection"`.
  */
-export function ViewerElement({ props }: HostedProps) {
+export function ViewerElement({ hosted, props }: HostedProps) {
+  /*
+   * Its name for the page, where several sit side by side: its `aria-label` or
+   * `aria-labelledby`, which every landmark in its template adds to its own ("Items 1 /
+   * 2"), as a named Root's do. The element is the group, where the page gives it no
+   * role; its template's Root is not named again, which would say the name twice.
+   */
+  const name = useRootName(props["aria-label"], props["aria-labelledby"]);
+  useGroupWhenNamed(hosted.element, name.named);
   const named: Named =
     typeof props.template === "string" && props.template in TEMPLATES
       ? (props.template as Named)
       : "default";
   const given: Record<string, unknown> = Object.fromEntries(
     Object.entries(props).filter(
-      ([name]) => name !== "template" && (ONLY[name]?.includes(named) ?? true),
+      ([prop]) =>
+        prop !== "template" &&
+        prop !== "aria-label" &&
+        prop !== "aria-labelledby" &&
+        (ONLY[prop]?.includes(named) ?? true),
     ),
   );
   const rendering = useLoaded(loadRenderers, Boolean(props.renderers));
@@ -92,11 +109,14 @@ export function ViewerElement({ props }: HostedProps) {
     Partial<ViewerProps>
   >;
   return (
-    <Suspense fallback={null}>
-      <Template
-        {...(given as Partial<ViewerProps>)}
-        iiifContent={props.iiifContent as ViewerProps["iiifContent"]}
-      />
-    </Suspense>
+    <RootNameContext.Provider value={name.context}>
+      <Suspense fallback={null}>
+        <Template
+          {...(given as Partial<ViewerProps>)}
+          iiifContent={props.iiifContent as ViewerProps["iiifContent"]}
+        />
+      </Suspense>
+      {name.node}
+    </RootNameContext.Provider>
   );
 }

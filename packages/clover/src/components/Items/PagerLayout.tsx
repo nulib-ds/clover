@@ -7,7 +7,7 @@ import {
   useHighContrast,
 } from "../../hooks/useHighContrast";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
-import { useContainerName } from "../../i18n/useContainerName";
+import { useLandmarkName } from "../../i18n/useContainerName";
 import { join } from "../../lib/classnames";
 import type { Forwarded, ItemsProps } from "./Items";
 import { StepButton } from "./Pager";
@@ -99,7 +99,7 @@ export function ItemsPager({
   size?: "large" | "small";
 }) {
   const { t, langOf } = useCloverTranslation(undefined, hostLanguage);
-  const name = useContainerName(
+  const name = useLandmarkName(
     t(nameKey),
     langOf(nameKey),
     rest["aria-label"] !== undefined || rest["aria-labelledby"] !== undefined,

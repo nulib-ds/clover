@@ -139,6 +139,8 @@ export function Sheets({
   const { clover, language } = Clover.useClover("Document");
   const sequence = Clover.useSequence();
   const navigation = Clover.useNavigation();
+  // The column's landmark, named by the title, then by the Viewer's name where it has one.
+  const rootName = Clover.useRootNameId();
   const column = useRef<HTMLDivElement>(null);
   const sheetsBox = useRef<HTMLDivElement>(null);
   const live = useRef<HTMLDivElement>(null);
@@ -953,7 +955,9 @@ export function Sheets({
       ref={column}
       className="clover-template-document-column"
       role="region"
-      aria-labelledby={labelledBy}
+      aria-labelledby={
+        labelledBy && rootName ? `${labelledBy} ${rootName}` : labelledBy
+      }
       onKeyDownCapture={(event) => {
         if (open.current || event.altKey || event.ctrlKey || event.metaKey)
           return;

@@ -303,6 +303,13 @@ function DocumentLayout({
    * names its own list.
    */
   const sidebarLang = langOf("templateSidebar");
+  /*
+   * The Viewer's name where the page gives it one ("1 / 2", of several side by side),
+   * which its landmarks name after their own: the sidebar, the pages' column and the
+   * aside, so landmarks side by side are told apart.
+   */
+  const rootName = Clover.useRootNameId();
+  const sidebarNamed = Boolean(sidebarLang || rootName);
   const id = Clover.useUniqueId().replace(/:/g, "");
   /*
    * The title's id, which names the pages' column: past h6, the one the Viewer's group is
@@ -970,15 +977,19 @@ function DocumentLayout({
           data-float={sidebar.over ? "over" : "beside"}
           data-side="start"
           data-open={sidebar.opened}
-          aria-label={sidebarLang ? undefined : t("templateSidebar")}
-          aria-labelledby={sidebarLang ? `${id}-sidebar-name` : undefined}
+          aria-label={sidebarNamed ? undefined : t("templateSidebar")}
+          aria-labelledby={
+            sidebarNamed
+              ? [`${id}-sidebar-name`, rootName].filter(Boolean).join(" ")
+              : undefined
+          }
           size="13rem"
           // On a phone Items slides over the Canvas, so it takes no room from it.
           min={sidebar.over ? undefined : "12rem"}
           max="24rem"
           hidden={!sidebarRoom}
         >
-          {sidebarLang && (
+          {sidebarNamed && (
             <span hidden id={`${id}-sidebar-name`} lang={sidebarLang}>
               {t("templateSidebar")}
             </span>
@@ -1085,7 +1096,9 @@ function DocumentLayout({
           data-section={section}
           className="clover-template-document-aside clover-template-panel"
           data-float={aside.over ? "over" : "beside"}
-          aria-labelledby={`${asideId}-title`}
+          aria-labelledby={[`${asideId}-title`, rootName]
+            .filter(Boolean)
+            .join(" ")}
           // A choice made in it, a press or Enter, as it bubbles (`found`, above).
           onClickCapture={() => {
             choseInAside.current = true;
