@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.16.1] - 2026-12-19
+
 ### Changed
 
 - **Clover's MCP server spaces every layout it composes as Clover's templates are**, on
