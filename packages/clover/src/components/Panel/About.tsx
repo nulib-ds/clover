@@ -25,6 +25,7 @@ import { titleTag, titled } from "../../ui/heading";
 import { Label } from "../Label/Label";
 import { languageProps } from "../../i18n/direction";
 import { readDate } from "../../core/dates";
+import { rightsOf } from "../../core/rights";
 import { partOfCollection, selectVisibleCanvases } from "../../core/selectors";
 // Alone, outside a Panel, its downloads' links in a section of their own, drawn then.
 const DownloadGroups = lazy(() =>
@@ -342,7 +343,7 @@ function AboutContent({
         </Suspense>,
       )}
       {section("aboutProvider", hasAny("provider"), <Provider />)}
-      {section("aboutRights", manifest.rights, <Rights />)}
+      {section("aboutRights", rightsOf(manifest.rights), <Rights />)}
       {section("aboutHomepage", hasAny("homepage"), <Homepage />)}
       {section("aboutSeeAlso", hasAny("seeAlso"), <SeeAlso />)}
       {/*

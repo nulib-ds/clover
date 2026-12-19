@@ -11,6 +11,22 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **A resource whose `rights` is an object opens.** Europeana writes `rights` on its
+  Manifests and Canvases as an object, its `id` the statement's address, where
+  Presentation 3 gives a string. Rights put the object in the page, which threw, so a
+  Viewer, a template or a `Root` with Rights on one showed nothing. Rights, About and an
+  image service's `info.json` now read its `id` as the address. Nothing to change.
+
+  Reading it adds 30 to 54 B gzip to a template in React, which shows Rights in About,
+  and about 0.15 kB to a page of elements with a part that shows a property, in a chunk
+  of its own (`<clover-viewer>` 179 B); a Canvas, a Timeline, a Scene or a Map alone
+  loads none of it. Budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`): `<clover-viewer>` 142,000 B gzip, the layout page 139,900,
+  Document's and the Gallery's elements 162,150 and 145,550, and `<clover-viewer>`'s own
+  entry 117,400.
+
 ## [4.16.1] - 2026-12-19
 
 ### Changed

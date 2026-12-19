@@ -9,6 +9,7 @@ import {
 } from "../../core/thumbnail";
 import { markdownToPlainText } from "../../core/markdown-text";
 import { textLines, toPlainText } from "../../core/text";
+import { rightsOf } from "../../core/rights";
 import { type LanguageMapLike, hrefLangOf, localize } from "../../core/value";
 import { join } from "../../lib/classnames";
 import {
@@ -181,14 +182,17 @@ export function RequiredStatement({
   );
 }
 
-/** `rights`: a link to the license or rights statement. */
+/**
+ * `rights`: a link to the license or rights statement, as `rightsOf` reads it, so an
+ * object that names one, as Europeana writes it, links to its `id`.
+ */
 export function Rights({
   of = "manifest",
   value,
   className,
   ...rest
 }: Omit<PartProps<string>, "as">) {
-  const rights = useProperty<string>(of, "rights", value);
+  const rights = rightsOf(useProperty<unknown>(of, "rights", value));
   if (!rights) return null;
   return (
     <a
