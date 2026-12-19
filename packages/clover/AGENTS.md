@@ -1135,7 +1135,15 @@ every rule below.
   not like the breadcrumb. but we want to retain ability to toggle back obviously to the
   level above it"). Its title is the Manifest's label, the view's under its Body (Mat,
   2026-11-01). It fills the layout's bounds unless `--clover-template-lightbox-inset`,
-  `-backdrop` and `-radius` give it room; the layout positions it.
+  `-backdrop` and `-radius` give it room; the layout positions it. Its panel paints no
+  ground (Mat, 2026-12-19: "transparency should be default"), as a template paints none,
+  unless its `backgroundColor` (the Gallery's `lightboxBackgroundColor`), any CSS color,
+  gives it one. While it is open it marks the layout `data-lightbox`: `open` with no
+  ground, the rest of the layout then out of sight by its opacity, so only the page shows
+  through (still inert, keeping its place and scroll, its announcer and Status still
+  speaking, 4.1.3); `over` with one, the layout in sight around it, dimmed by a backdrop.
+  Set by script before the page paints (a layout effect: Preact's effects run after it),
+  never by `:has()`, which the floor's Chrome 99 and Firefox 97 do not read.
 - **What starts hidden loads when first wanted** (Mat, 2026-10-27): the Gallery's lightbox
   Body (`shared/LightboxView.tsx`, lazy, a busy box in its place meanwhile) and the
   information panel where it starts shut or out of sight, Document's and the lightbox's

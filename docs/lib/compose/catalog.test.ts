@@ -318,6 +318,7 @@ describe("catalog", () => {
       "secondary",
       "summary",
       "lightboxItems",
+      "lightboxBackgroundColor",
     ]);
     expect(findTemplate("Document")?.props.map((prop) => prop.prop)).toContain(
       "defaultSidebarOpen",

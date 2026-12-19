@@ -55,6 +55,7 @@ const ONLY: Record<string, readonly Named[]> = {
   secondary: ["gallery"],
   summary: ["gallery"],
   lightboxItems: ["gallery"],
+  lightboxBackgroundColor: ["gallery"],
 };
 
 /** An attribute's word as an author might write it: any case, spaces around it. */

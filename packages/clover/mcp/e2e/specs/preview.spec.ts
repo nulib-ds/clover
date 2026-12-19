@@ -15,6 +15,7 @@ import {
   fixture,
   json,
   open,
+  pixelAt,
   sent,
   violations,
 } from "./host";
@@ -576,6 +577,101 @@ test.describe("a resource made in the conversation, as JSON", () => {
       .poll(() => displayedWork(page))
       .toMatchObject({ type: "Collection", label: title });
   });
+});
+
+test("opens the Gallery's lightbox on the host's ground, nothing behind it showing through", async ({
+  page,
+}) => {
+  await open(page, {
+    preview: {
+      resource: {
+        "@context": "http://iiif.io/api/presentation/3/context.json",
+        id: "https://iiif.example.org/made/collection",
+        type: "Collection",
+        label: { en: ["Two books, found"] },
+        items: [
+          { id: LOCAL_BOOK, type: "Manifest", label: { en: [BOOK_TITLE] } },
+          {
+            id: LOCAL_SECOND,
+            type: "Manifest",
+            label: { en: [SECOND_TITLE] },
+          },
+        ],
+      },
+    },
+    theme: "dark",
+  });
+  // The host's page on one of the grounds it gives, Claude's dark gray, which Clover's
+  // dark palette's own (#111113) is not: the browser's own dark is too near it to tell.
+  const GROUND = [38, 38, 36];
+  await page.evaluate(() => {
+    document.documentElement.style.background = "#262624";
+  });
+  await answered(page);
+  const viewer = app(page);
+  await expect(viewer.locator("html")).toHaveAttribute("data-host-ground", "");
+  await viewer.getByRole("option").first().click();
+  await expect(viewer.getByRole("dialog")).toBeVisible();
+  await drawn(page);
+
+  // The lightbox's panel paints no ground (Mat, 2026-12-19: "transparency should be
+  // default"), and the rest of the Gallery is out of sight behind it.
+  const look = async () =>
+    (await appFrame(page)).evaluate(() => {
+      const gallery = document.querySelector(".clover-template-gallery")!;
+      const opacity = (selector: string) =>
+        getComputedStyle(gallery.querySelector(`:scope > ${selector}`)!)
+          .opacity;
+      const panel = gallery.querySelector(".clover-template-lightbox-content");
+      return {
+        lightbox: gallery.getAttribute("data-lightbox"),
+        panel: panel && getComputedStyle(panel).backgroundColor,
+        header: opacity(".clover-template-gallery-header"),
+        grid: opacity(".clover-items"),
+      };
+    });
+  expect(await look()).toEqual({
+    lightbox: "open",
+    panel: "rgba(0, 0, 0, 0)",
+    header: "0",
+    grid: "0",
+  });
+
+  // A point in the panel's own room, before Back, and one beside the frame, on the
+  // host's page: the same color, the host's ground.
+  const panel = (await viewer
+    .locator(".clover-template-lightbox-content")
+    .boundingBox())!;
+  const frame = (await page.locator("#app").boundingBox())!;
+  const inside = await pixelAt(
+    page,
+    Math.round(panel.x + 4),
+    Math.round(panel.y + 4),
+  );
+  const outside = await pixelAt(
+    page,
+    Math.round(frame.x - 8),
+    Math.round(panel.y + 4),
+  );
+  for (const [at, value] of inside.entries()) {
+    expect(Math.abs(value - outside[at])).toBeLessThanOrEqual(2);
+    expect(Math.abs(value - GROUND[at])).toBeLessThanOrEqual(2);
+  }
+
+  // Closed, the grid in sight again (by its opacity: a locator counts one of 0 as
+  // visible), and focus back on the cell that opened it.
+  await viewer
+    .getByRole("dialog")
+    .getByRole("button", { name: "Close", exact: true })
+    .click();
+  await expect(viewer.getByRole("dialog")).toHaveCount(0);
+  expect(await look()).toEqual({
+    lightbox: null,
+    panel: null,
+    header: "1",
+    grid: "1",
+  });
+  await expect(viewer.getByRole("option").first()).toBeFocused();
 });
 
 test("opens at an annotation made in the conversation, picked, with its words on the Body", async ({
