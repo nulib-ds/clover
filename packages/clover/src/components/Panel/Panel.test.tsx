@@ -90,6 +90,35 @@ describe("primitives", () => {
     );
   });
 
+  it("link an object that names the rights by its id, as Europeana writes it", async () => {
+    const statement = {
+      id: "http://rightsstatements.org/vocab/InC/1.0/",
+      type: "Text",
+      format: "text/html",
+    };
+    render(
+      <Clover.Root
+        iiifContent={{
+          ...manifest,
+          rights: statement,
+          items: [{ ...manifest.items[0], rights: statement }],
+        }}
+      >
+        <Clover.Rights />
+        <Clover.Rights of="canvas" />
+        <Clover.Panel />
+      </Clover.Root>,
+    );
+    const panel = await screen.findByRole("tabpanel", { name: "About" });
+    expect(
+      await within(panel).findByRole("heading", { name: "Rights" }),
+    ).toBeInTheDocument();
+    const links = screen.getAllByRole("link", { name: statement.id });
+    expect(links).toHaveLength(3);
+    for (const link of links)
+      expect(link).toHaveAttribute("href", statement.id);
+  });
+
   it("show HTML as text at once, then as sanitized HTML", async () => {
     render(<Clover.Summary value={manifest.summary} />);
     // Plain text first: tags gone, entities decoded.

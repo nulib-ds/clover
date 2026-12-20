@@ -54,10 +54,10 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and handing a stream to its player makes a Timeline's first view 0.2 kB heavier.
   Budgets raised to the next 50 B over what is measured (`build/size-budget.json`): a
   Canvas alone 46,600 B gzip, and to first view 53,800; a Timeline 30,300, and to first
-  view 57,100; the Default and Document templates 90,150 and 93,700, and to first view
-  106,200 and 113,900; `<clover-viewer>` 142,000; the composed page 115,200; the layout
-  page 139,900; a `<clover-canvas>` alone 98,650; Document's element 162,150; and
-  `<clover-viewer>`'s own entry 117,550.
+  view 57,150; the Default and Document templates 90,200 and 93,700, and to first view
+  106,200 and 113,900; `<clover-viewer>` 142,150; the composed page 115,200; the layout
+  page 140,050; a `<clover-canvas>` alone 98,650; Document's and the Gallery's elements
+  162,350 and 145,750; and `<clover-viewer>`'s own entry 117,550.
 
 - **Clover for MCP servers plays MPEG-DASH streams** in a conversation. Its viewer app
   asks the server for an MPD and its segments, as it does for an HLS stream's playlists
@@ -89,6 +89,21 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   141,950, labels alone 39,000, the composed page 115,150, the layout page 139,850, a
   `<clover-canvas>` alone 98,550, Document's and the Gallery's elements 162,100 and
   145,550, and `<clover-viewer>`'s own entry 117,450.
+
+- **A resource whose `rights` is an object opens.** Europeana writes `rights` on its
+  Manifests and Canvases as an object, its `id` the statement's address, where
+  Presentation 3 gives a string. Rights put the object in the page, which threw, so a
+  Viewer, a template or a `Root` with Rights on one showed nothing. Rights, About and an
+  image service's `info.json` now read its `id` as the address. Nothing to change.
+
+  Reading it adds 20 to 57 B gzip to a template in React, which shows Rights in About,
+  and about 0.15 kB to a page of elements with a part that shows a property, in a chunk
+  of its own (`<clover-viewer>` 154 B); a Canvas, a Timeline, a Scene or a Map alone
+  loads none of it. Budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`): the Default, Document and Gallery templates 90,100, 93,650
+  and 35,100 B gzip, and to first view the Default and Gallery templates 106,150 and
+  56,750; `<clover-viewer>` 142,100; the layout page 140,000; Document's and the
+  Gallery's elements 162,250 and 145,700; and `<clover-viewer>`'s own entry 117,500.
 
 ## [4.16.1] - 2026-12-19
 
