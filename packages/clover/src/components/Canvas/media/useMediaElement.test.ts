@@ -10,6 +10,15 @@ import {
 
 vi.mock("hls.js", () => import("../testing/hls"));
 
+// Clover's DASH player, as far as the element drives it: what it is given, and its end.
+const dash = vi.hoisted(() => ({ play: vi.fn(), destroy: vi.fn() }));
+vi.mock("./dash/player", () => ({
+  playDash: (...args: unknown[]) => {
+    dash.play(...args);
+    return { destroy: dash.destroy };
+  },
+}));
+
 const media = (src: string, format?: string): MediaPlacement => ({
   id: src,
   kind: "video",
@@ -20,6 +29,7 @@ const media = (src: string, format?: string): MediaPlacement => ({
 });
 
 const STREAM = "https://example.org/stream/master.m3u8";
+const MPD = "https://example.org/vod/film.mp4/manifest.mpd";
 
 beforeAll(() => {
   // jsdom has no media pipeline.
@@ -149,6 +159,124 @@ describe("useMediaElement", () => {
       expect(result.current?.getAttribute("src")).toBe(STREAM),
     );
     expect(hls.attachMedia).not.toHaveBeenCalled();
+  });
+
+  it("plays DASH through Clover's own player, with the page's request and the defined language", async () => {
+    const request = {
+      fetch: vi.fn(),
+      headers: { Authorization: "Bearer token" },
+    };
+    const { result } = renderHook(() =>
+      useMediaElement(media(MPD, "application/dash+xml"), {
+        request,
+        language: "it",
+      }),
+    );
+    await waitFor(() => expect(dash.play).toHaveBeenCalled());
+    const [[video, src, options]] = dash.play.mock.calls;
+    expect(video).toBe(result.current);
+    expect(src).toBe(MPD);
+    expect(options.request()).toBe(request);
+    expect(options.language).toBe("it");
+    // The player gives the element its address: a blob of its Media Source.
+    expect(result.current?.getAttribute("src")).toBeNull();
+    expect(hls.loadSource).not.toHaveBeenCalled();
+  });
+
+  it("says at the element when its DASH player gives up, and lets the player go with it", async () => {
+    const { result, unmount } = renderHook(() =>
+      useMediaElement(media(MPD), {}),
+    );
+    await waitFor(() => expect(dash.play).toHaveBeenCalled());
+    const video = result.current!;
+    const sent = vi.fn();
+    video.addEventListener(STREAM_FAILED, sent);
+    const [[, , { failed }]] = dash.play.mock.calls;
+    failed(
+      new Error("https://example.org/vod/film.mp4/manifest.mpd answered 404"),
+    );
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(streamFailed(video)).toBe(true);
+    unmount();
+    expect(dash.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the cues of a DASH stream's WebVTT file on its track, through Clover's captions reader", async () => {
+    vi.stubGlobal(
+      "VTTCue",
+      class {
+        id = "";
+        constructor(
+          public startTime: number,
+          public endTime: number,
+          public text: string,
+        ) {}
+      },
+    );
+    const page = vi.fn(
+      async () => new Response("WEBVTT\n\n00:00.000 --> 00:01.500\nHello\n"),
+    );
+    renderHook(() => useMediaElement(media(MPD), { request: { fetch: page } }));
+    await waitFor(() => expect(dash.play).toHaveBeenCalled());
+    const [[, , { captions }]] = dash.play.mock.calls;
+    const track = { addCue: vi.fn() } as unknown as TextTrack;
+    captions(track, "https://example.org/vod/captions-en.vtt");
+    await waitFor(() => expect(track.addCue).toHaveBeenCalledTimes(1));
+    expect(page).toHaveBeenCalledWith(
+      "https://example.org/vod/captions-en.vtt",
+      expect.anything(),
+    );
+    expect(vi.mocked(track.addCue).mock.calls[0][0]).toMatchObject({
+      startTime: 0,
+      endTime: 1.5,
+      text: "Hello",
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it("puts a DASH stream's own cues on their track as WebVTT's are, and gives back those it made", async () => {
+    vi.stubGlobal(
+      "VTTCue",
+      class {
+        id = "";
+        line: number | "auto" = "auto";
+        snapToLines = true;
+        constructor(
+          public startTime: number,
+          public endTime: number,
+          public text: string,
+        ) {}
+      },
+    );
+    const { unmount } = renderHook(() => useMediaElement(media(MPD), {}));
+    await waitFor(() => expect(dash.play).toHaveBeenCalled());
+    const [[, , { cues }]] = dash.play.mock.calls;
+    const track = { addCue: vi.fn() } as unknown as TextTrack;
+    const made = cues(track, [
+      { id: "1", start: 1, end: 2, settings: "line:85%", raw: "HI" },
+      { start: 2, end: 3, settings: "", raw: "<i>Hello</i>" },
+    ]);
+    expect(vi.mocked(track.addCue).mock.calls.map(([cue]) => cue)).toEqual(
+      made,
+    );
+    expect(made).toMatchObject([
+      {
+        id: "1",
+        startTime: 1,
+        endTime: 2,
+        text: "HI",
+        line: 85,
+        snapToLines: false,
+      },
+      { id: "", startTime: 2, endTime: 3, text: "<i>Hello</i>" },
+    ]);
+    // None once the element is let go.
+    unmount();
+    expect(
+      cues(track, [{ start: 3, end: 4, settings: "", raw: "Late" }]),
+    ).toEqual([]);
+    expect(track.addCue).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
   });
 
   it("plays other video directly, without loading hls.js", async () => {

@@ -1,9 +1,10 @@
 /**
  * How Clover asks for things: one setting for every request it makes — the IIIF resource,
- * referenced annotation pages, `info.json`, tiles, captions and HLS segments.
+ * referenced annotation pages, `info.json`, tiles, captions, and a stream's playlists, MPD
+ * and segments (HLS, MPEG-DASH).
  *
  * A `<video>` or `<img>` element cannot send headers, so where Clover must use one (media
- * without HLS, an image served without CORS) only `credentials` applies.
+ * by its file, native HLS, an image served without CORS) only `credentials` applies.
  */
 export interface CloverRequest {
   /** Cookies and HTTP authentication: `"include"` sends them cross-origin. */

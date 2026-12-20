@@ -9,6 +9,7 @@ import { type ViewingDirection, resolveDirection } from "../../core/sequence";
 import type { ThumbnailSource } from "../../core/thumbnail";
 import { asArray } from "../../lib/asArray";
 import { startingLanguage } from "../../i18n/languages";
+import { isDash, playsDash } from "../../lib/dash";
 import { isHls } from "../../lib/hls";
 
 export { type ViewingDirection, resolveDirection };
@@ -279,13 +280,16 @@ const testers: Partial<Record<"audio" | "video", HTMLMediaElement>> = {};
  * Whether a Choice's item is offered: not a recording this browser says it cannot play
  * (`canPlayType` answering "", neither "probably" nor "maybe"; Mat, 2026-10-29), which
  * the Choice menu lists disabled. Where nothing can be asked (no `format`, no
- * `canPlayType`, a server), it is offered; and HLS, which Clover's own player plays
- * whatever the browser answers.
+ * `canPlayType`, a server), it is offered; and HLS, which hls.js plays whatever the
+ * browser answers. DASH, which no browser says it plays, is offered where Clover's own
+ * player can play it (`playsDash`), so a Choice opens HLS in its place on an iPhone
+ * older than iOS 17.1.
  */
 export function playsHere(item: ChoiceGroup["items"][number]): boolean {
   if (item.type !== "Video" && !isSound(item.type)) return true;
   if (!item.format || isHls(item.id, item.format)) return true;
   if (typeof document === "undefined") return true;
+  if (isDash(item.id, item.format)) return playsDash();
   const kind = item.type === "Video" ? "video" : "audio";
   const tester = (testers[kind] ??= document.createElement(kind));
   if (typeof tester.canPlayType !== "function") return true;

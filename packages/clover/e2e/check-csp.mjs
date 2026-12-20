@@ -12,12 +12,14 @@
  *   node e2e/check-csp.mjs [chromium|firefox|webkit] [page]
  *
  * Run `npm run build -w @nulib/clover` first. The resources are the docs' mocks, served
- * from `public/mocks` at their published addresses, and the Cookbook's video on
- * fixtures.iiif.io, so it needs the network. Every playback stays muted.
+ * from `public/mocks` at their published addresses, the Cookbook's video on
+ * fixtures.iiif.io, so it needs the network, and a DASH stream from the page's own host
+ * (Clover's stream fixture, `mcp/e2e/fixtures/stream/`). Every playback stays muted.
  */
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -43,6 +45,9 @@ const MOCKS = "https://clover.iiif.library.northwestern.edu/mocks";
 const VIDEO = `${MOCKS}/transcripts/manifest.json`;
 const PLACE = `${MOCKS}/navplace/manifest.json`;
 const RECORDING = `${MOCKS}/hindenburg/manifest.json`;
+/** A Manifest of one Canvas painted by a DASH stream, both on the page's own host. */
+const STREAMS = "http://localhost:4330/streams";
+const DASH = `${STREAMS}/manifest.json`;
 const STRICT =
   "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https:; " +
   "media-src 'self' https:; connect-src 'self' https:; font-src 'self' https:; " +
@@ -70,6 +75,15 @@ const PAGES = {
    */
   recording: {
     react: react(`<Clover.Timeline iiifContent="${RECORDING}" />`),
+    stream: true,
+    allow: { "media-src": "blob:" },
+  },
+  /*
+   * A DASH stream, which Clover's own player plays through Media Source Extensions too,
+   * its MPD read as XML through Clover's Trusted Types policy.
+   */
+  "dash stream": {
+    react: react(`<Clover.Canvas iiifContent="${DASH}" />`),
     stream: true,
     allow: { "media-src": "blob:" },
   },
@@ -106,6 +120,56 @@ const page = (title, head, body) =>
 writeFileSync(
   join(app, "page.css"),
   "clover-viewer, clover-map { display: block } .tall { height: 640px }\n",
+);
+// The DASH stream: six seconds of VP9 in three parts, its MPD, and a Manifest that paints it.
+mkdirSync(join(app, "streams"), { recursive: true });
+for (const file of [
+  "video.mpd",
+  "init.mp4",
+  "part-0.m4s",
+  "part-1.m4s",
+  "part-2.m4s",
+])
+  copyFileSync(
+    join(pkg, "mcp/e2e/fixtures/stream", file),
+    join(app, "streams", file),
+  );
+const streamSize = { width: 160, height: 120, duration: 6 };
+writeFileSync(
+  join(app, "streams/manifest.json"),
+  JSON.stringify({
+    "@context": "http://iiif.io/api/presentation/3/context.json",
+    id: DASH,
+    type: "Manifest",
+    label: { en: ["Dickson Greeting, as a DASH stream"] },
+    items: [
+      {
+        id: `${STREAMS}/canvas`,
+        type: "Canvas",
+        ...streamSize,
+        items: [
+          {
+            id: `${STREAMS}/canvas/page`,
+            type: "AnnotationPage",
+            items: [
+              {
+                id: `${STREAMS}/canvas/painting`,
+                type: "Annotation",
+                motivation: "painting",
+                body: {
+                  id: `${STREAMS}/video.mpd`,
+                  type: "Video",
+                  format: "application/dash+xml",
+                  ...streamSize,
+                },
+                target: `${STREAMS}/canvas`,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }),
 );
 for (const [name, { react: code, markup }] of Object.entries(PAGES)) {
   if (only && name !== only) continue;
@@ -152,6 +216,10 @@ const TYPES = {
   ".mjs": "text/javascript",
   ".css": "text/css",
   ".html": "text/html",
+  ".json": "application/json",
+  ".mpd": "application/dash+xml",
+  ".mp4": "video/mp4",
+  ".m4s": "video/iso.segment",
 };
 let policy = "";
 const server = createServer((request, response) => {

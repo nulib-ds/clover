@@ -31,6 +31,9 @@ export const SOUND_TITLE = "Two seconds of silence";
 /** Streaming media (`m3u8`): six seconds of that video, in three parts. */
 export const LOCAL_STREAM = `${LOCAL}/stream.json`;
 export const STREAM_TITLE = "Dickson Greeting, as a stream";
+/** The same parts as an MPEG-DASH stream, under an MPD. */
+export const LOCAL_DASH = `${LOCAL}/stream-dash.json`;
+export const DASH_TITLE = "Dickson Greeting, as a DASH stream";
 /** That stream, its playlist at an address that redirects to where it is. */
 export const MOVED_STREAM = `${LOCAL}/stream-moved.json`;
 /** That video's Manifest, its file at an address the ready server does not read. */

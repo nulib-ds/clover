@@ -32,14 +32,23 @@ const dist = resolve(root, "dist");
  * chunks are left out. `also` adds exports of another entry, `[exports, entry]`, for what
  * a page imports together. `onDemand` measures instead what loads later, from the lazy
  * chunks it matches (MapLibre's), not everything lazy (the upgrader loads with any
- * content). `draws` adds the lazy chunks a page loads to its first view, each a pattern
+ * content), but for the lazy chunks `apart` matches, which only some pages load, and
+ * those `after` matches, with what they import, which a page has loaded already (a
+ * reader of a DASH stream's own captions, after its player). `draws` adds the lazy chunks a page loads to its first view, each a pattern
  * for a lazy module, with what they import; `sheets` adds stylesheets, as one file, as an
  * app's bundler joins them.
  */
 async function initialGzip(
   exports,
   entry = "index.mjs",
-  { onDemand = null, also = null, draws = null, sheets = null } = {},
+  {
+    onDemand = null,
+    apart = null,
+    after = null,
+    also = null,
+    draws = null,
+    sheets = null,
+  } = {},
 ) {
   const line = (names, file) =>
     `export { ${names} } from ${JSON.stringify(resolve(dist, file))};`;
@@ -81,24 +90,45 @@ async function initialGzip(
       : 0;
     return { size: sum([...initial, ...drawn]) + styles, bundle };
   }
+  // A lazy chunk by its facade, or by the modules it holds where Rollup gives it none (a
+  // chunk other lazy chunks import from: the DASH player's, which its readers share).
+  const lazy = (pattern) =>
+    [...chunks.values()].filter(
+      (chunk) =>
+        pattern &&
+        chunk.isDynamicEntry &&
+        (chunk.facadeModuleId
+          ? pattern.test(chunk.facadeModuleId)
+          : chunk.moduleIds.some((id) => pattern.test(id))),
+    );
+  // What the page has loaded already: up front, and what `after` names with its imports.
+  const loaded = new Set(initial);
+  const load = (fileName) => {
+    if (loaded.has(fileName) || !chunks.has(fileName)) return;
+    loaded.add(fileName);
+    chunks.get(fileName).imports.forEach(load);
+  };
+  lazy(after).forEach((chunk) => load(chunk.fileName));
+  const away = new Set(lazy(apart).map((chunk) => chunk.fileName));
   const later = new Set();
-  // Never back through what the page loaded up front, and on to everything it loads later.
+  // Never back through what the page loaded, and on to everything it loads later.
   const reach = (fileName) => {
-    if (later.has(fileName) || !chunks.has(fileName) || initial.has(fileName))
+    if (
+      later.has(fileName) ||
+      !chunks.has(fileName) ||
+      loaded.has(fileName) ||
+      away.has(fileName)
+    )
       return;
     later.add(fileName);
     const chunk = chunks.get(fileName);
     [...chunk.imports, ...chunk.dynamicImports].forEach(reach);
   };
-  for (const chunk of chunks.values()) {
-    if (chunk.isDynamicEntry && onDemand.test(chunk.facadeModuleId ?? "")) {
-      reach(chunk.fileName);
-    }
-  }
-  return {
-    size: sum([...later].filter((fileName) => !initial.has(fileName))),
-    bundle,
-  };
+  const found = lazy(onDemand);
+  // A pattern that finds nothing measures nothing.
+  if (!found.length) throw new Error(`${onDemand} matches no lazy chunk`);
+  found.forEach((chunk) => reach(chunk.fileName));
+  return { size: sum(later), bundle };
 }
 
 /**
@@ -163,6 +193,10 @@ const FIRST_VIEW = {
   ],
 };
 
+/** Clover's DASH player, and the readers of a stream's own captions it loads apart. */
+const DASH_PLAYER = /\/components\/Canvas\/media\/dash\/player\.mjs$/;
+const DASH_CAPTIONS = /\/components\/Canvas\/media\/dash\/(text|cea608)\.mjs$/;
+
 /** What is measured: `[name, budget key, exports, entry, options]`. */
 const BUNDLES = [
   ["Canvas initial JS", "canvasInitialGzip", "Canvas"],
@@ -187,6 +221,22 @@ const BUNDLES = [
     "Scene",
     "index.mjs",
     { onDemand: /\/components\/Scene\/cloverEngine\.mjs$/ },
+  ],
+  // What a Canvas loads as a DASH stream plays: Clover's own player, and the MPD's reader.
+  [
+    "Clover's DASH player, on a stream",
+    "dashOnDemandGzip",
+    "Canvas",
+    "index.mjs",
+    { onDemand: DASH_PLAYER, apart: DASH_CAPTIONS },
+  ],
+  // And for a stream with its own captions, their readers besides (WebVTT and TTML, CEA-608).
+  [
+    "Clover's DASH captions, on a stream with its own",
+    "dashCaptionsOnDemandGzip",
+    "Canvas",
+    "index.mjs",
+    { onDemand: DASH_CAPTIONS, after: DASH_PLAYER },
   ],
   // `import Viewer from "@nulib/clover"`: a shell. `<Viewer />` loads Default later.
   ["Viewer shell", "viewerShellGzip", "default"],

@@ -565,6 +565,22 @@ describe("startingChoices", () => {
     ).toBe(true);
   });
 
+  it("offers DASH where Clover's own player can play it, whatever the browser answers", () => {
+    canPlay.mockImplementation(() => "");
+    const dash = {
+      id: "https://example.org/vod/film.mp4/manifest.mpd",
+      type: "Video",
+      format: "application/dash+xml",
+    };
+    vi.stubGlobal("MediaSource", { isTypeSupported: () => true });
+    expect(playsHere(dash)).toBe(true);
+    // An iPhone before iOS 17.1: HLS in its place, where a Choice offers it.
+    vi.stubGlobal("MediaSource", undefined);
+    vi.stubGlobal("ManagedMediaSource", undefined);
+    expect(playsHere(dash)).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
   it("leaves it on its first where every item is disabled", () => {
     canPlay.mockImplementation(() => "");
     expect(startingChoices(findChoices(items(choiceAv)))).toEqual({});

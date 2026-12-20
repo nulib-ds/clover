@@ -269,6 +269,12 @@ Each WebVTT file is offered for what its annotation `provides`:
 `transcript` alone only in the [Transcript](/docs/transcript). A file that provides
 nothing is captions.
 
+A Canvas plays what the browser's video element plays, HLS streams through hls.js, and
+MPEG-DASH streams through Clover's own player. A stream's own captions and subtitles are
+offered after the Manifest's: those an HLS stream carries, and an MPEG-DASH stream's,
+whether its MPD names a WebVTT or TTML file, its segments carry WebVTT or TTML, or its
+video carries CEA-608 captions.
+
 <Example>
 <div style={{ height: 420 }}>
   <CloverCanvas iiifContent="https://clover.iiif.library.northwestern.edu/mocks/transcripts/manifest.json" />
