@@ -44,13 +44,14 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Viewer, a template or a `Root` with Rights on one showed nothing. Rights, About and an
   image service's `info.json` now read its `id` as the address. Nothing to change.
 
-  Reading it adds 30 to 54 B gzip to a template in React, which shows Rights in About,
+  Reading it adds 20 to 57 B gzip to a template in React, which shows Rights in About,
   and about 0.15 kB to a page of elements with a part that shows a property, in a chunk
-  of its own (`<clover-viewer>` 179 B); a Canvas, a Timeline, a Scene or a Map alone
+  of its own (`<clover-viewer>` 154 B); a Canvas, a Timeline, a Scene or a Map alone
   loads none of it. Budgets raised to the next 50 B over what is measured
-  (`build/size-budget.json`): `<clover-viewer>` 142,000 B gzip, the layout page 139,900,
-  Document's and the Gallery's elements 162,150 and 145,550, and `<clover-viewer>`'s own
-  entry 117,400.
+  (`build/size-budget.json`): the Default, Document and Gallery templates 90,100, 93,650
+  and 35,100 B gzip, and to first view the Default and Gallery templates 106,150 and
+  56,750; `<clover-viewer>` 142,100; the layout page 140,000; Document's and the
+  Gallery's elements 162,250 and 145,700; and `<clover-viewer>`'s own entry 117,500.
 
 ## [4.16.1] - 2026-12-19
 
