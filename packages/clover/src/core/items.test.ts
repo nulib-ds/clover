@@ -44,4 +44,40 @@ describe("items", () => {
       "https://example.org/m2",
     ]);
   });
+
+  it("links a member only by an address Clover follows: its homepage, else its own, else none", () => {
+    const script = "javascript:alert(document.domain)";
+    const items = itemsOfCollection({
+      type: "Collection",
+      id: "https://example.org/c",
+      items: [
+        {
+          id: "https://example.org/m1",
+          type: "Manifest",
+          label: { en: ["One"] },
+          homepage: [{ id: script, type: "Text", language: ["en"] }],
+        },
+        { id: script, type: "Manifest", label: { en: ["Two"] } },
+        {
+          id: "urn:example:three",
+          type: "Manifest",
+          label: { en: ["Three"] },
+          homepage: [
+            { id: "https://example.org/three", type: "Text", language: ["fr"] },
+          ],
+        },
+      ],
+    } as any);
+    expect(
+      items.map(({ id, href, hrefLang }) => ({ id, href, hrefLang })),
+    ).toEqual([
+      // Linked to its own address, so the homepage's language is not the link's.
+      { id: "https://example.org/m1", href: "https://example.org/m1" },
+      {
+        id: "urn:example:three",
+        href: "https://example.org/three",
+        hrefLang: "fr",
+      },
+    ]);
+  });
 });

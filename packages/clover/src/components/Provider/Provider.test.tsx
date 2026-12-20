@@ -84,6 +84,36 @@ describe("Provider", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });
 
+  it("shows a provider unlinked, but by its first homepage Clover follows", () => {
+    const script = "javascript:alert(document.domain)";
+    const { container } = render(
+      <Clover.Provider
+        value={[
+          {
+            ...library,
+            homepage: [{ ...library.homepage[0], id: script }],
+          },
+          {
+            ...unnamed,
+            homepage: [{ id: script, type: "Text" }, ...unnamed.homepage],
+          },
+        ]}
+      />,
+    );
+    const [first, second] = screen.getAllByRole("listitem");
+    expect(within(first).queryByRole("link")).toBeNull();
+    expect(within(first).getByText("Bibliothèque d'exemple")).toBeVisible();
+    expect(first.querySelector(".clover-provider-content img")).toHaveAttribute(
+      "src",
+      "https://example.org/logo.png",
+    );
+    expect(within(second).getByRole("link")).toHaveAttribute(
+      "href",
+      "https://example.org/press/",
+    );
+    expect(container.querySelector(`[href^="javascript"]`)).toBeNull();
+  });
+
   it("names a provider with no name of its own by its homepage", () => {
     render(<Clover.Provider value={unnamed} />);
     expect(screen.getByRole("link", { name: "The press" })).toHaveAttribute(

@@ -8,6 +8,7 @@ import React, {
   useSyncExternalStore,
 } from "react";
 
+import { followable } from "../../core/followable";
 import { toPlainText } from "../../core/text";
 import { type LanguageMapLike, hrefLangOf, localize } from "../../core/value";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
@@ -59,11 +60,16 @@ const isAgent = (value: unknown): value is Json =>
 const isImage = (value: unknown): value is Json =>
   Boolean(value) && typeof (value as Json).id === "string";
 
-/** An Agent's homepage: the first with an address, and its page's language. */
+/**
+ * An Agent's homepage: the first by an address Clover follows (`followable`), and its
+ * page's language. With none, the provider shows unlinked, its name and logo as they are.
+ */
 const homepageOf = (
   agent: Json,
 ): { id: string; hrefLang?: string } | undefined => {
-  const page = asArray<Json>(agent.homepage).find(isImage);
+  const page = asArray<Json>(agent.homepage).find((each) =>
+    followable(each?.id),
+  );
   return page ? { id: page.id, hrefLang: hrefLangOf(page) } : undefined;
 };
 

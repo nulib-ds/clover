@@ -82,10 +82,20 @@
 }
 
 /*
+ * An address, with nowhere to break, wraps rather than push the page sideways (WCAG
+ * 1.4.10): as a link, or as the words of one Clover does not follow, which show unlinked
+ * (`followable`).
+ */
+:is(.clover-homepage, .clover-rendering, .clover-see-also, .clover-part-of)
+  > li,
+:is(.clover-id, .clover-rights) {
+  overflow-wrap: anywhere;
+}
+
+/*
  * Clover's own links (the link lists', the id's and the rights statement's) read as links
  * whatever a page's reset does: underlined, in the text accent, not only colored (WCAG
- * 1.4.1). An address, with nowhere to break, wraps rather than push the page sideways
- * (1.4.10).
+ * 1.4.1).
  */
 :is(.clover-homepage, .clover-rendering, .clover-see-also, .clover-part-of) a,
 a:is(.clover-id, .clover-rights) {
@@ -93,7 +103,6 @@ a:is(.clover-id, .clover-rights) {
     --clover-color-accent-text,
     var(--clover-accent-text-fallback, var(--clover-color-accent, #0065c3))
   );
-  overflow-wrap: anywhere;
   text-decoration-line: underline;
   text-underline-offset: var(--clover-space-3xs);
 }

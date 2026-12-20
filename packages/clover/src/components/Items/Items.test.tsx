@@ -492,6 +492,25 @@ describe("Items standalone", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("offers View all, and links each member, only by an address Clover follows", async () => {
+    const script = "javascript:alert(document.domain)";
+    const scripted = {
+      ...collection,
+      homepage: [{ id: script, type: "Text" }],
+      items: [
+        { ...collection.items[0], homepage: [{ id: script, type: "Text" }] },
+        collection.items[1],
+      ],
+    };
+    render(<Clover.Items iiifContent={JSON.stringify(scripted)} />);
+    expect(
+      await screen.findByRole("link", { name: /First book/ }),
+    ).toHaveAttribute("href", "https://example.org/m1");
+    expect(screen.getByRole("heading", { name: "Shelf" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "View all" })).toBeNull();
+    expect(document.querySelector(`[href^="javascript"]`)).toBeNull();
+  });
+
   it("lists a Collection's members as links, with its header", async () => {
     const fetch = vi.fn(async () => new Response(JSON.stringify(collection)));
     render(
