@@ -13,6 +13,31 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Clover links an address from a resource only by `http:`, `https:` or `mailto:`.** A
+  resource could put a script's address (`javascript:`) in a link Clover made from it,
+  which React 18 and the elements wrote as given, so pressing the link ran the script on
+  the page (React 19 refused it). Every address Clover links to or opens from a resource
+  now passes one check, the rule IIIF's HTML already followed. `Rights`, `Id`,
+  `Homepage`, `SeeAlso`, `Rendering` and `PartOf` show any other address as its words,
+  unlinked, in a `span` with the part's class, a link's label and format as well, and a
+  `value` given them too. `Provider` links its first homepage that passes, or shows its
+  logo and name unlinked. `Download`, and About's Download button, leave out a file by
+  any other scheme. Items links a Collection's member to its own address where its
+  homepage fails, leaves out a member with neither, and offers no View all for such a
+  page. An annotation's link passes the same check, which lets a `mailto:` link through.
+  The authorization flow leaves out an access service whose page or token service fails,
+  and offers no such logout. Nothing to change.
+
+  The check adds about 0.1 kB gzip to a template in React (the Default template 121 B,
+  102 B to first view), and about 0.15 kB to a page of elements (`<clover-viewer>`
+  160 B), where it rides in the chunk every element loads, so a `<clover-canvas>` alone
+  gains 64 B. Budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`): the Gallery template 35,050 B gzip, and to first view the
+  Default, Document and Gallery templates 106,100, 113,800 and 56,700, `<clover-viewer>`
+  141,950, labels alone 39,000, the composed page 115,150, the layout page 139,850, a
+  `<clover-canvas>` alone 98,550, Document's and the Gallery's elements 162,100 and
+  145,550, and `<clover-viewer>`'s own entry 117,450.
+
 - **A resource whose `rights` is an object opens.** Europeana writes `rights` on its
   Manifests and Canvases as an object, its `id` the statement's address, where
   Presentation 3 gives a string. Rights put the object in the page, which threw, so a

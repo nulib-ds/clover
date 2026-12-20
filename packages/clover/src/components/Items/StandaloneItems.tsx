@@ -19,6 +19,7 @@ import {
   itemsOfManifest,
 } from "../../core/items";
 import { resolveDirection } from "../../core/sequence";
+import { followable } from "../../core/followable";
 import { fetchResource } from "../../core/load";
 import type {
   Container,
@@ -164,7 +165,8 @@ export default function StandaloneItems({
   }
   const page = (resource as { homepage?: Array<{ id?: string }> } | null)
     ?.homepage?.[0];
-  const homepage = page?.id;
+  // "View all", where the Collection's page is by an address Clover follows.
+  const homepage = followable(page?.id);
 
   return (
     <ItemsView

@@ -36,7 +36,8 @@ import { PartHead } from "docs/components/Clover4/PartHead";
 ## API reference
 
 Reads `provider` from the Root's resource and renders a `ul`, an item for each provider:
-its [logo](/docs/primitives/logo) and its name, linked to its first homepage. A provider
+its [logo](/docs/primitives/logo) and its name, linked to its first homepage at an
+`http:`, `https:` or `mailto:` address, or unlinked where it has none. A provider
 with no name of its own is named by its homepage. It renders nothing while there is none,
 and its other props go to the `ul`. A provider whose logo fails to load keeps its name,
 linked; one that drew its logo alone is left out, so no empty link is left behind.

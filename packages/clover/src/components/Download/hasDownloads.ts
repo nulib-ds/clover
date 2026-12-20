@@ -1,3 +1,4 @@
+import { followable } from "../../core/followable";
 import { selectVisibleCanvases } from "../../core/selectors";
 import { asArray } from "../../lib/asArray";
 import { useCloverSelector } from "../../react/context";
@@ -8,10 +9,13 @@ import { useCloverSelector } from "../../react/context";
  * Download button and its section by this, so a first view never carries the list.
  */
 
-/** A `rendering` that names a file: what `useDownloads` lists. */
+/**
+ * A `rendering` that names a file by an address Clover follows (`followable`): what
+ * `useDownloads` lists.
+ */
 const offers = (resource: Record<string, any> | null | undefined) =>
-  (asArray(resource?.rendering) as Array<Record<string, any>>).some(
-    (item) => typeof (item?.id ?? item?.["@id"]) === "string",
+  (asArray(resource?.rendering) as Array<Record<string, any>>).some((item) =>
+    followable(item?.id ?? item?.["@id"]),
   );
 
 /** Whether the Manifest, or a Canvas in view, has a `rendering` to download. */

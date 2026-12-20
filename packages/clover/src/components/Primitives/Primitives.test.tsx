@@ -193,8 +193,120 @@ describe("Summary and a Canvas's information box", () => {
   });
 });
 
+/*
+ * An address a resource gives is linked only by http, https or mailto (`followable`):
+ * React 19 replaces a script's address in an `href` itself, but React 18 and Preact write
+ * it as given, so these hold in all three (`npm run test:ci`).
+ */
+describe("Rights, Id and the link lists", () => {
+  const SCRIPT = "javascript:alert(document.domain)";
+
+  it("link an address by http, https or mailto", () => {
+    render(
+      <>
+        <Clover.Rights value="https://creativecommons.org/licenses/by/4.0/" />
+        <Clover.Id value="https://example.org/manifest" />
+        <Clover.Homepage
+          value={[
+            {
+              id: "mailto:archives@example.org",
+              type: "Text",
+              label: { en: ["Write to the archives"] },
+            },
+          ]}
+        />
+      </>,
+    );
+    expect(
+      screen.getByRole("link", {
+        name: "https://creativecommons.org/licenses/by/4.0/",
+      }),
+    ).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/");
+    expect(
+      screen.getByRole("link", { name: "https://example.org/manifest" }),
+    ).toHaveAttribute("target", "_blank");
+    expect(
+      screen.getByRole("link", { name: "Write to the archives" }),
+    ).toHaveAttribute("href", "mailto:archives@example.org");
+  });
+
+  it("show the words of an address by any other scheme, unlinked", () => {
+    // In its language, which a link gives as `hreflang` and the words do not.
+    const page = {
+      id: SCRIPT,
+      type: "Text",
+      label: { en: ["The item's page"] },
+      language: ["en"],
+    };
+    const { container } = render(
+      <>
+        <Clover.Rights value={SCRIPT} />
+        <Clover.Id value={` ${SCRIPT}`} />
+        <Clover.Homepage value={[page]} />
+        <Clover.SeeAlso
+          value={[
+            {
+              id: "data:text/html,<script>alert(1)</script>",
+              type: "Dataset",
+              label: { en: ["Its record"] },
+              format: "text/html",
+            },
+          ]}
+        />
+        <Clover.Rendering
+          value={[
+            {
+              id: "vbscript:msgbox(1)",
+              type: "Text",
+              label: { en: ["PDF version"] },
+              format: "application/pdf",
+            },
+          ]}
+        />
+        <Clover.PartOf
+          value={[
+            {
+              id: "urn:nbn:de:0000-1234",
+              type: "Collection",
+              label: { en: ["The collection"] },
+            },
+          ]}
+        />
+      </>,
+    );
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    // Its words, in its class, with none of a link's attributes.
+    expect(
+      container.querySelector("a, [href], [target], [rel], [hreflang]"),
+    ).toBeNull();
+    expect(container.querySelector("span.clover-rights")).toHaveTextContent(
+      SCRIPT,
+    );
+    expect(container.querySelector("span.clover-id")).toHaveTextContent(SCRIPT);
+    expect(container.querySelector(".clover-homepage li")).toHaveTextContent(
+      "The item's page",
+    );
+    expect(container.querySelector(".clover-see-also li")).toHaveTextContent(
+      "Its record (text/html)",
+    );
+    expect(container.querySelector(".clover-rendering li")).toHaveTextContent(
+      "PDF version (application/pdf)",
+    );
+    expect(container.querySelector(".clover-part-of li")).toHaveTextContent(
+      "The collection",
+    );
+  });
+});
+
 // JSDOM lays nothing out, so the stylesheet is read (WCAG 1.4.10, C33).
 describe("Primitives.css", () => {
+  it("wraps an address in the link lists, Id and Rights, linked or not", () => {
+    const css = readFileSync(resolve(__dirname, "Primitives.css"), "utf8");
+    expect(css).toMatch(
+      /:is\(\.clover-homepage, \.clover-rendering, \.clover-see-also, \.clover-part-of\)\s*> li,\s*:is\(\.clover-id, \.clover-rights\) \{\s*overflow-wrap: anywhere;/,
+    );
+  });
+
   it("wraps long unbroken values in Summary, Metadata and RequiredStatement", () => {
     const css = readFileSync(resolve(__dirname, "Primitives.css"), "utf8");
     expect(css).toMatch(

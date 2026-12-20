@@ -36,6 +36,13 @@ describe("readLink", () => {
       id: "https://example.org/page",
     });
     expect(readLink(linking(specific("javascript:alert(1)")))).toBeUndefined();
+    expect(
+      readLink(linking(specific("data:text/html,<script>alert(1)</script>"))),
+    ).toBeUndefined();
+    // By the one rule for a link Clover makes from a resource (`followable`).
+    expect(readLink(linking(specific("mailto:archives@example.org")))).toEqual({
+      id: "mailto:archives@example.org",
+    });
   });
 
   it("follows only a SpecificResource's source, never a body's own id", () => {

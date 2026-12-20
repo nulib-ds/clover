@@ -1,3 +1,4 @@
+import { followable } from "../../core/followable";
 import { selectVisibleCanvases } from "../../core/selectors";
 import { type LanguageMapLike, hrefLangOf, localize } from "../../core/value";
 import { asArray } from "../../lib/asArray";
@@ -30,8 +31,9 @@ function renderingsOf(
     for (const item of asArray(resource?.rendering) as Array<
       Record<string, any>
     >) {
-      const id = item?.id ?? item?.["@id"];
-      if (typeof id !== "string" || seen.has(id)) continue;
+      // A file by an address Clover follows (`followable`), else none to offer.
+      const id = followable(item?.id ?? item?.["@id"]);
+      if (!id || seen.has(id)) continue;
       seen.add(id);
       const label = localize(item.label as LanguageMapLike, language);
       out.push({
