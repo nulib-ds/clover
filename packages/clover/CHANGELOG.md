@@ -53,10 +53,11 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   other media adds 60 to 90 B gzip to a page that loads a Canvas or a Timeline up front,
   and handing a stream to its player makes a Timeline's first view 0.2 kB heavier.
   Budgets raised to the next 50 B over what is measured (`build/size-budget.json`): a
-  Canvas alone 46,600 B gzip, and to first view 53,750; a Timeline 30,300, and to first
-  view 57,100; Document's template to first view 113,800; `<clover-viewer>` 141,850; the
-  composed page 115,100; a `<clover-canvas>` alone 98,550; and `<clover-viewer>`'s own
-  entry 117,450.
+  Canvas alone 46,600 B gzip, and to first view 53,800; a Timeline 30,300, and to first
+  view 57,100; the Default and Document templates 90,150 and 93,700, and to first view
+  106,200 and 113,900; `<clover-viewer>` 142,000; the composed page 115,200; the layout
+  page 139,900; a `<clover-canvas>` alone 98,650; Document's element 162,150; and
+  `<clover-viewer>`'s own entry 117,550.
 
 - **Clover for MCP servers plays MPEG-DASH streams** in a conversation. Its viewer app
   asks the server for an MPD and its segments, as it does for an HLS stream's playlists
