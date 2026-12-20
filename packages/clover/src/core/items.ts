@@ -1,4 +1,5 @@
 import type { Presentation4Collection, Manifest } from "./presentation";
+import { followable } from "./followable";
 import { selectSequence } from "./selectors";
 import { type LanguageMapLike, hrefLangOf, localize } from "./value";
 import { paintedBodies } from "./painted-bodies";
@@ -99,29 +100,40 @@ export function itemsOfManifest(manifest: Manifest | null): ItemModel[] {
 
 const memberItems = new WeakMap<object, ItemModel[]>();
 
-/** One item per Manifest or Collection in a Collection, linking to each. */
+/**
+ * One item per Manifest or Collection in a Collection, linking to each: to its homepage,
+ * else to its own address, by a scheme Clover follows (`followable`). A member with
+ * neither has nowhere to link, nor an address Clover could open, and is left out.
+ */
 export function itemsOfCollection(
   collection: Presentation4Collection | null,
 ): ItemModel[] {
   if (!collection) return [];
   let items = memberItems.get(collection);
   if (!items) {
-    items = (asArray(collection.items) as Json[])
-      .filter((member) => member?.id)
-      .map((member) => ({
-        id: member.id,
-        parts: [part(member)],
-        label: member.label,
-        summary: member.summary,
-        ...(typeof member.navDate === "string"
-          ? { navDate: member.navDate }
-          : {}),
-        href:
-          (asArray(member.homepage)[0] as Json | undefined)?.id ?? member.id,
-        ...(hrefLangOf(asArray(member.homepage)[0])
-          ? { hrefLang: hrefLangOf(asArray(member.homepage)[0]) }
-          : {}),
-      }));
+    items = (asArray(collection.items) as Json[]).flatMap((member) => {
+      if (!member?.id) return [];
+      const page = asArray(member.homepage)[0] as Json | undefined;
+      const homepage = followable(page?.id);
+      const href = homepage ?? followable(member.id);
+      if (!href) return [];
+      return [
+        {
+          id: member.id,
+          parts: [part(member)],
+          label: member.label,
+          summary: member.summary,
+          ...(typeof member.navDate === "string"
+            ? { navDate: member.navDate }
+            : {}),
+          href,
+          // The page's language, where the link is to its homepage.
+          ...(homepage && hrefLangOf(page)
+            ? { hrefLang: hrefLangOf(page) }
+            : {}),
+        },
+      ];
+    });
     memberItems.set(collection, items);
   }
   return items;

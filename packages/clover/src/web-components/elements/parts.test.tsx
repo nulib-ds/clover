@@ -272,6 +272,35 @@ describe("The parts that read a root's state, as elements", () => {
     );
   });
 
+  // Preact writes an `href` as it is given, a script's too, as React 18 does.
+  it("links a value only by http, https or mailto, and shows any other's words unlinked", async () => {
+    const script = "javascript:alert(document.domain)";
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<clover-rights value="${script}"></clover-rights>
+       <clover-id value="${script}"></clover-id>
+       <clover-homepage value='[{"id":"${script}","type":"Text","label":{"en":["The page"]}}]'></clover-homepage>
+       <clover-rendering value='[{"id":"mailto:archives@example.org","type":"Text","label":{"en":["Write for a copy"]}}]'></clover-rendering>`,
+    );
+    await waitFor(() => {
+      expect(
+        document.querySelector("clover-rights span.clover-rights"),
+      ).toHaveTextContent(script);
+      expect(
+        document.querySelector("clover-id span.clover-id"),
+      ).toHaveTextContent(script);
+      expect(document.querySelector("clover-homepage li")).toHaveTextContent(
+        "The page",
+      );
+      expect(document.querySelector("clover-rendering a")).toHaveAttribute(
+        "href",
+        "mailto:archives@example.org",
+      );
+    });
+    expect(document.querySelectorAll("a")).toHaveLength(1);
+    expect(document.querySelector("[href^='javascript']")).toBeNull();
+  });
+
   it("steps through the views with Previous, Next and Position", async () => {
     const element = root(
       `<clover-previous></clover-previous>

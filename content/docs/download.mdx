@@ -43,7 +43,8 @@ import { PartHead } from "docs/components/Clover4/PartHead";
 ## API reference
 
 Inside a `Root`, it lists the `rendering` of the Canvases in view, under "This page", and
-of the Manifest, under "All pages", as links, each with its format. Pressed, a link saves
+of the Manifest, under "All pages", as links, each with its format. It lists only a file
+at an `http:`, `https:` or `mailto:` address. Pressed, a link saves
 its file rather than opening it, where its server lets the file be fetched, and opens it
 in a new tab where not. With neither, it renders nothing. Its other props go to the `div` around its groups; it takes no `as` or
 `ref`.

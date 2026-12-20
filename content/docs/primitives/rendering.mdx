@@ -35,8 +35,9 @@ import { PartHead } from "docs/components/Clover4/PartHead";
 ## API reference
 
 Reads `rendering` from the Root's resource and renders a `ul`: a link to each format, named
-by its label or else its address, with its `format` after it. It renders nothing while
-there is none, and its other props go to the `ul`. [`Download`](/docs/download) lists the
+by its label or else its address, with its `format` after it. One whose address is not
+`http:`, `https:` or `mailto:` shows its label and format as text, never linked. It
+renders nothing while there is none, and its other props go to the `ul`. [`Download`](/docs/download) lists the
 view's and the resource's together, in two groups.
 
 <ApiReference elements="clover-rendering">

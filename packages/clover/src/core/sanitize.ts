@@ -1,5 +1,6 @@
 import DOMPurify, { type Config } from "dompurify";
 
+import { FOLLOWABLE } from "./followable";
 import { trusted, trustedPolicy } from "./trusted";
 
 // For the sink the sanitized HTML is written to (`ui/Markup.tsx`), loaded with this.
@@ -31,7 +32,8 @@ const ATTRIBUTES = ["href", "alt", "src", "height", "width", "lang", "dir"];
 // DOMPurify drops an attribute whose value fails the URI pattern below unless it is
 // listed as URI-safe, as these values always would; `href` and `src` are still checked.
 const URI_SAFE = ["height", "width", "lang", "dir"];
-const URI = /^(?:https?|mailto):/i;
+// The rule for every link Clover makes from a resource, its parts' too (`followable.ts`).
+const URI = FOLLOWABLE;
 
 const CONFIG = {
   ALLOWED_TAGS: TAGS,

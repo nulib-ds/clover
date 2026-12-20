@@ -31,8 +31,9 @@ import { LivePart } from "docs/components/Clover4/LiveExample";
 
 Reads `id` from the Root's resource and renders an `a` to it, the address as its text. For
 a Manifest, that is where its IIIF JSON is. The link is underlined, and a long address
-wraps rather than pushing the page sideways. It renders nothing while there is none, and
-its other props go to the `a`.
+wraps rather than pushing the page sideways. An address that is not `http:`, `https:` or
+`mailto:` shows as text in a `span`, never linked. It renders nothing while there is none,
+and its other props go to the `a` or the `span`.
 
 <ApiReference elements="clover-id">
 
