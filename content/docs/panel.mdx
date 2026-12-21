@@ -178,12 +178,28 @@ on and the box around them scrolls.
 
 ### The open section
 
+<div data-code-flavor="react">
+
 Use `defaultValue` to choose the section open first, or `value` and `onValueChange` to
 control it. The default sections are `about`, `targets`, `collection`, `contents`, `search`,
 `transcript` and `annotations`, and `map` where `sections` names it. A search started outside the Search section (the Root's
 `searchQuery`, or your own `clover.search()`) opens it, ahead of `defaultValue`, so its
 hits come with their list. Focus stays where it is, and a Panel that is shut stays shut
 until it is opened, on Search. A `value` you control is left as you set it. This film opens on its chapters.
+
+</div>
+
+<div data-code-flavor="web-components">
+
+Use `value` to choose the section open first. Changed later, it moves the Panel to that
+section, as a press does. The default sections are `about`, `targets`, `collection`,
+`contents`, `search`, `transcript` and `annotations`, and `map` where `sections` names
+it. A search started outside the Search section (the root's `search-query`, or your own
+`root.clover.search()`) opens it, ahead of `value`, so its hits come with their list.
+Focus stays where it is, and a Panel that is shut stays shut until it is opened, on
+Search. This film opens on its chapters.
+
+</div>
 
 <Example>
 <PartDemo
@@ -204,7 +220,7 @@ until it is opened, on Search. A `value` you control is left as you set it. This
 
 `sections` narrows Clover's own sections to the ones you name: `about`, `targets`,
 `collection`, `contents`, `search`, `map`, `transcript` and `annotations`. They keep
-Clover's order, whatever order you name them in, and `defaultValue` says which opens
+Clover's order, whatever order you name them in, and <span data-code-flavor="react">`defaultValue`</span><span data-code-flavor="web-components">`value`</span> says which opens
 first. Name `map` to give the map a section of its own, which then lists the georeferenced
 images that Annotations lists otherwise. Each still shows only where the resource has data for it,
 so you keep the checks the defaults make, and where it has none of them the panel draws

@@ -236,6 +236,66 @@ describe("fit", () => {
     expect(JSON.stringify(alone.layout)).toContain('{"part":"Panel"}');
   });
 
+  it("says a Panel opens on Search where its layout runs a search, whatever section it names", () => {
+    const PANEL =
+      '{"part":"Panel","props":{"sections":["annotations","search"],"value":"annotations"}}';
+    // Tags asked for, and words to search for: the Panel names the first asked for, and
+    // the search opens it on Search, in React and as an element alike.
+    const fitted = fit({
+      needs: ["tags"],
+      structures: [PAGED],
+      searchQuery: "tires",
+    });
+    if (!fitted.ok || isViewer(fitted.layout)) throw new Error("no parts");
+    expect(fitted.layout.root).toMatchObject({ searchQuery: "tires" });
+    expect(JSON.stringify(fitted.layout)).toContain(PANEL);
+    expect(fitted.notes).toContainEqual(
+      "A Panel holds Annotations and Search, a section each, opened on Search by the layout's search: without one, on Annotations.",
+    );
+    // The Panel named: said where the layout is.
+    const named = fit({
+      needs: ["Panel", "tags"],
+      structures: [PAGED],
+      searchQuery: "tires",
+    });
+    expect(named.says).toContain(
+      "beside the Panel, opened on Search by the layout's search,",
+    );
+    // A search asked for first is where the Panel opens, with words to search for or none.
+    const first = fit({
+      needs: ["search", "tags"],
+      structures: [PAGED],
+      searchQuery: "tires",
+    });
+    if (!first.ok) throw new Error(first.says);
+    expect(first.notes).toContainEqual(
+      "A Panel holds Search and Annotations, a section each, opened on Search.",
+    );
+    // No words to search for: nothing runs, so it opens on the first asked for.
+    const none = fit({ needs: ["tags", "search"], structures: [PAGED] });
+    if (!none.ok || isViewer(none.layout)) throw new Error("no parts");
+    expect(none.layout.root).not.toHaveProperty("searchQuery");
+    expect(JSON.stringify(none.layout)).toContain(PANEL);
+    expect(none.notes).toContainEqual(
+      "A Panel holds Annotations and Search, a section each, opened on Annotations.",
+    );
+    // Annotations given as the resource: the Manifest they are on is not read, so its
+    // search opens the Panel only where it has one.
+    const loose = fit({
+      needs: ["annotations"],
+      structures: [read("annotation-collection/collection.json")],
+      searchQuery: "tires",
+    });
+    if (!loose.ok || isViewer(loose.layout)) throw new Error("no parts");
+    expect(loose.layout.root).toMatchObject({ searchQuery: "tires" });
+    expect(loose.notes).toContainEqual(
+      "A Panel holds Annotations and Search, a section each, opened on Annotations, or on Search by the layout's search where the Manifest has a search service.",
+    );
+    expect(loose.says).toContain(
+      "beside the Panel, opened on Annotations, or on Search by the layout's search where the Manifest has a search service,",
+    );
+  });
+
   it("says what it does not place, rather than leave it out quietly", () => {
     const fitted = fit({ needs: ["tags", "metadata"], structures: [PAGED] });
     if (!fitted.ok) throw new Error(fitted.says);

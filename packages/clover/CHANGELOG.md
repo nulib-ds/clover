@@ -105,6 +105,48 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   56,750; `<clover-viewer>` 142,100; the layout page 140,000; Document's and the
   Gallery's elements 162,250 and 145,700; and `<clover-viewer>`'s own entry 117,500.
 
+- **`<clover-panel>` opens Search as a search starts, as React's Panel does.** A search
+  started outside the Panel's Search section opens it (the root's `search-query`, a
+  `<clover-search>` elsewhere, or your own `root.clover.search()`), so the results on
+  the Canvas come with their list, and a Range's region picked on the Canvas opens
+  Contents. As an element, that held only until a tab was chosen, and never where
+  `value` was given: the Panel stayed on the section `value` or the last press put it,
+  and a search's results were not shown. It now holds as it does in React. `value` is
+  where the Panel opens, as `defaultValue` is, a search opens Search ahead of it, and a
+  section chosen stays until the next search. Changed later, `value` still moves the
+  Panel to that section, and `clover-value-change` still tells a page only of a section
+  a person opened. Nothing to change in a page; to keep a Panel off Search, leave
+  `search` out of its `sections`.
+
+  Clover's MCP server shows a layout in a conversation with these elements, so one that
+  runs a search now opens its Panel on Search there, as the React code it writes does.
+  `clover_preview_layout` says so, where it said the Panel opened on the first section
+  asked for.
+
+  As an element it adds 29 B gzip to a page with a Panel, 19 B to a `<clover-viewer>`
+  and 27 B to the layout page; React's Panel is 3 B lighter. Budgets raised to the next
+  50 B over what is measured (`build/size-budget.json`): `<clover-viewer>` 142,200 B
+  gzip and the layout page 140,100. With the fix below, it adds about 0.2 kB gzip to
+  Clover's MCP command and to its service on AWS Lambda, in what they say of where a
+  Panel opens (235,472 B and 229,124 B). Budget raised to the next kB
+  (`mcp/build/size-budget.json`): the service 230,000 B. The command keeps its
+  236,000 B.
+
+- **React code from Clover's MCP server lets a Panel's tabs change.** For a Panel
+  opened on a section, `clover_compose_layout` wrote
+  `<Clover.Panel value="transcript" />`, as `clover_preview_layout` did for a client
+  that shows no MCP Apps, and React's `Panel` holds a `value` as given until its page
+  changes it: in a component saved from that code, no tab pressed, by pointer or by key,
+  showed its section. It now writes `defaultValue="transcript"`, so the Panel opens
+  there and shows the section chosen, as `<clover-panel value="transcript">` does. A
+  Root opened on a Canvas, or on a Collection's member, is written the same way,
+  `defaultCanvasId` and `defaultManifestId` where it wrote `canvasId` and `manifestId`,
+  which held the view to that Canvas. A layout names each prop as it did (`value`,
+  `canvasId`, `manifestId`), and the HTML written for it is as it was. Where the layout
+  also runs a search (`searchQuery`), React's Panel opens on Search, as a Panel does for
+  any search started outside it. In a component saved from an earlier answer, rename the
+  three props.
+
 ## [4.16.1] - 2026-12-19
 
 ### Changed
