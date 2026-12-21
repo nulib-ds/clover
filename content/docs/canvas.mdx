@@ -286,6 +286,25 @@ video carries CEA-608 captions.
 
 </Example>
 
+### MPEG-DASH streams
+
+A video given as an MPD, its `format` `application/dash+xml`, plays through Clover's own
+player, which loads only when such a stream plays and picks the quality that fits the
+Canvas's width and the connection. Here Europeana's Manifest of _Ritorno alla mia
+valle_, a documentary from Archivio Luce, streams from Cinecittà's server as Europeana
+publishes it.
+
+<Example>
+<div style={{ height: 420 }}>
+  <CloverCanvas iiifContent="https://iiif.europeana.eu/presentation/08602/IL3000050388/manifest?format=3" />
+</div>
+
+```jsx
+<Clover.Canvas iiifContent="https://iiif.europeana.eu/presentation/08602/IL3000050388/manifest?format=3" />
+```
+
+</Example>
+
 ### Annotations on a recording's time
 
 An annotation on a stretch of a recording (`#t=`) shows among its captions while that
