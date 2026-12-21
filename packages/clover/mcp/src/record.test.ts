@@ -217,6 +217,34 @@ describe("What the service records", () => {
       failure: "layout",
       issues: 1,
     });
+    // An export's layout is a layout's failure; its formats alone, what was given.
+    expect(
+      failureOf(
+        "clover_export_layout",
+        await runTool("clover_export_layout", { parts: [{ part: "Nothing" }] }),
+      ),
+    ).toEqual({ failure: "layout", issues: 1 });
+    expect(
+      failureOf(
+        "clover_export_layout",
+        await runTool("clover_export_layout", {
+          viewer: {},
+          formats: ["pdf"],
+        }),
+      ),
+    ).toEqual({ failure: "input", issues: 1 });
+    expect(
+      failureOf("clover_export_layout", {
+        ok: false,
+        issues: [
+          {
+            level: "error",
+            at: "formats",
+            says: "These files would hold 120,000 characters, more than an answer holds (96,000): each writes out the resource given as JSON.",
+          },
+        ],
+      }),
+    ).toEqual({ failure: "too-large", issues: 1 });
 
     const context = { fetch: answering(), apps: true };
     expect(failureOf(PREVIEW_TOOL, await preview({}, context)).failure).toBe(
@@ -338,6 +366,27 @@ describe("What the service records", () => {
       template: "Document",
     });
 
+    // An export by the formats it knows, and that the page was titled, never the title.
+    await client.callTool({
+      name: "clover_export_layout",
+      arguments: {
+        resource: ADDRESS,
+        viewer: { template: "gallery" },
+        formats: ["React", "web components", "SECRET FORMAT"],
+        title: "SECRET TITLE",
+      },
+    });
+    const exported = lastOf(lines);
+    expect(exported).toMatchObject({
+      tool: "clover_export_layout",
+      outcome: "ok",
+      formats: ["react", "web-components"],
+      title: true,
+      template: "Gallery",
+      hosts: ["iiif.example.org"],
+    });
+    expect(JSON.stringify(exported)).not.toMatch(/SECRET/);
+
     await client.callTool({
       name: PREVIEW_TOOL,
       arguments: {
@@ -373,6 +422,46 @@ describe("What the service records", () => {
       hosts: ["iiif.example.org"],
     });
 
+    // The layout a preview answers with, handed on by its name as it came, is recorded as
+    // one given by itself: its parts, its place's host alone, and the rest as it is asked.
+    const shown = await client.callTool({
+      name: PREVIEW_TOOL,
+      arguments: {
+        resource: ADDRESS,
+        needs: ["about"],
+        at: { canvas: 2 },
+        annotations: [{ text: "SECRET NOTE", canvas: 2 }],
+      },
+    });
+    expect(lastOf(lines)).not.toHaveProperty("parts");
+    const { layout } = shown.structuredContent as { layout: object };
+    expect(layout).toMatchObject({ resource: { type: "Annotation" } });
+    for (const handed of [{ layout }, layout]) {
+      await client.callTool({
+        name: "clover_compose_layout",
+        arguments: { ...handed, flavor: "html" },
+      });
+      expect(lastOf(lines)).toMatchObject({
+        outcome: "ok",
+        flavor: "html",
+        parts: expect.arrayContaining(["Label", "Body"]),
+        resources: 1,
+        hosts: ["iiif.example.org"],
+      });
+      await client.callTool({
+        name: "clover_export_layout",
+        arguments: { ...handed, title: "SECRET TITLE", formats: ["html"] },
+      });
+      expect(lastOf(lines)).toMatchObject({
+        outcome: "ok",
+        formats: ["html"],
+        title: true,
+        parts: expect.arrayContaining(["Label", "Body"]),
+        resources: 1,
+        hosts: ["iiif.example.org"],
+      });
+    }
+
     // Nothing of what was given or read: no path, no query, no words of its own.
     const said = JSON.stringify(lines);
     for (const never of [
@@ -380,7 +469,7 @@ describe("What the service records", () => {
       "token",
       "xyz",
       "MARKED",
-      "SECRET NOTE",
+      "SECRET",
       "private words",
       "Invented",
       "jane",

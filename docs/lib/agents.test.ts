@@ -14,12 +14,15 @@ import {
   handlesGuide,
   llmsTxt,
   packageGuide,
+  serverNote,
   viewerGuide,
 } from "./agents";
 import { GROUPS } from "./compose/capabilities";
 import { catalog } from "./compose/catalog";
+import { ENGINE_TOOLS } from "./compose/run";
 import { overview } from "./compose/suggest";
 import { publishedAddress } from "./live-code";
+import { MCP_ADDRESS } from "./mcp-server";
 import { RESOURCES } from "./part-demo-resources";
 import { siteUrl } from "./site";
 
@@ -220,6 +223,25 @@ describe("what both guides for agents say first", () => {
       1,
     );
   });
+
+  // Clover's MCP server, after the page's tools: the engine's tools by name, its own
+  // preview, its address for everyone and its command, and the page that says how to add
+  // it to each host.
+  it("names Clover's MCP server after the page's tools", async () => {
+    const site = await llmsTxt();
+    const note = serverNote();
+    const tools = site.slice(site.indexOf("## Tools for agents\n"));
+    expect(tools.slice(0, tools.indexOf("\n## ", 1))).toContain(`\n\n${note}`);
+    // The address for everyone first, then the command that runs it yourself.
+    const address = note.indexOf(`\`${MCP_ADDRESS}\``);
+    const command = note.indexOf(`\`npx -y ${cloverPackage.name}@latest mcp\``);
+    expect(address).toBeGreaterThan(-1);
+    expect(command).toBeGreaterThan(address);
+    for (const name of ENGINE_TOOLS) expect(note).toContain(`\`${name}\``);
+    expect(note).toContain("`clover_preview_layout`");
+    expect(note).toContain(`${siteUrl}/docs/agents/connect.md`);
+    expect(note).toContain(`\`${cloverPackage.name}/mcp\``);
+  });
 });
 
 describe("the guide the package carries", () => {
@@ -350,12 +372,18 @@ describe("the guide the package carries", () => {
   it("lists the docs' pages by the menu's name and each page's own description", () => {
     const pages = guidePages();
     const routes = pages.map((page) => page.route);
-    for (const route of ["/docs", "/docs/viewer", "/docs/composing"])
-      expect(routes).toContain(route);
-    // Not the hidden (Build with an agent, AI + MCP, until Clover's MCP server has its
-    // address; Mocks), a component's (linked where the guide names its part), or 3.x's.
+    // AI + MCP too, since Mat's docs update named
+    // Clover's MCP server (2026-12-18).
     for (const route of [
+      "/docs",
+      "/docs/viewer",
+      "/docs/composing",
       "/docs/agents",
+    ])
+      expect(routes).toContain(route);
+    // Not the hidden (Mocks), a component's (linked where the guide names its part), or
+    // 3.x's.
+    for (const route of [
       "/docs/mocks",
       "/docs/body",
       "/docs/primitives",

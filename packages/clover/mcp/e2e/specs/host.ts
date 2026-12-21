@@ -80,6 +80,8 @@ export type Asked = {
   content?: string;
   /** What to ask `clover_preview_layout`, of the ready server as it was built. */
   preview?: Record<string, unknown>;
+  /** And `clover_export_layout`, whose files the app lists. */
+  export?: Record<string, unknown>;
   /** `0`: as a client that has not said it shows MCP Apps. */
   apps?: 0;
   policy?: "reference" | "spec" | "named" | "closed" | "claude" | "none";

@@ -1,3 +1,4 @@
+import { JsxEmit, transpileModule } from "typescript";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -588,6 +589,147 @@ describe("knobProps", () => {
         animationTime: 0.09,
       },
     });
+  });
+});
+
+describe("a prop's text", () => {
+  /** What JSX gives a component for its prop, compiled as a bundler compiles it. */
+  const readAsJsx = (code: string): unknown => {
+    const { outputText, diagnostics } = transpileModule(`give(${code});`, {
+      fileName: "example.jsx",
+      reportDiagnostics: true,
+      compilerOptions: {
+        allowJs: true,
+        jsx: JsxEmit.React,
+        jsxFactory: "element",
+      },
+    });
+    expect(diagnostics?.map(({ messageText }) => messageText)).toEqual([]);
+    let given: unknown;
+    new Function("give", "element", "Clover", outputText)(
+      (props: { text: unknown }) => (given = props.text),
+      (_: unknown, props: unknown) => props,
+      {},
+    );
+    return given;
+  };
+  const readAsHtml = (code: string) =>
+    new DOMParser()
+      .parseFromString(code, "text/html")
+      .querySelector("clover-value")!
+      .getAttribute("text");
+  const written = (text: string) =>
+    code(
+      {
+        url: URL,
+        nodes: [
+          {
+            jsx: "Clover.Value",
+            html: "clover-value",
+            attrs: [{ prop: "text", attribute: "text", value: text }],
+          },
+        ],
+      },
+      [],
+    );
+
+  /*
+   * JSX reads a prop's quotes as HTML does: no escape, a backslash a backslash, and an
+   * entity read. Written as JSON, `"\"great wave\""` ended at its second quote, so a
+   * phrase searched for in quotation marks broke the component (2026-12-21).
+   */
+  it("reads back as it was given, in both flavors", () => {
+    for (const text of [
+      "Moskau",
+      '"great wave"',
+      "Hokusai's",
+      `"Hokusai's" wave`,
+      "C:\\prints\\new",
+      "Smith & Sons",
+      "&copy; 2026 &amp; after &#169; &nbsp",
+      "Two\nlines",
+      '"Two"\n\tlines\\',
+      "{braces} and <b>tags</b>",
+      "",
+      "富嶽三十六景",
+      '{"@context":"http://iiif.io/api/presentation/3/context.json"}',
+      `${URL}?a=1&b=2;c=3`,
+    ]) {
+      const { react, html } = written(text);
+      expect(readAsJsx(react), react).toBe(text);
+      expect(readAsHtml(html), html).toBe(text);
+    }
+    // A carriage return is script's to keep: HTML's parser reads one as a line's end.
+    expect(readAsJsx(written("Two\r\nlines").react)).toBe("Two\r\nlines");
+  });
+
+  it("is in the quotes that need the fewest escapes, an address as it is", () => {
+    for (const [text, react] of [
+      ["Moskau", '"Moskau"'],
+      ['"great wave"', `'"great wave"'`],
+      [`"Hokusai's" wave`, `"&quot;Hokusai's&quot; wave"`],
+      [`${URL}?a=1&b=2`, `"${URL}?a=1&b=2"`],
+      ["&copy; 2026", '"&amp;copy; 2026"'],
+      ["Two\nlines", '{"Two\\nlines"}'],
+    ])
+      expect(written(text).react.replace(/\s+/g, " ")).toBe(
+        `<Clover.Value text=${react} />`,
+      );
+  });
+});
+
+describe("a style's text", () => {
+  /*
+   * A font's name may need quotes of its own, which ended HTML's `style="…"` at the first
+   * (2026-12-21). CSS reads either kind.
+   */
+  it("reads back as it was given, a font in quotes among it", () => {
+    for (const fontFamily of [
+      "Georgia, serif",
+      '"Times New Roman", serif',
+      "'Times New Roman', serif",
+      `"Hokusai's Hand", 'Times New Roman', serif`,
+      '"Smith & Sons &copy;", serif',
+    ]) {
+      const { react, html } = code(
+        {
+          url: URL,
+          nodes: [
+            {
+              jsx: "div",
+              html: "div",
+              attrs: [
+                {
+                  prop: "style",
+                  attribute: "style",
+                  style: [
+                    { name: "fontFamily", value: fontFamily },
+                    { name: "maxHeight", value: 480 },
+                  ],
+                },
+                { prop: "className", attribute: "class", value: "side" },
+              ],
+            },
+          ],
+        },
+        [],
+      );
+      const read = new DOMParser().parseFromString(html, "text/html");
+      const [element] = read.body.children;
+      expect(element.getAttribute("style"), html).toBe(
+        `font-family: ${fontFamily}; max-height: 480px`,
+      );
+      // Nothing of the style spilled into attributes of its own.
+      expect([...element.attributes].map(({ name }) => name)).toEqual([
+        "style",
+        "class",
+      ]);
+      const [, object] = /style=\{(\{[\s\S]*\})\}\s/.exec(react)!;
+      expect(new Function(`return (${object});`)(), react).toEqual({
+        fontFamily,
+        maxHeight: 480,
+      });
+    }
   });
 });
 

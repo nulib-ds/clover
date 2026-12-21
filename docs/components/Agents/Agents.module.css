@@ -1,0 +1,1453 @@
+/*
+ * The server's address, on AI + MCP and Connect (`ServerAddress`, `Ways.tsx`), to
+ * copy, as the homepage's Install gives its command. Its edge at 3:1 (`--edge`, as the
+ * playground's controls are, WCAG 1.4.11).
+ */
+.serverAddress {
+  --edge: color-mix(in srgb, var(--gray-11) 75%, var(--color-background));
+  margin-top: var(--clover-space-l, 1.618rem);
+  max-width: 40rem;
+}
+
+/*
+ * The address in the code's face, a field edged at 3:1, with Copy at its end in the
+ * controls' dark fill, the accent under the pointer, as a solid call to action is.
+ */
+.address {
+  align-items: center;
+  background: var(--color-background);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.382rem 0.618rem;
+  max-width: 100%;
+  padding: 0.382rem 0.382rem 0.382rem 1rem;
+}
+
+/*
+ * The address on as few lines as it can: Copy goes under it where the two don't fit, and
+ * it breaks only where `breakable` lets it, but on a phone too narrow for a piece.
+ */
+.addressText {
+  background: none;
+  color: var(--gray-12);
+  flex: 1 1 auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.addressCopy {
+  background: var(--gray-12);
+  border: 0;
+  border-radius: var(--radius-2);
+  color: var(--gray-1);
+  cursor: pointer;
+  flex: none;
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: 600;
+  margin-inline-start: auto;
+  min-height: 2rem;
+  padding: 0.25rem 0.875rem;
+}
+
+.addressCopy:hover {
+  background: var(--solid-fill, var(--accent-9));
+  color: var(--solid-text, var(--accent-contrast));
+}
+
+.addressCopy:focus-visible {
+  outline: 2px solid var(--accent-9);
+  outline-offset: 2px;
+}
+
+/*
+ * Where Clover is used, a card for each place (`Ways.tsx`), as the homepage's stories
+ * near its foot are (Mat, 2026-12-19: "handle it more like the homepage cards near the
+ * bottom."; `.story`, `Home.module.css`): on the page's ground, lifted as every card is
+ * (`--card-shadow`), and on the code editor's black, in turn (`data-tone`, below), its
+ * corners the containers', its words the golden share of its width and its scene beside
+ * them, on alternate sides. A container, so a card's room and where it stacks follow the
+ * page's column (`cqi`), never the window.
+ */
+.ways {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--clover-space-l, 1.618rem);
+  margin-top: var(--clover-space-xl, 2.618rem);
+}
+
+.way {
+  background: var(--color-background);
+  border-radius: var(--radius-4);
+  box-shadow: var(--card-shadow);
+  column-gap: clamp(1.618rem, 4cqi, 4.236rem);
+  display: grid;
+  grid-template-areas: "text scene";
+  grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr);
+  padding: clamp(1.618rem, 5cqi, 4.236rem);
+  row-gap: var(--clover-space-l, 1.618rem);
+}
+
+/*
+ * Its scene first, at the start, in every other card. Only its place turns: the words
+ * come first in the page's order, whichever side they are on.
+ */
+.way[data-side="start"] {
+  grid-template-areas: "scene text";
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.618fr);
+}
+
+/* The words and the scene, each at the middle of the card's height. */
+.wayText {
+  align-self: center;
+  grid-area: text;
+  min-width: 0;
+}
+
+.wayScene {
+  align-self: center;
+  grid-area: scene;
+}
+
+/* The homepage's one title size (`--text-title`), under the card's label. */
+.wayTitle {
+  color: var(--gray-12);
+  font-size: var(--text-title);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  margin: 0 0 1rem;
+  text-wrap: balance;
+}
+
+/* Its words, the size of the homepage's notes, lines of a length. */
+.wayWords {
+  color: var(--gray-12);
+  font-size: var(--text-lede);
+  line-height: 1.5;
+  margin: 0;
+  max-width: 34rem;
+  text-wrap: pretty;
+}
+
+/* Its way on, to the part of the page that sets it up. */
+.wayMore {
+  margin: var(--clover-space-l, 1.618rem) 0 0;
+}
+
+/*
+ * A card's scene (`WayScene.tsx`; Mat, 2026-12-19: "we need some offset image or media
+ * for each of these. it can be the iiif resource that was selected above. it should
+ * somehow relate, may in a diagram."): a small diagram of the place the card is about,
+ * with the example chosen above in it. It is made of what the page's conversations are:
+ * what is asked, a solid bubble; a call, a pill with Clover's mark; and what Clover
+ * shows, a picture in a frame; with them a window, a page and a server, each a frame,
+ * its words bars. Each is set off from the next, one over another's corner. Its sizes
+ * are `em` of its own small text and its widths shares of its column, so it holds at any
+ * width and text size. Every color is a token's: the grays on the page's ground, and
+ * the editor's on black (`data-tone`, below).
+ */
+.wayScene {
+  --scene-attr: var(--editor-attr);
+  --scene-bar: var(--gray-6);
+  --scene-edge: var(--gray-6);
+  --scene-ground: var(--color-background);
+  --scene-ink: var(--gray-12);
+  --scene-keyword: var(--editor-keyword);
+  --scene-lift: var(--card-lift);
+  --scene-muted: var(--gray-11);
+  --scene-property: var(--editor-property);
+  --scene-string: var(--editor-string);
+  --scene-tag: var(--editor-tag);
+  display: flex;
+  flex-direction: column;
+  font-size: var(--clover-text-xs, 0.764rem);
+  line-height: 1.3;
+  max-width: 22rem;
+  min-width: 0;
+}
+
+/* A line of words: a bar, as long as its words would be. */
+.sceneBar {
+  background: var(--scene-bar);
+  border-radius: 1em;
+  display: block;
+  flex: none;
+  height: 0.5em;
+}
+
+/* A title, in the text's color, and code, in the editor's. */
+.sceneBar[data-ink="title"] {
+  background: var(--scene-ink);
+  height: 0.7em;
+}
+
+.sceneBar[data-ink="keyword"] {
+  background: var(--scene-keyword);
+}
+
+.sceneBar[data-ink="property"] {
+  background: var(--scene-property);
+}
+
+.sceneBar[data-ink="tag"] {
+  background: var(--scene-tag);
+}
+
+.sceneBar[data-ink="attr"] {
+  background: var(--scene-attr);
+}
+
+.sceneBar[data-ink="string"] {
+  background: var(--scene-string);
+}
+
+/* Bars, or a mark and what is beside it, on a line. */
+.sceneRow {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  gap: 0.5em;
+  justify-self: stretch;
+}
+
+.sceneRow[data-indent] {
+  padding-inline-start: 1.25em;
+}
+
+/* A window's three dots. */
+.sceneDots {
+  display: flex;
+  gap: 0.35em;
+}
+
+.sceneDots > span {
+  background: var(--scene-bar);
+  border-radius: 50%;
+  height: 0.5em;
+  width: 0.5em;
+}
+
+/*
+ * A call, as the page's conversations show one (`.call`), small: Clover's mark, at its
+ * first corner however many lines its title takes, then the tool's title.
+ */
+.scenePill {
+  align-items: flex-start;
+  align-self: flex-start;
+  background: var(--scene-ground);
+  border: 1px solid var(--scene-edge);
+  border-radius: var(--radius-5);
+  box-sizing: border-box;
+  color: var(--scene-ink);
+  display: inline-flex;
+  gap: 0.5em;
+  max-width: 100%;
+  padding-block: 0.3em;
+  padding-inline: 0.3em 0.8em;
+}
+
+.scenePill > .cloverMark,
+.sceneRow > .cloverMark {
+  flex: none;
+  height: 1.3em;
+  width: 1.3em;
+}
+
+/*
+ * What Clover shows: the example chosen, in a frame, cut as the picker cuts it, from its
+ * foot more than its head.
+ */
+.sceneShot {
+  aspect-ratio: 3 / 2;
+  background: var(--scene-bar);
+  border: 1px solid var(--scene-edge);
+  border-radius: var(--radius-3);
+  box-sizing: border-box;
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sceneShot img {
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 25%;
+  width: 100%;
+}
+
+/* A frame: a terminal, a window, a page of the docs, a server. */
+.sceneTerminal,
+.sceneWindow,
+.sceneDocs,
+.sceneServer {
+  background: var(--scene-ground);
+  border: 1px solid var(--scene-edge);
+  border-radius: var(--radius-3);
+  box-sizing: border-box;
+  display: grid;
+}
+
+/*
+ * A conversation: what is asked at its end, in the one solid fill, as a person's message
+ * is (`.ask`); the call; and the example, lifted, at its start.
+ */
+.wayScene[data-scene="conversation"] {
+  gap: 0.8em;
+}
+
+.sceneAsk {
+  align-self: flex-end;
+  background: var(--solid-fill, var(--accent-9));
+  border: 1px solid transparent;
+  border-radius: var(--radius-5) var(--radius-5) var(--radius-2) var(--radius-5);
+  box-sizing: border-box;
+  display: grid;
+  gap: 0.5em;
+  padding: 0.9em 1em;
+  width: 54%;
+}
+
+.sceneAsk > .sceneBar {
+  background: color-mix(
+    in srgb,
+    var(--solid-text, var(--accent-contrast)) 72%,
+    transparent
+  );
+}
+
+.wayScene[data-scene="conversation"] > .sceneShot {
+  box-shadow: var(--scene-lift);
+  width: 88%;
+}
+
+/*
+ * A page a coding agent wrote: its terminal, with what is asked of it after a prompt,
+ * the call, and the code, and room at its foot, where the page that code makes lies over
+ * its corner.
+ */
+.sceneTerminal {
+  gap: 0.7em;
+  justify-items: start;
+  padding: 0.9em 0.9em 4.75em;
+  width: 86%;
+}
+
+/* A prompt's chevron. */
+.scenePrompt {
+  border-block-start: 0.15em solid var(--scene-muted);
+  border-inline-end: 0.15em solid var(--scene-muted);
+  box-sizing: border-box;
+  flex: none;
+  height: 0.5em;
+  margin-inline: 0 0.2em;
+  rotate: 45deg;
+  width: 0.5em;
+}
+
+.sceneCode {
+  display: grid;
+  gap: 0.55em;
+  justify-self: stretch;
+}
+
+.sceneWindow {
+  align-self: flex-end;
+  box-shadow: var(--scene-lift);
+  gap: 0.6em;
+  margin-top: -4.5em;
+  padding: 0.7em;
+  position: relative;
+  width: 62%;
+}
+
+/*
+ * A page of these docs: its menu beside its title, its words and its example, and the
+ * tools every page offers, lifted, the first across the page's foot and its corner.
+ */
+.sceneDocs {
+  box-shadow: var(--scene-lift);
+  column-gap: 1em;
+  grid-template-columns: minmax(0, 0.24fr) minmax(0, 1fr);
+  padding: 1em 1em 2em;
+  width: 90%;
+}
+
+.sceneMenu,
+.sceneWords {
+  align-content: start;
+  display: grid;
+  gap: 0.6em;
+}
+
+.sceneWords > .sceneShot {
+  margin-top: 0.2em;
+}
+
+.sceneTools {
+  align-self: flex-end;
+  display: grid;
+  gap: 0.35em;
+  justify-items: start;
+  margin-top: -0.95em;
+  max-width: 100%;
+  position: relative;
+}
+
+.sceneTools > .scenePill {
+  box-shadow: var(--scene-lift);
+}
+
+/*
+ * A server of one's own: its tools, each a ring where Clover's has its mark, and with
+ * them Clover's Viewer, which shows the example past the server's edge, lifted.
+ */
+.sceneServer {
+  gap: 0.8em;
+  padding: 1em;
+  width: 84%;
+}
+
+.sceneOwn {
+  border: 1px solid var(--scene-muted);
+  border-radius: 50%;
+  box-sizing: border-box;
+  flex: none;
+  height: 1.3em;
+  width: 1.3em;
+}
+
+.sceneRow[data-shows] {
+  align-items: flex-start;
+}
+
+.sceneRow[data-shows] > .sceneShot {
+  box-shadow: var(--scene-lift);
+  flex: 1;
+  margin-inline-end: calc(-19% - 1em);
+}
+
+/*
+ * Every other card on the code editor's black, its words in white (`--code-*`,
+ * `tokens.css`), as the homepage's stories are in turn (`.story[data-tone="code"]`,
+ * `Home.module.css`; Mat, 2026-12-19: "Alternate black"), and with no shadow, as theirs
+ * have none.
+ */
+.way[data-tone="code"] {
+  background: var(--code-background);
+  box-shadow: none;
+  color: var(--code-bright);
+}
+
+/* On a dark page, black on near-black: a hairline around it, inside, as the stories'. */
+:global(.dark) .way[data-tone="code"] {
+  box-shadow: inset 0 0 0 1px var(--gray-6);
+}
+
+.way[data-tone="code"] :is(.wayTitle, .wayWords) {
+  color: var(--code-bright);
+}
+
+/* Its label in the editor's faint text, 6.1:1 on black. */
+.way[data-tone="code"] .storyLabel {
+  color: var(--code-faint);
+}
+
+/*
+ * Its scene in the editor's colors: each frame a tint of the editor's text on its black,
+ * its edge and its bars more of it, its code the editor's own, and no shadow, which
+ * black would not show.
+ */
+.way[data-tone="code"] .wayScene {
+  --scene-attr: var(--code-attr);
+  --scene-bar: color-mix(in srgb, var(--code-text) 24%, transparent);
+  --scene-edge: color-mix(in srgb, var(--code-text) 26%, transparent);
+  --scene-ground: color-mix(
+    in srgb,
+    var(--code-text) 7%,
+    var(--code-background)
+  );
+  --scene-ink: var(--code-bright);
+  --scene-keyword: var(--code-keyword);
+  --scene-lift: none;
+  --scene-muted: var(--code-faint);
+  --scene-property: var(--code-property);
+  --scene-string: var(--code-string);
+  --scene-tag: var(--code-tag);
+}
+
+/*
+ * Its link, outlined on black as the homepage's choice card's is
+ * (`Playground.module.css`): its edge the faint text's color, 3:1 and more there (WCAG
+ * 1.4.11), its words white; under the pointer its edge the accent, its words still
+ * white, as the accent's text step would fall under 4.5:1 on black. Focused, it keeps
+ * the site's ring (`--focus-ring`), whose inner band, the page's ground, shows on black
+ * on a light page, and whose outer one, the accent's text step, on a dark one.
+ */
+.way[data-tone="code"] :global(.cta-outline) {
+  border-color: var(--code-faint);
+  color: var(--code-bright);
+}
+
+.way[data-tone="code"] :global(.cta-outline):hover {
+  border-color: var(--accent-9);
+  color: var(--code-bright);
+}
+
+/*
+ * A narrow column: the scene over the words, as a card's picture is. Only what is seen
+ * turns: the scene is no part of what is read.
+ */
+@container (max-width: 36rem) {
+  .way,
+  .way[data-side="start"] {
+    grid-template-areas:
+      "scene"
+      "text";
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/*
+ * Each card rises into place as it scrolls in, as the homepage's stories do, driven by
+ * the scroll, only where motion is allowed. It moves; it never fades, so its text is
+ * never shown at less than its contrast.
+ */
+@supports (animation-timeline: view()) {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .way {
+      animation: way-in linear both;
+      animation-range: entry 0% cover 25%;
+      animation-timeline: view();
+    }
+  }
+}
+
+@keyframes way-in {
+  from {
+    scale: 0.97;
+    translate: 0 2.5rem;
+  }
+
+  to {
+    scale: 1;
+    translate: 0 0;
+  }
+}
+
+/*
+ * A scene's pieces settle too, as their card scrolls in: what is asked, what Clover
+ * shows and what lies over another's corner each come a little way, from the side they
+ * are set off to, so the scene gathers as it is reached. By the scroll, only where
+ * motion is allowed, and they move and never fade, as the cards do.
+ */
+@supports (animation-timeline: view()) {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .sceneAsk,
+    .sceneWindow,
+    .sceneTools,
+    .sceneRow[data-shows] > .sceneShot,
+    .wayScene[data-scene="conversation"] > .sceneShot {
+      animation: scene-in linear both;
+      animation-range: entry 0% cover 30%;
+      animation-timeline: view();
+    }
+  }
+}
+
+/* What is asked from its end, and what Clover shows from under it. */
+.sceneAsk {
+  --scene-from: 1.25rem 0;
+}
+
+.wayScene[data-scene="conversation"] > .sceneShot {
+  --scene-from: -0.5rem 1rem;
+}
+
+.sceneWindow,
+.sceneTools {
+  --scene-from: 1rem 1rem;
+}
+
+.sceneRow[data-shows] > .sceneShot {
+  --scene-from: 1.25rem 0;
+}
+
+@keyframes scene-in {
+  from {
+    translate: var(--scene-from, 0 1rem);
+  }
+
+  to {
+    translate: 0 0;
+  }
+}
+
+/*
+ * Where colors are forced, a shadow is gone: the card's edge is a border. A fill is gone
+ * too, so a scene's bars, dots and bubble keep theirs, in the system's colors.
+ */
+@media (forced-colors: active) {
+  .way {
+    border: 1px solid CanvasText;
+  }
+
+  .sceneBar,
+  .sceneBar[data-ink],
+  .sceneDots > span {
+    background: GrayText;
+    forced-color-adjust: none;
+  }
+
+  .sceneAsk {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .sceneAsk > .sceneBar {
+    background: HighlightText;
+  }
+
+  .addressCopy:focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+/*
+ * AI + MCP's stories (`Story.tsx`), told one after the other as the homepage's are (Mat,
+ * 2026-12-18: "think about how the homepage is one long scroll. I want this page to be
+ * like that."): the room between them the homepage sections', a label in the code's
+ * face, in the text accent, then the title, in the homepage's one title size, and the
+ * story's words at the size of its notes.
+ */
+.story {
+  margin-top: clamp(4.236rem, 9vw, 6.854rem);
+}
+
+/* The first, right under the page's lede or its examples, as a page's first words are. */
+:global(.docs-lede) + .story,
+.picker + .story {
+  margin-top: 0;
+}
+
+/*
+ * The examples, between the lede and the stories (`ExamplePicker.tsx`; Mat, 2026-12-19:
+ * "above this, show three examples. 1 hokusai, 2 nuremburg trials, 3, james turner"):
+ * three across at every width, a picture of each over its name and a few words of IIIF,
+ * and under them what choosing one does. As wide as a story's words are.
+ */
+.picker {
+  container-type: inline-size;
+  margin: var(--clover-space-l, 1.618rem) 0 clamp(2.618rem, 6vw, 4.236rem);
+  max-width: 40rem;
+}
+
+.picks {
+  display: grid;
+  gap: clamp(0.618rem, 3cqi, 1.618rem);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pick {
+  align-content: start;
+  cursor: pointer;
+  display: grid;
+  position: relative;
+}
+
+/*
+ * Drawn as the homepage's formats are (`Home.module.css`'s `.formatThumb`), and so as
+ * Clover's Items draws its items: a 3px ring 1px clear of the picture, transparent at
+ * rest, the accent at half strength under the pointer and the accent when chosen, its
+ * name then in the text accent, semibold; focus rings it in the text's color, with a
+ * second ring inside the picture's edge, the ground's color and the text's, so focus
+ * shows by its shape over any picture (WCAG 1.4.1, 1.4.11, 2.4.7). In forced colors,
+ * Highlight and CanvasText.
+ */
+.pickThumb {
+  aspect-ratio: 3 / 2;
+  background: var(--gray-3);
+  border-radius: var(--radius-2);
+  display: block;
+  outline: 3px solid var(--ring-color, transparent);
+  outline-offset: 1px;
+  overflow: hidden;
+  position: relative;
+  transition: outline-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Cut from its foot more than its head, where a scan has its color target. */
+.pickThumb img {
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 25%;
+  width: 100%;
+}
+
+.pick:hover .pickThumb {
+  --ring-color: color-mix(in srgb, var(--accent-9) 50%, transparent);
+}
+
+.pick input:checked + .pickThumb {
+  --ring-color: var(--accent-9);
+}
+
+.pick input:focus-visible + .pickThumb {
+  --ring-color: var(--gray-12);
+}
+
+.pick input:focus-visible + .pickThumb::after {
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 4px var(--gray-12);
+  content: "";
+  inset: 0;
+  outline: 2px solid var(--color-background);
+  outline-offset: -2px;
+  pointer-events: none;
+  position: absolute;
+}
+
+.pickName {
+  color: var(--gray-12);
+  font-weight: 500;
+  line-height: 1.3;
+  margin-top: 0.618rem;
+}
+
+.pick input:checked ~ .pickName {
+  color: var(--accent-11);
+  font-weight: 600;
+}
+
+.pickHolds {
+  color: var(--gray-11);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  margin-top: 0.146rem;
+}
+
+.pickerSays {
+  color: var(--gray-11);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  margin: var(--clover-space-m, 1rem) 0 0;
+}
+
+/* Where three across leaves a name little room, the words of IIIF are heard, not seen. */
+@container (max-width: 26rem) {
+  .pickName {
+    font-size: var(--text-sm);
+  }
+
+  .pickHolds {
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pickThumb {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .pickThumb {
+    outline-color: var(--ring-color, Canvas);
+  }
+
+  .pick input:checked + .pickThumb {
+    --ring-color: Highlight;
+  }
+
+  .pick input:focus-visible + .pickThumb {
+    --ring-color: CanvasText;
+  }
+
+  .pick input:focus-visible + .pickThumb::after {
+    outline-color: CanvasText;
+  }
+}
+
+.storyTitle {
+  font-size: var(--text-title);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  margin: 0 0 1.236rem;
+  text-wrap: balance;
+}
+
+/*
+ * A story's label, and a card's (`Ways.tsx`): in capitals, set by its style alone, and
+ * spaced for them, as the homepage's stories' labels are (Mat, 2026-12-19: "CAPS this").
+ * Its words stay as written, so a screen reader and the page's Markdown read a word,
+ * never its letters.
+ */
+.storyLabel {
+  color: var(--accent-11);
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  font-weight: var(--weight-regular, 400);
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  margin-bottom: 0.618rem;
+  text-transform: uppercase;
+}
+
+/* Its first words, a paragraph of the size of the homepage's notes. */
+.storyBody > p:first-child {
+  font-size: var(--text-lede);
+  line-height: 1.5;
+  margin-top: 0;
+  max-width: 40rem;
+  text-wrap: pretty;
+}
+
+/* Where a story goes on, under it (`More`). */
+.more {
+  margin: var(--clover-space-xl, 2.618rem) 0 0;
+}
+
+/*
+ * A question and Clover's answer on the page's own ground (`Turn.tsx`): the question at
+ * the person's end, then the answer after Clover's mark, as an assistant's answer shows,
+ * with no bubble around it, its paragraphs, lists and commands the page's own.
+ */
+.turn {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: var(--clover-space-xl, 2.618rem) 0;
+}
+
+/*
+ * What to say to an assistant, on Connect and Build (`Say.tsx`): the message alone, on the
+ * page's own ground, between the paragraphs that come before and after it.
+ */
+.say {
+  margin: var(--clover-space-l, 1.618rem) 0;
+}
+
+.replyRow.replyWide {
+  align-items: flex-start;
+  max-width: 100%;
+  width: 100%;
+}
+
+.replyWide .reply {
+  background: none;
+  border: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+}
+
+/* Its first words on its mark's line: no room over them, but the paragraphs' between. */
+.replyWide .reply > .visuallyHidden + * {
+  margin-top: 0;
+}
+
+.replyWide .reply > :last-child {
+  margin-bottom: 0;
+}
+
+.replyWide .replyDots {
+  bottom: auto;
+  top: 0;
+}
+
+/*
+ * The conversation, AI + MCP's thread (`Talk.tsx`; Mat, 2026-12-18: "love the idea of a
+ * conversation motiff", then "dig into that"): what a person asks, at its end, in the
+ * accent as a solid call to action is filled (`.cta-solid`, which the higher-contrast
+ * mode darkens), its corner toward them tighter; the calls their assistant makes; and
+ * what comes back, from Clover, on its side, after its mark. A call and Clover's words
+ * are on the page's ground with a hairline, so they stand out from their card's, and
+ * what a person asks is the one solid fill, its edge transparent, so it keeps its shape
+ * where colors are forced.
+ */
+.ask {
+  background: var(--solid-fill, var(--accent-9));
+  border: 1px solid transparent;
+  border-radius: var(--radius-5) var(--radius-5) var(--radius-2) var(--radius-5);
+  box-sizing: border-box;
+  color: var(--solid-text, var(--accent-contrast));
+  line-height: 1.5;
+  margin: 0;
+  max-width: min(32rem, 88%);
+  padding: 0.618rem 1rem;
+  text-wrap: pretty;
+  transform-origin: 100% 100%;
+}
+
+.askRow {
+  align-items: flex-end;
+  display: flex;
+  flex-direction: column;
+  gap: 0.236rem;
+}
+
+/* An address in it, in the code's face, free to break anywhere. */
+.askAddress {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
+}
+
+/* Copy, under the message at its end, as a conversation's own actions sit. */
+.askCopy {
+  margin-inline-end: 0.382rem;
+}
+
+/*
+ * A call, as a conversation shows one (`ToolChip`): a pill on the assistant's side,
+ * Clover's mark, the tool's title, and what it was given, muted. Its corners round a
+ * line's height, so on two lines, in a narrow column, it is a softer box, not a capsule.
+ * The mark keeps to the pill's first corner, however many lines its words take (Mat,
+ * 2026-12-19: "don't center this vertically, offset it and absolute position it in left
+ * top near the curve"): placed there, as far from the top as from the start
+ * (`--call-inset`), so its round sits in the corner's curve, on the first line's middle,
+ * and the words start past it. One line is as tall as the mark and its room, so the
+ * pill's ends are the mark's own curve.
+ */
+.call {
+  --call-inset: 0.3125rem;
+  --call-mark: 1.25rem;
+  align-items: center;
+  align-self: flex-start;
+  background: var(--color-background);
+  border: 1px solid var(--gray-6);
+  border-radius: var(--radius-5);
+  box-sizing: border-box;
+  color: var(--gray-11);
+  display: inline-flex;
+  font-size: var(--text-label);
+  line-height: 1.4;
+  margin: 0;
+  max-width: 100%;
+  min-height: calc(var(--call-mark) + 2 * var(--call-inset) + 2px);
+  padding: var(--call-inset) 0.875rem var(--call-inset)
+    calc(var(--call-inset) + var(--call-mark) + 0.5rem);
+  position: relative;
+}
+
+.tool {
+  color: var(--gray-12);
+  font-weight: 600;
+}
+
+/* The mark's place, in the pill's first corner, where its dots are at work first. */
+.callSlot {
+  display: inline-grid;
+  height: var(--call-mark);
+  inset-block-start: var(--call-inset);
+  inset-inline-start: var(--call-inset);
+  place-items: center;
+  position: absolute;
+  width: var(--call-mark);
+}
+
+.callSlot > * {
+  grid-area: 1 / 1;
+}
+
+.callSlot > .cloverMark {
+  height: var(--call-mark);
+  width: var(--call-mark);
+}
+
+.cloverMark {
+  display: block;
+}
+
+.cloverMark circle {
+  fill: var(--accent-9);
+}
+
+.cloverMark path {
+  fill: none;
+  stroke: var(--accent-contrast);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3.4;
+}
+
+/* What comes back, after Clover's mark, its corner toward it tighter. */
+.replyRow {
+  align-items: flex-end;
+  align-self: flex-start;
+  display: flex;
+  gap: 0.5rem;
+  max-width: min(34rem, 94%);
+  position: relative;
+}
+
+.avatar {
+  flex: none;
+  height: 1.75rem;
+  width: 1.75rem;
+}
+
+.reply,
+.replyDots {
+  background: var(--color-background);
+  border: 1px solid var(--gray-6);
+  border-radius: var(--radius-5) var(--radius-5) var(--radius-5) var(--radius-2);
+}
+
+.reply {
+  color: var(--gray-12);
+  line-height: 1.5;
+  margin: 0;
+  padding: 0.618rem 1rem;
+  text-wrap: pretty;
+  transform-origin: 0 100%;
+}
+
+/* Its dots, where its words will be, as a conversation shows an answer on its way. */
+.replyDots {
+  bottom: 0;
+  inset-inline-start: calc(1.75rem + 0.5rem);
+  padding: 0.75rem 0.875rem;
+  position: absolute;
+}
+
+/* Three dots, shown only while a conversation plays. */
+.dots {
+  align-items: center;
+  color: var(--gray-11);
+  display: inline-flex;
+  gap: 0.1875rem;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.dots > span {
+  background: currentColor;
+  border-radius: 50%;
+  height: 0.3125rem;
+  width: 0.3125rem;
+}
+
+.callSlot .dots {
+  gap: 0.125rem;
+}
+
+.callSlot .dots > span {
+  height: 0.25rem;
+  width: 0.25rem;
+}
+
+/*
+ * Played as it comes into view (`usePlay`), once: what is asked pops in, the call slides
+ * in and its mark is at work, then what comes back, each at its moment (`--at`). Held
+ * back only once armed, below the window, and never where less motion is asked for or
+ * on paper. Focus coming first puts it all in place at once (`now`). Each piece holds its
+ * first frame until its moment and lets go once in place (`backwards`), so no transform
+ * is left on it: one would hold a Viewer's full screen, which is fixed to the window,
+ * inside the conversation.
+ */
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-armed]:not([data-play]) :is(.pop, .slide, .rise) {
+    opacity: 0;
+  }
+
+  [data-play] .pop {
+    animation: pop 440ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--at, 0ms)
+      backwards;
+  }
+
+  [data-play] .slide {
+    animation: slide 380ms cubic-bezier(0.3, 1, 0.3, 1) var(--at, 0ms) backwards;
+  }
+
+  [data-play] .rise {
+    animation: rise 560ms cubic-bezier(0.3, 1, 0.3, 1) var(--at, 0ms) backwards;
+  }
+
+  [data-play] .dots {
+    animation: at-work var(--for, 600ms) linear var(--at, 0ms) both;
+  }
+
+  [data-play] .dots > span {
+    animation: bounce 480ms ease-in-out var(--at, 0ms) 2 both;
+  }
+
+  [data-play] .dots > span:nth-child(2) {
+    animation-delay: calc(var(--at, 0ms) + 100ms);
+  }
+
+  [data-play] .dots > span:nth-child(3) {
+    animation-delay: calc(var(--at, 0ms) + 200ms);
+  }
+
+  [data-play="now"] :is(.pop, .slide, .rise, .dots, .dots > span) {
+    animation: none;
+  }
+
+  /*
+   * A turn that plays as it comes into view in a conversation that has played (a
+   * follow-up, `FocusExample.tsx`) holds still until then, as the conversation's play
+   * would otherwise run its pieces while they are held back.
+   */
+  [data-play]
+    [data-armed]:not([data-play])
+    :is(.pop, .slide, .rise, .dots, .dots > span) {
+    animation: none;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
+
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes slide {
+  from {
+    opacity: 0;
+    translate: -0.618rem 0;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 1rem;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes at-work {
+  0% {
+    opacity: 0;
+    visibility: visible;
+  }
+
+  20%,
+  80% {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes bounce {
+  0%,
+  60%,
+  100% {
+    translate: 0 0;
+  }
+
+  30% {
+    translate: 0 -0.25rem;
+  }
+}
+
+/*
+ * A conversation's card (`Chat.tsx`, `FocusExample.tsx`): its ground a step off the
+ * page's (Mat, 2026-12-19: "make bg here offwhite so that comments/clover components
+ * pop"), and on the page's own, with a hairline, all that is said and shown on it: a
+ * call, Clover's words and what Clover shows (`.result`). An example's frame showing an
+ * agent's preview keeps the page's ground, as every docs example has, since Clover's
+ * colors are held to it.
+ */
+.chat,
+figure.focus:not([data-previewed]) {
+  background: var(--gray-2);
+}
+
+/*
+ * A conversation of several turns (`Chat.tsx`), each one under the other. On a phone, its
+ * room is less, so what comes back has more.
+ */
+.chat {
+  border-radius: var(--radius-4);
+  box-shadow: var(--card-shadow);
+  display: grid;
+  gap: var(--clover-space-xl, 2.618rem);
+  /* As wide as the card, never as wide as a line of code that does not wrap. */
+  grid-template-columns: minmax(0, 1fr);
+  list-style: none;
+  margin: var(--clover-space-l, 1.618rem) 0 var(--clover-space-xl, 2.618rem);
+  padding: clamp(1rem, 4vw, 1.618rem);
+}
+
+.exchange {
+  display: flex;
+  flex-direction: column;
+  gap: 0.618rem;
+  margin: 0;
+}
+
+/* The link that adds Clover to Claude, a solid call to action (`AddToClaude.tsx`). */
+.cta {
+  margin: var(--clover-space-m, 1rem) 0 var(--clover-space-l, 1.618rem);
+}
+
+/*
+ * What comes back for a call, between the call and Clover's words on it (`Exchange`):
+ * what Clover shows, live (`Result.tsx`), or what it writes (`Answers.tsx`), across the
+ * conversation's width.
+ */
+.answer {
+  margin: 0.382rem 0;
+  min-width: 0;
+}
+
+/*
+ * What Clover shows, live, in a frame as a conversation gives one (`Result.tsx`): a
+ * hairline around it, as the docs' example frames have, and room kept while it loads, so
+ * the page moves little as it does.
+ */
+.result {
+  background: var(--color-background);
+  border: 1px solid var(--gray-6);
+  border-radius: var(--radius-3);
+  box-sizing: border-box;
+  min-height: 20rem;
+  overflow: clip;
+}
+
+/*
+ * What an export writes, as Clover's viewer app lists it (`Files.tsx`,
+ * `packages/clover/mcp/viewer/src/viewer.css`): on the page's ground with a hairline, as
+ * what Clover shows is; how many files, small, bold and muted; each file's name a press in
+ * the accent's text, underlined, as a link is, 24px tall at the least (WCAG 2.5.8); its
+ * size and what it is muted; and its contents, shown on a press, as a code block.
+ */
+.files {
+  background: var(--color-background);
+  border: 1px solid var(--gray-6);
+  border-radius: var(--radius-3);
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--clover-space-m, 1rem);
+  padding: var(--clover-space-m, 1rem) var(--clover-space-l, 1.618rem);
+}
+
+.filesHead {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--clover-space-xs, 0.382rem) var(--clover-space-m, 1rem);
+  justify-content: space-between;
+  min-height: 24px;
+}
+
+.filesCount {
+  color: var(--gray-11);
+  font-size: var(--clover-text-s, 0.854rem);
+  font-weight: 700;
+  margin: 0;
+}
+
+/* The page's way online, in the app's words, its link the accent's text, underlined. */
+.filesOnline {
+  font-size: var(--clover-text-s, 0.854rem);
+  margin: 0;
+}
+
+.filesOnline a {
+  color: var(--accent-11);
+  text-decoration-line: underline;
+  text-underline-offset: var(--clover-space-3xs, 0.146rem);
+}
+
+.filesList {
+  display: grid;
+  gap: var(--clover-space-m, 1rem);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.file {
+  display: grid;
+  gap: var(--clover-space-2xs, 0.236rem);
+  min-width: 0;
+}
+
+.fileLine {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--clover-space-xs, 0.382rem);
+  margin: 0;
+}
+
+.fileSave {
+  background: none;
+  border: 0;
+  color: var(--accent-11);
+  cursor: pointer;
+  font: inherit;
+  min-height: 24px;
+  padding: 0;
+  text-align: start;
+  text-decoration-line: underline;
+  text-underline-offset: var(--clover-space-3xs, 0.146rem);
+}
+
+.fileSave code,
+.fileName {
+  overflow-wrap: anywhere;
+}
+
+.fileSave code {
+  color: inherit;
+}
+
+.fileSize,
+.fileAbout {
+  color: var(--gray-11);
+  font-size: var(--clover-text-s, 0.854rem);
+  margin: 0;
+}
+
+.fileSize {
+  font-variant-numeric: tabular-nums;
+}
+
+.fileContents > summary {
+  color: var(--gray-11);
+  cursor: pointer;
+  font-size: var(--clover-text-s, 0.854rem);
+  min-height: 24px;
+  width: fit-content;
+}
+
+.fileContents[open] > summary {
+  margin-bottom: var(--clover-space-xs, 0.382rem);
+}
+
+/* Why it could not be shown, where it would be. */
+.unshown {
+  color: var(--gray-11);
+  margin: 0;
+  padding: var(--clover-space-l, 1.618rem);
+}
+
+/*
+ * A look the call asked for (`styling`), as Clover for MCP servers' viewer app wears it
+ * (`dress`, `app.ts`): the accent, its text, and on a dark page the fill of a control
+ * under the pointer, each the server's own for the page's theme (`restyle.ts`).
+ */
+.looked {
+  --clover-color-accent: var(--look-light-accent);
+  --clover-color-accent-text: var(--look-light-accent-text);
+}
+
+:global(.dark) .looked {
+  --clover-color-accent: var(--look-dark-accent);
+  --clover-color-accent-text: var(--look-dark-accent-text);
+  --clover-accent-fill: var(--look-dark-accent-fill);
+}
+
+/*
+ * A command in a question's answer (`Turn.tsx`), on the page's own ground, as the page's
+ * code is (Mat, 2026-12-18: "do not use black background"): the editor's light colors on
+ * a light page, its hairline inside, and Copy in its faint text, where the site's other
+ * commands are on the editor's black (`code.css`).
+ */
+.turn :global(.docs-terminal.docs-terminal) {
+  background: var(--editor-background);
+  box-shadow:
+    inset 0 0 0 1px var(--editor-edge),
+    var(--code-lift);
+  color: var(--editor-text);
+}
+
+.turn :global(.docs-terminal.docs-terminal) pre code:global(.nextra-code) span {
+  color: var(--editor-text);
+}
+
+.turn :global(.docs-terminal.docs-terminal) pre:focus-visible {
+  outline-color: var(--editor-text);
+}
+
+.turn :global(.docs-terminal.docs-terminal > .docs-code-copy) {
+  color: var(--editor-faint);
+}
+
+.turn :global(.docs-terminal.docs-terminal > .docs-code-copy:hover) {
+  color: var(--editor-text);
+}
+
+.turn :global(.docs-terminal.docs-terminal > .docs-code-copy:focus-visible) {
+  outline-color: var(--editor-text);
+}
+
+/*
+ * An example (`FocusExample.tsx`): on the docs' example card, a turn of a conversation:
+ * what is asked as a message, at its end, the call that answers it, what Clover shows
+ * for it, and Clover's words on it; then a follow-up, a turn of its own, as far from the
+ * first as a conversation's turns are (`.chat`).
+ */
+.focus,
+.then {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clover-space-l, 1.618rem);
+}
+
+/*
+ * A story's conversation over an example not chosen (`FocusExample.tsx`): in the page's
+ * HTML, for its Markdown and where scripts do not run, and neither seen nor read.
+ */
+figure.focus:not([data-shown]) {
+  display: none;
+}
+
+.then {
+  margin-top: var(--clover-space-m, 1rem);
+}
+
+:is(.focus, .then) > .ask {
+  align-self: flex-end;
+}
+
+:is(.focus, .then) > .call {
+  margin-top: calc(-1 * var(--clover-space-s, 0.618rem));
+}
+
+.visuallyHidden {
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}

@@ -1,0 +1,264 @@
+{
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/cc077a3f-ded0-4789-b653-d2258c708ef9/manifest.json",
+  "type": "Manifest",
+  "label": {
+    "en": [
+      "Thunderstorm Beneath the Summit"
+    ],
+    "ja": [
+      "山下白雨"
+    ]
+  },
+  "summary": {
+    "en": [
+      "Lightning strikes the dark lower slopes of Mount Fuji while its summit stands clear above the storm."
+    ]
+  },
+  "metadata": [
+    {
+      "label": {
+        "en": [
+          "Artist"
+        ]
+      },
+      "value": {
+        "en": [
+          "Katsushika Hokusai"
+        ],
+        "ja": [
+          "葛飾北斎"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Series"
+        ]
+      },
+      "value": {
+        "en": [
+          "Thirty-six Views of Mount Fuji"
+        ],
+        "ja": [
+          "富嶽三十六景"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Number in series"
+        ]
+      },
+      "value": {
+        "none": [
+          "3"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Romanized title"
+        ]
+      },
+      "value": {
+        "ja-Latn": [
+          "Sanka hakuu"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Date"
+        ]
+      },
+      "value": {
+        "en": [
+          "1830–33"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Publisher"
+        ]
+      },
+      "value": {
+        "en": [
+          "Nishimuraya Yohachi (Eijudō)"
+        ],
+        "ja": [
+          "西村屋与八（永寿堂）"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Medium"
+        ]
+      },
+      "value": {
+        "en": [
+          "Woodblock print (nishiki-e), ink and color on paper"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Format"
+        ]
+      },
+      "value": {
+        "en": [
+          "Horizontal ōban"
+        ],
+        "ja": [
+          "横大判"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Subject"
+        ]
+      },
+      "value": {
+        "en": [
+          "Mount Fuji"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Holding institution"
+        ]
+      },
+      "value": {
+        "en": [
+          "Minneapolis Institute of Art"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Accession number"
+        ]
+      },
+      "value": {
+        "none": [
+          "74.1.227"
+        ]
+      }
+    }
+  ],
+  "requiredStatement": {
+    "label": {
+      "en": [
+        "Attribution"
+      ]
+    },
+    "value": {
+      "en": [
+        "Minneapolis Institute of Art, Bequest of Richard P. Gale"
+      ]
+    }
+  },
+  "rights": "http://creativecommons.org/publicdomain/mark/1.0/",
+  "navDate": "1830-01-01T00:00:00Z",
+  "homepage": [
+    {
+      "id": "https://collections.artsmia.org/art/9612",
+      "type": "Text",
+      "label": {
+        "en": [
+          "Object page at the Minneapolis Institute of Art"
+        ]
+      },
+      "format": "text/html",
+      "language": [
+        "en"
+      ]
+    }
+  ],
+  "thumbnail": [
+    {
+      "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/cc077a3f-ded0-4789-b653-d2258c708ef9/thumbnail/full/400,/0/default.jpg",
+      "type": "Image",
+      "format": "image/jpeg",
+      "width": 400,
+      "height": 277,
+      "service": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/cc077a3f-ded0-4789-b653-d2258c708ef9/thumbnail",
+          "type": "ImageService3",
+          "profile": "level2"
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/cc077a3f-ded0-4789-b653-d2258c708ef9/canvas/0",
+      "type": "Canvas",
+      "label": {
+        "en": [
+          "Thunderstorm Beneath the Summit"
+        ],
+        "ja": [
+          "山下白雨"
+        ]
+      },
+      "width": 9278,
+      "height": 6431,
+      "items": [
+        {
+          "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/cc077a3f-ded0-4789-b653-d2258c708ef9/canvas/0/page/1",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/cc077a3f-ded0-4789-b653-d2258c708ef9/canvas/0/annotation/1",
+              "type": "Annotation",
+              "motivation": "painting",
+              "body": {
+                "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/cc077a3f-ded0-4789-b653-d2258c708ef9/0/full/max/0/default.jpg",
+                "type": "Image",
+                "format": "image/jpeg",
+                "width": 9278,
+                "height": 6431,
+                "service": [
+                  {
+                    "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/cc077a3f-ded0-4789-b653-d2258c708ef9/0",
+                    "type": "ImageService3",
+                    "profile": "level2"
+                  }
+                ]
+              },
+              "target": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/cc077a3f-ded0-4789-b653-d2258c708ef9/canvas/0"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "partOf": [
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/collection/thirty-six-views-of-mount-fuji/collection.json",
+      "type": "Collection",
+      "label": {
+        "none": [
+          "Thirty-six Views of Mount Fuji"
+        ]
+      }
+    }
+  ]
+}

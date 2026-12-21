@@ -203,7 +203,9 @@ function clean(node) {
   });
   /*
    * An entry of the package's tree (`ProjectStructure.tsx`): its note after its name,
-   * "`templates.css`: The other templates' styles.", never run into the name.
+   * "`templates.css`: The other templates' styles.", never run into the name. One of
+   * AI + MCP's examples to choose among (`ExamplePicker.tsx`) is said the same way,
+   * "Hokusai: Collection of 46 Manifests".
    */
   node.children = node.children.flatMap((child) =>
     child.type === "element" && child.properties?.dataEntryNote !== undefined
@@ -270,7 +272,7 @@ function absolute(main, pageUrl) {
  * A link's query as its address has it. `mdast-util-to-markdown` escapes each `&` a
  * letter follows, as one could start a character reference, so `?a=1&b=2` came out
  * `?a=1\&b=2`, which an agent copying the address takes whole (2026-12-14: the link that
- * adds Clover's MCP server to Claude, on Build with an agent). A reference ends in `;`,
+ * adds Clover's MCP server to Claude, on AI + MCP). A reference ends in `;`,
  * so an `&` before a name and its `=` never starts one: those are put back.
  */
 const plainQueries = (markdown) =>
@@ -345,9 +347,16 @@ function markdownOf(html, url) {
   return { front: front.join("\n"), body, title, switched, flavored };
 }
 
+/*
+ * An address in a page's words, where the converter escaped it (`https\://…`) so it reads
+ * as text: an agent copies the backslash with it. Code keeps its own.
+ */
+const escapedAddress = (body) =>
+  /https?\\:[^\s]*/.exec(body.replace(/^```[\s\S]*?^```$/gm, ""))?.[0];
+
 /* Every published page but the homepage, as Markdown beside its HTML. */
 const written = new Map();
-const unswitched = [];
+const wrong = [];
 for (const url of urls) {
   const route = routeOf(url);
   if (route === "/") continue;
@@ -363,16 +372,20 @@ for (const url of urls) {
   );
   written.set(`${url}.md`, { url, ...page });
   if (page.switched && !page.flavored)
-    unswitched.push(
+    wrong.push(
       `${route} shows the code switch with nothing in either flavor: give its front matter \`codeSwitch: false\``,
     );
   if (page.flavored && !page.switched)
-    unswitched.push(
+    wrong.push(
       `${route} has code in both flavors but no code switch: give it a description (\`docs-lede\`), and no \`codeSwitch: false\``,
     );
+  const escaped = escapedAddress(page.body);
+  if (escaped)
+    wrong.push(
+      `${route} gives an address as plain text, which its Markdown escapes (${escaped}): make it a link or \`code\``,
+    );
 }
-if (unswitched.length)
-  throw new Error(`build-agent-docs: ${unswitched.join("; ")}`);
+if (wrong.length) throw new Error(`build-agent-docs: ${wrong.join("; ")}`);
 
 /*
  * `llms-full.txt`: `llms.txt`'s head, what Clover is, and each section of it that is no

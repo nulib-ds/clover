@@ -88,14 +88,11 @@ const namesWhatToRead = (json: Record<string, unknown>) =>
     !json.first);
 
 /**
- * A resource given whole, as JSON: an object, or its text, that Clover shows as it is
- * given, with nothing to fetch for it (Mat, 2026-12-12: "any iiif resource clover handles
- * should be able to be handed direct as on the fly created json"). One made as it is
- * needed, or one published and reshaped: a Collection of what a search found, a
- * Manifest of Canvases from several, annotations made apart from any Manifest. Nothing
- * for an address, or for a content state, which names what to read.
+ * What was given as JSON, an object or its text: a resource given whole (`wholeOf`), or a
+ * content state, which names what to read. Nothing for an address, or for a content state
+ * encoded, as a link carries one.
  */
-export function wholeOf(given: unknown): Record<string, unknown> | undefined {
+export function jsonOf(given: unknown): Record<string, unknown> | undefined {
   let json = given;
   if (typeof given === "string") {
     const text = given.trim();
@@ -106,7 +103,20 @@ export function wholeOf(given: unknown): Record<string, unknown> | undefined {
       return undefined;
     }
   }
-  return isRecord(json) && !namesWhatToRead(json) ? json : undefined;
+  return isRecord(json) ? json : undefined;
+}
+
+/**
+ * A resource given whole, as JSON: an object, or its text, that Clover shows as it is
+ * given, with nothing to fetch for it (Mat, 2026-12-12: "any iiif resource clover handles
+ * should be able to be handed direct as on the fly created json"). One made as it is
+ * needed, or one published and reshaped: a Collection of what a search found, a
+ * Manifest of Canvases from several, annotations made apart from any Manifest. Nothing
+ * for an address, or for a content state, which names what to read.
+ */
+export function wholeOf(given: unknown): Record<string, unknown> | undefined {
+  const json = jsonOf(given);
+  return json && !namesWhatToRead(json) ? json : undefined;
 }
 
 /**

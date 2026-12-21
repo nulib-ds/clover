@@ -9,6 +9,7 @@ import primitivesMenu from "content/docs/primitives/_meta";
 import viewerMenu from "content/docs/viewer/_meta";
 import composingMenu from "content/docs/composing/_meta";
 import stylingMenu from "content/docs/styling/_meta";
+import agentsMenu from "content/docs/agents/_meta";
 import {
   componentCount,
   cookbook,
@@ -30,10 +31,12 @@ import {
 import { GROUPS } from "docs/lib/compose/capabilities";
 import { catalog, findPart } from "docs/lib/compose/catalog";
 import { composeRules } from "docs/lib/compose/rules";
+import { isEngineTool } from "docs/lib/compose/run";
 import { type Listed, overview } from "docs/lib/compose/suggest";
 import { USE_CASES } from "docs/lib/compose/use-cases";
 import { compose } from "docs/lib/compose/write";
 import { publishedAddress } from "docs/lib/live-code";
+import { MCP_ADDRESS } from "docs/lib/mcp-server";
 import { RESOURCES } from "docs/lib/part-demo-resources";
 import { CLOVER, agentTools } from "docs/lib/webmcp/tools";
 import cloverPackage from "../../packages/clover/package.json";
@@ -147,6 +150,7 @@ const FOLDERS: Record<string, Record<string, Entry>> = {
   viewer: viewerMenu as Record<string, Entry>,
   composing: composingMenu as Record<string, Entry>,
   styling: stylingMenu as Record<string, Entry>,
+  agents: agentsMenu as Record<string, Entry>,
   primitives: primitivesMenu as Record<string, Entry>,
 };
 
@@ -629,6 +633,27 @@ export function packageGuide() {
 }
 
 /**
+ * What `llms.txt` says of Clover's MCP server, after the page's tools (Mat, 2026-12-18:
+ * "i want to spin back up my AI + MCP page", the docs update that names the server): an
+ * agent with no browser gets the engine's tools from it, word for word, and a preview of
+ * its own, which shows in the conversation. The tools are named as the engine names them
+ * (`ENGINE_TOOLS`), so a tool the server comes to offer is said here with no more. Its
+ * address for everyone comes first, then the command that runs it yourself, as AI + MCP's
+ * Connect gives them (`docs/lib/mcp-server.ts`), and that page for each host's steps.
+ */
+export function serverNote(): string {
+  const tools = agentTools();
+  const answered = listed(
+    tools
+      .filter((tool) => isEngineTool(tool.name))
+      .map((tool) => `\`${tool.name}\``),
+  );
+  const shows = tools.find((tool) => !isEngineTool(tool.name));
+  const name = cloverPackage.name;
+  return `An agent with no browser, in Claude, ChatGPT, Codex or another MCP host, has them too, from Clover's MCP server: ${answered}, as above${shows ? `, and its own \`${shows.name}\`, which shows IIIF content in the conversation where the host shows MCP Apps, and gives the layout's code where it does not` : ""}. Northwestern University Libraries runs it for everyone at \`${MCP_ADDRESS}\`, which a host takes with no authentication, and \`npx -y ${name}@latest mcp\` runs it on your own computer. How to add it to each host: ${markdownUrl("/docs/agents/connect")}. A server of your own shows Clover's Viewer through \`${name}/mcp\`.`;
+}
+
+/**
  * `llms.txt` (llmstxt.org): what Clover is, at a glance, what it handles, how to use the
  * Viewer and how to compose a layout, then the docs as their menu lists them, each linked
  * to its Markdown, and 3.x and the whole docs in one file under "Optional", which an agent
@@ -659,6 +684,8 @@ export async function llmsTxt() {
       (tool) =>
         `- \`${tool.name}\` (${tool.title}): ${tool.description.replace(` ${CLOVER}`, "")}`,
     ),
+    "",
+    serverNote(),
     ...sections.flatMap((section) => [
       "",
       `## ${section.title}`,

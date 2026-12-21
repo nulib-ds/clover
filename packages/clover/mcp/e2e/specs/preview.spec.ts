@@ -1,7 +1,13 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { type Locator, type Page, expect, test } from "@playwright/test";
+import {
+  type Frame,
+  type Locator,
+  type Page,
+  expect,
+  test,
+} from "@playwright/test";
 
 import {
   LOCAL,
@@ -194,6 +200,38 @@ test("lays out a layout's parts one under the next, and gives no room to one wit
   expect(title.left).toBeGreaterThan(0);
   expect(await overflow(page)).toBe(0);
   expect(await violations(page)).toEqual([]);
+});
+
+/*
+ * A screen reader says a status message of a region that was in the accessibility tree
+ * before it (WCAG 4.1.3). The page hid the Root's while it was empty, with the parts that
+ * have nothing to show, so the first move could go unsaid (2026-12-21).
+ */
+test("says where a move leads in a region that was there before it", async ({
+  page,
+}) => {
+  await open(page, {
+    preview: {
+      layout: {
+        resource: LOCAL_BOOK,
+        parts: [
+          titled,
+          { part: "Body" },
+          { part: "Items", props: { layout: "pager" } },
+        ],
+      },
+    },
+  });
+  await drawn(page);
+  const viewer = app(page);
+  const said = viewer.locator("clover-root > [role='status']");
+  await expect(said).toBeEmpty();
+  await expect(said).toHaveCSS("display", "block");
+  // Out of sight, it takes no room: the last part ends where the Root does.
+  const [root, last] = await boxes(page, "clover-root, clover-items");
+  expect(root.bottom).toBe(last.bottom);
+  await viewer.getByRole("button", { name: "Next" }).click();
+  await expect(said).toHaveText("Frontispiece, Item 2 of 3");
 });
 
 test.describe("a layout's own elements", () => {
@@ -1021,7 +1059,9 @@ test.describe("a look the conversation asked for", () => {
     await page.emulateMedia({ colorScheme: "light" });
     await open(page, { preview: { resource: LOCAL_BOOK }, theme: "dark" });
     const { answer } = await answered(page);
+    // The layout shown, and that it is on screen: nothing of a look.
     expect(answer.notes).toEqual([
+      "`layout` is what is shown: as it is, clover_export_layout writes its files and clover_compose_layout its code, and changed, it can be shown again.",
       "Shown in the conversation by the viewer app, which says what loaded, or what could not, once it is on screen.",
     ]);
     await expect(
@@ -1152,6 +1192,108 @@ test.describe("a look the conversation asked for", () => {
       /^Styled as asked: the dark palette\. In a page it is the page's CSS: :root \{ color-scheme: dark; /,
     );
   });
+});
+
+/*
+ * What a person is shown is what they get as files: the answer gives the model the layout
+ * on screen (`layout`), and exported as given, it is that page, part for part (Mat,
+ * 2026-12-21). Clover's release, which a page loads from jsDelivr, is this build.
+ */
+test.describe("the layout on screen, exported as the answer gives it", () => {
+  /** A page of the test host's own, as a person opens the file they saved. */
+  const EXPORTED = "/exported/index.html";
+
+  /** What the view is to a reader: its parts in order, each with what it says. */
+  const read = async (view: Locator) =>
+    (await view.ariaSnapshot())
+      .split("\n")
+      // Full screen is a page's to give, never a conversation's (`NO_FULL_SCREEN`).
+      .filter((line) => !/^\s*- button "Full screen"/.test(line));
+
+  /** And how it lies across the page: the edges of each title and each Body. */
+  const across = (page: Frame | Page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("main h2, main figure.clover-canvas")].map(
+        (element) => {
+          const { left, right } = element.getBoundingClientRect();
+          return [Math.round(left), Math.round(right)];
+        },
+      ),
+    );
+
+  for (const [name, preview, count] of [
+    [
+      "beside what was asked for",
+      {
+        resource: `${LOCAL}/0266-full-canvas-annotation.json`,
+        needs: ["annotations"],
+      },
+      1,
+    ],
+    [
+      "opened at an annotation made in the conversation",
+      {
+        resource: LOCAL_BOOK,
+        annotations: [{ text: "The frontispiece.", canvas: 2, region: REGION }],
+      },
+      1,
+    ],
+    [
+      "side by side, each under its title",
+      { resources: [LOCAL_BOOK, LOCAL_SECOND], needs: ["compare"] },
+      2,
+    ],
+  ] as const)
+    test(`is that page, ${name}`, async ({ page }) => {
+      await open(page, { preview });
+      await drawn(page, count);
+      const { answer } = await answered(page);
+      const shown = await read(app(page).locator("main > :not(#status)"));
+      expect(shown.length).toBeGreaterThan(5);
+      const frame = await appFrame(page);
+      const edges = await across(frame);
+      expect(edges).toHaveLength(2 * count);
+      const width = await frame.evaluate(() => innerWidth);
+
+      const result = await page.request.get("/tool.json", {
+        params: {
+          name: "clover_export_layout",
+          arguments: JSON.stringify({
+            layout: answer.layout,
+            title: "What was shown",
+            formats: ["html"],
+          }),
+        },
+      });
+      const { files } = JSON.parse((await result.json()).content[0].text);
+      expect(files.map(({ path }: { path: string }) => path)).toEqual([
+        "index.html",
+      ]);
+      await page.route(`**${EXPORTED}`, (route) =>
+        route.fulfill({ contentType: "text/html", body: files[0].content }),
+      );
+      await page.route(/^https:\/\/cdn\.jsdelivr\.net\//, (route) => {
+        const [, path] = /\/@nulib\/clover@[^/]+\/(dist\/[\w./-]+)$/.exec(
+          route.request().url(),
+        )!;
+        return route.fulfill({
+          contentType: path.endsWith(".css") ? "text/css" : "text/javascript",
+          headers: { "Access-Control-Allow-Origin": "*" },
+          body: readFileSync(resolve(__dirname, "../../..", path)),
+        });
+      });
+      const errors: string[] = [];
+      page.on("pageerror", ({ message }) => errors.push(message));
+      // A window as wide as the conversation's frame, and tall enough not to scroll.
+      await page.setViewportSize({ width, height: 2000 });
+      await page.goto(EXPORTED);
+      await expect(page).toHaveTitle("What was shown");
+      const main = page.locator("main > *");
+      await expect(main.locator("figure.clover-canvas")).toHaveCount(count);
+      await expect.poll(() => read(main)).toEqual(shown);
+      await expect.poll(() => across(page)).toEqual(edges);
+      expect(errors).toEqual([]);
+    });
 });
 
 test.describe("what does not hold", () => {

@@ -11,6 +11,66 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- **Clover's MCP server exports a layout as files.** A fourth tool,
+  `clover_export_layout` ("Export a Clover layout"), checks a layout as
+  `clover_compose_layout` does and writes it as files, each its name, what it is and its
+  text: `CloverLayout.jsx`, a React component; `clover-layout.html`, web components for a
+  page built with a bundler; `index.html`, a whole page that works by itself, loading
+  Clover at the release that wrote it from jsDelivr, with the room around the layout and
+  the background a conversation shows it with; `clover-layout.css`, the layout's
+  own styles by class, where it has any, which the React, web components and JavaScript
+  files then load; `clover-layout.mjs`, a module whose `mountCloverLayout(element)`
+  builds the layout in script; and `clover-layout.json`, the layout itself, with a file
+  for each resource given as JSON. `formats` asks for some of them (`react`,
+  `web-components`, `html`, `css`, `js`, `json`), all by default, and `title` titles the
+  page, and is kept in `clover-layout.json`, so that file given back exports the same
+  page. The page and its layout are listed first. Clover's docs offer it in the browser
+  too, as their fourth agent tool. An agent that allows the server's tools by name adds
+  `clover_export_layout`.
+- **A host that shows MCP Apps lists an export's files in the conversation**: each by
+  its name, its size and what it is, its text to read, and where the host saves files,
+  a press of its name that downloads it and Download all. A host that saves none leaves
+  each file's text to copy. Where the files hold a page, the list says how to put it
+  online: download `index.html` and `clover-layout.json`, then follow the steps for
+  GitHub in Clover's docs, which need no code. Attach `clover-layout.json` to a
+  conversation later to change the page.
+
+### Changed
+
+- **Clover's MCP server knows a work's title and description by those words.** A layout
+  asked for "with its title over the print and its description beside it" is answered with
+  the Label and the information panel, where both were said to be things Clover has
+  nothing for. So are its attribution (`requiredStatement`), its license and its copyright
+  (`rights`). Nothing to change.
+- **Clover's MCP server tells the assistant the layout it shows.** Where
+  `clover_preview_layout` arranges what it shows (a resource by itself, one fitted to
+  `needs` or a `search`, resources side by side), or opens a layout at a place or with
+  annotations, its answer gives that layout back, as `layout`. What
+  `clover_export_layout` and `clover_compose_layout` then write is what is on screen, and
+  a change asked for starts from it. A place in it names its Canvas by the Canvas's web
+  address, where an answer named it by its number alone. A resource given as JSON, and a
+  Collection made of more than four resources, are left out, and the answer says what to
+  put back; a look asked for in the conversation is said beside it, as the CSS an export
+  wears it by. A host that shows no MCP Apps is given the code, as before. Nothing to
+  change.
+- **`clover_compose_layout` reads a layout given by its name**, `{ "layout": { … } }`, as
+  `clover_preview_layout` takes and gives one, and by its fields, as before.
+
+### Fixed
+
+- **React code holds a quotation mark in a prop's text.** Text with one, a phrase to
+  search for (`"great wave"`), was written with escapes JSX doesn't read, so the
+  component `clover_compose_layout` wrote didn't compile. It is written
+  `searchQuery='"great wave"'` now. A content state given as JSON is a constant the
+  module declares, as a resource given as JSON is. In web components, a font's name in
+  quotation marks no longer ends the `style` it is in. Nothing to change.
+- **A layout shown in a conversation says where a move led.** In a host that shows MCP
+  Apps, a layout of parts kept its status region hidden until it had something to say,
+  so a screen reader could miss the first ("Frontispiece, Item 2 of 3"). The region is
+  there from the start now (WCAG 4.1.3). Nothing to change.
+
 ## [4.15.5] - 2026-12-18
 
 ### Changed

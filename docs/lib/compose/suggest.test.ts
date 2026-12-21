@@ -115,6 +115,36 @@ describe("suggest", () => {
     );
   });
 
+  /*
+   * As a researcher asks for a layout, and as AI + MCP's Export does ("with its title over
+   * the print and its description beside it"): what they name is known, never answered as
+   * a thing Clover has nothing for.
+   */
+  it("knows a work's title and its description by those words", () => {
+    const { handled, layout, unknown } = suggested([
+      "its title over the print",
+      "its description beside it",
+      "attribution",
+      "copyright",
+    ]);
+    expect(unknown).toBeUndefined();
+    expect(handled.map((each) => each.capability)).toEqual([
+      "label",
+      "information-panel",
+      "requiredStatement",
+      "rights",
+    ]);
+    // The title first, then the Panel, whose About has the description.
+    expect(layout).toMatchObject({
+      parts: [
+        { part: "Label" },
+        { part: "Panel" },
+        { part: "RequiredStatement" },
+        { part: "Rights" },
+      ],
+    });
+  });
+
   it("starts a layout that holds: the Body beside what follows the view", () => {
     const { layout, parts, notes } = suggested(["captions", "metadata", "map"]);
     // Two parts beside the Body share a Panel; the rest is under them, in no box that

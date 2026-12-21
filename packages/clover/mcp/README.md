@@ -81,18 +81,26 @@ captions and a transcript beside the video."
   and writes it as a module to save, in React or as web components, with how to install
   it and what each part loads. A layout that does not hold comes back with what is wrong
   at each place, and no code.
+- `clover_export_layout` checks a layout as `clover_compose_layout` does, and writes it
+  as files, each its name, what it is and its text: a React component, web components
+  for a page built with a bundler, a whole HTML page that works by itself, the layout's
+  CSS, a JavaScript module that builds it in script, and the layout as JSON, all of them
+  or those asked for (`formats`). In a host that shows MCP Apps, the conversation lists
+  them, each to download where the host saves files, and its text to copy where it does
+  not, and where they hold a page, links the steps in Clover's docs that put it online
+  with GitHub, with no code.
 - `clover_preview_layout` shows IIIF content in the conversation it is called from, in a
   host that shows MCP Apps: a resource in Clover's Viewer, or in a layout as
   `clover_compose_layout` takes one, opened where an answer is. "Show in the
   conversation", below, has what it takes.
 
-The first two are the tools
+The first three are the tools
 [Clover's documentation](https://clover.iiif.library.northwestern.edu/docs) offers an
-agent in a browser, in the same words and with the same answers. The third has the name
+agent in a browser, in the same words and with the same answers. The fourth has the name
 of the documentation's tool that draws a layout on one of its pages, and a description
-of its own, since it shows one in a conversation. All three only read: nothing is
-written to a resource. Each answers in JSON, as text, and the third in its result's
-structured content too, where the view for the app is.
+of its own, since it shows one in a conversation. All four only read: nothing is
+written to a resource. Each answers in JSON, as text, and the export and the preview in
+their result's structured content too, where the app finds the files and the view.
 
 ### Show in the conversation
 
@@ -199,6 +207,14 @@ contrast.
 The tool answers before the app is on screen, so the app tells the conversation what
 loaded, or that it could not show what it was given.
 
+The answer gives the model the layout on screen, as `layout`, wherever it is not the one
+the model gave: fitted to a question, opened at a place, or with annotations in it. So
+the files `clover_export_layout` writes are of what you see, and a change you ask for
+starts from there. A place in it is a content state, which names its Canvas by the
+Canvas's own web address. A resource given as JSON is left out, as the model has it, and
+so is a Collection made of more than four resources: the answer says what to put back. A
+look is left out too, and the model told the CSS an export wears it by.
+
 No origin is named for an item. A host lets a framed page load from few origins, or
 none, so what the page may not load, the app asks the server for ("What the server
 reads").
@@ -234,8 +250,10 @@ MCP Apps is given the code alone.
 
 - **A resource's structure, never its words.** Given a resource's address, the server
   fetches it and counts what it has: its containers, formats and services, and the
-  properties present. An answer holds nothing the resource wrote, and says the resource
-  is not the tools' own, to be treated as data. A resource given whole, as JSON, is
+  properties present. An answer says the resource is not the tools' own, to be treated as
+  data, and holds nothing the resource wrote but, where it is shown in a conversation,
+  its short summary, labeled as data, and the web address of a Canvas the view opens at.
+  A resource given whole, as JSON, is
   read as it is given, held to the same size as an address's answer, and nothing is
   fetched for it.
 - **The public web alone.** An address on your computer or on a private network is

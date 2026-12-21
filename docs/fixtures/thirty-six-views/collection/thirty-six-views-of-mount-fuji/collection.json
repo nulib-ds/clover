@@ -1,0 +1,1373 @@
+{
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/collection/thirty-six-views-of-mount-fuji/collection.json",
+  "type": "Collection",
+  "label": {
+    "none": [
+      "Thirty-six Views of Mount Fuji"
+    ]
+  },
+  "thumbnail": [
+    {
+      "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/thumbnail/full/400,/0/default.jpg",
+      "type": "Image",
+      "format": "image/jpeg",
+      "width": 400,
+      "height": 275,
+      "service": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/thumbnail",
+          "type": "ImageService3",
+          "profile": "level2"
+        }
+      ]
+    }
+  ],
+  "partOf": [
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/collection/index/collection.json",
+      "type": "Collection",
+      "label": {
+        "none": [
+          "All Collections"
+        ]
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "The Great Wave off Kanagawa"
+        ],
+        "ja": [
+          "神奈川沖浪裏"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 275,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "cf034e249a1506f60c3898d8a5695dac4ffff1feb01d3b60fdf819723e462572"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/f786eb4d-7260-4d4d-adfd-12b2598c4cfc/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Fine Wind, Clear Morning"
+        ],
+        "ja": [
+          "凱風快晴"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/f786eb4d-7260-4d4d-adfd-12b2598c4cfc/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 274,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/f786eb4d-7260-4d4d-adfd-12b2598c4cfc/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "ccbd1f0446182619e0174cde1daa2003deff19be38e0d589ca6f988db968795b"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/cc077a3f-ded0-4789-b653-d2258c708ef9/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Thunderstorm Beneath the Summit"
+        ],
+        "ja": [
+          "山下白雨"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/cc077a3f-ded0-4789-b653-d2258c708ef9/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 277,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/cc077a3f-ded0-4789-b653-d2258c708ef9/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "e529b93498b4ca763e592f05523fd05701528270ec4874f2c2138fcd84363bc2"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/33136dc7-ce1b-454b-a3a3-970083407ab4/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Under Mannen Bridge at Fukagawa"
+        ],
+        "ja": [
+          "深川万年橋下"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/33136dc7-ce1b-454b-a3a3-970083407ab4/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 264,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/33136dc7-ce1b-454b-a3a3-970083407ab4/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "c2c1624a5eb3c84ff85c5a9da9020d453b372b3d82ae6ed33fc2996540cc7416"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/48b93470-b8d2-42b7-a66e-6548c73d171d/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Sundai, Edo"
+        ],
+        "ja": [
+          "東都駿台"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/48b93470-b8d2-42b7-a66e-6548c73d171d/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 266,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/48b93470-b8d2-42b7-a66e-6548c73d171d/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "0ccb2c4213ba2fce928b90d7138b3d53ca4f8d4c7975c68ccbda9e179e2e6779"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/e280b79e-6841-4de1-a160-bcae8d7f5262/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "The Cushion Pine at Aoyama"
+        ],
+        "ja": [
+          "青山円座松"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/e280b79e-6841-4de1-a160-bcae8d7f5262/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 271,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/e280b79e-6841-4de1-a160-bcae8d7f5262/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "b1e8917a10966c1f27f3b65cdc3c39240d6f1dfe2df7a2a2ff6f43ff9bd0a904"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/e869f3e9-a9b7-46da-a996-ece859e0a848/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Senju in Musashi Province"
+        ],
+        "ja": [
+          "武州千住"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/e869f3e9-a9b7-46da-a996-ece859e0a848/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 272,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/e869f3e9-a9b7-46da-a996-ece859e0a848/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "0c2de3a7c92e41ea939b0cd11f76079a2f43974473eec3a2bea5c2d3f3f9a59e"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/ab987ef3-2090-4205-807f-9ed8bf02870e/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Tama River in Musashi Province"
+        ],
+        "ja": [
+          "武州玉川"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/ab987ef3-2090-4205-807f-9ed8bf02870e/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 274,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/ab987ef3-2090-4205-807f-9ed8bf02870e/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "35f4db245b45c40822adfc4221fafaf195d93156c0decf05d96f4ad4f9b392ec"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/31c44194-3999-4f1d-b3c2-78eb0a7bd41b/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Inume Pass in Kai Province"
+        ],
+        "ja": [
+          "甲州犬目峠"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/31c44194-3999-4f1d-b3c2-78eb0a7bd41b/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 271,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/31c44194-3999-4f1d-b3c2-78eb0a7bd41b/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "d655206313e2085f9e55325da9321bb1485a91ccbe91effb9de0efb3b1dcbf3e"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/04d89d9e-1340-4dc8-9ddb-d272efc61c25/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Fujimigahara Field in Owari Province"
+        ],
+        "ja": [
+          "尾州不二見原"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/04d89d9e-1340-4dc8-9ddb-d272efc61c25/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 271,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/04d89d9e-1340-4dc8-9ddb-d272efc61c25/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "3ba3d96dd65773ae34a3b7ca3108c5f6f23396276864d42b184e8b837aa2f48a"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/4ee883d4-8597-4782-a717-82f9698a1965/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Asakusa Hongan Temple in Edo"
+        ],
+        "ja": [
+          "東都浅草本願寺"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/4ee883d4-8597-4782-a717-82f9698a1965/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 263,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/4ee883d4-8597-4782-a717-82f9698a1965/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "41b5759e41bdbd885667c814045bfdac1f9412480cf5782c30fc57e5a0000e70"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/3fd32cd8-40dc-4f0e-a980-57ab185b0602/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Tsukuda Island in Edo"
+        ],
+        "ja": [
+          "武陽佃島"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/3fd32cd8-40dc-4f0e-a980-57ab185b0602/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 273,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/3fd32cd8-40dc-4f0e-a980-57ab185b0602/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "92b14d915142c525e1d95ec59b8b60abc12cdb78ccbef91ecc61c39ee33a393b"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/a03224fb-fff1-4f85-9b85-68a45c0afeef/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Shichirigahama in Sagami Province"
+        ],
+        "ja": [
+          "相州七里浜"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/a03224fb-fff1-4f85-9b85-68a45c0afeef/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 276,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/a03224fb-fff1-4f85-9b85-68a45c0afeef/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "8edffd21bfa255fcf279f42bd77b14a9c87038c62e949254477b8482d3a58d4b"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/07c0fa2d-a261-405a-8b20-5b8a8f94d1af/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Umezawa in Sagami Province"
+        ],
+        "ja": [
+          "相州梅沢左"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/07c0fa2d-a261-405a-8b20-5b8a8f94d1af/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 268,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/07c0fa2d-a261-405a-8b20-5b8a8f94d1af/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "b65cb80aeaeef55142508cf52f3402cb025e8ae8b65d193041b4f6ff44d8d9c8"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/a5806d1c-1f37-41f8-a270-0eed72468b8d/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Kajikazawa in Kai Province"
+        ],
+        "ja": [
+          "甲州石班沢"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/a5806d1c-1f37-41f8-a270-0eed72468b8d/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 272,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/a5806d1c-1f37-41f8-a270-0eed72468b8d/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "adebbf6a90134441ea52846954bec8ffa105c3a4a068e1dbb1916e3a42edbef7"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/7d11dbd9-c878-4a9c-bfb4-d5e6133f866c/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Mishima Pass in Kai Province"
+        ],
+        "ja": [
+          "甲州三嶌越"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/7d11dbd9-c878-4a9c-bfb4-d5e6133f866c/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 274,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/7d11dbd9-c878-4a9c-bfb4-d5e6133f866c/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "063c405823aa88ee8f2a1e93b0e36ab2f63eeac5d167429d6414ed3699092942"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/d25a3470-848b-4460-b389-2d430960ad9c/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "A View of Mount Fuji Across Lake Suwa"
+        ],
+        "ja": [
+          "信州諏訪湖"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/d25a3470-848b-4460-b389-2d430960ad9c/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 290,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/d25a3470-848b-4460-b389-2d430960ad9c/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "71bd44be5d6f82fb3e49492f5ff71e80490485c290b8d18d33fb6c04a231ff57"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/c24c6951-2feb-4b8d-aeca-dfb813cf2619/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Ejiri in Suruga Province"
+        ],
+        "ja": [
+          "駿州江尻"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/c24c6951-2feb-4b8d-aeca-dfb813cf2619/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 276,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/c24c6951-2feb-4b8d-aeca-dfb813cf2619/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "c183942df5c46fda3205c69b001fb21546d8b90d186a235e4191bd0a817dfeda"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/2f0fe3f6-eefe-41e0-9c5f-894c5a1c7e81/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "In the Mountains of Tōtōmi Province"
+        ],
+        "ja": [
+          "遠江山中"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/2f0fe3f6-eefe-41e0-9c5f-894c5a1c7e81/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 272,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/2f0fe3f6-eefe-41e0-9c5f-894c5a1c7e81/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "e3a25eb324eb6d10a3f3e1d817b461c654640421a39cce1b33657d786e6847e0"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/1600724c-f18a-473d-b530-aaa69a53812f/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Ushibori in Hitachi Province"
+        ],
+        "ja": [
+          "常州牛堀"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/1600724c-f18a-473d-b530-aaa69a53812f/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 275,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/1600724c-f18a-473d-b530-aaa69a53812f/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "17223698a7a46d6cbed49b92a5bd8160e22cdb7340b2fc6785adf1e7bdc133f5"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/dd219c08-70cf-4176-a39a-a97fdd2142e9/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "A Sketch of the Mitsui Shop in Suruga in Edo"
+        ],
+        "ja": [
+          "江都駿河町三井見世略図"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/dd219c08-70cf-4176-a39a-a97fdd2142e9/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 275,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/dd219c08-70cf-4176-a39a-a97fdd2142e9/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "1b4548c4d69a605588b348e6b8a71c2b64b6095c0053eec0955fac0839c7b9b0"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/0e6c0f81-201a-46a9-899f-8b48d829bfc7/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Sunset Across Ryōgoku Bridge from Ommayagashi"
+        ],
+        "ja": [
+          "御厩川岸より両国橋夕陽見"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/0e6c0f81-201a-46a9-899f-8b48d829bfc7/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 272,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/0e6c0f81-201a-46a9-899f-8b48d829bfc7/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "10e87b4fda346a49ea6e730f5dc1ee4eefc4c5e3c7b584a910992cfe21ac0ff2"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/5b1b4324-8eb7-4697-ac51-78f7a56a626a/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Sazaidō at Gohyakurakan Temple"
+        ],
+        "ja": [
+          "五百らかん寺さざゐどう"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/5b1b4324-8eb7-4697-ac51-78f7a56a626a/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 275,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/5b1b4324-8eb7-4697-ac51-78f7a56a626a/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "10e7b6691e80d869dfd9a7a16ec1868588aa20dddee3023668f98c9961f07e0c"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/3f4c226e-74c1-4d42-9515-b6394182a21f/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Morning After a Snowfall at Koishikawa"
+        ],
+        "ja": [
+          "礫川雪の旦"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/3f4c226e-74c1-4d42-9515-b6394182a21f/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 273,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/3f4c226e-74c1-4d42-9515-b6394182a21f/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "b0c790b47de1332f86371f828087a8af0bd4141733023d2d906375961da2af21"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/8330621d-e902-442f-906f-ccf1e56c5b79/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Shimomeguro"
+        ],
+        "ja": [
+          "下目黒"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/8330621d-e902-442f-906f-ccf1e56c5b79/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 270,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/8330621d-e902-442f-906f-ccf1e56c5b79/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "e3daa71f22220d6675559fcda496aad0ab3b7a455b516f7b0cc26cfda039e9d0"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/ebb85be3-e725-4eb6-90aa-d837b7d22ebe/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Watermill at Onden"
+        ],
+        "ja": [
+          "隠田の水車"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/ebb85be3-e725-4eb6-90aa-d837b7d22ebe/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 273,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/ebb85be3-e725-4eb6-90aa-d837b7d22ebe/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "3584073a9bbc217587b6e682a2e22ab96b5c2d7707807ff2fe1be774851ae876"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/c9790226-d40d-4859-896d-b365703f2bf1/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Enoshima in Sagami Province"
+        ],
+        "ja": [
+          "相州江の島"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/c9790226-d40d-4859-896d-b365703f2bf1/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 269,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/c9790226-d40d-4859-896d-b365703f2bf1/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "bf852046f74ebb9823fed06d69ff5929c69600da90b47cb82a16fdae0ac61cc3"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/b7efff3a-5f03-4cbd-98d9-819224be1bad/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Sketch of Tago Bay, Ejiri Along the Tōkaidō"
+        ],
+        "ja": [
+          "東海道江尻田子の浦略図"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/b7efff3a-5f03-4cbd-98d9-819224be1bad/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 268,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/b7efff3a-5f03-4cbd-98d9-819224be1bad/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "5e8a71bdb8e4e9fd2d626ca02190237476810e3da7ea41b3e275c01d49fda52e"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/78ee018b-4ba8-4cc2-9301-e6b0c86817ff/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Yoshida Along the Tōkaidō"
+        ],
+        "ja": [
+          "東海道吉田"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/78ee018b-4ba8-4cc2-9301-e6b0c86817ff/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 278,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/78ee018b-4ba8-4cc2-9301-e6b0c86817ff/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "d45cf3e63544079da67b5ca2960409a406404626b5f2470c7d34e8a6a4dfa9a0"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/e1f76e2f-9965-494e-9842-2955fa8e4895/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Kazusa Province Sea Route"
+        ],
+        "ja": [
+          "上総の海路"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/e1f76e2f-9965-494e-9842-2955fa8e4895/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 278,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/e1f76e2f-9965-494e-9842-2955fa8e4895/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "44087cdf9c9b9c7c5e1cb3292127879c5c6fc3d07d662b5ac0311d28cfd7e7ab"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/b755b333-2546-41fb-be4d-4125dd719749/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Nihonbashi in Edo"
+        ],
+        "ja": [
+          "江戸日本橋"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/b755b333-2546-41fb-be4d-4125dd719749/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 275,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/b755b333-2546-41fb-be4d-4125dd719749/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "81c4421d25e834d6fd0bc0bfe096e6b20f0b00e7f0a65f7862641e898fc6496a"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/be559516-876f-43a2-9ffd-b7bcac0c4d0f/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Sekiya Village on the Sumida River"
+        ],
+        "ja": [
+          "隅田川関屋の里"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/be559516-876f-43a2-9ffd-b7bcac0c4d0f/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 269,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/be559516-876f-43a2-9ffd-b7bcac0c4d0f/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "ce8d23c9b614da5c7ff8e2c942517187711692baf66f6dfbc88ad0b2407890d2"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/df699f5e-d4d1-4740-a61f-9afb363d69ce/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Noboto Bay"
+        ],
+        "ja": [
+          "登戸浦"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/df699f5e-d4d1-4740-a61f-9afb363d69ce/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 275,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/df699f5e-d4d1-4740-a61f-9afb363d69ce/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "8d0dff2851edc8b7de986fbf8d88c3a6f34401167928f9336adf0738955aacbd"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/55ad5320-0958-4e64-99e0-4ed014745c26/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Hakone Lake in Sagami Province"
+        ],
+        "ja": [
+          "相州箱根湖水"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/55ad5320-0958-4e64-99e0-4ed014745c26/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 270,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/55ad5320-0958-4e64-99e0-4ed014745c26/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "da69b6308109edafabe42e95b442c813c8d1441e05419591aa6bf638571ee3e2"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/87dd5214-7fe5-46d5-bd98-942f2ebd20e1/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Reflection from Misaka Pass in Kai Province"
+        ],
+        "ja": [
+          "甲州三坂水面"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/87dd5214-7fe5-46d5-bd98-942f2ebd20e1/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 272,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/87dd5214-7fe5-46d5-bd98-942f2ebd20e1/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "c339c7b3e8e6c720b4c595b2e04c14869d3e13110419ae31abed2d6bdc2cd934"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/a5119129-2e99-4f42-aacf-16f4a0ff7283/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Hodogaya Along the Tōkaidō"
+        ],
+        "ja": [
+          "東海道保土ケ谷"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/a5119129-2e99-4f42-aacf-16f4a0ff7283/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 275,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/a5119129-2e99-4f42-aacf-16f4a0ff7283/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "0f7e40c14bf693217f83010ab8cd112c5fb32434b29758cef5b6c40b58fc67e6"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/28ff8255-2016-4a4e-ba0a-3b21f23695c1/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Tate River from the Timberyard at Honjo"
+        ],
+        "ja": [
+          "本所立川"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/28ff8255-2016-4a4e-ba0a-3b21f23695c1/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 277,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/28ff8255-2016-4a4e-ba0a-3b21f23695c1/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "4177f823d52fd0f20b7984f269b4589db096fce4f54829588abd49bc00c75977"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/eedc8e84-8e97-448a-beca-3ff5021ce06a/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "A View of Mount Fuji from the Pleasure District at Senju"
+        ],
+        "ja": [
+          "従千住花街眺望の不二"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/eedc8e84-8e97-448a-beca-3ff5021ce06a/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 273,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/eedc8e84-8e97-448a-beca-3ff5021ce06a/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "4f56a8753ea375619df1c2d88de71d70c8346e0a6330dc5fc3ff8bb37fb2d290"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/c563497b-5ff8-4c04-8e05-7ef14f7721ba/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Gotenyama, Shinagawa Along the Tōkaidō"
+        ],
+        "ja": [
+          "東海道品川御殿山の不二"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/c563497b-5ff8-4c04-8e05-7ef14f7721ba/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 272,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/c563497b-5ff8-4c04-8e05-7ef14f7721ba/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "bb3182a5df1f7ab89d6bce154e491c4ae6fe8d22e6e56fa7aea8311c62c9fd50"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/7b56db48-160a-45df-acb8-b3f8af7a27b4/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Nakahara in Sagami Province"
+        ],
+        "ja": [
+          "相州仲原"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/7b56db48-160a-45df-acb8-b3f8af7a27b4/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 266,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/7b56db48-160a-45df-acb8-b3f8af7a27b4/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "d11b10adaa886ea423617000e827c1e7b4958a159e239e8deb3e0b59c42726f9"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/99686b3a-f79e-471a-b023-6d8c1bc2e806/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Dawn at Isawa in Kai Province"
+        ],
+        "ja": [
+          "甲州伊沢暁"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/99686b3a-f79e-471a-b023-6d8c1bc2e806/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 270,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/99686b3a-f79e-471a-b023-6d8c1bc2e806/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "c463ee5bcd4ea84ef8f3e622ac245c01a73489df8c73cb1ee0aba6eb6e648df9"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/f44de028-ef1a-4822-b503-91595c761a06/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "The Back of Fuji from the Minobu River"
+        ],
+        "ja": [
+          "身延川裏不二"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/f44de028-ef1a-4822-b503-91595c761a06/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 271,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/f44de028-ef1a-4822-b503-91595c761a06/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "4bbfd08e1de442c720cb95d53368e4bdc7b79a518540129ee599d088df259332"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/30a396e8-74fe-4222-8e08-e306677446a4/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Ōno Field in Suruga Province"
+        ],
+        "ja": [
+          "駿州大野新田"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/30a396e8-74fe-4222-8e08-e306677446a4/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 282,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/30a396e8-74fe-4222-8e08-e306677446a4/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "2891d7348e47f01f8a00e3d5aa70433c8d57cc2252e7069f06e751fc142c4390"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/23ce211c-e468-4d0f-af2e-aa7c102225cb/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Tea Plantation at Katakura in Suruga Province"
+        ],
+        "ja": [
+          "駿州片倉茶園の不二"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/23ce211c-e468-4d0f-af2e-aa7c102225cb/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 274,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/23ce211c-e468-4d0f-af2e-aa7c102225cb/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "168fc4b45d18578662ce923ba2a49f39e7c947b1ddf402126f2c76c003171cf2"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/71a5c48a-1b7e-4f69-afc3-ff3cdffcf5af/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Kanaya Along the Tōkaidō"
+        ],
+        "ja": [
+          "東海道金谷の不二"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/71a5c48a-1b7e-4f69-afc3-ff3cdffcf5af/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 273,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/71a5c48a-1b7e-4f69-afc3-ff3cdffcf5af/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "eadd9a1d4f60c78f2e6b327d0cbb05c665d7b7c2ff7f40fa18ebe4d51572544a"
+    },
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/cb285c10-544c-48cc-969a-16912455b53c/manifest.json",
+      "type": "Manifest",
+      "label": {
+        "en": [
+          "Climbing on Fuji"
+        ],
+        "ja": [
+          "諸人登山"
+        ]
+      },
+      "thumbnail": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/cb285c10-544c-48cc-969a-16912455b53c/thumbnail/full/400,/0/default.jpg",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 400,
+          "height": 276,
+          "service": [
+            {
+              "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/cb285c10-544c-48cc-969a-16912455b53c/thumbnail",
+              "type": "ImageService3",
+              "profile": "level2"
+            }
+          ]
+        }
+      ],
+      "https://nulib-ds.github.io/understory/ns#contentHash": "4879b013584f4b7abd1efdd27df77876faf9a52c5094e4910d20fe3b05efcdef"
+    }
+  ]
+}

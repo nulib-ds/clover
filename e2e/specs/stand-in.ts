@@ -58,7 +58,7 @@ export async function open(page: Page, path: string) {
   await page.waitForFunction(
     () =>
       (window as unknown as { __tools?: Map<string, unknown> }).__tools
-        ?.size === 3,
+        ?.size === 4,
     null,
     { timeout: 90_000 },
   );
@@ -75,7 +75,11 @@ export const described = (page: Page) =>
       ...(
         window as unknown as { __tools: Map<string, Record<string, unknown>> }
       ).__tools.values(),
-    ].map(({ execute: _, ...tool }) => tool),
+    ].map((tool) =>
+      Object.fromEntries(
+        Object.entries(tool).filter(([key]) => key !== "execute"),
+      ),
+    ),
   );
 
 /** A tool called as an agent would, its answer as WebMCP would serialize it. */

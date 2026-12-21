@@ -1,12 +1,14 @@
 /*
  * Clover's agent tools on an MCP server, for an agent with no browser: a coding agent in
  * a terminal (Claude Code, Codex), or a model in a conversation (Claude Desktop), where
- * the docs offer the same three to an agent in a browser, through WebMCP. Two are the
+ * the docs offer the same four to an agent in a browser, through WebMCP. Three are the
  * docs' own (`engine.ts`), the ones that need no page (`ENGINE_TOOLS`): each one's name,
  * title, description and schema as the docs define them, and its answer the engine's,
- * as plain data. The third, `clover_preview_layout`, keeps the docs' name and shows in
- * the conversation what the docs' tool draws on a page (`preview.ts`): through the
- * viewer app, which this server gives a host as `CloverUIResource` does for any server.
+ * as plain data. Of those, `clover_export_layout`'s files are listed in the viewer app
+ * too, each with a way to save it where the host offers one (`viewer/src/files.ts`). The
+ * fourth, `clover_preview_layout`, keeps the docs' name and shows in the conversation
+ * what the docs' tool draws on a page (`preview.ts`): through the viewer app, which this
+ * server gives a host as `CloverUIResource` does for any server.
  */
 import {
   type CallToolResult,
@@ -36,6 +38,7 @@ import {
 import { type GuardOptions, guardedFetch } from "./guard";
 import { asRecord } from "./iiif";
 import { preview, type Previewed, previewTool } from "./preview";
+import { exportResult, previewResult, resultOf } from "./result";
 import {
   callOf,
   type Identity,
@@ -48,14 +51,7 @@ import {
   unreadOf,
 } from "./record";
 import { readWeb, WEB_FOR_APPS, webResult } from "./web";
-import {
-  APP_MIME_TYPE,
-  STYLING_KEY,
-  SUMMARIES_KEY,
-  VIEW_KEY,
-  WEB_TEMPLATE,
-  WEB_TOOL,
-} from "./wire";
+import { APP_MIME_TYPE, WEB_TEMPLATE, WEB_TOOL } from "./wire";
 
 declare const __APP_ICON__: string;
 declare const __CLOVER_VERSION__: string;
@@ -98,6 +94,13 @@ export type ServerTool = ToolDefinition & { name: EngineTool };
 /** The docs' tools this server offers, as the docs define them. */
 export const serverTools = (): ServerTool[] =>
   agentTools().filter((tool): tool is ServerTool => isEngineTool(tool.name));
+
+/**
+ * The one of those whose result the viewer app shows: the files it writes for a layout,
+ * each with a way to save it where the host offers one (Mat, 2026-12-21: "there should be
+ * download features").
+ */
+export const EXPORT_TOOL = "clover_export_layout";
 
 /** The viewer app, as this server lists it for a host that shows MCP Apps. */
 export const UI_RESOURCE_URI = "ui://clover-mcp/viewer";
@@ -157,14 +160,20 @@ export const appResources = (allow: readonly string[] = []): string[] => [
 export const instructions = (
   tools: ServerTool[] = serverTools(),
   shows: ToolDefinition = previewTool(),
-): string =>
-  [
+): string => {
+  const exports = tools.find((tool) => tool.name === EXPORT_TOOL);
+  const builds = tools.filter((tool) => tool !== exports);
+  return [
     "Clover (@nulib/clover) is a IIIF viewer and its parts, in React or as web components.",
-    `To build a page with it, call ${tools.map((tool) => tool.name).join(", then ")}: the first finds the parts for what the page needs or for a IIIF resource, and the second checks a layout and writes its code.`,
+    `To build a page with it, call ${builds.map((tool) => tool.name).join(", then ")}: the first finds the parts for what the page needs or for a IIIF resource, and the second checks a layout and writes its code.`,
+    ...(exports
+      ? [`For files to download or commit, call ${exports.name}.`]
+      : []),
     `To show IIIF content in the conversation, call ${shows.name}: a resource, published or one you make or reshape as JSON, in the Viewer, opened where an answer is, or in a layout.`,
     "The view follows the host's theme and font: give `styling`, or a color or font, only if the user asks or suggests it.",
     `They describe @nulib/clover ${CLOVER_VERSION}. Where a project has another version installed, go by that version's own guide, node_modules/@nulib/clover/llms.txt, if it has one.`,
   ].join(" ");
+};
 
 /** MCP Apps, as a client says it shows them: the extension's name among its capabilities. */
 const APPS_EXTENSION = "io.modelcontextprotocol/ui";
@@ -213,54 +222,6 @@ const annotationsOf = ({ annotations }: ToolDefinition): ToolAnnotations => ({
   readOnlyHint: annotations.readOnlyHint,
   openWorldHint: annotations.untrustedContentHint === true,
 });
-
-/**
- * An answer as a tool's result: the engine's own data, as JSON in one text block, which
- * every client reads. An answer that says it failed (`ok: false`: a layout that does not
- * hold, a resource that could not be read) is marked as an error, with what to fix in it,
- * so an agent tries again rather than go on.
- */
-export const resultOf = (answer: unknown): CallToolResult => {
-  const failed =
-    typeof answer === "object" &&
-    answer !== null &&
-    (answer as { ok?: unknown }).ok === false;
-  return {
-    content: [{ type: "text", text: JSON.stringify(answer) }],
-    ...(failed && { isError: true }),
-  };
-};
-
-/**
- * A preview as a tool's result. What the model reads is the answer, then each resource's
- * summary, bounded and labeled as retrieved, and it is said both ways a host hands a
- * result on. As text: the answer as JSON in one block, and a block for each summary. And
- * in `structuredContent`, for a client that said it shows MCP Apps, which is handed what
- * the viewer app draws there (`cloverView`): the answer's own fields and the summaries
- * (`summaries`) before it, since a host may hand its model the structured content in the
- * text's place (Claude Code does), and a model handed the view alone would not know what
- * was shown, or that a resource is not the user's word. The two say the same, as the MCP
- * specification has a tool's text and its structured content do. After the view, the look
- * the app's page wears for it (`cloverStyling`), where the conversation asked for one.
- */
-export const previewResult = (previewed: Previewed): CallToolResult => {
-  if (!previewed.ok) return resultOf(previewed);
-  const { answer, described, view, styling } = previewed;
-  return {
-    content: [
-      { type: "text", text: JSON.stringify(answer) },
-      ...described.map((text) => ({ type: "text" as const, text })),
-    ],
-    ...(view && {
-      structuredContent: {
-        ...answer,
-        ...(described.length > 0 && { [SUMMARIES_KEY]: described }),
-        [VIEW_KEY]: view,
-        ...(styling && { [STYLING_KEY]: styling }),
-      },
-    }),
-  };
-};
 
 /** The web, as the server lists what the viewer app reads through it. */
 export const WEB_RESOURCE = {
@@ -324,9 +285,9 @@ interface Called {
 }
 
 /**
- * An MCP server with Clover's tools on it: the docs' two, each answered by the engine,
- * and the preview, with the viewer app it shows in; and, for that app alone, the web
- * read for it, as a resource and as a tool.
+ * An MCP server with Clover's tools on it: the docs' three, each answered by the engine,
+ * the export's files listed in the viewer app too, and the preview, with the viewer app
+ * it shows in; and, for that app alone, the web read for it, as a resource and as a tool.
  */
 export const createCloverServer = ({
   allow,
@@ -345,7 +306,7 @@ export const createCloverServer = ({
       title: SERVER_TITLE,
       version: CLOVER_VERSION,
       description:
-        "Clover's agent tools: the parts for what a page needs or a IIIF resource has, a layout checked and written as code, and IIIF content shown in the conversation.",
+        "Clover's agent tools: the parts for what a page needs or a IIIF resource has, a layout checked and written as code or as files, and IIIF content shown in the conversation.",
       // The docs' site, as the engine links its pages.
       websiteUrl: pageAddress(""),
       icons: [SERVER_ICON],
@@ -476,34 +437,10 @@ export const createCloverServer = ({
     server.server.oninitialized = () =>
       say(record, () => ({ event: "connect", ...identity() }));
 
-  for (const tool of tools)
-    server.registerTool(
-      tool.name,
-      {
-        title: tool.title,
-        description: tool.description,
-        inputSchema: fromJsonSchema(
-          tool.inputSchema as JsonSchemaType,
-          UNCHECKED,
-        ),
-        annotations: annotationsOf(tool),
-      },
-      recorded(
-        tool.name,
-        (input, context) =>
-          runTool(tool.name, input, {
-            fetch,
-            signal: context.mcpReq.signal,
-          }),
-        resultOf,
-      ),
-    );
-
   /*
-   * The preview, through the viewer app: the tool and each of its results name the app's
-   * resource, so a host that shows MCP Apps draws the result in it. What the client said
-   * of itself comes with the request where the protocol sends it so, and as it connected
-   * otherwise.
+   * The viewer app, which the preview shows in, and the export's files: the tool and each
+   * of its results name the app's resource, so a host that shows MCP Apps draws the
+   * result in it.
    */
   const app = new CloverUIResource({
     resourceUri: UI_RESOURCE_URI,
@@ -512,6 +449,43 @@ export const createCloverServer = ({
     connectDomains: appOrigins(allow),
   });
   app.registerResource(server);
+
+  /*
+   * The docs' own, in the order they go in, each answered by the engine: the export's
+   * through the viewer app, which lists its files with a way to save each, and the rest
+   * as plain tools, with nothing to show.
+   */
+  for (const tool of tools) {
+    const config = {
+      title: tool.title,
+      description: tool.description,
+      inputSchema: fromJsonSchema(
+        tool.inputSchema as JsonSchemaType,
+        UNCHECKED,
+      ),
+      annotations: annotationsOf(tool),
+    };
+    const answer = (input: unknown, context: Called) =>
+      runTool(tool.name, input, { fetch, signal: context.mcpReq.signal });
+    if (tool.name === EXPORT_TOOL)
+      app.registerTool(
+        server,
+        tool.name,
+        config,
+        recorded(tool.name, answer, exportResult),
+      );
+    else
+      server.registerTool(
+        tool.name,
+        config,
+        recorded(tool.name, answer, resultOf),
+      );
+  }
+
+  /*
+   * The preview, through the viewer app. What the client said of itself comes with the
+   * request where the protocol sends it so, and as it connected otherwise.
+   */
   app.registerTool(
     server,
     shows.name,

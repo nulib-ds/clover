@@ -7,6 +7,7 @@ import {
   FIXTURES,
   GONE,
   LOCAL_BASEMAP,
+  LOCAL_BOOK,
   LOCAL_LOGOS,
   LOCAL_ORIGIN,
   LOCAL_PICTURES,
@@ -1853,6 +1854,76 @@ test.describe("a file to save", () => {
     const viewer = app(page);
     await expect(viewer.getByRole("listbox", { name: "Items" })).toBeVisible();
     await expect(viewer.getByRole("button", { name: "Download" })).toHaveCount(
+      0,
+    );
+  });
+});
+
+test.describe("an export's files", () => {
+  const LAYOUT = {
+    resource: LOCAL_BOOK,
+    viewer: { template: "Document" },
+    formats: ["react", "html"],
+    title: "A book",
+  };
+
+  test("are listed from the tool to the frame, and saved by the host one or all at once", async ({
+    page,
+  }) => {
+    await open(page, { export: LAYOUT });
+    const listed = app(page);
+    await expect(
+      listed.getByRole("heading", { level: 2, name: "2 files" }),
+    ).toBeVisible();
+    // What each file is, seen and not only read: a box a line wide, never one pixel.
+    for (const about of await listed.locator(".clover-file-about").all())
+      expect((await about.boundingBox())?.width).toBeGreaterThan(100);
+    // The page's way online, its steps opened by the host.
+    await listed
+      .getByRole("link", { name: "Clover's steps for GitHub" })
+      .click();
+    await expect
+      .poll(async () => (await sent(page)).links)
+      .toEqual([
+        "https://clover.iiif.library.northwestern.edu/docs/agents/build#put-the-page-online-with-github",
+      ]);
+    await listed.getByRole("button", { name: "Download index.html" }).click();
+    await expect
+      .poll(async () => (await sent(page)).downloads)
+      .toEqual([
+        [
+          {
+            type: "resource",
+            resource: {
+              uri: "file:///index.html",
+              mimeType: "text/html",
+              text: expect.stringContaining("<title>A book</title>"),
+            },
+          },
+        ],
+      ]);
+    await listed.getByRole("button", { name: "Download all" }).click();
+    await expect
+      .poll(async () => ((await sent(page)).downloads as unknown[][])[1])
+      .toHaveLength(2);
+    // Its contents, shown on a press of its summary, in a box the keyboard reaches.
+    await listed
+      .locator("summary[aria-label='Contents of CloverLayout.jsx']")
+      .click();
+    await expect(
+      listed.getByRole("region", { name: "Contents of CloverLayout.jsx" }),
+    ).toContainText("export default function CloverLayout()");
+  });
+
+  test("leave their text to copy where the host saves no file", async ({
+    page,
+  }) => {
+    await open(page, { export: LAYOUT, can: ["links", "context"] });
+    const listed = app(page);
+    await expect(
+      listed.getByText("To keep a file, copy its contents."),
+    ).toBeVisible();
+    await expect(listed.getByRole("button", { name: /^Download/ })).toHaveCount(
       0,
     );
   });

@@ -353,6 +353,45 @@ const PREVIEWS: State[] = [
         "This result has no IIIF content to show.",
       ),
   },
+  /*
+   * What `clover_export_layout` writes, listed (`viewer/src/files.ts`): each file with
+   * its contents shown, where the host saves files and where it does not.
+   */
+  ...[
+    { saves: "a host that saves them", can: undefined },
+    { saves: "a host that saves none", can: ["links", "context"] },
+  ].map(
+    ({ saves, can }): State => ({
+      name: `an export's files, in ${saves}`,
+      bare: true,
+      asked: {
+        export: {
+          resource: LOCAL_BOOK,
+          parts: [
+            {
+              element: "aside",
+              props: { style: { padding: "1rem" } },
+              children: [{ part: "Label" }],
+            },
+          ],
+          title: "A book",
+        },
+        ...(can && { can }),
+      },
+      ready: async (page) => {
+        const listed = app(page);
+        await expect(
+          listed.getByRole("heading", { level: 2, name: "6 files" }),
+        ).toBeVisible();
+        for (const summary of await listed.locator("summary").all())
+          await summary.click();
+        // Each file's contents a region of its own, in the list's own, named "6 files".
+        await expect(
+          listed.getByRole("region", { name: /^Contents of / }),
+        ).toHaveCount(6);
+      },
+    }),
+  ),
 ];
 
 const STATES: State[] = [

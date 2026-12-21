@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   Refused,
   addressOf,
+  jsonOf,
   readJson,
   readResource,
   resourceNamed,
@@ -258,6 +259,19 @@ describe("readResource", () => {
           !followed,
         ]);
       }
+    // Either way it is JSON, as the code and the layout's file write it (`jsonOf`).
+    for (const [, json] of cases)
+      for (const given of [json, JSON.stringify(json, null, 2)])
+        expect(jsonOf(given)).toEqual(json);
+    for (const given of [
+      ADDRESS,
+      encodeContentState({ id: ADDRESS, type: "Manifest" }),
+      '{ "type": "Manifest", ',
+      [MANIFEST],
+      null,
+      7,
+    ])
+      expect(jsonOf(given)).toBeUndefined();
     // Presentation 2's annotation names a place too.
     expect(wholeOf({ "@type": "oa:Annotation", on: canvas })).toBeUndefined();
     // An address, or a content state in base64url, is never one.

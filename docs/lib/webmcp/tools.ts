@@ -1,3 +1,4 @@
+import { EXPORT_FORMATS } from "docs/lib/compose/export";
 import { layoutSchema } from "docs/lib/compose/layout";
 import { ENGINE_TOOLS } from "docs/lib/compose/run";
 import { MOST_NEEDS, needWords } from "docs/lib/compose/suggest";
@@ -7,7 +8,7 @@ import { MOST_NEEDS, needWords } from "docs/lib/compose/suggest";
  * what each is called, says and takes, written on the server from the catalog, so they
  * name the parts, templates and capabilities Clover has today. The page registers them
  * (`AgentTools.tsx`), and `llms.txt` lists them (`docs/lib/agents.ts`). What each does is
- * `run.ts`, which the page loads the first time one is called. The first two need no
+ * `run.ts`, which the page loads the first time one is called. The first three need no
  * page (`ENGINE_TOOLS`), and Clover for MCP servers offers them as they are defined here,
  * word for word, to an agent with no browser (`packages/clover/mcp/src/server.ts`): so
  * nothing in them says where they run.
@@ -103,6 +104,29 @@ export function agentTools(): ToolDefinition[] {
             enum: ["react", "html"],
             description:
               "React, by default, or HTML of Clover's web components.",
+          },
+        },
+      },
+      annotations: { readOnlyHint: true },
+    },
+    {
+      name: "clover_export_layout",
+      title: "Export a Clover layout",
+      description: `Checks a Clover layout, as clover_compose_layout takes it, and writes it as files to save, download or commit, each its path and content: a React component, web components, a whole HTML page that works by itself, its CSS, a JavaScript module and the layout as JSON. Or says what to fix. ${CLOVER}`,
+      inputSchema: {
+        ...layout,
+        properties: {
+          ...layout.properties,
+          formats: {
+            type: "array",
+            items: { enum: [...EXPORT_FORMATS] },
+            description:
+              "The files to write, all by default: react, web-components, html (a page that works by itself), css, js (a module) and json (the layout).",
+          },
+          title: {
+            type: "string",
+            description:
+              "What the HTML file shows, as its title, which its tab and bookmarks give.",
           },
         },
       },

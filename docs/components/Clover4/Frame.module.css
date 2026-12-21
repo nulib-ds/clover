@@ -1,0 +1,49 @@
+/*
+ * A conversation's frame, as Clover for MCP servers' viewer app is one
+ * (`packages/clover/mcp/viewer/src/viewer.css`, where the window is the frame): the
+ * heights it gives a layout by its width (`useFrameHeights`), a region's room around a
+ * layout of parts, and its parts a space apart. A layout is drawn so on `/test/fit`
+ * (`FitQuestions.tsx`) and in AI + MCP's conversations (`docs/components/Agents/Result.tsx`).
+ */
+.frame[data-room] {
+  padding: var(--clover-inset, 1.618rem);
+}
+
+/* A layout of parts' Root, never a template's own root, which lays itself out. */
+.frame[data-room] :global(.clover-root) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--clover-space-m, 1rem);
+}
+
+/* The Default template's Body takes the frame's height, as in a conversation. */
+.frame :global(.clover-template-default) {
+  --clover-body-height: inherit;
+}
+
+/*
+ * The Gallery is as tall as its grid, to the frame's most, past which its grid scrolls
+ * in what its header leaves; while its lightbox is open, that tall, as in a frame.
+ */
+.frame :global(.clover-template-gallery:not([data-fill-screen])) {
+  box-sizing: border-box;
+  max-height: var(--frame-tall);
+}
+
+.frame :global(.clover-template-gallery > .clover-items) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  margin: calc(-1 * var(--clover-items-ring-room, 4px));
+  padding: var(--clover-items-ring-room, 4px);
+}
+
+.frame
+  :global(
+    .clover-template-gallery:not([data-fill-screen]):has(
+        > .clover-template-lightbox:not([hidden])
+      )
+  ) {
+  height: var(--frame-tall);
+}

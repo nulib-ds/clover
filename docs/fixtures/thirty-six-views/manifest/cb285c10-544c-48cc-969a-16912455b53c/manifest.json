@@ -1,0 +1,264 @@
+{
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/cb285c10-544c-48cc-969a-16912455b53c/manifest.json",
+  "type": "Manifest",
+  "label": {
+    "en": [
+      "Climbing on Fuji"
+    ],
+    "ja": [
+      "諸人登山"
+    ]
+  },
+  "summary": {
+    "en": [
+      "Pilgrims climb the last slopes of Mount Fuji and rest in a cave near its summit."
+    ]
+  },
+  "metadata": [
+    {
+      "label": {
+        "en": [
+          "Artist"
+        ]
+      },
+      "value": {
+        "en": [
+          "Katsushika Hokusai"
+        ],
+        "ja": [
+          "葛飾北斎"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Series"
+        ]
+      },
+      "value": {
+        "en": [
+          "Thirty-six Views of Mount Fuji"
+        ],
+        "ja": [
+          "富嶽三十六景"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Number in series"
+        ]
+      },
+      "value": {
+        "en": [
+          "46 (added print 10 of 10)"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Romanized title"
+        ]
+      },
+      "value": {
+        "ja-Latn": [
+          "Shojin tozan"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Date"
+        ]
+      },
+      "value": {
+        "en": [
+          "1834"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Publisher"
+        ]
+      },
+      "value": {
+        "en": [
+          "Nishimuraya Yohachi (Eijudō)"
+        ],
+        "ja": [
+          "西村屋与八（永寿堂）"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Medium"
+        ]
+      },
+      "value": {
+        "en": [
+          "Woodblock print (nishiki-e), ink and color on paper"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Format"
+        ]
+      },
+      "value": {
+        "en": [
+          "Horizontal ōban"
+        ],
+        "ja": [
+          "横大判"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Subject"
+        ]
+      },
+      "value": {
+        "en": [
+          "Mount Fuji"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Holding institution"
+        ]
+      },
+      "value": {
+        "en": [
+          "Library of Congress"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Call number"
+        ]
+      },
+      "value": {
+        "none": [
+          "FP 2 - JPD, no. 143 (A size) [P&P]"
+        ]
+      }
+    }
+  ],
+  "requiredStatement": {
+    "label": {
+      "en": [
+        "Attribution"
+      ]
+    },
+    "value": {
+      "en": [
+        "Library of Congress, Prints and Photographs Division, LC-DIG-jpd-00146"
+      ]
+    }
+  },
+  "rights": "http://creativecommons.org/publicdomain/mark/1.0/",
+  "navDate": "1834-01-01T00:00:00Z",
+  "homepage": [
+    {
+      "id": "https://www.loc.gov/item/2009615139/",
+      "type": "Text",
+      "label": {
+        "en": [
+          "Object page at the Library of Congress"
+        ]
+      },
+      "format": "text/html",
+      "language": [
+        "en"
+      ]
+    }
+  ],
+  "thumbnail": [
+    {
+      "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/cb285c10-544c-48cc-969a-16912455b53c/thumbnail/full/400,/0/default.jpg",
+      "type": "Image",
+      "format": "image/jpeg",
+      "width": 400,
+      "height": 276,
+      "service": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/cb285c10-544c-48cc-969a-16912455b53c/thumbnail",
+          "type": "ImageService3",
+          "profile": "level2"
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/cb285c10-544c-48cc-969a-16912455b53c/canvas/0",
+      "type": "Canvas",
+      "label": {
+        "en": [
+          "Climbing on Fuji"
+        ],
+        "ja": [
+          "諸人登山"
+        ]
+      },
+      "width": 7920,
+      "height": 5468,
+      "items": [
+        {
+          "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/cb285c10-544c-48cc-969a-16912455b53c/canvas/0/page/1",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/cb285c10-544c-48cc-969a-16912455b53c/canvas/0/annotation/1",
+              "type": "Annotation",
+              "motivation": "painting",
+              "body": {
+                "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/cb285c10-544c-48cc-969a-16912455b53c/0/full/max/0/default.jpg",
+                "type": "Image",
+                "format": "image/jpeg",
+                "width": 7920,
+                "height": 5468,
+                "service": [
+                  {
+                    "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/cb285c10-544c-48cc-969a-16912455b53c/0",
+                    "type": "ImageService3",
+                    "profile": "level2"
+                  }
+                ]
+              },
+              "target": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/cb285c10-544c-48cc-969a-16912455b53c/canvas/0"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "partOf": [
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/collection/thirty-six-views-of-mount-fuji/collection.json",
+      "type": "Collection",
+      "label": {
+        "none": [
+          "Thirty-six Views of Mount Fuji"
+        ]
+      }
+    }
+  ]
+}

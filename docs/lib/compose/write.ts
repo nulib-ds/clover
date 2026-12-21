@@ -15,7 +15,7 @@ import {
   isViewer,
   toggledIds,
 } from "docs/lib/compose/layout";
-import { wholeOf } from "docs/lib/compose/read-resource";
+import { jsonOf } from "docs/lib/compose/read-resource";
 import {
   type CodeAttr,
   type CodeNode,
@@ -82,10 +82,10 @@ export const BESIDE = {
 } as const;
 
 /**
- * A resource as the code reads it: by its address or content state, said where it is read
- * (`written`), else the layout's one, which the code says once; or given whole, as JSON,
- * a constant React's code declares by its name and HTML says where it is read
- * (`constant`).
+ * A resource as the code reads it: by its address or an encoded content state, said where
+ * it is read (`written`), else the layout's one, which the code says once; or given as
+ * JSON, whole or as a content state, a constant React's code declares by its name and
+ * HTML says where it is read (`constant`).
  */
 interface Read {
   written?: string;
@@ -304,15 +304,15 @@ export function treeOf(layout: Layout, used = new Set<PartInfo>()): CodeTree {
       ? viewerTree(layout, resource, read)
       : composedTree(layout, resource, used, read, copy);
   /*
-   * A resource given whole, as JSON, is a constant of React's: `resource`, or, of several
-   * side by side, by its place among them (`resource2`).
+   * A resource given as JSON, whole or as a content state, is a constant of React's:
+   * `resource`, or, of several side by side, by its place among them (`resource2`).
    */
   const constants: NonNullable<CodeTree["constants"]> = [];
   const given = (resource: string, name: string) => {
-    const whole = wholeOf(resource);
-    if (!whole) return undefined;
-    constants.push({ name, value: whole });
-    return { name, text: JSON.stringify(whole) };
+    const json = jsonOf(resource);
+    if (!json) return undefined;
+    constants.push({ name, value: json });
+    return { name, text: JSON.stringify(json) };
   };
   const declared = () => (constants.length ? { constants } : {});
   // State is a component's: React's code is one where its markup holds any (a toggle's).

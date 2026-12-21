@@ -6,6 +6,8 @@
  *   content   the IIIF address a tool's result names, shown once the app is ready
  *   preview   what `clover_preview_layout` is asked, as JSON: the ready server answers
  *             it, and its answer is the result the app is sent, in the app it gives
+ *   export    what `clover_export_layout` is asked, as JSON, as `preview` is: the app
+ *             lists the files the ready server writes
  *   apps      `0`: the server is asked as by a client that has not said it shows MCP Apps
  *   policy    `reference` (the default), `spec`, `named`, `closed`, `claude` or
  *             `none` (`serve.mjs`)
@@ -64,6 +66,7 @@ const most = pixels("most");
 const width = pixels("width");
 const content = query.get("content");
 const preview = query.get("preview");
+const exported = query.get("export");
 const styling: unknown = query.get("styling")
   ? JSON.parse(query.get("styling")!)
   : undefined;
@@ -114,7 +117,7 @@ const resource: {
   };
 } = await (
   await fetch(
-    preview
+    preview || exported
       ? "/resource.json?from=server"
       : `/resource.json?domains=${encodeURIComponent(domains.join(","))}`,
   )
@@ -208,13 +211,18 @@ type ToolResult = Parameters<AppBridge["sendToolResult"]>[0];
 const tool = { result: undefined as ToolResult | undefined };
 
 /**
- * Asks the ready server's `clover_preview_layout` for `input`, and sends the app its
- * answer, as a host does: the input first, then the result, whatever it is.
+ * Asks the ready server's `clover_preview_layout`, or another of its tools shown in the
+ * app, for `input`, and sends the app its answer, as a host does: the input first, then
+ * the result, whatever it is.
  */
-const ask = async (input: Record<string, unknown>) => {
+const ask = async (
+  input: Record<string, unknown>,
+  name = "clover_preview_layout",
+) => {
   const query = new URLSearchParams({
     arguments: JSON.stringify(input),
     apps: apps ? "1" : "0",
+    name,
   });
   const result: ToolResult = await (await fetch(`/tool.json?${query}`)).json();
   tool.result = result;
@@ -239,6 +247,7 @@ bridge.oninitialized = () => {
   sent.capabilities = bridge.getAppCapabilities();
   log("Initialized");
   if (preview) void ask(JSON.parse(preview));
+  else if (exported) void ask(JSON.parse(exported), "clover_export_layout");
   else if (content) void show(content);
 };
 bridge.onsizechange = (size) => {

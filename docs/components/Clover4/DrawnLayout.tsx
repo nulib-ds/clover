@@ -17,8 +17,9 @@ import { MOCK_SEARCH } from "docs/lib/mock-search";
 /**
  * A checked layout (`docs/lib/compose/layout.ts`), drawn with the package itself: the
  * Root and its parts, the page's own elements, the Viewer in a template, or `Map` with
- * its worker. What an agent's preview draws (`AgentPreview.tsx`), and the fitter's
- * worked questions on `/test/fit` (`FitQuestions.tsx`), so the two draw a layout alike.
+ * its worker. What an agent's preview draws (`AgentPreview.tsx`), the fitter's worked
+ * questions on `/test/fit` (`FitQuestions.tsx`), and what AI + MCP shows for a call
+ * (`Agents/LiveResult.tsx`), so the three draw a layout alike.
  */
 
 type Component = React.ComponentType<Record<string, unknown>>;
@@ -101,6 +102,36 @@ function useToggled(layout: Layout) {
   };
 }
 
+/**
+ * A Panel given the section it opens on (`value`), drawn as its element takes one
+ * (`web-components/elements/panel.tsx`), which is how a server's app shows it: open
+ * there, another section shown as it is chosen, and that one where the layout names
+ * another later. React's own `value` holds a Panel to its section, so drawn with it a
+ * tab pressed showed nothing (2026-12-19).
+ */
+function Opened({
+  Panel,
+  value,
+  children,
+  ...props
+}: {
+  Panel: Component;
+  value: string;
+  children?: React.ReactNode;
+} & Props) {
+  const [given, setGiven] = useState(value);
+  const [shown, setShown] = useState(value);
+  if (given !== value) {
+    setGiven(value);
+    setShown(value);
+  }
+  return (
+    <Panel {...props} value={shown} onValueChange={setShown}>
+      {children}
+    </Panel>
+  );
+}
+
 /** The Viewer's heights, on its own root, where each template sets its default. */
 const VIEWER_HEIGHTS = {
   "--clover-body-height": "22rem",
@@ -161,13 +192,19 @@ export function DrawnLayout({
     const reads =
       !inRoot &&
       findPart(node.part)?.props.some((prop) => prop.prop === "iiifContent");
+    const props: Props = {
+      ...(reads && { iiifContent: url }),
+      ...(reads && request && { request }),
+      ...propsOf(node),
+    };
+    if (node.part === "Panel" && typeof props.value === "string")
+      return (
+        <Opened key={key} Panel={Part} {...props} value={props.value}>
+          {children}
+        </Opened>
+      );
     return (
-      <Part
-        key={key}
-        {...(reads && { iiifContent: url })}
-        {...(reads && request && { request })}
-        {...propsOf(node)}
-      >
+      <Part key={key} {...props}>
         {children}
       </Part>
     );

@@ -14,7 +14,6 @@ import {
   type Line,
   type LiveBeside,
   type Plain,
-  type TokenKind,
   type Values,
   codeLines,
   holds,
@@ -24,6 +23,7 @@ import {
   remountKey,
   textOf,
 } from "docs/lib/live-code";
+import { COLOR } from "docs/lib/code-colors";
 import { type PartDemoResource, RESOURCES } from "docs/lib/part-demo-resources";
 import { useMock } from "docs/lib/useMock";
 import { EXAMPLE, example } from "docs/lib/example";
@@ -42,18 +42,6 @@ import {
  * Drawn on the server too, as the example opens, so the page's HTML holds its code, and
  * its Markdown takes it from `data-live-code` (`scripts/build-agent-docs.mjs`).
  */
-
-/** Each run's color in the editor, as Nextra's highlighter gives it (`--shiki-editor`). */
-const COLOR: Record<TokenKind, string> = {
-  keyword: "var(--editor-keyword)",
-  string: "var(--editor-string)",
-  tag: "var(--editor-tag)",
-  attr: "var(--editor-attr)",
-  punctuation: "var(--editor-punctuation)",
-  number: "var(--editor-number)",
-  property: "var(--editor-property)",
-  comment: "var(--editor-faint)",
-};
 
 const LANGUAGE: Record<Flavor, string> = { react: "jsx", html: "html" };
 

@@ -6,7 +6,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { agentTools, ENGINE_TOOLS, runTool } from "./engine";
 import { notPublic } from "./guard";
 import { RETRIEVED } from "./iiif";
-import { NOT_SHOWN_LINK, PREVIEW_TOOL, SHOWN, previewTool } from "./preview";
+import {
+  LAYOUT_SAID,
+  NOT_SHOWN_LINK,
+  PREVIEW_TOOL,
+  SHOWN,
+  previewTool,
+} from "./preview";
+import { exportResult, previewResult, resultOf } from "./result";
 import {
   APP_ONLY,
   appOrigins,
@@ -14,9 +21,8 @@ import {
   CLOVER_VERSION,
   type CloverServerOptions,
   createCloverServer,
+  EXPORT_TOOL,
   instructions,
-  previewResult,
-  resultOf,
   SERVER_ICON,
   SERVER_NAME,
   SERVER_TITLE,
@@ -161,8 +167,10 @@ describe("Clover's agent tools on an MCP server", () => {
       expect(tool.inputSchema).toEqual(sent(defined[at].inputSchema));
       // What it answers is the engine's data, as text: no schema of its own to hold to.
       expect(tool).not.toHaveProperty("outputSchema");
-      // And nothing to show it in: only the preview names the viewer app.
-      expect(tool._meta?.ui).toBeUndefined();
+      // And nothing to show it in, but the export, whose files the viewer app lists.
+      if (tool.name === EXPORT_TOOL)
+        expect(tool._meta).toEqual({ ui: { resourceUri: UI_RESOURCE_URI } });
+      else expect(tool._meta?.ui).toBeUndefined();
     }
     await close();
   });
@@ -188,6 +196,7 @@ describe("Clover's agent tools on an MCP server", () => {
     ).toEqual({
       clover_suggest_layout: { readOnlyHint: true, openWorldHint: true },
       clover_compose_layout: { readOnlyHint: true, openWorldHint: false },
+      clover_export_layout: { readOnlyHint: true, openWorldHint: false },
       clover_preview_layout: { readOnlyHint: true, openWorldHint: true },
       clover_read_web: { readOnlyHint: true, openWorldHint: true },
     });
@@ -217,6 +226,46 @@ describe("Clover's agent tools on an MCP server", () => {
       expect(result.isError).toBeFalsy();
       expect(result).not.toHaveProperty("structuredContent");
     }
+    await close();
+  });
+
+  it("answers an export as the engine does, the same in the structured content the viewer app lists", async () => {
+    const { client, close } = await connect();
+    const input = {
+      resource: ADDRESS,
+      viewer: { template: "Gallery" },
+      formats: ["react", "html", "json"],
+      title: "A catalog",
+    };
+    const result = await client.callTool({
+      name: EXPORT_TOOL,
+      arguments: input,
+    });
+    const answer = sent(await runTool(EXPORT_TOOL, input));
+    expect(answerOf(result)).toEqual(answer);
+    expect(result.structuredContent).toEqual(answer);
+    expect(result.isError).toBeFalsy();
+    // Each result names the viewer app, as the preview's do.
+    expect(result._meta).toEqual({ ui: { resourceUri: UI_RESOURCE_URI } });
+    expect(
+      (answer as { files: { path: string }[] }).files.map((file) => file.path),
+    ).toEqual(["index.html", "clover-layout.json", "CloverLayout.jsx"]);
+
+    // A layout that does not hold has nothing to list.
+    const failed = await client.callTool({
+      name: EXPORT_TOOL,
+      arguments: { parts: [{ part: "Nope" }] },
+    });
+    expect(failed.isError).toBe(true);
+    expect(failed).not.toHaveProperty("structuredContent");
+    expect(answerOf(failed)).toMatchObject({
+      ok: false,
+      issues: [{ at: "parts[0].part" }],
+    });
+    // And the export answers alike as a plain result, for any server's own use.
+    expect(exportResult({ ok: false, issues: [] })).toEqual(
+      resultOf({ ok: false, issues: [] }),
+    );
     await close();
   });
 
@@ -338,7 +387,12 @@ describe("Clover's agent tools on an MCP server", () => {
     const { client, close } = await connect();
     const said = client.getInstructions();
     expect(said).toBe(instructions());
-    expect(said).toContain("clover_suggest_layout, then clover_compose_layout");
+    expect(said).toContain(
+      "call clover_suggest_layout, then clover_compose_layout:",
+    );
+    expect(said).toContain(
+      "For files to download or commit, call clover_export_layout.",
+    );
     expect(said).toContain(
       "To show IIIF content in the conversation, call clover_preview_layout",
     );
@@ -357,8 +411,9 @@ describe("Clover's agent tools on an MCP server", () => {
     // Read before any tool, by every agent: a few sentences, well within what a client
     // keeps (Claude Code cuts a server's instructions at 4,096 characters). 700 until
     // 2026-12-11, when the look's sentence came to say the view follows the host's; 750
-    // until 2026-12-12, when a resource made as JSON joined the preview's.
-    expect(said!.length).toBeLessThanOrEqual(800);
+    // until 2026-12-12, when a resource made as JSON joined the preview's; 800 until
+    // 2026-12-21, when the export's sentence came.
+    expect(said!.length).toBeLessThanOrEqual(850);
     // Its name for a person and its icon, where a host shows them.
     const info = client.getServerVersion();
     expect(info).toMatchObject({
@@ -449,8 +504,23 @@ describe("the preview, shown in the conversation", () => {
       shows: "the Viewer",
       resource: { address: ADDRESS, type: "Manifest", untrusted: true },
       opensAt: { canvas: 2 },
+      // The layout shown, its place as JSON: what an export or a change takes.
+      layout: {
+        resource: {
+          "@context": "http://iiif.io/api/presentation/3/context.json",
+          id: `${MANIFEST.items[1].id}#content-state`,
+          type: "Annotation",
+          motivation: ["contentState"],
+          target: {
+            id: MANIFEST.items[1].id,
+            type: "Canvas",
+            partOf: [{ id: ADDRESS, type: "Manifest" }],
+          },
+        },
+        viewer: {},
+      },
       shown: true,
-      notes: [SHOWN],
+      notes: [LAYOUT_SAID, SHOWN],
     };
     expect(JSON.parse(blocks[0].text)).toEqual(answer);
     // And the same before the view, for a host that hands its model that instead.

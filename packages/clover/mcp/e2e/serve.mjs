@@ -67,6 +67,8 @@ const HOSTED = process.env.MCP_SERVER === "hosted";
 const SERVER = here(`../../dist/mcp/${HOSTED ? "lambda" : "bin"}.mjs`);
 const RESOURCE_URI = "ui://clover-mcp-test-host/viewer";
 const PREVIEW_TOOL = "clover_preview_layout";
+/** The ready server's tools whose results the app shows: the preview, and the export. */
+const SHOWN_TOOLS = [PREVIEW_TOOL, "clover_export_layout"];
 
 /** Clover's own fixtures: the Cookbook's recipes, and copies of the docs' mocks. */
 const FIXTURES = here("../../src/fixtures/iiif-cookbook/");
@@ -824,11 +826,11 @@ const host = createServer(
       } catch {
         return send(response, 400, "text/plain", "`arguments` is not JSON.");
       }
+      const named = url.searchParams.get("name") ?? PREVIEW_TOOL;
+      if (!SHOWN_TOOLS.includes(named))
+        return send(response, 400, "text/plain", "No such tool to show.");
       const client = await serverFor(url.searchParams.get("apps") !== "0");
-      const result = await client.callTool({
-        name: PREVIEW_TOOL,
-        arguments: input,
-      });
+      const result = await client.callTool({ name: named, arguments: input });
       send(response, 200, "application/json", JSON.stringify(result));
     },
     // A call of one of the ready server's tools, passed on as a host passes one on.
