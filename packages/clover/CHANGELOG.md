@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.16.2] - 2026-12-21
+
 ### Added
 
 - **MPEG-DASH streams play.** A `Video` or a `Sound` whose body is an MPD (an address
