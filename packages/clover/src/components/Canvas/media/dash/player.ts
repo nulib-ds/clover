@@ -12,6 +12,7 @@ import {
   carriesCaptions,
   readInit,
   samplesOf,
+  tfdtFirst,
 } from "./mp4";
 import {
   type Part,
@@ -408,6 +409,7 @@ export function playDash(
       const { bytes, ms } = await get(segment, stream);
       measure(bytes.byteLength, ms);
       if (mark !== seeks || over) return;
+      tfdtFirst(new Uint8Array(bytes));
       await append(stream, bytes);
       if (stream.video) listen(representation, segment, bytes);
       stream.edge = segment.end;
