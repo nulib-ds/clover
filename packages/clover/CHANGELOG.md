@@ -43,11 +43,14 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     tries.
   - Not played, and said the same way: a live stream (a dynamic MPD), an MPD of more
     than one Period, and a stream that is only encrypted (`ContentProtection`).
+  - A stream whose fragments put each `tfdt` after its `trun`, as some older packagers
+    write them, plays in Safari too: Clover moves the `tfdt` ahead before the browser is
+    given it, as WebKit's Media Source Extensions refuse it where it is.
   - A Choice offers a DASH item where Clover's player can play it, so on an iPhone older
     than iOS 17.1 it starts on its HLS or MP4 item instead.
 
-  The player loads only for a DASH stream: 8.6 kB gzip, with what finds CEA-608 captions
-  in a video's frames, held to a budget of its own (`dashOnDemandGzip`, 8,650 B). The
+  The player loads only for a DASH stream: 8.8 kB gzip, with what finds CEA-608 captions
+  in a video's frames, held to a budget of its own (`dashOnDemandGzip`, 8,800 B). The
   readers of the captions themselves load only for a stream that carries some: 3.7 kB
   gzip at the most (`dashCaptionsOnDemandGzip`, 3,700 B). Telling a DASH stream from
   other media adds 60 to 90 B gzip to a page that loads a Canvas or a Timeline up front,
@@ -55,9 +58,10 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Budgets raised to the next 50 B over what is measured (`build/size-budget.json`): a
   Canvas alone 46,600 B gzip, and to first view 53,800; a Timeline 30,300, and to first
   view 57,150; the Default and Document templates 90,200 and 93,700, and to first view
-  106,200 and 113,900; `<clover-viewer>` 142,150; the composed page 115,200; the layout
-  page 140,050; a `<clover-canvas>` alone 98,650; Document's and the Gallery's elements
-  162,350 and 145,750; and `<clover-viewer>`'s own entry 117,550.
+  106,200 and 113,900; the Gallery template to first view 56,800; `<clover-viewer>`
+  142,150; the composed page 115,200; the layout page 140,050; a `<clover-canvas>` alone
+  98,650; Document's and the Gallery's elements 162,350 and 145,750; and
+  `<clover-viewer>`'s own entry 117,550.
 
 - **Clover for MCP servers plays MPEG-DASH streams** in a conversation. Its viewer app
   asks the server for an MPD and its segments, as it does for an HLS stream's playlists

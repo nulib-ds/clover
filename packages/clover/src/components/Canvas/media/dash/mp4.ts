@@ -1,9 +1,10 @@
 /**
  * Reading MP4 (the ISO base media file format) as a DASH stream's segments carry it, for
  * Clover's DASH player: the tracks an initialization segment describes, the samples of a
- * media segment (`moof`, `mdat`), and in a video's samples the CEA-608 captions that
- * ATSC A/53 puts in H.264 and HEVC (`captionPairs`), which no browser reads from Media
- * Source Extensions. Text in its own samples (`wvtt`, `stpp`) is read by `text.ts`.
+ * media segment (`moof`, `mdat`), its boxes put in the order WebKit takes (`tfdtFirst`),
+ * and in a video's samples the CEA-608 captions that ATSC A/53 puts in H.264 and HEVC
+ * (`captionPairs`), which no browser reads from Media Source Extensions. Text in its own
+ * samples (`wvtt`, `stpp`) is read by `text.ts`.
  */
 
 /** A box: its type, and where it begins, its body begins and it ends in the bytes. */
@@ -122,6 +123,28 @@ export function readInit(bytes: Uint8Array): InitTrack[] {
     });
   }
   return tracks;
+}
+
+/**
+ * A media segment with each fragment's `tfdt` moved ahead of the `trun`s just before it,
+ * in place, as some older packagers write it after them: WebKit's Media Source
+ * Extensions refuse such a fragment, where other browsers play it either way. Only
+ * `trun`s move, by the `tfdt`'s size inside their `traf`, so no offset changes.
+ */
+export function tfdtFirst(bytes: Uint8Array): void {
+  for (const moof of all(bytes, "moof"))
+    for (const traf of all(bytes, "traf", moof)) {
+      const boxes = boxesIn(bytes, traf.body, traf.end);
+      const k = boxes.findIndex((box) => box.type === "tfdt");
+      let j = k;
+      while (boxes[j - 1]?.type === "trun") j--;
+      if (j < k) {
+        const { start, end } = boxes[k];
+        const tfdt = bytes.slice(start, end);
+        bytes.copyWithin(boxes[j].start + tfdt.length, boxes[j].start, start);
+        bytes.set(tfdt, boxes[j].start);
+      }
+    }
 }
 
 /**

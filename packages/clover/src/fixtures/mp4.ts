@@ -138,18 +138,41 @@ export interface FragmentSpec {
  * A media segment (`moof`, `mdat`) of its fragments, as CMAF writes one: each sample's
  * time, size and offset in its run, the first a sync sample and the others depending on
  * it (`default-sample-flags`, so a browser can play it whatever the `trex` says), their
- * data counted from the `moof`.
+ * data counted from the `moof`. With `tfdtLast`, each `tfdt` follows its `trun`, as some
+ * older packagers write them.
  */
 export function mediaSegment(
   fragments: FragmentSpec[],
-  { long = false }: { long?: boolean } = {},
+  {
+    long = false,
+    tfdtLast = false,
+  }: { long?: boolean; tfdtLast?: boolean } = {},
 ): Uint8Array {
   const moof = (offsets: number[]) =>
     box(
       "moof",
       full("mfhd", 0, 0, u32(1)),
-      ...fragments.map((fragment, k) =>
-        box(
+      ...fragments.map((fragment, k) => {
+        const tfdt = full(
+          "tfdt",
+          long ? 1 : 0,
+          0,
+          long ? u64(fragment.time) : u32(fragment.time),
+        );
+        const trun = full(
+          "trun",
+          1,
+          0x1 | 0x4 | 0x100 | 0x200 | 0x800,
+          u32(fragment.samples.length),
+          u32(offsets[k]),
+          u32(0x02000000),
+          fragment.samples.flatMap((sample) => [
+            ...u32(sample.duration),
+            ...u32(sample.data.length),
+            ...u32(sample.shift ?? 0),
+          ]),
+        );
+        return box(
           "traf",
           full(
             "tfhd",
@@ -158,27 +181,9 @@ export function mediaSegment(
             u32(fragment.track),
             u32(0x01010000),
           ),
-          full(
-            "tfdt",
-            long ? 1 : 0,
-            0,
-            long ? u64(fragment.time) : u32(fragment.time),
-          ),
-          full(
-            "trun",
-            1,
-            0x1 | 0x4 | 0x100 | 0x200 | 0x800,
-            u32(fragment.samples.length),
-            u32(offsets[k]),
-            u32(0x02000000),
-            fragment.samples.flatMap((sample) => [
-              ...u32(sample.duration),
-              ...u32(sample.data.length),
-              ...u32(sample.shift ?? 0),
-            ]),
-          ),
-        ),
-      ),
+          ...(tfdtLast ? [trun, tfdt] : [tfdt, trun]),
+        );
+      }),
     );
   // Its data offsets take no more room for their values, so its size is known first.
   const length = moof(fragments.map(() => 0)).length;
