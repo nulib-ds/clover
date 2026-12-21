@@ -7,7 +7,9 @@ import { fireEvent, waitFor, within } from "@testing-library/dom";
 
 import { defineCloverElements } from "../define";
 import bookJson from "../../fixtures/iiif-cookbook/0009-book-1.json";
+import articlesJson from "../../fixtures/iiif-cookbook/0025-newspaper-article-index.json";
 import pagedJson from "../../fixtures/mocks/paged/manifest.json";
+import { SEARCH_V2, manifest, v2Pages } from "../../fixtures/search";
 import { stubViewport } from "../../components/Canvas/testing/viewport";
 import { loadShutting, toPixels } from "../../components/Split/splitting";
 import { initCloverI18n } from "../../i18n";
@@ -144,6 +146,157 @@ describe("The panel and its tabs, as elements", () => {
     expect(panel.hidden).toBe(false);
     fireEvent.click(close);
     expect(panel.hidden).toBe(true);
+  });
+});
+
+/*
+ * The Panel holds its own section as an element too, as React's does given
+ * `defaultValue` (Mat, 2026-12-19: "Match React"): what opens Search and Contents in
+ * React (`Search.test.tsx`, "Search in the Panel"; `Panel.test.tsx`, "A Range's region
+ * picked") opens them here, ahead of `value` and after a tab was chosen.
+ */
+describe("The panel's open section, as an element", () => {
+  type Searched = WithContent & {
+    request: { fetch: ReturnType<typeof answers> };
+  };
+
+  /** Content Search's answers for the book: three hits for "bird", and no other query. */
+  const answers = () =>
+    vi.fn(async (url: string) => {
+      const body = (v2Pages as Record<string, unknown>)[url];
+      return body === undefined
+        ? new Response("missing", { status: 404 })
+        : new Response(JSON.stringify(body), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+    });
+
+  /** A root over a book with a search service, searching for `query` where one is given. */
+  function searchable(html: string, query?: string) {
+    const element = document.createElement("clover-root") as Searched;
+    if (query) element.setAttribute("search-query", query);
+    element.request = { fetch: answers() };
+    element.innerHTML = html;
+    element.iiifContent = manifest([{ id: SEARCH_V2, type: "SearchService2" }]);
+    document.body.append(element);
+    return element;
+  }
+
+  const tab = (element: HTMLElement, name: string) =>
+    within(element).findByRole("tab", { name });
+  const selected = async (element: HTMLElement, name: string) =>
+    waitFor(async () =>
+      expect(await tab(element, name)).toHaveAttribute("aria-selected", "true"),
+    );
+  /** The search for `query` asked of the service. */
+  const asked = (element: Searched, query: string) =>
+    waitFor(() =>
+      expect(element.request.fetch).toHaveBeenCalledWith(
+        `${SEARCH_V2}?q=${query}`,
+        expect.anything(),
+      ),
+    );
+
+  it("opens on Search for a search it did not start, ahead of its value, focus left where it was", async () => {
+    const element = searchable(
+      `<clover-panel sections='["about","search"]' value="about"></clover-panel>`,
+      "bird",
+    );
+    await selected(element, "Search");
+    expect(await within(element).findByText("3 results")).toBeInTheDocument();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("opens on its value where no search runs, and on Search as one starts, whatever tab was chosen before", async () => {
+    const element = searchable(
+      `<clover-panel sections='["about","search"]' value="search"></clover-panel>`,
+    );
+    await selected(element, "Search");
+    const chosen = vi.fn();
+    element.addEventListener("clover-value-change", (event) =>
+      chosen((event as CustomEvent).detail),
+    );
+    fireEvent.click(await tab(element, "About"));
+    await selected(element, "About");
+    expect(chosen).toHaveBeenCalledWith({ value: "about" });
+
+    // A search from outside its Search section: the root's own, started by the page.
+    element.setAttribute("search-query", "bird");
+    await asked(element, "bird");
+    await selected(element, "Search");
+    // The reader chose no tab then, so the page is told of none.
+    expect(chosen).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(document.body);
+
+    // And where the reader goes next is theirs, until another search.
+    fireEvent.click(await tab(element, "About"));
+    await selected(element, "About");
+    element.setAttribute("search-query", "wren");
+    await asked(element, "wren");
+    await selected(element, "Search");
+  });
+
+  it("moves to the tab its value names as the page changes it, and still opens Search for a search after", async () => {
+    const element = searchable(
+      `<clover-panel sections='["about","search"]'></clover-panel>`,
+    );
+    const panel = element.querySelector("clover-panel")!;
+    await selected(element, "About");
+    const chosen = vi.fn();
+    element.addEventListener("clover-value-change", chosen);
+
+    panel.setAttribute("value", "search");
+    await selected(element, "Search");
+    // The page's own move: no choice of the reader's to tell it of, and no focus moved.
+    expect(chosen).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(document.body);
+
+    // Moved by the page, it is the Panel's own section still: the reader's choice
+    // stands over it, and a search opens Search.
+    fireEvent.click(await tab(element, "About"));
+    await selected(element, "About");
+    expect(chosen).toHaveBeenCalledTimes(1);
+    element.setAttribute("search-query", "bird");
+    await asked(element, "bird");
+    await selected(element, "Search");
+
+    // And the page moves it again, from where the search left it.
+    panel.setAttribute("value", "about");
+    await selected(element, "About");
+    expect(chosen).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens Contents as a Range's region is picked, ahead of its value, and moves no focus", async () => {
+    // Cookbook 0025: an article's column, picked on the Canvas.
+    const element = root(
+      `<clover-panel layout="accordion" value="about"></clover-panel>`,
+      articlesJson,
+    ) as WithContent & { clover: any };
+    const about = await within(element).findByRole("button", {
+      name: "About",
+    });
+    expect(about).toHaveAttribute("aria-expanded", "true");
+    await waitFor(() =>
+      expect(element.clover?.store.get().regions).toBeTruthy(),
+    );
+    const region = element.clover.store
+      .get()
+      .regions.entries.find((entry: any) => entry.place?.index === 2);
+    const before = document.activeElement;
+    element.clover.selectAnnotation(region.id);
+    await waitFor(async () =>
+      expect(
+        await within(element).findByRole("button", { name: "Contents" }),
+      ).toHaveAttribute("aria-expanded", "true"),
+    );
+    const nav = await within(element).findByRole("navigation", {
+      name: "Contents",
+    });
+    expect(
+      within(nav).getByRole("radio", { name: "Tagesneuigkeiten" }),
+    ).toBeChecked();
+    expect(document.activeElement).toBe(before);
   });
 });
 

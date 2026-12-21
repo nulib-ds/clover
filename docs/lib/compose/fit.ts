@@ -54,7 +54,9 @@ import {
  *   more, and the part in the second pane, open where the panes fit side by side. Its
  *   toggle is among the Body's controls, and its handle dragged past half its narrowest
  *   shuts it (`besideBody`). Two or more such parts share a Panel, opened on the first
- *   asked for, as does any asked for with the Panel by name.
+ *   asked for, as does any asked for with the Panel by name. A search the layout runs
+ *   opens the Panel on Search, ahead of that, as a search does in any Panel (Mat,
+ *   2026-10-26; as an element too, 2026-12-19), which is said (`OPENED_BY_SEARCH`).
  * - A book of many pages to read: the Document template.
  * - Anything else, only to look: the Viewer in its Document template (`PRESENTING`), as
  *   the Viewer named alone is too, but where it opens at an answer (a place it is given,
@@ -219,6 +221,13 @@ function textSide(structure: Structure): Side | undefined {
 const isSearch = (meaning: Meaning) =>
   ("capability" in meaning && meaning.capability === "search") ||
   ("part" in meaning && meaning.part === "Search");
+
+/**
+ * Where a Panel opens while its layout runs a search, said after "opened on": a search
+ * started outside the Panel's Search section opens it, ahead of the section the Panel
+ * names (`value`), which it opens on with no search.
+ */
+const OPENED_BY_SEARCH = `${SIDES.search.part} by the layout's search`;
 
 /**
  * The parts a layout of parts shows: each it places, and the Canvas, Timeline and Scene
@@ -456,12 +465,17 @@ export function fit({
   const names = met.map((side) => SIDES[side].part);
   const beside = met.length > 0 || panel;
   const side = sideOf(met, { panel });
+  // Where a Panel of them opens: the first asked for, but Search where the layout searches.
+  const searches = run !== undefined && names[0] !== SIDES.search.part;
+  const opensOn = searches ? OPENED_BY_SEARCH : names[0];
   const sideSaid = panel
-    ? `the Panel${met.length ? `, opened on ${names[0]}` : ""}`
+    ? `the Panel${met.length ? `, opened on ${opensOn}` : ""}`
     : listed(names);
   if (met.length > 1 && !panel)
     notes.push(
-      `A Panel holds ${listed(names)}, a section each, opened on ${names[0]}.`,
+      `A Panel holds ${listed(names)}, a section each, opened on ${opensOn}${
+        searches ? `: without one, on ${names[0]}` : ""
+      }.`,
     );
   // Needs what the resource opens may meet, each said: it is read only as it opens.
   if (unknownHere.length) {
@@ -636,13 +650,19 @@ export function fit({
       const searched =
         query && shown.includes("search") ? { searchQuery: query } : undefined;
       const panelled = panel || shown.length > 1;
+      // The Manifest is not read here: its search opens the Panel only where it has one.
+      const opensOn = `Annotations${
+        searched
+          ? `, or on ${OPENED_BY_SEARCH} where the Manifest has a search service`
+          : ""
+      }`;
       if (shown.length > 1 && !panel)
         notes.push(
-          `A Panel holds ${listed(shown.map((each) => SIDES[each].part))}, a section each, opened on Annotations.`,
+          `A Panel holds ${listed(shown.map((each) => SIDES[each].part))}, a section each, opened on ${opensOn}.`,
         );
       return done(
         "beside",
-        `its Label over the Body beside ${panelled ? "the Panel, opened on Annotations" : "Annotations"}${
+        `its Label over the Body beside ${panelled ? `the Panel, opened on ${opensOn}` : "Annotations"}${
           paged ? ", with Items as a pager under the Body" : ""
         }: the Root opens ${targets.Manifest ? "the Manifest they are on" : "what they georeference"}, at the first one's view, and it has ${given}`,
         {

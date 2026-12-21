@@ -3,6 +3,7 @@ import {
   attributeFor,
   findPart,
   findTemplate,
+  reactProp,
 } from "docs/lib/compose/catalog";
 import {
   type ComposedLayout,
@@ -50,7 +51,14 @@ export const DEFAULT_RESOURCE =
 /** React's names for HTML's own attributes. */
 const HTML_NAMES: Record<string, string> = { className: "class" };
 
-/** A node's props as its code writes them, each under the attribute its element reads. */
+/**
+ * A node's props as its code writes them, each under the attribute its element reads, and
+ * in React under the name its part gives it: where a prop says where a part opens (a
+ * Panel's `value`, a Root's `canvasId`), its `defaultX` (`reactProp`), so the component
+ * opens there and still shows the tab pressed or the Canvas chosen, as the element does.
+ * Under the layout's own name, React's part would hold it as given, with nothing to
+ * change it: a layout has no callbacks.
+ */
 function attrsOf(tag: string, props: Props = {}): CodeAttr[] {
   const attrs: CodeAttr[] = [];
   for (const [prop, value] of Object.entries(props)) {
@@ -58,7 +66,7 @@ function attrsOf(tag: string, props: Props = {}): CodeAttr[] {
     const attribute =
       HTML_NAMES[prop] ?? (prop === "id" ? "id" : attributeFor(tag, prop));
     // A checked layout names no prop its element lacks; one that did would be left out.
-    if (attribute) attrs.push({ prop, attribute, value });
+    if (attribute) attrs.push({ prop: reactProp(tag, prop), attribute, value });
   }
   if (props.style)
     attrs.push({

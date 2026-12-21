@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 
-import { Panel, type PanelProps, Tab } from "../../components/Panel/Panel";
+import {
+  Panel,
+  type PanelMoved,
+  type PanelProps,
+  Tab,
+} from "../../components/Panel/Panel";
 import { floaterAround } from "../../components/Split/floats";
 import type { HostedProps } from "../host";
 import { Copy, Moved, slotOf, useWatched } from "./nodes";
@@ -75,8 +80,9 @@ function hideClosed(panel: HTMLElement) {
  * `<clover-panel>` (`specs/containers.ts`): `Panel`, with the sections Clover has data
  * for, or a `Tab` for each `<clover-tab>` in it, in their order. A tab's own content is
  * moved into its section when the section first opens, and its label is its `label`, or a
- * copy of its `slot="label"` child. `value` is where it opens, and shows another tab when
- * it changes; the reader's choice is told by `clover-value-change`. Closable, it closes as
+ * copy of its `slot="label"` child. `value` is where it opens, as React's `defaultValue`
+ * is, and moves it to another tab when it changes; the reader's choice is told by
+ * `clover-value-change`. Closable, it closes as
  * `clover-close` lets it: what its toggle shows, or itself, hidden. In a
  * `<clover-split-pane>` its split floats over the others, it has its close button
  * without `closable`, and closing puts the pane away, as the split does.
@@ -92,23 +98,29 @@ export function PanelElement({ hosted, props }: HostedProps) {
       onClose: () => boolean;
     } & PanelProps;
 
-  const [shown, setShown] = useState(value);
-  // Changed later, the attribute shows that tab, as the reader's choice would.
+  /*
+   * The Panel holds its own section, as React's does given `defaultValue` (Mat,
+   * 2026-12-19: "Match React"): so a search started outside its Search section opens it,
+   * and a Range's region picked opens Contents, ahead of `value` and after any tab was
+   * chosen. Held here, as it was until then, the section stayed where `value` or the last
+   * press put it. Changed later, the attribute moves the Panel to that tab, as the
+   * reader's choice would (`PanelMoved`), and tells the page of no choice.
+   */
+  const [moved, setMoved] = useState<string>();
   const given = useRef(value);
   useEffect(() => {
     if (value === given.current) return;
     given.current = value;
-    if (value) setShown(value);
+    setMoved(value);
   }, [value]);
+  const moving: PanelMoved = { moved };
 
   return (
     <Panel
       {...rest}
-      value={shown}
-      onValueChange={(next) => {
-        setShown(next);
-        onValueChange(next);
-      }}
+      {...moving}
+      defaultValue={value}
+      onValueChange={onValueChange}
       onClose={
         closable
           ? () => {
