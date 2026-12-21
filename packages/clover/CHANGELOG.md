@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.16.3] - 2026-12-21
+
 ### Fixed
 
 - **`<clover-panel>` opens Search as a search starts, as React's Panel does.** A search
