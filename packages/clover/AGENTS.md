@@ -2551,7 +2551,9 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   `defaultValue`: the Panel holds its open section itself unless `value` is given, and
   moves it to `search` when the store's query changes to one it has not seen. Never
   focus, never a shut Panel (one that mounts after the query opens on Search), never a
-  controlled `value`. A press that opens it puts focus in its field (Mat: "search should
+  controlled `value`. As an element it is the same (Mat, 2026-12-19: "Match React"):
+  `<clover-panel>` gives its Panel `value` as `defaultValue`, never a `value` it holds
+  ("The containers"). A press that opens it puts focus in its field (Mat: "search should
   focus when section is expanded"): `useSectionOpened()` (`ui/sectionContext.ts`) counts the
   reader's presses that opened a section, in an accordion only (arrowing through tabs
   never pulls focus).
@@ -4322,8 +4324,16 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
     section first opens (`Moved`: the page's nodes, never copies, and back when it goes),
     and a `slot="label"` child is copied into the tab (`Copy`). `<clover-tab>` is a
     `config` element: defined (for its attributes, the types and the manifest), never
-    hosted, loading nothing. `value` opens a tab and moves to another when it changes, the
-    element module holding the choice. `closable`'s close hides what a control's
+    hosted, loading nothing. `value` is where it opens, as React's `defaultValue` is, and
+    the Panel holds its own section (Mat, 2026-12-19: "Match React"): so a search started
+    outside its Search section opens it, and a Range's region picked opens Contents,
+    ahead of `value` and after any tab was chosen, as in React. Until then the element
+    module held the choice, a `value` React's Panel was given, which no search moved.
+    Changed later, `value` moves the Panel to that tab as a press would, through the one
+    prop its element hands it besides its own (`moved`, `PanelMoved` in `Panel.tsx`,
+    never a prop of React's), and tells the page of no choice: `clover-value-change` is
+    a section a person opened. A `value` written again as it is moves nothing, as before.
+    `closable`'s close hides what a control's
     `aria-controls` names around the panel, else the panel, unless `clover-close` is
     canceled: a base element's handler returns whether its event was let be.
     `<clover-panel-toggle>` (`elements/toggle.tsx`): its target is open while it is not

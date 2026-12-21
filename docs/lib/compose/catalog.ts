@@ -33,7 +33,10 @@ export type PropType = AttributeType;
 
 /** A prop a layout can give as a plain value: one an attribute carries. */
 export interface PropInfo {
-  /** Its name in React: `headingLevel`. */
+  /**
+   * Its name in a layout, which is React's (`headingLevel`), but for a prop that says
+   * where a part opens, which React's code writes as its `defaultX` (`reactProp`).
+   */
   prop: string;
   /** Its name in HTML: `heading-level`. */
   attribute: string;
@@ -174,6 +177,19 @@ const IN_REACT: Record<string, Record<string, string>> = {
     onReady:
       "React's Root has no such prop: a component inside it reads its Clover with a hook, as `useClover()`.",
   },
+};
+
+/**
+ * The props an element reads as where it opens, which React's part of the same name
+ * holds for as long as its page hands it each change (`value` with `onValueChange`):
+ * given by itself it stays as given, a tab pressed never shown, a Canvas chosen never
+ * reached. React's part has a `defaultX` beside each, which opens there and leaves the
+ * part its state, and React's code writes that (`reactProp`). By element;
+ * `catalog.test.ts` reads each part's own props, and says which to add.
+ */
+const OPENS_AT: Record<string, readonly string[]> = {
+  "clover-panel": ["value"],
+  "clover-root": ["canvasId", "manifestId"],
 };
 
 /** An element's part: `clover-required-statement` is `RequiredStatement`. */
@@ -452,6 +468,16 @@ export function attributeFor(tag: string, prop: string) {
       : undefined)
   );
 }
+
+/**
+ * A prop as React's code names it: its part's `defaultX` where its element reads `x` as
+ * where it opens (`OPENS_AT`), as `attributeFor` reads React's `defaultX` as `x`'s; else
+ * the name a layout gives it.
+ */
+export const reactProp = (tag: string, prop: string) =>
+  OPENS_AT[tag]?.includes(prop)
+    ? `default${prop[0].toUpperCase()}${prop.slice(1)}`
+    : prop;
 
 /** Each capability, with the parts that handle it: `capabilities.ts`, and the properties. */
 export function capabilities(): Record<string, Capability> {

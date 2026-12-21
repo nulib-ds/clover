@@ -42,7 +42,7 @@ export const panelDocs: ElementDocs = {
     },
     value: {
       description:
-        "The tab shown first, by its value; changed later, it shows that tab. The first, by default.",
+        "The tab shown first, by its value; changed later, it shows that tab. A search started outside its Search section opens that one, ahead of it. The first, by default.",
     },
     "heading-level": {
       description:

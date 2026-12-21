@@ -14,6 +14,7 @@ import {
   findTemplate,
   partName,
   reactCall,
+  reactProp,
   templateDescriptions,
   templatesOf,
 } from "./catalog";
@@ -171,26 +172,28 @@ describe("catalog", () => {
     expect(describes.viewer).toMatch(/^Clover's Viewer/);
   });
 
+  /*
+   * Where each element's part declares its callbacks, in the package's source, and beside
+   * them the props a callback tells its page of. A new element with an event gets its
+   * part's here.
+   */
+  const DECLARED_IN: Record<string, string> = {
+    "clover-viewer": "components/Root/Root.tsx",
+    "clover-root": "components/Root/Root.tsx",
+    "clover-body": "components/Canvas/Canvas.types.ts",
+    "clover-canvas": "components/Canvas/Canvas.types.ts",
+    "clover-timeline": "components/Canvas/Canvas.types.ts",
+    "clover-scene": "components/Scene/SceneView.tsx",
+    "clover-items": "components/Items/Items.tsx",
+    "clover-collection-select":
+      "components/CollectionSelect/CollectionSelect.tsx",
+    "clover-map": "components/Map/MapView.tsx",
+    "clover-panel": "components/Panel/Panel.tsx",
+    "clover-panel-toggle": "components/Panel/PanelToggle.tsx",
+    "clover-inset": "ui/Inset.tsx",
+  };
+
   it("says what React's callback is given, as its part's own props declare it", () => {
-    /*
-     * Where each element's part declares its callbacks, in the package's source. A new
-     * element with an event gets its part's here.
-     */
-    const DECLARED_IN: Record<string, string> = {
-      "clover-viewer": "components/Root/Root.tsx",
-      "clover-root": "components/Root/Root.tsx",
-      "clover-body": "components/Canvas/Canvas.types.ts",
-      "clover-canvas": "components/Canvas/Canvas.types.ts",
-      "clover-timeline": "components/Canvas/Canvas.types.ts",
-      "clover-scene": "components/Scene/SceneView.tsx",
-      "clover-items": "components/Items/Items.tsx",
-      "clover-collection-select":
-        "components/CollectionSelect/CollectionSelect.tsx",
-      "clover-map": "components/Map/MapView.tsx",
-      "clover-panel": "components/Panel/Panel.tsx",
-      "clover-panel-toggle": "components/Panel/PanelToggle.tsx",
-      "clover-inset": "ui/Inset.tsx",
-    };
     /** A callback's parameters, by name, as its type declares them: `(item: …, event: …) =>`. */
     const declared = (file: string, prop: string) => {
       const found = source(file).match(
@@ -348,6 +351,47 @@ describe("catalog", () => {
     expect(attributeFor("clover-items", "headingLevel")).toBe("heading-level");
     expect(attributeFor("clover-root", "defaultCanvasId")).toBe("canvas-id");
     expect(attributeFor("clover-items", "nothing")).toBeUndefined();
+  });
+
+  it("names a prop as React's code writes it: its part's `defaultX`, where the part declares one beside it", () => {
+    const defaultOf = (prop: string) =>
+      `default${prop[0].toUpperCase()}${prop.slice(1)}`;
+    /*
+     * A part that declares `x` and `defaultX` holds `x` as given, for as long as its page
+     * hands it each change, and opens on `defaultX`, holding the rest itself. A layout has
+     * no callbacks, so React's code writes the second (`OPENS_AT`, `catalog.ts`). Such a
+     * part tells its page of the change by a callback, so its element has an event, and
+     * its source is in `DECLARED_IN`.
+     */
+    const opens: string[] = [];
+    for (const spec of SPECS) {
+      const file = DECLARED_IN[spec.tag];
+      const declares = (prop: string) =>
+        file !== undefined &&
+        new RegExp(`^\\s*${prop}\\??:`, "m").test(source(file));
+      for (const { prop } of Object.values(spec.attributes)) {
+        const both = declares(prop) && declares(defaultOf(prop));
+        expect(
+          reactProp(spec.tag, prop),
+          both
+            ? `${spec.tag}'s ${prop}: its part declares \`${defaultOf(prop)}\` beside it, so React's code writes that. Add it to OPENS_AT.`
+            : `${spec.tag}'s ${prop}: its part declares no \`${defaultOf(prop)}\` beside it, so its line in OPENS_AT goes.`,
+        ).toBe(both ? defaultOf(prop) : prop);
+        if (both) opens.push(`${partName(spec.tag)}.${prop}`);
+      }
+    }
+    expect(opens).toEqual(["Root.canvasId", "Root.manifestId", "Panel.value"]);
+    // The element's attribute is the same either way, as the docs turn React into HTML.
+    expect(
+      attributeFor("clover-panel", reactProp("clover-panel", "value")),
+    ).toBe("value");
+    // A `value` that is what a part shows or is named by stays, as does any other prop.
+    expect(reactProp("clover-tab", "value")).toBe("value");
+    expect(reactProp("clover-rights", "value")).toBe("value");
+    expect(reactProp("clover-root", "searchQuery")).toBe("searchQuery");
+    expect(reactProp("clover-viewer", "defaultCanvasId")).toBe(
+      "defaultCanvasId",
+    );
   });
 });
 

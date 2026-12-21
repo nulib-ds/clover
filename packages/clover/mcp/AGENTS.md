@@ -944,6 +944,12 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   the Root's and the Viewer's `aria-label` and `aria-labelledby` in the catalog, some
   0.3 kB to the command and 0.37 kB to the function: 227,766 B and 234,078 B, over the
   command's 234,000 B, which was raised to 235,000 B.
+  Spacing every layout (4.16.1) took them to 228,756 B and 235,087 B, and their budgets
+  to 229,000 B and 236,000 B. On 2026-12-19, React's names for the props that say where
+  a part opens (`OPENS_AT`, `catalog.ts`), and where a Panel opens while its layout
+  searches, as the fitter and the Panel's spec say it, added some 0.23 kB to each:
+  229,124 B, over the function's 229,000 B, which was raised to 230,000 B, and
+  235,472 B, within the command's (measured on 4.16.1 with #526 to #528).
   Measured that day on Node 24, as Lambda runs it, it loads in 42 ms, and the most one
   request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB, which
   the function's 1,024 MB holds.

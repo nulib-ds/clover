@@ -44,6 +44,8 @@ class FakeSourceBuffer extends EventTarget {
   timestampOffset = 0;
   ranges: Array<[number, number]> = [];
   appended: number[] = [];
+  /** The bytes of each append, as the buffer was given them. */
+  given: Uint8Array[] = [];
   changeType = vi.fn((type: string) => {
     this.type = type;
   });
@@ -69,6 +71,7 @@ class FakeSourceBuffer extends EventTarget {
   }
   appendBuffer(bytes: ArrayBuffer) {
     this.appended.push(bytes.byteLength);
+    this.given.push(new Uint8Array(bytes.slice(0)));
     this.later(() => {
       const type =
         bytes.byteLength >= 8
@@ -291,6 +294,31 @@ describe("playDash", () => {
     expect(buffer.ranges).toEqual([[0, 6]]);
     expect(source.endOfStream).toHaveBeenCalledTimes(1);
     expect(failed).not.toHaveBeenCalled();
+  });
+
+  it("puts each fragment's tfdt ahead of its trun before WebKit is given it, as an older packager left it after", async () => {
+    const fragments = [
+      {
+        track: 1,
+        time: 0,
+        samples: [{ data: Uint8Array.of(1, 2, 3), duration: 2000 }],
+      },
+    ];
+    const page = site({
+      ...FILES,
+      [`${AT}part-0.m4s`]: timed(
+        0,
+        2,
+        mediaSegment(fragments, { tfdtLast: true }),
+      ),
+    });
+    play(page);
+    await vi.advanceTimersByTimeAsync(1000);
+    const [buffer] = sources[0].sourceBuffers;
+    expect(buffer.ranges).toEqual([[0, 2]]);
+    expect(buffer.given[1]).toEqual(
+      new Uint8Array(timed(0, 2, mediaSegment(fragments))),
+    );
   });
 
   it("asks through the page's fetch, with the request's credentials and headers", async () => {

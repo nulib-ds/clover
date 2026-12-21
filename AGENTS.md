@@ -2422,6 +2422,26 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   "Keep it"). A box that scrolls holds only Clover's lists and the Panel, whose radios
   and tab panel take focus (WCAG 2.1.1); a part that is text alone goes under it, in
   none.
+  A Panel of sections opens on the first asked for (`value`, `sideOf`), which its element
+  takes as where it opens, and which React's `Panel` holds as given until its page
+  changes it. A layout has no callbacks, so React's code writes
+  a prop that says where a part opens as the part's `defaultX` (`reactProp`,
+  `catalog.ts`; 2026-12-19, when a component saved from that code had tabs no press
+  changed, by pointer or by key: WCAG 2.1.1): the Panel's `value` as `defaultValue`, and
+  the Root's `canvasId` and `manifestId` as `defaultCanvasId` and `defaultManifestId`,
+  which as given held the view to one Canvas. Each opens there and leaves the part its
+  own state; a layout names each as before, and HTML's attribute is as it was (`value`,
+  `canvas-id`, `manifest-id`). `write.render.test.tsx` runs the module React's code is,
+  with the package itself, and presses. The flavors opened such a Panel differently
+  until that day: React's Panel, holding its own section, opens Search as a search
+  runs, a layout's own `searchQuery` too, and Contents as a Range's region is picked
+  (Mat, 2026-10-26 and 2026-10-28), where the element, given `value`, stayed on the
+  section it named. Put to Mat, he chose "Match React": `<clover-panel>` gives its Panel
+  `value` as `defaultValue` too (`packages/clover/AGENTS.md`, "The containers"), so a
+  conversation's view opens as the code saved from it does. A fitted Panel still names
+  the first section asked for, and the fitter says where a search its layout runs opens
+  it, on Search (`OPENED_BY_SEARCH`, `fit.ts`), never "opened on" a section the search
+  takes it from.
 - Layouts are spaced as Clover's templates are (Mat, 2026-12-18: "we need to respect
   the golden ratio spacing using in document and default templates unless explictly
   told not to. this should just be a skill that clover mcp utlizes by default when
@@ -2655,7 +2675,10 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
     names what React's is given, in its spec's `detail`; where React's is handed more
     (Items' `onSelect`, the event to cancel) or the part has no such callback, `IN_REACT`
     (`catalog.ts`) says so, and `catalog.test.ts` reads each from its part's own props
-    (`DECLARED_IN`, where a new element with an event gets its part's source).
+    (`DECLARED_IN`, where a new element with an event gets its part's source). A prop
+    that says where a part opens, which its part holds as given with a `defaultX` beside
+    it (a Panel's `value`), goes in `OPENS_AT` (`catalog.ts`), so React's code writes
+    its `defaultX`: the same test reads the part's props, and says which to add.
   - A new format or feature: an entry in `capabilities.ts`, with a sample that has it, and
     its `group` where it is a format Clover shows (`modality`) or is for research
     (`research`): the first tool's examples, its answer given nothing and `llms.txt` then
