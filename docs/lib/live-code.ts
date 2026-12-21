@@ -184,6 +184,11 @@ export interface CodeAttr {
    * JSON where it is read, as Clover reads a content state's.
    */
   constant?: string;
+  /**
+   * HTML's alone: React's part has no such prop, and React's code says it another way,
+   * as a Panel's `closable` is an `onClose` there (`docs/lib/compose/write.ts`).
+   */
+  htmlOnly?: boolean;
 }
 
 /** An element in an example's code, and the elements in it. */
@@ -243,6 +248,12 @@ export interface CodeTree {
    * it themselves, so its code says none. Written only in a component (`component`).
    */
   state?: { name: string; setter: string; value: Plain }[];
+  /**
+   * HTML's script of its own after the markup, in a module script of its own, each line
+   * as written: what React's state does there, as an Inset's `expanded` set as it is
+   * pressed. React writes none.
+   */
+  after?: string[];
 }
 
 export type Flavor = "react" | "html";
@@ -810,7 +821,8 @@ function nodeLines(
    * of the host's in its markup: state is React's (`CodeTree.state`).
    */
   const tagged = (each: CodeAttr) =>
-    !(html && (each.entries || each.expression !== undefined));
+    !(html && (each.entries || each.expression !== undefined)) &&
+    !(!html && each.htmlOnly);
   const attrs = node.attrs.filter(
     (each) => tagged(each) && written(each, context),
   );
@@ -1007,7 +1019,35 @@ export function codeLines(
     flavor === "react"
   )
     lines.at(-1)!.tokens.push(punct(";"));
-  if (flavor === "html") lines.push(...propertyLines(tree.nodes, context));
+  if (flavor === "html") {
+    lines.push(...propertyLines(tree.nodes, context));
+    if (tree.after?.length) {
+      lines.push(
+        { depth: 0, tokens: [] },
+        {
+          depth: 0,
+          tokens: [
+            punct("<"),
+            tag("script"),
+            plain(" "),
+            attr("type"),
+            punct("="),
+            str('"module"'),
+            punct(">"),
+          ],
+        },
+      );
+      for (const line of tree.after)
+        lines.push({
+          depth: 1 + Math.floor(line.match(/^ */)![0].length / 2),
+          tokens: scriptTokens(line.trim()),
+        });
+      lines.push({
+        depth: 0,
+        tokens: [punct("</"), tag("script"), punct(">")],
+      });
+    }
+  }
   return lines;
 }
 

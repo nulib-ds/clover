@@ -407,6 +407,102 @@ describe("compose", () => {
     expect(besideHtml).toContain('controls="side-2"');
   });
 
+  it("gives a closable Panel React's `onClose`, which hides what its toggle shows, or itself, and leaves HTML's `closable`", () => {
+    const pane = (panel: object) => ({
+      part: "Split",
+      children: [
+        {
+          part: "SplitPane",
+          children: [
+            {
+              part: "Body",
+              children: [{ part: "PanelToggle", props: { controls: "side" } }],
+            },
+          ],
+        },
+        { part: "SplitHandle" },
+        { part: "SplitPane", props: { id: "side" }, children: [panel] },
+      ],
+    });
+    const closable = { part: "Panel", props: { closable: true } };
+    const react = code({ resource: URL, parts: [pane(closable)] }).code;
+    // React's Panel has no `closable`: its close button shows given `onClose`.
+    expect(react).not.toContain("closable");
+    expect(react).toContain("<Clover.Panel onClose={() => setOpen(false)} />");
+    expect(react.match(/useState/g)).toHaveLength(2);
+    const html = code({ resource: URL, parts: [pane(closable)] }, "html").code;
+    expect(html).toContain("<clover-panel closable></clover-panel>");
+    expect(html).not.toMatch(/onClose|useState|hidden/);
+    // With no toggle, it hides itself, by state of its own, as its element does.
+    const alone = code({ resource: URL, parts: [closable] }).code;
+    expect(alone).toContain(
+      "const [panelShown, setPanelShown] = useState(true);",
+    );
+    expect(flat(alone)).toContain(
+      "<Clover.Panel hidden={!panelShown} onClose={() => setPanelShown(false)} />",
+    );
+    // Not closable: nothing to close, and nothing written in its place.
+    const not = code({
+      resource: URL,
+      parts: [{ part: "Panel", props: { closable: false } }],
+    }).code;
+    expect(not).not.toMatch(/closable|onClose|useState/);
+  });
+
+  it("holds whether an Inset is expanded in React's state, and sets HTML's as it is pressed", () => {
+    const inset = (props: object = {}) => ({
+      part: "Inset",
+      props: { label: "Expand map", ...props },
+      children: [{ part: "Map", props: { navigable: false } }],
+    });
+    const react = code({ resource: URL, parts: [{ part: "Body" }, inset()] });
+    expect(react.code).toContain(
+      "const [expanded, setExpanded] = useState(false);",
+    );
+    expect(flat(react.code)).toContain(
+      '<Clover.Inset label="Expand map" expandId="inset-expand" expanded={expanded} onExpand={() => setExpanded(true)}>',
+    );
+    const html = code(
+      { resource: URL, parts: [{ part: "Body" }, inset()] },
+      "html",
+    ).code;
+    expect(html).toContain(
+      '<clover-inset label="Expand map" expand-id="inset-expand">',
+    );
+    expect(html).toContain(
+      [
+        '<script type="module">',
+        '  document.querySelectorAll("clover-inset").forEach((inset) =>',
+        '    inset.addEventListener("clover-expand", () =>',
+        '      inset.toggleAttribute("expanded", true),',
+        "    ),",
+        "  );",
+        "</script>",
+      ].join("\n"),
+    );
+    // Given expanded, it starts so; its own expand button's id is kept.
+    const given = code({
+      resource: URL,
+      parts: [inset({ expanded: true, expandId: "map-expand" })],
+    }).code;
+    expect(given).toContain("useState(true);");
+    expect(given).toContain('expandId="map-expand"');
+    expect(given.match(/expandId=/g)).toHaveLength(1);
+    expect(
+      code({ resource: URL, parts: [inset({ expanded: true })] }, "html").code,
+    ).toMatch(/<clover-inset[^>]*\sexpanded\s/);
+    // A layout gives its label, its expand button's name: React's Inset needs it.
+    expect(compose({ resource: URL, parts: [{ part: "Inset" }] })).toEqual({
+      ok: false,
+      issues: [
+        expect.objectContaining({
+          level: "error",
+          says: expect.stringMatching(/^Inset needs `label`/),
+        }),
+      ],
+    });
+  });
+
   it("writes where a part opens as React's `defaultX`, which leaves the part its state, and as its element's attribute", () => {
     // A Collection's member and its Canvas to open on, and the Panel's section.
     const opened = {

@@ -165,10 +165,9 @@ describe("React's code, saved and drawn", () => {
 
   it("opens on Search where the layout runs a search, as a Panel does for one started outside it", async () => {
     /*
-     * The one thing the flavors differ in (AGENTS.md, "Agent tools (WebMCP)"): React's
-     * Panel holds its own section, so a search opens Search ahead of where it was to open,
-     * as it says what was come for (Mat, 2026-10-26), where its element, given `value`,
-     * stays on the section named.
+     * React's Panel holds its own section, so a search opens Search ahead of where it was
+     * to open, as it says what was come for (Mat, 2026-10-26), and its element does the
+     * same (Mat, 2026-12-19: "Match React").
      */
     const SEARCH = "https://example.org/search";
     const fetched = vi.fn(
@@ -219,5 +218,54 @@ describe("React's code, saved and drawn", () => {
     fireEvent.click(about);
     expect(about).toHaveAttribute("aria-selected", "true");
     expect(search).toHaveAttribute("aria-selected", "false");
+  });
+
+  it("closes a closable Panel by its close button, as its element does", async () => {
+    const { Layout, code } = componentOf({
+      resource: LETTER,
+      parts: [
+        { part: "Panel", props: { sections: ["about"], closable: true } },
+      ],
+    });
+    expect(code).not.toContain("closable");
+    const { container } = render(<Layout />);
+    const close = await screen.findByRole(
+      "button",
+      { name: "Close information panel" },
+      LOADED,
+    );
+    const panel = container.querySelector(".clover-panel")!;
+    expect(panel).not.toHaveAttribute("hidden");
+    fireEvent.click(close);
+    expect(panel).toHaveAttribute("hidden");
+  });
+
+  it("expands an Inset as it is pressed", async () => {
+    const { Layout } = componentOf({
+      resource: LETTER,
+      parts: [
+        {
+          part: "Inset",
+          props: { label: "Expand thumbnail" },
+          children: [{ part: "Label" }],
+        },
+      ],
+    });
+    const { container } = render(<Layout />);
+    const expand = await screen.findByRole(
+      "button",
+      { name: "Expand thumbnail" },
+      LOADED,
+    );
+    expect(expand).toHaveAttribute("id", "inset-expand");
+    expect(container.querySelector(".clover-inset")).toBeInTheDocument();
+    fireEvent.click(expand);
+    // Expanded: what it holds as it is, with no box and no buttons.
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Expand thumbnail" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(container.querySelector(".clover-inset")).not.toBeInTheDocument();
   });
 });

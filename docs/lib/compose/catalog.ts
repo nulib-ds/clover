@@ -40,6 +40,11 @@ export interface PropInfo {
   prop: string;
   /** Its name in HTML: `heading-level`. */
   attribute: string;
+  /**
+   * Its name in React's code, where that is not `prop`: `defaultValue` for a Panel's
+   * `value` (`reactProp`), so a suggestion names it as React's code writes it.
+   */
+  react?: string;
   type: PropType;
   /** A number's least value. */
   min?: number;
@@ -225,6 +230,9 @@ function propsOf(spec: ElementSpec, docs: ElementDocs): PropInfo[] {
   return Object.entries(spec.attributes).map(([attribute, read]) => ({
     prop: read.prop,
     attribute,
+    ...(reactProp(spec.tag, read.prop) !== read.prop && {
+      react: reactProp(spec.tag, read.prop),
+    }),
     type: read.type,
     ...(read.min !== undefined && { min: read.min }),
     description: docs.attributes[attribute]?.description ?? "",

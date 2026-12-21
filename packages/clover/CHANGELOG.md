@@ -147,6 +147,29 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   any search started outside it. In a component saved from an earlier answer, rename the
   three props.
 
+- **React code from Clover's MCP server closes a closable Panel and expands an Inset.**
+  For a Panel a layout makes `closable`, `clover_compose_layout` wrote
+  `<Clover.Panel closable />`, a prop React's `Panel` does not have, so it showed no
+  close button. It now writes an `onClose` that does what `<clover-panel closable>` does:
+  it hides what a `PanelToggle` shows, or else the Panel itself. For an Inset it wrote
+  no `onExpand` or `expandId`, which React's `Inset` needs, so a saved component did not
+  compile, and in either flavor a press expanded nothing. React's code now holds whether
+  the Inset is expanded, sets it as it is pressed, and gives its expand button an id. HTML's
+  code sets `expanded` as `clover-expand` comes, as the Map page's example does, and an
+  Inset in a conversation expands the same way. A layout now gives an Inset its `label`,
+  its expand button's name. In a component saved from an earlier answer, write these by
+  hand, as the Map page shows.
+
+- **Suggestions from Clover's MCP server name a prop as React's code writes it.**
+  `clover_suggest_layout` listed a Panel's `value` and the Root's `canvasId` and
+  `manifestId` with no word of React's names for them. Each now carries `react`
+  (`defaultValue`, `defaultCanvasId`, `defaultManifestId`). `clover_compose_layout`
+  takes those names with no note, where it said to read `defaultValue` as `value`.
+
+  With the fix above, these add about 0.9 kB gzip to Clover's MCP command and to its
+  service on AWS Lambda (236,353 B and 230,047 B). Budgets raised to the next kB
+  (`mcp/build/size-budget.json`): the command 237,000 B, the service 231,000 B.
+
 ## [4.16.1] - 2026-12-19
 
 ### Changed

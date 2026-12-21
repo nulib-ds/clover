@@ -76,8 +76,19 @@ export function webNameOf(text, names) {
   const prop = value.match(
     /^([a-z][A-Za-z]*)(?:=(?:\{(true|false|-?\d+(?:\.\d+)?)\}|"([^"]*)"))?$/,
   );
-  if (prop && names.props.has(prop[1])) {
-    const name = names.props.get(prop[1]);
+  /*
+   * React's `defaultX` is the attribute `x`, where no element has `defaultX` itself: the
+   * attribute is where the part opens, as `jsx-to-html.mjs` turns it (`defaultValue` is a
+   * Panel's `value`, `defaultCanvasId` the root's `canvas-id`).
+   */
+  const own =
+    prop &&
+    !names.props.has(prop[1]) &&
+    /^default[A-Z]/.test(prop[1]) &&
+    prop[1][7].toLowerCase() + prop[1].slice(8);
+  const known = prop && (names.props.has(prop[1]) ? prop[1] : own);
+  if (known && names.props.has(known)) {
+    const name = names.props.get(known);
     const given = prop[2] ?? prop[3];
     const web =
       given === undefined || name.startsWith(".") || name.startsWith("clover-")

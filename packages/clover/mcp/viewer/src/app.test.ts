@@ -267,6 +267,28 @@ describe("the viewer app", () => {
     expect(viewer()).toBeNull();
   });
 
+  it("expands an Inset as it is pressed, as a layout's HTML does, and stops with the app", async () => {
+    const { asApp } = host();
+    await start(asApp, { fetcher });
+    const inset = document.createElement("clover-inset");
+    const other = document.createElement("clover-items");
+    document.body.append(inset, other);
+    const expand = new CustomEvent("clover-expand", {
+      bubbles: true,
+      composed: true,
+    });
+
+    other.dispatchEvent(expand);
+    expect(other.hasAttribute("expanded")).toBe(false);
+    inset.dispatchEvent(expand);
+    expect(inset.hasAttribute("expanded")).toBe(true);
+
+    inset.removeAttribute("expanded");
+    for (const stop of stops.splice(0)) stop();
+    inset.dispatchEvent(expand);
+    expect(inset.hasAttribute("expanded")).toBe(false);
+  });
+
   it("tells its host it is shown inline alone, so no host makes it full screen", () => {
     expect(APP_CAPABILITIES).toEqual({
       tools: { listChanged: true },

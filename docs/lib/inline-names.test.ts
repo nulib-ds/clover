@@ -44,6 +44,15 @@ describe("Clover's names in prose, as web components write them", () => {
     );
   });
 
+  it("writes React's defaultX as the attribute x, where the part opens", () => {
+    expect(webNameOf("defaultValue", names)).toBe("value");
+    expect(webNameOf('defaultValue="contents"', names)).toBe(
+      'value="contents"',
+    );
+    expect(webNameOf("defaultCanvasId", names)).toBe("canvas-id");
+    expect(webNameOf("defaultNothing", names)).toBeNull();
+  });
+
   it("leaves what the elements have no word for, or write the same", () => {
     for (const written of [
       "Default",

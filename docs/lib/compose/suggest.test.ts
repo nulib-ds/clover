@@ -216,6 +216,23 @@ describe("suggest", () => {
     expect(items?.codeOnly).toContain("renderItem");
   });
 
+  it("names a prop as React's code writes it, where that is not the layout's name", () => {
+    const panel = suggested(["Panel"]).parts.find(
+      (part) => part.name === "Panel",
+    );
+    expect(panel?.props?.find((prop) => prop.prop === "value")).toMatchObject({
+      prop: "value",
+      react: "defaultValue",
+    });
+    expect(
+      panel?.props?.find((prop) => prop.prop === "headingLevel"),
+    ).not.toHaveProperty("react");
+    const root = suggested(["Root"]).root;
+    expect(root?.props.find((prop) => prop.prop === "canvasId")?.react).toBe(
+      "defaultCanvasId",
+    );
+  });
+
   it("names what else handles a need, with its docs, beside the parts it places", () => {
     // Canvas handles a book too, but the layout places Body: Canvas is named, with its docs.
     const canvas = suggested(["book"]).parts.find(
