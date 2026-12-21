@@ -1501,13 +1501,25 @@ export const start = async (
     publish();
   };
 
+  /*
+   * An Inset expands as it is pressed, as a layout's HTML makes it (`INSET_SCRIPT`,
+   * `docs/lib/compose/write.ts`): `<clover-inset>` leaves `expanded` to its page.
+   */
+  const expand = (event: Event) => {
+    const inset = event.target;
+    if (inset instanceof Element && inset.localName === "clover-inset")
+      inset.toggleAttribute("expanded", true);
+  };
+
   doc.addEventListener("click", saveFile, true);
   doc.addEventListener("click", openLink);
   doc.addEventListener("securitypolicyviolation", refuse);
+  doc.addEventListener("clover-expand", expand);
   const stop = () => {
     doc.removeEventListener("click", saveFile, true);
     doc.removeEventListener("click", openLink);
     doc.removeEventListener("securitypolicyviolation", refuse);
+    doc.removeEventListener("clover-expand", expand);
     stopImages();
     media.stop();
   };

@@ -393,6 +393,20 @@ describe("catalog", () => {
       "defaultCanvasId",
     );
   });
+
+  it("names each such prop as React's code writes it, and no other", () => {
+    const named = (props: { prop: string; react?: string }[]) =>
+      props.filter((each) => each.react).map((each) => [each.prop, each.react]);
+    expect(named(findPart("Panel")!.props)).toEqual([
+      ["value", "defaultValue"],
+    ]);
+    expect(named(catalog().root)).toEqual([
+      ["canvasId", "defaultCanvasId"],
+      ["manifestId", "defaultManifestId"],
+    ]);
+    expect(named(findPart("Tab")!.props)).toEqual([]);
+    expect(named(catalog().viewer)).toEqual([]);
+  });
 });
 
 describe("capabilities", () => {

@@ -207,6 +207,105 @@ function wireToggles(
   return state.map(({ name, setter }) => ({ name, setter, value: true }));
 }
 
+/** A state's setter, as `wireToggles` names it: `open`, `setOpen`. */
+const setterOf = (name: string) =>
+  `set${name[0].toUpperCase()}${name.slice(1)}`;
+
+type State = NonNullable<CodeTree["state"]>;
+
+/**
+ * A Panel's close, as React's code says it. React's `Panel` has no `closable`: it shows
+ * its close button given `onClose`. So its code hands it one that does what the element
+ * does as it closes (`elements/panel.tsx`): hides what a `PanelToggle` names, the Panel
+ * or a node around it, by that toggle's state (`wireToggles`, run first), else the Panel
+ * itself, by state of its own (`panelShown`). HTML keeps `closable` (`htmlOnly`).
+ */
+function wireClosers(nodes: CodeNode[], copy?: number): State {
+  const number = copy ? String(copy) : "";
+  const own: State = [];
+  const walk = (node: CodeNode, around?: string) => {
+    const shown = node.attrs.find(
+      (each) => each.prop === "hidden" && each.expression?.startsWith("!"),
+    );
+    const held = shown ? setterOf(shown.expression!.slice(1)) : around;
+    const closable =
+      node.html === "clover-panel" &&
+      node.attrs.find((each) => each.prop === "closable");
+    if (closable) {
+      closable.htmlOnly = true;
+      if (closable.value === true) {
+        let close = held;
+        if (!close) {
+          const name = `panelShown${own.length ? own.length + 1 : ""}${number}`;
+          close = setterOf(name);
+          own.push({ name, setter: close, value: true });
+          node.attrs.push({
+            prop: "hidden",
+            attribute: "",
+            expression: `!${name}`,
+          });
+        }
+        node.attrs.push({
+          prop: "onClose",
+          attribute: "",
+          expression: `() => ${close}(false)`,
+        });
+      }
+    }
+    node.children?.forEach((child) => walk(child, held));
+  };
+  nodes.forEach((node) => walk(node));
+  return own;
+}
+
+/** HTML's script for an Inset: `expanded` set as `clover-expand` comes, as Map's docs do. */
+const INSET_SCRIPT = [
+  'document.querySelectorAll("clover-inset").forEach((inset) =>',
+  '  inset.addEventListener("clover-expand", () =>',
+  '    inset.toggleAttribute("expanded", true),',
+  "  ),",
+  ");",
+];
+
+/**
+ * An Inset, which expands only as its page says (`expanded`; `content/docs/map.mdx`, "Over
+ * other content"). React's code holds whether it is, starting as the layout gives it, sets
+ * it as the Inset is pressed (`onExpand`), and names its expand button (`expandId`, which
+ * React's `Inset` needs) where the layout does not; HTML's sets the attribute as its
+ * element's `clover-expand` comes (`INSET_SCRIPT`, `CodeTree.after`).
+ */
+function wireInsets(nodes: CodeNode[], copy?: number): State {
+  const insets: CodeNode[] = [];
+  const find = (node: CodeNode) => {
+    if (node.html === "clover-inset") insets.push(node);
+    node.children?.forEach(find);
+  };
+  nodes.forEach(find);
+  const number = copy ? String(copy) : "";
+  return insets.map((node, index) => {
+    const which = insets.length > 1 ? String(index + 1) : "";
+    const name = `${which ? `inset${which}Expanded` : "expanded"}${number}`;
+    const setter = setterOf(name);
+    const given = node.attrs.find((each) => each.prop === "expanded");
+    if (given) given.htmlOnly = true;
+    if (!node.attrs.some((each) => each.prop === "expandId"))
+      node.attrs.push({
+        prop: "expandId",
+        attribute: "expand-id",
+        value: ["inset-expand", which, number].filter(Boolean).join("-"),
+      });
+    node.attrs.push(
+      { prop: "expanded", attribute: "", expression: name },
+      {
+        prop: "onExpand",
+        attribute: "",
+        expression: `() => ${setter}(true)`,
+      },
+    );
+    return { name, setter, value: given?.value === true };
+  });
+}
+
 function viewerTree(
   layout: ViewerLayout,
   resource: string,
@@ -255,7 +354,12 @@ function composedTree(
 ): CodeTree {
   const alone = layout.root === false;
   const nodes = layout.parts.map((node) => nodeOf(node, !alone, used, read));
-  const state = wireToggles(nodes, toggledIds(layout.parts), copy);
+  const state = [
+    ...wireToggles(nodes, toggledIds(layout.parts), copy),
+    ...wireClosers(nodes, copy),
+  ];
+  const insets = wireInsets(nodes, copy);
+  state.push(...insets);
   const froms = new Set([...used].map((part) => part.from));
   const imports = [
     ...(state.length ? ['import { useState } from "react";'] : []),
@@ -271,6 +375,7 @@ function composedTree(
     url: resource,
     imports: [...new Set(imports)],
     ...(state.length && { state }),
+    ...(insets.length && { after: INSET_SCRIPT }),
     nodes: alone
       ? nodes
       : [

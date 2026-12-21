@@ -339,7 +339,8 @@ function checkProps(props: unknown, check: PropsCheck): Props {
       });
       continue;
     }
-    if (info.prop !== given)
+    // React's own name for it, as React's code writes it (`defaultValue`), needs no note.
+    if (info.prop !== given && info.react !== given)
       issues.push({
         level: "note",
         at: where,
@@ -369,6 +370,13 @@ function checkProps(props: unknown, check: PropsCheck): Props {
   }
   return checked;
 }
+
+/**
+ * What a part's React code cannot do without, which only a layout can give: an Inset's
+ * `label`, its expand button's name and Tip (WCAG 4.1.2). What else React's `Inset`
+ * needs, the code gives it (`wireInsets`, `write.ts`).
+ */
+const NEEDS: Record<string, readonly string[]> = { Inset: ["label"] };
 
 /** A part's or an element's children, each checked in turn. */
 function checkNodes(
@@ -474,6 +482,15 @@ function checkNode(
     inRoot,
     issues,
   });
+  for (const need of NEEDS[part.name] ?? [])
+    if (props[need] === undefined)
+      issues.push({
+        level: "error",
+        at: `${at}.props`,
+        says: `${part.name} needs \`${need}\`: ${
+          part.props.find((each) => each.prop === need)?.description ?? ""
+        }`.trim(),
+      });
   const children = checkNodes(
     node.children,
     `${at}.children`,

@@ -2441,7 +2441,20 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   conversation's view opens as the code saved from it does. A fitted Panel still names
   the first section asked for, and the fitter says where a search its layout runs opens
   it, on Search (`OPENED_BY_SEARCH`, `fit.ts`), never "opened on" a section the search
-  takes it from.
+  takes it from. A suggestion names each such prop as React's code writes it too
+  (`react` on the prop, `PropInfo`), and the check reads React's name with no note.
+  React's code also gives what React's part needs that a layout cannot say (2026-12-21,
+  on Mat's "fix all of the remaining issues"): a `closable` Panel, which React's `Panel`
+  has no prop for, an `onClose` that does what the element does as it closes, hiding
+  what a `PanelToggle` shows, the Panel or a node around it, by that toggle's state, else
+  the Panel itself, by state of its own (`wireClosers`, `write.ts`), HTML keeping
+  `closable` (`htmlOnly`, `live-code.ts`); and an Inset, which expands only as its page
+  says, state of whether it is expanded, set as it is pressed (`onExpand`), and an
+  `expandId` where the layout gives none (`wireInsets`), while HTML's code sets the
+  attribute as `clover-expand` comes, a module script after the markup, as Map's page
+  does (`INSET_SCRIPT`, `CodeTree.after`), and Clover for MCP servers' viewer app does
+  the same in a conversation. A layout gives an Inset's `label`, its expand button's
+  name (`NEEDS`, `layout.ts`).
 - Layouts are spaced as Clover's templates are (Mat, 2026-12-18: "we need to respect
   the golden ratio spacing using in document and default templates unless explictly
   told not to. this should just be a skill that clover mcp utlizes by default when
@@ -2678,7 +2691,11 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
     (`DECLARED_IN`, where a new element with an event gets its part's source). A prop
     that says where a part opens, which its part holds as given with a `defaultX` beside
     it (a Panel's `value`), goes in `OPENS_AT` (`catalog.ts`), so React's code writes
-    its `defaultX`: the same test reads the part's props, and says which to add.
+    its `defaultX`: the same test reads the part's props, and says which to add. A prop
+    React's part must be given and a layout can give (an Inset's `label`) goes in
+    `NEEDS` (`layout.ts`); what React's part needs that only code gives (a callback),
+    the writer gives where it can, as it does a Panel's `onClose` and an Inset's
+    `onExpand` (`write.ts`).
   - A new format or feature: an entry in `capabilities.ts`, with a sample that has it, and
     its `group` where it is a format Clover shows (`modality`) or is for research
     (`research`): the first tool's examples, its answer given nothing and `llms.txt` then

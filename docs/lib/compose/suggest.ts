@@ -84,6 +84,8 @@ export interface Handled {
 /** A prop, as a suggestion lists it. */
 export interface PropSummary {
   prop: string;
+  /** Its name in React's code, where that is not `prop`: a Panel's `value` is `defaultValue`. */
+  react?: string;
   /** As TypeScript writes it: `"slider" | "list" | "grid" | "pager"`. */
   type: string;
   default?: string;
@@ -527,6 +529,7 @@ function typeOf(info: PropInfo) {
 const propsOf = (infos: PropInfo[]): PropSummary[] =>
   infos.map((info) => ({
     prop: info.prop,
+    ...(info.react && { react: info.react }),
     type: typeOf(info),
     ...(info.default !== undefined && { default: info.default }),
     says: info.description,
