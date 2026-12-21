@@ -1,6 +1,7 @@
 /*
  * What every test runs with, React's or Preact's (`setupTests.ts` adds React Testing
- * Library's cleanup; the element's tests, under Preact, use this alone).
+ * Library's cleanup; the element's tests, under Preact, add `setupPreact.ts`, which ends
+ * each of their files once Preact's effects have run).
  */
 import "@testing-library/jest-dom/vitest";
 
