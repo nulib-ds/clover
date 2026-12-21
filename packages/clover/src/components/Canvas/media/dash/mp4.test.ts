@@ -10,7 +10,7 @@ import {
   u32,
   u64,
 } from "../../../../fixtures/mp4";
-import { boxesIn, captionPairs, readInit, samplesOf } from "./mp4";
+import { boxesIn, captionPairs, readInit, samplesOf, tfdtFirst } from "./mp4";
 
 const types = (data: Uint8Array, from?: number, to?: number) =>
   boxesIn(data, from, to).map(({ type }) => type);
@@ -184,6 +184,72 @@ describe("samplesOf", () => {
         [only],
       ),
     ).toHaveLength(1);
+  });
+});
+
+describe("tfdtFirst", () => {
+  const fragments = [
+    {
+      track: 1,
+      time: 4000,
+      samples: [
+        { data: Uint8Array.of(1, 1), duration: 500 },
+        { data: Uint8Array.of(2), duration: 500 },
+      ],
+    },
+    {
+      track: 2,
+      time: 40,
+      samples: [{ data: Uint8Array.of(3, 3, 3), duration: 20 }],
+    },
+  ];
+  const trafs = (data: Uint8Array) => {
+    const moof = boxesIn(data)[0];
+    return boxesIn(data, moof.body, moof.end)
+      .filter(({ type }) => type === "traf")
+      .map((traf) => types(data, traf.body, traf.end));
+  };
+
+  it("moves each fragment's tfdt ahead of its trun, as CMAF writes it, in place", () => {
+    const data = mediaSegment(fragments, { tfdtLast: true });
+    expect(trafs(data)).toEqual([
+      ["tfhd", "trun", "tfdt"],
+      ["tfhd", "trun", "tfdt"],
+    ]);
+    tfdtFirst(data);
+    // The same bytes as a segment written in that order: no offset moved.
+    expect(data).toEqual(mediaSegment(fragments));
+    expect(trafs(data)).toEqual([
+      ["tfhd", "tfdt", "trun"],
+      ["tfhd", "tfdt", "trun"],
+    ]);
+  });
+
+  it("leaves a segment in that order, and a tfdt that another box keeps from its trun", () => {
+    const data = mediaSegment(fragments, { long: true });
+    const written = data.slice();
+    tfdtFirst(data);
+    expect(data).toEqual(written);
+    // A box between them may be counted from (`saio` names where `senc` is), so none moves.
+    const kept = bytes(
+      box(
+        "moof",
+        box(
+          "traf",
+          full("tfhd", 0, 0, u32(1)),
+          box("trun"),
+          box("senc"),
+          full("tfdt", 0, 0, u32(0)),
+        ),
+      ),
+    );
+    const before = kept.slice();
+    tfdtFirst(kept);
+    expect(kept).toEqual(before);
+    // A segment with none is left as it is.
+    const none = box("moof", box("traf", full("tfhd", 0, 0, u32(1))));
+    tfdtFirst(none);
+    expect(types(none, 8)).toEqual(["traf"]);
   });
 });
 

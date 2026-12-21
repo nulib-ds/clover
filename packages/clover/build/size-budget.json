@@ -1,7 +1,7 @@
 {
   "canvasInitialGzip": 46600,
   "timelineInitialGzip": 30300,
-  "dashOnDemandGzip": 8650,
+  "dashOnDemandGzip": 8800,
   "dashCaptionsOnDemandGzip": 3700,
   "sceneInitialGzip": 20850,
   "sceneOnDemandGzip": 160000,
@@ -12,7 +12,7 @@
   "galleryTemplateGzip": 35100,
   "defaultTemplateFirstViewGzip": 106200,
   "documentTemplateFirstViewGzip": 113900,
-  "galleryTemplateFirstViewGzip": 56750,
+  "galleryTemplateFirstViewGzip": 56800,
   "canvasFirstViewGzip": 53800,
   "timelineFirstViewGzip": 57150,
   "sceneFirstViewGzip": 31250,

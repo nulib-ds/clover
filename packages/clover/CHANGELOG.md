@@ -11,14 +11,83 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **`<clover-panel>` opens Search as a search starts, as React's Panel does.** A search
+  started outside the Panel's Search section opens it (the root's `search-query`, a
+  `<clover-search>` elsewhere, or your own `root.clover.search()`), so the results on
+  the Canvas come with their list, and a Range's region picked on the Canvas opens
+  Contents. As an element, that held only until a tab was chosen, and never where
+  `value` was given: the Panel stayed on the section `value` or the last press put it,
+  and a search's results were not shown. It now holds as it does in React. `value` is
+  where the Panel opens, as `defaultValue` is, a search opens Search ahead of it, and a
+  section chosen stays until the next search. Changed later, `value` still moves the
+  Panel to that section, and `clover-value-change` still tells a page only of a section
+  a person opened. Nothing to change in a page; to keep a Panel off Search, leave
+  `search` out of its `sections`.
+
+  Clover's MCP server shows a layout in a conversation with these elements, so one that
+  runs a search now opens its Panel on Search there, as the React code it writes does.
+  `clover_preview_layout` says so, where it said the Panel opened on the first section
+  asked for.
+
+  As an element it adds 29 B gzip to a page with a Panel, 19 B to a `<clover-viewer>`
+  and 27 B to the layout page; React's Panel is 3 B lighter. Budgets raised to the next
+  50 B over what is measured (`build/size-budget.json`): `<clover-viewer>` 142,200 B
+  gzip and the layout page 140,100. With the fix below, it adds about 0.2 kB gzip to
+  Clover's MCP command and to its service on AWS Lambda, in what they say of where a
+  Panel opens (235,461 B and 229,118 B). Budget raised to the next kB
+  (`mcp/build/size-budget.json`): the service 230,000 B. The command keeps its
+  236,000 B.
+
+- **React code from Clover's MCP server lets a Panel's tabs change.** For a Panel
+  opened on a section, `clover_compose_layout` wrote
+  `<Clover.Panel value="transcript" />`, as `clover_preview_layout` did for a client
+  that shows no MCP Apps, and React's `Panel` holds a `value` as given until its page
+  changes it: in a component saved from that code, no tab pressed, by pointer or by key,
+  showed its section. It now writes `defaultValue="transcript"`, so the Panel opens
+  there and shows the section chosen, as `<clover-panel value="transcript">` does. A
+  Root opened on a Canvas, or on a Collection's member, is written the same way,
+  `defaultCanvasId` and `defaultManifestId` where it wrote `canvasId` and `manifestId`,
+  which held the view to that Canvas. A layout names each prop as it did (`value`,
+  `canvasId`, `manifestId`), and the HTML written for it is as it was. Where the layout
+  also runs a search (`searchQuery`), React's Panel opens on Search, as a Panel does for
+  any search started outside it. In a component saved from an earlier answer, rename the
+  three props.
+
+- **React code from Clover's MCP server closes a closable Panel and expands an Inset.**
+  For a Panel a layout makes `closable`, `clover_compose_layout` wrote
+  `<Clover.Panel closable />`, a prop React's `Panel` does not have, so it showed no
+  close button. It now writes an `onClose` that does what `<clover-panel closable>` does:
+  it hides what a `PanelToggle` shows, or else the Panel itself. For an Inset it wrote
+  no `onExpand` or `expandId`, which React's `Inset` needs, so a saved component did not
+  compile, and in either flavor a press expanded nothing. React's code now holds whether
+  the Inset is expanded, sets it as it is pressed, and gives its expand button an id. HTML's
+  code sets `expanded` as `clover-expand` comes, as the Map page's example does, and an
+  Inset in a conversation expands the same way. A layout now gives an Inset its `label`,
+  its expand button's name. In a component saved from an earlier answer, write these by
+  hand, as the Map page shows.
+
+- **Suggestions from Clover's MCP server name a prop as React's code writes it.**
+  `clover_suggest_layout` listed a Panel's `value` and the Root's `canvasId` and
+  `manifestId` with no word of React's names for them. Each now carries `react`
+  (`defaultValue`, `defaultCanvasId`, `defaultManifestId`). `clover_compose_layout`
+  takes those names with no note, where it said to read `defaultValue` as `value`.
+
+  With the fix above, these add about 0.9 kB gzip to Clover's MCP command and to its
+  service on AWS Lambda (236,353 B and 230,047 B). Budgets raised to the next kB
+  (`mcp/build/size-budget.json`): the command 237,000 B, the service 231,000 B.
+
+## [4.16.2] - 2026-12-21
+
 ### Added
 
-- **MPEG-DASH streams play, through Clover's own player.** A `Video` or a `Sound` whose
-  body is an MPD (an address ending `.mpd`, or the `format` `application/dash+xml`, as
-  Europeana's records give theirs) plays in a Canvas, a Timeline and every template,
-  where nothing played before: no browser plays DASH by itself. Clover reads the MPD and
-  feeds its segments to the browser through Media Source Extensions (Safari's managed
-  ones on an iPhone, from iOS 17.1). Nothing to change.
+- **MPEG-DASH streams play.** A `Video` or a `Sound` whose body is an MPD (an address
+  ending `.mpd`, or the `format` `application/dash+xml`, as Europeana's records give
+  theirs) plays in a Canvas, a Timeline and every template, where nothing played before:
+  no browser plays DASH by itself. Clover reads the MPD and feeds its segments to the
+  browser through Media Source Extensions (Safari's managed ones on an iPhone, from iOS
+  17.1). Nothing to change.
   - It reads segments by template (`$Number$` or `$Time$`, with or without a
     `SegmentTimeline`), by list, or by the index at the head of one file
     (`SegmentBase`).
@@ -43,11 +112,14 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     tries.
   - Not played, and said the same way: a live stream (a dynamic MPD), an MPD of more
     than one Period, and a stream that is only encrypted (`ContentProtection`).
+  - A stream whose fragments put each `tfdt` after its `trun`, as some older packagers
+    write them, plays in Safari too: Clover moves the `tfdt` ahead before the browser is
+    given it, as WebKit's Media Source Extensions refuse it where it is.
   - A Choice offers a DASH item where Clover's player can play it, so on an iPhone older
     than iOS 17.1 it starts on its HLS or MP4 item instead.
 
-  The player loads only for a DASH stream: 8.6 kB gzip, with what finds CEA-608 captions
-  in a video's frames, held to a budget of its own (`dashOnDemandGzip`, 8,650 B). The
+  The player loads only for a DASH stream: 8.8 kB gzip, with what finds CEA-608 captions
+  in a video's frames, held to a budget of its own (`dashOnDemandGzip`, 8,800 B). The
   readers of the captions themselves load only for a stream that carries some: 3.7 kB
   gzip at the most (`dashCaptionsOnDemandGzip`, 3,700 B). Telling a DASH stream from
   other media adds 60 to 90 B gzip to a page that loads a Canvas or a Timeline up front,
@@ -55,9 +127,10 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Budgets raised to the next 50 B over what is measured (`build/size-budget.json`): a
   Canvas alone 46,600 B gzip, and to first view 53,800; a Timeline 30,300, and to first
   view 57,150; the Default and Document templates 90,200 and 93,700, and to first view
-  106,200 and 113,900; `<clover-viewer>` 142,150; the composed page 115,200; the layout
-  page 140,050; a `<clover-canvas>` alone 98,650; Document's and the Gallery's elements
-  162,350 and 145,750; and `<clover-viewer>`'s own entry 117,550.
+  106,200 and 113,900; the Gallery template to first view 56,800; `<clover-viewer>`
+  142,150; the composed page 115,200; the layout page 140,050; a `<clover-canvas>` alone
+  98,650; Document's and the Gallery's elements 162,350 and 145,750; and
+  `<clover-viewer>`'s own entry 117,550.
 
 - **Clover for MCP servers plays MPEG-DASH streams** in a conversation. Its viewer app
   asks the server for an MPD and its segments, as it does for an HLS stream's playlists
@@ -104,71 +177,6 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and 35,100 B gzip, and to first view the Default and Gallery templates 106,150 and
   56,750; `<clover-viewer>` 142,100; the layout page 140,000; Document's and the
   Gallery's elements 162,250 and 145,700; and `<clover-viewer>`'s own entry 117,500.
-
-- **`<clover-panel>` opens Search as a search starts, as React's Panel does.** A search
-  started outside the Panel's Search section opens it (the root's `search-query`, a
-  `<clover-search>` elsewhere, or your own `root.clover.search()`), so the results on
-  the Canvas come with their list, and a Range's region picked on the Canvas opens
-  Contents. As an element, that held only until a tab was chosen, and never where
-  `value` was given: the Panel stayed on the section `value` or the last press put it,
-  and a search's results were not shown. It now holds as it does in React. `value` is
-  where the Panel opens, as `defaultValue` is, a search opens Search ahead of it, and a
-  section chosen stays until the next search. Changed later, `value` still moves the
-  Panel to that section, and `clover-value-change` still tells a page only of a section
-  a person opened. Nothing to change in a page; to keep a Panel off Search, leave
-  `search` out of its `sections`.
-
-  Clover's MCP server shows a layout in a conversation with these elements, so one that
-  runs a search now opens its Panel on Search there, as the React code it writes does.
-  `clover_preview_layout` says so, where it said the Panel opened on the first section
-  asked for.
-
-  As an element it adds 29 B gzip to a page with a Panel, 19 B to a `<clover-viewer>`
-  and 27 B to the layout page; React's Panel is 3 B lighter. Budgets raised to the next
-  50 B over what is measured (`build/size-budget.json`): `<clover-viewer>` 142,200 B
-  gzip and the layout page 140,100. With the fix below, it adds about 0.2 kB gzip to
-  Clover's MCP command and to its service on AWS Lambda, in what they say of where a
-  Panel opens (235,472 B and 229,124 B). Budget raised to the next kB
-  (`mcp/build/size-budget.json`): the service 230,000 B. The command keeps its
-  236,000 B.
-
-- **React code from Clover's MCP server lets a Panel's tabs change.** For a Panel
-  opened on a section, `clover_compose_layout` wrote
-  `<Clover.Panel value="transcript" />`, as `clover_preview_layout` did for a client
-  that shows no MCP Apps, and React's `Panel` holds a `value` as given until its page
-  changes it: in a component saved from that code, no tab pressed, by pointer or by key,
-  showed its section. It now writes `defaultValue="transcript"`, so the Panel opens
-  there and shows the section chosen, as `<clover-panel value="transcript">` does. A
-  Root opened on a Canvas, or on a Collection's member, is written the same way,
-  `defaultCanvasId` and `defaultManifestId` where it wrote `canvasId` and `manifestId`,
-  which held the view to that Canvas. A layout names each prop as it did (`value`,
-  `canvasId`, `manifestId`), and the HTML written for it is as it was. Where the layout
-  also runs a search (`searchQuery`), React's Panel opens on Search, as a Panel does for
-  any search started outside it. In a component saved from an earlier answer, rename the
-  three props.
-
-- **React code from Clover's MCP server closes a closable Panel and expands an Inset.**
-  For a Panel a layout makes `closable`, `clover_compose_layout` wrote
-  `<Clover.Panel closable />`, a prop React's `Panel` does not have, so it showed no
-  close button. It now writes an `onClose` that does what `<clover-panel closable>` does:
-  it hides what a `PanelToggle` shows, or else the Panel itself. For an Inset it wrote
-  no `onExpand` or `expandId`, which React's `Inset` needs, so a saved component did not
-  compile, and in either flavor a press expanded nothing. React's code now holds whether
-  the Inset is expanded, sets it as it is pressed, and gives its expand button an id. HTML's
-  code sets `expanded` as `clover-expand` comes, as the Map page's example does, and an
-  Inset in a conversation expands the same way. A layout now gives an Inset its `label`,
-  its expand button's name. In a component saved from an earlier answer, write these by
-  hand, as the Map page shows.
-
-- **Suggestions from Clover's MCP server name a prop as React's code writes it.**
-  `clover_suggest_layout` listed a Panel's `value` and the Root's `canvasId` and
-  `manifestId` with no word of React's names for them. Each now carries `react`
-  (`defaultValue`, `defaultCanvasId`, `defaultManifestId`). `clover_compose_layout`
-  takes those names with no note, where it said to read `defaultValue` as `value`.
-
-  With the fix above, these add about 0.9 kB gzip to Clover's MCP command and to its
-  service on AWS Lambda (236,353 B and 230,047 B). Budgets raised to the next kB
-  (`mcp/build/size-budget.json`): the command 237,000 B, the service 231,000 B.
 
 ## [4.16.1] - 2026-12-19
 

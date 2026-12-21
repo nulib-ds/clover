@@ -270,10 +270,10 @@ Each WebVTT file is offered for what its annotation `provides`:
 nothing is captions.
 
 A Canvas plays what the browser's video element plays, HLS streams through hls.js, and
-MPEG-DASH streams through Clover's own player. A stream's own captions and subtitles are
-offered after the Manifest's: those an HLS stream carries, and an MPEG-DASH stream's,
-whether its MPD names a WebVTT or TTML file, its segments carry WebVTT or TTML, or its
-video carries CEA-608 captions.
+MPEG-DASH streams through Clover. A stream's own captions and subtitles are offered after
+the Manifest's: those an HLS stream carries, and an MPEG-DASH stream's, whether its MPD
+names a WebVTT or TTML file, its segments carry WebVTT or TTML, or its video carries
+CEA-608 captions.
 
 <Example>
 <div style={{ height: 420 }}>
@@ -282,6 +282,35 @@ video carries CEA-608 captions.
 
 ```jsx
 <Clover.Canvas iiifContent="https://clover.iiif.library.northwestern.edu/mocks/transcripts/manifest.json" />
+```
+
+</Example>
+
+### MPEG-DASH streams
+
+Clover plays an MPEG-DASH stream wherever a video's body is an MPD, its `format`
+`application/dash+xml`. It loads what DASH needs only for such a stream, and picks the
+quality that fits the Canvas's width and the connection. Here Europeana's Manifest of
+_Ritorno alla mia valle_, a documentary from Archivio Luce, paints this body:
+
+```json {4}
+{
+  "id": "https://videocinecitta.bytewise.it/vod/archivioluce/MpegD300/D020502.mp4/manifest.mpd",
+  "type": "Video",
+  "format": "application/dash+xml",
+  "height": 576,
+  "width": 768,
+  "duration": 472.0
+}
+```
+
+<Example>
+<div style={{ height: 420 }}>
+  <CloverCanvas iiifContent="https://iiif.europeana.eu/presentation/08602/IL3000050388/manifest?format=3" />
+</div>
+
+```jsx
+<Clover.Canvas iiifContent="https://iiif.europeana.eu/presentation/08602/IL3000050388/manifest?format=3" />
 ```
 
 </Example>
