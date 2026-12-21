@@ -75,7 +75,7 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   takes those names with no note, where it said to read `defaultValue` as `value`.
 
   With the fix above, these add about 0.9 kB gzip to Clover's MCP command and to its
-  service on AWS Lambda (236,353 B and 230,047 B). Budgets raised to the next kB
+  service on AWS Lambda (236,346 B and 230,043 B). Budgets raised to the next kB
   (`mcp/build/size-budget.json`): the command 237,000 B, the service 231,000 B.
 
 ## [4.16.2] - 2026-12-21

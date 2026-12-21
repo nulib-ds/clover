@@ -952,7 +952,7 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   235,472 B, within the command's (measured on 4.16.1 with #526 to #528). On 2026-12-21,
   what React's code gives a closable Panel and an Inset (`wireClosers`, `wireInsets`,
   `write.ts`), and React's names in a suggestion's props, added some 0.9 kB to each:
-  236,353 B and 230,047 B, over both budgets, which were raised to 237,000 B and
+  236,346 B and 230,043 B, over both budgets, which were raised to 237,000 B and
   231,000 B.
   Measured that day on Node 24, as Lambda runs it, it loads in 42 ms, and the most one
   request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB, which
