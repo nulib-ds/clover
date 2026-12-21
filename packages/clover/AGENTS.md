@@ -4588,6 +4588,13 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
     `elements/containers.test.tsx`, `elements/standalone.test.tsx` (a Canvas, Items and
     a Map alone, and the templates), `elements/own.test.tsx` (parts of your own), and
     `elements/upgrade.test.tsx` (a page of its own, for elements defined in any order).
+    Every test file of that project ends once Preact has run the effects it has waiting
+    (`src/setupPreact.ts`, 2026-12-21): where no frame comes Preact runs them by a 35 ms
+    timer of Node's, which outlives the file's jsdom and throws once it is gone
+    ("cancelAnimationFrame is not defined"), and Vitest then fails the run with every
+    test passing, where a module the last test left loading keeps the file's worker
+    there to report it, as `standalone.test.tsx`'s last test does.
+    `setupPreact.test.tsx` holds the wait to Preact's timer.
     `e2e/elements` is a page of them (two roots, a layout of the containers, the
     standalone elements and templates, and parts of your own), served over the source as the element build makes
     them, by `e2e/vite.elements.config.mjs` (port 4323; `?many=N` adds N roots and
