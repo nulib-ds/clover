@@ -13,12 +13,12 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- **MPEG-DASH streams play, through Clover's own player.** A `Video` or a `Sound` whose
-  body is an MPD (an address ending `.mpd`, or the `format` `application/dash+xml`, as
-  Europeana's records give theirs) plays in a Canvas, a Timeline and every template,
-  where nothing played before: no browser plays DASH by itself. Clover reads the MPD and
-  feeds its segments to the browser through Media Source Extensions (Safari's managed
-  ones on an iPhone, from iOS 17.1). Nothing to change.
+- **MPEG-DASH streams play.** A `Video` or a `Sound` whose body is an MPD (an address
+  ending `.mpd`, or the `format` `application/dash+xml`, as Europeana's records give
+  theirs) plays in a Canvas, a Timeline and every template, where nothing played before:
+  no browser plays DASH by itself. Clover reads the MPD and feeds its segments to the
+  browser through Media Source Extensions (Safari's managed ones on an iPhone, from iOS
+  17.1). Nothing to change.
   - It reads segments by template (`$Number$` or `$Time$`, with or without a
     `SegmentTimeline`), by list, or by the index at the head of one file
     (`SegmentBase`).
