@@ -29,6 +29,12 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   page. The page and its layout are listed first. Clover's docs offer it in the browser
   too, as their fourth agent tool. An agent that allows the server's tools by name adds
   `clover_export_layout`.
+
+  With the other changes here, it adds 6.7 kB gzip to Clover's MCP command, 5.9 kB to its
+  service on AWS Lambda and 1.6 kB to the page a host shows (243,048 B, 235,988 B and
+  1,050,687 B). Budgets raised (`mcp/build/size-budget.json`): 245,000 B, 238,000 B and
+  1,070,000 B.
+
 - **A host that shows MCP Apps lists an export's files in the conversation**: each by
   its name, its size and what it is, its text to read, and where the host saves files,
   a press of its name that downloads it and Download all. A host that saves none leaves
@@ -70,6 +76,323 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Apps, a layout of parts kept its status region hidden until it had something to say,
   so a screen reader could miss the first ("Frontispiece, Item 2 of 3"). The region is
   there from the start now (WCAG 4.1.3). Nothing to change.
+- **Clover's own spaces hold in a conversation.** In a host that shows MCP Apps, the
+  page took the space from under a Canvas's label, in its information, and from between
+  the paragraphs of a provider's note, along with the browser's margins. It takes off
+  the browser's alone now. Nothing to change.
+
+## [4.16.3] - 2026-12-21
+
+### Fixed
+
+- **`<clover-panel>` opens Search as a search starts, as React's Panel does.** A search
+  started outside the Panel's Search section opens it (the root's `search-query`, a
+  `<clover-search>` elsewhere, or your own `root.clover.search()`), so the results on
+  the Canvas come with their list, and a Range's region picked on the Canvas opens
+  Contents. As an element, that held only until a tab was chosen, and never where
+  `value` was given: the Panel stayed on the section `value` or the last press put it,
+  and a search's results were not shown. It now holds as it does in React. `value` is
+  where the Panel opens, as `defaultValue` is, a search opens Search ahead of it, and a
+  section chosen stays until the next search. Changed later, `value` still moves the
+  Panel to that section, and `clover-value-change` still tells a page only of a section
+  a person opened. Nothing to change in a page; to keep a Panel off Search, leave
+  `search` out of its `sections`.
+
+  Clover's MCP server shows a layout in a conversation with these elements, so one that
+  runs a search now opens its Panel on Search there, as the React code it writes does.
+  `clover_preview_layout` says so, where it said the Panel opened on the first section
+  asked for.
+
+  As an element it adds 29 B gzip to a page with a Panel, 19 B to a `<clover-viewer>`
+  and 27 B to the layout page; React's Panel is 3 B lighter. Budgets raised to the next
+  50 B over what is measured (`build/size-budget.json`): `<clover-viewer>` 142,200 B
+  gzip and the layout page 140,100. With the fix below, it adds about 0.2 kB gzip to
+  Clover's MCP command and to its service on AWS Lambda, in what they say of where a
+  Panel opens (235,461 B and 229,118 B). Budget raised to the next kB
+  (`mcp/build/size-budget.json`): the service 230,000 B. The command keeps its
+  236,000 B.
+
+- **React code from Clover's MCP server lets a Panel's tabs change.** For a Panel
+  opened on a section, `clover_compose_layout` wrote
+  `<Clover.Panel value="transcript" />`, as `clover_preview_layout` did for a client
+  that shows no MCP Apps, and React's `Panel` holds a `value` as given until its page
+  changes it: in a component saved from that code, no tab pressed, by pointer or by key,
+  showed its section. It now writes `defaultValue="transcript"`, so the Panel opens
+  there and shows the section chosen, as `<clover-panel value="transcript">` does. A
+  Root opened on a Canvas, or on a Collection's member, is written the same way,
+  `defaultCanvasId` and `defaultManifestId` where it wrote `canvasId` and `manifestId`,
+  which held the view to that Canvas. A layout names each prop as it did (`value`,
+  `canvasId`, `manifestId`), and the HTML written for it is as it was. Where the layout
+  also runs a search (`searchQuery`), React's Panel opens on Search, as a Panel does for
+  any search started outside it. In a component saved from an earlier answer, rename the
+  three props.
+
+- **React code from Clover's MCP server closes a closable Panel and expands an Inset.**
+  For a Panel a layout makes `closable`, `clover_compose_layout` wrote
+  `<Clover.Panel closable />`, a prop React's `Panel` does not have, so it showed no
+  close button. It now writes an `onClose` that does what `<clover-panel closable>` does:
+  it hides what a `PanelToggle` shows, or else the Panel itself. For an Inset it wrote
+  no `onExpand` or `expandId`, which React's `Inset` needs, so a saved component did not
+  compile, and in either flavor a press expanded nothing. React's code now holds whether
+  the Inset is expanded, sets it as it is pressed, and gives its expand button an id. HTML's
+  code sets `expanded` as `clover-expand` comes, as the Map page's example does, and an
+  Inset in a conversation expands the same way. A layout now gives an Inset its `label`,
+  its expand button's name. In a component saved from an earlier answer, write these by
+  hand, as the Map page shows.
+
+- **Suggestions from Clover's MCP server name a prop as React's code writes it.**
+  `clover_suggest_layout` listed a Panel's `value` and the Root's `canvasId` and
+  `manifestId` with no word of React's names for them. Each now carries `react`
+  (`defaultValue`, `defaultCanvasId`, `defaultManifestId`). `clover_compose_layout`
+  takes those names with no note, where it said to read `defaultValue` as `value`.
+
+  With the fix above, these add about 0.9 kB gzip to Clover's MCP command and to its
+  service on AWS Lambda (236,346 B and 230,043 B). Budgets raised to the next kB
+  (`mcp/build/size-budget.json`): the command 237,000 B, the service 231,000 B.
+
+## [4.16.2] - 2026-12-21
+
+### Added
+
+- **MPEG-DASH streams play.** A `Video` or a `Sound` whose body is an MPD (an address
+  ending `.mpd`, or the `format` `application/dash+xml`, as Europeana's records give
+  theirs) plays in a Canvas, a Timeline and every template, where nothing played before:
+  no browser plays DASH by itself. Clover reads the MPD and feeds its segments to the
+  browser through Media Source Extensions (Safari's managed ones on an iPhone, from iOS
+  17.1). Nothing to change.
+  - It reads segments by template (`$Number$` or `$Time$`, with or without a
+    `SegmentTimeline`), by list, or by the index at the head of one file
+    (`SegmentBase`).
+  - Until the stream plays, it asks only for the part at the play head, so the first
+    frame shows. Then it asks 30 seconds ahead, and a seek asks from where the play head
+    lands.
+  - It chooses a quality by how fast parts arrive and by the size the video shows at.
+    Where the MPD has audio in several languages, it starts in the one captions would
+    start in. It never chooses audio that describes the video unless the MPD has no
+    other.
+  - The stream's captions and subtitles are offered after the Manifest's: WebVTT and
+    TTML files its MPD names, WebVTT and TTML in its segments (`wvtt`, `stpp`), and the
+    CEA-608 captions in an H.264 or HEVC video, a track for each channel (CC1 to CC4)
+    the MPD names or the video turns out to carry. A file loads once its track is
+    chosen, and segments around the play head while it is. TTML's words show, without
+    its styles and regions; subtitles drawn as images are not read.
+  - It asks through your `request`, as everything else Clover fetches does: a `fetch` of
+    your own, and the request's credentials and headers.
+  - A stream that cannot go on says "This video could not be loaded." (or "This audio
+    could not be loaded.") in the Body, as an HLS stream does. That covers an MPD or a
+    segment that answers 401, 403 or 404, and a server that still fails after four
+    tries.
+  - Not played, and said the same way: a live stream (a dynamic MPD), an MPD of more
+    than one Period, and a stream that is only encrypted (`ContentProtection`).
+  - A stream whose fragments put each `tfdt` after its `trun`, as some older packagers
+    write them, plays in Safari too: Clover moves the `tfdt` ahead before the browser is
+    given it, as WebKit's Media Source Extensions refuse it where it is.
+  - A Choice offers a DASH item where Clover's player can play it, so on an iPhone older
+    than iOS 17.1 it starts on its HLS or MP4 item instead.
+
+  The player loads only for a DASH stream: 8.8 kB gzip, with what finds CEA-608 captions
+  in a video's frames, held to a budget of its own (`dashOnDemandGzip`, 8,800 B). The
+  readers of the captions themselves load only for a stream that carries some: 3.7 kB
+  gzip at the most (`dashCaptionsOnDemandGzip`, 3,700 B). Telling a DASH stream from
+  other media adds 60 to 90 B gzip to a page that loads a Canvas or a Timeline up front,
+  and handing a stream to its player makes a Timeline's first view 0.2 kB heavier.
+  Budgets raised to the next 50 B over what is measured (`build/size-budget.json`): a
+  Canvas alone 46,600 B gzip, and to first view 53,800; a Timeline 30,300, and to first
+  view 57,150; the Default and Document templates 90,200 and 93,700, and to first view
+  106,200 and 113,900; the Gallery template to first view 56,800; `<clover-viewer>`
+  142,150; the composed page 115,200; the layout page 140,050; a `<clover-canvas>` alone
+  98,650; Document's and the Gallery's elements 162,350 and 145,750; and
+  `<clover-viewer>`'s own entry 117,550.
+
+- **Clover for MCP servers plays MPEG-DASH streams** in a conversation. Its viewer app
+  asks the server for an MPD and its segments, as it does for an HLS stream's playlists
+  and segments, so a host's frame that blocks the stream's site still plays it.
+
+### Fixed
+
+- **Clover links an address from a resource only by `http:`, `https:` or `mailto:`.** A
+  resource could put a script's address (`javascript:`) in a link Clover made from it,
+  which React 18 and the elements wrote as given, so pressing the link ran the script on
+  the page (React 19 refused it). Every address Clover links to or opens from a resource
+  now passes one check, the rule IIIF's HTML already followed. `Rights`, `Id`,
+  `Homepage`, `SeeAlso`, `Rendering` and `PartOf` show any other address as its words,
+  unlinked, in a `span` with the part's class, a link's label and format as well, and a
+  `value` given them too. `Provider` links its first homepage that passes, or shows its
+  logo and name unlinked. `Download`, and About's Download button, leave out a file by
+  any other scheme. Items links a Collection's member to its own address where its
+  homepage fails, leaves out a member with neither, and offers no View all for such a
+  page. An annotation's link passes the same check, which lets a `mailto:` link through.
+  The authorization flow leaves out an access service whose page or token service fails,
+  and offers no such logout. Nothing to change.
+
+  The check adds about 0.1 kB gzip to a template in React (the Default template 121 B,
+  102 B to first view), and about 0.15 kB to a page of elements (`<clover-viewer>`
+  160 B), where it rides in the chunk every element loads, so a `<clover-canvas>` alone
+  gains 64 B. Budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`): the Gallery template 35,050 B gzip, and to first view the
+  Default, Document and Gallery templates 106,100, 113,800 and 56,700, `<clover-viewer>`
+  141,950, labels alone 39,000, the composed page 115,150, the layout page 139,850, a
+  `<clover-canvas>` alone 98,550, Document's and the Gallery's elements 162,100 and
+  145,550, and `<clover-viewer>`'s own entry 117,450.
+
+- **A resource whose `rights` is an object opens.** Europeana writes `rights` on its
+  Manifests and Canvases as an object, its `id` the statement's address, where
+  Presentation 3 gives a string. Rights put the object in the page, which threw, so a
+  Viewer, a template or a `Root` with Rights on one showed nothing. Rights, About and an
+  image service's `info.json` now read its `id` as the address. Nothing to change.
+
+  Reading it adds 20 to 57 B gzip to a template in React, which shows Rights in About,
+  and about 0.15 kB to a page of elements with a part that shows a property, in a chunk
+  of its own (`<clover-viewer>` 154 B); a Canvas, a Timeline, a Scene or a Map alone
+  loads none of it. Budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`): the Default, Document and Gallery templates 90,100, 93,650
+  and 35,100 B gzip, and to first view the Default and Gallery templates 106,150 and
+  56,750; `<clover-viewer>` 142,100; the layout page 140,000; Document's and the
+  Gallery's elements 162,250 and 145,700; and `<clover-viewer>`'s own entry 117,500.
+
+## [4.16.1] - 2026-12-19
+
+### Changed
+
+- **Clover's MCP server spaces every layout it composes as Clover's templates are**, on
+  Clover's scale: the parts of a `Root` `--clover-space-m` apart, what sits in a pane
+  beside the Body `--clover-inset` from it, clear of the area its handle takes to grab,
+  and resources side by side `--clover-space-m` apart (`1rem` before). The spaces are in
+  each node's `style`, as Clover's custom properties, so the code `clover_compose_layout`
+  writes is spaced as the conversation shows it, and follows a page that sets them. A
+  layout whose own `style` sets a gap, a margin or a padding keeps it. Nothing to change.
+
+  The spacing adds about 1 kB gzip to Clover's MCP command and to its service on AWS
+  Lambda (234,074 to 235,087 B, and 227,763 to 228,756 B). Budgets raised to the next
+  kB (`mcp/build/size-budget.json`): the command 236,000 and the service 229,000.
+
+- **The Gallery's lightbox has no background of its own.** The page shows through its
+  panel, as it does through the rest of a template, and the grid and its header are out
+  of sight while it is open, so nothing else shows through behind the view
+  (`data-lightbox="open"` on `.clover-template-gallery`). It painted
+  `--clover-color-secondary`, white by default, before. `lightboxBackgroundColor`
+  (`lightbox-background-color` on `<clover-viewer>`), any CSS color, gives it one, and
+  keeps the grid in sight around it (`data-lightbox="over"`), as a backdrop shows it
+  (`--clover-template-lightbox-inset` and `-backdrop`). In Clover's MCP viewer app, the
+  lightbox now opens on the host's ground, where it showed a box of Clover's own
+  (#111113 in the dark theme).
+
+  It adds 155 B gzip to the Gallery template in React (173 B to first view) and 211 B
+  to its element; the stylesheet every template shares 20 B, and the elements' entry,
+  which names every attribute, 21 B. Budgets raised to the next 50 B over what is
+  measured (`build/size-budget.json`): the Gallery template 35,000 B gzip, to first view
+  56,650, and its element 145,400; the templates' styles 5,750 and a Label's page
+  38,950.
+
+### Fixed
+
+- **Items' pager of a Collection's members shows as an element.** In a `<clover-root>`,
+  `<clover-items layout="pager" of="members">` threw as its code came in
+  (`TypeError: … appendChild is not a function`) and showed nothing, as in a layout of
+  Clover's MCP server. Its count's menu now comes in the pager's own chunk, so the pager
+  comes whole, in React and as elements alike, and the pagers of a content state's
+  targets and an AnnotationCollection's pages load their count's menu the same way.
+  Nothing to change.
+- **Items' pager keeps its count's list inside the frame or window.** The list the
+  count opens ("6 / 8") hung under the pager's row, so a pager at the foot of a frame
+  (an MCP App's, where Items is a pager under the Body) or of the window had its list
+  cut off, sometimes with the item in focus. Where the list would run past the foot of
+  the window, or of a box around it that clips it, and all of it fits over the pager, it
+  now opens up, with the count and steps at its foot. Where neither side holds all of
+  it, it takes the side with more room and scrolls. It is placed again as its list grows
+  while open (an AnnotationCollection's pages arriving). Opened up, the menu carries
+  `data-opens="up"`, and where it is held to the room there is, an inline `max-height`.
+  About's language menu and the Panel's Download menu are held to the room under their
+  control the same way. Focus, Escape, a press outside and stepping work as they did.
+  Nothing to change. Budget raised to the next 50 B over what is measured
+  (`build/size-budget.json`), for the rules' few bytes: spacing.css 4,650 B gzip.
+
+## [4.16.0] - 2026-12-18
+
+### Added
+
+- **Views side by side are told apart by their landmarks.** Name each `Root`, `Viewer`
+  or template with `aria-label` (`"1 / 2"`) or `aria-labelledby` (an element of the
+  page's that names it), and on `<clover-root>` and `<clover-viewer>` with the same
+  attributes: it is a group so named, and each landmark in it names itself and then it,
+  "Items 1 / 2", "Contents 1 / 2", "Search 1 / 2", "Information panel 1 / 2", so a
+  screen reader's list of landmarks tells one view's from the next. A page with one view
+  needs nothing. The two elements no longer warn of these attributes.
+
+  Naming them adds 0.25 to 0.35 kB gzip to a template in React (the Default template
+  329 B, Document's 352, the Gallery's 249), 0.25 to 0.7 kB to a page of elements, and
+  at most 21 B to a Canvas, a Timeline or a Scene alone. Budgets raised to the next 50 B
+  over what is measured (`build/size-budget.json`): the Default, Document and Gallery
+  templates 90,050, 93,600 and 34,900 B gzip, and to first view 106,050, 113,750 and
+  56,550, a Timeline to first view 56,900, a Map 51,050 and before MapLibre 27,250,
+  `<clover-viewer>` 141,800, labels alone 38,900, the composed page 115,050, the layout
+  page 139,750, a `<clover-canvas>` alone 98,500, Document's and the Gallery's elements
+  162,000 and 145,250, and `<clover-viewer>`'s own entry 117,350; Clover's MCP command,
+  whose catalog now names the two attributes, 235,000 (`mcp/build/size-budget.json`).
+
+- **`useRootNameId()`**, for a landmark of your own, in a template or a part: where the
+  page names the Root, the id of what holds that name, to give after your landmark's own
+  in its `aria-labelledby`.
+
+  ```jsx
+  function Places() {
+    const id = Clover.useUniqueId();
+    const root = Clover.useRootNameId();
+    return (
+      <nav aria-labelledby={root ? `${id} ${root}` : id}>
+        <h3 id={id}>Places</h3>
+        <ul>{/* The page's own links */}</ul>
+      </nav>
+    );
+  }
+  ```
+
+### Changed
+
+- **Each Canvas's annotations, Search's results by Canvas, and Download's "This page"
+  and "All pages" are groups, no longer landmarks.** Each is named as it was, with
+  `role="group"`, so a page's landmarks are its parts and not one for every Canvas. Each
+  is a `div`, where each was a `section` (Download's outside its popover). A test or a
+  style that found them by `role="region"`, or as a `section`, finds them by
+  `role="group"`.
+- **A Map's region is named by a hidden element of its own** (`aria-labelledby`), where
+  its canvas had `aria-label`, so the name a page gives its Root can follow it ("Map 1 /
+  2"). Its name is the same.
+- **Clover's MCP server names where its makers are found.** Its requests' `user-agent`
+  is `clover-mcp/<version> (https://clover.iiif.library.northwestern.edu)`, a name, a
+  version and a contact, as a publisher's policy asks of software that reads it
+  (Wikimedia's does), so a publisher can reach Clover's makers rather than block it.
+- **It passes on how long a site asks to be left.** An answer of 429, too many
+  requests, or of 503 that says how long to wait (`Retry-After`, in seconds or as a
+  date) gives the viewer app those seconds, a day at the most (`again`), and the
+  service's log says them with the read.
+- **Clover's MCP server numbers every view it sets side by side**, "1 / 2", on its Root
+  or Viewer, shown over the view and read as its name, where it numbered only views whose
+  titles read alike, so each view's landmarks are told from the next's too.
+
+### Fixed
+
+- **The viewer app reads a site no faster than it allows.** It read up to six things
+  at once through its server from any one site, so a site that limits how often it is
+  read, as Wikimedia Commons does (two of its files at once), answered most of them
+  429, and their pictures did not show. It now asks a site for two at once to start,
+  and one more at once for each round of answers, up to six in all. A site that answers
+  429, or 503 with a time, is left as long as it asks (ten seconds at the most), then
+  asked one at a time, never more than two at once again, and asked once more for what
+  it refused. An address several elements ask for at once, as a map's places each show
+  their Manifest's picture, is read once for all of them. Nothing to change.
+- **The conversation hears what a site answered with an error.** Where a site answered
+  the viewer's requests through its server with a status of 400 or more, the
+  conversation is told how many of them, with which statuses ("429 (too many
+  requests)"), and that what they asked for is not shown; a site that answered only
+  with errors is no longer said to be read from.
+- **Clover's MCP server says what the Gallery shows.** Given a Collection, the Gallery
+  shows a grid of its members, and the viewer app told the conversation that the
+  Collection's first member was displayed, a moment after the Viewer loaded it behind
+  the grid. It now tells the conversation the Collection, and a member only once a cell
+  opens it in the lightbox, as the person's choice, the first member too. Once the
+  lightbox closes, it is the Collection again, or a Collection entered from the
+  lightbox. Nothing to change.
 
 ## [4.15.5] - 2026-12-18
 

@@ -16,6 +16,15 @@ function planned(input: unknown, route = "/docs/composing") {
 const code = (plan: ReturnType<typeof planned>) =>
   textOf(codeLines(plan.tree, [], {}, "react"));
 
+/** The Root's parts `m` apart, in a column, as a layout is spaced (`space.ts`). */
+const SPACED = {
+  style: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "var(--clover-space-m)",
+  },
+};
+
 /** Code without its spaces and breaks, and without the semicolon ending a statement. */
 const packed = (text: string) => text.replace(/\s+/g, "").replace(/;$/, "");
 
@@ -90,7 +99,11 @@ describe("planPreview", () => {
                 size: "38.2%",
                 min: "14rem",
                 max: "24rem",
-                style: { contain: "size", overflowY: "auto" },
+                style: {
+                  contain: "size",
+                  overflowY: "auto",
+                  paddingInlineStart: "var(--clover-inset)",
+                },
               },
               children: [{ part: "Annotations", props: { headingLevel: 2 } }],
             },
@@ -135,7 +148,11 @@ describe("planPreview", () => {
                 size: "38.2%",
                 min: "14rem",
                 max: "24rem",
-                style: { contain: "size", overflowY: "auto" },
+                style: {
+                  contain: "size",
+                  overflowY: "auto",
+                  paddingInlineStart: "var(--clover-inset)",
+                },
               },
               children: [{ part: "Annotations", props: { headingLevel: 3 } }],
             },
@@ -260,8 +277,8 @@ describe("planPreview", () => {
     expect(page.plan.layout).toMatchObject({
       parts: [{ part: "Body" }, { part: "Panel", props: { headingLevel: 3 } }],
     });
-    // In a frame of its own there is no heading over it to keep to.
-    expect(own.plan.layout).toEqual(layout);
+    // In a frame of its own there is no heading over it to keep to: it is spaced alone.
+    expect(own.plan.layout).toEqual({ ...layout, root: SPACED });
     expect(own.plan.notes).toEqual([]);
     const viewer = planPreview(
       { layout: { resource: layout.resource, viewer: {} } },
@@ -345,6 +362,7 @@ describe("planPreview", () => {
     });
     expect(one.layout).toEqual({
       resource: resources[0],
+      root: SPACED,
       parts: [{ part: "Label" }, { part: "Body" }],
     });
   });

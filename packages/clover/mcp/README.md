@@ -284,7 +284,8 @@ MCP Apps is given the code alone.
   server reads the web for it: a resource, an image's sizes and its
   tiles, annotations, captions, a transcript, a search, a 3D model, and the pictures
   Items shows; a `Video` or a `Sound` by its file, read a part at a time and given to
-  its player whole; streaming media (`m3u8`), its playlists and its parts; and for a
+  its player whole; streaming media (HLS's `m3u8`, MPEG-DASH's `mpd`), its playlists
+  or MPD and its parts; and for a
   map, the Map component's or the one a Body opens from its Map control, its basemap
   and a georeferenced image. What a publisher does not let other sites read comes the
   same way. The rule is the one above: the public web and each `--allow-origin`, with
@@ -449,8 +450,8 @@ it shows, an image's sizes and tiles as well as the Manifest, so an origin that 
 any of it goes in both lists:
 
 - `connectDomains`: Manifests and Collections, each image's service, annotations,
-  captions, transcripts, search, 3D models, and the playlists and segments of
-  streaming media (`m3u8`).
+  captions, transcripts, search, 3D models, and the playlists, MPDs and segments of
+  streaming media (`m3u8`, `mpd`).
 - `resourceDomains`: the pictures in Items and a Canvas's placeholder, and video and
   audio files.
 
@@ -460,8 +461,8 @@ scheme given alone (`https:`).
 
 Two things Clover shows need more than an origin:
 
-- **Streaming media** (`m3u8`: HLS, as `application/x-mpegurl`) plays through a `blob:`
-  address, and **the Map component** starts its worker from one. A host that writes the
+- **Streaming media** (`m3u8`: HLS, as `application/x-mpegurl`; `mpd`: MPEG-DASH, as
+  `application/dash+xml`) plays through a `blob:` address, and **the Map component** starts its worker from one. A host that writes the
   policy as the MCP Apps reference host does allows both. One that writes it exactly as
   the specification gives it refuses both, unless `blob:` is among your
   `resourceDomains`. Where either is refused, Clover says that the video or the map

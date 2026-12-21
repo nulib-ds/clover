@@ -436,6 +436,66 @@ describe("the web, read for the viewer app", () => {
     expect(said.bytes?.toString()).toBe('{"type":"ImageService3"}');
   });
 
+  it("passes on how long a site that asks to be asked less asks to be left, in seconds", async () => {
+    // Too many requests, as a page, with seconds to wait: Wikimedia's way.
+    const many = answering(PAGE, {
+      status: 429,
+      headers: { ...HTML, "retry-after": "3" },
+    });
+    expect(partsOf(await readWeb(URI, { fetch: many })).answer).toEqual({
+      status: 429,
+      bytes: 0,
+      again: 3,
+    });
+    // Too busy, with a date: the seconds from now to then, never less than none.
+    vi.useFakeTimers({ now: Date.parse("2026-12-18T19:00:00Z") });
+    try {
+      const busy = answering("Busy", {
+        status: 503,
+        headers: { "retry-after": "Fri, 18 Dec 2026 19:00:30 GMT" },
+      });
+      expect(partsOf(await readWeb(URI, { fetch: busy })).answer).toEqual({
+        status: 503,
+        bytes: 4,
+        again: 30,
+      });
+      const past = answering(null, {
+        status: 503,
+        headers: { "retry-after": "Fri, 18 Dec 2026 18:00:00 GMT" },
+      });
+      expect(partsOf(await readWeb(URI, { fetch: past })).answer.again).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+    // No more than a day, and nothing where the site said nothing it means.
+    const long = answering(null, {
+      status: 429,
+      headers: { "retry-after": "9999999" },
+    });
+    expect(partsOf(await readWeb(URI, { fetch: long })).answer.again).toBe(
+      86_400,
+    );
+    for (const said of [undefined, "soon", "-5", "1.5"]) {
+      const fetch = answering(null, {
+        status: 429,
+        headers: said === undefined ? {} : { "retry-after": said },
+      });
+      expect(partsOf(await readWeb(URI, { fetch })).answer).toEqual({
+        status: 429,
+        bytes: 0,
+      });
+    }
+    // Only a site that asked to be asked less: a redirect's or a success's is not passed on.
+    const fine = answering("{}", {
+      status: 200,
+      headers: { "content-type": "application/json", "retry-after": "3" },
+    });
+    expect(partsOf(await readWeb(URI, { fetch: fine })).answer).toEqual({
+      status: 200,
+      bytes: 2,
+    });
+  });
+
   it("tells a page by how it opens however its bytes come, and reads no more of it", async () => {
     // A byte order mark and white space in parts, then the page, which goes on.
     const page = inParts(

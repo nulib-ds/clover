@@ -1,7 +1,9 @@
 /*
  * The lightbox: a modal layer over the layout, and only the layout (`Lightbox.tsx`). By
- * default it fills the layout's bounds, edge to edge. To show the layout dimmed around
- * it, give it room and a backdrop:
+ * default it fills the layout's bounds, edge to edge, and its panel paints no ground: the
+ * page shows through, the rest of the layout out of sight while it is open (below). To
+ * show the layout dimmed around it, give the panel a ground (`backgroundColor`), and the
+ * lightbox room and a backdrop:
  *   --clover-template-lightbox-inset     room around the panel (default 0)
  *   --clover-template-lightbox-backdrop  what fills that room (default transparent)
  *   --clover-template-lightbox-radius    the panel's corners (default 0)
@@ -19,6 +21,18 @@
 
 .clover-template-lightbox[hidden] {
   display: none;
+}
+
+/*
+ * While it is open with no ground of its own (`data-lightbox="open"`, on the layout), the
+ * rest of the layout is out of sight, so only the page shows through the panel (Mat,
+ * 2026-12-19: "transparency should be default"). By its opacity, as it is inert already:
+ * it keeps its place and the grid its scroll, and the Root's announcer and Status, live
+ * regions among what it hides, still speak (WCAG 4.1.3), as `visibility` or `display`
+ * would silence them.
+ */
+[data-lightbox="open"] > :not(.clover-template-lightbox) {
+  opacity: 0;
 }
 
 /*
@@ -49,7 +63,7 @@
   );
   padding: var(--clover-inset);
   border-radius: var(--clover-template-lightbox-radius, 0);
-  background: var(--clover-color-secondary, #fff);
+  /* No ground of its own unless given one (`backgroundColor`, set on it inline). */
   color: var(--clover-color-primary, #1a1d1e);
   --clover-body-height: min(70vh, 48rem);
 }

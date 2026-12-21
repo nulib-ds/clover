@@ -37,6 +37,9 @@ export function composeRules(): string[] {
   );
   return [
     "`Root` loads the IIIF resource given as `iiifContent` (its address, the resource itself, or a content state) and holds the current view. The other parts of a layout go inside it, at any depth, among the page's own elements (`header`, `aside`, `div`…), which lay them out.",
+    // How the engine spaces the code it writes (`space.ts`), so an agent knows why each
+    // `style` is there: Composing's own examples, written by hand, need no such line.
+    "A layout is spaced as Clover's templates are, on its scale, in each node's `style`: the parts of a `Root` or an element `--clover-space-m` apart, and what sits in a pane beside the `Body` `--clover-inset` from it, as the code below is. A node with a gap, margin or padding of its own keeps it.",
     "`Body` shows the current view, a Canvas, a Timeline or a Scene, as the resource has it. Its height is `--clover-body-height`, 60vh unless the page sets it, or the Body's own `style`.",
     "`Items` lists the views to move between, and `Panel` shows the resource's sections (About, Contents, Search, Annotations…).",
     `${inside.join("; ")}.`,

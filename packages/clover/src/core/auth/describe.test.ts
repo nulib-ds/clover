@@ -134,4 +134,61 @@ describe("describeProbe", () => {
     });
     expect(probe.access).toEqual([]);
   });
+
+  /*
+   * Each opens a page: an access service's in a tab, its token service's in a frame on
+   * this page, its logout service's in a tab, where a script's address would run as this
+   * page's.
+   */
+  it("leaves out an access service whose own page or token service is by an address Clover does not follow", () => {
+    const probe = describeProbe({
+      id: PROBE,
+      type: "AuthProbeService2",
+      service: [
+        {
+          id: "javascript:alert(document.domain)",
+          type: "AuthAccessService2",
+          profile: "active",
+          service: [{ id: TOKEN, type: "AuthAccessTokenService2" }],
+        },
+        {
+          id: ACCESS,
+          type: "AuthAccessService2",
+          profile: "kiosk",
+          service: [
+            {
+              id: " javascript:alert(document.domain)",
+              type: "AuthAccessTokenService2",
+            },
+          ],
+        },
+      ],
+    });
+    expect(probe.access).toEqual([]);
+  });
+
+  it("offers no logout by an address Clover does not follow", () => {
+    const probe = describeProbe({
+      id: PROBE,
+      type: "AuthProbeService2",
+      service: {
+        id: ACCESS,
+        type: "AuthAccessService2",
+        profile: "active",
+        service: [
+          { id: TOKEN, type: "AuthAccessTokenService2" },
+          {
+            id: "data:text/html,<script>alert(1)</script>",
+            type: "AuthLogoutService2",
+            label: { en: ["Log out"] },
+          },
+        ],
+      },
+    });
+    expect(probe.access[0]).toMatchObject({
+      id: ACCESS,
+      token: { id: TOKEN },
+      logout: undefined,
+    });
+  });
 });

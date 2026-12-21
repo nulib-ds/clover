@@ -59,6 +59,24 @@ describe("checkLayout", () => {
     ]);
   });
 
+  it("reads React's name for where a part opens with no note, and another defaultX with one", () => {
+    const opened = checkLayout({
+      root: { defaultCanvasId: "https://example.org/canvas/2" },
+      parts: [{ part: "Panel", props: { defaultValue: "contents" } }],
+    });
+    expect(opened.layout).toMatchObject({
+      root: { canvasId: "https://example.org/canvas/2" },
+      parts: [{ props: { value: "contents" } }],
+    });
+    expect(opened.issues).toEqual([]);
+    // Items' `layout` is never written `defaultLayout`: read as it, and said.
+    expect(
+      notes({ parts: [{ part: "Items", props: { defaultLayout: "grid" } }] }),
+    ).toEqual([
+      expect.objectContaining({ says: "Read `defaultLayout` as `layout`." }),
+    ]);
+  });
+
   it("says what a part or prop it does not know might be, and what there is", () => {
     expect(errors({ parts: [{ part: "Lable" }] })[0].says).toMatch(
       /Did you mean `Label`/,

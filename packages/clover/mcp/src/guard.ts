@@ -20,7 +20,7 @@ import https from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
 import { pipeline, Readable } from "node:stream";
 import zlib from "node:zlib";
-import { Refused } from "./engine";
+import { pageAddress, Refused } from "./engine";
 
 declare const __CLOVER_VERSION__: string;
 
@@ -262,15 +262,24 @@ const lookupFor = (
   return publicLookup(refusal);
 };
 
+/**
+ * What a request names itself: this package, its version, and where its makers are
+ * found, as a publisher asks of software that reads it (Wikimedia's User-Agent policy:
+ * a name, a version, and a contact), so a publisher can tell what is reading and reach
+ * the people behind it rather than block it. The contact is Clover's site (Mat,
+ * 2026-12-18: "use the northwestern.edu site url as it has a .edu and is more legit").
+ */
+export const USER_AGENT = `clover-mcp/${__CLOVER_VERSION__} (${pageAddress("")})`;
+
 /*
  * What a request says of itself. It asks for any type, as a page's `fetch` does, so a
  * server that answers by type answers as it would to Clover on a page; and it names this
- * package, so a publisher can tell what is reading.
+ * package (`USER_AGENT`).
  */
 const HEADERS = {
   accept: "*/*",
   "accept-encoding": "gzip, deflate, br",
-  "user-agent": `clover-mcp/${__CLOVER_VERSION__}`,
+  "user-agent": USER_AGENT,
 };
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);

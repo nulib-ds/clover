@@ -5,6 +5,7 @@ import {
 } from "../lib/renderer/sources/imageService";
 import type { Loaded } from "./load";
 import { type Manifest, toPresentation4 } from "./presentation";
+import { rightsOf } from "./rights";
 
 /**
  * A IIIF Image service as the content: its `info.json`, given or fetched, shown as the one
@@ -98,8 +99,9 @@ function serviceEntry(doc: Record<string, any>, info: ImageServiceInfo) {
 /**
  * The service as a Manifest of one Canvas. The Manifest's id is the service's, so a
  * content state written of it (`partOf`) opens the same image again; its Canvas's is
- * made from it. What `info.json` says of rights (Image 3's `rights`, Image 2's `license`
- * and `attribution`) is kept; nothing is said of the image that the service does not.
+ * made from it. What `info.json` says of rights (Image 3's `rights`, Image 2's `license`,
+ * each read by `rightsOf`, and `attribution`) is kept; nothing is said of the image that
+ * the service does not.
  */
 export async function imageServiceContent(
   json: Record<string, any>,
@@ -108,9 +110,7 @@ export async function imageServiceContent(
   const info = parseInfo(json, requestedId);
   const service = serviceEntry(json, info);
   const canvasId = `${info.id}/canvas`;
-  const rights = [json.rights, json.license]
-    .flat()
-    .find((value) => typeof value === "string");
+  const rights = rightsOf([json.rights, json.license].flat());
   const attribution = json.attribution;
 
   const manifest: Record<string, unknown> = {

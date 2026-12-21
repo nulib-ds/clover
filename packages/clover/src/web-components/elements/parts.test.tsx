@@ -61,6 +61,36 @@ function root(html: string, content: unknown = pagedJson) {
 
 const paged = pagedJson as Record<string, any>;
 
+/** A Collection of two Manifests, the book and a letter, each answered by `fetch`. */
+const LETTER = "https://example.org/letter";
+const letter = {
+  ...bookJson,
+  id: LETTER,
+  label: { en: ["A letter"] },
+  items: [bookJson.items[0]],
+};
+const shelf = {
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  id: "https://example.org/shelf",
+  type: "Collection",
+  label: { en: ["Shelf"] },
+  items: [
+    { id: bookJson.id, type: "Manifest", label: { en: ["The book"] } },
+    { id: LETTER, type: "Manifest", label: { en: ["A letter"] } },
+  ],
+};
+const stubShelf = () =>
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async (url: string) =>
+        new Response(JSON.stringify(url === LETTER ? letter : bookJson), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    ),
+  );
+
 describe("The parts that read a root's state, as elements", () => {
   it("draws each property of the root's Manifest", async () => {
     const element = root(`
@@ -242,6 +272,35 @@ describe("The parts that read a root's state, as elements", () => {
     );
   });
 
+  // Preact writes an `href` as it is given, a script's too, as React 18 does.
+  it("links a value only by http, https or mailto, and shows any other's words unlinked", async () => {
+    const script = "javascript:alert(document.domain)";
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<clover-rights value="${script}"></clover-rights>
+       <clover-id value="${script}"></clover-id>
+       <clover-homepage value='[{"id":"${script}","type":"Text","label":{"en":["The page"]}}]'></clover-homepage>
+       <clover-rendering value='[{"id":"mailto:archives@example.org","type":"Text","label":{"en":["Write for a copy"]}}]'></clover-rendering>`,
+    );
+    await waitFor(() => {
+      expect(
+        document.querySelector("clover-rights span.clover-rights"),
+      ).toHaveTextContent(script);
+      expect(
+        document.querySelector("clover-id span.clover-id"),
+      ).toHaveTextContent(script);
+      expect(document.querySelector("clover-homepage li")).toHaveTextContent(
+        "The page",
+      );
+      expect(document.querySelector("clover-rendering a")).toHaveAttribute(
+        "href",
+        "mailto:archives@example.org",
+      );
+    });
+    expect(document.querySelectorAll("a")).toHaveLength(1);
+    expect(document.querySelector("[href^='javascript']")).toBeNull();
+  });
+
   it("steps through the views with Previous, Next and Position", async () => {
     const element = root(
       `<clover-previous></clover-previous>
@@ -339,33 +398,7 @@ describe("The parts that read a root's state, as elements", () => {
   });
 
   it("shows the Collection and its menu, and tells the page what was chosen", async () => {
-    const LETTER = "https://example.org/letter";
-    const letter = {
-      ...bookJson,
-      id: LETTER,
-      label: { en: ["A letter"] },
-      items: [bookJson.items[0]],
-    };
-    const shelf = {
-      "@context": "http://iiif.io/api/presentation/3/context.json",
-      id: "https://example.org/shelf",
-      type: "Collection",
-      label: { en: ["Shelf"] },
-      items: [
-        { id: bookJson.id, type: "Manifest", label: { en: ["The book"] } },
-        { id: LETTER, type: "Manifest", label: { en: ["A letter"] } },
-      ],
-    };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        async (url: string) =>
-          new Response(JSON.stringify(url === LETTER ? letter : bookJson), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          }),
-      ),
-    );
+    stubShelf();
     const element = root(
       `<clover-label as="h2"></clover-label>
        <clover-collection heading-level="3"></clover-collection>
@@ -392,6 +425,45 @@ describe("The parts that read a root's state, as elements", () => {
         name: "A letter",
       }),
     ).toBeInTheDocument();
+  });
+
+  it("pages through the Collection's members with Items' pager, its count listing them", async () => {
+    stubShelf();
+    const element = root(
+      `<clover-label as="h2"></clover-label>
+       <clover-items layout="pager" of="members"></clover-items>`,
+      shelf,
+    );
+    // The pager comes with its code, its count's menu in the same chunk: a part drawn
+    // straight into its element by the host's portal, it once threw as it came.
+    const pager = await within(element).findByRole("navigation", {
+      name: "Collection",
+    });
+    const count = within(pager).getByRole("button", { name: "Item 1 of 2" });
+    fireEvent.click(count);
+    const menu = await waitFor(() => {
+      const found = document.getElementById(
+        count.getAttribute("aria-controls") ?? "",
+      );
+      expect(found?.querySelector("[role=listbox]")).toBeTruthy();
+      return found!;
+    });
+    expect(within(menu).getAllByRole("option")[0]).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    fireEvent.click(within(menu).getByRole("option", { name: /A letter/ }));
+    expect(
+      await within(element).findByRole("heading", {
+        level: 2,
+        name: "A letter",
+      }),
+    ).toBeInTheDocument();
+    // Choosing one closes the menu, focus back on the count, which follows (WCAG 2.4.3).
+    expect(document.getElementById(menu.id)).toBeNull();
+    expect(
+      await within(pager).findByRole("button", { name: "Item 2 of 2" }),
+    ).toHaveFocus();
   });
 
   it("draws nothing of a root's part outside a root, and says so", async () => {

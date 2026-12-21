@@ -797,7 +797,9 @@ deadline.
     at the Bursar's Office in 1968 beside him lecturing in 1973, two Manifests each in a
     Root of its own under its title, side by side where the frame has room for two views
     of 20rem (a card some 760px wide) and one over the other where it has not, as Clover's
-    words say, and is refined by a third set between them. Each example's words on what
+    words say, and is refined by a third set between them, each numbered by its place as
+    the server numbers it, "1 / 2" over it and as its name (`names`, `agents-shown.ts`;
+    `Frame.module.css`). Each example's words on what
     is shown say what the story and the question have not, never the question again, and
     only what is shown. The chosen example's Present is the frame an agent's preview takes
     the place of, the first the page shows, and choosing an example puts a preview away,
@@ -2795,10 +2797,14 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   (`index.html`), loading Clover by its exact release from jsDelivr, titled by `title`
   (else "Clover", with a note), with the room around a layout of parts and the ground a
   conversation shows it with (`pageOf`, `groundOf`; 2026-12-21: until then a dark layout
-  was a box on a white page); the layout's own styles by class (`clover-layout.css`),
-  where it has any, which the React, web components and JavaScript files then load in
-  place of their inline styles, so a page whose policy refuses inline styles takes them
-  (else a note says why there is none); a module whose `mountCloverLayout(element)` builds
+  was a box on a white page), and as there, no margins of the browser's on its titles and
+  text, whose room is the layout's (`space.ts`), and no space beside a part with nothing
+  to show (`emptyRule`, which the stylesheet has too: an element of Clover's with nothing
+  in it still takes a gap on each side, where React's part leaves nothing); the layout's
+  own styles by class (`clover-layout.css`), where it has any, which the React, web
+  components and JavaScript files then load in place of their inline styles, so a page
+  whose policy refuses inline styles takes them (else a note says why there is none); a
+  module whose `mountCloverLayout(element)` builds
   the layout in script (`clover-layout.mjs`, never `.js`, which Claude refuses to save);
   and the layout as JSON (`clover-layout.json`), its page's `title` with it, which the
   tools take again as it is, so that file alone exports the same page (2026-12-21; a page
@@ -2827,10 +2833,12 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   to assistive technology (each a figure, its controls named the same) until a heading
   tells them apart. A layout of several in Roots with no Label as a heading gets a note
   saying so with its code (`TITLE_EACH`, `layout.ts`); a preview gives its Label a heading
-  at its frame's level and says so; the Viewer titles itself. Where the titles still say
-  the same, Clover for MCP servers' preview numbers each view by its place, "1 / 2",
-  shown over it and read as its name, as it does places in one resource (Mat,
-  2026-12-18: "Yes, number them"; `numbered`, `packages/clover/mcp/src/preview.ts`). A
+  at its frame's level and says so; the Viewer titles itself. Clover for MCP servers'
+  preview numbers each view by its place too, "1 / 2", shown over it and read as its
+  name, as it does places in one resource: its Root or Viewer so named, which adds the
+  number to each landmark in it ("Items 1 / 2"), so a list of landmarks tells one view's
+  from the next, where the titles alone would not (Mat, 2026-12-18: "Yes, number them",
+  then "Number each view"; `numbered`, `packages/clover/mcp/src/preview.ts`). A
   suggestion for a need that is comparing starts in that shape (2026-12-07): its layout
   has `resources`, the two samples, with a note to put the resources chosen in their
   place, and no Split, whose panes are one Root's.
@@ -2875,13 +2883,66 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   and tab panel take focus (WCAG 2.1.1); a part that is text alone goes under it, in
   none.
   A Panel of sections opens on the first asked for (`value`, `sideOf`), which its element
-  takes as where it opens, and React's `Panel` as the section it is held to. A layout the
-  docs draw (`DrawnLayout.tsx`: an agent's preview, `/test/fit`, AI + MCP's results) takes
-  it as the element does, so as a server's app shows it: open there, and another section
-  as it is chosen (`Opened`; 2026-12-19, when a tab pressed in a drawn layout showed
-  nothing; the docs' e2e suite holds it). React's code for such a layout still writes
-  `value`, which holds the Panel it writes to that section: put to Mat that day, as it
-  changes what `clover_compose_layout` answers.
+  takes as where it opens, and which React's `Panel` holds as given until its page
+  changes it. A layout has no callbacks, so React's code writes
+  a prop that says where a part opens as the part's `defaultX` (`reactProp`,
+  `catalog.ts`; 2026-12-19, when a component saved from that code had tabs no press
+  changed, by pointer or by key: WCAG 2.1.1): the Panel's `value` as `defaultValue`, and
+  the Root's `canvasId` and `manifestId` as `defaultCanvasId` and `defaultManifestId`,
+  which as given held the view to one Canvas. Each opens there and leaves the part its
+  own state; a layout names each as before, and HTML's attribute is as it was (`value`,
+  `canvas-id`, `manifest-id`). `write.render.test.tsx` runs the module React's code is,
+  with the package itself, and presses. The flavors opened such a Panel differently
+  until that day: React's Panel, holding its own section, opens Search as a search
+  runs, a layout's own `searchQuery` too, and Contents as a Range's region is picked
+  (Mat, 2026-10-26 and 2026-10-28), where the element, given `value`, stayed on the
+  section it named. Put to Mat, he chose "Match React": `<clover-panel>` gives its Panel
+  `value` as `defaultValue` too (`packages/clover/AGENTS.md`, "The containers"), so a
+  conversation's view opens as the code saved from it does. A fitted Panel still names
+  the first section asked for, and the fitter says where a search its layout runs opens
+  it, on Search (`OPENED_BY_SEARCH`, `fit.ts`), never "opened on" a section the search
+  takes it from. A suggestion names each such prop as React's code writes it too
+  (`react` on the prop, `PropInfo`), and the check reads React's name with no note.
+  React's code also gives what React's part needs that a layout cannot say (2026-12-21,
+  on Mat's "fix all of the remaining issues"): a `closable` Panel, which React's `Panel`
+  has no prop for, an `onClose` that does what the element does as it closes, hiding
+  what a `PanelToggle` shows, the Panel or a node around it, by that toggle's state, else
+  the Panel itself, by state of its own (`wireClosers`, `write.ts`), HTML keeping
+  `closable` (`htmlOnly`, `live-code.ts`); and an Inset, which expands only as its page
+  says, state of whether it is expanded, set as it is pressed (`onExpand`), and an
+  `expandId` where the layout gives none (`wireInsets`), while HTML's code sets the
+  attribute as `clover-expand` comes, a module script after the markup, as Map's page
+  does (`INSET_SCRIPT`, `CodeTree.after`), and Clover for MCP servers' viewer app does
+  the same in a conversation. A layout gives an Inset's `label`, its expand button's
+  name (`NEEDS`, `layout.ts`). The docs draw a layout as that code works
+  (`docs/components/Clover4/DrawnLayout.tsx`: an agent's preview, `/test/fit`, and what
+  AI + MCP shows for a call): each prop by React's name for it (`asReact`, by
+  `reactProp`; 2026-12-19, when a tab pressed in a drawn layout showed nothing), and what
+  the code holds as state held there, a toggle's pane, a Panel closed and an Inset
+  expanded (`useHeld`). What the writer gives React's code next, give it there too; the
+  docs' e2e suite presses each (`agent-tools.spec.ts`).
+- Layouts are spaced as Clover's templates are (Mat, 2026-12-18: "we need to respect
+  the golden ratio spacing using in document and default templates unless explictly
+  told not to. this should just be a skill that clover mcp utlizes by default when
+  composing."): every layout of parts the engine fits, suggests, writes or previews
+  (`fit.ts`, `suggest.ts`, `write.ts`, `preview.ts`) goes through one pass, `spaced`
+  (`docs/lib/compose/space.ts`, held by `space.test.ts`), so a conversation,
+  `/test/fit`, a docs preview and the code an agent saves are spaced alike, each space
+  Clover's own property, never a figure. The Root's parts are `--clover-space-m` apart,
+  in a column, as Default's regions are, the page around it giving the region's inset
+  (as a conversation's frame does); what sits in a pane beside the Body is
+  `--clover-inset` from it, on its side (`paddingInlineStart` after it,
+  `paddingInlineEnd` before it, so a page read right to left turns it), clear of the
+  area the bar's handle takes to grab (`Split.css`, WCAG 2.5.8), while the Body runs to
+  the bar; a Panel keeps its own inset, and what sits with it in its pane takes the same
+  at its sides (`marginInline`); the page's elements with two or more parts are spaced
+  as the Root, but a box that scrolls or is held to a height (a column would shrink its
+  parts to fit it), the Root so held too, and one a `PanelToggle` shows and hides (a
+  `display` of its own would keep it shown); resources side by side are `m` apart
+  (`BESIDE`). Told otherwise, it holds: a node whose `style` sets a gap, a margin or a
+  padding keeps it, one whose `display` is neither flex nor grid keeps it, and a flex or
+  grid one takes the gap alone. The Viewer spaces its own, in its template. `llms.txt`
+  and the package's guide say so (`composeRules`, `rules.ts`).
 - What a page builds with Clover is answered with Clover, and with what is the page's
   (Mat, 2026-12-07: "fix the tool gaps so agents will lead users to to clover for this
   type of answer", of a research tool that facets many collections, picks items in a
@@ -3107,7 +3168,14 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
     names what React's is given, in its spec's `detail`; where React's is handed more
     (Items' `onSelect`, the event to cancel) or the part has no such callback, `IN_REACT`
     (`catalog.ts`) says so, and `catalog.test.ts` reads each from its part's own props
-    (`DECLARED_IN`, where a new element with an event gets its part's source).
+    (`DECLARED_IN`, where a new element with an event gets its part's source). A prop
+    that says where a part opens, which its part holds as given with a `defaultX` beside
+    it (a Panel's `value`), goes in `OPENS_AT` (`catalog.ts`), so React's code writes
+    its `defaultX`: the same test reads the part's props, and says which to add. A prop
+    React's part must be given and a layout can give (an Inset's `label`) goes in
+    `NEEDS` (`layout.ts`); what React's part needs that only code gives (a callback),
+    the writer gives where it can, as it does a Panel's `onClose` and an Inset's
+    `onExpand` (`write.ts`).
   - A new format or feature: an entry in `capabilities.ts`, with a sample that has it, and
     its `group` where it is a format Clover shows (`modality`) or is for research
     (`research`): the first tool's examples, its answer given nothing and `llms.txt` then
@@ -3133,7 +3201,8 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   - A new rule for fitting a layout to a question: a worked question in
     `fit-questions.ts`, which `fit.test.ts` then holds and `/test/fit` draws, judged by
     Mat there before the rule is kept; a part that sits beside the Body, its line in
-    `SIDES` (`arrange.ts`).
+    `SIDES` (`arrange.ts`). A rule writes no space of its own: `spaced` gives what it
+    arranges Clover's (`space.ts`), and its worked question's layout has them.
   - A new section a Panel shows by itself: its word in `PANEL_SECTIONS` (`suggest.ts`),
     which `catalog.test.ts` holds to the package's `PanelSection`.
   - Something new to find in a resource (a format, a service, a motivation): a count in

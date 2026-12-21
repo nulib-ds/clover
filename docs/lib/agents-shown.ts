@@ -7,6 +7,7 @@ import {
   isViewer,
 } from "docs/lib/compose/layout";
 import { addressOf, structureRead } from "docs/lib/compose/read-resource";
+import { spaced } from "docs/lib/compose/space";
 import type { Structure } from "docs/lib/compose/structure";
 
 import {
@@ -24,15 +25,23 @@ import { type Call, type Making, type Telling, here } from "./agents-calls";
  * draws for the call where the host shows MCP Apps (`preview` in
  * `packages/clover/mcp/src/preview.ts`), made by the engine the server makes it with,
  * step for step, and the look a call asks for, as the server holds it to WCAG's contrast
- * (`restyle.ts`). Its titles are at `level`, one below the heading the result sits under
- * (WCAG 1.3.1), as the fitter levels a layout (`fit`'s `level`); at 2 it is the server's
- * own, which `agents-shown.test.ts` holds it to.
+ * (`restyle.ts`). It is spaced as the server's is (`spaced`), and several side by side are
+ * each named by their places (`names`), as the server numbers them (`numbered`). Its
+ * titles are at `level`, one below the heading the result sits under (WCAG 1.3.1), as the
+ * fitter levels a layout (`fit`'s `level`); at 2 it is the server's own, which
+ * `agents-shown.test.ts` holds it to.
  *
  * Every resource is read as the page reads it: a mock of this site's from the site it is
  * on (`here`), so a preview shows it before the docs deploy.
  */
 export type Shown =
-  | { ok: true; layout: Layout; look?: Asked }
+  | {
+      ok: true;
+      layout: Layout;
+      /** Of several side by side, each view's name, its place among them: "1 / 2". */
+      names?: string[];
+      look?: Asked;
+    }
   | { ok: false; says: string };
 
 /** The Manifest an assistant makes of resources for a conversation, and gives whole. */
@@ -217,6 +226,17 @@ export async function shownOf(
   const look = call.styling ? restyle(call.styling, wrong).styling : undefined;
   if (issues.length)
     return { ok: false, says: issues.map(({ says }) => says).join(" ") };
+  const show = (layout: Layout): Shown => {
+    const { resources } = layout;
+    return {
+      ok: true,
+      layout: spaced(layout),
+      ...(resources && {
+        names: resources.map((_, at) => `${at + 1} / ${resources.length}`),
+      }),
+      ...(look && { look }),
+    };
+  };
 
   // A layout given is checked, and shows the resource as it is given, fitted to nothing.
   if (call.layout) {
@@ -224,11 +244,7 @@ export async function shownOf(
     if (!checked.ok || !checked.layout)
       return { ok: false, says: "The layout does not hold." };
     const given = lowered(checked.layout, level - 2);
-    return {
-      ok: true,
-      layout: resource ? { ...given, resource } : given,
-      ...(look && { look }),
-    };
+    return show(resource ? { ...given, resource } : given);
   }
 
   // An answer opens the Viewer in Default; a resource presented, in Document.
@@ -279,18 +295,10 @@ export async function shownOf(
         ok: false,
         says: "Annotations lead from a Manifest given by its address.",
       };
-    return {
-      ok: true,
-      layout: {
-        ...layout,
-        resource: JSON.stringify(pageOf(annotated, places)),
-      },
-      ...(look && { look }),
-    };
+    return show({
+      ...layout,
+      resource: JSON.stringify(pageOf(annotated, places)),
+    });
   }
-  return {
-    ok: true,
-    layout: several ? layout : { ...layout, resource: one },
-    ...(look && { look }),
-  };
+  return show(several ? layout : { ...layout, resource: one });
 }

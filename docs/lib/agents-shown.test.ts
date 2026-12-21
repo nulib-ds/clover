@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { planPreview } from "docs/lib/compose/preview";
+import { spaced } from "docs/lib/compose/space";
 import { publishedAddress } from "docs/lib/live-code";
 import { RESOURCES } from "docs/lib/part-demo-resources";
 
@@ -63,9 +64,17 @@ async function asServerTakes(call: Call) {
 async function drawn(call: Call) {
   const shown = await shownOf(call, { fetch: local, base: SITE, level: 2 });
   if (!shown.ok) throw new Error(shown.says);
+  // The page draws the layout as it is given: nothing spaces it after.
+  expect(spaced(shown.layout)).toEqual(shown.layout);
   const planned = planPreview({ layout: shown.layout }, "", 2, "own");
   if (!planned.ok) throw new Error(planned.says);
-  return { view: viewOf(planned.plan.tree), look: shown.look };
+  const view = viewOf(planned.plan.tree);
+  // Of several side by side, each Root is named as the page names it (`DrawnLayout.tsx`).
+  shown.names?.forEach((name, at) => {
+    const [root] = view.elements[0].children![at].children!;
+    root.attrs = { ...root.attrs, "aria-label": name };
+  });
+  return { view, look: shown.look };
 }
 
 async function served(call: Call) {

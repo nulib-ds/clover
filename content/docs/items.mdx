@@ -224,7 +224,9 @@ widens, pass a larger number at each width.
 ### A Collection
 
 Give it a Collection on its own, and it lists the members as links to each one's
-`homepage`, under the Collection's label and summary. Under each member's label is its
+`homepage`, under the Collection's label and summary. A member with no homepage at an
+`http:`, `https:` or `mailto:` address links to its IIIF JSON instead, and one with
+neither is left out. Under each member's label is its
 summary; `secondary="navDate"` shows its date instead, and `secondary="none"` neither.
 
 <Example>

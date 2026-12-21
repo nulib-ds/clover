@@ -1484,6 +1484,28 @@ describe("Map", () => {
     );
   });
 
+  // Maps side by side, each in a Root the page names (Mat, 2026-12-18: "Number each view").
+  it("adds the name a page gives its Root to its region's, its own words in their language", async () => {
+    render(
+      <Clover.Root iiifContent={canvasesJson} aria-label="1 / 2">
+        <CloverMap />
+      </Clover.Root>,
+    );
+    await waitFor(() => expect(maps).toHaveLength(1));
+    const region = screen.getByRole("region");
+    expect(region).toBe(maps[0].canvas);
+    await waitFor(() => expect(region).toHaveAccessibleName("Map 1 / 2"));
+    expect(region).not.toHaveAttribute("aria-label");
+    act(() => {
+      void initCloverI18n({
+        resources: { fr: { clover: { mapLabel: "Carte" } } },
+      }).chooseInterfaceLanguage("fr");
+    });
+    await waitFor(() => expect(region).toHaveAccessibleName("Carte 1 / 2"));
+    const [own] = region.getAttribute("aria-labelledby")!.split(" ");
+    expect(document.getElementById(own)).toHaveAttribute("lang", "fr");
+  });
+
   it("lists the georeferenced images it draws, by their Canvas's name", async () => {
     const manifest = evanston();
     (manifest.items[0] as any).label = { en: ["Township map"] };
@@ -2587,13 +2609,13 @@ describe("the Map tab", () => {
       </Clover.Root>,
     );
     fireEvent.click(await screen.findByRole("tab", { name: "Annotations" }));
-    const first = await screen.findByRole("region", { name: "First sheet" });
+    const first = await screen.findByRole("group", { name: "First sheet" });
     // Each a radio of the list's group, saying that it opens the map.
     expect(
       within(first).getByRole("radio", { name: "First sheet" }),
     ).toHaveAccessibleDescription("Find on the map");
     expect(
-      within(screen.getByRole("region", { name: "Second sheet" })).getByRole(
+      within(screen.getByRole("group", { name: "Second sheet" })).getByRole(
         "radio",
         { name: "Second sheet" },
       ),

@@ -1075,6 +1075,12 @@ describe("the ready server, over stdio", () => {
             {
               tag: "clover-root",
               attrs: { "iiif-content": resource },
+              // Its parts `m` apart, as Clover's templates space theirs (`space.ts`).
+              style: [
+                ["display", "flex"],
+                ["flex-direction", "column"],
+                ["gap", "var(--clover-space-m)"],
+              ],
               children: [{ tag: "clover-label" }, { tag: "clover-body" }],
             },
           ],
@@ -1145,11 +1151,16 @@ describe("the ready server, over stdio", () => {
       assert.equal(compared.answer.ok, true);
       const [grid] = compared.view.elements;
       assert.equal(grid.tag, "div");
+      // Each view's Root named by its place, which its landmarks add to their names.
       assert.deepEqual(
-        grid.children.map((cell) => cell.attrs),
+        grid.children.map((cell) => [
+          cell.attrs,
+          cell.children[0].tag,
+          cell.children[0].attrs["aria-label"],
+        ]),
         [
-          { role: "group", "aria-label": "1 / 2" },
-          { role: "group", "aria-label": "2 / 2" },
+          [undefined, "clover-root", "1 / 2"],
+          [undefined, "clover-root", "2 / 2"],
         ],
       );
       assert.deepEqual(

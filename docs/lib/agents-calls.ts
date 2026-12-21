@@ -248,23 +248,28 @@ const REFINED: Layout = {
           display: "flex",
           flexWrap: "wrap",
           alignItems: "flex-start",
-          gap: "1rem",
+          gap: "var(--clover-space-m)",
         },
       },
       children: [
         {
           element: "div",
-          props: { style: { flex: "1 1 16rem", minWidth: 0 } },
+          props: {
+            style: {
+              flex: "1 1 16rem",
+              minWidth: 0,
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--clover-space-xs)",
+            },
+          },
           children: [
             {
               part: "Label",
               props: {
                 as: "h2",
                 label: { en: [STORY.label] },
-                style: {
-                  fontSize: "var(--clover-text-l)",
-                  paddingBlockEnd: "var(--clover-space-xs)",
-                },
+                style: { fontSize: "var(--clover-text-l)" },
               },
             },
             {

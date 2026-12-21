@@ -58,7 +58,7 @@ describe("llms.txt's guide to composing", () => {
   it("writes its layout in both flavors, as the compose tool would", () => {
     const guide = composeGuide().join("\n");
     expect(guide).toMatch(/^## Compose a layout$/m);
-    expect(guide).toContain("<Clover.Root iiifContent=");
+    expect(guide).toMatch(/<Clover\.Root\s+iiifContent=/);
     expect(guide).toContain('<clover-root\n  iiif-content="');
     // What goes inside what, read from the catalog.
     expect(guide).toContain("`Tab` goes inside `Panel`");
@@ -74,10 +74,15 @@ describe("llms.txt's guide to composing", () => {
   it("shows resources compared, each in a Root of its own, in both flavors", () => {
     const guide = composeGuide().join("\n");
     const pair = [RESOURCES.wave, RESOURCES.fuji].map(publishedAddress);
-    for (const address of pair) {
-      expect(guide).toContain(`<Clover.Root iiifContent="${address}">`);
-      expect(guide).toContain(`iiif-content="${address}">`);
-    }
+    // Each address a Root's own, in React and in HTML.
+    const rooted = (pattern: RegExp) =>
+      [...guide.matchAll(pattern)].map(([, address]) => address);
+    expect(rooted(/<Clover\.Root\s+iiifContent="([^"]+)"/g)).toEqual(
+      expect.arrayContaining(pair),
+    );
+    expect(rooted(/<clover-root\s+iiif-content="([^"]+)"/g)).toEqual(
+      expect.arrayContaining(pair),
+    );
     // After the one layout, so an agent reads how a layout nests first.
     expect(guide.indexOf("To compare resources")).toBeGreaterThan(
       guide.indexOf("<Clover.RequiredStatement />"),

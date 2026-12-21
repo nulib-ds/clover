@@ -174,6 +174,40 @@ function classed(tree: CodeTree): { tree: CodeTree; rules: string[] } {
   return { tree: { ...tree, nodes: tree.nodes.map(walk) }, rules };
 }
 
+/** The views, which hold their room on the page before they have loaded. */
+const VIEWS = new Set([
+  "clover-body",
+  "clover-canvas",
+  "clover-timeline",
+  "clover-scene",
+]);
+
+/**
+ * That a part with nothing to show for a resource takes no room, for each that may have
+ * nothing, by its element's name: those in the Root or in an element of the page's own,
+ * which are spaced apart (`space.ts`). In HTML such a part leaves its element there,
+ * empty, and a space on each side of it, where React's leaves nothing. Nothing is said
+ * where a layout has no such part.
+ */
+function emptyRule({ nodes }: CodeTree, indent = ""): string[] {
+  const names = new Set<string>();
+  const walk = (node: CodeNode, apart: boolean) => {
+    const part = node.html.startsWith("clover-");
+    if (part && apart && !node.children?.length && !VIEWS.has(node.html))
+      names.add(`${indent}${node.html}:empty`);
+    const own = !part || node.html === "clover-root";
+    node.children?.forEach((child) => walk(child, own));
+  };
+  nodes.forEach((node) => walk(node, false));
+  if (!names.size) return [];
+  return [
+    `${indent}/* A part with nothing to show takes no room. */`,
+    `${[...names].join(",\n")} {`,
+    `${indent}  display: none;`,
+    `${indent}}`,
+  ];
+}
+
 /** The stylesheet: the layout's own rules, after a word on what it is for. */
 const stylesheetOf = (rules: string[]) =>
   [
@@ -282,6 +316,13 @@ function moduleOf(tree: CodeTree, styled: boolean) {
       const said = htmlValue(attribute, tree.url);
       if (said !== undefined) set(JSON.stringify(said === true ? "" : said));
     }
+    // An Inset expands as its page says, here as it is pressed (`wireInsets`, `write.ts`).
+    if (node.html === "clover-inset")
+      body.push(
+        `  ${name}.addEventListener("clover-expand", () =>`,
+        `    ${name}.toggleAttribute("expanded", true),`,
+        "  );",
+      );
     for (const child of node.children ?? []) {
       const added = build(child);
       body.push(`  ${name}.append(${added});`);
@@ -346,10 +387,16 @@ function groundOf({ nodes }: CodeTree): string[] {
  *     system's, where a page left alone would be in the browser's serif, its lines set
  *     to be read;
  *   - its layout's ground (`groundOf`);
+ *   - no margins of the browser's on a title or a paragraph, whose room is the layout's
+ *     to give (`space.ts`), or Clover's own: in Clover's layer, with no specificity, so
+ *     any rule of Clover's there wins (its styles go first in the head, so a layer of the
+ *     page's own would come after them, and win);
+ *   - no room for a part with nothing to show (`emptyRule`);
  *   - the room Clover gives a region (`--clover-inset`) around a layout of parts, in
  *     place of the browser's margin. The Viewer has its own, to the window's edges.
  */
 function pageOf(tree: CodeTree, title: string, viewer: boolean) {
+  const empty = emptyRule(tree, "      ");
   const markup = textOf(
     codeLines({ ...tree, loaded: true, component: undefined }, [], {}, "html"),
   )
@@ -374,6 +421,14 @@ function pageOf(tree: CodeTree, title: string, viewer: boolean) {
     "      body {",
     "        margin: 0;",
     "      }",
+    "",
+    "      /* A title's and a paragraph's room is the layout's, not the browser's. */",
+    "      @layer clover {",
+    "        :where(h1, h2, h3, h4, h5, h6, p) {",
+    "          margin: 0;",
+    "        }",
+    "      }",
+    ...(empty.length ? ["", ...empty] : []),
     ...(viewer
       ? []
       : [
@@ -534,6 +589,7 @@ export function exportLayout(input: unknown): Exported {
    * layout with no styles of its own has none to write: Clover's elements bring theirs.
    */
   const { tree: withClasses, rules } = classed(tree);
+  const empty = emptyRule(tree);
   const styled = wants.has("css") && rules.length > 0;
   if (wants.has("css") && !styled)
     notes.push({
@@ -599,7 +655,7 @@ export function exportLayout(input: unknown): Exported {
       type: "text/css",
       about:
         "The layout's own styles, by class, which the React, web components and JavaScript files give its elements.",
-      content: `${stylesheetOf(rules)}\n`,
+      content: `${stylesheetOf([...rules, ...(empty.length ? [empty.join("\n")] : [])])}\n`,
     });
   if (wants.has("js"))
     files.push({

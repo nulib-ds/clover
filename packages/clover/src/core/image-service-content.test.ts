@@ -228,6 +228,16 @@ describe("loadContent: an image service", () => {
     expect(m.rights).toBe("http://rightsstatements.org/vocab/InC/1.0/");
     expect(m.requiredStatement.value.none).toEqual(["Example Library"]);
   });
+
+  it("keeps rights an object names by its id", async () => {
+    const { manifest } = await loadContent({
+      ...INFO_3,
+      rights: { id: "http://creativecommons.org/publicdomain/mark/1.0/" },
+    });
+    expect((manifest as any).rights).toBe(
+      "http://creativecommons.org/publicdomain/mark/1.0/",
+    );
+  });
 });
 
 describe("fittedSize", () => {

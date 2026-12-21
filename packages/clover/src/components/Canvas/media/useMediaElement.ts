@@ -8,7 +8,8 @@ import {
   requestKey,
   sendsCredentials,
 } from "../../../core/request";
-import { loadVtt, vttBlocks } from "../../../core/vtt";
+import { type VttBlock, loadVtt, vttBlocks } from "../../../core/vtt";
+import { isDash } from "../../../lib/dash";
 import { isHls } from "../../../lib/hls";
 
 /**
@@ -28,8 +29,8 @@ export function captionName(
 
 export interface MediaElementOptions {
   /**
-   * Captions and HLS get its credentials and headers, and are asked for through its
-   * `fetch`, where it has one; the element only its credentials.
+   * Captions and streams (HLS, DASH) get its credentials and headers, and are asked for
+   * through its `fetch`, where it has one; the element only its credentials.
    */
   request?: CloverRequest;
   /** The language to name caption tracks in, for the system player's menu. */
@@ -37,18 +38,25 @@ export interface MediaElementOptions {
 }
 
 /**
- * Sent at the element when hls.js gives up on its stream (a playlist or segment that
- * answers 401, 403 or 404, or that CORS refuses, with no other to try), as the element
- * itself says nothing: hls.js feeds it through Media Source Extensions, so no `error` of
- * its own comes. `streamFailed` says so from then on.
+ * Sent at the element when its stream's player gives up on it (a playlist, an MPD or a
+ * segment that answers 401, 403 or 404, or that CORS refuses, with no other to try; a
+ * DASH stream with nothing this browser plays), as the element itself says nothing:
+ * hls.js and Clover's DASH player feed it through Media Source Extensions, so no `error`
+ * of its own comes. `streamFailed` says so from then on.
  */
 export const STREAM_FAILED = "clover-stream-failed";
 
 const failedStreams = new WeakSet<HTMLMediaElement>();
 
-/** Whether hls.js gave up on the element's stream, for as long as the element lasts. */
+/** Whether its player gave up on the element's stream, for as long as the element lasts. */
 export const streamFailed = (element: HTMLMediaElement): boolean =>
   failedStreams.has(element);
+
+/** Says at the element that its stream's player gave up on it. */
+const streamGaveUp = (element: HTMLMediaElement) => {
+  failedStreams.add(element);
+  element.dispatchEvent(new Event(STREAM_FAILED));
+};
 
 /**
  * The media element for a Canvas's video or sound, made imperatively.
@@ -65,6 +73,11 @@ export const streamFailed = (element: HTMLMediaElement): boolean =>
  *   Clover a `fetch` (`request.fetch`), hls.js asks for its playlists, segments and keys
  *   through it (`streamLoader`, loaded only then), as Clover asks for everything else;
  *   native HLS is the browser's own to ask for.
+ * - DASH plays through Clover's own player (`dash/player.ts`), imported only for a DASH
+ *   source, as no browser plays one itself. It asks for its MPD and segments as Clover
+ *   asks for everything (`cloverFetch`), through the page's `fetch` where it gives one,
+ *   and gives up as hls.js does (`STREAM_FAILED`). The WebVTT files its MPD names are
+ *   tracks after the Manifest's, their cues read as the Manifest's are.
  * - Each WebVTT caption file becomes a `<track>`, `hidden`: Clover draws the cues itself,
  *   so they stay readable at any zoom. Which track shows, and how, is
  *   `useCaptionTracks`' to keep, with those the media carries itself.
@@ -72,8 +85,8 @@ export const streamFailed = (element: HTMLMediaElement): boolean =>
  *   reading none of its pixels.
  * - A Canvas's files painted one after another on its time play through it as one, in
  *   the Canvas's time (`playInSequence`; Cookbook 0064), its code loaded only for such
- *   a Canvas, the element handed out once it is set, so its listener is the first. HLS
- *   keeps to its first file.
+ *   a Canvas, the element handed out once it is set, so its listener is the first. A
+ *   stream keeps to its first file.
  */
 export function useMediaElement(
   media: MediaPlacement,
@@ -116,6 +129,7 @@ export function useMediaElement(
       );
 
     let hls: { destroy: () => void } | null = null;
+    let dash: { destroy: () => void } | null = null;
     /*
      * hls.js empties every text track on the element as it attaches (its captions'
      * `_cleanTracks`), the Manifest's too: their cues wait for it (`attached`).
@@ -154,9 +168,7 @@ export function useMediaElement(
            * asked for.
            */
           instance.on(Hls.Events.ERROR, (_event, { fatal }) => {
-            if (!fatal) return;
-            failedStreams.add(video);
-            video.dispatchEvent(new Event(STREAM_FAILED));
+            if (fatal) streamGaveUp(video);
           });
           instance.loadSource(media.src);
           instance.attachMedia(video);
@@ -166,6 +178,30 @@ export function useMediaElement(
         .catch(() => {
           if (!canceled) video.src = media.src;
         });
+    } else if (isDash(media.src, media.format)) {
+      // No browser plays DASH itself: where its player cannot load, nothing plays.
+      void import("./dash/player").then(
+        ({ playDash }) => {
+          if (canceled) return;
+          dash = playDash(video, media.src, {
+            request: () => requestRef.current,
+            language: languageRef.current,
+            captions: (track, url) =>
+              loadVtt(url, requestRef.current)
+                .then((text) => {
+                  if (!canceled) addCues(track, text);
+                })
+                .catch(() => undefined),
+            cues: (track, cues) => (canceled ? [] : addBlocks(track, cues)),
+            failed: () => {
+              if (!canceled) streamGaveUp(video);
+            },
+          });
+        },
+        () => {
+          if (!canceled) streamGaveUp(video);
+        },
+      );
     } else {
       video.src = media.src;
     }
@@ -207,7 +243,11 @@ export function useMediaElement(
     if (
       segments &&
       segments.length > 1 &&
-      !segments.some((segment) => isHls(segment.src, segment.format))
+      !segments.some(
+        (segment) =>
+          isHls(segment.src, segment.format) ||
+          isDash(segment.src, segment.format),
+      )
     ) {
       void import("./sequence").then(({ playInSequence }) => {
         if (canceled) return;
@@ -223,6 +263,7 @@ export function useMediaElement(
       video.pause();
       undoSequence?.();
       hls?.destroy();
+      dash?.destroy();
       video.removeAttribute("src");
       video.load();
       video.remove();
@@ -264,13 +305,25 @@ function whenSettled(element: HTMLTrackElement, then: () => void): void {
  * has no cues to make (a test's DOM).
  */
 export function addCues(track: TextTrack | undefined, text: string): void {
-  if (!track || typeof VTTCue === "undefined") return;
-  for (const { id, start, end, settings, raw } of vttBlocks(text)) {
+  addBlocks(track, vttBlocks(text));
+}
+
+/**
+ * Cues on a track, each written as a WebVTT file writes one (its settings, and its text
+ * with its tags), as the DASH player gives a stream's own: the cues made, in order.
+ */
+export function addBlocks(
+  track: TextTrack | undefined,
+  blocks: Array<Omit<VttBlock, "id"> & { id?: string }>,
+): VTTCue[] {
+  if (!track || typeof VTTCue === "undefined") return [];
+  return blocks.map(({ id, start, end, settings, raw }) => {
     const cue = new VTTCue(start, end, raw);
-    cue.id = id;
+    if (id) cue.id = id;
     settle(cue, settings);
     track.addCue(cue);
-  }
+    return cue;
+  });
 }
 
 /** A cue's settings, each as far as the browser takes it, else its default. */

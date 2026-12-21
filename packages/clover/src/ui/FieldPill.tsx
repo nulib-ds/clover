@@ -8,6 +8,7 @@ import { Steps, type StepsModel } from "./Steps";
 import { Tip } from "./Tip";
 import { visuallyHidden } from "./visuallyHidden";
 import { languageProps } from "../i18n/direction";
+import { useLandmarkLabelledBy } from "../i18n/rootName";
 
 export interface FieldPillProps {
   /** The field's id, for its label. */
@@ -57,11 +58,12 @@ export const FieldPill = forwardRef<HTMLInputElement, FieldPillProps>(
     const { t, langOf } = useCloverTranslation();
     const search = t("commonSearch");
     const clear = t("contentSearchClear");
+    const labelledBy = useLandmarkLabelledBy(`${id}-label`);
     return (
       <form
         role="search"
-        // A `search` landmark named by its field's label (WCAG 1.3.1).
-        aria-labelledby={`${id}-label`}
+        // A `search` landmark named by its field's label, then its root's name (WCAG 1.3.1).
+        aria-labelledby={labelledBy}
         className={join("clover-field-pill", classes.form)}
         data-size={size}
         onSubmit={(event) => {

@@ -4,10 +4,14 @@ import {
   AS_CLAUDE,
   BOOK,
   CLOSED_PICTURES,
+  DASH_TITLE,
   FIXTURES,
   GONE,
+  LIMITED_PAGES,
+  LIMITED_TITLE,
   LOCAL_BASEMAP,
   LOCAL_BOOK,
+  LOCAL_DASH,
   LOCAL_LOGOS,
   LOCAL_ORIGIN,
   LOCAL_PICTURES,
@@ -44,6 +48,8 @@ import {
   displayedWork,
   fixture,
   json,
+  limitedPictures,
+  limitedSeen,
   missing,
   open,
   others,
@@ -365,6 +371,54 @@ test.describe("what the page may not load, read by the viewer's own server", () 
     expect(said.endsWith(`\n\n${READ_BY_SERVER}`)).toBe(true);
     expect(said).not.toContain("did not let");
     expect(await displayedWork(page)).toMatchObject({ id: LOCAL_PICTURES });
+    await expect(viewer.locator("#status")).toBeEmpty();
+  });
+
+  test("reads a publisher that answers only so much at once no faster than it allows, and shows it all", async ({
+    page,
+  }, { project }) => {
+    // Its own publisher, which no test in another browser asks at the same time.
+    const run = `${project.name}-${Date.now()}`;
+    await open(page, {
+      content: limitedPictures(run),
+      policy: "closed",
+      can: WITH_SERVER,
+    });
+    const viewer = app(page);
+    await expect(
+      viewer.getByRole("heading", { level: 2, name: LIMITED_TITLE }),
+    ).toBeVisible();
+    const figure = viewer.locator("figure.clover-canvas");
+    await expect(figure).toHaveAttribute("data-status", "ready");
+
+    // Every one of Items' pictures comes, what the publisher refused asked once more.
+    const pictures = viewer
+      .getByRole("listbox", { name: "Items" })
+      .locator("img");
+    await expect(pictures).toHaveCount(LIMITED_PAGES);
+    for (const picture of await pictures.all()) {
+      await picture.scrollIntoViewIfNeeded();
+      await expect
+        .poll(
+          () =>
+            picture.evaluate((image: HTMLImageElement) => image.naturalWidth),
+          { timeout: 15_000 },
+        )
+        .toBe(64);
+    }
+
+    // Asked two at once, then one more after a round of answers, which the publisher
+    // refused once: from then on never more than it answers.
+    const seen = (await (await page.request.get(limitedSeen(run))).json()) as {
+      answered: number;
+      refused: number;
+    };
+    expect(seen.answered).toBeGreaterThan(LIMITED_PAGES);
+    expect(seen.refused).toBeLessThanOrEqual(1);
+
+    // The conversation is told who read it, and of no request answered with an error.
+    await expect.poll(() => told(page)).toContain(READ_BY_SERVER);
+    expect(await told(page)).not.toContain("with an error");
     await expect(viewer.locator("#status")).toBeEmpty();
   });
 
@@ -835,6 +889,43 @@ test.describe("a Video, a Sound, streaming media and the Map component, through 
       ),
     ).toEqual([]);
     // A stream comes as it is asked for: the page says nothing of a file being read.
+    await expect(viewer.locator("#status")).toBeEmpty();
+    await toldReadByServer(page);
+  });
+
+  test("loads an MPEG-DASH stream, its MPD and its parts read by the server", async ({
+    page,
+  }) => {
+    const loaded = loadedFrom(page, ["/media/"]);
+    await open(page, { content: LOCAL_DASH, ...AS_CLAUDE });
+    const viewer = app(page);
+    await expect(
+      viewer.getByRole("heading", { level: 2, name: DASH_TITLE }),
+    ).toBeVisible();
+    // Clover's DASH player feeds the element what the server read, through a `blob:` address.
+    await expect
+      .poll(() => media(page), { timeout: 30_000 })
+      .toEqual({
+        from: "blob",
+        loaded: true,
+        long: 6,
+        paused: true,
+        failed: false,
+      });
+    await expect(
+      viewer.getByText("This video could not be loaded."),
+    ).toHaveCount(0);
+    // The MPD, the initialization and the part at the play head; the rest once it plays.
+    for (const name of ["video.mpd", "init.mp4", "part-0.m4s"])
+      expect(await read(page, `${LOCAL_ORIGIN}/media/stream/${name}`)).toBe(
+        true,
+      );
+    expect(loaded).toEqual([]);
+    expect(
+      (await violations(page)).filter(
+        ({ directive }) => directive !== "connect-src",
+      ),
+    ).toEqual([]);
     await expect(viewer.locator("#status")).toBeEmpty();
     await toldReadByServer(page);
   });

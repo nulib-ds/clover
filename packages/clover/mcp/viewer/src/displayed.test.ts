@@ -252,6 +252,122 @@ describe("trackDisplayed", () => {
     });
   });
 
+  it("says a Manifest the Viewer moved to after a Collection opened on the same one was chosen", async () => {
+    const { displayed, last } = tracker({
+      [COLLECTION]: () => json(collection),
+      [NEXT_PAGE]: () =>
+        json({
+          ...nextPage,
+          items: [member(FIRST, "First"), member(THIRD, "Third")],
+        }),
+    });
+
+    await displayed.fetch(COLLECTION);
+    displayed.shows(FIRST);
+    // A Collection entered, whose first member is the Manifest already shown.
+    await displayed.fetch(NEXT_PAGE);
+    displayed.shows(FIRST);
+    // So the next move is someone's, not the Collection's default.
+    displayed.shows(THIRD);
+
+    expect(last()).toMatchObject({
+      source: "collection-selection",
+      work: { id: THIRD },
+    });
+  });
+
+  it("says the Gallery's grid shows the Collection, until a cell opens a Manifest over it", async () => {
+    const { displayed, said, last } = tracker({
+      [COLLECTION]: () => json(collection),
+      [FIRST]: () => json(manifest(FIRST, "First")),
+      [SECOND]: () => json(manifest(SECOND, "Second")),
+    });
+    displayed.grid(true);
+
+    await displayed.fetch(COLLECTION);
+    // The Root opens the first member behind the grid, which is still all that shows.
+    await displayed.fetch(FIRST);
+    displayed.shows(FIRST);
+    expect(last()).toMatchObject({
+      source: "content",
+      work: { id: COLLECTION, type: "Collection" },
+    });
+    expect(said).toHaveLength(1);
+
+    // The first cell, opened: the Manifest the Root opened, now someone's choice.
+    displayed.grid(false);
+    expect(last()).toMatchObject({
+      source: "collection-selection",
+      work: { id: FIRST, label: "First" },
+    });
+
+    // Closed, the grid again. Another cell, opened: its own Manifest.
+    displayed.grid(true);
+    expect(last()).toMatchObject({
+      source: "content",
+      work: { id: COLLECTION },
+    });
+    displayed.grid(false);
+    displayed.shows(SECOND);
+    await displayed.fetch(SECOND);
+    expect(last()).toMatchObject({
+      source: "collection-selection",
+      work: { id: SECOND, label: "Second" },
+    });
+  });
+
+  it("says the Gallery's grid shows a Collection entered from its lightbox, once it closes", async () => {
+    const TOP = "https://api.example.org/collections?as=iiif";
+    const { displayed, last } = tracker({
+      [TOP]: () =>
+        json({
+          id: TOP,
+          type: "Collection",
+          label: { none: ["Every collection"] },
+          items: [
+            { id: COLLECTION, type: "Collection", label: collection.label },
+          ],
+        }),
+      [COLLECTION]: () => json(collection),
+      [FIRST]: () => json(manifest(FIRST, "First")),
+    });
+    displayed.grid(true);
+
+    // Clover finds a first Manifest in the Collection inside: the grid is still the top's.
+    await displayed.fetch(TOP);
+    await displayed.fetch(COLLECTION);
+    await displayed.fetch(FIRST);
+    displayed.shows(FIRST);
+    expect(last()).toMatchObject({ source: "content", work: { id: TOP } });
+
+    // Its cell, opened: Clover enters it, and opens its first Manifest again.
+    displayed.grid(false);
+    await displayed.fetch(COLLECTION);
+    await displayed.fetch(FIRST);
+    displayed.shows(FIRST);
+    expect(last()).toMatchObject({ work: { id: FIRST } });
+
+    // Closed, the grid behind it is the Collection entered.
+    displayed.grid(true);
+    expect(last()).toMatchObject({
+      source: "collection-selection",
+      work: { id: COLLECTION, type: "Collection", label: "Search results" },
+    });
+
+    // Opened again, on its second member: chosen, not the Collection's default.
+    displayed.grid(false);
+    displayed.shows(SECOND);
+    expect(last()).toMatchObject({
+      source: "collection-selection",
+      work: { id: SECOND },
+    });
+
+    // Given something else, it forgets the Collection entered: the grid is what is given.
+    displayed.reset(manifest(THIRD, "Third"));
+    displayed.grid(true);
+    expect(last()).toMatchObject({ source: "content", work: { id: THIRD } });
+  });
+
   it("finds a Manifest by the address it was asked for at", async () => {
     const asked = "https://example.org/redirected";
     const { displayed, last } = tracker({
@@ -799,6 +915,30 @@ describe("trackDisplayed, of every resource the Viewer opens", () => {
         metadata: [],
         partOf: [],
       },
+    });
+  });
+
+  it("says the Gallery's grid shows annotations given it, and a cell the Manifest it opens for them", async () => {
+    const { displayed, last } = tracker({
+      [NOTES_PAGE]: () => json(notes()),
+      [FIRST]: () => json(manifest(FIRST, "First")),
+    });
+    displayed.grid(true);
+
+    await displayed.fetch(NOTES_PAGE);
+    await displayed.fetch(FIRST);
+    displayed.status("ready");
+    displayed.shows(FIRST);
+    expect(last()).toMatchObject({
+      source: "content",
+      work: { id: NOTES_PAGE, type: "AnnotationPage" },
+    });
+
+    displayed.grid(false);
+    expect(last()).toMatchObject({
+      source: "annotations",
+      work: { id: FIRST },
+      annotations: { id: NOTES_PAGE },
     });
   });
 

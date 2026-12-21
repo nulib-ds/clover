@@ -21,6 +21,8 @@ import {
   fixture,
   json,
   open,
+  pixelAt,
+  sent,
   violations,
 } from "./host";
 
@@ -54,6 +56,27 @@ const GROUND = {
   ],
 };
 const titled = { part: "Label", props: { as: "h2" } };
+
+/** A painting described, its Canvases too, with no summary and no homepage. */
+const DESCRIBED = {
+  resource: `${LOCAL}/0029-metadata-anywhere.json`,
+  parts: [
+    titled,
+    { part: "Summary" },
+    { part: "Homepage" },
+    { part: "Body" },
+    { part: "Metadata" },
+  ],
+};
+
+/** What the app last told the conversation is displayed, as the model reads it. */
+const toldLast = async (page: Page) => {
+  const { context } = await sent(page);
+  const last = context.at(-1) as
+    | { content?: { type: string; text?: string }[] }
+    | undefined;
+  return last?.content?.[0]?.text ?? "";
+};
 
 /** A record with metadata and a required statement, as Cookbook 0029 gives one. */
 const RECORD = `${LOCAL}/0029-metadata-anywhere.json`;
@@ -200,6 +223,27 @@ test("lays out a layout's parts one under the next, and gives no room to one wit
   expect(title.left).toBeGreaterThan(0);
   expect(await overflow(page)).toBe(0);
   expect(await violations(page)).toEqual([]);
+});
+
+/*
+ * The page takes off the browser's margins, never those Clover gives its own words: its
+ * rule was in a layer that came after Clover's, and won (2026-12-21).
+ */
+test("keeps the space Clover leaves under a Canvas's label, in its information", async ({
+  page,
+}) => {
+  await open(page, { preview: { layout: DESCRIBED } });
+  await drawn(page);
+  const viewer = app(page);
+  await viewer.getByRole("button", { name: "About" }).click();
+  const label = viewer.locator(".clover-canvas-caption-label");
+  await expect(label).toHaveText("Painting under natural light");
+  // `--clover-space-s`, as the caption's styles have it.
+  expect(
+    await label.evaluate((element) =>
+      Math.round(parseFloat(getComputedStyle(element).marginBlockEnd)),
+    ),
+  ).toBe(10);
 });
 
 /*
@@ -578,15 +622,127 @@ test.describe("a resource made in the conversation, as JSON", () => {
     const cells = viewer.getByRole("option");
     await expect(cells).toHaveCount(2);
     await expect(cells.first()).toContainText(BOOK_TITLE);
+    // The grid is what the conversation is told is displayed, never the member the
+    // Root opens behind it.
     await expect
       .poll(() => displayedWork(page))
       .toMatchObject({ type: "Collection", label: title });
     expect(await violations(page)).toEqual([]);
-    // A cell opens its Manifest in the lightbox.
+    // A cell opens its Manifest in the lightbox: that one, chosen.
     await cells.first().click();
     await drawn(page);
+    await expect
+      .poll(() => displayedWork(page))
+      .toMatchObject({ type: "Manifest", label: BOOK_TITLE });
+    expect(await toldLast(page)).toMatch(
+      /^The user has navigated to this Manifest/,
+    );
     expect(await violations(page)).toEqual([]);
+    // Closed, the grid again: the Collection, with its member loaded behind it.
+    await viewer
+      .getByRole("dialog")
+      .getByRole("button", { name: "Close", exact: true })
+      .click();
+    await expect(viewer.getByRole("dialog")).toHaveCount(0);
+    await expect
+      .poll(() => displayedWork(page))
+      .toMatchObject({ type: "Collection", label: title });
   });
+});
+
+test("opens the Gallery's lightbox on the host's ground, nothing behind it showing through", async ({
+  page,
+}) => {
+  await open(page, {
+    preview: {
+      resource: {
+        "@context": "http://iiif.io/api/presentation/3/context.json",
+        id: "https://iiif.example.org/made/collection",
+        type: "Collection",
+        label: { en: ["Two books, found"] },
+        items: [
+          { id: LOCAL_BOOK, type: "Manifest", label: { en: [BOOK_TITLE] } },
+          {
+            id: LOCAL_SECOND,
+            type: "Manifest",
+            label: { en: [SECOND_TITLE] },
+          },
+        ],
+      },
+    },
+    theme: "dark",
+  });
+  // The host's page on one of the grounds it gives, Claude's dark gray, which Clover's
+  // dark palette's own (#111113) is not: the browser's own dark is too near it to tell.
+  const GROUND = [38, 38, 36];
+  await page.evaluate(() => {
+    document.documentElement.style.background = "#262624";
+  });
+  await answered(page);
+  const viewer = app(page);
+  await expect(viewer.locator("html")).toHaveAttribute("data-host-ground", "");
+  await viewer.getByRole("option").first().click();
+  await expect(viewer.getByRole("dialog")).toBeVisible();
+  await drawn(page);
+
+  // The lightbox's panel paints no ground (Mat, 2026-12-19: "transparency should be
+  // default"), and the rest of the Gallery is out of sight behind it.
+  const look = async () =>
+    (await appFrame(page)).evaluate(() => {
+      const gallery = document.querySelector(".clover-template-gallery")!;
+      const opacity = (selector: string) =>
+        getComputedStyle(gallery.querySelector(`:scope > ${selector}`)!)
+          .opacity;
+      const panel = gallery.querySelector(".clover-template-lightbox-content");
+      return {
+        lightbox: gallery.getAttribute("data-lightbox"),
+        panel: panel && getComputedStyle(panel).backgroundColor,
+        header: opacity(".clover-template-gallery-header"),
+        grid: opacity(".clover-items"),
+      };
+    });
+  expect(await look()).toEqual({
+    lightbox: "open",
+    panel: "rgba(0, 0, 0, 0)",
+    header: "0",
+    grid: "0",
+  });
+
+  // A point in the panel's own room, before Back, and one beside the frame, on the
+  // host's page: the same color, the host's ground.
+  const panel = (await viewer
+    .locator(".clover-template-lightbox-content")
+    .boundingBox())!;
+  const frame = (await page.locator("#app").boundingBox())!;
+  const inside = await pixelAt(
+    page,
+    Math.round(panel.x + 4),
+    Math.round(panel.y + 4),
+  );
+  const outside = await pixelAt(
+    page,
+    Math.round(frame.x - 8),
+    Math.round(panel.y + 4),
+  );
+  for (const [at, value] of inside.entries()) {
+    expect(Math.abs(value - outside[at])).toBeLessThanOrEqual(2);
+    expect(Math.abs(value - GROUND[at])).toBeLessThanOrEqual(2);
+  }
+
+  // Closed, the grid in sight again (by its opacity: a locator counts one of 0 as
+  // visible), and focus back on the cell that opened it.
+  await viewer
+    .getByRole("dialog")
+    .getByRole("button", { name: "Close", exact: true })
+    .click();
+  await expect(viewer.getByRole("dialog")).toHaveCount(0);
+  expect(await look()).toEqual({
+    lightbox: null,
+    panel: null,
+    header: "1",
+    grid: "1",
+  });
+  await expect(viewer.getByRole("option").first()).toBeFocused();
 });
 
 test("opens at an annotation made in the conversation, picked, with its words on the Body", async ({
@@ -710,6 +866,19 @@ test.describe("a layout fitted to the question", () => {
     const [body, side] = await boxes(page, "clover-body, clover-annotations");
     expect(side.left).toBeGreaterThanOrEqual(body.right);
     expect(side.top).toBeLessThan(body.bottom);
+    // Spaced as Clover's templates are (`space.ts`): the title `m` over the Split, and
+    // the list the region's inset from the bar, clear of the area its handle takes to
+    // grab, as Default's Panel is from its Body, while the Body runs to the bar.
+    const [title, split] = await boxes(page, "clover-label > *, clover-split");
+    expect(split.top - title.bottom).toBe(16);
+    const inset = await viewer
+      .locator("#annotations-pane")
+      .evaluate((pane) =>
+        parseFloat(getComputedStyle(pane).paddingInlineStart),
+      );
+    expect(inset).toBeCloseTo(25.888, 1);
+    expect(side.left - body.right).toBeGreaterThanOrEqual(Math.floor(inset));
+    expect(body.left).toBe(split.left);
     expect(await overflow(page)).toBe(0);
     expect(await violations(page)).toEqual([]);
   });
@@ -770,6 +939,16 @@ test.describe("a layout fitted to the question", () => {
     await expect(
       listed.locator(".clover-annotations-text", { hasText: COMMENT }),
     ).toBeVisible();
+    // Its list the region's inset, a small screen's, in from its inner edge, where its
+    // grip is.
+    await expect(viewer.locator("#annotations-pane")).not.toHaveAttribute(
+      "data-shutting",
+    );
+    const [pane, list] = await boxes(
+      page,
+      "#annotations-pane, clover-annotations",
+    );
+    expect(list.left - pane.left).toBeGreaterThanOrEqual(16);
     expect(await overflow(page)).toBe(0);
     expect(await violations(page)).toEqual([]);
   });
@@ -821,10 +1000,19 @@ test("moves nothing by itself where the system asks for less motion", async ({
 
 /**
  * The figure shown over a view numbered by its place, as its style gives it: the text,
- * then what assistive technology is given of it, which is nothing.
+ * then what assistive technology is given of it, which is nothing. Firefox gives the
+ * style as written, `attr(aria-label)`, where Chromium and WebKit give the text it comes
+ * to, so the attribute is read in its place. It shows the figure and leaves it unread
+ * all the same (2026-12-18: a screenshot of each browser, and Firefox's own
+ * accessibility tree, the figure's text empty in the group named by it).
  */
 const shownOver = (view: Locator) =>
-  view.evaluate((element) => getComputedStyle(element, "::before").content);
+  view.evaluate((element) =>
+    getComputedStyle(element, "::before").content.replace(
+      /^attr\(\s*([\w-]+)\s*\)/,
+      (_, name: string) => JSON.stringify(element.getAttribute(name) ?? ""),
+    ),
+  );
 
 test.describe("resources side by side with the same label", () => {
   const preview = {
@@ -864,19 +1052,33 @@ test.describe("resources side by side with the same label", () => {
     expect(await violations(page)).toEqual([]);
   });
 
-  test("are not numbered where their labels differ", async ({ page }) => {
+  // Every view side by side is numbered (Mat, 2026-12-18: "Number each view"), so each
+  // view's landmarks are told from the next's by it.
+  test("are numbered all the same where their labels differ, each Root a group so named", async ({
+    page,
+  }) => {
     await open(page, {
       preview: { resources: [LOCAL_BOOK, LOCAL_SECOND], needs: ["compare"] },
     });
     const { answer } = await answered(page);
-    expect(JSON.stringify(answer.notes)).not.toMatch(/same label|numbered/);
-    const viewer = app(page);
-    await expect(
-      viewer.getByRole("heading", { level: 2, name: SECOND_TITLE }),
-    ).toBeVisible();
-    await expect(viewer.getByRole("group", { name: /^\d \/ \d$/ })).toHaveCount(
-      0,
+    expect(JSON.stringify(answer.notes)).not.toMatch(/same label/);
+    expect(answer.notes).toContain(
+      "Numbered each view by its place, 1 / 2 to 2 / 2, over it and to a screen reader, in `resources`' order.",
     );
+    const viewer = app(page);
+    for (const [name, title] of [
+      ["1 / 2", BOOK_TITLE],
+      ["2 / 2", SECOND_TITLE],
+    ]) {
+      const view = viewer.getByRole("group", { name });
+      await expect(
+        view.getByRole("heading", { level: 2, name: title }),
+      ).toBeVisible();
+      expect(await view.evaluate((element) => element.localName)).toBe(
+        "clover-root",
+      );
+      expect(await shownOver(view)).toBe(`"${name}" / ""`);
+    }
   });
 });
 
@@ -1203,23 +1405,59 @@ test.describe("the layout on screen, exported as the answer gives it", () => {
   /** A page of the test host's own, as a person opens the file they saved. */
   const EXPORTED = "/exported/index.html";
 
-  /** What the view is to a reader: its parts in order, each with what it says. */
-  const read = async (view: Locator) =>
-    (await view.ariaSnapshot())
-      .split("\n")
+  /**
+   * What the view is to a reader: its parts in order, each with what it says. Views side
+   * by side are numbered by a conversation, each a group so named, its landmarks after it
+   * ("Items 1 / 2"), and named by a page as it likes: here as they read without.
+   */
+  const read = async (view: Locator) => {
+    const lines: string[] = [];
+    let group = false;
+    for (const line of (await view.ariaSnapshot()).split("\n")) {
+      if (!line.startsWith("  ")) group = false;
+      if (/^- group "\d \/ \d":$/.test(line)) {
+        group = true;
+        continue;
+      }
       // Full screen is a page's to give, never a conversation's (`NO_FULL_SCREEN`).
-      .filter((line) => !/^\s*- button "Full screen"/.test(line));
+      if (/^\s*- button "Full screen"/.test(line)) continue;
+      lines.push(
+        (group ? line.slice(2) : line).replace(/ \d \/ \d"(?=:?$)/, '"'),
+      );
+    }
+    return lines;
+  };
 
-  /** And how it lies across the page: the edges of each title and each Body. */
-  const across = (page: Frame | Page) =>
-    page.evaluate(() =>
-      [...document.querySelectorAll("main h2, main figure.clover-canvas")].map(
-        (element) => {
-          const { left, right } = element.getBoundingClientRect();
-          return [Math.round(left), Math.round(right)];
-        },
-      ),
-    );
+  /**
+   * And how it lies on the page: the edges of each title and each Body, across it; the
+   * space between the two, which the layout gives (`space.ts`), down it; and the margins
+   * of each heading and paragraph, Clover's own. A Body's height is the frame's to give,
+   * or the window's.
+   */
+  const lies = (page: Frame | Page) =>
+    page.evaluate(() => {
+      const boxes = (selector: string) =>
+        [...document.querySelectorAll(`main ${selector}`)].map((element) =>
+          element.getBoundingClientRect(),
+        );
+      const titles = boxes("h2");
+      const bodies = boxes("figure.clover-canvas");
+      return {
+        across: [...titles, ...bodies].map(({ left, right }) => [
+          Math.round(left),
+          Math.round(right),
+        ]),
+        between: bodies.map(({ top }, at) =>
+          Math.round(top - titles[at].bottom),
+        ),
+        // The app's own status is beside the layout, in a conversation alone.
+        margins: [
+          ...document.querySelectorAll(
+            "main > :not(#status) :is(h1, h2, h3, h4, h5, h6, p)",
+          ),
+        ].map((element) => getComputedStyle(element).margin),
+      };
+    });
 
   for (const [name, preview, count] of [
     [
@@ -1243,6 +1481,8 @@ test.describe("the layout on screen, exported as the answer gives it", () => {
       { resources: [LOCAL_BOOK, LOCAL_SECOND], needs: ["compare"] },
       2,
     ],
+    // Neither part its resource has nothing for takes a space between the two.
+    ["with parts its resource has nothing for", { layout: DESCRIBED }, 1],
   ] as const)
     test(`is that page, ${name}`, async ({ page }) => {
       await open(page, { preview });
@@ -1251,15 +1491,16 @@ test.describe("the layout on screen, exported as the answer gives it", () => {
       const shown = await read(app(page).locator("main > :not(#status)"));
       expect(shown.length).toBeGreaterThan(5);
       const frame = await appFrame(page);
-      const edges = await across(frame);
-      expect(edges).toHaveLength(2 * count);
+      const lay = await lies(frame);
+      expect(lay.across).toHaveLength(2 * count);
       const width = await frame.evaluate(() => innerWidth);
 
       const result = await page.request.get("/tool.json", {
         params: {
           name: "clover_export_layout",
           arguments: JSON.stringify({
-            layout: answer.layout,
+            // A layout shown as the call gave it is not given back: the model has it.
+            layout: answer.layout ?? ("layout" in preview && preview.layout),
             title: "What was shown",
             formats: ["html"],
           }),
@@ -1291,7 +1532,7 @@ test.describe("the layout on screen, exported as the answer gives it", () => {
       const main = page.locator("main > *");
       await expect(main.locator("figure.clover-canvas")).toHaveCount(count);
       await expect.poll(() => read(main)).toEqual(shown);
-      await expect.poll(() => across(page)).toEqual(edges);
+      await expect.poll(() => lies(page)).toEqual(lay);
       expect(errors).toEqual([]);
     });
 });

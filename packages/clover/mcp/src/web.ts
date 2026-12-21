@@ -28,6 +28,7 @@ import type {
 } from "@modelcontextprotocol/server";
 import { NotPublic } from "./guard";
 import {
+  MOST_AGAIN,
   WEB_META_KEY,
   type WebAnswer,
   type WebRefusal,
@@ -182,6 +183,34 @@ const partOf = (response: Response): Pick<WebAnswer, "from" | "of"> => {
   };
 };
 
+/** The statuses a site asks to be asked less with: too many requests, and too busy. */
+const ASKED_LESS = new Set([429, 503]);
+
+/**
+ * A date as HTTP writes one (RFC 9110): a day's name, then the date and the time in GMT.
+ * Only such a text is read as a date, as `Date.parse` takes "1.5" for one.
+ */
+const HTTP_DATE = /^[A-Za-z]{3,9}, [\w -]{9,11} \d{2}:\d{2}:\d{2} GMT$/;
+
+/**
+ * How long a site asks to be left before it is asked again, where it asked to be asked
+ * less: its `Retry-After`, a number of seconds or a date (RFC 9110), as seconds from
+ * now, no more than a day (`MOST_AGAIN`). Wikimedia's robot policy asks that it be
+ * respected; the app waits it out before it asks there again (`through-server.ts`).
+ */
+const againOf = (response: Response): Pick<WebAnswer, "again"> => {
+  if (!ASKED_LESS.has(response.status)) return {};
+  const said = (response.headers.get("retry-after") ?? "").trim();
+  const seconds = /^\d{1,10}$/.test(said)
+    ? Number(said)
+    : HTTP_DATE.test(said)
+      ? Math.ceil((Date.parse(said) - Date.now()) / 1000)
+      : Number.NaN;
+  return Number.isFinite(seconds)
+    ? { again: Math.min(Math.max(seconds, 0), MOST_AGAIN) }
+    : {};
+};
+
 /**
  * An answer's bytes, or why they are not passed on: there are more of them than are, or
  * they are a web page, told by its type and its first characters, as they come, so no
@@ -283,7 +312,7 @@ export const readWeb = async (
       return answered(
         response.ok
           ? { refused: "page" }
-          : { status: response.status, bytes: 0 },
+          : { status: response.status, bytes: 0, ...againOf(response) },
       );
     return answered(
       {
@@ -291,6 +320,7 @@ export const readWeb = async (
         bytes: bytes.byteLength,
         ...(range && partOf(response)),
         ...movedTo(response, request.address),
+        ...againOf(response),
       },
       { type: typeOf(response), bytes },
     );

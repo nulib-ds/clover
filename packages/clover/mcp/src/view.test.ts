@@ -136,6 +136,11 @@ describe("a checked layout as the elements the viewer app builds", () => {
         {
           tag: "clover-root",
           attrs: { "iiif-content": ADDRESS, language: "fr" },
+          style: [
+            ["display", "flex"],
+            ["flex-direction", "column"],
+            ["gap", "var(--clover-space-m)"],
+          ],
           children: [
             {
               tag: "header",

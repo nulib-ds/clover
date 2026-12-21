@@ -504,6 +504,25 @@ describe("What the service records", () => {
     expect(lastOf(lines)).toMatchObject({ via: "resource", outcome: "ok" });
     await close();
 
+    // A site that asked to be asked less: its status, and how long it asked to be left.
+    const busy = await connect({
+      fetch: async () =>
+        new Response("<html><h1>Too many requests</h1></html>", {
+          status: 429,
+          headers: { "content-type": "text/html", "retry-after": "2" },
+        }),
+    });
+    await busy.client.readResource({ uri: picture });
+    expect(lastOf(busy.lines)).toMatchObject({
+      event: "read",
+      outcome: "failed",
+      status: 429,
+      again: 2,
+      host: "images.example.org",
+      bytes: 0,
+    });
+    await busy.close();
+
     // The guard's refusal: nothing of where a private address is.
     const guarded = await connect({ fetch: guardedFetch() });
     await guarded.client.readResource({

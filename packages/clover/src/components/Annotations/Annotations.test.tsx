@@ -748,7 +748,7 @@ describe("Annotations, every Canvas's (scope all)", () => {
       screen.getByRole("checkbox", { name: "Hide annotations" }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("region", { name: "Newspaper layout markup" }),
+      screen.queryByRole("group", { name: "Newspaper layout markup" }),
     ).toBeNull();
     expect(
       screen.getAllByRole("heading").map((heading) => heading.textContent),
@@ -811,13 +811,15 @@ describe("Annotations, every Canvas's (scope all)", () => {
      */
     expect(screen.getAllByRole("checkbox")).toHaveLength(1);
     const hide = screen.getByRole("checkbox", { name: "Hide annotations" });
-    expect(screen.queryByRole("region", { name: "Comments" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Comments" })).toBeNull();
     expect(
       screen.getAllByRole("heading").map((heading) => heading.textContent),
     ).toEqual(["Page 1", "Page 2", "Page 3"]);
+    // Each Canvas's a group named by it, never a landmark (Mat, 2026-12-18).
+    expect(screen.queryByRole("region")).toBeNull();
     // Page 3's in its pages' order: its tag, then its comment.
     expect(
-      within(screen.getByRole("region", { name: "Page 3" }))
+      within(screen.getByRole("group", { name: "Page 3" }))
         .getAllByRole("listitem")
         .map((entry) => entry.textContent),
     ).toEqual([
@@ -1221,13 +1223,13 @@ describe("Annotations, with georeferenced images", () => {
     await screen.findByRole("radio", {
       name: "Evanston, Illinois | 1920 | sanborn01857_004 p17",
     });
-    const two = screen.getByRole("region", { name: "Sheet 28" });
+    const two = screen.getByRole("group", { name: "Sheet 28" });
     // By sheet alone: no heading of a page's label, whatever each is for.
     expect(
       screen.getAllByRole("heading").map((heading) => heading.textContent),
     ).toEqual(["Sheet 17", "Sheet 24", "Sheet 28", "Sheet 115"]);
-    expect(screen.queryByRole("region", { name: "Georeferences" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Notes" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Georeferences" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Notes" })).toBeNull();
     expect(document.querySelector(".clover-annotations-places")).toBeNull();
     // Sheet 28's two maps first, each its picture with the map's pin over its corner,
     // then its annotation.
@@ -1252,7 +1254,7 @@ describe("Annotations, with georeferenced images", () => {
      * saying, before it is chosen, that it opens the map (WCAG 3.2.2).
      */
     const find = within(
-      screen.getByRole("region", { name: "Sheet 24" }),
+      screen.getByRole("group", { name: "Sheet 24" }),
     ).getByRole("radio", {
       name: "Evanston, Illinois | 1920 | sanborn01857_004 p24",
     });
@@ -1283,7 +1285,7 @@ describe("Annotations, with georeferenced images", () => {
     expect(find).toBeChecked();
     expect(find.closest("li")).toHaveAttribute("data-selected", "true");
     // Its sheet is the Canvas in view now.
-    expect(screen.getByRole("region", { name: "Sheet 24" })).toHaveAttribute(
+    expect(screen.getByRole("group", { name: "Sheet 24" })).toHaveAttribute(
       "aria-current",
       "true",
     );

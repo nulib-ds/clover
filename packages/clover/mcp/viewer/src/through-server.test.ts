@@ -9,12 +9,14 @@ import {
   type HostWay,
   imagesThroughServer,
   MOST_AT_ONCE,
+  MOST_PAUSE,
   NotPassed,
   type Passed,
   type Reads,
   responseOf,
   SERVER_DID_NOT_READ,
   serverAsks,
+  SITE_AT_ONCE,
   throughHost,
   webOrServer,
 } from "./through-server";
@@ -162,34 +164,291 @@ describe("asking the server", () => {
       expect((await asks(at)(ADDRESS)).at).toBeUndefined();
   });
 
-  it("asks only so much at once, and the rest in turn", async () => {
-    const waiting: Array<(result: { contents?: unknown }) => void> = [];
+  /**
+   * Reads that wait to be answered, by the address each asks for, in turn, and let go
+   * where their signal does.
+   */
+  const held = () => {
+    const waiting: Array<{
+      address: string;
+      answer: (result: { contents?: unknown }) => void;
+    }> = [];
     const reads = vi.fn<Reads>(
-      () => new Promise((answered) => waiting.push(answered)),
+      (uri, signal) =>
+        new Promise((answer, failed) => {
+          const entry = { address: webRequestOf(uri)!.address, answer };
+          waiting.push(entry);
+          signal?.addEventListener(
+            "abort",
+            () => {
+              const at = waiting.indexOf(entry);
+              if (at >= 0) waiting.splice(at, 1);
+              failed(signal.reason);
+            },
+            { once: true },
+          );
+        }),
     );
+    /** Answers the first read waiting for an address on a site, or the first of all. */
+    const answer = (result = passes(), site?: string) => {
+      const at = site
+        ? waiting.findIndex(({ address }) => address.startsWith(site))
+        : 0;
+      const [read] = waiting.splice(at, 1);
+      read.answer(result);
+    };
+    /** How many reads of a site are under way. */
+    const under = (site: string) =>
+      waiting.filter(({ address }) => address.startsWith(site)).length;
+    return { reads, waiting, answer, under };
+  };
+
+  /**
+   * Answers each read as it is asked, in turn, until all that was asked has settled,
+   * moving fake timers on between answers where they are in use; `each` sees each turn.
+   */
+  const drain = async (
+    { waiting, answer }: ReturnType<typeof held>,
+    settling: Promise<unknown>,
+    each: () => void = () => undefined,
+  ) => {
+    let done = false;
+    void settling.then(() => {
+      done = true;
+    });
+    for (let turns = 0; !done; turns += 1) {
+      if (turns > 1_000) throw new Error("Reads were left unanswered.");
+      each();
+      if (waiting.length) answer();
+      if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0);
+      else await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    return settling;
+  };
+
+  it("asks a site two at once to start, and one more at once for each round of answers", async () => {
+    const reading = held();
+    const { reads, answer, waiting } = reading;
     const asks = serverAsks(reads);
-    const all = Array.from({ length: MOST_AT_ONCE + 3 }, (_, at) =>
-      asks(`${ADDRESS}?${at}`),
+    const all = Array.from({ length: 12 }, (_, at) => asks(`${ADDRESS}?${at}`));
+    const settling = Promise.allSettled(all);
+    await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(SITE_AT_ONCE));
+    // One answer gives up its turn, and the next is asked.
+    answer();
+    await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(3));
+    // A round of two answers: three at once now.
+    answer();
+    await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(5));
+    // One that fails gives up its turn too, and says nothing of the site; nor does a
+    // site's own failure, which is no reason to ask it more.
+    answer(read({ refused: "slow" }));
+    await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(6));
+    answer(read({ status: 500, bytes: 0 }));
+    await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(7));
+    // Two answers since: with the failure, a round of three, which it is not.
+    answer();
+    await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(8));
+    answer();
+    await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(9));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(reads).toHaveBeenCalledTimes(9);
+    expect(waiting).toHaveLength(3);
+    const settled = await drain(reading, settling);
+    expect(
+      (settled as PromiseSettledResult<Passed>[]).filter(
+        ({ status }) => status === "rejected",
+      ),
+    ).toHaveLength(1);
+    expect(reads).toHaveBeenCalledTimes(12);
+  });
+
+  it("asks only so much at once in all, of every site together", async () => {
+    const reading = held();
+    const { reads, answer } = reading;
+    const asks = serverAsks(reads);
+    const sites = ["a", "b", "c", "d"].map(
+      (name) => `https://${name}.example.org`,
+    );
+    const all = sites.flatMap((site) =>
+      Array.from({ length: 3 }, (_, at) => asks(`${site}/${at}.jpg`)),
     );
     const settling = Promise.allSettled(all);
     await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(MOST_AT_ONCE));
-    waiting.shift()!(passes());
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(reads).toHaveBeenCalledTimes(MOST_AT_ONCE);
+    answer();
     await vi.waitFor(() =>
       expect(reads).toHaveBeenCalledTimes(MOST_AT_ONCE + 1),
     );
-    // One that fails gives up its turn too.
-    waiting.shift()!(read({ refused: "slow" }));
-    await vi.waitFor(() =>
-      expect(reads).toHaveBeenCalledTimes(MOST_AT_ONCE + 2),
-    );
-    while (waiting.length || reads.mock.calls.length < all.length) {
-      waiting.shift()?.(passes());
-      await Promise.resolve();
-    }
-    const settled = await settling;
-    expect(settled.filter(({ status }) => status === "rejected")).toHaveLength(
-      1,
-    );
+    await drain(reading, settling);
+    expect(reads).toHaveBeenCalledTimes(all.length);
+  });
+
+  it("reads once for everyone who asks for the same thing while it is read", async () => {
+    const { reads, answer } = held();
+    const asks = serverAsks(reads);
+    // A map's places, each showing its Manifest's picture.
+    const each = Array.from({ length: 11 }, () => asks(PICTURE));
+    await vi.waitFor(() => expect(reads).toHaveBeenCalledOnce());
+    answer(passes({ type: "image/jpeg", text: "jpeg" }));
+    const passed = await Promise.all(each);
+    expect(reads).toHaveBeenCalledOnce();
+    for (const one of passed)
+      expect(one).toEqual({
+        status: 200,
+        type: "image/jpeg",
+        blob: base64("jpeg"),
+      });
+    // What is asked once it has come is read again: it is not kept here.
+    const again = asks(PICTURE);
+    await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
+    answer();
+    await again;
+    // Nor is one asked for in other types, or another part of a file, the same read.
+    const kinds = [
+      asks(PICTURE, { accept: "image/webp" }),
+      asks(PICTURE, { range: [0, 9] }),
+    ];
+    await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(4));
+    answer();
+    answer();
+    await Promise.all(kinds);
+  });
+
+  it("lets go of a read everyone asked for only once everyone has let go", async () => {
+    const { reads, answer } = held();
+    const asks = serverAsks(reads);
+    const one = new AbortController();
+    const first = asks(PICTURE, { signal: one.signal });
+    const second = asks(PICTURE);
+    await vi.waitFor(() => expect(reads).toHaveBeenCalledOnce());
+    one.abort();
+    await expect(first).rejects.not.toBeInstanceOf(NotPassed);
+    // The other is still given what comes.
+    expect(reads.mock.calls[0][1]?.aborted).toBe(false);
+    answer();
+    await expect(second).resolves.toMatchObject({ status: 200 });
+
+    // And where both let go, so does the read.
+    const both = [new AbortController(), new AbortController()];
+    const asked = both.map(({ signal }) => asks(ADDRESS, { signal }));
+    const settling = Promise.allSettled(asked);
+    await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
+    both[0].abort();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(reads.mock.calls[1][1]?.aborted).toBe(false);
+    both[1].abort();
+    await vi.waitFor(() => expect(reads.mock.calls[1][1]?.aborted).toBe(true));
+    for (const each of await settling) expect(each.status).toBe("rejected");
+  });
+
+  describe("a site that asks to be asked less", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Too many requests, as the server passes it on, with the wait the site said. */
+    const tooMany = (again?: number) =>
+      read({ status: 429, bytes: 0, ...(again !== undefined && { again }) });
+
+    it("is asked one at a time after the wait it asked for, and once more for what it refused", async () => {
+      const { reads, answer, under } = held();
+      const asks = serverAsks(reads);
+      const first = asks(`${ORIGIN}/1.jpg`);
+      const second = asks(`${ORIGIN}/2.jpg`);
+      const third = asks(`${ORIGIN}/3.jpg`);
+      await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
+      answer(tooMany(2));
+      // Left for the two seconds it asked for: nothing more is asked meanwhile.
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(reads).toHaveBeenCalledTimes(2);
+      answer();
+      await expect(second).resolves.toMatchObject({ status: 200 });
+      await vi.advanceTimersByTimeAsync(1);
+      // Then one at a time: what it refused first, asked once more.
+      expect(reads).toHaveBeenCalledTimes(3);
+      expect(webRequestOf(reads.mock.calls[2][0])?.address).toBe(
+        `${ORIGIN}/1.jpg`,
+      );
+      expect(under(ORIGIN)).toBe(1);
+      answer(passes({ type: "image/jpeg", text: "one" }));
+      await expect(first).resolves.toMatchObject({ blob: base64("one") });
+      await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(4));
+      answer();
+      await expect(third).resolves.toMatchObject({ status: 200 });
+    });
+
+    it("is waited for a second where it says not how long, and too busy only where it does", async () => {
+      const { reads, answer } = held();
+      const asks = serverAsks(reads);
+      const one = asks(`${ORIGIN}/1.jpg`);
+      await vi.waitFor(() => expect(reads).toHaveBeenCalledOnce());
+      answer(tooMany());
+      await vi.advanceTimersByTimeAsync(999);
+      expect(reads).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(reads).toHaveBeenCalledTimes(2);
+      answer();
+      await expect(one).resolves.toMatchObject({ status: 200 });
+
+      // Busy, for a time: the same. Busy, with no time: a failure like any other.
+      const busy = asks(`${PICTURES}/1.jpg`);
+      await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(3));
+      answer(read({ status: 503, bytes: 0, again: 0 }), PICTURES);
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(4));
+      answer(passes(), PICTURES);
+      await expect(busy).resolves.toMatchObject({ status: 200 });
+      const down = asks(`${PICTURES}/2.jpg`);
+      await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(5));
+      answer(read({ status: 503, bytes: 0 }), PICTURES);
+      await expect(down).resolves.toMatchObject({ status: 503 });
+      expect(reads).toHaveBeenCalledTimes(5);
+    });
+
+    it("is not asked again for what it refused where it asks to be left longer than is waited", async () => {
+      const { reads, answer } = held();
+      const asks = serverAsks(reads);
+      const refused = asks(`${ORIGIN}/1.jpg`);
+      await vi.waitFor(() => expect(reads).toHaveBeenCalledOnce());
+      answer(tooMany(3_600));
+      // Its answer, as it came: Clover hears of it.
+      await expect(refused).resolves.toMatchObject({
+        status: 429,
+        again: 3_600,
+      });
+      // The rest wait no longer than is waited, then are asked one at a time.
+      const next = asks(`${ORIGIN}/2.jpg`);
+      await vi.advanceTimersByTimeAsync(MOST_PAUSE - 1);
+      expect(reads).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(reads).toHaveBeenCalledTimes(2);
+      answer();
+      await expect(next).resolves.toMatchObject({ status: 200 });
+    });
+
+    it("is never asked more than two at once again, however it answers after", async () => {
+      const reading = held();
+      const { reads, answer, under } = reading;
+      const asks = serverAsks(reads);
+      const all = Array.from({ length: 30 }, (_, at) =>
+        asks(`${ORIGIN}/${at}.jpg`),
+      );
+      const settling = Promise.allSettled(all);
+      await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
+      answer(tooMany(0));
+      let most = 0;
+      await drain(reading, settling, () => {
+        most = Math.max(most, under(ORIGIN));
+      });
+      expect(most).toBe(SITE_AT_ONCE);
+      // Each was read once, and the one it refused once more.
+      expect(reads).toHaveBeenCalledTimes(31);
+      for (const each of await settling) expect(each.status).toBe("fulfilled");
+    });
   });
 
   it("lets go when its asker does, without asking, and gives up its turn", async () => {

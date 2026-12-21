@@ -381,7 +381,17 @@ describe("the layout shown, given back to the model", () => {
       expect(page).toContain(
         "        color-scheme: dark;\n        background: #111113;\n      }",
       );
-      expect(root.style).toEqual(declarations);
+      // The look's, and after it, of parts, the layout's own spaces (`space.ts`).
+      expect(root.style.slice(0, declarations.length)).toEqual(declarations);
+      expect(root.style.slice(declarations.length)).toEqual(
+        layout.viewer
+          ? []
+          : [
+              "display: flex",
+              "flex-direction: column",
+              "gap: var(--clover-space-m)",
+            ],
+      );
       expect(root.style).toContain('font-family: "Times New Roman", serif');
       expect(root.attrs).toHaveProperty("high-contrast");
     }

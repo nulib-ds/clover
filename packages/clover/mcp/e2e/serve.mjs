@@ -116,13 +116,15 @@ const soundFile = () => {
  * Source Extensions take in Chromium, WebKit and Firefox alike; the package's AGENTS.md
  * says how it was made). `/iiif/stream.json` paints `/media/stream/master.m3u8`, and
  * `/iiif/stream-moved.json` an address that redirects there (`/media/moved/`), as a
- * publisher's may: a playlist names its parts beside the address it came from. No test
- * plays it.
+ * publisher's may: a playlist names its parts beside the address it came from. The same
+ * parts are an MPEG-DASH stream too, under `video.mpd`, which `/iiif/stream-dash.json`
+ * paints. No test plays them.
  */
 const STREAM_FILES = here("fixtures/stream/");
 const STREAM = { width: 160, height: 120, duration: 6 };
 const STREAM_TYPES = {
   m3u8: "application/vnd.apple.mpegurl",
+  mpd: "application/dash+xml",
   mp4: "video/mp4",
   m4s: "video/iso.segment",
 };
@@ -180,6 +182,12 @@ const MADE = {
       type: "Video",
       format: "application/vnd.apple.mpegurl",
     }),
+  "stream-dash.json": () =>
+    painted("stream-dash", "Dickson Greeting, as a DASH stream", STREAM, {
+      id: `${ORIGIN}/media/stream/video.mpd`,
+      type: "Video",
+      format: "application/dash+xml",
+    }),
   "stream-moved.json": () =>
     painted("stream-moved", "Dickson Greeting, as a stream", STREAM, {
       id: `${ORIGIN}/media/moved/master.m3u8`,
@@ -205,17 +213,20 @@ const PNG = Buffer.from(
 );
 
 /**
- * A book of two pages whose every address is under `base`, on this host: its Manifest,
- * each page's image service, the tiles, and a thumbnail an element loads. So a frame
- * whose policy lets it load from nowhere can still be shown all of it, through the
- * ready server, and nothing is read from the network.
+ * A book of two pages, or as many as `pages` says, whose every address is under `base`,
+ * on this host: its Manifest, each page's image service, the tiles, and a thumbnail an
+ * element loads. So a frame whose policy lets it load from nowhere can still be shown
+ * all of it, through the ready server, and nothing is read from the network.
  */
-const pictureBook = (base) => ({
+const pictureBook = (
+  base,
+  { pages = 2, label = "A book of two pictures" } = {},
+) => ({
   "@context": "http://iiif.io/api/presentation/3/context.json",
   id: `${base}/pictures.json`,
   type: "Manifest",
-  label: { en: ["A book of two pictures"] },
-  items: [1, 2].map((page) => {
+  label: { en: [label] },
+  items: Array.from({ length: pages }, (_, at) => at + 1).map((page) => {
     const canvas = `${base}/pictures/canvas/${page}`;
     const service = `${base}/image/page-${page}`;
     return {
@@ -754,13 +765,13 @@ const ranged = (file, type) => async (_url, response, request) => {
  * The book of pictures in a folder of this host, with `headers`: its Manifest, and its
  * image services, each `info.json` and every picture asked of one.
  */
-const pictures = (folder, headers) => ({
+const pictures = (folder, headers, book) => ({
   [`/${folder}/pictures.json`]: (_url, response) =>
     send(
       response,
       200,
       "application/json",
-      JSON.stringify(pictureBook(`${ORIGIN}/${folder}`)),
+      JSON.stringify(pictureBook(`${ORIGIN}/${folder}`, book)),
       headers,
     ),
   [`/${folder}/image/`]: (url, response) => {
@@ -782,6 +793,69 @@ const pictures = (folder, headers) => ({
     response.end(PNG);
   },
 });
+
+/**
+ * A publisher that answers only so many requests at once, as Wikimedia asks of software
+ * that reads its files (two): one more is answered 429, too many requests, as a page,
+ * saying when to ask again (`Retry-After`). Each answer takes a moment, so requests
+ * meet. A test names its own (`/limited/<run>/`), so tests in other browsers at the same
+ * time never meet it: a book of twelve pictures there, and at `seen`, how many requests
+ * it answered and how many it refused.
+ */
+const LIMITED_AT_ONCE = 2;
+const limitedRuns = new Map();
+const limited = async (url, response, request) => {
+  const [, , run = "", ...rest] = url.pathname.split("/");
+  if (!/^[\w-]{1,64}$/.test(run))
+    return send(response, 404, "text/plain", "Not found");
+  let seen = limitedRuns.get(run);
+  if (!seen) {
+    const folder = `limited/${run}`;
+    seen = {
+      running: 0,
+      answered: 0,
+      refused: 0,
+      folder,
+      routes: pictures(
+        folder,
+        {},
+        { pages: 12, label: "A book of twelve pictures" },
+      ),
+    };
+    limitedRuns.set(run, seen);
+  }
+  if (rest.join("/") === "seen")
+    return send(
+      response,
+      200,
+      "application/json",
+      JSON.stringify({ answered: seen.answered, refused: seen.refused }),
+    );
+  const route =
+    seen.routes[url.pathname] ??
+    (url.pathname.startsWith(`/${seen.folder}/image/`)
+      ? seen.routes[`/${seen.folder}/image/`]
+      : undefined);
+  if (!route) return send(response, 404, "text/plain", "Not found");
+  if (seen.running >= LIMITED_AT_ONCE) {
+    seen.refused += 1;
+    return send(
+      response,
+      429,
+      "text/html",
+      "<!doctype html><title>Too many requests</title>",
+      { "Retry-After": "1" },
+    );
+  }
+  seen.running += 1;
+  try {
+    await new Promise((done) => setTimeout(done, 40));
+    await route(url, response, request);
+    seen.answered += 1;
+  } finally {
+    seen.running -= 1;
+  }
+};
 
 /** A route by its path, or by the folder its path is in (`/iiif/`). */
 const answer = (routes) => async (request, response) => {
@@ -879,6 +953,8 @@ const host = createServer(
     // that does not let other sites read it does: with no header that says they may.
     ...pictures("iiif", CORS),
     ...pictures("closed", {}),
+    // A longer book, from a publisher that answers only two requests at once.
+    "/limited/": limited,
     // Providers' logos, the same two ways.
     "/logos/": logo("/logos/", CORS),
     "/logos-closed/": logo("/logos-closed/", {}),

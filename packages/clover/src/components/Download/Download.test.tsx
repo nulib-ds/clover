@@ -41,11 +41,13 @@ describe("Download", () => {
         <Clover.Download />
       </Clover.Root>,
     );
-    const page = await screen.findByRole("region", { name: "This page" });
+    // Each a group named by its title, never a landmark (Mat, 2026-12-18).
+    const page = await screen.findByRole("group", { name: "This page" });
+    expect(screen.queryByRole("region")).toBeNull();
     expect(
       within(page).getByRole("link", { name: /Full-size image/ }),
     ).toHaveAttribute("href", "https://example.org/page-1.jpg");
-    const all = screen.getByRole("region", { name: "All pages" });
+    const all = screen.getByRole("group", { name: "All pages" });
     const pdf = within(all).getByRole("link", { name: /PDF version/ });
     expect(pdf).toHaveAttribute(
       "href",
@@ -100,6 +102,58 @@ describe("Download", () => {
       </Clover.Root>,
     );
     await screen.findByRole("heading");
+    expect(container.querySelector(".clover-download")).toBeNull();
+  });
+
+  it("offers only a file by an address Clover follows", async () => {
+    const script = "javascript:alert(document.domain)";
+    const scripted = {
+      ...renderingJson,
+      items: renderingJson.items.map((canvas, index) =>
+        index === 0
+          ? {
+              ...canvas,
+              rendering: [
+                {
+                  id: script,
+                  type: "Text",
+                  label: { en: ["Its transcript"] },
+                  format: "text/html",
+                },
+              ],
+            }
+          : canvas,
+      ),
+    };
+    render(
+      <Clover.Root iiifContent={scripted}>
+        <Clover.Download />
+      </Clover.Root>,
+    );
+    const all = await screen.findByRole("group", { name: "All pages" });
+    expect(
+      within(all).getByRole("link", { name: /PDF version/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "This page" })).toBeNull();
+    expect(screen.queryByText(/Its transcript/)).toBeNull();
+    expect(document.querySelector(`[href^="javascript"]`)).toBeNull();
+  });
+
+  it("offers nothing in About where no file is by an address Clover follows", async () => {
+    const scripted = {
+      ...renderingJson,
+      rendering: [{ ...renderingJson.rendering[0], id: "vbscript:msgbox(1)" }],
+    };
+    const { container } = render(
+      <Clover.Root iiifContent={scripted}>
+        <Clover.Label as="h1" />
+        <Clover.About />
+        <Clover.Download />
+      </Clover.Root>,
+    );
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("heading", { name: "Download" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
     expect(container.querySelector(".clover-download")).toBeNull();
   });
 

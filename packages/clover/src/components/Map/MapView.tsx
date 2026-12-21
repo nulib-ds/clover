@@ -49,6 +49,7 @@ import { wheelZooms } from "../../lib/pointer";
 import { join } from "../../lib/classnames";
 import { HostLanguageContext } from "../../i18n/hostLanguage";
 import { useRootLanguage } from "../../i18n/useRootLanguage";
+import { useRootNameId } from "../../i18n/rootName";
 import { getMapWorkerUrl } from "../../core/map-config";
 import { useNearViewport } from "../Body/useNearViewport";
 import { directionOf, languageProps } from "../../i18n/direction";
@@ -443,6 +444,13 @@ export function MapView({
 }: ViewProps) {
   const { t } = useCloverTranslation();
   const aboutId = useUniqueId();
+  /*
+   * Its region's name, by a hidden element of its own that carries the name's language,
+   * then its Root's where the page named the Root ("Map 1 / 2"), so maps side by side
+   * are told apart.
+   */
+  const nameId = useUniqueId();
+  const rootName = useRootNameId();
   // Outside a Root, the map reads the page's language itself, for its strings to mark.
   const root = useRootLanguage(forwardedRef, rest.lang);
   const { langOf } = root;
@@ -1204,8 +1212,12 @@ export function MapView({
       if (lang === undefined) element.removeAttribute("lang");
       else element.setAttribute("lang", lang);
     };
-    canvas.setAttribute("aria-label", t("mapLabel"));
-    mark(canvas, langOf("mapLabel"));
+    // MapLibre's own name, in English, gives way to Clover's.
+    canvas.removeAttribute("aria-label");
+    canvas.setAttribute(
+      "aria-labelledby",
+      landmark && rootName ? `${nameId} ${rootName}` : nameId,
+    );
     if (described) canvas.setAttribute("aria-describedby", aboutId);
     else canvas.removeAttribute("aria-describedby");
     /*
@@ -1232,7 +1244,17 @@ export function MapView({
     // The credits are the basemap's: English for Clover's own, unknown for yours.
     const words = part?.querySelector(".maplibregl-ctrl-attrib-inner");
     if (words) mark(words, styleUrl ? undefined : "en");
-  }, [made, t, langOf, described, aboutId, landmark, styleUrl]);
+  }, [
+    made,
+    t,
+    langOf,
+    described,
+    aboutId,
+    landmark,
+    styleUrl,
+    nameId,
+    rootName,
+  ]);
 
   // The overlays: one canvas source each, under the places.
   const drawn = useRef<Record<string, string>>({});
@@ -1991,6 +2013,9 @@ export function MapView({
             </MapPutAway.Provider>
           )}
         </div>
+        <span id={nameId} hidden {...languageProps(langOf("mapLabel"))}>
+          {t("mapLabel")}
+        </span>
         {described && List && (
           <>
             {/* The map's description: a count, not the names, which the list reads next. */}

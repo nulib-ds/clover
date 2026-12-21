@@ -54,6 +54,11 @@ viewer app is Clover's Viewer, so Clover's rules hold in it (`packages/clover/AG
   (`viewer.css`, and the `color-scheme` the head declares), so no backdrop shows under a
   frame whose host is in the scheme a person's system prefers. Clover's own ground
   stays what it paints itself, the Body's and a heading's held over what scrolls. The
+  Gallery's lightbox paints none, as Clover's default (Mat, 2026-12-19: "gallery
+  lightboxes appear to open in a black box. make it transparent like it does other
+  backgrounds", then "transparency should be default"), so the host's shows through it
+  too, the grid out of sight behind it, with no rule of the app's own; `preview.spec.ts`
+  holds it, by a screenshot's pixels on Claude's dark gray. The
   page follows the host's theme, never `prefers-color-scheme` by itself; `viewer.spec.ts`
   holds that a person sees the host's ground through the frame, under the system's
   other mode too, by a screenshot's pixels. `prefers-contrast: more` and forced colors
@@ -184,15 +189,19 @@ viewer app is Clover's Viewer, so Clover's rules hold in it (`packages/clover/AG
   side go one under the other where the frame is narrow (the engine's `BESIDE` grid;
   1.4.10), with nothing to scroll sideways at 320 pixels. Each is told from the next:
   resources by a title each (the engine's `TITLE_EACH` note, where a layout gives none),
-  and places in one resource, which share a title, each as a group named by its place
-  among them, "1 / 2" (1.3.1, 4.1.2). So are resources whose titles read alike, every
-  view among them (Mat, 2026-12-18: "Yes, number them"; `numbered`, `preview.ts`), and
-  the model is told which share a label, by their places, never their words
-  (`alikeSaid`). A numbered view shows its figure over it as Clover shows a place among
-  many, small, semibold and muted (`Steps.css`), in line with a Viewer's title where it
-  holds one, and the figure is not read again: its text for assistive technology is
-  none, the group's name says it (`viewer.css`). As code, for a host that shows no MCP
-  Apps, nothing is numbered, and the note says their titles read alike. The keyboard
+  and every view numbered by its place among them, "1 / 2" (1.3.1, 4.1.2), places in
+  one resource, which share a title, and resources alike (Mat, 2026-12-18: "Yes, number
+  them", for those whose titles read alike, then "Number each view"; `numbered`,
+  `preview.ts`). The number names each view's Root or Viewer, a group so named, and
+  Clover adds it to every landmark in it ("Items 1 / 2"; `packages/clover/AGENTS.md`,
+  "Views side by side"), so a list of landmarks tells one view's from the next; parts
+  with no Root are in a group of their cell's so named. The model is told the views are
+  numbered, and which share a label, by their places, never their words (`alikeSaid`).
+  A numbered view shows its figure over it as Clover shows a place among many, small,
+  semibold and muted (`Steps.css`), in line with a Viewer's title where it holds one,
+  and the figure is not read again: its text for assistive technology is none, the
+  view's name says it (`viewer.css`). As code, for a host that shows no MCP Apps,
+  nothing is numbered, and the note says which titles read alike. The keyboard
   goes through each view in turn and out again (2.1.2). An annotation made in the
   conversation is text, in Clover's own Tip and list, never markup.
 
@@ -323,9 +332,16 @@ dc-api-v2?").
   2026-12-17, when the Panel's sections were a grid under it, a space between each
   heading and the next, and About's label went one letter a line beside its Download
   control (`viewer.spec.ts`, "Clover's own parts, laid out as Clover lays them out").
-  And a heading or a paragraph takes no margin of the browser's, in a layer before
-  Clover's (`@layer page`), so Clover's own rule wins wherever it sets one. A layout of
-  parts has room around it (`data-room`); the Viewer runs to the frame's edges.
+  And a heading or a paragraph takes no margin of the browser's: in Clover's own layer,
+  with no specificity (`:where()`), so Clover's rule wins wherever it sets one. In a
+  layer of the page's, as it was until 2026-12-21, it came after Clover's, whose styles
+  the elements put first in the head, and took Clover's own off too: a Canvas's label,
+  in its information, had no space under it (`preview.spec.ts`). A layout of parts has
+  room around it (`data-room`); the Viewer runs to the frame's edges. Since
+  2026-12-18 the engine writes the same spaces into every layout of parts itself
+  (`space.ts`, "A layout fitted to the question"), so the code a client is given is
+  spaced as the view is; these rules space what it leaves as it is (a box held to a
+  height, whose parts a grid's rows never shrink).
 - **Heights go by the frame's width** (`viewer.css`, "Heights"), since in a frame that
   grows with what it holds the window's height is the frame's own: a Body's
   (`--clover-body-height`), and a whole layout's, the Document template's and the
@@ -341,7 +357,14 @@ dc-api-v2?").
   Collection loaded: nobody chose it), `collection-selection` (someone moved to it) or
   `annotations` (the Viewer was given annotations, and opened the Manifest their Canvas
   is part of to show them). The model is told which, so it never invents a reason for
-  "the first item".
+  "the first item". The Gallery shows a grid of what it was given, and the Manifest its
+  Root holds behind the grid (a Collection's first member) only as a cell opens it in
+  the lightbox, which the template keeps `hidden` until then. So the app follows the
+  lightbox (`followGallery`, `app.ts`) and tells the tracker (`grid`): while the grid
+  shows, what is displayed is what the Viewer was given, or a Collection entered from
+  the lightbox; once a cell opens, the Manifest it shows, someone's choice, the first
+  member too (2026-12-18: the app said the first member a moment after it loaded, while
+  the grid showed the Collection).
 - **What it keeps is what Clover's loader opens** (`packages/clover/src/core/load.ts`),
   in any version: Manifests and Collections, the pages of a Collection that lists its
   members in pages, and what the Viewer shows in a Manifest's place, a Canvas, a
@@ -443,7 +466,8 @@ server's resource declares. The test host writes it five ways (`e2e/serve.mjs`,
 - `reference`, as the MCP Apps reference host writes it (`modelcontextprotocol/ext-apps`,
   `examples/basic-host`): `blob:` for media and workers, and `eval`. Everything loads.
 - `spec`, as the specification writes it: no `blob:`, no `eval`. A stream is refused its
-  source (hls.js plays through a `blob:` address: `media-src`; WebKit says nothing of
+  source (hls.js and Clover's DASH player play through a `blob:` address: `media-src`;
+  WebKit says nothing of
   it, Firefox reports no refusal) and the Map component its worker (`worker-src`,
   falling back to `script-src`), and Clover says each could not be shown. Where the
   server lists `blob:` among its `resourceDomains`, that policy lets both through, in
@@ -591,8 +615,12 @@ tool, `clover_preview_layout`, is the next section's.
   before any request. A redirect is followed by hand, five at the most, each held to
   the same rule. An address is `http:` or `https:`, with no user name or password in it.
 - **A request carries nothing of the user's**: `accept`, `accept-encoding` and a
-  `user-agent` of `clover-mcp/<version>`, and no cookie, credentials, referrer or
-  origin. The `accept` is the guard's own, or the types its caller names, as the app's
+  `user-agent` of `clover-mcp/<version> (https://clover.iiif.library.northwestern.edu)`
+  (`USER_AGENT`, `src/guard.ts`), its name, its version and where its makers are found,
+  as Wikimedia's User-Agent policy asks of software that reads it, a contact being an
+  email, a website or a wiki user (Mat, 2026-12-18: "use the northwestern.edu site url
+  as it has a .edu and is more legit"; the docs' site, never the service's address),
+  and no cookie, credentials, referrer or origin. The `accept` is the guard's own, or the types its caller names, as the app's
   reads do, and nothing else a caller sends goes on. How long an answer is waited for
   and how much of it is read are the engine's (`WAIT`, `MOST_BYTES`, `readResource`).
 - **It reads the web for the viewer app too**, by a read of a resource, or by a tool
@@ -745,7 +773,8 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   is the Canvas, `partOf` the Manifest by the address it was read from, in a
   SpecificResource with a FragmentSelector where it has a region or a time), given
   encoded as the view's content. Places side by side are a content state each, in a
-  view of its own, a group numbered by its place among them ("1 / 2"), where the plan
+  view of its own, its Root or Viewer numbered by its place among them ("1 / 2"), where
+  the plan
   wrote "a Canvas for each region": a content state is what Clover opens at a region
   today.
 - **A resource given whole, as JSON, is first-class** (Mat, 2026-12-12: "any iiiif
@@ -835,12 +864,16 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
     host of the other theme, a color made for the first could fail WCAG's contrast. A
     note says how an export wears it (`exportSaid`), as CSS in the `style` of the Root
     or the Viewer, tried in a browser that day; the page exported is on that ground too.
-  - What only the conversation adds is not in it either: the "1 / 2" over views side by
-    side, and Full screen kept from the Body. Nor is what the app's page gives a layout
-    (`viewer.css`): the room around it, its font's lines and its ground, which an
-    exported page gives it as well (`pageOf`, `docs/lib/compose/export.ts`), so a change
-    to one is made to both; the space between a Root's parts; and a Body's height, by
-    the frame's width there and by the window's height on a page.
+  - Its spaces are in it, as the engine writes them into every layout (`space.ts`), and
+    given back they stay as they are. What only the conversation adds is not: the "1 / 2"
+    over views side by side, and Full screen kept from the Body. Nor is what the app's
+    page gives a layout (`viewer.css`): the room around it, its font's lines and its
+    ground, no margins of the browser's on its headings and paragraphs, and no space
+    beside a part with nothing to show, each of which an exported page gives it as well
+    (`pageOf`, `docs/lib/compose/export.ts`), so a change to one is made to both; and a
+    Body's height, by the frame's width there and by the window's height on a page.
+    `preview.spec.ts` holds the page to what was shown, part for part, its edges, spaces
+    and margins.
   - A client that shows no MCP Apps is given the code in its place, as before.
 - **What the model reads** is text: the answer as JSON (`shows`, each resource, where
   it opens, what was added, the layout shown, `shown`, notes), then each resource's summary as
@@ -901,8 +934,10 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   0.7 kB, 0.2 kB gzipped, with what a view that fills the frame needs; and by 16.8 kB,
   6.1 kB gzipped, later that day, with what reads a `Video` or a `Sound` through the
   server and what Clover asks through a page's `fetch` for streaming media and the Map
-  component. Its budget is
-  `build/size-budget.json` (`pageGzip`, raised to 1,050,000 B for the first), held by
+  component. On 2026-12-21, over Clover 4.16.3, it was 3,619.1 kB, 1,050.7 kB gzipped:
+  some 13 kB of that with Clover's own player for DASH streams, and 1.6 kB with the list
+  of an export's files (`files.ts`). Its budget is `build/size-budget.json` (`pageGzip`:
+  1,050,000 B from the first of these, 1,070,000 B with the last), held by
   `npm run test:build`, with room for Clover's own growth: it is there to catch a second
   copy of something, or a new dependency. `node build/sizes.mjs` lists what the page is
   made of.
@@ -961,20 +996,12 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   (`arrange.ts`), the web read for the app as a tool some 1.6 kB (`clover_read_web`),
   resources given whole as JSON some 0.4 kB, and annotations given as the resource,
   read and suggested for, some 1.3 kB more; nothing of React, the page or the worked
-  questions, and one copy of the SDK. Its budget, `binGzip`, was set at 234,000 B, some
-  9 kB over what was measured then: room for the engine to grow with Clover, a capability or a
-  prop at a time, as `main` grows it in changes that never touch this package, and
-  little enough to catch a second copy of Zod or of the SDK, or a module of the docs
-  that brought React or the page with it. Find what joined it before raising it, and
-  write down what did here. On 2026-12-21 it was 237,965 B gzipped, over the 234,000 B
-  it had then, with the export (Mat, the same day: "add export as an additional tool in
-  our MCP"), each module weighed minified alone: its engine some 3.8 kB
-  (`docs/lib/compose/export.ts`, the six files and their notes) and its result some
-  0.4 kB (`result.ts`). With the layout an answer gives back, the same day ("The layout
-  shown is given back"), it was 239,744 B: the layout and its notes some 0.7 kB
-  (`preview.ts`), an exported page's room and ground some 0.4 kB (`export.ts`), and code
-  that reads back as it was given some 0.1 kB (`live-code.ts`). Its budget is now
-  242,000 B.
+  questions, and one copy of the SDK. Its budget is `binGzip`, 245,000 B, first set at
+  234,000 B, some 9 kB over what was measured then: room for the engine to grow with
+  Clover, a capability or a prop at a time, as `main` grows it in changes that never touch
+  this package, and little enough to catch a second copy of Zod or of the SDK, or a module
+  of the docs that brought React or the page with it. Find what joined it before raising
+  it, and write down what did under the function, below: what joins one joins both.
 - **The function** of the service for everyone ("The service for everyone"),
   `dist/mcp/lambda.mjs` (`buildLambda`), built as the command is (`buildServer`): one
   file with all it needs inside it but the library beside it, which no entry names, nor
@@ -991,9 +1018,28 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   the service or for a link-local address some 0.25 kB (`guard.ts`), and the Document
   lean and a video's sound some 0.15 kB (`fit.ts`). The command grew as much, to
   233,447 B of its 234,000. Views numbered where their titles read alike, the same day,
-  took them to 227,139 B and 233,550 B. The export, on 2026-12-21, took the function to
-  231,434 B, over the 228,000 B it had then, as it took the command over its own, and
-  the layout given back to 233,043 B (both above); its budget is now 235,000 B.
+  took them to 227,139 B and 233,550 B.
+  Its requests naming where Clover's makers are found, and passing on how long a site
+  asks to be left (`web.ts`), added some 0.25 kB to each, and every view numbered, with
+  the Root's and the Viewer's `aria-label` and `aria-labelledby` in the catalog, some
+  0.3 kB to the command and 0.37 kB to the function: 227,766 B and 234,078 B, over the
+  command's 234,000 B, which was raised to 235,000 B.
+  Spacing every layout (4.16.1) took them to 228,756 B and 235,087 B, and their budgets
+  to 229,000 B and 236,000 B. On 2026-12-19, React's names for the props that say where
+  a part opens (`OPENS_AT`, `catalog.ts`), and where a Panel opens while its layout
+  searches, as the fitter and the Panel's spec say it, added some 0.23 kB to each:
+  229,124 B, over the function's 229,000 B, which was raised to 230,000 B, and
+  235,472 B, within the command's (measured on 4.16.1 with #526 to #528). On 2026-12-21,
+  what React's code gives a closable Panel and an Inset (`wireClosers`, `wireInsets`,
+  `write.ts`), and React's names in a suggestion's props, added some 0.9 kB to each:
+  236,346 B and 230,043 B, over both budgets, which were raised to 237,000 B and
+  231,000 B. The export (Mat, the same day: "add export as an additional tool in our
+  MCP") and the layout an answer gives back ("The layout shown is given back") took the
+  command to 243,048 B and the function to 235,988 B, measured on 4.16.3: the export's
+  engine some 4.6 kB (`docs/lib/compose/export.ts`: the files and their notes, and 0.7 kB
+  of it the page's room, ground and margins) and its result 0.4 kB (`result.ts`), the
+  layout given back and its notes 0.7 kB (`preview.ts`), and 0.7 kB in all of what the
+  two need besides. The budgets are now 245,000 B and 238,000 B.
   Measured that day on Node 24, as Lambda runs it, it loads in 42 ms, and the most one
   request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB, which
   the function's 1,024 MB holds.
@@ -1195,7 +1241,11 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
     -master_pl_name master.m3u8 video.m3u8
   ```
 
-  `/iiif/stream-moved.json` paints an address that redirects to that playlist.
+  `/iiif/stream-moved.json` paints an address that redirects to that playlist, and
+  `/iiif/stream-dash.json` (`LOCAL_DASH`) the same three parts as an MPEG-DASH stream,
+  under an MPD written by hand (`video.mpd`: a `SegmentTemplate` of three parts of two
+  seconds), which the package's end-to-end suite plays too
+  (`packages/clover/e2e/specs/stream.spec.ts`).
 
 - **The geospatial data** is the host's own too (`/iiif/places.json`, `LOCAL_PLACES`): a
   Manifest with a navPlace feature, a point, and a Canvas whose image a georeferencing
@@ -1358,8 +1408,8 @@ that tool: "Yes, add it").
   why in its own words (`NOT_PASSED`, `MEDIA_WHY`, `viewer/src/app.ts`).
 - **Clover's requests** (`webOrServer`, `viewer/src/through-server.ts`): the `fetch` the
   app gives Clover tries the web, and where that fails asks the server (`serverAsks`,
-  six at once). An origin the server read is asked of the server from then on, so a
-  tile costs one request, not two. That is every resource, an image's sizes and its
+  "How fast a site is read"). An origin the server read is asked of the server from then
+  on, so a tile costs one request, not two. That is every resource, an image's sizes and its
   tiles, annotations, captions, a transcript, a search and a model. What a publisher
   does not let other sites read (no CORS header) is shown the same way. A search is
   read as any request is, its words in its address and its answer JSON
@@ -1369,6 +1419,26 @@ that tool: "Yes, add it").
   in the docs' pages alone (`MOCK_SEARCH`), the mocks being files on the docs' site, so
   in a conversation each says the search could not be completed, and the server does
   not answer them (Mat, 2026-12-17: "No, live services only").
+- **How fast a site is read** (`serverAsks`; 2026-12-18, as Wikimedia Commons answered
+  most of a view's pictures 429, too many requests, while each came one at a time from
+  a Mac): as a site asks software to read it, every site alike, none named. Six at once
+  in all (`MOST_AT_ONCE`, as a browser asks one host), and of one site two to start
+  (`SITE_AT_ONCE`, Wikimedia's robot policy's most for its files), one more at once for
+  each round of answers it gives in good health (a 5xx says it is struggling), up to
+  six, so a large image's tiles still come quickly. An answer of 429, or of 503 that says how long (`again`, the server's word
+  for its `Retry-After`, `src/web.ts`), slows the site: none asked of it for as long as
+  it says, a second where it says not (`PAUSE`), ten at the most (`MOST_PAUSE`), then one
+  at a time, never more than two at once again while the page is open, and what it
+  refused asked once more, first, where it asked to be left no longer than that; its
+  second answer is the one Clover hears. Only an answer to a read asked since the last
+  such answer counts toward asking more. An address asked for again while it is read
+  (the same types, the same part of a file) is the same read, for everyone who asked,
+  let go only once all of them have: a map shows its Manifest's picture by each of its
+  places, which was eleven reads at once of one picture. What came is not kept there:
+  `imagesThroughServer` keeps pictures. The conversation hears each site that answered
+  with an error, how many of the viewer's requests there and with which statuses, and
+  a site is said to be read from only where something came (`answeredWithErrors`,
+  `readByServer`, `viewer/src/app.ts`).
 - **Pictures an element loads** (`imagesThroughServer`): Items', a placeholder's and a
   provider's logo are `<img>`, which no `fetch` covers. One that fails is asked of the
   server and given to its element as a `data:` address, then as a `blob:` one if that
@@ -1394,12 +1464,12 @@ that tool: "Yes, add it").
   `app.ts`), and that line stays, so the page moves once and not twice. A `Sound`'s
   element is never in the document, as Clover keeps it out, and is followed all the
   same: the page follows `src` itself, on every media element.
-- **Streaming media (`m3u8`)**: its player, hls.js, asks for its playlists, its parts
-  and its keys through the `fetch` Clover is given (`request.fetch`), which is the
-  app's, so each goes as Clover's own requests do (`webOrServer`): the web, then the
-  server. That is Clover's doing since 2026-12-10 (`Canvas/media/streamLoader.ts`,
-  under Unreleased in `packages/clover/CHANGELOG.md`): until then hls.js asked for
-  them itself, and a page's `fetch` saw none. The element plays what the player feeds
+- **Streaming media (`m3u8`, `mpd`)**: its player, hls.js for HLS and Clover's own for
+  MPEG-DASH (2026-12-19), asks for its playlists or MPD, its parts and its keys through
+  the `fetch` Clover is given (`request.fetch`), which is the app's, so each goes as
+  Clover's own requests do (`webOrServer`): the web, then the server. That is Clover's
+  doing since 2026-12-10 (`Canvas/media/streamLoader.ts`, released in 4.14.9): until
+  then hls.js asked for them itself, and a page's `fetch` saw none. The element plays what the player feeds
   it through a `blob:` address, so a frame that plays no `blob:` media (`spec`,
   `closed`) shows no stream, and Clover says so. The app's media module leaves a
   stream's address alone (`STREAM`): its player asks for it, never the element.
@@ -1564,6 +1634,17 @@ to search a resource for) and `resources` (several), and, with no `layout`, fits
   number (`annotations-pane-1`), so each toggle names its own. Its name is Clover's
   "More information", in Clover's interface language (Mat, 2026-12-12: "Keep it"),
   never a `label` of the layout's, which would be in the page's language.
+- **Every layout of parts is spaced as Clover's templates are** (Mat, 2026-12-18: "we
+  need to respect the golden ratio spacing using in document and default templates
+  unless explictly told not to. this should just be a skill that clover mcp utlizes by
+  default when composing."): the engine's `spaced` (`docs/lib/compose/space.ts`) writes
+  Clover's spaces into a layout, fitted or given whole, as it is planned, so the view
+  and the code are spaced alike, each space Clover's own property: the Root's parts `m`
+  apart, what sits in a pane beside the Body the region's inset from it
+  (`--clover-inset`, clear of the area the bar's handle takes to grab), a Panel's own
+  inset kept and given to what sits with it, resources side by side `m` apart. A
+  `style` of the layout's own that sets a gap, a margin or a padding is kept, and the
+  Viewer spaces its own.
 - **What a resource cannot meet is said** (`fitted.unmet`), and so are needs Clover has
   nothing by (`fitted.unknown`, with what each might have meant); the answer's `fitted`
   gives the rule and a sentence of what is shown and why. What Clover reads only as it
@@ -1670,7 +1751,8 @@ deploy runs, the address answers nothing.
   asked for, by Clover's words, and whether a title was given, never the title. It never keeps a resource, an
   address's path or query, an annotation's or a search's words, a styling, an IP
   address or anything that tells who asked. Each read of the web for the viewer app is
-  a line too, by its host, its status, its media type and the bytes it answered with,
+  a line too, by its host, its status, how long a site asked to be left where it asked
+  (`again`), its media type and the bytes it answered with,
   and each client that connects at a 2025 revision another. They are kept a year, the
   faults with them (`terraform/mcp.tf`), and read on the dashboard Clover-MCP and in
   the same queries saved in Logs Insights (`terraform/README.md`, "What it records").
@@ -1698,7 +1780,7 @@ deploy runs, the address answers nothing.
   HEAD alone, so it sees none of the service's, which come back to POSTs: those are
   bounded by 16 MiB an answer and `mcp_concurrency`. Since 2026-12-18 the service's log
   says each answer's size (`bytesOut`, "What it records"), and the dashboard sums the
-  viewer app's reads by host; an alarm on them is put to Mat.
+  viewer app's reads by host and status; an alarm on them is put to Mat.
 - **Its tags**: `Service = mcp` on each of its resources, which its budget finds its
   costs by, beside the `Component = clover` every AWS resource of Clover's carries, made
   by Terraform or by hand, and none overrides (Mat, 2026-12-14: "be sure we are tagging

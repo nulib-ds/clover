@@ -49,8 +49,11 @@ const TRY_WAIT = 2_000;
 /** The most refusals kept of those the browser named. */
 const MOST_BLOCKED = 500;
 
-/** Streaming media by its address: its player asks for it, never the element. */
-const STREAM = /\.m3u8$/i;
+/**
+ * Streaming media by its address, HLS (`m3u8`) or MPEG-DASH (`mpd`): its player asks for
+ * it, never the element.
+ */
+const STREAM = /\.(m3u8|mpd)$/i;
 
 /** A media element's error where the browser will not load its address at all. */
 const SRC_NOT_SUPPORTED = 4;

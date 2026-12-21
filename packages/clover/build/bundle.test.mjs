@@ -78,6 +78,12 @@ const LAZY_MODULES = [
   // Clover's own glTF renderer, the Scene's other drawing.
   "/components/Scene/cloverEngine.ts",
   "/lib/gltf/renderer.ts",
+  // Clover's own DASH player and its MPD's reader, loaded as a DASH stream plays, and
+  // the readers of its own captions, loaded for a stream that has them.
+  "/components/Canvas/media/dash/player.ts",
+  "/components/Canvas/media/dash/mpd.ts",
+  "/components/Canvas/media/dash/text.ts",
+  "/components/Canvas/media/dash/cea608.ts",
   // The upgrader's fix for fragmented targets, loaded with the upgrader.
   "/core/keep-fragments.ts",
   // Presentation 2, read as 3, only for a resource in it.

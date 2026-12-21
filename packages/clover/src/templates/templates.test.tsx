@@ -1577,6 +1577,55 @@ describe("templates", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("Gallery: the lightbox paints no ground, the grid out of sight behind it, unless lightboxBackgroundColor gives it one", async () => {
+    const { container, rerender } = render(
+      <Templates.Gallery iiifContent={bookJson} />,
+    );
+    const gallery = container.querySelector(".clover-template-gallery")!;
+    const options = await screen.findAllByRole("option");
+    expect(gallery).not.toHaveAttribute("data-lightbox");
+    const close = () =>
+      fireEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: "Close",
+        }),
+      );
+
+    // The page shows through its panel, and the rest of the Gallery is out of sight.
+    fireEvent.click(options[1]);
+    expect(screen.getByRole("dialog").style.backgroundColor).toBe("");
+    expect(gallery).toHaveAttribute("data-lightbox", "open");
+    close();
+    expect(gallery).not.toHaveAttribute("data-lightbox");
+
+    // `transparent` is the same, said aloud.
+    rerender(
+      <Templates.Gallery
+        iiifContent={bookJson}
+        lightboxBackgroundColor="transparent"
+      />,
+    );
+    fireEvent.click(options[1]);
+    expect(screen.getByRole("dialog").style.backgroundColor).toBe("");
+    expect(gallery).toHaveAttribute("data-lightbox", "open");
+    close();
+
+    // A color: the panel paints it, and the Gallery stays in sight around it.
+    rerender(
+      <Templates.Gallery
+        iiifContent={bookJson}
+        lightboxBackgroundColor="#fafafa"
+      />,
+    );
+    fireEvent.click(options[1]);
+    expect(screen.getByRole("dialog").style.backgroundColor).toBe(
+      "rgb(250, 250, 250)",
+    );
+    expect(gallery).toHaveAttribute("data-lightbox", "over");
+    close();
+    expect(gallery).not.toHaveAttribute("data-lightbox");
+  });
+
   it("Gallery: height, gap, and its Items as masonry with no secondary line", async () => {
     const { container } = render(
       <Templates.Gallery

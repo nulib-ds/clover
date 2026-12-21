@@ -13,6 +13,7 @@ import {
   isViewer,
   titled,
 } from "docs/lib/compose/layout";
+import { spaced } from "docs/lib/compose/space";
 import { suggest } from "docs/lib/compose/suggest";
 import { treeOf } from "docs/lib/compose/write";
 import { type CodeTree, publishedAddress } from "docs/lib/live-code";
@@ -302,7 +303,7 @@ export function planPreview(
     sample = placed.map(sampleOfPart).find(Boolean);
   }
   if (!own && !addresses) sample ??= "paged";
-  const drawn = outlined(layout, notes, level, frame === "own");
+  const drawn = spaced(outlined(layout, notes, level, frame === "own"));
   const address =
     addresses?.[0] ?? layout.resource ?? publishedAddress(RESOURCES[sample!]);
   const names = isViewer(drawn)

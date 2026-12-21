@@ -228,7 +228,9 @@ export type WebRefusal =
  * part of a file (206), which part: the byte it begins at, and how many the whole file
  * has, where the web said. And where a redirect led the read to another address than
  * the one asked for, that address: what the answer names beside itself, a playlist's
- * parts say, is named against it.
+ * parts say, is named against it. And where the web asked to be asked less (429, or 503
+ * with a time), how many seconds it asked to be left before it is asked again, as its
+ * `Retry-After` said, which the app waits out (`through-server.ts`).
  */
 export interface WebAnswer {
   status?: number;
@@ -237,4 +239,8 @@ export interface WebAnswer {
   from?: number;
   of?: number;
   at?: string;
+  again?: number;
 }
+
+/** The most seconds a site's wait is passed on as: a day, past which none is waited. */
+export const MOST_AGAIN = 86_400;

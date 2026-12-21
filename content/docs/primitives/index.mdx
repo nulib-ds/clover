@@ -91,3 +91,11 @@ kept.
   Until it arrives, the value shows as plain text.
 - In `Summary`, `Metadata` and `RequiredStatement`, links are underlined, and long
   unbroken text wraps.
+
+## Links
+
+`Rights`, `Id`, `Homepage`, `SeeAlso`, `Rendering`, `PartOf` and `Provider` link only an
+`http:`, `https:` or `mailto:` address, as IIIF's HTML may. Any other address, such as
+`javascript:`, `data:` or `urn:`, is never linked: the part shows its words as text
+instead, so a rights statement, an id, or a link's label and format still show. A
+provider with no such homepage shows its logo and its name, unlinked.

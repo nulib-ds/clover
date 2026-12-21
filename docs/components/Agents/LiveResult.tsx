@@ -18,7 +18,7 @@ import styles from "./Agents.module.css";
  * What `Result.tsx` shows, loaded as it comes near the window: the layout for a call,
  * made as Clover's MCP server makes it (`shownOf`), drawn as an agent's preview is
  * (`DrawnLayout.tsx`), each resource of this site's read from the site it is on
- * (`here`).
+ * (`here`), and several side by side each numbered by its place (`Frame.module.css`).
  */
 export function LiveResult({ call, level }: { call: CallKey; level: number }) {
   const { basePath } = useRouter();
@@ -45,6 +45,7 @@ export function LiveResult({ call, level }: { call: CallKey; level: number }) {
   return (
     <Drawn
       layout={shown.layout}
+      names={shown.names}
       look={shown.look}
       base={`${location.origin}${basePath}`}
     />
@@ -76,10 +77,12 @@ function lookOf(look: Asked | undefined) {
 
 function Drawn({
   layout,
+  names,
   look,
   base,
 }: {
   layout: Layout;
+  names?: string[];
   look?: Asked;
   base: string;
 }) {
@@ -95,12 +98,13 @@ function Drawn({
     >
       {layout.resources ? (
         <div style={BESIDE}>
-          {layout.resources.map((url) => (
+          {layout.resources.map((url, index) => (
             <div key={url}>
               <DrawnLayout
                 layout={layout}
                 loaded={loaded}
                 url={at(url)}
+                name={names?.[index]}
                 viewerStyle={FRAME_HEIGHTS}
               />
             </div>

@@ -153,14 +153,60 @@ describe("exportLayout", () => {
         "        margin: 0;",
         "      }",
         "",
+        "      /* A title's and a paragraph's room is the layout's, not the browser's. */",
+        "      @layer clover {",
+        "        :where(h1, h2, h3, h4, h5, h6, p) {",
+        "          margin: 0;",
+        "        }",
+        "      }",
+        "",
+        "      /* A part with nothing to show takes no room. */",
+        "      clover-label:empty {",
+        "        display: none;",
+        "      }",
+        "",
         "      /* The room around the layout, as Clover leaves around its own. */",
         "      main {",
         "        padding: var(--clover-inset, 1.618rem);",
         "      }",
       ].join("\n"),
     );
-    // The Viewer has its own room, to the window's edges.
-    expect(rulesOf({ resource: FILM, viewer: {} })).not.toContain("padding");
+    // The Viewer has its own room, to the window's edges, and lays out its own parts.
+    expect(rulesOf({ resource: FILM, viewer: {} })).not.toMatch(
+      /padding|:empty/,
+    );
+
+    /*
+     * Each part that sits in the Root or in an element of the page's, which are spaced
+     * apart, once: never a view, which holds its room as it loads, nor what a Split
+     * holds, whose bar is an element with nothing in it.
+     */
+    const rules = rulesOf({
+      resource: FILM,
+      parts: [
+        {
+          element: "header",
+          children: [
+            { part: "Label", props: { as: "h1" } },
+            { part: "Summary" },
+          ],
+        },
+        {
+          part: "Split",
+          children: [
+            { part: "SplitPane", children: [{ part: "Body" }] },
+            { part: "SplitHandle" },
+            { part: "SplitPane", children: [{ part: "Panel" }] },
+          ],
+        },
+        { part: "Items" },
+        { part: "Summary", props: { of: "canvas" } },
+      ],
+    });
+    expect(rules).toContain(
+      "      clover-label:empty,\n      clover-summary:empty,\n      clover-items:empty {\n        display: none;\n      }",
+    );
+    expect(rules.match(/:empty/g)).toHaveLength(3);
 
     // A dark layout is on a page as dark, from its Root or its Viewer.
     const style = {
@@ -230,6 +276,10 @@ describe("exportLayout", () => {
       ".clover-layout-aside {\n  max-height: 480px;\n  overflow-y: auto;\n}",
     );
     expect(css).toContain("/docs/styling/variables");
+    // Last, as the page says it: an element with nothing in it takes no space either.
+    expect(css).toMatch(
+      /\n\n\/\* A part with nothing to show takes no room\. \*\/\nclover-[a-z-]+:empty(,\nclover-[a-z-]+:empty)* \{\n {2}display: none;\n\}\n$/,
+    );
 
     const react = fileOf(answer, "CloverLayout.jsx").content;
     expect(react).toContain(`import "./${STYLESHEET}";`);
@@ -312,6 +362,10 @@ describe("exportLayout", () => {
       "export function mountCloverLayout(target) {",
       '  const root = document.createElement("clover-root");',
       '  root.setAttribute("iiif-content", JSON.stringify(resource));',
+      // Spaced as Clover's templates are (`space.ts`).
+      '  root.style.setProperty("display", "flex");',
+      '  root.style.setProperty("flex-direction", "column");',
+      '  root.style.setProperty("gap", "var(--clover-space-m)");',
       '  const label = document.createElement("clover-label");',
       '  label.setAttribute("as", "h2");',
       "  root.append(label);",
@@ -322,6 +376,38 @@ describe("exportLayout", () => {
       "}",
       "",
     ]);
+  });
+
+  /*
+   * An Inset expands only as its page says (`wireInsets`, `write.ts`): the page's files
+   * say it in a script after the markup, and the module on the element it builds.
+   */
+  it("expands an Inset as it is pressed, in the page and in the module", () => {
+    const answer = exported({
+      resource: FILM,
+      parts: [
+        {
+          part: "Inset",
+          props: { label: "Expand title" },
+          children: [{ part: "Label" }],
+        },
+      ],
+      formats: ["html", "web-components", "js"],
+      title: "A film",
+    });
+    for (const path of ["index.html", "clover-layout.html"])
+      expect(fileOf(answer, path).content).toMatch(
+        /<\/clover-root>\n\s*\n\s*<script type="module">\n\s*document\.querySelectorAll\("clover-inset"\)[\s\S]*toggleAttribute\("expanded", true\)[\s\S]*<\/script>/,
+      );
+    expect(fileOf(answer, "clover-layout.mjs").content).toContain(
+      [
+        '  inset.setAttribute("label", "Expand title");',
+        '  inset.setAttribute("expand-id", "inset-expand");',
+        '  inset.addEventListener("clover-expand", () =>',
+        '    inset.toggleAttribute("expanded", true),',
+        "  );",
+      ].join("\n"),
+    );
   });
 
   it("writes the layout as JSON to give back, and each resource given whole as a file of its own", () => {

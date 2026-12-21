@@ -24,7 +24,7 @@ import {
   type SectionsLayout,
   Sections,
 } from "../../ui/Sections";
-import { useContainerName } from "../../i18n/useContainerName";
+import { useLandmarkName } from "../../i18n/useContainerName";
 import { languageProps } from "../../i18n/direction";
 import { useIsomorphicLayoutEffect } from "../../hooks/useIsomorphicLayoutEffect";
 import { useFloatsChain } from "../Split/useFloats";
@@ -209,6 +209,17 @@ export interface PanelProps
 }
 
 /**
+ * What `<clover-panel>` hands its Panel besides its props: its `value`, once the page has
+ * changed it (`web-components/elements/panel.tsx`). The Panel moves there as a press
+ * would and goes on holding its own section, so a search still opens Search after it,
+ * and a Range's region Contents. Never a prop of React's Panel, whose page moves it by
+ * holding its `value`.
+ */
+export interface PanelMoved {
+  moved?: string;
+}
+
+/**
  * Information about the Root's resource, in sections: tabs by default, or stacked boxes
  * with `layout="accordion"`. Its default sections are the ones Clover has data for; give
  * it `Clover.Tab` children to choose them, in order, including your own (a `Tab` is a
@@ -248,8 +259,9 @@ export const Panel = forwardRef<HTMLElement, PanelProps>(function Panel(
     className,
     children,
     onKeyDown,
+    moved,
     ...rest
-  },
+  }: PanelProps & PanelMoved,
   ref,
 ) {
   const { clover } = useClover("Panel");
@@ -260,7 +272,7 @@ export const Panel = forwardRef<HTMLElement, PanelProps>(function Panel(
    * (the Document template's thumbnails, "Items"). A name the host gives it stands; an
    * element that is no landmark takes none, as ARIA forbids naming a generic one.
    */
-  const name = useContainerName(
+  const name = useLandmarkName(
     t("informationPanelTabs"),
     langOf("informationPanelTabs"),
     Boolean(rest["aria-label"] || rest["aria-labelledby"]) ||
@@ -374,6 +386,11 @@ export const Panel = forwardRef<HTMLElement, PanelProps>(function Panel(
     query && searchable ? "search" : (defaultValue ?? null),
   );
   const asked = useRef(query && searchable ? query : "");
+  // Its element's `value`, changed by the page: shown as a press would show it, and
+  // ahead of the search below, so one started with it still opens Search, as at first.
+  useEffect(() => {
+    if (moved) setOwn(moved);
+  }, [moved]);
   useEffect(() => {
     if (!searchable) return;
     if (query && query !== asked.current && value === undefined)

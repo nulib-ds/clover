@@ -48,13 +48,26 @@ export const sitePath = (resource: string) =>
 const PAGED = "paged/manifest.json";
 
 /**
+ * The Root's parts `m` apart, in a column, as Clover's templates space their regions
+ * (Mat, 2026-12-18: "we need to respect the golden ratio spacing using in document and
+ * default templates unless explictly told not to"; `space.ts`).
+ */
+const SPACED = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "var(--clover-space-m)",
+};
+
+/**
  * The Label, the Split, and the Body beside what was asked for: its pane named for what
  * it holds first, and shown and hidden by a toggle among the Body's controls, which a drag
  * of its handle past half its narrowest shuts too (Mat, 2026-12-12: "lean into building
  * panes with visible toggles and ones that can be dragged to close using the split.").
+ * What it holds keeps the region's inset from the Body, but a Panel, which keeps its own.
  */
 const beside = (side: LayoutNode[], items: boolean): LayoutNode[] => {
   const id = `${"part" in side[0] ? side[0].part.toLowerCase() : "side"}-pane`;
+  const panel = "part" in side[0] && side[0].part === "Panel";
   return [
     { part: "Label", props: { as: "h2" } },
     {
@@ -79,7 +92,11 @@ const beside = (side: LayoutNode[], items: boolean): LayoutNode[] => {
             size: "38.2%",
             min: "14rem",
             max: "24rem",
-            style: { contain: "size", overflowY: "auto" },
+            style: {
+              contain: "size",
+              overflowY: "auto",
+              ...(!panel && { paddingInlineStart: "var(--clover-inset)" }),
+            },
           },
           children: side,
         },
@@ -97,7 +114,10 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     needs: ["annotations"],
     resources: [PAGED],
     rule: "beside",
-    layout: { parts: beside([{ part: "Annotations" }], true) },
+    layout: {
+      root: { style: SPACED },
+      parts: beside([{ part: "Annotations" }], true),
+    },
   },
   {
     // Annotations made apart from a Manifest, on one: an AnnotationCollection told by its
@@ -107,7 +127,10 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     needs: ["annotations"],
     resources: ["annotation-collection/collection.json"],
     rule: "beside",
-    layout: { parts: beside([{ part: "Annotations" }], true) },
+    layout: {
+      root: { style: SPACED },
+      parts: beside([{ part: "Annotations" }], true),
+    },
   },
   {
     // Annotations on the Canvases of several Manifests: a cell for each, each opening in its own.
@@ -126,7 +149,7 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     resources: [PAGED],
     rule: "beside",
     layout: {
-      root: { searchQuery: "tires" },
+      root: { searchQuery: "tires", style: SPACED },
       parts: beside([{ part: "Search" }], true),
     },
   },
@@ -136,7 +159,10 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     needs: ["captions"],
     resources: ["transcripts/manifest.json"],
     rule: "beside",
-    layout: { parts: beside([{ part: "Transcript" }], false) },
+    layout: {
+      root: { style: SPACED },
+      parts: beside([{ part: "Transcript" }], false),
+    },
   },
   {
     key: "map",
@@ -144,7 +170,32 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     needs: ["map"],
     resources: ["navplace/manifest.json"],
     rule: "beside",
-    layout: { parts: beside([{ part: "Map" }], false) },
+    layout: {
+      root: { style: SPACED },
+      parts: beside([{ part: "Map" }], false),
+    },
+  },
+  {
+    // The Panel named besides: the Map apart, after it, at the Panel's own inset, so
+    // their edges meet (`space.ts`).
+    key: "panel-map",
+    asked: "Where was this photograph taken, and what else is known of it?",
+    needs: ["Panel", "map"],
+    resources: ["navplace/manifest.json"],
+    rule: "beside",
+    layout: {
+      root: { style: SPACED },
+      parts: beside(
+        [
+          { part: "Panel" },
+          {
+            part: "Map",
+            props: { style: { marginInline: "var(--clover-inset)" } },
+          },
+        ],
+        false,
+      ),
+    },
   },
   {
     // Georeferences alone, told by the AnnotationCollection's first page: one map of them all.
@@ -161,7 +212,10 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     needs: ["table of contents"],
     resources: [PAGED],
     rule: "beside",
-    layout: { parts: beside([{ part: "Contents" }], true) },
+    layout: {
+      root: { style: SPACED },
+      parts: beside([{ part: "Contents" }], true),
+    },
   },
   {
     key: "panel",
@@ -170,6 +224,7 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     resources: [PAGED],
     rule: "beside",
     layout: {
+      root: { style: SPACED },
       parts: beside(
         [
           {
@@ -191,6 +246,7 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     resources: ["tagging/manifest.json", "navplace/manifest.json"],
     rule: "compare",
     layout: {
+      root: { style: SPACED },
       parts: [{ part: "Label", props: { as: "h2" } }, { part: "Body" }],
     },
   },
@@ -201,6 +257,7 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     resources: ["tagging/manifest.json", "standalone-canvas/canvas.json"],
     rule: "compare",
     layout: {
+      root: { style: SPACED },
       parts: [
         { part: "Label", props: { as: "h2" } },
         { part: "Body" },

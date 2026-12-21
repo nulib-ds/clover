@@ -31,6 +31,9 @@ export const SOUND_TITLE = "Two seconds of silence";
 /** Streaming media (`m3u8`): six seconds of that video, in three parts. */
 export const LOCAL_STREAM = `${LOCAL}/stream.json`;
 export const STREAM_TITLE = "Dickson Greeting, as a stream";
+/** The same parts as an MPEG-DASH stream, under an MPD. */
+export const LOCAL_DASH = `${LOCAL}/stream-dash.json`;
+export const DASH_TITLE = "Dickson Greeting, as a DASH stream";
 /** That stream, its playlist at an address that redirects to where it is. */
 export const MOVED_STREAM = `${LOCAL}/stream-moved.json`;
 /** That video's Manifest, its file at an address the ready server does not read. */
@@ -45,6 +48,17 @@ export const LOCAL_PICTURES = `${LOCAL}/pictures.json`;
 export const PICTURES_TITLE = "A book of two pictures";
 /** The same book, from a publisher that does not let other sites read it (no CORS). */
 export const CLOSED_PICTURES = `${LOCAL_ORIGIN}/closed/pictures.json`;
+/**
+ * A longer book, from a publisher that answers only two requests at once, and one more
+ * with 429, too many requests (`limited`, `e2e/serve.mjs`), one for each run, so runs in
+ * other browsers at the same time never meet it; and what it saw, at `seen`.
+ */
+export const limitedPictures = (run: string) =>
+  `${LOCAL_ORIGIN}/limited/${run}/pictures.json`;
+export const limitedSeen = (run: string) =>
+  `${LOCAL_ORIGIN}/limited/${run}/seen`;
+export const LIMITED_TITLE = "A book of twelve pictures";
+export const LIMITED_PAGES = 12;
 /**
  * A sheet with geospatial data, every address the test host's own: a navPlace feature,
  * and a georeferencing annotation over its image. And a basemap of the test host's own

@@ -93,8 +93,8 @@ export interface CloverCanvasOptions {
   animation?: { autoplay?: boolean; loop?: boolean };
   /**
    * Credentials, headers and a custom `fetch` for every request the Canvas makes:
-   * `info.json`, tiles, captions and HLS. A `<video>` or an image without CORS can only
-   * send credentials. Inside a `Root`, the Root's `request` is used.
+   * `info.json`, tiles, captions and streams (HLS, MPEG-DASH). A `<video>` or an image
+   * without CORS can only send credentials. Inside a `Root`, the Root's `request` is used.
    */
   request?: CloverRequest;
 }

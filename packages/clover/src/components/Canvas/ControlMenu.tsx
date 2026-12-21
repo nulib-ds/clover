@@ -18,9 +18,11 @@ interface ControlMenuProps {
    */
   holds?: () => Element | null | undefined;
   /**
-   * Moved along its row, as it opens, to lie inside what clips it, all of it showing (a
-   * pager's list, opened mid-line on a phone; WCAG 1.4.10). The transport's menus place
-   * themselves (`media/placeMenu.ts`).
+   * Kept inside what clips it as it opens, all of it showing (WCAG 1.4.10, 2.4.11):
+   * moved along its row (a pager's list, opened mid-line on a phone), and opened up
+   * where it would run past the foot and there is more room over it (a pager at the
+   * foot of a frame or of the window), else held to the room there is, scrolling within
+   * (`keepInside`). The transport's menus place themselves (`media/placeMenu.ts`).
    */
   inside?: boolean;
   children: React.ReactNode;
@@ -54,7 +56,28 @@ const ControlMenu: React.FC<ControlMenuProps> = ({
 
   useLayoutEffect(() => {
     const menu = ref.current;
-    if (menu && inside) keepInside(menu);
+    if (!menu || !inside) return;
+    keepInside(menu);
+    /*
+     * Placed again, a frame on, as its height changes while it is open (an
+     * AnnotationCollection's pages arriving as its list reaches them), so it never comes
+     * to run past what clips it. Placing it changes its height once at most.
+     */
+    let placed = menu.getBoundingClientRect().height;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (menu.getBoundingClientRect().height === placed) return;
+        keepInside(menu);
+        placed = menu.getBoundingClientRect().height;
+      });
+    });
+    observer.observe(menu);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, [inside]);
 
   useEffect(() => {
@@ -156,22 +179,86 @@ const ControlMenu: React.FC<ControlMenuProps> = ({
 };
 
 /**
- * Moves a menu along its row back inside the nearest box that clips it (else the window),
- * by as much as it runs past either end, before it is drawn; never past the box's start.
+ * Keeps a menu inside what clips it (`roomOf`), before it is drawn. Down its column:
+ * where it would run past the foot, it opens up (`data-opens="up"`, which its own
+ * styles lay out: a pager's list over the pager's row) if all of it fits there; else it
+ * takes the side with more room, held to that room, and scrolls within. A menu whose
+ * styles do not open it up stays under its control, held to the room there. Along its
+ * row: moved back in by as much as it runs past either end, never past the start.
  */
 function keepInside(menu: HTMLElement) {
-  const box = menu.getBoundingClientRect();
-  let start = 0;
-  let end = document.documentElement.clientWidth;
-  for (let node = menu.parentElement; node; node = node.parentElement) {
-    if (getComputedStyle(node).overflowX === "visible") continue;
-    const clip = node.getBoundingClientRect();
-    start = Math.max(start, clip.left);
-    end = Math.min(end, clip.right);
-    break;
+  // From where its styles put it, so placing it again starts afresh.
+  menu.removeAttribute("data-opens");
+  menu.style.maxHeight = menu.style.translate = "";
+  const room = roomOf(menu);
+  // A window with no size (a test's) has nothing to keep it in.
+  if (room.bottom > room.top) {
+    const down = menu.getBoundingClientRect();
+    if (down.bottom > room.bottom) {
+      const below = room.bottom - down.top;
+      menu.setAttribute("data-opens", "up");
+      const up = menu.getBoundingClientRect();
+      const above = up.bottom - room.top;
+      if (up.top === down.top || (up.top < room.top && above <= below)) {
+        menu.removeAttribute("data-opens");
+        menu.style.maxHeight = `${Math.max(below, 0)}px`;
+      } else if (up.top < room.top) {
+        menu.style.maxHeight = `${above}px`;
+      }
+    }
   }
-  const shift = Math.max(start - box.left, Math.min(0, end - box.right));
-  if (shift) menu.style.translate = `${shift}px 0`;
+  if (room.right > room.left) {
+    const box = menu.getBoundingClientRect();
+    const shift = Math.max(
+      room.left - box.left,
+      Math.min(0, room.right - box.right),
+    );
+    if (shift) menu.style.translate = `${shift}px 0`;
+  }
+}
+
+/** The overflow that clips what lies past a box's edge: all but `visible`. */
+const CLIPS = /hidden|clip|auto|scroll|overlay/;
+
+/**
+ * The part of the window a menu can show in: inside every box around it that clips it,
+ * on each axis it clips (its overflow, or its paint contained), as an MCP App's frame
+ * or a panel's pane does. The root's overflow is the window's, and so is the body's
+ * while the root's is visible.
+ */
+function roomOf(menu: HTMLElement) {
+  const html = document.documentElement;
+  const room = {
+    top: 0,
+    right: html.clientWidth,
+    bottom: html.clientHeight,
+    left: 0,
+  };
+  const root = getComputedStyle(html);
+  const bodyIsWindow =
+    !CLIPS.test(root.overflowX) && !CLIPS.test(root.overflowY);
+  for (
+    let node = menu.parentElement;
+    node && node !== html;
+    node = node.parentElement
+  ) {
+    if (node === document.body && bodyIsWindow) continue;
+    const style = getComputedStyle(node);
+    const paint = /paint|strict|content/.test(style.contain);
+    const x = paint || CLIPS.test(style.overflowX);
+    const y = paint || CLIPS.test(style.overflowY);
+    if (!x && !y) continue;
+    const clip = node.getBoundingClientRect();
+    if (x) {
+      room.left = Math.max(room.left, clip.left);
+      room.right = Math.min(room.right, clip.right);
+    }
+    if (y) {
+      room.top = Math.max(room.top, clip.top);
+      room.bottom = Math.min(room.bottom, clip.bottom);
+    }
+  }
+  return room;
 }
 
 export default ControlMenu;

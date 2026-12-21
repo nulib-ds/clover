@@ -415,4 +415,25 @@ describe("<clover-viewer>", () => {
     await Promise.resolve();
     await waitFor(() => expect(element.childNodes).toHaveLength(0));
   });
+
+  // Views side by side, each named by the page (Mat, 2026-12-18: "Number each view").
+  it("is a group the page names, named once, whose landmarks each add its name", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const element = mount({ "aria-label": "1 / 2" });
+    await drawn(element);
+    expect(element).toHaveAttribute("role", "group");
+    // Its template's Root is not named again.
+    expect(
+      within(document.body).getAllByRole("group", { name: "1 / 2" }),
+    ).toEqual([element]);
+    expect(
+      await within(element).findByRole("complementary", {
+        name: "Information panel 1 / 2",
+      }),
+    ).toBeInTheDocument();
+    expect(warn).not.toHaveBeenCalledWith(
+      expect.stringContaining("names the element"),
+    );
+    warn.mockRestore();
+  });
 });
