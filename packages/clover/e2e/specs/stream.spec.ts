@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import {
+  boxesIn,
   readInit,
   samplesOf,
 } from "../../src/components/Canvas/media/dash/mp4";
@@ -403,6 +404,56 @@ for (const { where, open, elements } of [
       .toMatchObject({ ended: true, failed: false });
     await expect(shown.getByText(NOTE.video)).toHaveCount(0);
   });
+
+/**
+ * One of the stream fixture's parts with each fragment's `tfdt` after its `trun`, as some
+ * older packagers write them (Akamai's Elephants Dream), which WebKit's Media Source
+ * Extensions refuse as they are.
+ */
+const tfdtLast = (name: string) => () => {
+  const part = new Uint8Array(readFileSync(resolve(STREAM_FILES, name)));
+  for (const moof of boxesIn(part).filter(({ type }) => type === "moof"))
+    for (const traf of boxesIn(part, moof.body, moof.end))
+      if (traf.type === "traf") {
+        const inside = boxesIn(part, traf.body, traf.end);
+        const k = inside.findIndex(({ type }) => type === "tfdt");
+        const [tfdt, trun] = [inside[k], inside[k + 1]];
+        if (trun?.type !== "trun") continue;
+        const moved = part.slice(tfdt.start, tfdt.end);
+        part.copyWithin(tfdt.start, trun.start, trun.end);
+        part.set(moved, tfdt.start + trun.end - trun.start);
+      }
+  return part;
+};
+
+/*
+ * A DASH stream whose fragments put `tfdt` after `trun` plays in every browser: Clover
+ * puts it first before the browser is given them.
+ */
+test("plays a DASH stream whose fragments put tfdt after trun", async ({
+  page,
+}) => {
+  await serveIIIF(page);
+  await watchMedia(page);
+  const resource = dashFilm();
+  const parts = ["part-0.m4s", "part-1.m4s", "part-2.m4s"];
+  await serveStream(
+    page,
+    resource,
+    DASH_AT,
+    STREAM_FILES,
+    Object.fromEntries(parts.map((name) => [name, tfdtLast(name)])),
+  );
+  const shown = await scene("canvas")(page, resource.id);
+  await expect
+    .poll(() => dashElement(page), { timeout: 15_000 })
+    .toMatchObject({ long: 6, shows: true, failed: false });
+  await fed(page);
+  await expect
+    .poll(() => dashElement(page), { timeout: 15_000 })
+    .toMatchObject({ ended: true, failed: false });
+  await expect(shown.getByText(NOTE.video)).toHaveCount(0);
+});
 
 /** Seeks the media element Clover's DASH player feeds to `time`, or plays it, muted. */
 const fed = (page: Page, time?: number) =>
