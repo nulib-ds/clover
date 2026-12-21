@@ -164,8 +164,8 @@ function settle(nav: HTMLElement, line: Line) {
 
 /*
  * The navbar's start, an entry point to the docs (Mat, 2026-12-13): the link home, and at
- * the row's end Viewer, Composing and AI + MCP (`docs/lib/site-nav.ts`), each marked
- * where its page, or a page under it, is the one shown. In the logo's place, which Nextra holds
+ * the row's end Viewer and Composing (`docs/lib/site-nav.ts`, which says when AI + MCP
+ * joins them), each marked where its page, or a page under it, is the one shown. In the logo's place, which Nextra holds
  * first in the row, before its search, so the search comes after them, by the
  * repository's link (Mat, 2026-12-13: "align menu items right", "place search by github
  * icon"), for the keyboard as on screen (WCAG 2.4.3). The code switch, here until then,

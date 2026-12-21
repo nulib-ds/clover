@@ -1914,11 +1914,17 @@ the server there, in a docs update of his own, where every release's come with i
 will handle a docs update after testing the server. we can commit everything else."):
 AI + MCP (Build with an agent until 2026-12-18), the homepage's Install, `llms.txt`, the
 READMEs and the changelog, the address first and running the server yourself after it. That update began on
-2026-12-18 (Mat: "i want to spin back up my AI + MCP page"): AI + MCP and `llms.txt`
-name the address, the page with what the server presents, answers and composes and, at
-its close, its ways in, and Connect, under it (`/docs/agents/connect`), with each host's
-steps, the tools by name and running the server yourself; the homepage's Install, the
-READMEs and the changelog do not yet. Each of that page's conversations shows what the
+2026-12-18 (Mat: "i want to spin back up my AI + MCP page"): AI + MCP says what the
+server presents, answers and composes and, at its close, its ways in, and Connect, under
+it (`/docs/agents/connect`), gives each host's steps, the tools by name and running the
+server yourself. The pages are hidden, at their addresses alone, until they have been
+walked through in Claude and ChatGPT with the released server (Mat, 2026-12-21: "I'm not
+ready. we need some end to end tests. lets hide ai/mcp pages for now, release as patch.
+then come back and run extensive run throughs in real world experiments
+(claude/chatgpt)"), and nothing else names the address yet. An export's list in a
+conversation links to Build's steps for putting a page online all the same
+(`ONLINE_STEPS`, `viewer/src/files.ts`), as those steps are part of what is to be walked
+through. Each of that page's conversations shows what the
 server answers for it (Mat, 2026-12-18: "make it show results in all cases where
 conversations occur"), from the server's own functions: as the page is built,
 `preview`, `previewResult` and `callOf` write the summary an assistant is given and the
@@ -1937,7 +1943,7 @@ hidden at its address until Mat's docs update (Mat, 2026-12-14: "remove ai + mcp
 menus and search index until the end. that should be the final PR. keep all of other
 docs changes.", then "this should also include reverting the install section at the
 bottom of the homepage.", and, as the server's pull request opened, "I will handle a
-docs update after testing the server"). With that update (2026-12-18), the page is in
-the menu, the navbar and search, and `llms.txt` has a word of the server after the
-page's tools, its address first; the homepage's Install for Claude and ChatGPT is still
-to come.
+docs update after testing the server"), and since 2026-12-21, as that update, until its
+pages have been walked through (above). With them come the menu, the navbar and search, a
+word of the server in `llms.txt` after the page's tools, its address first, and the
+homepage's Install for Claude and ChatGPT.

@@ -548,26 +548,32 @@ deadline.
     is covered in Upgrading", whose "Replace the other components" names what only it
     did).
     AI + MCP (`/docs/agents`, its title "AI agents and MCP"; Build with an agent from
-    2026-10-26 until Mat started it over; Mat, 2026-10-26) has its place in the menu, at
-    Use Clover's end under Internationalization, as AI + MCP, the name the navbar gives
-    it too (Mat, 2026-12-13: "add this page at bottom of menus", then
-    "internationalization and ai + mcp should be under use clover. at the bottom"). It was
-    hidden from 2026-10-26 (Mat: "let's hide this page for now"), and again from
-    2026-12-14 until Mat had tried Clover's MCP server at its address (Mat, 2026-12-14:
-    "remove ai + mcp from menus and search index until the end. that should be the final
-    PR. keep all of other docs changes.", then, as the server's pull request opened,
-    "still keep ai + mcp out of the menus. I will handle a docs update after testing the
-    server. we can commit everything else."). His docs update brings it back (Mat,
-    2026-12-18: "i want to spin back up my AI + MCP page. we are going to heavily refine
-    this both styling wise and content wise."): in the menu and the navbar ("The navbar
-    is the way into the docs", below), and in search, the sitemap, `llms.txt`, the
-    package's guide and the Markdown, with a word of the server in `llms.txt` after the
-    page's tools (`serverNote`, `docs/lib/agents.ts`), its address first
-    (`docs/lib/mcp-server.ts`). The homepage's Install for Claude and ChatGPT (Mat,
-    2026-12-14: "this should also include reverting the install section at the bottom of
-    the homepage.") and the server's address in the READMEs and the changelog (Mat, the
-    same day, choosing to "Hold them back") come with the same update, on his word, and
-    are not back yet. Mat started the page over that day (2026-12-18: "I want to
+    2026-10-26 until Mat started it over; Mat, 2026-10-26) is hidden for now, with the
+    pages under it, until they have been walked through in Claude and ChatGPT (Mat,
+    2026-12-21, asked whether to open their pull request: "I'm not ready. we need some end
+    to end tests. lets hide ai/mcp pages for now, release as patch. then come back and run
+    extensive run throughs in real world experiments (claude/chatgpt)"): out of the menu
+    (`display: "hidden"`), the navbar, search, the sitemap, `llms.txt`, the package's
+    guide and the Markdown (`searchable: false`, which has search engines leave them out
+    too), all of it held by `docs/lib/agents.test.ts`. Each is at its address alone, where
+    an export's list in a conversation links to Build's steps (below). Their place, once
+    shown, is in the menu at Use Clover's end under Internationalization, as AI + MCP, the
+    name the navbar gives it too (Mat, 2026-12-13: "add this page at bottom of menus",
+    then "internationalization and ai + mcp should be under use clover. at the bottom";
+    "The navbar is the way into the docs", below). The page was hidden before, from
+    2026-10-26 (Mat: "let's hide this page for now"), and from 2026-12-14 until Mat had
+    tried Clover's MCP server at its address (Mat, 2026-12-14: "remove ai + mcp from menus
+    and search index until the end. that should be the final PR. keep all of other docs
+    changes.", then, as the server's pull request opened, "still keep ai + mcp out of the
+    menus. I will handle a docs update after testing the server. we can commit everything
+    else."). His docs update began on 2026-12-18 ("i want to spin back up my AI + MCP
+    page. we are going to heavily refine this both styling wise and content wise."), and
+    what else comes as the pages are shown is a word of the server in `llms.txt`, after
+    the page's tools, its address first (`docs/lib/mcp-server.ts`), the homepage's Install
+    for Claude and ChatGPT (Mat, 2026-12-14: "this should also include reverting the
+    install section at the bottom of the homepage.") and the server's address in the
+    READMEs and the changelog (Mat, the same day, choosing to "Hold them back"), each on
+    his word. Mat started the page over on 2026-12-18 ("I want to
     completely rethink this documentation. it can be somewhat technical but I really want
     the introduction to be a bit more brochure(y) and advertise Clover's AI capabilities.
     center around the three main focuses of webmcp/mcp tools from the plan. blank slate
@@ -996,8 +1002,7 @@ deadline.
     rule that the page never names them;
     `docs/lib/agents-page.test.ts` holds them to the tools, and Connect's steps for Claude
     and ChatGPT to five each with no command, its first Manifest before any).
-    `docs/lib/mcp-server.test.ts` holds them to the address, and `llms.txt`'s word of the server sends an agent to
-    Connect for each host's steps.
+    `docs/lib/mcp-server.test.ts` holds them to the address.
   - Get started (Mat, 2026-10-26) is a quick start: its title, a lede of two lines (what
     Clover is: no renderer named), then Install, in steps (`<div className="docs-steps">`,
     numbered by `layout.css`; not Nextra's `Steps`, which numbers every heading in it, an
@@ -1652,10 +1657,9 @@ deadline.
     primary items. search can tuck away a bit more and expand if someone clicks into
     it."): after the wordmark, its link home, links at the row's end ("align menu items
     right"), `l` apart (Mat, 2026-12-13: "do bring in the gap now that we don't have the
-    rectangle box."), Viewer (`/docs/viewer`), Composing (`/docs/composing`) and AI + MCP
-    (`/docs/agents`, named so in the menu and as its heading; held back from
-    2026-12-14 until Mat had tried Clover's MCP server at its address, and the third again
-    with his docs update, 2026-12-18),
+    rectangle box."), Viewer (`/docs/viewer`) and Composing (`/docs/composing`), with
+    AI + MCP (`/docs/agents`, named so in the menu and as its heading) the third once it
+    is no longer hidden (Mat, 2026-12-21, above),
     then, `xl` after them ("more gap between search and last menu item"), the search, and `m` after
     it the repository's link (`docs/components/SiteNav.tsx`; `SITE_NAV` in
     `docs/lib/site-nav.ts`, whose test holds each link to a page). They are in Nextra's
@@ -2335,9 +2339,11 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   nothing. The docs, `llms.txt`, the READMEs and the changelog
   name that address once Mat has tried the server there, in a docs update of his own
   (Mat, 2026-12-14: "still keep ai + mcp out of the menus. I will handle a docs update
-  after testing the server. we can commit everything else."): AI + MCP and
-  `llms.txt` name it since that update began (Mat, 2026-12-18: "i want to spin back up
-  my AI + MCP page"), the READMEs and the changelog as it goes on. Its rules are in
+  after testing the server. we can commit everything else."), which began on 2026-12-18
+  ("i want to spin back up my AI + MCP page") and waits on run-throughs in Claude and
+  ChatGPT (Mat, 2026-12-21: "we need some end to end tests. lets hide ai/mcp pages for
+  now"): AI + MCP and the pages under it give the address, hidden, and nothing else names
+  it yet. Its rules are in
   `packages/clover/mcp/AGENTS.md`, and a change a server's author or an agent's user
   could notice gets an entry under `## Unreleased` in the package's `CHANGELOG.md`, as
   any change to Clover does. It is released with Clover, at Clover's version, by
@@ -2754,10 +2760,10 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   themselves ("One engine, two places"). It was released in 4.15.0 (2026-12-13). The
   guide the package carries names its entry, `@nulib/clover/mcp`, with its types, as it
   names every entry; saying more of it there is Mat's to decide. A word of the server in
-  `llms.txt`, after the page's tools (`serverNote`), and AI + MCP in its list
-  came with Mat's docs update, once he had tried the server at its address (Mat,
-  2026-12-14: "I will handle a docs update after testing the server"; 2026-12-18: "i
-  want to spin back up my AI + MCP page").
+  `llms.txt`, after the page's tools, and AI + MCP in its list come as those pages are
+  shown, once they have been walked through in Claude and ChatGPT (Mat, 2026-12-21: "we
+  need some end to end tests. lets hide ai/mcp pages for now"; before that, 2026-12-14: "I
+  will handle a docs update after testing the server").
 - `clover_suggest_layout` finds the parts for needs, in a reader's words or by name ("3d",
   "captions", "Items"), for a resource's address, or both: each part with its props and
   docs, and a layout to start from; it answers "does Clover handle…?" too. A need may

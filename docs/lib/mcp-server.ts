@@ -1,10 +1,11 @@
 /*
  * Clover's MCP server for everyone, which Northwestern University Libraries runs
  * (`terraform/mcp.tf`; Mat, 2026-12-13: "make sure we keep it simple and bullet
- * proof."), as the docs give it: `llms.txt`, and AI + MCP's close and Connect, which give
- * it to copy from here (`ServerAddress`, `docs/components/Agents/Ways.tsx`), Connect's
- * commands writing it out besides (`content/docs/agents/`). The same whatever site a build is
- * for, as the service is at this address alone. `mcp-server.test.ts` holds it to the
+ * proof."), as the docs give it: AI + MCP's close and Connect, which give it to copy from
+ * here (`ServerAddress`, `docs/components/Agents/Ways.tsx`), Connect's commands writing it
+ * out besides (`content/docs/agents/`), hidden for now, so `llms.txt` does not name it
+ * (Mat, 2026-12-21). The same whatever site a build is for, as the service is at this
+ * address alone. `mcp-server.test.ts` holds it to the
  * deploy's (`PUBLIC_URL`, `packages/clover/mcp/build/deploy.mjs`) and to the pages.
  */
 export const MCP_ADDRESS = "https://clover.iiif.library.northwestern.edu/mcp";
