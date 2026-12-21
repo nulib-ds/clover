@@ -16,7 +16,7 @@ export default defineProject({
     environment: "jsdom",
     globals: true,
     include: ["src/web-components/**/*.test.{ts,tsx}"],
-    setupFiles: ["./src/setupBrowser.ts"],
+    setupFiles: ["./src/setupBrowser.ts", "./src/setupPreact.ts"],
     pool: "forks",
   },
 });
