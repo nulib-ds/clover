@@ -11,6 +11,30 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- **`chooseByArrow`**, for radio buttons of your own in React: as their `onKeyDown`, the
+  arrow keys choose as they do in Clover's own menus, and the focus shows in Safari too. A
+  copy of the Document template takes it from `@nulib/clover` with the rest.
+
+### Fixed
+
+- **The focus ring stays in Safari's menus.** In Safari, the ring went at the first arrow
+  key in every set of choices: a Choice's Views, a recording's Captions, the languages in
+  About and in a Transcript, and Document's page layout. The arrow keys chose as they
+  should, with nothing to say where the focus was. Each choice they reach shows it now
+  (WCAG 2.4.7), and so does each row of the Canvas's Annotations menu, which showed none
+  once the image had been pressed. In Safari the keys also go around from either end of
+  the choices to the other, and Left and Right follow the direction of a page read right
+  to left, as in Chrome and Firefox. Nothing to change.
+
+  It adds 0.4 kB gzip to a recording's first view (57,549 B) and to `<clover-viewer>` in
+  Document (162,843 B), 0.2 kB to Document in React (93,928 B), and next to nothing
+  elsewhere. Budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`): 57,550, 162,850 and 93,950 B for those three; 114,200 for
+  Document's first view; 46,650 for a Canvas's up-front JavaScript; `<clover-viewer>`
+  142,300; the layout page 140,200; and a `<clover-canvas>` alone 98,700.
+
 ## [4.16.6] - 2026-12-22
 
 ### Fixed

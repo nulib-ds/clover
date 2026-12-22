@@ -6,6 +6,7 @@ import {
   setCodeFlavor,
   useCodeFlavor,
 } from "docs/lib/code-flavor";
+import { chooseByArrow } from "../../packages/clover/src/ui/radioKeys";
 
 /**
  * The docs' switch for their code, React or Web components (Mat, 2026-10-21; React by
@@ -44,6 +45,7 @@ export function CodeSwitch() {
               value={option.value}
               checked={flavor === option.value}
               onChange={() => setCodeFlavor(option.value)}
+              onKeyDown={chooseByArrow}
             />
             <span>{option.label}</span>
           </label>

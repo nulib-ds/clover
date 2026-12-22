@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 
+import { chooseByArrow } from "../../ui/radioKeys";
 import { radioPick } from "../../ui/radioPick";
 
 /*
@@ -125,4 +126,55 @@ it("picks on Space and on Enter, each sent as a click, once", () => {
   expect(lake.checked).toBe(true);
   expect(sheet.checked).toBe(false);
   done();
+});
+
+/** A choice with nowhere to go, a Choice's images say: what is chosen, the host's. */
+function Views({ onChoose }: { onChoose: (view: string) => void }) {
+  const [chosen, setChosen] = useState("Natural light");
+  return (
+    <fieldset>
+      <legend>Views</legend>
+      {["Natural light", "X-ray"].map((view) => (
+        <label key={view}>
+          <input
+            type="radio"
+            name="views"
+            checked={view === chosen}
+            onChange={() => {
+              setChosen(view);
+              onChoose(view);
+            }}
+            onKeyDown={chooseByArrow}
+          />
+          {view}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+it("chooses what an arrow key reaches, once, and goes around", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const onChoose = vi.fn();
+  root.render(<Views onChoose={onChoose} />);
+  const [light, xray] = host.querySelectorAll("input");
+  /** Drawn again with what the host holds now, where a click alone would leave it. */
+  const drawn = () => new Promise((resolve) => setTimeout(resolve));
+  light.focus();
+  const focus = vi.spyOn(xray, "focus");
+  expect(key(light, "ArrowDown")).toBe(false);
+  await drawn();
+  // Asked to show, as WebKit shows no focus its own arrow keys move (WCAG 2.4.7).
+  expect(focus).toHaveBeenCalledWith({ focusVisible: true });
+  expect(document.activeElement).toBe(xray);
+  expect(xray.checked).toBe(true);
+  expect(onChoose.mock.calls).toEqual([["X-ray"]]);
+  key(xray, "ArrowDown");
+  await drawn();
+  expect(document.activeElement).toBe(light);
+  expect(light.checked).toBe(true);
+  expect(onChoose.mock.calls).toEqual([["X-ray"], ["Natural light"]]);
+  root.unmount();
+  host.remove();
 });

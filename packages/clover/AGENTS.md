@@ -1975,8 +1975,8 @@ selector(:has(*))`, `Map.css`), as the field's pill has its query's own ring
       section opened under it, seen 2026-12-02): taken at their word, they took the
       highlight from the entry in focus. The keys are in use from a key on one of these
       radios, or focus that shows coming to one (Tab's), until the pointer moves. Not by
-      `:focus-visible` on what holds the focus: WebKit shows no focus a script moved, as
-      an arrow key's is here, where the focus before it came by a press. The pointer has
+      `:focus-visible` on what holds the focus: Safari before 18.4 shows none a script
+      moved, as an arrow key's is, where a press brought the one before it. The pointer has
       moved when it is somewhere other than where it was last known to be, told from its
       own `mousemove`s (one listener on the document, from the first key) and from what
       it enters; where that is not yet known, what it enters has only come under it. A
@@ -2053,11 +2053,38 @@ selector(:has(*))`, `Map.css`), as the field's pill has its query's own ring
       `hotspot()`, `boxOf()` and `beside()` in `Canvas/index.test.tsx`, `radio()` and
       `hotspot()` in `e2e/specs/hotspots.spec.ts`. A menu's or a list's radio has the
       same name as its hotspot's: scope a query to one or the other.
-  - Not radios, and why: the seek bar's points are a toolbar; a Choice's items,
-    languages, a page layout and a recording's captions are plain radios, a choice with
-    nowhere to go, their `onChange` alone and the browser's own keys (the captions' menu
-    closes on a press or Enter by keys of its own: `radioPick` there put 110 B on every
-    recording's first view).
+  - Not one of these radios, and why: the seek bar's points, a toolbar; and a choice with
+    nowhere to go, a plain radio (next).
+
+- **Radios that choose** are plain: a Choice's images and an animation's frames, a
+  resource's languages, folded or not, and a Transcript's, a page layout, a recording's
+  captions. A choice has nowhere to go, so there is no move to tell from a pick: every
+  change chooses, and `onChange` says so.
+  - **Their arrow keys are Clover's all the same,** never the browser's: `chooseByArrow`
+    (`ui/radioKeys.ts`) is their `onKeyDown` (N76, 2026-12-22). A radio that WebKit's own
+    arrow keys reach never matches `:focus-visible`, so in Safari the ring went at the
+    first of them, in every one of these groups (WCAG 2.4.7). Clover moves the focus and
+    asks for it to show (`focus({ focusVisible: true })`: Safari 18.4, Chrome 145,
+    Firefox 104; an earlier browser goes by its own rule), then clicks the radio it
+    reached, so the change is heard once, as the browser's own key sends it. A press is
+    left to the browser, and shows no ring.
+  - **They go around** from either end to the other, and Left and Right by the line's
+    direction, as WAI-ARIA's radio group does and as Chromium and Firefox did; WebKit
+    stopped at the ends and took no notice of the direction. Alt, Control or Command
+    leaves the key to the browser.
+  - `radioPick` takes its arrow keys from the same module (`reachedBy`, `SHOWN`), and
+    stops at either end. The two are apart so that a recording's first view loads the keys
+    alone: `radioPick` there would put 0.6 kB more on it.
+  - `@nulib/clover` exports `chooseByArrow`, for a page's own radios and because a template
+    takes only what the package exports (Document's page layout).
+  - What a host does on a key goes before `chooseByArrow` in its `onKeyDown`, as the click
+    comes within it: the captions' menu notes first that this is no press, so its click
+    leaves the menu open.
+  - `ui/radioKeys.test.tsx` fails on a radio in Clover's source that takes its keys from
+    neither, and `docs/lib/radio-keys.test.ts` on one of the docs site's.
+    `e2e/specs/choices.spec.ts` walks each group in Chromium, WebKit and Firefox, and
+    reads at each key that the radio reached is checked and shows its ring: a new one goes
+    in its `GROUPS`.
 
 - **Hotspot look.** Active (picked, hovered, focused), a rectangle keeps its edges and
   covers nothing it marks; the picture around it dims (`0 0 38vw 38vw #0002`, lighter than

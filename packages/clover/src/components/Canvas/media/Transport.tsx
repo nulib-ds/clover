@@ -19,6 +19,7 @@ import { imageSource } from "../../../core/thumbnail";
 import { useLoaded } from "../../../hooks/useLoaded";
 import { languageCode } from "../../../i18n/languageCode";
 import { SHORTCUTS, Tip } from "../../../ui/Tip";
+import { chooseByArrow } from "../../../ui/radioKeys";
 import { useOneOpen } from "../../../ui/useOneOpen";
 import {
   CaptionsIcon,
@@ -149,9 +150,9 @@ function canSetVolume(): boolean {
  * Escape, an outside press, a second press, picking an option with a pointer or Enter, or
  * keyboard focus moving on past it. The arrow keys move through the options, each chosen
  * as it is reached, and leave it open, as a Choice's menu does. Closing from inside hands
- * focus back to the button. A choice with nowhere to go, so its keys are its own: every
- * change chooses, and `ui/radioPick`, which tells a move from a pick for the lists that
- * lead somewhere, stays out of a recording's first view.
+ * focus back to the button. A choice with nowhere to go, so every change chooses: its
+ * arrow keys are `ui/radioKeys`', and `ui/radioPick`, which tells a move from a pick for
+ * the lists that lead somewhere, stays out of a recording's first view.
  */
 function TransportMenu({
   id,
@@ -300,6 +301,7 @@ function TransportMenu({
                   }}
                   onKeyDown={(event) => {
                     pointer.current = false;
+                    chooseByArrow(event);
                     if (event.key === "Enter") {
                       event.preventDefault();
                       onSelect(index);

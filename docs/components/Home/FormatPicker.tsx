@@ -4,6 +4,7 @@ import React, { useId, useRef } from "react";
 import styles from "docs/components/Home/Home.module.css";
 import { holdInPlace } from "docs/components/Home/holdInPlace";
 import { resourceByKey } from "docs/components/Playground/playground-config";
+import { chooseByArrow } from "../../../packages/clover/src/ui/radioKeys";
 
 /**
  * The formats Clover opens, each by one of the playground's resources (Mat, 2026-10-25:
@@ -61,6 +62,7 @@ export function FormatPicker({
                 if (group.current) holdInPlace(group.current);
                 onPick(format.key);
               }}
+              onKeyDown={chooseByArrow}
             />
             <span className={styles.formatThumb}>
               {resource && (
