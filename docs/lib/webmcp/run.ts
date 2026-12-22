@@ -1,6 +1,7 @@
+import { type Hints, hinted } from "docs/lib/compose/layout";
 import { planPreview } from "docs/lib/compose/preview";
 import { resourceNamed } from "docs/lib/compose/read-resource";
-import { isEngineTool, runTool } from "docs/lib/compose/run";
+import { argumentsOf, isEngineTool, runTool } from "docs/lib/compose/run";
 import { pageAddress } from "docs/lib/live-code";
 import { basePath } from "docs/lib/router";
 import { earlierPackage, isEarlierVersion } from "docs/lib/site";
@@ -42,6 +43,17 @@ const UNDRAWN: Partial<Record<Drawn, string>> = {
   gone: "The preview was put away, or another took its place, before it loaded.",
 };
 
+/** What the page's preview takes, as its schema lists it (held by `tools.test.ts`). */
+export const PREVIEW_TAKES = { layout: "", capability: "", reveal: "" };
+
+/** And what sits in one of those, given beside it. */
+const PREVIEW_HINTS: Hints = [
+  [
+    /^(resources?|viewer|root|parts|template)$/,
+    'It goes in `layout`, as clover_compose_layout takes one: { "resource": "…", "viewer": { "template": "Document" } }.',
+  ],
+];
+
 /**
  * What each agent tool does (`tools.ts`), loaded by the page the first time one is called
  * (`AgentTools.tsx`), with the compose engine behind it: no page loads either until an
@@ -70,10 +82,6 @@ async function answerOf(
   signal?: AbortSignal,
 ): Promise<unknown> {
   if (isEngineTool(name)) return runTool(name, input, { signal });
-  const given =
-    input && typeof input === "object"
-      ? (input as Record<string, unknown>)
-      : {};
   switch (name) {
     case "clover_preview_layout": {
       // The first example frame the page shows, where the preview is drawn, its level too.
@@ -83,6 +91,14 @@ async function answerOf(
           ok: false,
           says: `This page has no example to draw in. Composing (${pageAddress("/docs/composing")}) and each component's page have one.`,
         };
+      const { given, issues } = argumentsOf(
+        name,
+        input,
+        PREVIEW_TAKES,
+        hinted(PREVIEW_HINTS),
+      );
+      if (issues.length)
+        return { ok: false, says: "What to preview does not hold.", issues };
       const planned = planPreview(given, host.route, host.level);
       if (!planned.ok) return planned;
       const { plan } = planned;

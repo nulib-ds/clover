@@ -783,6 +783,24 @@ test("says when a preview's resource could not be loaded, or its layout does not
     ok: false,
     issues: [{ at: "parts[0].part" }],
   });
+  // Nor is anything it is given that it does not take passed over, in the layout or beside.
+  expect(
+    await call(page, "clover_preview_layout", {
+      layout: { parts: [{ part: "Body", caption: "A bus" }] },
+    }),
+  ).toMatchObject({ ok: false, issues: [{ at: "parts[0].caption" }] });
+  expect(
+    await call(page, "clover_preview_layout", {
+      parts: [{ part: "Body" }],
+      template: "Gallery",
+    }),
+  ).toMatchObject({
+    ok: false,
+    issues: [
+      { at: "parts", says: expect.stringMatching(/It goes in `layout`/) },
+      { at: "template" },
+    ],
+  });
   // A need that is several things is asked for by one of them.
   expect(
     await call(page, "clover_preview_layout", { capability: "research" }),

@@ -1,6 +1,6 @@
 import { EXPORT_FORMATS } from "docs/lib/compose/export";
 import { layoutSchema } from "docs/lib/compose/layout";
-import { ENGINE_TOOLS } from "docs/lib/compose/run";
+import { ENGINE_TOOLS, FLAVORS } from "docs/lib/compose/run";
 import { MOST_NEEDS, needWords } from "docs/lib/compose/suggest";
 
 /**
@@ -101,7 +101,7 @@ export function agentTools(): ToolDefinition[] {
         properties: {
           ...layout.properties,
           flavor: {
-            enum: ["react", "html"],
+            enum: [...FLAVORS],
             description:
               "React, by default, or HTML of Clover's web components.",
           },

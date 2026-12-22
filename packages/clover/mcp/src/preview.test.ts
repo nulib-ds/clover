@@ -690,11 +690,27 @@ describe("a layout, shown in the conversation", () => {
   });
 
   it("needs something to show", async () => {
-    for (const input of [{}, null, undefined, "a manifest", { reveal: true }])
+    const says =
+      "Give a `resource` to show, a `layout` to show it in, or both.";
+    for (const input of [{}, null, undefined, "a manifest"])
       expect(await shown(input), JSON.stringify(input)).toEqual({
         ok: false,
-        says: "Give a `resource` to show, a `layout` to show it in, or both.",
+        says,
       });
+    // With what was given that goes unread, which may be what was meant to be shown.
+    expect(await shown({ manifest: ADDRESS })).toEqual({
+      ok: false,
+      says,
+      issues: [
+        {
+          level: "error",
+          at: "manifest",
+          says: expect.stringMatching(
+            / takes `resource`, .*, and nothing else\.$/,
+          ),
+        },
+      ],
+    });
   });
 
   it("says Full screen is left out where a layout asks for a view's controls", async () => {
@@ -1263,6 +1279,131 @@ describe("a layout fitted to the question", () => {
         },
       ],
     });
+  });
+});
+
+/*
+ * Each of these opened the plain Viewer, or marked a whole Canvas, and was answered as if
+ * it had been done, until 2026-12-21: a person was told that something was marked, or
+ * styled, that was not.
+ */
+describe("what a call gives that goes unread", () => {
+  const TAKES =
+    "`clover_preview_layout` takes `resource`, `resources`, `needs`, `search`, `layout`, `at`, `annotations`, `compare` and `styling`, and nothing else.";
+  /** What is said of a call that is refused, with nothing read for it. */
+  const refused = async (input: unknown) => {
+    const fetch = answering();
+    const previewed = await shown(input, fetch);
+    expect(previewed.ok, JSON.stringify(input)).toBe(false);
+    expect(fetch, JSON.stringify(input)).not.toHaveBeenCalled();
+    return (
+      previewed as { issues?: { at: string; says: string }[] }
+    ).issues!.map(({ at, says }) => [at, says]);
+  };
+
+  it("is said of each argument the tool does not take, with where it goes", async () => {
+    const AT =
+      ' It goes in `at`, an argument of its own: { "canvas": 2, "region": [x, y, width, height], "time": [from, to] }.';
+    const LAYOUT =
+      ' It goes in `layout`: { "viewer": { "template": "Document" } }, or { "parts": [{ "part": "Body" }] }.';
+    for (const [key, goes] of [
+      ["region", AT],
+      ["canvas", AT],
+      ["page", AT],
+      ["viewer", LAYOUT],
+      ["template", LAYOUT],
+      ["parts", LAYOUT],
+      [
+        "theme",
+        ' It goes in `styling`, an argument of its own: { "theme": "dark", "accent": "#4e2a84", "font": "Georgia, serif" }.',
+      ],
+      ["title", " What is shown is titled by its resource's own label."],
+      ["annotation", " Did you mean `annotations`?"],
+      ["query", ""],
+    ])
+      expect(await refused({ resource: ADDRESS, [key]: "a" }), key).toEqual([
+        [key, `${TAKES}${goes}`],
+      ]);
+  });
+
+  it("is said of a layout's own, and of what goes beside it", async () => {
+    const parts = [{ part: "Body" }];
+    const said = (layout: unknown) => refused({ resource: ADDRESS, layout });
+    const A_LAYOUT =
+      "A layout takes `resource`, `resources`, `viewer`, `root` and `parts`, and nothing else.";
+    expect(await said({ parts, columns: 2 })).toEqual([["columns", A_LAYOUT]]);
+    expect(await said({ parts, annotations: [] })).toEqual([
+      ["annotations", `${A_LAYOUT} It goes beside \`layout\`, not in it.`],
+    ]);
+    // A look here is held to contrast, so it goes in `styling` before a layout's CSS.
+    expect(await said({ parts, accent: "#4e2a84" })).toEqual([
+      ["accent", expect.stringMatching(/ It goes in `styling`, an argument/)],
+    ]);
+    // CSS, though, is the Root's own.
+    expect(await said({ parts, style: { gap: 8 } })).toEqual([
+      ["style", `${A_LAYOUT} It is the Root's: it goes in \`root\`.`],
+    ]);
+    expect(await said({ parts: [{ part: "Body", caption: "a" }] })).toEqual([
+      ["parts[0].caption", expect.stringMatching(/^A part takes `part`/)],
+    ]);
+    expect(
+      await said({ parts: [{ part: "Body", children: [{ part: "Label" }] }] }),
+    ).toEqual([
+      ["parts[0].children", expect.stringMatching(/put `Label` beside it/)],
+    ]);
+  });
+
+  it("is said of each place in it, none of which ends as the Canvas, whole", async () => {
+    const said = async (input: object) => {
+      const previewed = await shown({ resource: ADDRESS, ...input });
+      expect(previewed.ok, JSON.stringify(input)).toBe(false);
+      return (previewed as { issues: { at: string }[] }).issues.map(
+        ({ at }) => at,
+      );
+    };
+    const text = "The mountain.";
+    const xywh = "10,20,30,40";
+    expect(await said({ at: { xywh } })).toEqual(["at.xywh"]);
+    expect(await said({ at: { at: { canvas: 2 } } })).toEqual(["at.at"]);
+    expect(await said({ compare: [{ canvas: 1 }, { xywh }] })).toEqual([
+      "compare[1].xywh",
+    ]);
+    expect(
+      await said({ annotations: [{ text }, { text, place: { canvas: 1 } }] }),
+    ).toEqual(["annotations[1].place"]);
+    expect(await said({ annotations: [{ text, at: { xywh } }] })).toEqual([
+      "annotations[0].at.xywh",
+    ]);
+  });
+
+  it("marks the region an annotation gives in its `at`, as one beside its text", async () => {
+    const region = [120, 80, 200, 180];
+    const text = "The mountain.";
+    const beside = held(
+      await shown({ resource: ADDRESS, annotations: [{ text, region }] }),
+    );
+    const own = held(
+      await shown({
+        resource: ADDRESS,
+        annotations: [{ text, at: { canvas: 1, region } }],
+      }),
+    );
+    expect(own.answer).toEqual(beside.answer);
+    expect(own.answer.opensAt).toEqual({ canvas: 1, region });
+    expect(own.view).toEqual(beside.view);
+    expect(JSON.stringify(own.view)).toContain("xywh=120,80,200,180");
+  });
+
+  it("is never a host's own, which its agent never sent", async () => {
+    const plain = held(await shown({ resource: ADDRESS }));
+    const hosts = {
+      sessionId: "a1",
+      action: "sendMessage",
+      chatInput: "Show me the wave",
+      toolCallId: "call_1",
+      _meta: { progressToken: 1 },
+    };
+    expect(held(await shown({ resource: ADDRESS, ...hosts }))).toEqual(plain);
   });
 });
 

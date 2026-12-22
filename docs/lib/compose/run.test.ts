@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import { exportLayout } from "./export";
 import { Refused } from "./read-resource";
-import { ENGINE_TOOLS, isEngineTool, layoutGiven, runTool } from "./run";
+import {
+  ENGINE_TOOLS,
+  type EngineTool,
+  isEngineTool,
+  layoutGiven,
+  runTool,
+} from "./run";
 import { structureOf } from "./structure";
 import { suggest } from "./suggest";
 import { type Composed, compose } from "./write";
@@ -195,6 +201,112 @@ describe("runTool", () => {
     expect(
       await runTool("clover_export_layout", { parts: [{ part: "Nope" }] }),
     ).toMatchObject({ ok: false, issues: [{ at: "parts[0].part" }] });
+  });
+
+  /*
+   * A `query` was answered as if nothing had been asked, a `format` as every format, and
+   * a look as if it were worn, each `ok`, until 2026-12-21.
+   */
+  it("says an argument it does not take, never answering as if it had read it", async () => {
+    const parts = [{ part: "Body" }];
+    const said = async (tool: EngineTool, input: unknown) => {
+      const fetch = answering();
+      const answer = (await runTool(tool, input, { fetch })) as {
+        ok: boolean;
+        issues?: { at: string; says: string }[];
+      };
+      expect(answer.ok, JSON.stringify(input)).toBe(false);
+      // Refused before anything is read.
+      expect(fetch).not.toHaveBeenCalled();
+      return answer.issues!.map(({ at, says }) => [at, says]);
+    };
+    const SUGGEST =
+      "`clover_suggest_layout` takes `needs` and `resource`, and nothing else.";
+    for (const [key, near] of [
+      ["query", ""],
+      ["manifest", ""],
+      ["need", " Did you mean `needs`?"],
+      ["resources", " Did you mean `resource`?"],
+    ])
+      expect(
+        await said("clover_suggest_layout", { [key]: "3d", needs: null }),
+        key,
+      ).toEqual([[key, `${SUGGEST}${near}`]]);
+    expect(
+      await said("clover_suggest_layout", { resource: ADDRESS, depth: 2 }),
+    ).toEqual([["depth", SUGGEST]]);
+
+    const EXPORT =
+      "`clover_export_layout` takes `resource`, `resources`, `viewer`, `root`, `parts`, `formats` and `title`, and nothing else.";
+    expect(
+      await said("clover_export_layout", { parts, format: "react" }),
+    ).toEqual([["format", `${EXPORT} Did you mean \`formats\`?`]]);
+    const LOOK = /A look is CSS, in the `style` of the Root/;
+    expect(
+      await said("clover_export_layout", {
+        parts,
+        styling: { theme: "dark" },
+      }),
+    ).toEqual([["styling", expect.stringMatching(LOOK)]]);
+    // In a layout given by its name, as beside it; with what else is wrong in one answer.
+    expect(
+      await said("clover_compose_layout", {
+        layout: { parts: [{ part: "Nope" }], columns: 2 },
+        format: "html",
+      }),
+    ).toEqual([
+      ["columns", expect.stringMatching(/^`clover_compose_layout` takes /)],
+      ["format", expect.stringMatching(/ and `flavor`, and nothing else\.$/)],
+      ["parts[0].part", expect.stringMatching(/no part `Nope`/)],
+    ]);
+    expect(
+      await said("clover_compose_layout", { layout: '{ "parts": [] }' }),
+    ).toEqual([
+      ["layout", expect.stringMatching(/A layout is an object/)],
+      ["", expect.stringMatching(/^Give `parts`/)],
+    ]);
+  });
+
+  it("reads a flavor by its name in any case, and says what they are of another", async () => {
+    const parts = [{ part: "Body" }];
+    expect(
+      await runTool("clover_compose_layout", { parts, flavor: "HTML" }),
+    ).toEqual(compose({ parts }, "html"));
+    // Another was written in React, and said to hold.
+    expect(
+      await runTool("clover_compose_layout", { parts, flavor: "vue" }),
+    ).toEqual({
+      ok: false,
+      issues: [
+        {
+          level: "error",
+          at: "flavor",
+          says: "The flavors are react, and html, for Clover's web components.",
+        },
+      ],
+    });
+  });
+
+  it("passes over what a host adds of its own to every call, which its agent never sent", async () => {
+    const parts = [{ part: "Body" }];
+    // n8n's MCP client sends these with every call, and `_` starts a host's own by custom.
+    const host = {
+      sessionId: "a1",
+      action: "sendMessage",
+      chatInput: "Show me the wave",
+      toolCallId: "call_1",
+      _meta: { progressToken: 1 },
+      _caller: "a host",
+    };
+    for (const [tool, input] of [
+      ["clover_suggest_layout", { needs: ["3d"] }],
+      ["clover_compose_layout", { parts, flavor: "html" }],
+      ["clover_export_layout", { parts, formats: ["json"] }],
+    ] as const) {
+      const answer = await runTool(tool, input);
+      expect(answer).toMatchObject({ ok: true });
+      expect(await runTool(tool, { ...input, ...host }), tool).toEqual(answer);
+    }
   });
 
   it("reads a resource with the fetch it is given, and no other", async () => {

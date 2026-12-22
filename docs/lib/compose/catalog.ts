@@ -92,6 +92,8 @@ export interface PartInfo {
   needsRoot: boolean;
   /** It is read by, and so sits in, one of these parts only: a Tab in a Panel. */
   inside?: readonly string[];
+  /** What it shows of what is put in it: anything, or these parts; nothing, without. */
+  holds?: "anything" | readonly string[];
   description: string;
   /** What it is for, as its docs page's lede ends (`use-cases.ts`). */
   use?: string;
@@ -150,6 +152,22 @@ const INSIDE: Record<string, readonly string[]> = {
  * layout places Body in a Root, and these alone, for one kind of container.
  */
 export const BODY_DRAWS: readonly string[] = ["Canvas", "Timeline", "Scene"];
+
+/**
+ * What a part shows of what a layout puts in it, by hand, as no spec says it: anything, or
+ * the parts it draws among its own. It is what React's part and the element both show, as
+ * a layout is written as either: a Canvas and a Map show children in React alone, so
+ * they are not here. A Panel and a Split hold what sits in them (`INSIDE`), and any other
+ * part shows nothing put in it (`heldBy`, `layout.ts`).
+ */
+const HOLDS: Record<string, "anything" | readonly string[]> = {
+  Body: ["PanelToggle"],
+  Inset: "anything",
+  Provider: ["Logo"],
+  ReadMore: "anything",
+  SplitPane: "anything",
+  Tab: "anything",
+};
 
 /**
  * Where a part with no page of its own is documented, as the Glossary's UI components
@@ -346,6 +364,7 @@ export function catalog(): Catalog {
         kind: spec.kind,
         needsRoot: Boolean(spec.needsRoot),
         ...(INSIDE[name] && { inside: INSIDE[name] }),
+        ...(HOLDS[name] && { holds: HOLDS[name] }),
         description: docs[spec.tag].description,
         ...(USE_CASES[name] && { use: USE_CASES[name] }),
         props: propsOf(spec, docs[spec.tag]),

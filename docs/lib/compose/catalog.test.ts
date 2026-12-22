@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -14,6 +14,7 @@ import {
   PROPERTY_WORDS,
 } from "./capabilities";
 import {
+  type PartInfo,
   attributeFor,
   capabilities,
   catalog,
@@ -124,6 +125,44 @@ describe("catalog", () => {
     for (const spec of SPECS.filter((each) => each.kind === "config"))
       expect(findPart(partName(spec.tag))?.inside, spec.tag).toBeDefined();
     expect(findPart("Tab")?.inside).toEqual(["Panel"]);
+  });
+
+  /*
+   * No spec says which parts show what is put in them, so the elements' own source does:
+   * those that read their children. A part whose element reads them now goes in HOLDS, or
+   * in INSIDE where it reads only its own kind.
+   */
+  it("says which parts show what a layout puts in them, as their elements read it", () => {
+    const at = path.join(root, "packages/clover/src/web-components/elements");
+    const reads = readdirSync(at)
+      .filter((file) => /^[a-z-]+\.tsx$/.test(file) && file !== "nodes.tsx")
+      .filter((file) =>
+        /\.children\b|<Placed\b/.test(
+          readFileSync(path.join(at, file), "utf8"),
+        ),
+      )
+      .map((file) => file.replace(/\.tsx$/, ""));
+    // A Tab is read by its Panel's element, and a Split's panes and handles by its own.
+    const file = (part: PartInfo) => {
+      const name = part.inside?.[0] ?? part.name;
+      return name.replace(/\B[A-Z]/g, (letter) => `-${letter}`).toLowerCase();
+    };
+    const holders = new Set(parts.flatMap((part) => part.inside ?? []));
+    expect(
+      [
+        ...new Set(
+          parts
+            .filter((part) => part.holds || holders.has(part.name))
+            .map(file),
+        ),
+      ].sort(),
+    ).toEqual(reads.sort());
+    // What one shows, where it is only some parts, are parts.
+    for (const { name, holds } of parts)
+      if (holds && holds !== "anything")
+        for (const each of holds) expect(findPart(each), name).toBeDefined();
+    expect(findPart("Body")?.holds).toEqual(["PanelToggle"]);
+    expect(findPart("Label")?.holds).toBeUndefined();
   });
 
   it("reads each prop from its element's spec", () => {

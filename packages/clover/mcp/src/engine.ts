@@ -9,13 +9,16 @@
  */
 export {
   ELEMENTS,
+  type Hints,
   type Issue,
   type Layout,
   MOST_BESIDE,
   TITLE_EACH,
   checkLayout,
+  hinted,
   isViewer,
   resourceText,
+  unread,
 } from "docs/lib/compose/layout";
 export {
   type Fitted,
@@ -40,6 +43,7 @@ export {
 export {
   type EngineTool,
   ENGINE_TOOLS,
+  argumentsOf,
   isEngineTool,
   layoutGiven,
   runTool,

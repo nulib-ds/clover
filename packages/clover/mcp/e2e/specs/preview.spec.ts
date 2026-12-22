@@ -938,6 +938,56 @@ test("opens at an annotation made in the conversation, picked, with its words on
   expect(await violations(page)).toEqual([]);
 });
 
+/*
+ * A model gives an annotation's place in an `at` of its own as readily as beside its text.
+ * Until 2026-12-21 that one was dropped, and the mark went on the whole Canvas.
+ */
+test("marks the region an annotation gives in its `at`, and not the whole Canvas", async ({
+  page,
+}) => {
+  const words = "The clasp.";
+  const { width, height } = fixture("0009-book-1").items[0];
+  await open(page, {
+    preview: {
+      resource: LOCAL_BOOK,
+      annotations: [
+        // The page's edges, to measure the mark by: a region beside its text.
+        { text: "The cover.", region: [0, 0, width, height] },
+        { text: words, at: { region: REGION } },
+      ],
+    },
+  });
+  const { answer, failed } = await answered(page);
+  expect(failed).toBe(false);
+  expect(answer).toMatchObject({ ok: true, shown: true });
+
+  const viewer = app(page);
+  await drawn(page);
+  const marks = viewer.locator(".clover-canvas-annotation");
+  await expect(marks).toHaveCount(2);
+  await expect(viewer.locator(".clover-canvas-annotation-whole")).toHaveCount(
+    0,
+  );
+  const mark = marks.filter({ has: page.getByRole("radio", { name: words }) });
+  // Where the mark sits on the page, in the Canvas's own pixels.
+  await expect
+    .poll(async () => {
+      const cover = (await marks.first().boundingBox())!;
+      const box = (await mark.boundingBox())!;
+      const scale = width / cover.width;
+      const off = [
+        (box.x - cover.x) * scale,
+        (box.y - cover.y) * scale,
+        box.width * scale,
+        box.height * scale,
+      ].map((value, at) => Math.abs(value - REGION[at]) / scale);
+      // To within two pixels of the screen on each side.
+      return Math.max(...off) < 2;
+    })
+    .toBe(true);
+  expect(await violations(page)).toEqual([]);
+});
+
 test("opens a video at an annotation's time, paused, with its words on the Body", async ({
   page,
 }) => {
@@ -1783,6 +1833,19 @@ test.describe("what does not hold", () => {
         annotations: [{ text: "Off the page.", region: [0, 0, 9000, 9000] }],
       },
       at: "annotations[0].region",
+    },
+    {
+      name: "a place by a name no annotation takes",
+      preview: {
+        resource: LOCAL_BOOK,
+        annotations: [{ text: "The clasp.", xywh: REGION }],
+      },
+      at: "annotations[0].xywh",
+    },
+    {
+      name: "an argument the tool does not take",
+      preview: { resource: LOCAL_BOOK, region: REGION },
+      at: "region",
     },
   ]) {
     test(`shows nothing for ${name}, as the tool says what to fix`, async ({

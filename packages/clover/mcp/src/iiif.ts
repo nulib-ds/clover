@@ -13,8 +13,10 @@
  * a text as a string, a value with its language, or several. Nothing is upgraded and
  * nothing loaded for it, so a server carries no parser: `iiif.test.ts` holds what is
  * read of version 2 to Clover's own reader of it.
+ *
+ * The viewer app and the library carry this module, so it imports nothing of the server's:
+ * what checks a place (`places.ts`) says it by the docs' engine, which neither has.
  */
-import { isAddress } from "./places";
 
 export type IIIFLabel = string | { none?: string[]; [key: string]: unknown };
 
@@ -45,6 +47,15 @@ export type WorkMember = {
   /** Its address, where it has one that is a web address and nothing else. */
   id?: string;
 };
+
+/**
+ * Whether a resource's id is one an answer may say to the model: a web address, as IIIF
+ * has every Canvas named, in the characters an address is written in and no longer than
+ * one is. It is the publisher's own string, so anything else, words among it, is kept
+ * from the model, as a resource's words are but in its summary.
+ */
+export const isAddress = (id: string) =>
+  /^https?:\/\/[\w.~:/?#[\]@!$&'()*+,;=%-]{1,500}$/.test(id);
 
 /** Compact, model-readable projection of a IIIF resource. */
 export type WorkSummary = {

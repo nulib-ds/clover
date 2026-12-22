@@ -343,6 +343,27 @@ describe("the layout shown, given back to the model", () => {
     expect(new Set(props.answer.notes).size).toBe(props.answer.notes.length);
   });
 
+  it("keeps the title a saved layout has for the page an export writes, which nothing shows", async () => {
+    const saved = {
+      title: "A book, read",
+      resource: BOOK,
+      parts: [{ part: "Label" }, { part: "Body" }],
+    };
+    const { answer } = await shown({ layout: saved });
+    expect(answer.layout).toMatchObject({ title: "A book, read" });
+    expect(answer.notes).toContainEqual(
+      expect.stringMatching(
+        /^title: `title` is the title of the page an export/,
+      ),
+    );
+    // Handed on as it came, the page keeps it.
+    const { files } = (await runTool("clover_export_layout", {
+      layout: answer.layout,
+      formats: ["html"],
+    })) as { files: { content: string }[] };
+    expect(files[0].content).toContain("<title>A book, read</title>");
+  });
+
   it("is left out where the call gave it as it is shown", async () => {
     const parts = [{ part: "Label", props: { as: "h2" } }, { part: "Body" }];
     for (const input of [

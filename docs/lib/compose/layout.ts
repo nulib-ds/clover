@@ -1,5 +1,6 @@
 import { SIDE_SHARE, VIEW_LEAST } from "docs/lib/compose/arrange";
 import {
+  type PartInfo,
   type PropInfo,
   catalog,
   findPart,
@@ -166,9 +167,12 @@ export function closest(name: string, names: readonly string[]) {
   let least = Math.max(2, Math.floor(name.length / 3)) + 1;
   for (const each of names) {
     const other = each.toLowerCase();
-    if (other.includes(lower) || lower.includes(other)) return each;
+    // A name of a letter or two is in many that mean something else: "at" in "format".
+    const shorter = Math.min(lower.length, other.length);
+    if (shorter > 2 && (other.includes(lower) || lower.includes(other)))
+      return each;
     const apart = distance(lower, other);
-    if (apart < least) [best, least] = [each, apart];
+    if (apart < least && apart < shorter) [best, least] = [each, apart];
   }
   return best;
 }
@@ -193,6 +197,68 @@ const didYouMean = (name: string, names: readonly string[]) => {
   const near = closest(name, names);
   return near ? ` Did you mean \`${near}\`?` : "";
 };
+
+/** Whether a key is given: one given nothing (`null`) is not. */
+const isGiven = (given: Record<string, unknown>, key: string) =>
+  given[key] !== undefined && given[key] !== null;
+
+/**
+ * What is given and read by nothing: an error for each such key, at its place, naming the
+ * keys that are taken there, and the one it was likely meant for. Dropped without a word,
+ * a key is answered as if it had been read: a region given where no place takes one marked
+ * the whole Canvas, and the answer said it held (2026-12-21). `takes` is each key with
+ * what it holds, or `""` where its name says enough, and `goes` a sentence for a key known
+ * to belong somewhere else ("`region` goes in `at`."), in place of the nearest name. A key
+ * given nothing (`null`) is not given.
+ */
+export function unread(
+  given: Record<string, unknown>,
+  at: string,
+  whose: string,
+  takes: Record<string, string>,
+  goes?: (key: string) => string | undefined,
+): Issue[] {
+  const has = (key: string) => isGiven(given, key);
+  const names = Object.keys(takes);
+  const said = names.map((name) =>
+    takes[name] ? `\`${name}\` (${takes[name]})` : `\`${name}\``,
+  );
+  const listed =
+    said.length > 1
+      ? `${said.slice(0, -1).join(", ")} and ${said.at(-1)}`
+      : said[0];
+  return Object.keys(given)
+    .filter((key) => has(key) && !names.includes(key))
+    .map((key) => {
+      const where = goes?.(key);
+      return {
+        level: "error" as const,
+        at: at ? `${at}.${key}` : key,
+        says: `${whose} takes ${listed}, and nothing else.${
+          where
+            ? ` ${where}`
+            : didYouMean(
+                key,
+                names.filter((name) => !has(name)),
+              )
+        }`,
+      };
+    });
+}
+
+/**
+ * Keys that belong somewhere other than where they were given, each with where, as a
+ * sentence: what `unread` says of one in place of the nearest name. Another word for a key
+ * that is taken there (`bbox` for `region`) needs none, as each is listed with what it
+ * holds.
+ */
+export type Hints = readonly (readonly [RegExp, string])[];
+
+/** What some hints say of a key, if any does. */
+export const hinted =
+  (hints: Hints) =>
+  (key: string): string | undefined =>
+    hints.find(([name]) => name.test(key))?.[1];
 
 /** A name's possessive: "The Root's", "Items'". */
 const possessive = (name: string) =>
@@ -283,6 +349,16 @@ interface PropsCheck {
 const readWhere = (info: PropInfo) =>
   info.description.match(/^(Alone|Inside a root):/)?.[1];
 
+/** A prop by any name a layout may give it: React's, HTML's attribute, or its `defaultX`. */
+const propNamed = (infos: readonly PropInfo[], given: string) =>
+  infos.find((each) => each.prop === given) ??
+  infos.find((each) => each.attribute === given) ??
+  (/^default[A-Z]/.test(given)
+    ? infos.find(
+        (each) => each.prop === given[7].toLowerCase() + given.slice(8),
+      )
+    : undefined);
+
 /** Props, checked: each by its React name, an HTML name read as it, its value read. */
 function checkProps(props: unknown, check: PropsCheck): Props {
   const { at, whose, infos, issues } = check;
@@ -326,14 +402,7 @@ function checkProps(props: unknown, check: PropsCheck): Props {
       });
       continue;
     }
-    const info =
-      infos.find((each) => each.prop === given) ??
-      infos.find((each) => each.attribute === given) ??
-      (/^default[A-Z]/.test(given)
-        ? infos.find(
-            (each) => each.prop === given[7].toLowerCase() + given.slice(8),
-          )
-        : undefined);
+    const info = propNamed(infos, given);
     if (!info) {
       const other = check.elsewhere?.[given];
       issues.push({
@@ -380,6 +449,73 @@ function checkProps(props: unknown, check: PropsCheck): Props {
   return checked;
 }
 
+/** What `props` holds, as a node's and the Viewer's keys are listed (`unread`). */
+const PROPS_HOLD = "`id`, `className`, `style`, and its own";
+
+/**
+ * A node's props, or the Viewer's: what its `props` give, and what is given beside them,
+ * where an agent writes a `style` or a part's own prop as often as not. Beside, one is
+ * read as if it were in `props`, with a note, as it can mean nothing else; given in both,
+ * and differing, it is refused. Anything else beside them is read by nothing, and said
+ * (`unread`): until 2026-12-21 both were dropped, and the layout said to hold.
+ */
+function propsGiven(
+  node: Record<string, unknown>,
+  whose: string,
+  takes: Record<string, string>,
+  check: PropsCheck,
+  hints: Hints = [],
+): Props {
+  const { at, infos, issues } = check;
+  const isProp = (key: string) =>
+    (OWN_PROPS as readonly string[]).includes(key) ||
+    key === "class" ||
+    Boolean(propNamed(infos, key)) ||
+    Boolean(check.codeProps?.includes(key)) ||
+    Boolean(check.elsewhere?.[key]) ||
+    Boolean(check.skip?.[key]);
+  const names = Object.keys(takes);
+  const isBeside = (key: string) => !names.includes(key) && isProp(key);
+  const all = Object.entries(node);
+  const beside = Object.fromEntries(
+    all.filter(([key]) => isBeside(key) && isGiven(node, key)),
+  );
+  const rest = Object.fromEntries(all.filter(([key]) => !isBeside(key)));
+  issues.push(
+    ...unread(rest, at, whose, takes, (key) => {
+      const said = hinted(hints)(key);
+      if (said || closest(key, names)) return said;
+      const near = closest(key, [...infos.map((each) => each.prop), "style"]);
+      return near && `Did you mean \`${near}\`, in its \`props\`?`;
+    }),
+  );
+  const props = checkProps(node.props, { ...check, at: `${at}.props` });
+  const read = checkProps(beside, check);
+  for (const key of Object.keys(beside)) {
+    const name =
+      key === "class" ? "className" : (propNamed(infos, key)?.prop ?? key);
+    // Wrong, or left out: `checkProps` has said so.
+    if (!(name in read)) continue;
+    const twice =
+      name in props &&
+      JSON.stringify(props[name]) !== JSON.stringify(read[name]);
+    issues.push(
+      twice
+        ? {
+            level: "error",
+            at: `${at}.${key}`,
+            says: `\`${name}\` is given twice, in \`props\` and beside it, and the two differ: give it once, in \`props\`.`,
+          }
+        : {
+            level: "note",
+            at: `${at}.${key}`,
+            says: `Read \`${key}\` as one of its props: it goes in \`props\`.`,
+          },
+    );
+  }
+  return { ...read, ...props };
+}
+
 /**
  * What a part's React code cannot do without, which only a layout can give: an Inset's
  * `label`, its expand button's name and Tip (WCAG 4.1.2). What else React's `Inset`
@@ -397,6 +533,31 @@ const named = (nodes: readonly LayoutNode[]) =>
     .join(", ");
 
 /**
+ * What a layout puts in a part that shows none of it, or only some (`holds`,
+ * `catalog.ts`): said, with where it goes, as it was dropped in silence, or shown in one
+ * flavor and not the other, until 2026-12-21.
+ */
+function shownBy(
+  holder: PartInfo,
+  nodes: LayoutNode[],
+  at: string,
+  issues: Issue[],
+): LayoutNode[] {
+  const { name, holds = [] } = holder;
+  if (holds === "anything") return nodes;
+  const loose = nodes.filter(
+    (node) => !holds.some((each) => isPart(node, each)),
+  );
+  if (loose.length)
+    issues.push({
+      level: "error",
+      at,
+      says: `A layout puts ${holds.length ? `only a ${holds.join(" or a ")}` : "nothing"} in ${name}: put ${named(loose)} beside it, not in it.`,
+    });
+  return nodes;
+}
+
+/**
  * What a part that reads only its own kind of child holds, each where that part reads it:
  * a Panel its Tabs, a Split its SplitPanes and SplitHandles (`inside`, `catalog.ts`). Its
  * page comes out broken where it holds anything else, and said nothing (2026-12-21): a
@@ -409,13 +570,14 @@ const named = (nodes: readonly LayoutNode[]) =>
  * Panel is not, as each Tab needs a name in the page's words, as an Inset does (`NEEDS`).
  */
 function heldBy(
-  holder: string,
+  part: PartInfo,
   nodes: LayoutNode[],
   at: string,
   issues: Issue[],
 ): LayoutNode[] {
+  const holder = part.name;
   const held = catalog().parts.filter((each) => each.inside?.includes(holder));
-  if (!held.length) return nodes;
+  if (!held.length) return shownBy(part, nodes, at, issues);
   const reads = (node: LayoutNode) =>
     held.some(({ name }) => isPart(node, name));
   // The page's own elements around them, which keep them from the part that reads them.
@@ -580,6 +742,21 @@ function checkNodes(
   });
 }
 
+/** A CSS property, given where a node or the Viewer has its keys. */
+const CSS_HINT: Hints[number] = [
+  /^((min|max)-?)?(width|height)$|^(margin|padding|background|color|colour|gap|display|flex|grid|position|align|justify|border|overflow|font)/i,
+  'CSS goes in `style`, in its `props`: { "style": { "width": "50%" } }.',
+];
+
+/** Keys a node is given for what a layout writes another way. */
+const NODE_HINTS: Hints = [
+  CSS_HINT,
+  [
+    /^(text|content|html|markdown|words)$/i,
+    'Words of the page\'s own are a Value: { "part": "Value", "props": { "value": "…" } }.',
+  ],
+];
+
 function checkNode(
   node: unknown,
   at: string,
@@ -595,6 +772,14 @@ function checkNode(
     });
     return undefined;
   }
+  if (isGiven(node, "part") && isGiven(node, "element")) {
+    issues.push({
+      level: "error",
+      at,
+      says: 'A node is a part or an element, not both: put the part in the element, { "element": "aside", "children": [{ "part": "Items" }] }.',
+    });
+    return undefined;
+  }
   if (typeof node.element === "string") {
     const element = node.element.toLowerCase() as ElementName;
     if (!ELEMENTS.includes(element)) {
@@ -605,12 +790,22 @@ function checkNode(
       });
       return undefined;
     }
-    const props = checkProps(node.props, {
-      at: `${at}.props`,
-      whose: `${/^[aeiou]/.test(element) ? "An" : "A"} \`${element}\``,
-      infos: [],
-      issues,
-    });
+    const props = propsGiven(
+      node,
+      "An element",
+      {
+        element: "",
+        props: "`id`, `className` and `style`",
+        children: "",
+      },
+      {
+        at,
+        whose: `${/^[aeiou]/.test(element) ? "An" : "A"} \`${element}\``,
+        infos: [],
+        issues,
+      },
+      NODE_HINTS,
+    );
     const children = checkNodes(
       node.children,
       `${at}.children`,
@@ -656,14 +851,20 @@ function checkNode(
       at,
       says: `${part.name} sits in ${part.inside.join(" or ")}, which reads it.`,
     });
-  const props = checkProps(node.props, {
-    at: `${at}.props`,
-    whose: part.name,
-    infos: part.props,
-    codeProps: part.codeProps,
-    inRoot,
-    issues,
-  });
+  const props = propsGiven(
+    node,
+    "A part",
+    { part: "", props: PROPS_HOLD, children: "" },
+    {
+      at,
+      whose: part.name,
+      infos: part.props,
+      codeProps: part.codeProps,
+      inRoot,
+      issues,
+    },
+    NODE_HINTS,
+  );
   for (const need of NEEDS[part.name] ?? [])
     if (props[need] === undefined)
       issues.push({
@@ -674,7 +875,7 @@ function checkNode(
         }`.trim(),
       });
   const children = heldBy(
-    part.name,
+    part,
     checkNodes(node.children, `${at}.children`, inRoot, part.name, issues),
     `${at}.children`,
     issues,
@@ -710,8 +911,69 @@ export const resourceText = (value: unknown): string | undefined => {
   return whole ? JSON.stringify(whole) : value.trim() || undefined;
 };
 
-/** A layout, checked against Clover's parts, props and templates, and read as its code is. */
-export function checkLayout(input: unknown): Checked {
+/** What a layout takes at its top, as its schema lists it (`layoutSchema`). */
+export const LAYOUT_TAKES: Record<string, string> = {
+  resource: "",
+  resources: "",
+  viewer: "",
+  root: "",
+  parts: "",
+};
+
+/** Keys given at a layout's top for what sits further in. */
+const LAYOUT_HINTS: Hints = [
+  [
+    /^template$/i,
+    'It goes in `viewer`: { "viewer": { "template": "Document" } }.',
+  ],
+  [
+    /^(styling|theme|look|palette|colou?rs?|accent|fonts?)$/i,
+    'A look is CSS, in the `style` of the Root (`root`) or of the Viewer (its `props`): { "--clover-color-accent": "#4e2a84", "fontFamily": "Georgia, serif" }.',
+  ],
+];
+
+/**
+ * Where a key given at a layout's top goes, for those known to go somewhere in it: the
+ * hints', or, a prop of the Root's or of the Viewer's, whichever the layout has.
+ */
+export function goesInLayout(input: Record<string, unknown>) {
+  const { root, viewer, templates } = catalog();
+  const [infos, goes] = isGiven(input, "viewer")
+    ? [
+        [...viewer, ...templates.flatMap((each) => each.props)],
+        "It is the Viewer's: it goes in `viewer`, in its `props`.",
+      ]
+    : [root, "It is the Root's: it goes in `root`."];
+  return (key: string) =>
+    hinted(LAYOUT_HINTS)(key) ??
+    ((OWN_PROPS as readonly string[]).includes(key) || propNamed(infos, key)
+      ? goes
+      : undefined);
+}
+
+/**
+ * What a layout is told of a `title`, which `clover-layout.json` has for the page an
+ * export writes (`export.ts`), where what reads it writes no page.
+ */
+export const TITLE_NOTE =
+  "`title` is the title of the page an export writes, and nothing here shows it: a Label shows the resource's.";
+
+/** Whether a layout is given something there: not `null`, nor an empty list or object. */
+const holdsSome = (value: unknown) =>
+  value !== undefined &&
+  value !== null &&
+  !(typeof value === "object" && !Object.keys(value).length);
+
+/**
+ * A layout, checked against Clover's parts, props and templates, and read as its code is.
+ * What is given in it that nothing reads is an error at its place (`unread`), so none of
+ * it is ever answered as if it had been read. `goes` says where a key given at its top
+ * goes, for a tool that takes more beside a layout.
+ */
+export function checkLayout(
+  input: unknown,
+  goes?: (key: string) => string | undefined,
+): Checked {
   const issues: Issue[] = [];
   const done = (layout?: Layout): Checked => ({
     ...(layout && { layout }),
@@ -722,6 +984,19 @@ export function checkLayout(input: unknown): Checked {
     issues.push({ level: "error", at: "", says: "A layout is an object." });
     return done();
   }
+  const { title, ...asked } = input;
+  const inLayout = goesInLayout(input);
+  issues.push(
+    ...unread(
+      asked,
+      "",
+      "A layout",
+      LAYOUT_TAKES,
+      (key) => goes?.(key) ?? inLayout(key),
+    ),
+  );
+  if (title !== undefined && title !== null)
+    issues.push({ level: "note", at: "title", says: TITLE_NOTE });
   let resource = resourceText(input.resource);
   if (input.resource !== undefined && !resource)
     issues.push({
@@ -777,17 +1052,31 @@ export function checkLayout(input: unknown): Checked {
     templates,
   } = catalog();
 
-  if ("viewer" in input) {
-    const given = isObject(input.viewer) ? input.viewer : {};
-    const named =
-      typeof given.template === "string" ? given.template : "Default";
-    const template = findTemplate(named);
+  if (isGiven(input, "viewer")) {
+    const beside = ["parts", "root"].find((key) => holdsSome(input[key]));
+    if (beside)
+      issues.push({
+        level: "error",
+        at: beside,
+        says: "A layout is the Viewer (`viewer`), which takes its props in `props`, or parts of your own in a Root (`parts`, `root`), never both: leave one out.",
+      });
+    const given = input.viewer;
+    if (!isObject(given)) {
+      issues.push({
+        level: "error",
+        at: "viewer",
+        says: 'The Viewer is an object: { "template": "Document" }.',
+      });
+      return done();
+    }
+    const named = isGiven(given, "template") ? given.template : "Default";
+    const template = typeof named === "string" && findTemplate(named);
     if (!template) {
       issues.push({
         level: "error",
         at: "viewer.template",
         says: `The templates are ${templates.map((each) => each.name).join(", ")}.${didYouMean(
-          named,
+          String(named),
           templates.map((each) => each.name),
         )}`,
       });
@@ -801,21 +1090,28 @@ export function checkLayout(input: unknown): Checked {
             .filter((each) => each.props.includes(prop))
             .map((each) => each.name)
             .join(" and ");
-    const props = checkProps(given.props, {
-      at: "viewer.props",
-      whose: template.name === "Default" ? "The Viewer" : template.name,
-      infos: [...viewer, ...template.props],
-      codeProps: viewerCodeProps.filter((prop) => prop !== "iiifContent"),
-      elsewhere,
-      skip: {
-        iiifContent: RESOURCE_NOTE,
-        template: "The template is `viewer.template`.",
+    const props = propsGiven(
+      given,
+      "The Viewer",
+      { template: "", props: PROPS_HOLD },
+      {
+        at: "viewer",
+        whose: template.name === "Default" ? "The Viewer" : template.name,
+        infos: [...viewer, ...template.props],
+        codeProps: viewerCodeProps.filter((prop) => prop !== "iiifContent"),
+        elsewhere,
+        skip: {
+          iiifContent: RESOURCE_NOTE,
+          template: "The template is `viewer.template`.",
+        },
+        issues,
       },
-      issues,
-    });
-    const iiifContent = isObject(given.props)
-      ? resourceText(given.props.iiifContent)
-      : undefined;
+      [CSS_HINT],
+    );
+    const iiifContent = resourceText(
+      (isObject(given.props) ? given.props.iiifContent : undefined) ??
+        given.iiifContent,
+    );
     if (!resource && !resources && iiifContent) resource = iiifContent;
     return done({
       ...shown(),
