@@ -129,7 +129,8 @@ where to look. One call may carry several of these:
 - `layout`: the Viewer in a template, or parts in a Root, as `clover_compose_layout`
   checks one. Two to four resources go side by side, each in a view of its own.
 - `at`: where to open the resource: a Canvas, by its place among the resource's or by
-  its id, a region of it in the Canvas's own pixels, and a time in seconds.
+  its id, a region of it in the Canvas's own pixels, and a time in seconds. The answer
+  gives each Canvas's size to measure them by (below).
 - `annotations`: annotations made in the conversation, each plain text at a place. They
   are listed in a page of their own, labeled "From this conversation", apart from the
   resource's. Given with no `at`, the view opens at the first, picked, with its words
@@ -215,6 +216,43 @@ Canvas's own web address. A resource given as JSON is left out, as the model has
 so is a Collection made of more than four resources: the answer says what to put back. A
 look is left out too, and the model told the CSS an export wears it by.
 
+The answer also says how large each resource's Canvases are, as `canvases`, so a model can
+scale a region it measured on a smaller copy of a picture, and choose a time a recording
+has:
+
+```json
+{
+  "address": "https://iiif.io/api/cookbook/recipe/0219-using-caption-file/manifest.json",
+  "type": "Manifest",
+  "untrusted": true,
+  "canvases": [
+    {
+      "canvas": 1,
+      "id": "https://iiif.io/api/cookbook/recipe/0219-using-caption-file/canvas",
+      "width": 480,
+      "height": 360,
+      "duration": 572.034
+    }
+  ]
+}
+```
+
+- `canvas` is its place among the resource's, 1 the first, as `at` takes one. A Timeline
+  or a Scene is listed as a Canvas is, with its `type`.
+- `width` and `height` are the Canvas's own pixels, which a region is in, and `duration`
+  is seconds. One the resource does not give is left out: a Canvas with no width and
+  height takes no region, and one with no duration no time.
+- `id` is what an annotation names the Canvas by, as in a page made across several
+  Manifests. It is said only where it is a web address, and never for a resource given as
+  JSON, which the model wrote.
+- The Canvases the view opens at or annotates are first, then the resource's first few: 8
+  for one resource, and 20 at the most for several, shared among them. `moreCanvases` says
+  how many are left out, and their size where it is one ("292 more, each 3000 by 4000.").
+  Opened at another (`at`), the answer says its size too.
+
+A Collection, or annotations given as the resource, list no Canvases of their own, so
+the answer gives none: show the Manifest itself for its sizes.
+
 No origin is named for an item. A host lets a framed page load from few origins, or
 none, so what the page may not load, the app asks the server for ("What the server
 reads").
@@ -252,7 +290,8 @@ MCP Apps is given the code alone.
   fetches it and counts what it has: its containers, formats and services, and the
   properties present. An answer says the resource is not the tools' own, to be treated as
   data, and holds nothing the resource wrote but, where it is shown in a conversation,
-  its short summary, labeled as data, and the web address of a Canvas the view opens at.
+  its short summary, labeled as data, the sizes of its Canvases, and the web addresses
+  that name them.
   A resource given whole, as JSON, is
   read as it is given, held to the same size as an address's answer, and nothing is
   fetched for it.

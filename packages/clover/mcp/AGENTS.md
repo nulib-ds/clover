@@ -769,12 +769,38 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   right, marked `isError`, with no view: nothing is shown.
 - **Structure only**, as the engine reads a resource: no string a resource wrote
   decides what is shown, and the answer marks each resource `untrusted`. Beside its
-  summary, one string of a publisher's is said, a Canvas's id, where the layout given
-  back opens at one or has an annotation on one ("The layout shown is given back"), and
-  only where it is a web address and nothing else (`isAddress`, `places.ts`: `http:` or
-  `https:`, the characters an address is written in, 500 at the most), since a
-  publisher may write anything there. Elsewhere the answer names a Canvas by its place,
-  1 the first.
+  summary, one string of a publisher's is said, a Canvas's id, beside its size and where
+  the layout given back opens at one or has an annotation on one ("The size of each
+  Canvas is said", "The layout shown is given back"), and only where it is a web address
+  and nothing else (`isAddress`, `places.ts`: `http:` or `https:`, the characters an
+  address is written in, 500 at the most), since a publisher may write anything there.
+  Everywhere, the answer names a Canvas by its place, 1 the first.
+- **The size of each Canvas is said** (`canvases` of each resource in the answer;
+  `sizesOf`, `places.ts`; 2026-12-21). A model measures a region on whatever copy of a
+  picture it has seen, and until then the answer said a Canvas's size only where a region
+  reached past it: a face measured on a copy 1,000 pixels wide of a print 9,568 wide was
+  drawn in its top left corner, the call answering `ok`. Nothing here can tell such a
+  region from a right one, so the model is told what it needs to: the size, in the
+  answer; by the region's own input, that it is what to scale to; and, where a call gives
+  a region, a note saying so again (`REGION_SAID`).
+  - Figures alone: each Canvas's place, its width and height, its duration, the `type`
+    of a Timeline or a Scene, and its id by the rule above, since a page of annotations
+    made across several Manifests has to name each Canvas by it. A size a resource does
+    not give, or gives as anything but a number over 0, is left out. The ids of a
+    resource given whole, as JSON, are not said back: the model wrote them.
+  - Bounded, as a book has hundreds: `MOST_SIZED` (8) of one resource, and 20 of all an
+    answer shows, shared among them (`sizedOf`), one each for as many as a call may name
+    (`MOST_GATHERED`). First those the view opens at, compares or annotates, a content
+    state's, a layout's `canvasId` and a Manifest's `start` among them (`openingOf`), then
+    the first few. `moreCanvases` counts the rest, and says their size where it is one;
+    opened at another, the answer says that one's. All of it is `SIZES_MOST` characters
+    at the most (16,000; 13,910 with every id as long as `isAddress` allows, some 4,000
+    tokens, measured 2026-12-21), a picture's one Canvas under 200, and eight pages about
+    1,000.
+  - A Collection and annotations list no Canvases, and nothing is read to find them.
+  - They are read by `placesOf`, as a place is checked, so what is said and what is held
+    to are one. The engine's `structure.ts` counts and gives no Canvas by itself, and
+    `clover_suggest_layout` is as it was.
 - **What holds is IIIF Clover reads today, and nothing is written to the resource.** A
   place is a content state as Clover writes one (`stateOf`: an annotation whose target
   is the Canvas, `partOf` the Manifest by the address it was read from, in a
@@ -882,12 +908,12 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
     `preview.spec.ts` holds the page to what was shown, part for part, its edges, spaces
     and margins.
   - A client that shows no MCP Apps is given the code in its place, as before.
-- **What the model reads** is text: the answer as JSON (`shows`, each resource, where
-  it opens, what was added, the layout shown, `shown`, notes), then each resource's summary as
-  `describeWork` writes it, bounded (24 metadata entries, 400 characters each, and a
-  Collection's members, below) and labeled as retrieved data. An annotation's text is
-  the model's own; a resource's annotation text stays in the viewer, for the person,
-  until Mat decides otherwise.
+- **What the model reads** is text: the answer as JSON (`shows`, each resource with its
+  Canvases' sizes, where it opens, what was added, the layout shown, `shown`, notes), then
+  each resource's summary as `describeWork` writes it, bounded (24 metadata entries, 400
+  characters each, and a Collection's members, below) and labeled as retrieved data. An
+  annotation's text is the model's own; a resource's annotation text stays in the viewer,
+  for the person, until Mat decides otherwise.
   The answer is in the result's structured content too, before the view
   (`previewResult`: its fields, then the summaries, `SUMMARIES_KEY`, `src/wire.ts`):
   Claude's Code tab hands its model the structured content in the text's place
@@ -1109,7 +1135,8 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   each redirect, what a request carries), over a server of the test's own on 127.0.0.1
   with `node:dns` wrapped, so nothing reaches the network. The preview
   (`preview.test.ts`: its definition within the limits, each job and each way it does
-  not hold, what a client with no apps is given), the layout it gives back
+  not hold, the size of each Canvas said, in each version and within its bound, what a
+  client with no apps is given), the layout it gives back
   (`preview-layout.test.ts`: for each kind of call, shown again and exported as given,
   the same parts in the same order, with the same attributes and styles, code that
   compiles, what is left out put back as the note says, and none of a publisher's words

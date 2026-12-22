@@ -951,6 +951,21 @@ describe("the ready server, over stdio", () => {
         address: resource,
         type: "Manifest",
         untrusted: true,
+        canvases: [
+          {
+            canvas: 1,
+            id: MANIFEST.items[0].id,
+            width: 480,
+            height: 360,
+            duration: 572.034,
+          },
+          {
+            canvas: 2,
+            id: MANIFEST.items[1].id,
+            width: 1000,
+            height: 1400,
+          },
+        ],
       });
       assert.equal(answer.code, undefined);
       // The resource's words are in its summary alone, which says what they are.
