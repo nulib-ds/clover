@@ -11,6 +11,19 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **Tab leaves a list at once, from whichever entry has the focus.** With nothing picked,
+  Chrome's Tab stopped at every entry of the Annotations list, and at every annotation on
+  the picture, on a page with React 19: sixteen presses to get past sixteen annotations.
+  In a Transcript, once its recording had played on past the cue in focus, it stopped at
+  one more cue on the way out, with React 18 and as a web component too. Firefox's
+  Shift+Tab went to a list's first entry before it left, in every list. Each is one tab
+  stop now, in every browser, on or back (WCAG 2.4.3). Nothing to change.
+
+  It adds about 0.1 kB gzip to each part with such a list (Annotations, Contents, Search
+  and Transcript), and next to nothing to a template.
+
 ## [4.16.6] - 2026-12-22
 
 ### Fixed
