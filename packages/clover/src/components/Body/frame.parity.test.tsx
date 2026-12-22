@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import React from "react";
 
 import bookJson from "../../fixtures/iiif-cookbook/0009-book-1.json";
@@ -12,7 +18,8 @@ import * as Clover from "../../index";
  * only one of them loads, so a shared frame component would add its props to every page
  * and take no copy away (measured 2026-10-27). This holds the two frames to
  * one another instead: the figure, the viewport's name, role, keys and focus, the way
- * out of full screen, and the caption, last, closed by Escape where focus is. Not their
+ * out of full screen, whose focus goes on to the Full screen control as it goes
+ * (`useFullscreenExit`), and the caption, last, closed by Escape where focus is. Not their
  * controls' coming and going: a Canvas's stay in sight for now (Mat, 2026-11-01).
  *
  * Their controls are held the same way (the audit of 2026-12-02): each view makes its own
@@ -70,6 +77,15 @@ beforeEach(() => {
 });
 afterEach(() => viewport.restore());
 
+/** As the browser does: the full-screen element changes, then the event says so. */
+function fullScreen(element: Element | null) {
+  Object.defineProperty(document, "fullscreenElement", {
+    configurable: true,
+    get: () => element,
+  });
+  act(() => void document.dispatchEvent(new Event("fullscreenchange")));
+}
+
 /** What the frame of the view drawn holds, for comparing one view's with the other's. */
 async function frameOf(View: () => React.ReactElement) {
   const { unmount } = render(<View />);
@@ -107,8 +123,14 @@ async function frameOf(View: () => React.ReactElement) {
         view.style.zIndex,
       ],
     },
-    exit: { shown: Boolean(exit), hidden: exit?.hidden },
+    exit: { shown: Boolean(exit), hidden: exit?.hidden, focusTo: "" },
   };
+  // Full screen left while the way out has focus: what has it then, by its control.
+  fullScreen(figure);
+  act(() => exit?.focus());
+  fullScreen(null);
+  shape.exit.focusTo =
+    (document.activeElement as HTMLElement).dataset.button ?? "";
   // The caption: opened from the `i`, last in the figure, closed by Escape anywhere in it.
   const about = screen.getByRole("button", { name: "About" });
   fireEvent.click(about);
@@ -221,7 +243,11 @@ describe("the Body's frame, written by Canvas and by Scene", () => {
       describedInWords: true,
       style: ["absolute", "0", "hidden", "-1"],
     });
-    expect(canvas.exit).toEqual({ shown: true, hidden: true });
+    expect(canvas.exit).toEqual({
+      shown: true,
+      hidden: true,
+      focusTo: "full-page",
+    });
     expect(canvas.caption).toMatchObject({
       last: true,
       labelledBy: true,

@@ -268,7 +268,14 @@ every rule below.
   being the full-screen element (`useFullscreen`). The pill, "Exit full screen", shows on
   the Canvas or Scene full screen itself, or first in the Root that is
   (`useFullscreenExit`, `data-exit`; Mat, 2026-10-29: "we still need that exit
-  button"), at its Body's top left. A Root in full screen is on Clover's ground and
+  button"), at its Body's top left. It goes as full screen does, by whatever way out, and
+  first hands on the focus it has (WCAG 2.4.3; N79, 2026-12-22): to the Full screen
+  control, else to the view, else to what opens the view behind a placeholder's still
+  (`NEXT`). It does so at `fullscreenchange`, never in an effect once it is hidden:
+  Chromium lets go of an element's focus in the moment it is hidden, inside React's
+  commit, so an effect finds none to hand on. Focus anywhere else stays where it is.
+  `e2e/specs/full-screen-focus.spec.ts` holds each way out, in full screen and with the
+  window filled, in React and as elements. A Root in full screen is on Clover's ground and
   scrolls (`ExitFullscreen.css`), with no padding of its own but the screen's safe areas
   (`env(safe-area-inset-*)`, Mat, 2026-10-31: so an iPad's home indicator never covers
   the strip; nothing where a screen keeps nothing); the Default template
@@ -3982,7 +3989,9 @@ Presentation 4's other containers (2026-10-23), documented on `content/docs/time
   (within `TAP_MS`) reach the picture or a hotspot. Focus that arrives more than
   `PRESS_FOCUS_MS` after any press on the page (the keyboard's, a screen reader's) shows
   the controls and holds them, overriding every timer, until focus leaves or a press
-  comes. CSS also shows the controls on keyboard focus (`:has(:focus-visible)`), which
+  comes. Focus that "Exit full screen" hands on as it goes (`useFullscreenExit`) holds
+  them only if it did there, however long the browser takes to leave after a press on it.
+  CSS also shows the controls on keyboard focus (`:has(:focus-visible)`), which
   is required. The media transport uses the same hook. `GestureController` and the hook
   each track pen hover on their own; keep the two rules alike. Do not bring back a timer
   for touch or pen. `Choice` selection is Canvas-level state (`findChoices` /
