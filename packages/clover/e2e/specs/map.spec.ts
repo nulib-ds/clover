@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 
 import { expect, type Page, test } from "@playwright/test";
 
-import { openPanel, serveIIIF } from "./fixtures";
+import { manifestOf, openPanel, serveIIIF } from "./fixtures";
 
 const axePath = createRequire(__filename).resolve("axe-core/axe.min.js");
 
@@ -16,6 +16,22 @@ const STYLE = {
       type: "background",
       paint: { "background-color": "#e6e8eb" },
     },
+  ],
+};
+
+/** The same, credited: only where a layer draws from what is credited. */
+const CREDITED = {
+  ...STYLE,
+  sources: {
+    credited: {
+      type: "geojson",
+      attribution: "The makers of the map",
+      data: { type: "FeatureCollection", features: [] },
+    },
+  },
+  layers: [
+    ...STYLE.layers,
+    { id: "credited", type: "circle", source: "credited" },
   ],
 };
 
@@ -803,4 +819,290 @@ test("the annotations menu over a map filling the Body closes as focus goes into
     .locator(".clover-canvas-place[data-swapped] .maplibregl-canvas")
     .focus();
   await expect(menu).toHaveCount(0);
+});
+
+/*
+ * Ten places along a road, the first and current one its north-east end, so in the corner
+ * the zoom row is in, and the road's own line (2026-12-21: on a published page of them, the
+ * first lay under Zoom out from 377 to 548px).
+ */
+const ROAD = [
+  [139.7745, 35.684],
+  [139.737, 35.6235],
+  [139.5955, 35.444],
+  [139.335, 35.343],
+  [138.745, 35.138],
+  [138.675, 35.125],
+  [138.4865, 35.018],
+  [138.126, 34.82],
+  [137.392, 34.769],
+  [136.9085, 35.155],
+];
+
+/** A Manifest of a place a Canvas, and a road through them all where `line` is given. */
+function placesOf(places: number[][], line = false) {
+  const base = "https://fixtures.test/places.json";
+  const feature = (geometry: object, name: string) => ({
+    type: "Feature",
+    properties: { label: { en: [name] } },
+    geometry,
+  });
+  const [first] = manifestOf(1).items;
+  return {
+    "@context": "http://iiif.io/api/presentation/3/context.json",
+    id: base,
+    type: "Manifest",
+    label: { en: ["Places"] },
+    ...(line && {
+      navPlace: {
+        type: "FeatureCollection",
+        features: [
+          feature({ type: "LineString", coordinates: places }, "The road"),
+        ],
+      },
+    }),
+    items: places.map((coordinates, index) => ({
+      ...first,
+      id: `${base}/canvas/${index + 1}`,
+      label: { en: [`Stop ${index + 1}`] },
+      navPlace: {
+        type: "FeatureCollection",
+        features: [
+          feature({ type: "Point", coordinates }, `Stop ${index + 1}`),
+        ],
+      },
+    })),
+  };
+}
+
+/** Opens a Map of a Manifest's places, on the ground of one color. */
+async function openPlaces(page: Page, manifest: object, query = "") {
+  await serveIIIF(page);
+  for (const [name, body] of [
+    ["map-style", CREDITED],
+    ["places", manifest],
+  ] as const)
+    await page.route(`https://fixtures.test/${name}.json`, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "Access-Control-Allow-Origin": "*" },
+        body: JSON.stringify(body),
+      }),
+    );
+  await page.goto(
+    `/?scene=map&height=16rem&content=https://fixtures.test/places.json${query}`,
+  );
+  await ready(page);
+}
+
+type Box = { left: number; top: number; right: number; bottom: number };
+
+/**
+ * What the map shows of its places, read from its pixels with everything over it gone:
+ * the box round them all, which of the controls lie over any, and how much of it is the
+ * accent, as the current or chosen place is. Boxes are in the map's own pixels.
+ */
+async function readPlaces(page: Page) {
+  const map = page.locator(".clover-geomap-canvas");
+  await map.scrollIntoViewIfNeeded();
+  // The controls that take a press, where they are.
+  const { controls, clip } = await map.evaluate((element) => {
+    const own = element.getBoundingClientRect();
+    const around = element.closest(".clover-inset") ?? element.parentElement!;
+    return {
+      clip: { x: own.x, y: own.y, width: own.width, height: own.height },
+      controls: [...around.querySelectorAll("button, summary, a")]
+        .map((control) => {
+          const box = control.getBoundingClientRect();
+          return {
+            name: control.getAttribute("aria-label") ?? control.textContent!,
+            left: box.left - own.left,
+            top: box.top - own.top,
+            right: box.right - own.left,
+            bottom: box.bottom - own.top,
+          };
+        })
+        .filter((box) => box.right > box.left && box.bottom > box.top),
+    };
+  });
+  const over = await page.addStyleTag({
+    content: `.maplibregl-control-container, .clover-inset-actions, .maplibregl-popup {
+      display: none !important;
+    }
+    .clover-geomap > div:first-child { border-radius: 0 !important }`,
+  });
+  const png = await page.screenshot({
+    clip,
+    scale: "css",
+    animations: "disabled",
+  });
+  await over.evaluate((style) => (style as HTMLElement).remove());
+  const read = await page.evaluate(
+    async ({ png, controls }) => {
+      const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes]));
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, image.width, image.height);
+      // The ground, whatever this engine's colors make of it.
+      const at = (x: number, y: number) => (y * image.width + x) * 4;
+      const ground = at(image.width >> 1, 4);
+      const box = { left: 1e4, top: 1e4, right: -1, bottom: -1 };
+      const under = new Set<string>();
+      let accent = 0;
+      for (let y = 1; y < image.height - 1; y++)
+        for (let x = 1; x < image.width - 1; x++) {
+          const i = at(x, y);
+          const off = [0, 1, 2].some(
+            (c) => Math.abs(data[i + c] - data[ground + c]) > 24,
+          );
+          if (!off) continue;
+          // Clover's accent, #0065c3, give or take what this engine makes of it.
+          if ([0, 101, 195].every((c, n) => Math.abs(data[i + n] - c) < 40))
+            accent += 1;
+          box.left = Math.min(box.left, x);
+          box.top = Math.min(box.top, y);
+          box.right = Math.max(box.right, x + 1);
+          box.bottom = Math.max(box.bottom, y + 1);
+          for (const control of controls)
+            if (
+              x + 1 > control.left &&
+              x < control.right &&
+              y + 1 > control.top &&
+              y < control.bottom
+            )
+              under.add(control.name);
+        }
+      return { box, under: [...under], accent };
+    },
+    { png: png.toString("base64"), controls },
+  );
+  return {
+    ...read,
+    controls: controls as (Box & { name: string })[],
+    width: clip.width,
+    height: clip.height,
+  };
+}
+
+for (const dir of ["ltr", "rtl"] as const)
+  test(`no place opens under one of the map's controls, at any width, on a page written ${dir}`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await page.addInitScript((dir) => {
+      document.addEventListener("DOMContentLoaded", () => {
+        document.documentElement.dir = dir;
+      });
+    }, dir);
+    const found: Record<string, unknown>[] = [];
+    for (const width of [320, 377, 393, 425, 477, 516, 564, 620, 705, 900]) {
+      await page.setViewportSize({ width, height: 700 });
+      await openPlaces(page, placesOf(ROAD, true));
+      const { box, under, controls } = await readPlaces(page);
+      // Its zoom buttons and its credits', and the places drawn, whole.
+      expect(controls.map(({ name }) => name).sort()).toEqual([
+        "Map credits",
+        "Zoom in",
+        "Zoom out",
+      ]);
+      expect(box.right).toBeGreaterThan(box.left);
+      found.push({ width, under });
+    }
+    expect(found.filter(({ under }) => (under as string[]).length)).toEqual([]);
+  });
+
+test("a map in an Inset opens with no place under its Expand button, small or expanded", async ({
+  page,
+}) => {
+  await openPlaces(page, placesOf(ROAD), "&inset=1");
+  const small = await readPlaces(page);
+  await expect(page.getByRole("button", { name: "Expand map" })).toBeVisible();
+  expect(small.controls).toHaveLength(1);
+  expect(small.box.right).toBeGreaterThan(small.box.left);
+  expect(small.under).toEqual([]);
+
+  await page.getByRole("button", { name: "Expand map" }).click();
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeVisible();
+  // At its new size: as wide as the page lets it be.
+  await expect
+    .poll(async () => (await readPlaces(page)).width)
+    .toBeGreaterThan(small.width + 100);
+  await expect.poll(async () => (await readPlaces(page)).under).toEqual([]);
+});
+
+test("a map keeps the room it had where no control is in the way, and a lone place its middle", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 516, height: 700 });
+  // The road the other way up: its ends are the corners no control is in.
+  const [[east, north]] = ROAD;
+  const across = [
+    [east - 3, north],
+    [east, north - 0.6],
+  ];
+  await openPlaces(page, placesOf(across));
+  const clear = await readPlaces(page);
+  expect(clear.under).toEqual([]);
+  // 32px from each side to each place's point, its dot past it, the current one's larger.
+  const [left, right] = [clear.box.left, clear.width - clear.box.right];
+  expect(Math.abs(left - right)).toBeLessThanOrEqual(4);
+  expect(left).toBeGreaterThan(16);
+  expect(left).toBeLessThan(32);
+
+  await openPlaces(page, placesOf([ROAD[0]]));
+  const { box, width, height } = await readPlaces(page);
+  expect(Math.abs((box.left + box.right) / 2 - width / 2)).toBeLessThan(1.5);
+  expect(Math.abs((box.top + box.bottom) / 2 - height / 2)).toBeLessThan(1.5);
+});
+
+test("places kept clear of a control stay where the map opened on them", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 477, height: 700 });
+  await openPlaces(page, placesOf(ROAD));
+  const opened = await readPlaces(page);
+  // More room only at the side that needs it: the far places keep the room they had.
+  expect(opened.box.left).toBeLessThan(32);
+  await page.waitForTimeout(800);
+  expect((await readPlaces(page)).box).toEqual(opened.box);
+});
+
+test("the current point lies over the points beside it, and so does one chosen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 393, height: 700 });
+  const [first] = ROAD;
+  await openPlaces(page, placesOf([first]));
+  const alone = (await readPlaces(page)).accent;
+  expect(alone).toBeGreaterThan(200);
+
+  // Two more, 6px to its left and right at the closest a map frames several.
+  const beside = [-0.001, 0.001].map((east) => [first[0] + east, first[1]]);
+  await openPlaces(page, placesOf([first, ...beside]));
+  const whole = async () => (await readPlaces(page)).accent / alone;
+  expect(await whole()).toBeGreaterThan(0.97);
+  expect(await whole()).toBeLessThan(1.03);
+
+  // The one drawn first of the two beside it, chosen: its own Canvas's then.
+  await page.getByRole("option", { name: "Stop 2" }).click();
+  await expect(page.getByTestId("canvas-label")).toHaveText("Stop 2");
+  await expect.poll(whole).toBeGreaterThan(0.97);
+  await expect.poll(whole).toBeLessThan(1.03);
+
+  // In the map's middle, the others 6px and 12px to its right: a press where they lie
+  // under it is its own, and one past it is theirs.
+  const map = page.locator(".clover-geomap-canvas canvas");
+  const { width, height } = (await map.boundingBox())!;
+  const press = (right: number) =>
+    map.click({ position: { x: width / 2 + right, y: height / 2 } });
+  await press(8);
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId("canvas-label")).toHaveText("Stop 2");
+  await press(20);
+  await expect(page.getByTestId("canvas-label")).toHaveText("Stop 3");
 });

@@ -186,10 +186,12 @@ const FIRST_VIEW = {
     /\/core\/thumbnail\.mjs$/,
   ],
   Scene: [/\/components\/Scene\/Loaded\.mjs$/, /\/Scene\/cloverEngine\.mjs$/],
-  // Its list too, drawn by Items as the map shows anything to list (`MapItems`).
+  // Its list too, drawn by Items as the map shows anything to list (`MapItems`), and what
+  // keeps its places clear of its controls (`room`).
   Map: [
     /\/components\/Map\/LoadedMap\.mjs$/,
     /\/components\/Map\/MapItems\.mjs$/,
+    /\/components\/Map\/room\.mjs$/,
   ],
 };
 

@@ -348,7 +348,9 @@ Worked examples, from the top of the Viewer down:
   2026-12-08: "yes the middle", shown a dark page before, a dark page with the white
   ring and a light page). Each Canvas
   has one mark: while its image is on the map, the image's outline marks it, and its own
-  place stays at rest.
+  place stays at rest. What it frames has 32px round it, and more at a side only where a
+  control there would lie over a place, as much as clears it.
+  The current and the chosen point lie over every other point (Mat, 2026-12-21).
 - **An annotation's line**: picked, pointed at or focused, a hotspot has, from the outside
   in, a dark edge (3px), the accent's band (2px) and a light line (1px), and the picture
   around it dims a little. An annotation on a whole Canvas has the same line round that
