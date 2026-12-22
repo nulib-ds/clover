@@ -11,6 +11,23 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- **`useHasDownloads`.** Whether `Download` has a file to list: a `rendering` of the
+  Manifest, or of a Canvas in view, at an address Clover follows. A layout of your own can
+  ask it first, and leave out the button or heading that would hold an empty list. Asking
+  loads none of Download's links. It is React's alone: as web components, a
+  `<clover-download>` with no file to list renders nothing.
+
+### Fixed
+
+- **Document offers Download only where there is a file to download.** The Document
+  template's toolbar showed its Download button for a `rendering` at any address, where
+  `Download` lists only a file at an `http:`, `https:` or `mailto:` one. So a resource
+  whose only `rendering` is a script (`javascript:`), a `data:` address or a path with no
+  scheme had a button that opened an empty list. Document now goes by the same rule as the
+  Panel's About, which showed none. Nothing to change.
+
 ## [4.16.6] - 2026-12-22
 
 ### Fixed

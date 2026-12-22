@@ -46,8 +46,10 @@ Inside a `Root`, it lists the `rendering` of the Canvases in view, under "This p
 of the Manifest, under "All pages", as links, each with its format. It lists only a file
 at an `http:`, `https:` or `mailto:` address. Pressed, a link saves
 its file rather than opening it, where its server lets the file be fetched, and opens it
-in a new tab where not. With neither, it renders nothing. Its other props go to the `div` around its groups; it takes no `as` or
-`ref`.
+in a new tab where not. With neither, it renders nothing: in a layout of your own, ask
+[`useHasDownloads`](/docs/composing/helpers#usehasdownloads) first, and leave out the
+button or heading that would hold it. Its other props go to the `div` around its groups;
+it takes no `as` or `ref`.
 
 <ApiReference elements="clover-download">
 

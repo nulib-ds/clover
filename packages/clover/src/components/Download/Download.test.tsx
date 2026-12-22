@@ -157,6 +157,31 @@ describe("Download", () => {
     expect(container.querySelector(".clover-download")).toBeNull();
   });
 
+  it("says whether it lists anything, for a layout of your own (useHasDownloads)", async () => {
+    const Asks = () => <p>{Clover.useHasDownloads() ? "files" : "none"}</p>;
+    const [file] = renderingJson.rendering;
+    const says = async (json: Clover.IIIFContent, words: string) => {
+      const { unmount } = render(
+        <Clover.Root iiifContent={json}>
+          <Clover.Label as="h1" />
+          <Asks />
+          <Clover.Next />
+        </Clover.Root>,
+      );
+      await screen.findByRole("heading", { level: 1 });
+      expect(screen.getByText(/files|none/)).toHaveTextContent(words);
+      return unmount;
+    };
+    (await says(renderingJson, "files"))();
+    (await says(bookJson, "none"))();
+    const scripted = { ...file, id: "javascript:alert(1)" };
+    (await says({ ...renderingJson, rendering: [scripted] }, "none"))();
+    // A Canvas's own, while it is in view.
+    await says({ ...withPage, rendering: undefined }, "files");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("none")).toBeInTheDocument();
+  });
+
   it("lists the same downloads in About, under a Download heading", async () => {
     render(
       <Clover.Root iiifContent={withPage}>
