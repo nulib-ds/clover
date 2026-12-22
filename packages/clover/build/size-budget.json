@@ -9,7 +9,7 @@
   "viewerShellGzip": 1150,
   "defaultTemplateGzip": 90250,
   "documentTemplateGzip": 93700,
-  "galleryTemplateGzip": 35150,
+  "galleryTemplateGzip": 35200,
   "defaultTemplateFirstViewGzip": 106300,
   "documentTemplateFirstViewGzip": 114000,
   "galleryTemplateFirstViewGzip": 56950,
@@ -30,7 +30,7 @@
   "elementsEntryGzip": 6550,
   "composedPageGzip": 115250,
   "layoutPageGzip": 140150,
-  "canvasElementGzip": 98650,
+  "canvasElementGzip": 98700,
   "documentElementGzip": 162450,
   "galleryElementGzip": 145900,
   "viewerEntryGzip": 117700

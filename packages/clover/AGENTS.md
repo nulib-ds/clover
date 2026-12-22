@@ -1927,7 +1927,11 @@ every rule below.
     `:has(> input:focus-visible)`, it showed in no browser without `:has()` (Firefox
     before 121 and Chromium before 105, both among `build/browsers.mjs`'s; WCAG 2.4.7);
     and outside the row's edge it is clipped where a row is painted only near view
-    (`content-visibility`: an annotation's entry, a search's result).
+    (`content-visibility`: a search's result). What such a box holds is cut at its
+    padding's edge, inside its own border, so an annotation's entry, which is the box
+    itself, cut its ring off at its start edge: it is painted whole while the focus is in
+    it (`:focus-within`, `Annotations.css`; N72, 2026-12-22). A style cannot say so, as
+    the outline is there either way: `focus.spec.ts` reads each side from the picture.
   - **Focus never needs `:has()`** (N59, cleared 2026-12-02). Every control that hides
     its native input lets the input lie over it, as a row's radio does, and draw the ring
     itself: the rows, the chapters menu's rows and a recording's captions menu's options
