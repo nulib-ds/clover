@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { createClover } from "../../src/core/clover";
 import {
   decodeContentState,
   resolveContentState,
@@ -30,6 +31,7 @@ import {
   NOT_SHOWN_LINK,
   PREVIEW_TOOL,
   REGION_SAID,
+  SEARCH_GOES,
   SHOWN,
   STYLED_EACH_CALL,
   alikeSaid,
@@ -1241,7 +1243,8 @@ describe("an answer, drawn in the resource", () => {
     expect(previewed.view?.elements[0].attrs).toEqual({
       "iiif-content": ADDRESS,
     });
-    expect(previewed.answer).not.toHaveProperty("opensAt");
+    // Asked for, it is said, though nothing had to be written to open there.
+    expect(previewed.answer.opensAt).toEqual({ canvas: 1 });
   });
 
   it("opens a layout's Root there too", async () => {
@@ -1733,6 +1736,358 @@ describe("an answer, drawn in the resource", () => {
   });
 });
 
+/*
+ * A resource may say itself where to begin: a Manifest's `start`, a content state's
+ * target, a layout's Canvas. A place the call names is where the view opens all the same,
+ * the first Canvas too. Where it lands is asked of Clover's own loader, given what the
+ * view's Root or Viewer is given, never read off what the answer says.
+ */
+describe("a place in a resource that begins elsewhere", () => {
+  const [FIRST, SECOND, THIRD] = [1, 2, 3].map(
+    (page) => `${ADDRESS}/canvas/${page}`,
+  );
+  const BOOK_OF_3 = {
+    "@context": "http://iiif.io/api/presentation/3/context.json",
+    id: ADDRESS,
+    type: "Manifest",
+    label: { en: ["A book"] },
+    items: [FIRST, SECOND, THIRD].map((id) => ({
+      id,
+      type: "Canvas",
+      width: 800,
+      height: 1000,
+      duration: 300,
+    })),
+  };
+  const starting = (start: unknown) => ({ ...BOOK_OF_3, start });
+  const START = starting({ id: SECOND, type: "Canvas" });
+  /** The same book in Presentation 2, its Sequence starting at a Canvas. */
+  const version2 = (startCanvas: string) => ({
+    "@context": "http://iiif.io/api/presentation/2/context.json",
+    "@id": ADDRESS,
+    "@type": "sc:Manifest",
+    label: "A book",
+    sequences: [
+      {
+        "@type": "sc:Sequence",
+        startCanvas,
+        canvases: [FIRST, SECOND, THIRD].map((id) => ({
+          "@id": id,
+          "@type": "sc:Canvas",
+          width: 800,
+          height: 1000,
+          images: [],
+        })),
+      },
+    ],
+  });
+  const stateAt = (id: string, value?: string) => {
+    const source = {
+      id,
+      type: "Canvas",
+      partOf: [{ id: ADDRESS, type: "Manifest" }],
+    };
+    return {
+      "@context": "http://iiif.io/api/presentation/3/context.json",
+      id: `${id}#content-state`,
+      type: "Annotation",
+      motivation: ["contentState"],
+      target: value
+        ? {
+            type: "SpecificResource",
+            source,
+            selector: { type: "FragmentSelector", value },
+          }
+        : source,
+    };
+  };
+  const parts = [{ part: "Body" }, { part: "Items" }];
+  const inRoot = (canvasId: string) => ({ root: { canvasId }, parts });
+  const inViewer = (defaultCanvasId: string) => ({
+    viewer: { props: { defaultCanvasId } },
+  });
+
+  /** Where Clover opens what it is given, asking the same server for the rest. */
+  const landing = async (
+    content: string,
+    canvasId: string | undefined,
+    manifest: unknown,
+  ) => {
+    const clover = createClover({
+      request: { fetch: answering({ [ADDRESS]: manifest }) },
+    });
+    await clover.load(content.startsWith("{") ? JSON.parse(content) : content, {
+      defaultCanvasId: canvasId,
+    });
+    const { status, canvasId: shows, target } = clover.store.get();
+    expect(status).toBe("ready");
+    return {
+      canvas: shows,
+      ...(target?.region && { region: target.region }),
+      ...(target?.time && { time: target.time }),
+    };
+  };
+  /** Where a view opens: by its Root or its Viewer, as each element reads its own. */
+  const landed = (previewed: Previewed, manifest: unknown) => {
+    const { view } = held(previewed);
+    const { attrs } = (find(view?.elements, "clover-root") ??
+      find(view?.elements, "clover-viewer"))!;
+    return landing(attrs!["iiif-content"], attrs!["canvas-id"], manifest);
+  };
+
+  /** Each way a resource begins elsewhere, with the call that shows it, and its server's. */
+  const ELSEWHERE: [string, Record<string, unknown>, unknown][] = [
+    ["a published Manifest's start", { resource: ADDRESS }, START],
+    ["the start of a Manifest given whole", { resource: START }, null],
+    [
+      "Presentation 2's startCanvas, published",
+      { resource: ADDRESS },
+      version2(SECOND),
+    ],
+    [
+      "Presentation 2's startCanvas, given whole",
+      { resource: version2(SECOND) },
+      null,
+    ],
+    ["a content state", { resource: stateAt(THIRD) }, BOOK_OF_3],
+    [
+      "a content state, encoded",
+      { resource: encodeContentState(stateAt(THIRD)) },
+      BOOK_OF_3,
+    ],
+    [
+      "a layout's Root",
+      { resource: ADDRESS, layout: inRoot(THIRD) },
+      BOOK_OF_3,
+    ],
+    [
+      "a layout's Root, over a Manifest given whole",
+      { resource: BOOK_OF_3, layout: inRoot(THIRD) },
+      null,
+    ],
+    [
+      "a layout's Viewer",
+      { resource: ADDRESS, layout: inViewer(THIRD) },
+      BOOK_OF_3,
+    ],
+    [
+      "a published Manifest's start, in a layout of parts",
+      { layout: { resource: ADDRESS, parts } },
+      START,
+    ],
+    [
+      "a start, though the layout names the first Canvas",
+      { resource: ADDRESS, layout: inRoot(FIRST) },
+      START,
+    ],
+  ];
+
+  it.each(ELSEWHERE)(
+    "opens where the call says, past %s, and says so",
+    async (_, input, manifest) => {
+      const server = () => answering({ [ADDRESS]: manifest });
+      // With no place named, the resource's own beginning holds, and nothing is said.
+      const asIs = await shown(input, server());
+      expect((await landed(asIs, manifest)).canvas).not.toBe(FIRST);
+      expect(held(asIs).answer).not.toHaveProperty("opensAt");
+
+      for (const [at, canvas] of [
+        [{ canvas: 1 }, FIRST],
+        [{}, FIRST],
+        [{ canvas: 2 }, SECOND],
+        [{ canvas: 3 }, THIRD],
+      ] as const) {
+        const previewed = await shown({ ...input, at }, server());
+        expect(await landed(previewed, manifest), canvas).toEqual({ canvas });
+        const { opensAt, layout, notes } = held(previewed).answer;
+        expect(opensAt).toEqual({ canvas: "canvas" in at ? at.canvas : 1 });
+
+        // The layout given back, its resource put back where it was left out.
+        const { resource } = layout as { resource?: unknown };
+        const copy = find(
+          held(previewed).view?.elements,
+          input.layout && !("viewer" in (input.layout as object))
+            ? "clover-root"
+            : "clover-viewer",
+        )!.attrs!["iiif-content"];
+        if (!resource) expect(String(notes)).toMatch(/`start(Canvas)?` at the/);
+        const again = await shown(
+          { layout: { ...(layout as object), resource: resource ?? copy } },
+          server(),
+        );
+        expect(await landed(again, manifest)).toEqual({ canvas });
+      }
+    },
+  );
+
+  it.each(ELSEWHERE)(
+    "opens the code there too, past %s, for a client that shows nothing",
+    async (_, input, manifest) => {
+      const { answer } = held(
+        await written(
+          { ...input, at: { canvas: 1 } },
+          answering({ [ADDRESS]: manifest }),
+        ),
+      );
+      expect(answer.opensAt).toEqual({ canvas: 1 });
+      // As React's `Root` and `Viewer` read it: a content state or a `start` first.
+      const code = String(answer.code);
+      const [, encoded] = /iiifContent="([^"]+)"/.exec(code) ?? [];
+      const [, canvasId] = /defaultCanvasId="([^"]+)"/.exec(code) ?? [];
+      if (encoded)
+        expect(await landing(encoded, canvasId, manifest)).toEqual({
+          canvas: FIRST,
+        });
+      else
+        expect(code).toMatch(
+          new RegExp(
+            `start: \\{\\s*id: "${FIRST}",\\s*type: "Canvas",?\\s*\\}|startCanvas:\\s*"${FIRST}"`,
+          ),
+        );
+      if (answer.link)
+        expect(
+          await landing(
+            new URL(String(answer.link)).searchParams.get("iiif-content")!,
+            undefined,
+            manifest,
+          ),
+        ).toEqual({ canvas: FIRST });
+    },
+  );
+
+  it("opens at the Canvas, whole, where the resource begins at a part of it", async () => {
+    const start = {
+      id: `${FIRST}/start`,
+      type: "SpecificResource",
+      source: FIRST,
+      selector: { type: "PointSelector", t: 120.5 },
+    };
+    const region = "xywh=10,10,20,20";
+    for (const [input, manifest] of [
+      [{ resource: ADDRESS }, starting(start)],
+      [{ resource: starting(start) }, null],
+      [{ resource: stateAt(FIRST, region) }, BOOK_OF_3],
+      [{ resource: stateAt(FIRST, "t=42") }, BOOK_OF_3],
+    ] as const) {
+      const server = () => answering({ [ADDRESS]: manifest });
+      const asIs = await landed(await shown(input, server()), manifest);
+      expect(Object.keys(asIs)).toHaveLength(2);
+      const previewed = await shown({ ...input, at: { canvas: 1 } }, server());
+      expect(await landed(previewed, manifest)).toEqual({ canvas: FIRST });
+      expect(held(previewed).answer.opensAt).toEqual({ canvas: 1 });
+    }
+  });
+
+  it("opens at an annotation on the first Canvas, whole, shown or as code", async () => {
+    const annotations = [{ text: "A blank page.", canvas: 1 }];
+    const input = { resource: ADDRESS, annotations };
+    const server = () => answering({ [ADDRESS]: START });
+    const code = held(await written(input, server())).answer;
+    expect(code.opensAt).toEqual({ canvas: 1 });
+    expect(code.notes).toContain(
+      "Opens at the first annotation with a place of its own.",
+    );
+    const [, encoded] = /iiifContent="([^"]+)"/.exec(String(code.code))!;
+    expect(await landing(encoded, undefined, START)).toEqual({ canvas: FIRST });
+
+    const view = await shown(input, server());
+    expect(held(view).answer.opensAt).toEqual({ canvas: 1 });
+    expect((await landed(view, START)).canvas).toBe(FIRST);
+    // Given whole, it is listed with the resource, on a copy that starts there.
+    const whole = await shown({ resource: START, annotations });
+    expect(held(whole).answer.opensAt).toEqual({ canvas: 1 });
+    expect(await landed(whole, null)).toEqual({ canvas: FIRST });
+  });
+
+  it("keeps a resource that begins at its first Canvas as it was given", async () => {
+    const first = { id: FIRST, type: "Canvas" };
+    const state = encodeContentState(stateAt(FIRST));
+    for (const [input, manifest, content] of [
+      [{ resource: ADDRESS }, BOOK_OF_3, ADDRESS],
+      [{ resource: ADDRESS }, starting(first), ADDRESS],
+      [{ resource: ADDRESS }, version2(FIRST), ADDRESS],
+      [{ resource: ADDRESS, layout: inRoot(FIRST) }, BOOK_OF_3, ADDRESS],
+      // Clover goes by the Manifest's `start` before a layout's Canvas.
+      [{ resource: ADDRESS, layout: inRoot(THIRD) }, starting(first), ADDRESS],
+      // A Canvas the resource does not have is no beginning.
+      [
+        { resource: ADDRESS, layout: inRoot(`${OTHER}/canvas/9`) },
+        starting({ id: `${ADDRESS}/range/1`, type: "Range" }),
+        ADDRESS,
+      ],
+      [{ resource: state }, BOOK_OF_3, state],
+      [{ resource: starting(first) }, null, JSON.stringify(starting(first))],
+    ] as const) {
+      const previewed = await shown(
+        { ...input, at: { canvas: 1 } },
+        answering({ [ADDRESS]: manifest }),
+      );
+      const { view, answer } = held(previewed);
+      const [{ attrs }] = view!.elements;
+      expect(attrs!["iiif-content"]).toBe(content);
+      expect(await landed(previewed, manifest)).toEqual({ canvas: FIRST });
+      expect(answer.opensAt).toEqual({ canvas: 1 });
+    }
+    const { answer } = held(
+      await written({ resource: ADDRESS, at: { canvas: 1 } }),
+    );
+    expect(new URL(String(answer.link)).searchParams.get("iiif-content")).toBe(
+      ADDRESS,
+    );
+  });
+
+  it("says a search goes on from it, where the layout runs one", async () => {
+    const at = { canvas: 1 };
+    const text = "The first page.";
+    const rooted = { root: { searchQuery: "bicycle" }, parts };
+    const viewed = { viewer: { props: { searchQuery: "bicycle" } } };
+    const notes = async (input: Record<string, unknown>, ask = shown) =>
+      held(await ask({ resource: BOOK, ...input }, everything())).answer.notes;
+    for (const input of [
+      { at, search: "bicycle" },
+      { at, search: "bicycle", layout: { parts } },
+      { at, search: "bicycle", layout: { viewer: {} } },
+      { at, layout: rooted },
+      { at, layout: viewed },
+      { annotations: [{ text, canvas: 1 }], search: "bicycle" },
+      { compare: [{ canvas: 1 }, { canvas: 2 }], layout: rooted },
+    ])
+      expect(await notes(input), JSON.stringify(input)).toContain(SEARCH_GOES);
+    expect(await notes({ at, search: "bicycle" }, written)).toContain(
+      SEARCH_GOES,
+    );
+    // A search with no place named goes where it goes, and a place by itself stays.
+    for (const input of [
+      { search: "bicycle" },
+      { layout: rooted },
+      { at },
+      { at, layout: { parts } },
+    ])
+      expect(await notes(input), JSON.stringify(input)).not.toContain(
+        SEARCH_GOES,
+      );
+  });
+
+  it("sizes first the Canvas Clover opens at: the Manifest's start before a layout's", async () => {
+    const { answer } = held(
+      await shown(
+        { resource: ADDRESS, layout: inRoot(THIRD) },
+        answering({ [ADDRESS]: START }),
+      ),
+    );
+    const { canvases } = answer.resource as { canvases: { canvas: number }[] };
+    expect(canvases.map(({ canvas }) => canvas)).toEqual([2, 1, 3]);
+    // The Viewer's own name for it is read too.
+    const viewer = held(
+      await shown(
+        { resource: ADDRESS, layout: inViewer(THIRD) },
+        answering({ [ADDRESS]: BOOK_OF_3 }),
+      ),
+    ).answer.resource as { canvases: { canvas: number }[] };
+    expect(viewer.canvases.map(({ canvas }) => canvas)).toEqual([3, 1, 2]);
+  });
+});
+
 describe("a resource given whole, as JSON, made or reshaped in the conversation", () => {
   /** The Manifest as the conversation reshapes it: its own label, and its page alone. */
   const MADE = {
@@ -1864,7 +2219,7 @@ describe("a resource given whole, as JSON, made or reshaped in the conversation"
     // Its first Canvas, whole, is where it opens as given.
     const first = held(await shown({ resource: MANIFEST, at: { canvas: 1 } }));
     expect(content(first.view?.elements[0])).toEqual(MANIFEST);
-    expect(first.answer).not.toHaveProperty("opensAt");
+    expect(first.answer.opensAt).toEqual({ canvas: 1 });
   });
 
   it("lists annotations made in the conversation with it, opened at the first with a place", async () => {
@@ -2010,7 +2365,10 @@ describe("a resource given whole, as JSON, made or reshaped in the conversation"
     expect(previewed.answer.notes).toEqual([
       REGION_SAID,
       "Presentation 2 says where to begin by a Canvas alone: given as JSON, it opens at the Canvas, whole.",
-      expect.stringMatching(/^`layout` is what is shown, without the JSON/),
+      // Put back as that version says it: Clover reads no `start` in one.
+      expect.stringMatching(
+        /^`layout` is what is shown, without the JSON .* its first Sequence's `startCanvas` at the place,/,
+      ),
       SHOWN,
     ]);
     const lone = {

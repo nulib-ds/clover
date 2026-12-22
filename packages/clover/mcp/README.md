@@ -133,8 +133,12 @@ where to look. One call may carry several of these:
 - `layout`: the Viewer in a template, or parts in a Root, as `clover_compose_layout`
   checks one. Two to four resources go side by side, each in a view of its own.
 - `at`: where to open the resource: a Canvas, by its place among the resource's or by
-  its id, a region of it in the Canvas's own pixels, and a time in seconds. The answer
-  gives each Canvas's size to measure them by (below).
+  its id, a region of it in the Canvas's own pixels, and a time in seconds. The view
+  opens there whatever the resource says of its own, a Manifest's `start`, a content
+  state or a layout's Canvas, and the answer says so, as `opensAt`. Left out, the
+  resource's own beginning holds. A search in the same call then goes to its first
+  result: on that Canvas, or where it has none, the first of all. The answer gives each
+  Canvas's size to measure a region and a time by (below).
 - `annotations`: annotations made in the conversation, each plain text at a place. They
   are listed in a page of their own, labeled "From this conversation", apart from the
   resource's. Given with no `at`, the view opens at the first, picked, with its words

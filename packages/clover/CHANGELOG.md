@@ -48,6 +48,19 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   changed in a layout it was given, such as a callback left out. Its answer now notes
   each, as `clover_compose_layout`'s does, and gives back the layout it shows.
 
+- **Clover's MCP server opens a resource where it is asked to, its first Canvas too.**
+  Asked for the first Canvas of a Manifest whose `start` names another,
+  `clover_preview_layout` opened it at the `start`, and answered `ok` with no `opensAt`,
+  so a person who asked for page 1 saw page 2 and the assistant never knew. The same went
+  for Presentation 2's `startCanvas`, for a content state or a layout that names another
+  Canvas, for a `start` at a time in the first Canvas, and, in the code given to a client
+  that shows nothing, for an annotation on the first Canvas. The view, the layout given
+  back, the code and the link now all open at the place a call names, and every answer to
+  a call that gives `at` has `opensAt`. With no place named, a resource opens where it
+  says to begin, as before. Where the call also runs a search, a note says that the search
+  goes on to its first result: on that Canvas, or where it has none, the first of all.
+  Nothing to change.
+
 ## [4.16.5] - 2026-12-21
 
 ### Fixed
