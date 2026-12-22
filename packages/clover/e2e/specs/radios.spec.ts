@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { type Page, expect, test } from "@playwright/test";
 
 import {
@@ -759,4 +761,155 @@ test.describe("a Transcript's cues", () => {
         .toBe("");
     }
   });
+});
+
+/*
+ * A menu too long for its Canvas scrolls, and its rows are a list's: one an arrow key
+ * reaches comes to rest whole (WCAG 2.4.11). Firefox moves nothing for a row in sight in
+ * part, and WebKit nothing for a radio that is, so the menu's edge cut across the row in
+ * focus, or hid all but a hair of it (until 2026-12-22). A Choice's images and a
+ * recording's captions are plain radios, moved by the browser's own arrow keys, which
+ * WebKit never shows as the keyboard's focus (`:focus-visible`).
+ */
+test.describe("the Canvas's menus", () => {
+  test.beforeEach(({ isMobile }) => {
+    test.skip(isMobile, "a keyboard's keys");
+  });
+
+  type Canvas = Record<string, any>;
+  /** A recipe's Manifest, its first Canvas changed to have as many of them as this. */
+  const recipe = (name: string, change: (canvas: Canvas) => void) => {
+    const file = resolve(__dirname, "../../src/fixtures/iiif-cookbook", name);
+    const manifest = JSON.parse(readFileSync(file, "utf8"));
+    change(manifest.items[0]);
+    return manifest;
+  };
+  /** Annotations of a Canvas's own, in place of any it had. */
+  const annotate = (canvas: Canvas, items: Canvas[]) => {
+    const id = `${canvas.id}/menu`;
+    canvas.annotations = [
+      {
+        id,
+        type: "AnnotationPage",
+        items: items.map((item, index) => ({
+          id: `${id}/${index}`,
+          type: "Annotation",
+          ...item,
+          target: `${canvas.id}${item.target ?? ""}`,
+        })),
+      },
+    ];
+  };
+  const names = [..."abcdefghijkl"];
+  const MANIFESTS: Record<string, unknown> = {
+    "https://menus.test/annotations.json": recipe(
+      "0009-book-1.json",
+      (canvas) =>
+        annotate(
+          canvas,
+          names.map((name, index) => ({
+            motivation: "commenting",
+            body: { type: "TextualBody", value: `Note ${name}` },
+            target: `#xywh=200,${200 + index * 150},900,100`,
+          })),
+        ),
+    ),
+    "https://menus.test/images.json": recipe("0033-choice.json", (canvas) => {
+      const { body } = canvas.items[0].items[0];
+      const [image] = body.items;
+      body.items = names.map((name) => ({
+        ...image,
+        id: `https://images.test/${name}.jpg`,
+        label: { en: [`Image ${name}`] },
+        service: undefined,
+      }));
+    }),
+    "https://menus.test/captions.json": recipe(
+      "0074-multiple-language-captions.json",
+      (canvas) =>
+        annotate(
+          canvas,
+          names.map((name) => ({
+            motivation: "supplementing",
+            body: {
+              id: `https://menus.test/${name}.vtt`,
+              type: "Text",
+              format: "text/vtt",
+              label: { en: [`Captions ${name}`] },
+              language: "en",
+            },
+          })),
+        ),
+    ),
+  };
+  const MENUS = [
+    ["Annotations", "https://menus.test/annotations.json"],
+    [
+      "Chapters",
+      "https://clover.iiif.library.northwestern.edu/mocks/rudolf-hess-nuremberg/manifest.json",
+    ],
+    ["Views", "https://menus.test/images.json"],
+    ["Captions", "https://menus.test/captions.json"],
+  ];
+  // Where a menu's edge falls among its rows is the window's doing.
+  for (const [menu, content] of MENUS)
+    for (const height of [420, 520])
+      test(`${menu}: a row an arrow key reaches comes to rest whole in sight, in a window ${height}px tall`, async ({
+        page,
+        browserName,
+      }) => {
+        await serveIIIF(page);
+        await page.route("https://menus.test/**", (route) => {
+          const manifest = MANIFESTS[route.request().url()];
+          return route.fulfill({
+            contentType: manifest ? "application/json" : "text/vtt",
+            headers: { "Access-Control-Allow-Origin": "*" },
+            body: manifest
+              ? JSON.stringify(manifest)
+              : "WEBVTT\n\n00:00.000 --> 00:05.000\nA caption.\n",
+          });
+        });
+        await page.setViewportSize({ width: 1280, height });
+        await page.goto(`/?content=${content}`);
+        const figure = page.locator("figure.clover-canvas");
+        await figure.getByRole("button", { name: menu, exact: true }).focus();
+        await page.keyboard.press("Enter");
+        const list = figure.locator(
+          ".clover-canvas-menu, .clover-canvas-transport-options",
+        );
+        const radios = list.locator("input[type=radio]");
+        /** The place of the one in focus among them, -1 for none. */
+        const place = () =>
+          radios.evaluateAll((all) => all.indexOf(document.activeElement!));
+        await expect(list).toBeVisible();
+        // The captions menu opens under the focus, which goes on into it by Tab, and in
+        // Firefox by its box first, as one that scrolls.
+        for (let tab = 0; tab < 2 && (await place()) < 0; tab += 1)
+          await page.keyboard.press(
+            browserName === "webkit" ? "Alt+Tab" : "Tab",
+          );
+        const count = await radios.count();
+        const from = await place();
+        expect(from).toBeGreaterThanOrEqual(0);
+        expect(count).toBeGreaterThan(6);
+        // It scrolls: a menu that showed every row would have none to cut.
+        expect(
+          await list.evaluate((node) => node.scrollHeight - node.clientHeight),
+        ).toBeGreaterThan(32);
+        for (const [key, start, end] of [
+          ["ArrowDown", from, count - 1],
+          ["ArrowUp", count - 1, 0],
+        ] as const) {
+          const way = Math.sign(end - start);
+          for (let row = start + way; row !== end + way; row += way) {
+            await page.keyboard.press(key);
+            await expect(radios.nth(row)).toBeFocused();
+            await expect
+              .poll(() => focusHidden(page), {
+                message: `row ${row + 1} of ${count}, by ${key}`,
+              })
+              .toBe("");
+          }
+        }
+      });
 });

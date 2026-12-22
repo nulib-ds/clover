@@ -168,6 +168,18 @@ describe("keepRowClear", () => {
     expect(row.scrollIntoView).toHaveBeenCalledWith(nearest);
   });
 
+  // WebKit never shows the focus of a plain radio its own arrow keys move.
+  it("takes a list's word for what brought the focus: a key, or a press", () => {
+    const { radio, row } = list();
+    vi.spyOn(radio, "matches").mockReturnValue(true);
+    keepRowClear({ target: radio }, false);
+    expect(row.scrollIntoView).not.toHaveBeenCalled();
+
+    vi.spyOn(radio, "matches").mockReturnValue(false);
+    keepRowClear({ target: radio }, true);
+    expect(row.scrollIntoView).toHaveBeenCalledWith(nearest);
+  });
+
   /*
    * A row painted only near view takes its own height a frame after it comes there,
    * which moves the rows after it: the row in focus is looked at again, then left.

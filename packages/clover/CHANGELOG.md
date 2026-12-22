@@ -13,6 +13,17 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
+  Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved
+  through it, its edge cut across the row in focus: in Firefox in all four, by more than
+  half of a chapter's; in Chrome by a sixth of a chapter's; and in Safari's Captions and
+  Views by all or nearly all of it, so that the focus could hardly be seen, or not at
+  all. Each row comes to rest whole now, in every browser (WCAG 2.4.11), and so does a
+  language's, in a menu of them. Nothing to change.
+
+  It adds next to nothing to what a page loads. The Document template's budget is raised
+  to the next 50 B over what is measured, 93,750 B gzip (`build/size-budget.json`).
+
 - **An annotation in focus shows its whole focus ring.** In the Annotations list and the
   Canvas's annotations menu, the ring around an entry that was not picked was cut off at
   its start edge, so three sides of it showed. All four show now. Nothing to change.
