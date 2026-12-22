@@ -82,3 +82,8 @@ export { BLACK, WHITE, mix, rgb } from "docs/lib/accent-contrast";
  * content state with Clover's reader, and a place an answer names is written with this.
  */
 export { encodeContentState } from "../../src/core/content-state";
+// And its reader, which says the Canvas a content state opens at.
+export {
+  decodeContentState,
+  resolveContentState,
+} from "../../src/core/content-state-reader";

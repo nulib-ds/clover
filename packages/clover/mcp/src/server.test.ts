@@ -502,7 +502,18 @@ describe("the preview, shown in the conversation", () => {
     const answer = {
       ok: true,
       shows: "the Viewer",
-      resource: { address: ADDRESS, type: "Manifest", untrusted: true },
+      resource: {
+        address: ADDRESS,
+        type: "Manifest",
+        untrusted: true,
+        // The Canvas it opens at first, each with its size: what a region is scaled to.
+        canvases: [2, 1].map((canvas) => ({
+          canvas,
+          id: `${ADDRESS}/canvas/${canvas}`,
+          width: 800,
+          height: 1000,
+        })),
+      },
       opensAt: { canvas: 2 },
       // The layout shown, its place as JSON: what an export or a change takes.
       layout: {
