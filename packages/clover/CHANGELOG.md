@@ -67,13 +67,13 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   0.3 kB to Document in React, and next to nothing elsewhere.
 
   With the other changes here, budgets raised to the next 50 B over what is measured
-  (`build/size-budget.json`): the Default template 90,600 B gzip, Document 94,650 and the
-  Gallery 35,300; to first view, Default 106,700, Document 115,050, the Gallery 57,200, a
-  Canvas 53,950, a recording 57,800, a Scene 31,400 and a Map 53,350; before what they
-  load on demand, a Canvas 46,750, a recording 30,450, a Scene 20,950 and a Map 28,000;
-  `templates.css` 5,900 and `base.css` 17,800; `<clover-viewer>` 142,700, 163,700 in
-  Document and 146,300 in the Gallery, its own entry 117,950; the composed and layout
-  pages 115,600 and 140,550; and a `<clover-canvas>` alone 98,850.
+  (`build/size-budget.json`): the Default template 90,700 B gzip, Document 94,700 and the
+  Gallery 35,300; to first view, Default 106,800, Document 115,150, the Gallery 57,200, a
+  Canvas 54,000, a recording 57,900, a Scene 31,500 and a Map 53,350; before what they
+  load on demand, a Canvas 46,850, a recording 30,550, a Scene 21,050 and a Map 28,000;
+  `templates.css` 5,900 and `base.css` 17,800; `<clover-viewer>` 142,700, 163,650 in
+  Document and 146,300 in the Gallery, its own entry 118,050; the composed and layout
+  pages 115,650 and 140,600; and a `<clover-canvas>` alone 98,950.
 
 - **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
   Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved
@@ -152,6 +152,16 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   player, and under `base.css`. Nothing to change.
 
   With the rings above, it adds next to nothing to what a page loads.
+
+- **Focus is kept as full screen is left by its labeled button.** "Exit full screen", at
+  the top left of a Canvas or a Scene in full screen, goes as full screen does, and
+  keyboard focus went with it, showing nowhere until the next Tab: by Enter or Space on it,
+  and by Escape while it was focused. It did so in every browser, in React and as web
+  components, and where Clover fills the window instead, as on iPhone. Focus goes to the
+  Full screen control now, or to the view where that is not shown (WCAG 2.4.3). Focus
+  anywhere else in full screen stays where it is, as it did. Nothing to change.
+
+  It adds at most 0.1 kB gzip to what a page first loads.
 
 ## [4.16.6] - 2026-12-22
 

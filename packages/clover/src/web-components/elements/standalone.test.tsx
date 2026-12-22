@@ -133,6 +133,39 @@ describe("A Canvas, as an element", () => {
     expect(view.closest("figure")).toHaveClass("clover-canvas");
   });
 
+  it("hands focus on its way out of full screen on as that goes, never to the page", async () => {
+    serve(bookJson);
+    document.body.innerHTML = `<clover-canvas iiif-content="https://example.org/book.json"></clover-canvas>`;
+    const element = document.querySelector("clover-canvas") as HTMLElement;
+    const control = await within(element).findByRole(
+      "button",
+      { name: "Full screen" },
+      { timeout: 4000 },
+    );
+    const fullScreen = (shown: Element | null) => {
+      Object.defineProperty(document, "fullscreenElement", {
+        configurable: true,
+        get: () => shown,
+      });
+      document.dispatchEvent(new Event("fullscreenchange"));
+    };
+    try {
+      fullScreen(control.closest("figure"));
+      const exit = element.querySelector<HTMLElement>(
+        ".clover-canvas-exit-full-screen",
+      )!;
+      await waitFor(() => expect(exit).toBeVisible());
+      exit.focus();
+      expect(exit).toHaveFocus();
+    } finally {
+      fullScreen(null);
+    }
+    // Before it is hidden, which a browser may take the focus of at once (Chromium).
+    expect(control).toHaveFocus();
+    await waitFor(() => expect(control).toHaveAccessibleName("Full screen"));
+    expect(control).toHaveFocus();
+  });
+
   it("shows its root's view inside a clover-root, as Body does", async () => {
     const root = document.createElement("clover-root") as HTMLElement & {
       iiifContent: unknown;
