@@ -1,5 +1,11 @@
 import React from "react";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import ChoiceMenu from "./ChoiceMenu";
@@ -103,5 +109,43 @@ describe("ChoiceMenu", () => {
     // Decorative: the label names the item.
     for (const img of menu.querySelectorAll("img"))
       expect(img).toHaveAttribute("alt", "");
+  });
+
+  /*
+   * WCAG 2.4.11, as every menu of the Canvas's (`ControlMenu`): its radios are plain, so
+   * the browser's own arrow keys move them, and WebKit shows no focus they move.
+   */
+  it("brings the row an arrow key reaches whole into sight, and moves nothing for a press", () => {
+    render(
+      <ChoiceMenu
+        id="choice"
+        triggerId="choice-trigger"
+        label="Views"
+        choices={[group]}
+        selections={{ choice: 1 }}
+        onSelect={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    const [first, second, third] = screen.getAllByRole("radio").map((radio) => {
+      const row = radio.closest("label")!;
+      row.scrollIntoView = vi.fn();
+      vi.spyOn(radio, "matches").mockReturnValue(false);
+      return { radio, row };
+    });
+    // It opens on the one painted, scrolled to within the menu alone, never the page.
+    expect(second.radio).toHaveFocus();
+    expect(second.row.scrollIntoView).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(second.radio, { key: "ArrowDown" });
+    third.radio.focus();
+    expect(third.row.scrollIntoView).toHaveBeenCalledWith({
+      block: "nearest",
+      inline: "nearest",
+    });
+
+    fireEvent.pointerDown(first.row);
+    first.radio.focus();
+    expect(first.row.scrollIntoView).not.toHaveBeenCalled();
   });
 });

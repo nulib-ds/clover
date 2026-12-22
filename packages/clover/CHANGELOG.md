@@ -11,7 +11,42 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- **`chooseByArrow`**, for radio buttons of your own in React: as their `onKeyDown`, the
+  arrow keys choose as they do in Clover's own menus, and the focus shows in Safari too. A
+  copy of the Document template takes it from `@nulib/clover` with the rest.
+
 ### Fixed
+
+- **The focus ring stays in Safari's menus.** In Safari, the ring went at the first arrow
+  key in every set of choices: a Choice's Views, a recording's Captions, the languages in
+  About and in a Transcript, and Document's page layout. The arrow keys chose as they
+  should, with nothing to say where the focus was. Each choice they reach shows it now
+  (WCAG 2.4.7), and so does each row of the Canvas's Annotations menu, which showed none
+  once the image had been pressed. In Safari the keys also go around from either end of
+  the choices to the other, and Left and Right follow the direction of a page read right
+  to left, as in Chrome and Firefox. Nothing to change.
+
+  It adds 0.5 kB gzip to a recording's first view and to `<clover-viewer>` in Document,
+  0.3 kB to Document in React, and next to nothing elsewhere.
+
+  With the other changes here, budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`): the Document template 94,000 B gzip; to first view, Default
+  106,350, Document 114,300 and a recording 57,650; `templates.css` 5,800;
+  `<clover-viewer>` 142,350, 162,950 in Document and 145,950 in the Gallery, its own entry
+  117,700; the composed and layout pages 115,300 and 140,250; and a `<clover-canvas>`
+  alone 98,700.
+
+- **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
+  Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved
+  through it, its edge cut across the row in focus: in Firefox in all four, by more than
+  half of a chapter's; in Chrome by a sixth of a chapter's; and in Safari's Captions and
+  Views by all or nearly all of it, so that the focus could hardly be seen, or not at
+  all. Each row comes to rest whole now, in every browser (WCAG 2.4.11), and so does a
+  language's, in a menu of them. Nothing to change.
+
+  It adds next to nothing to what a page loads.
 
 - **An annotation in focus shows its whole focus ring.** In the Annotations list and the
   Canvas's annotations menu, the ring around an entry that was not picked was cut off at
@@ -45,11 +80,7 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   its background, so one of them shows on any picture. The same goes for a recording's
   player, and under `base.css`. Nothing to change.
 
-  With the rings above, it adds 23 B gzip to the Document template to first view, 51 to
-  the Gallery's and 22 to Default's, and at most 55 to a page of elements. Budgets raised
-  to the next 50 B over what is measured (`build/size-budget.json`): the Gallery template
-  35,200 B gzip; the Gallery to first view 56,950; `templates.css` 5,800; a
-  `<clover-canvas>` alone 98,700; and `<clover-viewer>`'s own entry 117,700.
+  With the rings above, it adds next to nothing to what a page loads.
 
 ## [4.16.6] - 2026-12-22
 

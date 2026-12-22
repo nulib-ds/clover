@@ -35,6 +35,7 @@ import { partCount } from "docs/components/Home/counts";
 import { useRouter } from "docs/lib/router";
 import { EXAMPLE, example } from "docs/lib/example";
 import { MOCK_SEARCH } from "docs/lib/mock-search";
+import { chooseByArrow } from "../../../packages/clover/src/ui/radioKeys";
 
 /**
  * The Viewer in a template, as a page would write it: `<Viewer template={Document} />`.
@@ -628,7 +629,6 @@ const Playground = forwardRef<PlaygroundHandle, PlaygroundProps>(
                     className={styles.layoutMenu}
                     id="pg-layouts"
                     onKeyDown={(e) => {
-                      pressed.current = false;
                       if (e.key === "Escape" || e.key === "Enter") {
                         e.preventDefault();
                         e.stopPropagation();
@@ -652,6 +652,10 @@ const Playground = forwardRef<PlaygroundHandle, PlaygroundProps>(
                           onChange={() => selectTemplate(key)}
                           // A press chooses and closes; an arrow key only chooses.
                           onClick={() => pressed.current && closeLayout()}
+                          onKeyDown={(event) => {
+                            pressed.current = false;
+                            chooseByArrow(event);
+                          }}
                           type="radio"
                           value={key}
                         />

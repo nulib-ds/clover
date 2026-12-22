@@ -155,6 +155,7 @@ export function PageLayoutMenu({ className }: { className?: string }) {
                   name={`${button}-choice`}
                   checked={layout === each}
                   onChange={() => clover.setPageLayout(each)}
+                  onKeyDown={Clover.chooseByArrow}
                 />
                 <PageLayoutGlyph layout={each} />
                 <span lang={langOf(LABEL[each])}>{t(LABEL[each])}</span>
