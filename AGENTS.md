@@ -2831,6 +2831,19 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   nothing, a part's page shows its part, and the Viewer's page the Viewer (Mat,
   2026-10-26). It changes that page and nothing else (`readOnlyHint: false`), and a page
   with no frame (Styling) is refused, naming pages that have one.
+- A part that reads only its own kind of child holds nothing else (`heldBy`,
+  `layout.ts`; 2026-12-21): a Split its SplitPanes and SplitHandles, a Panel its Tabs, as
+  `INSIDE` (`catalog.ts`) has them, so a holder it gains is held too. Until then a Split
+  of plain elements was answered `ok` with no note, and its picture was 124px wide in a
+  window of 1200, or nothing. A Split is put right, with a note at its place that says how
+  to write one: each side in a pane, a handle between, the share `SIDE_SHARE` gives on
+  what is beside the view, or the width its element asked for, and its panes taken out of
+  any element around them; a handle with no pane on each side is left out, and so is one
+  size where every pane has one, the view's, as 60% and 40% with a handle never fit. It is
+  never refused, so a `clover-layout.json` saved with such a Split comes out whole. A
+  Panel holding what is in no Tab is refused, with the Tab to write, as a tab's name is
+  the page's to give, as an Inset's is (`NEEDS`). A Split with one pane, with no handle,
+  or with no size is left as it is: each lays out.
 - Comparing is resources side by side (2026-12-06): a layout takes `resources`, two to
   four addresses (`MOST_BESIDE`: each loads apart, and a browser keeps only so many WebGL
   contexts), in place of `resource`, and is written once for each, in a Root or a Viewer
@@ -3155,9 +3168,9 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   carries alike, from the same tables ("What agents and crawlers read"):
   - A new part: its element spec, as every part has, puts it in the catalog. Then a page in
     the docs' menu, or a line in `DOCUMENTED_ON`, and a line in `capabilities.ts`; in
-    `INSIDE` if it sits only inside another part; in `ENTRY`, with its entry point's source
-    in `catalog.test.ts`, if it comes from a new entry point. A property part (in the
-    Primitives menu, its `of` reading the Manifest) is named for the IIIF property it reads
+    `INSIDE` if it sits only inside another part, which then holds nothing else; in
+    `ENTRY`, with its entry point's source in `catalog.test.ts`, if it comes from a new
+    entry point. A property part (in the Primitives menu, its `of` reading the Manifest) is named for the IIIF property it reads
     (`RequiredStatement` reads `requiredStatement`). `catalog.test.ts` says which is
     missing. A part with a page of its own gets its use case in `use-cases.ts`, the
     sentence its page's lede ends on (`use-cases.test.ts`).

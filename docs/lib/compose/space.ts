@@ -3,6 +3,7 @@ import {
   type LayoutNode,
   type PartNode,
   type Props,
+  holdsView,
   isViewer,
   toggledIds,
 } from "docs/lib/compose/layout";
@@ -55,9 +56,6 @@ const SPACING = /^(margin|padding|(grid-?)?((row|column)-?)?gap)/i;
 /** One that holds a box to a height, or has it scroll. */
 const HELD = /^(overflow|(max-?)?(height|block-?size))/i;
 
-/** The parts that run to their pane's edge: the Body, and what it draws with. */
-const VIEWS = new Set(["Body", "Canvas", "Timeline", "Scene"]);
-
 type Style = Record<string, string | number>;
 
 const styleOf = (props?: Props | false): Style =>
@@ -104,11 +102,6 @@ function apart(props: Props | undefined): Props | undefined {
 
 const isPart = (node: LayoutNode, name: string): node is PartNode =>
   "part" in node && node.part === name;
-
-/** Whether a node is, or holds, a view that runs to its pane's edge. */
-const holdsView = (node: LayoutNode): boolean =>
-  ("part" in node && VIEWS.has(node.part)) ||
-  (node.children ?? []).some(holdsView);
 
 /**
  * A Split, each pane that holds parts, but the Body's, keeping the region's inset from

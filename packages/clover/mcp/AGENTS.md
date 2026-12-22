@@ -777,7 +777,10 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   being one of them, a region to its width and height, a time to its duration, an
   annotation's text to `MOST_TEXT` characters and their number to `MOST_ANNOTATIONS`).
   What does not hold is `ok: false` with an issue at each place and how to put it
-  right, marked `isError`, with no view: nothing is shown.
+  right, marked `isError`, with no view: nothing is shown. What the engine puts right
+  itself, a Split whose sides are in no SplitPane among it (the root `AGENTS.md`, "Agent
+  tools (WebMCP)"), is shown so, with a note at its place, and the layout the answer
+  gives back is the one put right.
 - **Structure only**, as the engine reads a resource: no string a resource wrote
   decides what is shown, and the answer marks each resource `untrusted`. Beside its
   summary, one string of a publisher's is said, a Canvas's id, beside its size and where
@@ -893,7 +896,10 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   it says, and what it leaves out:
   - It is given wherever what is shown is not the layout the call gave: Clover arranged
     it (a resource by itself, `needs`, `search`, `resources`), or wrote in it (a place,
-    annotations, a search, a title made a heading where resources are side by side).
+    annotations, a search, a title made a heading where resources are side by side), or
+    put it right (a Split's sides in panes, a prop only code gives left out; `righted`),
+    each said in a note at its place too. The plan checks the layout as it was put right,
+    so until 2026-12-21, with its notes alone, none of that was said.
     The two are told apart by the code each writes (`treeOf`), so nothing Clover comes
     to change in a layout is missed. A layout shown as it was given is not said again:
     the model has it.
@@ -1104,7 +1110,12 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   engine some 4.6 kB (`docs/lib/compose/export.ts`: the files and their notes, and 0.7 kB
   of it the page's room, ground and margins) and its result 0.4 kB (`result.ts`), the
   layout given back and its notes 0.7 kB (`preview.ts`), and 0.7 kB in all of what the
-  two need besides. The budgets are now 245,000 B and 238,000 B.
+  two need besides. The budgets were raised to 245,000 B and
+  238,000 B. A Split's sides put in panes, and a Panel's loose children refused
+  (`heldBy`, `panesOf`, `docs/lib/compose/layout.ts`), each with the words that say how to
+  write one, added some 1.5 kB to each the same day: 246,283 B and 239,320 B (measured on
+  4.16.5), over both, with no trim found that kept them. The budgets are now 247,000 B
+  and 240,000 B.
   Measured that day on Node 24, as Lambda runs it, it loads in 42 ms, and the most one
   request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB, which
   the function's 1,024 MB holds.

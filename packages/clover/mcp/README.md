@@ -80,7 +80,8 @@ captions and a transcript beside the video."
 - `clover_compose_layout` checks a layout, the Viewer in a template or parts in a Root,
   and writes it as a module to save, in React or as web components, with how to install
   it and what each part loads. A layout that does not hold comes back with what is wrong
-  at each place, and no code.
+  at each place, and no code. One with a single way to put it right, such as a `Split`
+  whose sides are in no `SplitPane`, is put right, with a note at the place.
 - `clover_export_layout` checks a layout as `clover_compose_layout` does, and writes it
   as files, each its name, what it is and its text: a React component, web components
   for a page built with a bundler, a whole HTML page that works by itself, the layout's
@@ -186,8 +187,9 @@ not to be known, never to be missing.
 Each is checked before anything is shown: a layout as `clover_compose_layout` checks
 one, and a place or an annotation against the resource's own Canvases, their sizes and
 their durations. What does not hold is answered with what is wrong at each place, and
-nothing is shown. Nothing is written to the resource: a place is a IIIF content state,
-and the annotations are an AnnotationPage the Viewer is given.
+nothing is shown; a note says where a layout was put right. Nothing is written to the
+resource: a place is a IIIF content state, and the annotations are an AnnotationPage the
+Viewer is given.
 
 What is shown follows the host: its light or dark theme, in Clover's colors for it, on
 the host's own background, and in the host's font. Its round controls are as Clover's
