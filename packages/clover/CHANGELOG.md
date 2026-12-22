@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.16.5] - 2026-12-21
+
 ### Fixed
 
 - **A picture opened from a Gallery of a few cells has room.** The lightbox fills the
