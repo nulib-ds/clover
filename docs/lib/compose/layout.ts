@@ -545,6 +545,7 @@ function shownBy(
 ): LayoutNode[] {
   const { name, holds = [] } = holder;
   if (holds === "anything") return nodes;
+  if (holds === "one element") return oneElement(nodes, at, issues);
   const loose = nodes.filter(
     (node) => !holds.some((each) => isPart(node, each)),
   );
@@ -554,6 +555,35 @@ function shownBy(
       at,
       says: `A layout puts ${holds.length ? `only a ${holds.join(" or a ")}` : "nothing"} in ${name}: put ${named(loose)} beside it, not in it.`,
     });
+  return nodes;
+}
+
+/**
+ * What a ReadMore takes: one element, the page's own or a part's, which it marks and
+ * measures and its button names. Given several, or none, React's throws, and HTML's marks
+ * its first alone, though a layout with either was said to hold (2026-12-22).
+ *
+ * Several go in a `div`, with a note, as a Split's sides go in panes: there is one way to,
+ * and it needs no words of the page's. None leaves nothing to put right.
+ */
+function oneElement(
+  nodes: LayoutNode[],
+  at: string,
+  issues: Issue[],
+): LayoutNode[] {
+  const say = (level: Issue["level"], found: string) =>
+    issues.push({
+      level,
+      at,
+      says: `A ReadMore takes one element${found} Write it so: { "part": "ReadMore", "children": [{ "element": "div", "props": { "style": { "maxHeight": "6em", "overflow": "hidden" } }, "children": [ … ] }] }. Its \`style\` cuts it short, and the button opens it.`,
+    });
+  if (nodes.length > 1) {
+    say("note", `: ${named(nodes)} are now in a \`div\`.`);
+    return [{ element: "div", children: nodes }];
+  }
+  // What was in it did not hold, and that is said already.
+  if (!nodes.length && !issues.some((issue) => issue.at.startsWith(at)))
+    say("error", ", and has none.");
   return nodes;
 }
 

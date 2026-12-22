@@ -1068,6 +1068,60 @@ test("previews a Panel its own button closes, and an Inset a press expands", asy
   await expect(preview.locator(".clover-thumbnail")).toBeVisible();
 });
 
+test("previews a ReadMore, whose button opens all it holds", async ({
+  page,
+}) => {
+  await open(page, "/docs/composing");
+  const preview = page.getByRole("group", { name: "Preview from your agent" });
+  const more = preview.getByRole("button", { name: "Read more" });
+  const less = preview.getByRole("button", { name: "Read less" });
+  const text = preview.locator(".clover-read-more > :first-child");
+  const height = async () => (await text.boundingBox())!.height;
+  // Cut short by the layout itself, as the note on several says to write it: it has no
+  // CSS of the page's.
+  const props = { style: { maxHeight: "3em", overflow: "hidden" } };
+  const value = (words: string) => ({ value: words.repeat(40) });
+  // One element that holds several, a part by itself, and one that waits for the resource.
+  for (const child of [
+    {
+      element: "div",
+      props,
+      children: [
+        { part: "Value", props: value("In brown ink. ") },
+        { part: "Value", props: value("Folded in four. ") },
+      ],
+    },
+    { part: "Value", props: { ...value("In brown ink. "), ...props } },
+    { part: "Metadata", props },
+  ]) {
+    const answer = (await call(page, "clover_preview_layout", {
+      layout: {
+        parts: [{ part: "Body" }, { part: "ReadMore", children: [child] }],
+      },
+    })) as { ok: boolean; notes: string[] };
+    expect(answer.ok).toBe(true);
+    expect(answer.notes.filter((each) => each.includes("ReadMore"))).toEqual(
+      [],
+    );
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await expect(more).toHaveAttribute(
+      "aria-controls",
+      (await text.getAttribute("id"))!,
+    );
+    const cut = await height();
+    // Pressed by keyboard, it keeps the focus (WCAG 2.1.1, 2.4.3).
+    await more.focus();
+    await page.keyboard.press("Enter");
+    await expect(less).toHaveAttribute("aria-expanded", "true");
+    await expect(less).toBeFocused();
+    expect(await height()).toBeGreaterThan(cut);
+    expect(await violations(page)).toEqual([]);
+    await page.keyboard.press("Enter");
+    await expect(more).toBeFocused();
+    expect(await height()).toBe(cut);
+  }
+});
+
 test("previews on AI + MCP, in the page's first example", async ({ page }) => {
   await open(page, "/docs/agents");
   expect(

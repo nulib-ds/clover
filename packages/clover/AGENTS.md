@@ -4426,8 +4426,11 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
     `root.clover` method (`elements/api.ts`), and a method added there gets its line in
     this file in the same change.
   - **React's helpers on the elements.** `<clover-read-more>` (`elements/read-more.tsx`)
-    runs `ReadMore`'s measuring (`useReadMore`, shared, as `ReadMore` cannot clone the
-    page's node) on its first child, marking it and drawing the button after it.
+    is `ReadMore`'s box, and one hook works both (`useReadMore`, `ui/ReadMore.tsx`): it
+    finds the text in the box, the first element that is not its button, marks it there,
+    measures it and gives the button. Never by a `ref`, as React's did until 2026-12-22: a
+    part waiting for its Manifest had not set it, nor did a Value in React 18, and the
+    text was cut short with no button.
     `root.clover.oneOpen(close)` is `useOneOpen` without React (`openOne`, shared): call
     it as a popup of the page's opens; it returns what to call as it closes.
     `root.clover.thumbnail(source, size, onPicture)` is `useThumbnail` without React: it
@@ -4507,12 +4510,15 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
     `<clover-canvas>` are the box the Body fills, its height from `--clover-body-height`
     (default `60vh`) or its own `style`; `<clover-label>` and `<clover-panel-toggle>` are
     `display: contents`, so what they draw sits in the page as if written there; a tab and
-    a status's slots are not shown where written. A root (`<clover-root>`,
+    a status's slots are not shown where written. `<clover-read-more>` is flex, as
+    `ReadMore`'s box is (`.clover-read-more`), so a part in it, inline elsewhere, is a box
+    its own `style` can cut short, a label too (2026-12-22). A root (`<clover-root>`,
     `<clover-viewer>`, and `<clover-canvas>`, `<clover-timeline>`, `<clover-scene>`,
     `<clover-items>` and `<clover-map>`, which stand alone) takes `min-inline-size: 0`, as
     React's roots do (`DESIGN.md`, "A root is never wider than what holds it"). Every
-    rule is `:not([hidden])`: an
-    author's style beats the browser's `[hidden]`, and `<clover-items hidden>` showed. Never let an attribute name a tag
+    rule is `:not([hidden])`: an author's style beats the browser's `[hidden]`, and
+    `<clover-items hidden>` showed. So is the rule of a class an element takes where it sets
+    a display (`.clover-read-more`). Never let an attribute name a tag
     freely (`as` on `<clover-label>` is a list: `script` would write one).
   - **Styles, by part** (`build/clover-sheets.mjs`). Each sheet of the stylesheet
     (`src/styles/clover.css`'s list, then `src/templates/templates.css`'s, MapLibre's

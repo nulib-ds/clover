@@ -373,6 +373,12 @@ describe("<clover-read-more>", () => {
       await within(document.body).findByRole("button", { name: "Read less" }),
     ).toHaveAttribute("aria-expanded", "true");
     expect(note).toHaveAttribute("data-read-more", "open");
+    // Taken out by the page: as the page wrote it, and the button goes with it.
+    note.remove();
+    await waitFor(() =>
+      expect(within(document.body).queryByRole("button")).toBeNull(),
+    );
+    expect(note.outerHTML).toBe('<p class="note">A long note.</p>');
   });
 });
 

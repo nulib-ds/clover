@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.16.6] - 2026-12-22
+
 ### Fixed
 
 - **Clover's MCP server never says it did what it did not read.** A key its tools do not
@@ -29,8 +31,9 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   has a part inside one that never showed it: the answer names the part to move beside it.
   What a host adds to every call of its own, such as `sessionId`, is passed over.
 
-  It adds 3.3 kB gzip to Clover's MCP command and to its service on AWS Lambda (257,059 B
-  and 250,248 B). Budgets raised (`mcp/build/size-budget.json`): 258,000 B and 251,000 B.
+  With the other changes here, it adds 11.7 kB gzip to Clover's MCP command and 11.9 kB to
+  its service on AWS Lambda (256,461 B and 249,604 B). Budgets raised
+  (`mcp/build/size-budget.json`): 258,000 B and 251,000 B.
 
 - **Clover's MCP server exports longer pages.** `clover_export_layout` refused
   `index.html` and `clover-layout.json` together for a page of ten Canvases made in a
@@ -45,9 +48,6 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   laid out as they were. Nothing to change, unless your code reads `manifest.json` from
   every export: read `resource` in `clover-layout.json` where it is left out.
 
-  It adds 0.8 kB gzip to Clover's MCP command and to its service on AWS Lambda (247,267 B
-  and 240,327 B). Budgets raised (`mcp/build/size-budget.json`): 248,000 B and 241,000 B.
-
 - **A Split written without its panes is laid out, and said.** Clover's MCP server
   answered `ok`, with no note, to a layout that puts elements or parts straight in a
   `Split`, in place of `SplitPane`s, and nothing gave the two sides a width: in a window
@@ -61,10 +61,48 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   Nothing to change. A `clover-layout.json` exported by 4.16.4 or 4.16.5 with such a
   Split comes out right when it is given back and exported again. A page already online
-  keeps the Clover it was exported with, so export it again. One kind of layout is now
-  refused that was not: a `Panel` holding something in no `Tab`, which was loose over the
-  tabs in HTML and missing in React. The answer gives the `Tab` to write, its `label`
-  yours to word.
+  keeps the Clover it was exported with, so export it again. A `Panel` holding something
+  in no `Tab`, which was loose over the tabs in HTML and missing in React, is now refused:
+  the answer gives the `Tab` to write, its `label` yours to word.
+
+- **A ReadMore opens its text, however the text is cut.** Where the cut was in the text's
+  own `style`, or in CSS that did not leave `data-read-more="open"` alone, a press turned
+  the button to "Read less" and the text stayed cut short. Clover's stylesheet now lifts a
+  `-webkit-line-clamp`, a `height` or a `max-height` while the text is open, in React and
+  in `<clover-read-more>`. In React, text that comes late has its button too: a `Label`
+  was cut short with none, as it waits for its Manifest, and so was a component that takes
+  no `ref`, as `Value` in React 18.
+
+  `<clover-read-more>` is now laid out as React's `ReadMore` is. A part in it, such as
+  `<clover-label>`, is cut short by its own `style`, which did nothing before. Its button
+  is `--clover-space-xs` under the text, where it was 2px, and one you give `hidden` no
+  longer shows.
+
+  Nothing to change, unless you gave React's `ReadMore` a component of your own that cuts
+  short an element inside the one it returns: cut the outer one. `ReadMore` reads the
+  first element in it, as `<clover-read-more>` does, and no longer clones it, so a `ref`
+  of yours on it is kept, and your component is handed no `ref`, `id` or `data-read-more`.
+
+  It adds about 0.1 kB gzip to a template (the Default template 64 B, 92 B to first view;
+  `<clover-viewer>` 102 B) and 33 B to `styles.css`. Budgets raised to the next 50 B over
+  what is measured (`build/size-budget.json`): a Timeline alone 30,350 B gzip; the Default
+  and Gallery templates 90,250 and 35,150, and to first view the Default, Document and
+  Gallery templates 106,300, 114,000 and 56,900; `styles.css` 13,300 and `base.css`
+  17,700; labels alone 39,050; Document's and the Gallery's elements 162,450 and 145,900;
+  and `<clover-viewer>`'s own entry 117,650.
+
+- **A ReadMore opens all that a layout puts in it.** Clover's MCP server answered `ok`,
+  with no note, to a layout that puts several parts or elements in a `ReadMore`, or none,
+  though it takes one: React's code threw, and nothing showed, while `<clover-read-more>`
+  opened only the first. `clover_preview_layout`, `clover_compose_layout` and
+  `clover_export_layout` now put several in one `div`, and a note at the place says so and
+  how to write it: the `div`'s own `style` cuts it short, and the button opens it, in a
+  conversation and in an exported page alike.
+
+  Nothing to change. A `clover-layout.json` exported earlier with such a `ReadMore` comes
+  out right when it is given back and exported again. A page already online keeps the code
+  it was exported with, so export it again. A `ReadMore` with nothing in it is now
+  refused.
 
 - **A preview says what it put right.** `clover_preview_layout` kept to itself what it
   changed in a layout it was given, such as a callback left out. Its answer now notes
@@ -115,10 +153,6 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   lays it out for what is asked, by itself or side by side with up to three others. An
   `info.json` has no label, so an answer that needs a title says how to give one. Nothing
   to change.
-
-  With the words above, it adds 6.5 kB gzip to Clover's MCP command and 6.6 kB to its
-  service on AWS Lambda (253,767 B and 246,923 B). Budgets raised
-  (`mcp/build/size-budget.json`): 255,000 B and 248,000 B.
 
 - **A Map's current point lies over the points beside it.** Points on a Map lay in the
   order of their Canvases, so one close by covered most of the current or the chosen one.

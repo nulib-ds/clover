@@ -201,9 +201,11 @@ export function DrawnLayout({
     around?: string,
   ): React.ReactNode => {
     const props = propsOf(node, place, around);
-    const children =
+    const all =
       node.children &&
       drawAll(node.children, `${place}-`, toggledId(node) ?? around);
+    // One by itself, as the code gives it: a ReadMore takes no list, even of one.
+    const children = all?.length === 1 ? all[0] : all;
     if ("element" in node)
       return React.createElement(
         node.element,
