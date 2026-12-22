@@ -64,9 +64,9 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   read left to right or right to left. A Map with nothing in the way opens as it did, as do
   one place alone and a georeferenced image. Nothing to change.
 
-  It adds about 390 B gzip to a Map to first view, and 2.1 kB as MapLibre loads. Budgets
-  raised (`build/size-budget.json`): the Map to first view 51,450 B and before MapLibre
-  27,650, and the Timeline 30,350, 4 B larger.
+  With the current point's place over the others, it adds 1.9 kB gzip to a Map to first
+  view, 1.5 kB of it as MapLibre loads. Budgets raised (`build/size-budget.json`): the Map
+  to first view 53,000 B and before MapLibre 27,700.
 
 ## [4.16.5] - 2026-12-21
 
