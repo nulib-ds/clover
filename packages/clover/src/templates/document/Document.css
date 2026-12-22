@@ -1328,13 +1328,19 @@ button.clover-template-document-live-play:focus-visible {
  * for keyboard tabbing"): the accent, 3px and 1px clear of the pictures, as a thumbnail's
  * ring is, on the page's gray
  * ground, against which it keeps 3:1 and more on both sides (WCAG 1.4.11, 2.4.7), in
- * place of the Canvas's own ring inside its edge. Opened as the full viewer, the view is
- * the whole column, and the Canvas's ring is its own again.
+ * place of the Canvas's own ring inside its edge, a shadow, and in forced colors a border
+ * and an outline. Opened as the full viewer, the view is the whole column, and the Canvas's
+ * ring is its own again. The ring round the pictures needs `:has()`, so where a browser does
+ * not read it (Chromium before 105, Firefox before 121), the Canvas keeps its own (N70).
  */
-.clover-template-document-column:not([data-expanded])
-  .clover-template-document-live
-  .clover-canvas-viewport:focus-visible::after {
-  box-shadow: none;
+@supports selector(:has(*)) {
+  .clover-template-document-column:not([data-expanded])
+    .clover-template-document-live
+    .clover-canvas-viewport:focus-visible::after {
+    border: 0;
+    outline: none;
+    box-shadow: none;
+  }
 }
 
 .clover-template-document-column:not([data-expanded])
@@ -1349,12 +1355,6 @@ button.clover-template-document-live-play:focus-visible {
 }
 
 @media (forced-colors: active) {
-  .clover-template-document-column:not([data-expanded])
-    .clover-template-document-live
-    .clover-canvas-viewport:focus-visible {
-    outline: none;
-  }
-
   .clover-template-document-column:not([data-expanded])
     .clover-template-document-sheets:has(
       > .clover-template-document-live .clover-canvas-viewport:focus-visible

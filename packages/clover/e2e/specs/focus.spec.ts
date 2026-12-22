@@ -3,12 +3,56 @@ import { resolve } from "node:path";
 
 import { type Locator, expect, test } from "@playwright/test";
 
+import { RINGED, edge } from "./edge";
 import { serveIIIF } from "./fixtures";
 
 const BOOK = "https://fixtures.test/0009-book-1.json";
 
 const opacity = (locator: Locator) => () =>
   locator.evaluate((element) => getComputedStyle(element).opacity);
+
+/*
+ * Focus on a view shows in forced colors (Windows' contrast themes), where no shadow is
+ * drawn and a picture keeps its colors (WCAG 2.4.7, 1.4.11; N70, 2026-12-22): the ring was
+ * on the viewport, under its picture, so one that reached the Body's edge covered it.
+ */
+for (const [name, resource, player] of [
+  ["a picture that fills the Body", "0009-book-1", false],
+  ["a recording's player", "0002-mvm-audio", true],
+] as const)
+  for (const css of ["styles.css", "base.css"])
+    test(`In forced colors, focus on ${name} shows over it (${css})`, async ({
+      page,
+      browserName,
+      isMobile,
+    }) => {
+      test.skip(
+        browserName === "webkit" || isMobile,
+        "forced colors are emulated in desktop Chromium and Firefox alone",
+      );
+      await page.emulateMedia({ forcedColors: "active" });
+      await serveIIIF(page);
+      await page.goto(
+        `/?${css === "base.css" ? "css=base&" : ""}content=https://fixtures.test/${resource}.json`,
+      );
+      await expect(page.locator(".clover-canvas")).toHaveAttribute(
+        "data-status",
+        "ready",
+      );
+      const view = page.locator(".clover-canvas-viewport");
+      await view.focus();
+      // A key's press, so the ring shows; the picture grows past every edge.
+      for (let press = 0; press < (player ? 1 : 6); press++)
+        await page.keyboard.press("+");
+      await expect.poll(() => edge(page, view)).toMatch(RINGED);
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+      await expect.poll(() => edge(page, view)).not.toMatch(RINGED);
+      // Or the ring would be over the page's ground, where the old one showed.
+      if (!player)
+        await expect
+          .poll(() => edge(page, view))
+          .toMatch(/^between( between)*$/);
+    });
 
 /*
  * The press that reaches the first view or the last leaves focus on the arrow that made

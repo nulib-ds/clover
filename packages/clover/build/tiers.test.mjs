@@ -188,8 +188,9 @@ test("base.css holds the structure of styles.css, and of the rest only what is s
       `:where(${FOCUSED_VIEWS.join(",")})::after{box-shadow:inset 0 0 0 2px CanvasText,inset 0 0 0 4px Canvas}`,
       `:where(${FOCUSED_ENTRIES.join(",")}){outline:2px solid CanvasText}`,
       `:where(${FOCUSED_ENTRIES.join(",")}){outline-offset:1px}`,
-      `@media (forced-colors:active)|:where(${FOCUSED_VIEWS[0]}){outline:3px solid CanvasText}`,
-      `@media (forced-colors:active)|:where(${FOCUSED_VIEWS[0]}){outline-offset:-3px}`,
+      `@media (forced-colors:active)|:where(${FOCUSED_VIEWS.join(",")})::after{border:5px solid Canvas}`,
+      `@media (forced-colors:active)|:where(${FOCUSED_VIEWS.join(",")})::after{outline:3px solid CanvasText}`,
+      `@media (forced-colors:active)|:where(${FOCUSED_VIEWS.join(",")})::after{outline-offset:-3px}`,
     ],
     "base.css rings the viewport and an Annotations entry, which only the look draws",
   );

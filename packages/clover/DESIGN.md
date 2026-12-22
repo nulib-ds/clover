@@ -90,7 +90,8 @@ schedule excuses a failure.
 - Focus shows in every browser Clover is built for (2.4.7), those without `:has()` too
   (`build/browsers.mjs`): a hidden input lies over its control and draws the ring itself,
   and what a row or a code shows by its look is a `data-*` state on it, never found
-  through `:has()` (`AGENTS.md`, "Focus never needs `:has()`").
+  through `:has()` (`AGENTS.md`, "Focus never needs `:has()`"). A view's ring lies over
+  its picture, in forced colors too ("A view's ring lies over what it shows").
 - `e2e/specs/axe.spec.ts` catches some failures. Most need a keyboard, a screen reader
   and a look. Known failures and the plan to clear them are in the repository's
   `ACCESSIBILITY.md`.

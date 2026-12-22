@@ -565,6 +565,14 @@
 
 /* Where colors are forced, the system's: no ground of the picture's colors under text. */
 @media (forced-colors: active) {
+  .clover-canvas[data-player]
+    > .clover-canvas-viewport:focus-visible
+    ~ .clover-canvas-media::after {
+    border: 5px solid Canvas;
+    outline: 3px solid CanvasText;
+    outline-offset: -3px;
+  }
+
   .clover-canvas-player-ground {
     display: none;
   }

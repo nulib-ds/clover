@@ -11,6 +11,30 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **Focus shows on Document's pages, and on an item of your own, in browsers without
+  `:has()`.** Chrome and Edge before 105 and Firefox before 121 do not read that selector,
+  and two controls had their focus ring by it alone: the page in view among Document's
+  pages, and an item of `Items` you render yourself (`renderItem`). With a keyboard, there
+  was no telling when focus was on either. In those browsers Document's page now keeps the
+  Canvas's own ring, inside its edge, and an item of your own has its ring in every one.
+  Where `:has()` is read, both look as they did. Nothing to change.
+
+- **Focus on a Canvas shows in a contrast theme.** In Windows' contrast themes (forced
+  colors) the ring round a focused Canvas lay under its picture, so it could not be seen
+  wherever the picture reached the Body's edge: zoomed in, or in a Body of the picture's
+  own shape. It now lies over the picture, a band of the theme's text color outside one of
+  its background, so one of them shows on any picture. The same goes for a recording's
+  player, and under `base.css`. Nothing to change.
+
+  With the rings above, it adds 30 B gzip to the Document template to first view, 38 to the
+  Gallery's and 10 to Default's, and at most 66 to a page of elements. Budgets raised to
+  the next 50 B over what is measured (`build/size-budget.json`): the Gallery template to
+  first view 56,950 B gzip; `templates.css` 5,800; `<clover-viewer>` 142,300; the layout
+  page 140,250; a `<clover-canvas>` alone 98,700; Document's and the Gallery's elements
+  162,500 and 145,950; and `<clover-viewer>`'s own entry 117,700.
+
 ## [4.16.6] - 2026-12-22
 
 ### Fixed
