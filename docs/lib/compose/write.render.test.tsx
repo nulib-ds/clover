@@ -14,6 +14,8 @@ import * as jsxRuntime from "react/jsx-runtime";
 import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DrawnLayout } from "docs/components/Clover4/DrawnLayout";
+import { checkLayout } from "./layout";
 import { compose } from "./write";
 
 /*
@@ -93,7 +95,10 @@ const LETTER = {
 const LOADED = { timeout: 4000 };
 
 beforeEach(() => Clover.initCloverI18n({ lng: "en" }));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("React's code, saved and drawn", () => {
   it("opens a Panel on the section a layout names, and shows another as its tab is chosen, by pointer or by key", async () => {
@@ -267,5 +272,67 @@ describe("React's code, saved and drawn", () => {
       ).not.toBeInTheDocument(),
     );
     expect(container.querySelector(".clover-inset")).not.toBeInTheDocument();
+  });
+
+  it("opens what a ReadMore holds, however many a layout puts there, as the docs' own drawing does", async () => {
+    // jsdom lays nothing out: the text of each element runs past its box, as cut short.
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(200);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(100);
+    const opens = async (ui: React.ReactElement, words: string) => {
+      const { container, unmount } = render(ui);
+      const more = await screen.findByRole(
+        "button",
+        { name: "Read more" },
+        LOADED,
+      );
+      const text = container.querySelector(".clover-read-more > div")!;
+      expect(text).toHaveTextContent(words);
+      // Its button names the element it opens, and says whether it has (WCAG 4.1.2).
+      expect(more).toHaveAttribute("aria-controls", text.id);
+      expect(more).toHaveAttribute("aria-expanded", "false");
+      fireEvent.click(more);
+      expect(text).toHaveAttribute("data-read-more", "open");
+      expect(screen.getByRole("button", { name: "Read less" })).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+      unmount();
+    };
+    const value = (words: string) => ({
+      part: "Value",
+      props: { value: words, className: "note" },
+    });
+    for (const [children, words] of [
+      [[value("In brown ink. "), value("Sealed.")], "In brown ink. Sealed."],
+      [[value("In brown ink.")], "In brown ink."],
+      // One that waits for the resource, so its text comes after the first render.
+      [[{ part: "Label" }], "A letter"],
+      [[{ element: "div", children: [{ part: "Label" }] }], "A letter"],
+    ] as [unknown[], string][]) {
+      const layout = {
+        resource: LETTER,
+        parts: [{ part: "ReadMore", children }],
+      };
+      const { Layout } = componentOf(layout);
+      await opens(<Layout />, words);
+      await opens(
+        <DrawnLayout
+          layout={checkLayout(layout).layout!}
+          loaded={{ clover: Clover as unknown as Record<string, unknown> }}
+          url={JSON.stringify(LETTER)}
+        />,
+        words,
+      );
+
+      // And HTML's gives its element the same one, all of them in it.
+      const html = compose(layout, "html");
+      if (!html.ok) throw new Error(JSON.stringify(html.issues));
+      const page = new DOMParser().parseFromString(html.code, "text/html");
+      const [only, ...others] =
+        page.querySelector("clover-read-more")!.children;
+      expect(others).toEqual([]);
+      expect(only.tagName).toBe("DIV");
+      expect(only.children).toHaveLength(children.length);
+    }
   });
 });

@@ -1166,7 +1166,9 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   and what is said of a place and of the preview's arguments) added 3.3 kB to each, once
   tables of other words for each key (`bbox` for `region`) were left out, as each message
   lists what is taken: 257,059 B and 250,248 B, over both budgets, which are now 258,000 B
-  and 251,000 B.
+  and 251,000 B. What a ReadMore holds put in one element, or refused where it holds
+  nothing (`oneElement`, the same file and day), added some 0.4 kB to each: 257,474 B and
+  250,674 B, within both.
   Measured on 2026-12-13 on Node 24, as Lambda runs it, it loads in 42 ms, and the most
   one request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB,
   which the function's 1,024 MB holds.

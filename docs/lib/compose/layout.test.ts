@@ -373,27 +373,18 @@ describe("checkLayout", () => {
     expect(notes({ parts: [{ part: "PanelToggle" }] })).toHaveLength(1);
   });
 
-  describe("a Split", () => {
-    const body = [
-      { part: "Body" },
-      { part: "Items", props: { layout: "pager" } },
-    ];
-    const facts = [{ part: "Label" }, { part: "Metadata" }];
-    const handle = { part: "SplitHandle" };
-    const div = (children: unknown[], props?: object) => ({
-      element: "div",
-      ...(props && { props }),
-      children,
-    });
-    const pane = (children: unknown[], props?: object) => ({
-      part: "SplitPane",
-      ...(props && { props }),
-      children,
-    });
-    /** A Split's children as they were read, with what was said of them. */
-    const read = (...children: unknown[]) => {
+  const div = (children: unknown[], props?: object) => ({
+    element: "div",
+    ...(props && { props }),
+    children,
+  });
+
+  /** What a part holds as it was read, with what was said of it: only ever put right. */
+  const readIn =
+    (part: string) =>
+    (...children: unknown[]) => {
       const checked = checkLayout({
-        parts: [{ part: "Label" }, { part: "Split", children }],
+        parts: [{ part: "Label" }, { part, children }],
       });
       expect(checked.ok).toBe(true);
       const { parts } = checked.layout as { parts: LayoutNode[] };
@@ -413,6 +404,30 @@ describe("checkLayout", () => {
         says: checked.issues.map((issue) => issue.says),
       };
     };
+
+  /** The part a message says how to write, its "…" left out, is one that holds. */
+  const writesOne = (says: string, part: string) => {
+    const [example] = says.match(
+      new RegExp(`\\{ "part": "${part}".*?\\}(?=\\.(?: |$))`),
+    )!;
+    expect(
+      checkLayout({ parts: [JSON.parse(example.replaceAll("…", ""))] }),
+    ).toMatchObject({ ok: true, issues: [] });
+  };
+
+  describe("a Split", () => {
+    const body = [
+      { part: "Body" },
+      { part: "Items", props: { layout: "pager" } },
+    ];
+    const facts = [{ part: "Label" }, { part: "Metadata" }];
+    const handle = { part: "SplitHandle" };
+    const pane = (children: unknown[], props?: object) => ({
+      part: "SplitPane",
+      ...(props && { props }),
+      children,
+    });
+    const read = readIn("Split");
     const VIEW = { min: "16rem" };
     const SIDE = { size: "38.2%", min: "14rem", max: "24rem" };
 
@@ -428,11 +443,7 @@ describe("checkLayout", () => {
         /^A Split gives a width only to its SplitPanes: /,
       );
       expect(says[0]).toContain("`div`, `div`, in none, are now each in one.");
-      // The Split it says to write is one that holds.
-      const [example] = says[0].match(/\{ "part": "Split".*\}/)!;
-      expect(
-        checkLayout({ parts: [JSON.parse(example.replaceAll("…", ""))] }),
-      ).toMatchObject({ ok: true, issues: [] });
+      writesOne(says[0], "Split");
     });
 
     it("does so for a part, whichever side the view is on, and beside a pane", () => {
@@ -546,6 +557,97 @@ describe("checkLayout", () => {
         [pane([div([{ part: "Split", children: [side, pane(body)] }])])],
       ])
         expect(read(...children)).toEqual({ row: children, says: [] });
+    });
+  });
+
+  describe("a ReadMore", () => {
+    const read = readIn("ReadMore");
+    const value = (words: string, props?: object) => ({
+      part: "Value",
+      props: { value: words, ...props },
+    });
+    const TAKES = "A ReadMore takes one element of the page's own";
+
+    it("puts several in one element, each as it was, and says how to write it", () => {
+      const letter = [value("Written in ink."), value("Folded in four.")];
+      const { row, says } = read(...letter);
+      expect(row).toEqual([div(letter)]);
+      expect(says).toHaveLength(1);
+      expect(says[0]).toContain(
+        `${TAKES}: \`Value\`, \`Value\` are now in a \`div\`. Write it so: `,
+      );
+      // Cut short only until it is opened, or its button opens nothing.
+      expect(says[0]).toContain('.note:not([data-read-more="open"]) {');
+      writesOne(says[0], "ReadMore");
+
+      // The page's elements too, each keeping what is its own.
+      const mixed = [
+        div([value("Written in ink.")], { className: "first" }),
+        { part: "Metadata", props: { className: "facts" } },
+      ];
+      expect(read(...mixed).row).toEqual([div(mixed)]);
+    });
+
+    it("puts a part by itself in one, which takes the class the page's CSS cuts short", () => {
+      for (const part of ["Label", "Metadata", "Transcript"]) {
+        const { row, says } = read({ part });
+        expect(row).toEqual([div([{ part }])]);
+        expect(says).toEqual([
+          expect.stringContaining(
+            `${TAKES}: \`${part}\` is now in a \`div\`. Write it so: `,
+          ),
+        ]);
+      }
+      const own = {
+        id: "letter",
+        className: "note",
+        style: { fontStyle: "italic" },
+      };
+      const { row, says } = read(value("Written in ink.", own));
+      expect(row).toEqual([div([value("Written in ink.")], own)]);
+      expect(says[0]).toContain(
+        "`Value` is now in a `div`, with its `id` and `className` and `style`.",
+      );
+      expect(read({ part: "Label", props: { className: "note" } }).row).toEqual(
+        [div([{ part: "Label" }], { className: "note" })],
+      );
+      // A view's own give it its size.
+      const body = { part: "Body", props: { style: { height: "20rem" } } };
+      expect(read(body).row).toEqual([div([body])]);
+    });
+
+    it("leaves one element as it is written", () => {
+      for (const element of [
+        div([value("Written in ink.")], { className: "note" }),
+        { element: "section", children: [{ part: "Label" }, value("1849")] },
+        { element: "div" },
+      ])
+        expect(read(element)).toEqual({ row: [element], says: [] });
+    });
+
+    it("refuses one with nothing in it, and says what was wrong with what was", () => {
+      const said = (given: object) =>
+        errors({
+          parts: [{ part: "Label" }, { part: "ReadMore", ...given }],
+        }).map(({ at, says }) => [at, says]);
+      const at = "parts[1].children";
+      for (const none of [{}, { children: [] }]) {
+        const [[place, says], ...rest] = said(none);
+        expect(rest).toEqual([]);
+        expect(place).toBe(at);
+        expect(says).toContain(`${TAKES}, and has none. Write it so: `);
+        writesOne(says, "ReadMore");
+      }
+      expect(said({ children: "Written in ink." })).toEqual([
+        [at, "Children are a list of nodes."],
+      ]);
+      expect(said({ children: [{ part: "Note" }] })).toEqual([
+        [`${at}[0].part`, expect.stringMatching(/^Clover has no part `Note`/)],
+      ]);
+      // One that holds is cut short, and the other is said.
+      expect(
+        said({ children: ["Written in ink.", { part: "Label" }] }),
+      ).toEqual([[`${at}[0]`, expect.stringMatching(/^A node is an object/)]]);
     });
   });
 

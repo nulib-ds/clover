@@ -66,6 +66,21 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   tabs in HTML and missing in React. The answer gives the `Tab` to write, its `label`
   yours to word.
 
+- **A ReadMore opens all that a layout puts in it.** Clover's MCP server answered `ok`,
+  with no note, to a layout that puts several parts or elements in a `ReadMore`, or none,
+  though it takes one: React's code threw, and nothing showed, while `<clover-read-more>`
+  opened only the first. A part by itself failed too, cut short with no "Read more" to
+  open it: in React a `Label`, or any other that waits for its Manifest, and in React 18 a
+  `Value` as well. `clover_preview_layout`, `clover_compose_layout` and
+  `clover_export_layout` now put what is there in one `div`, and a note at the place says
+  so, how to write it, and the CSS that cuts it short. A part by itself hands the `div` its
+  `id`, `className` and `style`, so your CSS cuts short what it did.
+
+  Nothing to change. A `clover-layout.json` exported earlier with such a `ReadMore` comes
+  out right when it is given back and exported again. A page already online keeps the code
+  it was exported with, so export it again. One kind of layout is now refused that was
+  not: a `ReadMore` with nothing in it.
+
 - **A preview says what it put right.** `clover_preview_layout` kept to itself what it
   changed in a layout it was given, such as a callback left out. Its answer now notes
   each, as `clover_compose_layout`'s does, and gives back the layout it shows.

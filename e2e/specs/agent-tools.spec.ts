@@ -1068,6 +1068,66 @@ test("previews a Panel its own button closes, and an Inset a press expands", asy
   await expect(preview.locator(".clover-thumbnail")).toBeVisible();
 });
 
+test("previews a ReadMore, whose button opens all it holds", async ({
+  page,
+}) => {
+  await open(page, "/docs/composing");
+  // The page's CSS, written as the note on such a layout says to.
+  await page.addStyleTag({
+    content:
+      '.note:not([data-read-more="open"]) { max-height: 3em; overflow: hidden; }',
+  });
+  const preview = page.getByRole("group", { name: "Preview from your agent" });
+  const more = preview.getByRole("button", { name: "Read more" });
+  const less = preview.getByRole("button", { name: "Read less" });
+  const text = preview.locator(".clover-read-more > .note");
+  const height = async () => (await text.boundingBox())!.height;
+  const note = { className: "note" };
+  const value = (words: string, props?: object) => ({
+    part: "Value",
+    props: { value: words.repeat(40), ...props },
+  });
+  // One element holding several; a part by itself, and one that waits for the resource,
+  // each put in a `div`, which has its class.
+  for (const [child, says] of [
+    [
+      {
+        element: "div",
+        props: note,
+        children: [value("In brown ink. "), value("Folded in four. ")],
+      },
+    ],
+    [value("In brown ink. ", note), "`Value` is now in a `div`"],
+    [{ part: "Metadata", props: note }, "`Metadata` is now in a `div`"],
+  ] as [object, string?][]) {
+    const answer = (await call(page, "clover_preview_layout", {
+      layout: {
+        parts: [{ part: "Body" }, { part: "ReadMore", children: [child] }],
+      },
+    })) as { ok: boolean; notes: string[] };
+    expect(answer.ok).toBe(true);
+    expect(answer.notes.filter((each) => each.includes("ReadMore"))).toEqual(
+      says ? [expect.stringContaining(says)] : [],
+    );
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await expect(more).toHaveAttribute(
+      "aria-controls",
+      (await text.getAttribute("id"))!,
+    );
+    const cut = await height();
+    // Pressed by keyboard, it keeps the focus (WCAG 2.1.1, 2.4.3).
+    await more.focus();
+    await page.keyboard.press("Enter");
+    await expect(less).toHaveAttribute("aria-expanded", "true");
+    await expect(less).toBeFocused();
+    expect(await height()).toBeGreaterThan(cut);
+    expect(await violations(page)).toEqual([]);
+    await page.keyboard.press("Enter");
+    await expect(more).toBeFocused();
+    expect(await height()).toBe(cut);
+  }
+});
+
 test("previews on AI + MCP, in the page's first example", async ({ page }) => {
   await open(page, "/docs/agents");
   expect(

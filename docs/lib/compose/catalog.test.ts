@@ -159,8 +159,22 @@ describe("catalog", () => {
     ).toEqual(reads.sort());
     // What one shows, where it is only some parts, are parts.
     for (const { name, holds } of parts)
-      if (holds && holds !== "anything")
+      if (Array.isArray(holds))
         for (const each of holds) expect(findPart(each), name).toBeDefined();
+    // One whose child React's part clones takes one element, and throws at several or none.
+    const src = path.join(root, "packages/clover/src");
+    const clones = (readdirSync(src, { recursive: true }) as string[])
+      .filter((file) => /(?<!\.test)\.tsx$/.test(file))
+      .filter((file) =>
+        readFileSync(path.join(src, file), "utf8").includes("Children.only("),
+      )
+      .map((file) => path.basename(file, ".tsx"));
+    expect(
+      parts
+        .filter((part) => part.holds === "one element")
+        .map((part) => part.name)
+        .sort(),
+    ).toEqual(clones.sort());
     expect(findPart("Body")?.holds).toEqual(["PanelToggle"]);
     expect(findPart("Label")?.holds).toBeUndefined();
   });

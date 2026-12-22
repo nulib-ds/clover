@@ -2862,6 +2862,17 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   Panel holding what is in no Tab is refused, with the Tab to write, as a tab's name is
   the page's to give, as an Inset's is (`NEEDS`). A Split with one pane, with no handle,
   or with no size is left as it is: each lays out.
+- A part that takes one element holds one (`oneElement`, `layout.ts`, for what `HOLDS`,
+  `catalog.ts`, gives as `"one element"`; 2026-12-22): a ReadMore, whose child React's
+  part clones (`React.Children.only`) and its element marks. Several children, or a part
+  by itself, are put right, in a `div`, with a note at the place that says how to write it
+  and the CSS that cuts it short. Until then several were answered `ok`, and React's code
+  threw; and a part by itself was cut short with no button to open it, in React a Label,
+  or any other that waits for the resource, and in React 18 a Value too. A part gives the
+  `div` its `id`, `className` and `style`, as the page's CSS cuts short what they name; a
+  view keeps them, as they give it its size. With nothing in it, it is refused. The docs
+  draw a lone child by itself, as the code gives it, never in a list of one, at which
+  React's throws too (`DrawnLayout.tsx`).
 - Nothing a call gives goes unread in silence (2026-12-21): a key a tool, a layout, a node,
   a place or an annotation does not take is an error at its place, naming what is taken
   there and, where it belongs elsewhere, where it goes (`unread`, `hinted`, `layout.ts`;
@@ -3205,12 +3216,13 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   - A new part: its element spec, as every part has, puts it in the catalog. Then a page in
     the docs' menu, or a line in `DOCUMENTED_ON`, and a line in `capabilities.ts`; in
     `INSIDE` if it sits only inside another part, which then holds nothing else; in
-    `HOLDS` if it shows what is put in it, in React and as an element alike; in
-    `ENTRY`, with its entry point's source in `catalog.test.ts`, if it comes from a new
-    entry point. A property part (in the Primitives menu, its `of` reading the Manifest) is named for the IIIF property it reads
-    (`RequiredStatement` reads `requiredStatement`). `catalog.test.ts` says which is
-    missing. A part with a page of its own gets its use case in `use-cases.ts`, the
-    sentence its page's lede ends on (`use-cases.test.ts`).
+    `HOLDS` if it shows what is put in it, in React and as an element alike, as
+    `"one element"` where React's part clones its one child; in `ENTRY`, with its entry
+    point's source in `catalog.test.ts`, if it comes from a new entry point. A property
+    part (in the Primitives menu, its `of` reading the Manifest) is named for the IIIF
+    property it reads (`RequiredStatement` reads `requiredStatement`). `catalog.test.ts`
+    says which is missing. A part with a page of its own gets its use case in
+    `use-cases.ts`, the sentence its page's lede ends on (`use-cases.test.ts`).
   - A new template: its word in the Viewer spec's `template`, its name and what it is in
     the spec's description ("Gallery (a grid, …)"), each of its props' descriptions opening
     with its name ("Default and Document: …"), and its sizes measured (`build/sizes.mjs`:
