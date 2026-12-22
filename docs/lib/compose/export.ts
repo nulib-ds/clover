@@ -608,12 +608,6 @@ function formatsOf(given: unknown) {
 
 const figure = (count: number) => count.toLocaleString("en-US");
 
-/** Words as a list says them: "a", "a and b", "a, b and c". */
-const listed = (words: string[]) =>
-  words.length < 2
-    ? words.join("")
-    : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
-
 const contentOf = (files: ExportedFile[]) =>
   files.reduce((sum, file) => sum + file.content.length, 0);
 
@@ -621,22 +615,12 @@ const contentOf = (files: ExportedFile[]) =>
 const hasRoom = (files: ExportedFile[]) =>
   JSON.stringify(files).length * 2 <= ANSWER_ROOM;
 
-/** The files `json` alone asks for, written closely. */
-const jsonAlone = (layout: Layout, title?: string) => {
-  const { own, resources } = jsonFiles(layout, title, true);
-  return [own, ...resources];
-};
-
 /** That resources' own files are left out, and how to have them. */
-function leftOut(files: ExportedFile[], layout: Layout, alone: boolean): Issue {
-  const paths = listed(files.map(({ path }) => path));
-  const many = files.length > 1;
-  return {
-    level: "note",
-    at: "formats",
-    says: `Left out ${paths}, to keep the answer short enough to read: the same ${many ? "resources are" : "resource is"} \`${layout.resources ? "resources" : "resource"}\` in clover-layout.json. To publish ${many ? "one" : "it"}, save ${many ? "it as a file of its own" : `that as ${paths}`}${alone ? ", or ask for `json` alone" : ""}.`,
-  };
-}
+const leftOut = (files: ExportedFile[], alone: boolean): Issue => ({
+  level: "note",
+  at: "formats",
+  says: `Left out ${files.map(({ path }) => path).join(", ")}, to keep the answer short enough to read: clover-layout.json holds the same JSON. To publish it, save it from there under that name${alone ? ", or ask for `json` alone" : ""}.`,
+});
 
 /**
  * What to do where the files are more than an answer holds: each one's size, and the
@@ -777,23 +761,18 @@ export function exportLayout(input: unknown): Exported {
    * that is more than an answer has room for, each resource is written closely, then left
    * out as a file of its own, as the layout's file holds it.
    */
-  const withJson = (close: boolean, whole = true) => {
-    if (!wants.has("json")) return files;
-    const { own, resources } = jsonFiles(layout, title, close);
-    const page = files.filter(({ format }) => format === "html");
-    const code = files.filter(({ format }) => format !== "html");
-    return [...page, own, ...code, ...(whole ? resources : [])];
-  };
-  let written = withJson(false);
-  if (!hasRoom(written)) written = withJson(true);
-  if (!hasRoom(written)) {
-    const left = written.slice(withJson(true, false).length);
-    if (left.length) {
-      const alone = formats.length > 1 && hasRoom(jsonAlone(layout, title));
-      notes.push(leftOut(left, layout, alone));
-      written = withJson(true, false);
+  const page = files.filter(({ format }) => format === "html");
+  const code = files.filter(({ format }) => format !== "html");
+  let written = files;
+  if (wants.has("json"))
+    for (const close of [false, true]) {
+      const { own, resources } = jsonFiles(layout, title, close);
+      written = [...page, own, ...code, ...resources];
+      if (hasRoom(written)) break;
+      if (!close || !resources.length) continue;
+      written = [...page, own, ...code];
+      notes.push(leftOut(resources, hasRoom([own, ...resources])));
     }
-  }
 
   if (contentOf(written) > CONTENT_MOST)
     return { ok: false, issues: [tooLong(written)] };

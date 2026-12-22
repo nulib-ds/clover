@@ -695,7 +695,7 @@ describe("a resource given as JSON, in files that run long", () => {
       {
         level: "note",
         at: "formats",
-        says: "Left out manifest.json, to keep the answer short enough to read: the same resource is `resource` in clover-layout.json. To publish it, save that as manifest.json, or ask for `json` alone.",
+        says: "Left out manifest.json, to keep the answer short enough to read: clover-layout.json holds the same JSON. To publish it, save it from there under that name, or ask for `json` alone.",
       },
     ]);
   });

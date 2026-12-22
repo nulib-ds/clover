@@ -26,6 +26,9 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   laid out as they were. Nothing to change, unless your code reads `manifest.json` from
   every export: read `resource` in `clover-layout.json` where it is left out.
 
+  It adds 0.8 kB gzip to Clover's MCP command and to its service on AWS Lambda (247,267 B
+  and 240,327 B). Budgets raised (`mcp/build/size-budget.json`): 248,000 B and 241,000 B.
+
 - **A Split written without its panes is laid out, and said.** Clover's MCP server
   answered `ok`, with no note, to a layout that puts elements or parts straight in a
   `Split`, in place of `SplitPane`s, and nothing gave the two sides a width: in a window
