@@ -286,6 +286,10 @@ export async function structureRead(json: unknown, options: ReadOptions = {}) {
   return structureOf(json, { first: await firstPageOf(json, options) });
 }
 
+/** What Clover opens, as an answer says it of JSON that is none of it. */
+export const CLOVER_OPENS =
+  "a Manifest, a Collection, a Canvas, a Timeline, a Scene, annotations, or an image's info.json";
+
 /** A resource's structure, or why it could not be read. */
 export async function readResource(
   given: unknown,
@@ -297,7 +301,7 @@ export async function readResource(
   if (!structure)
     return {
       ok: false,
-      says: "The resource is not a IIIF Manifest, Collection, Canvas, Timeline or Scene, nor annotations: an Annotation, an AnnotationPage or an AnnotationCollection.",
+      says: `The resource is not a IIIF resource Clover opens: ${CLOVER_OPENS}.`,
     };
   return {
     ok: true,

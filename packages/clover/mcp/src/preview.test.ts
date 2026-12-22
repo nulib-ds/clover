@@ -14,6 +14,7 @@ import {
   Refused,
   agentTools,
   encodeContentState,
+  runTool,
 } from "./engine";
 import { RETRIEVED } from "./iiif";
 import {
@@ -336,7 +337,18 @@ describe("a resource, shown in the conversation", () => {
       { hello: "world" },
       { id: ADDRESS, type: "Range" },
       [MANIFEST],
-    ])
+    ]) {
+      // Nor does a suggestion read any of it: the two say so alike.
+      expect(
+        await runTool(
+          "clover_suggest_layout",
+          { resource: ADDRESS },
+          { fetch: answering({ [ADDRESS]: json }) },
+        ),
+      ).toEqual({
+        ok: false,
+        says: "The resource is not a IIIF resource Clover opens: a Manifest, a Collection, a Canvas, a Timeline, a Scene, annotations, or an image's info.json.",
+      });
       expect(
         await shown({ resource: ADDRESS }, answering({ [ADDRESS]: json })),
         JSON.stringify(json).slice(0, 40),
@@ -347,17 +359,34 @@ describe("a resource, shown in the conversation", () => {
           {
             level: "error",
             at: "resource",
-            says: "The address answers with JSON that is not a IIIF resource Clover opens: a Manifest, a Collection, a Canvas, annotations or an image service.",
+            says: "The address answers with JSON that is not a IIIF resource Clover opens: a Manifest, a Collection, a Canvas, a Timeline, a Scene, annotations, or an image's info.json.",
           },
         ],
       });
+    }
   });
 
-  it("opens every kind Clover does, in any version", async () => {
+  it("opens every kind Clover does, in any version, as a suggestion reads each", async () => {
+    const image = {
+      id: ADDRESS,
+      protocol: "http://iiif.io/api/image",
+      width: 10,
+      height: 10,
+    };
     for (const [json, type] of [
       [COLLECTION, "Collection"],
       [MANIFEST.items[1], "Canvas"],
+      [{ id: ADDRESS, type: "Timeline", duration: 9, items: [] }, "Timeline"],
+      [{ id: ADDRESS, type: "Scene", items: [] }, "Scene"],
       [{ id: ADDRESS, type: "AnnotationPage", items: [] }, "AnnotationPage"],
+      [
+        { "@id": ADDRESS, "@type": "sc:AnnotationList", resources: [] },
+        "AnnotationPage",
+      ],
+      [
+        { id: ADDRESS, type: "AnnotationCollection", first: { items: [] } },
+        "AnnotationCollection",
+      ],
       [
         {
           "@context": "http://iiif.io/api/presentation/2/context.json",
@@ -370,22 +399,74 @@ describe("a resource, shown in the conversation", () => {
       ],
       [
         {
+          ...image,
           "@context": "http://iiif.io/api/image/3/context.json",
-          id: ADDRESS,
           type: "ImageService3",
-          protocol: "http://iiif.io/api/image",
-          width: 10,
-          height: 10,
         },
         "ImageService3",
       ],
+      [
+        { ...image, "@context": "http://iiif.io/api/image/2/context.json" },
+        "ImageService2",
+      ],
+      [{ ...image, type: "ImageService1" }, "ImageService1"],
     ] as const) {
-      const previewed = held(
-        await shown({ resource: ADDRESS }, answering({ [ADDRESS]: json })),
-      );
+      const fetch = answering({ [ADDRESS]: json });
+      const previewed = held(await shown({ resource: ADDRESS }, fetch));
       expect(previewed.answer.resource, type).toMatchObject({ type });
       expect(previewed.view?.elements[0].tag).toBe("clover-viewer");
+      // What one tool shows the other reads, so neither sends an agent from the other.
+      expect(
+        await runTool(
+          "clover_suggest_layout",
+          { resource: ADDRESS },
+          { fetch },
+        ),
+        type,
+      ).toMatchObject({ ok: true, resource: { structure: { type } } });
     }
+  });
+
+  it("fits an image given by its info.json, by itself or beside another", async () => {
+    const at = (name: string) => `https://iiif.example.org/iiif/3/${name}`;
+    const images = answering(
+      Object.fromEntries(
+        ["wave", "wind"].map((name) => [
+          `${at(name)}/info.json`,
+          {
+            "@context": "http://iiif.io/api/image/3/context.json",
+            id: at(name),
+            type: "ImageService3",
+            protocol: "http://iiif.io/api/image",
+            profile: "level1",
+            width: 100,
+            height: 100,
+          },
+        ]),
+      ),
+    );
+    const [wave, wind] = ["wave", "wind"].map(
+      (name) => `${at(name)}/info.json`,
+    );
+    const asked = held(
+      await shown({ resource: wave, needs: ["annotations"] }, images),
+    );
+    expect(asked.answer).toMatchObject({
+      layout: { resource: wave, viewer: { template: "Document" } },
+      fitted: {
+        unmet: [{ need: "annotations", says: "It has no annotations." }],
+      },
+    });
+    const beside = held(await shown({ resources: [wave, wind] }, images));
+    expect(beside.answer).toMatchObject({
+      fitted: { rule: "compare" },
+      layout: { resources: [wave, wind] },
+      // Neither has a label to be told by: each is numbered, and how to title one said.
+      notes: expect.arrayContaining([
+        expect.stringContaining("Numbered each view by its place"),
+        expect.stringContaining("has no label, so nothing titles it"),
+      ]),
+    });
   });
 
   it("stops reading when its caller does", async () => {
@@ -1169,27 +1250,6 @@ describe("a layout fitted to the question", () => {
     expect(await shown({ resources: [...MANY, whole] }, everything())).toEqual({
       ok: false,
       says: "More than 4 are one Collection made of their addresses: resource 6 is given as JSON. Give each by its address, or make the Collection yourself, as JSON.",
-    });
-    // An image service is shown alone, as no layout is fitted to one.
-    const service = "https://iiif.example.org/iiif/3/picture";
-    expect(
-      await shown(
-        { resource: `${service}/info.json`, needs: ["annotations"] },
-        answering({
-          [`${service}/info.json`]: {
-            "@context": "http://iiif.io/api/image/3/context.json",
-            id: service,
-            type: "ImageService3",
-            protocol: "http://iiif.io/api/image",
-            profile: "level1",
-            width: 100,
-            height: 100,
-          },
-        }),
-      ),
-    ).toMatchObject({
-      ok: false,
-      says: "The resource is an ImageService3, which no layout is fitted to: show it alone, or give a layout.",
     });
     // A need Clover has nothing by is said, with what it might have meant.
     const unknown = held(
@@ -2163,7 +2223,7 @@ describe("a resource given whole, as JSON, made or reshaped in the conversation"
           {
             level: "error",
             at: "resource",
-            says: "The JSON given is not a IIIF resource Clover opens: a Manifest, a Collection, a Canvas, annotations or an image service.",
+            says: "The JSON given is not a IIIF resource Clover opens: a Manifest, a Collection, a Canvas, a Timeline, a Scene, annotations, or an image's info.json.",
           },
         ],
       });

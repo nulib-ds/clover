@@ -56,6 +56,7 @@ import {
   type Fitted,
   type ReadJson,
   CLOVER,
+  CLOVER_OPENS,
   MOST_BESIDE,
   MOST_GATHERED,
   PRESENTING,
@@ -730,7 +731,7 @@ export async function preview(
       if (!OPENS.has(type)) {
         wrong(
           at,
-          `${each.address ? "The address answers with JSON that is" : "The JSON given is"} not a IIIF resource Clover opens: a Manifest, a Collection, a Canvas, annotations or an image service.`,
+          `${each.address ? "The address answers with JSON that is" : "The JSON given is"} not a IIIF resource Clover opens: ${CLOVER_OPENS}.`,
         );
         continue;
       }
@@ -751,8 +752,9 @@ export async function preview(
     const structures = await Promise.all(
       read.map(({ json }) => structureRead(json, { fetch, signal })),
     );
+    // Every type in `OPENS` has a structure (`preview.test.ts`). A guard for one the engine
+    // and `resourceType` read apart: alone, it is presented as it is.
     const loose = structures.findIndex((structure) => !structure);
-    // Alone, what no layout is fitted to (an image service) is presented as it is.
     if (loose >= 0 && !alone)
       return fail(
         `${several ? `Resource ${loose + 1}` : "The resource"} is ${indefinite(read[loose].type)}, which no layout is fitted to: show it alone, or give a layout.`,
@@ -865,7 +867,7 @@ export async function preview(
     if (!OPENS.has(type)) {
       wrong(
         at,
-        `${answered.address ? "The address answers with JSON that is" : "The JSON given is"} not a IIIF resource Clover opens: a Manifest, a Collection, a Canvas, annotations or an image service.`,
+        `${answered.address ? "The address answers with JSON that is" : "The JSON given is"} not a IIIF resource Clover opens: ${CLOVER_OPENS}.`,
       );
       continue;
     }
