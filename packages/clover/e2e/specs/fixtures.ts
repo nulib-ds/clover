@@ -3,6 +3,8 @@ import { resolve } from "node:path";
 
 import type { Page, Request } from "@playwright/test";
 
+import { ELSEWHERE, FRAME } from "../frame";
+
 /** The package's Cookbook fixtures, as `https://fixtures.test/<name>.json`. */
 const FIXTURES = resolve(__dirname, "../../src/fixtures/iiif-cookbook");
 
@@ -132,6 +134,9 @@ export async function serveIIIF(page: Page): Promise<Request[]> {
   await page.route(/^https?:\/\/(?!localhost)[^/]+\/.*/, async (route) => {
     const url = route.request().url();
     if (url.startsWith("https://fixtures.test/")) return route.fallback();
+    // Another site's page, for a renderer's frame (`&renders=elsewhere`).
+    if (url === ELSEWHERE)
+      return route.fulfill({ contentType: "text/html", body: FRAME });
     requests.push(route.request());
     const cors = { "Access-Control-Allow-Origin": "*" };
     // A mock, from its copy: its Manifest, and any text it publishes.

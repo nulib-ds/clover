@@ -472,6 +472,56 @@ describe("templates", () => {
     );
   });
 
+  // N71: a renderer of the page's own has no viewport of Clover's, so focus fell to the page.
+  it("Default: focus in a panel that goes with the view goes to the view, a renderer's too", async () => {
+    const [first, second] = bookJson.items;
+    const transcribed = {
+      ...bookJson,
+      items: [
+        {
+          ...first,
+          rendering: [
+            {
+              id: "https://example.org/page-1.txt",
+              type: "Text",
+              format: "text/plain",
+              label: { en: ["Transcript"] },
+            },
+          ],
+        },
+        ...bookJson.items.slice(1),
+      ],
+    };
+    const fetch = vi.fn(async () => new Response("The first page."));
+    const { container } = render(
+      <Templates.Default
+        iiifContent={transcribed}
+        request={{ fetch }}
+        renderers={[
+          // Nothing in it takes focus.
+          { canvasId: [second.id], component: () => <p>A page of its own</p> },
+        ]}
+        panelSections={["transcript"]}
+        defaultPanelOpen
+      />,
+    );
+    const held = await waitFor(() => {
+      const found = container.querySelector<HTMLElement>(
+        ".clover-template-panel button",
+      );
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    act(() => held.focus());
+    fireEvent.click((await screen.findAllByRole("option"))[1]);
+    await waitFor(() =>
+      expect(container.querySelector(".clover-template-panel")).toBeNull(),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("group", { name: "Frontispiece" })).toHaveFocus(),
+    );
+  });
+
   // N46 (audit of 2026-11-25): Document said a failure twice, under its toolbar and in its Body.
   it("Document: what failed to load said once, in its pages' column", async () => {
     const fetch = vi.fn(async () => new Response("nope", { status: 500 }));
@@ -1523,7 +1573,13 @@ describe("templates", () => {
   });
 
   it("Gallery: the lightbox is modal within the Gallery, and Escape gives focus back to the cell", async () => {
-    const { container } = render(<Templates.Gallery iiifContent={bookJson} />);
+    const { container } = render(
+      <>
+        <Templates.Gallery iiifContent={bookJson} />
+        <button>Outside</button>
+      </>,
+    );
+    const outside = screen.getByRole("button", { name: "Outside" });
     const options = await screen.findAllByRole("option");
     act(() => options[1].focus());
     fireEvent.click(options[1]);
@@ -1550,17 +1606,36 @@ describe("templates", () => {
       "inert",
       true,
     );
-    // Tab comes round inside it, either way (2.4.3), as `aria-modal` says.
-    const back = within(dialog).getAllByRole("button")[0];
-    back.focus();
-    fireEvent.keyDown(back, { key: "Tab", shiftKey: true });
-    const stops = dialog.querySelectorAll<HTMLElement>(
-      'button, [tabindex]:not([tabindex="-1"])',
+    /*
+     * Tab comes round inside it, either way (2.4.3), as `aria-modal` says: a guard at
+     * either end hands focus on as a Tab comes to it (jsdom moves none for a key).
+     */
+    const stops = Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'button, [tabindex]:not([tabindex="-1"])',
+      ),
     );
-    const last = stops[stops.length - 1];
-    expect(last).toHaveFocus();
-    fireEvent.keyDown(last, { key: "Tab" });
+    const [start, back] = stops;
+    const [last, end] = stops.slice(-2);
+    expect(start).toBe(dialog.firstElementChild);
+    expect(end).toBe(dialog.lastElementChild);
+    expect(back).toHaveAccessibleName("Back to Simple Manifest - Book");
+    last.focus();
+    act(() => end.focus());
     expect(back).toHaveFocus();
+    act(() => start.focus());
+    expect(last).toHaveFocus();
+    // From the page around the Gallery, in at the end it came to.
+    act(() => outside.focus());
+    act(() => end.focus());
+    expect(last).toHaveFocus();
+    act(() => outside.focus());
+    act(() => start.focus());
+    expect(back).toHaveFocus();
+    // Shift+Tab from its first stop: from the guard at its end, the browser goes on back.
+    fireEvent.keyDown(back, { key: "Tab", shiftKey: true });
+    expect(end).toHaveFocus();
+    act(() => back.focus());
     // The focused control's popover first, alone (WCAG 1.4.13), then the lightbox.
     fireEvent.keyDown(dialog, { key: "Escape" });
     expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -2055,6 +2130,110 @@ describe("templates", () => {
       toggle().closest(".clover-template-document-sidebar-closed"),
     ).not.toBeNull();
     await waitFor(() => expect(toggle()).toHaveFocus());
+  });
+
+  // N71: Up and Down lost focus at a page a renderer shows, and a frame there kept the wheel.
+  it("Document: a page a renderer shows is a preview under a button named as the page, live once opened", async () => {
+    const [, second] = bookJson.items;
+    const { container } = render(
+      <Templates.Document
+        iiifContent={bookJson}
+        renderers={[
+          {
+            canvasId: [second.id],
+            component: () => <iframe title="A page of its own" />,
+          },
+        ]}
+      />,
+    );
+    const viewport = await waitFor(() => {
+      const found = container.querySelector<HTMLElement>(
+        ".clover-canvas-viewport",
+      );
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    const body = () =>
+      container.querySelector(".clover-template-document-body")!;
+    expect(body()).not.toHaveAttribute("inert");
+    act(() => viewport.focus());
+    fireEvent.keyDown(viewport, { key: "ArrowDown" });
+    // A spread's, both its pages (jsdom's names have a space between two elements).
+    const name = /^Frontispiece ?, Title page$/;
+    const open = await screen.findByRole("button", { name });
+    await waitFor(() => expect(open).toHaveFocus());
+    expect(open).toHaveAccessibleDescription(/Enter to open the page/);
+    expect(open).toHaveAttribute(
+      "aria-keyshortcuts",
+      viewport.getAttribute("aria-keyshortcuts"),
+    );
+    // Out of Tab's way and the pointer's until it is opened.
+    expect(body()).toHaveAttribute("inert");
+
+    // Opened, it is live, focus on the view itself, where Escape puts it away again.
+    fireEvent.click(open, { detail: 0 });
+    await waitFor(() => expect(body()).toHaveFocus());
+    expect(body()).toHaveAccessibleName("Frontispiece");
+    expect(open).not.toBeInTheDocument();
+    expect(body()).not.toHaveAttribute("inert");
+    fireEvent.keyDown(body(), { key: "Escape" });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name })).toHaveFocus(),
+    );
+    expect(body()).toHaveAttribute("inert");
+
+    // On to a Canvas of Clover's own, by the page's keys and a page at a time.
+    fireEvent.keyDown(document.activeElement!, { key: "PageDown" });
+    await waitFor(() =>
+      expect(container.querySelector(".clover-canvas-viewport")).toHaveFocus(),
+    );
+    expect(body()).not.toHaveAttribute("inert");
+  });
+
+  // Its way back took a Canvas's handle, more pages or a recording, and there was none here.
+  it("Document: a renderer's only page, opened from an annotation, has its way back", async () => {
+    const [first] = bookJson.items;
+    const { container } = render(
+      <Templates.Document
+        iiifContent={{
+          ...bookJson,
+          items: [
+            {
+              ...first,
+              annotations: [
+                {
+                  id: "https://example.org/notes",
+                  type: "AnnotationPage",
+                  items: [
+                    {
+                      id: "https://example.org/notes/1",
+                      type: "Annotation",
+                      motivation: "commenting",
+                      body: { type: "TextualBody", value: "A note on it." },
+                      target: `${first.id}#xywh=10,10,100,100`,
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        }}
+        renderers={[
+          { canvasId: [first.id], component: () => <p>A page of its own</p> },
+        ]}
+      />,
+    );
+    const column = container.querySelector(".clover-template-document-column")!;
+    fireEvent.click(await screen.findByRole("button", { name: "Annotations" }));
+    fireEvent.click(await screen.findByText("A note on it."));
+    await waitFor(() => expect(column).toHaveAttribute("data-expanded"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Back to Simple Manifest - Book" }),
+    );
+    await waitFor(() => expect(column).not.toHaveAttribute("data-expanded"));
+    await waitFor(() =>
+      expect(screen.getByRole("group", { name: "Blank page" })).toHaveFocus(),
+    );
   });
 
   it("Document: a Timeline's or a Scene's sheet takes the column, as the Body takes Default's pane", async () => {

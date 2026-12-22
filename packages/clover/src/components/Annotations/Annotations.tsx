@@ -839,7 +839,9 @@ function FollowLink({ annotation }: { annotation: Record<string, any> }) {
         const root = event.currentTarget.closest(".clover-root");
         if (!showLink(clover, link)) return;
         root
-          ?.querySelector<HTMLElement>(".clover-canvas-viewport")
+          ?.querySelector<HTMLElement>(
+            ".clover-canvas-viewport, .clover-body[tabindex]",
+          )
           ?.focus({ preventScroll: true });
       }}
     >

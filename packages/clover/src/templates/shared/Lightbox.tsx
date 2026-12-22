@@ -155,6 +155,7 @@ export function Lightbox({
   const layer = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLButtonElement>(null);
+  const end = useRef<HTMLSpanElement>(null);
   const baseId = Clover.useUniqueId().replace(/:/g, "");
   const titleId = `${baseId}-title`;
   const viewTitleId = `${baseId}-view`;
@@ -215,31 +216,7 @@ export function Lightbox({
       '[role="listbox"] [role="option"][aria-selected="true"]',
     );
     (chosen ?? close.current)?.focus({ preventScroll: true });
-    /*
-     * And where a browser's own Tab leaves it all the same (WebKit's skips links, so
-     * from the stop before one it goes on past the dialog, to the document itself): once
-     * a Tab from inside has moved focus, focus outside comes back, to the dialog's first
-     * stop, or its last for Shift+Tab. Only a Tab: a pointer's press on the page around
-     * the layout is its own.
-     */
-    const doc = element.ownerDocument;
-    let check: ReturnType<typeof setTimeout> | undefined;
-    const onTab = (event: KeyboardEvent) => {
-      if (event.key !== "Tab" || !panel.current?.contains(event.target as Node))
-        return;
-      const back = event.shiftKey;
-      clearTimeout(check);
-      check = setTimeout(() => {
-        const dialog = panel.current;
-        if (!dialog || dialog.contains(doc.activeElement)) return;
-        const stops = stopsOf(dialog);
-        (back ? stops.at(-1) : stops[0])?.focus();
-      });
-    };
-    doc.addEventListener("keydown", onTab, true);
     return () => {
-      doc.removeEventListener("keydown", onTab, true);
-      clearTimeout(check);
       others.forEach((child) => (child.inert = false));
       /*
        * Back to the view now shown, in the grid that opened it (the strip may have
@@ -256,6 +233,37 @@ export function Lightbox({
       back.scrollIntoView?.({ block: "nearest" });
     };
   }, [open]);
+
+  /*
+   * Tab comes round inside it, as a modal dialog keeps focus (`aria-modal`; 4.0.0's
+   * `showModal()` did): the rest of the Root is inert, so Tab would go on into the page
+   * around it, which a screen reader hides while the dialog is modal. A guard at either
+   * end sees to it, a stop that only hands focus on: past the last stop to the first, and
+   * back past the first to the last (WCAG 2.4.3). Not the key, which a frame keeps: one
+   * that a renderer of the page's own shows may be the last thing here, and a Tab pressed
+   * in it is never heard (2.1.1; N71). Focus that comes from the page around the layout,
+   * which a pointer still reaches, comes in at the end it came to.
+   */
+  const passing = useRef(false);
+  const guard = (atStart: boolean) => (
+    <span
+      ref={atStart ? undefined : end}
+      tabIndex={0}
+      aria-hidden="true"
+      className="clover-template-lightbox-guard"
+      onFocus={(event) => {
+        const dialog = panel.current;
+        if (passing.current || !dialog) return;
+        const from = event.relatedTarget;
+        const stops = stopsOf(dialog);
+        (from && dialog.contains(from) === atStart
+          ? stops.at(-1)
+          : stops[0]
+        )?.focus();
+      }}
+      onBlur={() => (passing.current = false)}
+    />
+  );
 
   return (
     <div
@@ -275,9 +283,18 @@ export function Lightbox({
        */
       onKeyDown={(event) => {
         if (event.defaultPrevented) return;
-        if (event.key === "Tab" && panel.current) {
-          wrapFocus(panel.current, event);
-          return;
+        /*
+         * Back from its first stop, by way of the guard at its end: the browser goes back
+         * from there itself, so into a frame it comes to the frame's last stop.
+         */
+        if (
+          event.key === "Tab" &&
+          event.shiftKey &&
+          panel.current &&
+          event.target === stopsOf(panel.current)[0]
+        ) {
+          passing.current = true;
+          end.current?.focus();
         }
         if (event.key !== "Escape") return;
         event.preventDefault();
@@ -293,6 +310,7 @@ export function Lightbox({
           className="clover-template-lightbox-content"
           style={ground ? { backgroundColor: ground } : undefined}
         >
+          {guard(true)}
           <header className="clover-template-lightbox-header">
             <Back onOut={onClose} />
             {/* Past h6 no heading; the dialog is named by it either way. */}
@@ -341,15 +359,19 @@ export function Lightbox({
               {...view}
             />
           </Suspense>
+          {guard(false)}
         </div>
       )}
     </div>
   );
 }
 
-/** What Tab stops on: what takes focus, shown and live (not inert, nor disabled). */
+/**
+ * What Tab stops on: what takes focus, shown and live (not inert, nor disabled). A frame
+ * is one, its own stops inside it, and the guards are none.
+ */
 const STOPS =
-  'a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])';
+  'a[href], button, input, select, textarea, summary, iframe, [tabindex]:not([tabindex="-1"], [aria-hidden="true"])';
 
 /** The dialog's stops, in their order. */
 const stopsOf = (dialog: HTMLElement) =>
@@ -360,25 +382,6 @@ const stopsOf = (dialog: HTMLElement) =>
       !stop.closest("[inert]") &&
       (stop.checkVisibility?.({ visibilityProperty: true }) ?? true),
   );
-
-/**
- * Tab from the dialog's last stop comes round to its first, and Shift+Tab from its first
- * to its last, as a modal dialog keeps focus (`aria-modal`; 4.0.0's `showModal()` did):
- * the rest of the Root is inert, so Tab would go on into the page around it, which a
- * screen reader hides while the dialog is modal. Only the keyboard's way out is held: a
- * pointer still reaches the page around the layout, which the lightbox does not cover.
- */
-function wrapFocus(dialog: HTMLElement, event: React.KeyboardEvent) {
-  const stops = stopsOf(dialog);
-  const first = stops[0];
-  const last = stops.at(-1);
-  if (!first || !last) return;
-  const at = dialog.ownerDocument.activeElement;
-  if (event.shiftKey ? at === first : at === last) {
-    event.preventDefault();
-    (event.shiftKey ? last : first).focus();
-  }
-}
 
 /**
  * A step back out to the level the lightbox opened from (Mat, 2026-11-01: "I do not like

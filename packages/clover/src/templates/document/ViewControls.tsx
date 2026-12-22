@@ -23,7 +23,7 @@ import * as Clover from "../../parts";
  *
  * The button is named "Back to" the resource's label, as the Gallery's lightbox goes back
  * (`shared/Lightbox.tsx`). It, or Escape, closes the full viewer, focus going to what
- * opened it: the page's Canvas, or Play.
+ * opened it: the page's Canvas, or its button.
  */
 export function ViewControls({
   id,
@@ -39,7 +39,7 @@ export function ViewControls({
   onOpenChange: (open: boolean) => void;
   /** Whether there are pages to step through, for the pager. */
   pages: boolean;
-  /** What focus goes back to as the full viewer closes: the page's Canvas, or its Play. */
+  /** What focus goes back to as the full viewer closes: the page's Canvas, or its button. */
   view: () => HTMLElement | null | undefined;
 }) {
   const t = Clover.useT();

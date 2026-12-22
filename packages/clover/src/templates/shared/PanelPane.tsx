@@ -246,8 +246,9 @@ export function PanelPane({
  * Its last section gone (a view with none of those the page offers, or a resource that
  * failed, which About is not offered for), the pane and its toggle go: focus in the pane,
  * or on its toggle, goes to the Body's view, or to what the Body says failed, never to
- * the page (WCAG 2.4.3). Where focus was is read as the render that takes them begins,
- * while they are still there; focus put somewhere of the reader's own meanwhile stays.
+ * the page (WCAG 2.4.3): a view that a renderer of the page's own shows is the Body
+ * itself (N71). Where focus was is read as the render that takes them begins, while they
+ * are still there; focus put somewhere of the reader's own meanwhile stays.
  */
 function useHandBack(
   id: string,
@@ -275,9 +276,10 @@ function useHandBack(
     const { activeElement, body } = within.ownerDocument;
     if (activeElement && activeElement !== body && activeElement.isConnected)
       return;
-    (
-      within.querySelector<HTMLElement>(".clover-body-alert[tabindex]") ??
-      within.querySelector<HTMLElement>(".clover-canvas-viewport")
-    )?.focus({ preventScroll: true });
+    within
+      .querySelector<HTMLElement>(
+        ".clover-body-alert[tabindex], .clover-canvas-viewport, .clover-body[tabindex]",
+      )
+      ?.focus({ preventScroll: true });
   }, [shown]);
 }

@@ -964,9 +964,16 @@
  * band, at full strength. The dark and the light are `primary` and `secondary`, 9:1
  * apart or more, so one of them keeps 3:1 against whatever picture is behind (WCAG
  * 1.4.11, technique C40), as the hotspots' outlines do. Drawn as a pseudo-element above
- * the surface rather than an outline beneath it.
+ * the surface rather than an outline beneath it. The Body has the same, where a renderer
+ * of the page's own shows its view, over anything that raises (a map library's layers).
  */
-.clover-canvas-viewport:focus-visible::after {
+.clover-body:focus-visible {
+  isolation: isolate;
+  outline: none;
+}
+
+.clover-canvas-viewport:focus-visible::after,
+.clover-body:focus-visible::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -978,8 +985,19 @@
     inset 0 0 0 7px var(--clover-color-secondary, #fff);
 }
 
+.clover-body:focus-visible::after {
+  z-index: 2147483647;
+}
+
 @media (forced-colors: active) {
   .clover-canvas-viewport:focus-visible {
+    outline: 3px solid CanvasText;
+    outline-offset: -3px;
+  }
+
+  /* Over what the renderer shows, which covers an outline of the Body's own. */
+  .clover-body:focus-visible::after {
+    border: 5px solid Canvas;
     outline: 3px solid CanvasText;
     outline-offset: -3px;
   }

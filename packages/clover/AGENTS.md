@@ -226,7 +226,8 @@ every rule below.
   which undoes a figure's or a list's browser margins (Mat, 2026-11-07: "for items only,
   retain that and override figure defaults"), a glyph's `fill` or `stroke` in
   `currentColor` or none, and the see-through ground of what lies over the picture,
-  `SEE_THROUGH`: the hotspots, nothing laid over the picture where they point), leaves
+  `SEE_THROUGH`: the hotspots, nothing laid over the picture where they point, and the
+  button over a renderer's preview among Document's pages), leaves
   to the browser an input the look hides to draw its own way
   (`drawnByTheLook`), and gives what lies over other content a surface in `Canvas` and
   `CanvasText` (`SURFACES`). A new element positioned over others and filled goes in
@@ -964,7 +965,14 @@ every rule below.
   may try golden-ratio sizing). The one live `Body` (`Sheets` renders it, the
   template's controls as its children) sits on the active sheet, exactly over its still
   (the Canvas's home fit, the same inset), moved there by `top`, never remounted (Mat: a
-  turn simply swaps the content). It and its controls stay hidden (`data-moved`,
+  turn simply swaps the content). A page that a renderer of the page's own shows
+  (`renderers`) is a preview of it among the pages (`data-preview`; N71, 2026-12-22): its
+  Body `inert` under a button of the template's, named as the page and its one stop, so a
+  wheel or a finger over it scrolls the column, whatever it shows (a frame would keep
+  them), and a press or Enter opens it in the full viewer, where it is live. The button
+  takes the pointer itself: Chromium 141 gave another site's frame a wheel through `inert`
+  and `pointer-events: none` alike. A resource's only page is live at once, a press on it
+  the renderer's. The live Body and its controls stay hidden (`data-moved`,
   `data-scrolling`; controls through `--clover-controls-shown`) until the sheet is in
   place and the Canvas has drawn it (`data-status` not `loading`, or its placeholder,
   or `REVEAL_MS`), unless focus is in it; then its picture alone gives way (each child of
@@ -1128,7 +1136,9 @@ every rule below.
   Manifest's views. `shared/Lightbox.tsx` is not a
   `<dialog>` (Mat, 2026-10-30: its backdrop "should not extend beyond the bounds of the
   template"): a layer in the Root, `role="dialog"` and `aria-modal`, the rest of the Root
-  `inert` while it is open (but its announcer), focus on the view shown in its strip
+  `inert` while it is open (but its announcer), Tab brought round inside it by a guard at
+  either end, a stop that only hands focus on (never by the key, which a frame that a
+  renderer shows keeps: N71), focus on the view shown in its strip
   (on Close with `lightboxItems="pager"`; Mat, 2026-11-01) and back to the cell, closing
   on Escape (unless a menu or caption inside took it), Close, a press outside its panel
   or Back: a round control before its title, as Close is after it, named for the level it
@@ -4656,7 +4666,14 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
   value), and every `Body` asks `pickRenderer` with the view's Canvases and
   `paintingBodies`. A claimed view is the host's component, not `ConnectedCanvas`. Keep
   this the one override point: templates and the Viewer reach it through `Root`, never a
-  prop of their own.
+  prop of their own. It has no viewport of Clover's, so the Body is the view there (N71,
+  2026-12-22): a group named by the view's label, `tabIndex={-1}` (it takes focus, and is
+  never a stop of its own), with the Canvas's ring over whatever is shown. What sends focus
+  to the view finds `.clover-body[tabindex]` as it does `.clover-canvas-viewport`: a link
+  from an annotation, the Panel's hand-back (`useHandBack`), Document's pages and full
+  viewer, and the Body itself as one view follows another. Never wait on a key pressed in
+  such a view, which may be a frame: a key goes no further than its own page
+  (`e2e/specs/renderers.spec.ts`).
 - **Animations** (painting annotations at `#t=` times, `layout.ts` `animationFrames`):
   the scene holds every frame (`paintedImages(…, { allFrames })`), all but the selected
   one `hidden`, and `canvasScene().frames` maps each frame to its image ids. Playing is

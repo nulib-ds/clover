@@ -94,3 +94,49 @@ for (const [state, content, width, act] of [
     expect(violations).toEqual([]);
   });
 }
+
+/*
+ * A view a page's own renderer shows (N71): the Gallery's lightbox, its Tab brought round by
+ * a guard at either end, and Document's page, a preview under its button, then opened.
+ */
+for (const [state, query] of [
+  ["the Gallery's lightbox", "scene=gallery&panel=none&content=generated/1"],
+  ["Document's page", "scene=document&canvas=2&content=generated/12"],
+  ["Document's full viewer", "scene=document&canvas=2&content=generated/12"],
+] as const)
+  test(`axe: no serious or critical violations in ${state} with a renderer's frame`, async ({
+    page,
+  }) => {
+    await serveIIIF(page);
+    const [scene, resource] = query.split("&content=");
+    await page.goto(
+      `/?${scene}&renders=frame&content=https://fixtures.test/${resource}.json`,
+    );
+    if (scene.includes("gallery")) {
+      await page.getByRole("option").first().click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+    } else {
+      await page.getByRole("option", { name: "Page 2", exact: true }).click();
+      const stop = page.getByRole("button", { name: "Page 2", exact: true });
+      await expect(stop).toBeVisible();
+      if (state.includes("full")) {
+        await stop.press("Enter");
+        await expect(stop).toBeHidden();
+      }
+    }
+    await expect(page.locator("iframe")).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.addScriptTag({ path: axePath });
+    const violations = await page.evaluate(async () => {
+      const result = await (window as any).axe.run(document, {
+        resultTypes: ["violations"],
+      });
+      return result.violations
+        .filter((v: any) => v.impact === "serious" || v.impact === "critical")
+        .map((v: any) => ({
+          id: v.id,
+          nodes: v.nodes.map((n: any) => n.target.join(" ")).slice(0, 5),
+        }));
+    });
+    expect(violations).toEqual([]);
+  });

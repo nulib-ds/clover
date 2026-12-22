@@ -235,14 +235,17 @@ const BAR_RULE = `:where(${BARS.map((name) => `.${name}`).join(",")}){background
 
 /**
  * Focus that only the look draws, where the browser's own ring cannot show (WCAG 2.4.7):
- * the viewport's, which fills a box that clips what lies outside it (a recording's player
- * over it draws it again), and an entry's in Annotations, whose radio is out of sight.
+ * the view's, which fills a box that clips what lies outside it (a Canvas's viewport, or
+ * the Body where a renderer of the page's own shows it, and the button over its preview
+ * among Document's pages; a recording's player over the viewport draws it again), and an
+ * entry's in Annotations, whose radio is out of sight.
  * Base.css draws each in the page's own colors, a dark edge and a light band
- * inside it, so one keeps 3:1 over any picture (1.4.11, C40), and in forced colors, where
- * no shadow is drawn, an outline. A page's look draws its own.
+ * inside it, so one keeps 3:1 over any picture (1.4.11, C40), and the same two in forced
+ * colors, where no shadow is drawn, as an outline over a border, over the picture too. A
+ * page's look draws its own.
  */
 export const FOCUSED_VIEWS = [
-  ".clover-canvas-viewport:focus-visible",
+  ":is(.clover-canvas-viewport,.clover-body,.clover-template-document-live-open):focus-visible",
   ".clover-canvas[data-player]:has(>.clover-canvas-viewport:focus-visible)>.clover-canvas-media",
 ];
 export const FOCUSED_ENTRIES = [
@@ -252,7 +255,7 @@ export const FOCUSED_ENTRIES = [
 const FOCUS_RULE =
   `:where(${FOCUSED_VIEWS.join(",")})::after{box-shadow:inset 0 0 0 2px CanvasText,inset 0 0 0 4px Canvas}` +
   `:where(${FOCUSED_ENTRIES.join(",")}){outline:2px solid CanvasText;outline-offset:1px}` +
-  `@media (forced-colors:active){:where(${FOCUSED_VIEWS[0]}){outline:3px solid CanvasText;outline-offset:-3px}}`;
+  `@media (forced-colors:active){:where(${FOCUSED_VIEWS.join(",")})::after{border:5px solid Canvas;outline:3px solid CanvasText;outline-offset:-3px}}`;
 
 /**
  * Base.css says it is in the page, for the sheets that load with their parts' code (a
@@ -395,10 +398,14 @@ export function roomOf(nodes) {
 
 /**
  * What lies over the picture and lets it show through: the Canvas's hotspots, whatever
- * their shape. The look leaves each see-through (`background-color: transparent`), and
- * base.css keeps that, where a button would be the browser's own gray over the picture.
+ * their shape, and the button over what a renderer of the page's own shows among
+ * Document's pages. The look leaves each see-through (`background-color: transparent`),
+ * and base.css keeps that, where a button would be the browser's own gray over it.
  */
-export const SEE_THROUGH = ["clover-canvas-annotation"];
+export const SEE_THROUGH = [
+  "clover-canvas-annotation",
+  "clover-template-document-live-open",
+];
 
 /** A selector's subject: its last compound, after its last combinator outside brackets. */
 export function subjectOf(selector) {

@@ -49,6 +49,15 @@
  *                                          which keeps each address asked for on
  *                                          `window.__asked`
  *   &panel=tabs|accordion                  the information panel's sections as tabs or boxes
+ *   &panel=none                            (gallery) no information panel in its lightbox
+ *   &renders=frame|elsewhere|box|still     (viewer, document, gallery) a renderer of the
+ *                                          page's own for one Canvas: a frame of this
+ *                                          site's (`../frame.ts`), one of another site's,
+ *                                          a box that scrolls and takes focus, as a PDF
+ *                                          viewer's pages do, or a view that takes none,
+ *                                          raised as a map library's layers are;
+ *                                          the page has a button after the Viewer
+ *   &canvas=<n>                            which Canvas it is for, from 1 (default 1)
  *   &header=false|collection               (viewer) Default's `header`: none, or the
  *                                          Collection's line alone
  *   &sections=about,map,…                  (viewer) the panel's sections it may have
@@ -65,6 +74,7 @@ import Viewer, * as Clover from "../../src/index";
 import { Map, setMapWorkerUrl } from "../../src/map/index";
 import { registerThreeEngine } from "../../src/three/index";
 import * as Templates from "../../src/templates/index";
+import { ELSEWHERE, FRAME } from "../frame";
 import { splitScene } from "../SplitScene";
 import { layoutOf } from "../split-layouts";
 import mapWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
@@ -99,6 +109,56 @@ const panelLayout = (["tabs", "accordion"] as const).find(
 const panelSections = params.get("sections")?.split(",") as
   | Clover.PanelSection[]
   | undefined;
+/** All of the Body, as a renderer of the page's own takes it. */
+const FILL: React.CSSProperties = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  margin: 0,
+  border: 0,
+  background: "#fff",
+};
+
+/** What a renderer of the page's own shows (`&renders=`), whatever its Canvas paints. */
+const RENDERED: Record<
+  string,
+  React.ComponentType<Clover.BodyRendererProps>
+> = {
+  frame: () => (
+    <iframe title="A view of the page's own" srcDoc={FRAME} style={FILL} />
+  ),
+  elsewhere: () => (
+    <iframe title="A view of the page's own" src={ELSEWHERE} style={FILL} />
+  ),
+  box: () => (
+    <div
+      role="region"
+      aria-label="A view of the page's own"
+      tabIndex={0}
+      style={{ ...FILL, overflow: "auto" }}
+    >
+      <p style={{ height: "300%" }}>It scrolls.</p>
+    </div>
+  ),
+  // Raised, as a map library's layers are, and gray, as a picture is.
+  still: () => (
+    <p style={{ ...FILL, zIndex: 400, background: "#888" }}>
+      Nothing here takes focus.
+    </p>
+  ),
+};
+const rendered = RENDERED[params.get("renders") ?? ""];
+const renderers: Clover.BodyRenderer[] | undefined = rendered && [
+  {
+    match: ({ canvases }) =>
+      canvases.some((canvas) =>
+        String(canvas.id).endsWith(`/canvas/${params.get("canvas") ?? 1}`),
+      ),
+    component: rendered,
+  },
+];
+
 /** A Scene of one model, at its origin, for `&model=`. */
 const modelScene = (src: string) => ({
   id: `${src}#scene`,
@@ -421,7 +481,9 @@ function Scene() {
         <Viewer
           iiifContent={content}
           request={request}
+          renderers={renderers}
           template={Templates.Gallery}
+          panel={params.get("panel") !== "none"}
         />
       );
     case "document":
@@ -429,6 +491,7 @@ function Scene() {
         <Viewer
           iiifContent={content}
           request={request}
+          renderers={renderers}
           template={Templates.Document}
           panelLayout={panelLayout}
           // Annotations among the pages too, not only in the full viewer (`&annotations=1`).
@@ -442,6 +505,7 @@ function Scene() {
         <Viewer
           iiifContent={content}
           request={request}
+          renderers={renderers}
           panelLayout={panelLayout}
           header={header}
           panelSections={panelSections}
@@ -573,6 +637,7 @@ async function start() {
   createRoot(document.getElementById("app")!).render(
     <>
       <Scene />
+      {rendered && <button type="button">After the Viewer</button>}
       {params.get("debug") === "1" && <DebugReadout />}
     </>,
   );

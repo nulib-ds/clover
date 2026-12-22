@@ -11,6 +11,39 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **A keyboard reaches a view your own renderer shows, and comes back from it.** A view
+  that a component of yours shows (`renderers`) may be an `<iframe>`, a PDF's, say, or have
+  nothing in it that takes focus, and Clover looked for focus only on a Canvas of its own.
+  In a picture opened from a Gallery, Tab went from such a frame to the page behind it.
+  Among Document's pages, the arrow keys lost focus there, a pointer could open the page
+  and a keyboard could not, a frame kept the wheel from scrolling the pages, and an
+  annotation opened a resource's only page with no way back. Focus was lost too as a link
+  from an annotation led to such a view, as the Panel's last section went beside one, and
+  as one followed a Canvas.
+
+  The Body is the view there now: a group named by the view's label, which takes focus as a
+  Canvas does, with the same ring, and is no stop of Tab's own. Among Document's pages, what
+  your renderer shows is a preview: a press on it, or Enter, opens it in the full viewer,
+  where it can be scrolled and pressed. Where people used it in place among the pages, they
+  now open it first. A resource's only page can be used at once, and a press on it is your
+  renderer's alone, where it opened the full viewer. Nothing to change in your code.
+
+- **PageDown and PageUp keep focus in Document's pages.** Pressed on one of a page's
+  annotations, they went to the next or the previous page and focus was lost with the
+  annotation, so the keys pressed after it never reached Document. It goes to the page now
+  in view. Nothing to change.
+
+  With the change above, it adds 554 B gzip to the Document template to first view, 206 to
+  Default's and 118 to the Gallery's, and at most 579 to a page of elements. Budgets raised
+  to the next 50 B over what is measured (`build/size-budget.json`): the Default and
+  Document templates 90,350 B gzip and 94,150, and to first view 106,500 and 114,550; the
+  Gallery template to first view 57,000; `templates.css` 5,850 and `base.css` 17,750;
+  `<clover-viewer>` 142,450; the composed page 115,400; the layout page 140,350; a
+  `<clover-canvas>` alone 98,700; Document's and the Gallery's elements 163,000 and
+  146,050; and `<clover-viewer>`'s own entry 117,800.
+
 ## [4.16.6] - 2026-12-22
 
 ### Fixed
