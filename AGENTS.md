@@ -2831,6 +2831,24 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   nothing, a part's page shows its part, and the Viewer's page the Viewer (Mat,
   2026-10-26). It changes that page and nothing else (`readOnlyHint: false`), and a page
   with no frame (Styling) is refused, naming pages that have one.
+- A need is read as a person says it (2026-12-22, after 180 requests worded by agents who
+  had never seen Clover were put to 4.16.5: "a timeline of the strike" came back as the
+  part that plays a recording, "right up close" as Rights, and "who took it and when" as
+  nothing):
+  - A word that asks for a thing counts wherever it is said (`words`). One said of the
+    thing itself (a photograph, a book), or with other senses (a pin), counts only where
+    the need says nothing else, or names it beside a format (`passing`): "compare two
+    photographs" is comparing alone. A word of several senses is told by what else the
+    need says (`together`): the bullhorn rotated is a model turned, the page rotated the
+    Body's control.
+  - Clover's names that are everyday words (Next, Position) are found only as the whole
+    need (`ALONE`, `suggest.ts`), and a plural never by a singular that is another word
+    ("right there" is no Rights, `PLURAL`). A language is known by its name, in English
+    and as it calls itself, both the platform's (`Intl`), with no list kept.
+  - What Clover has nothing for, though one of its own words is in the need, is said to
+    be so, with what the page does in its place (`BEYOND`, `capabilities.ts`): a timeline
+    of events, what visitors write or send, and captions made by machine. It is an
+    answer's `unknown`, so no agent builds on a part that cannot do it.
 - A part that reads only its own kind of child holds nothing else (`heldBy`,
   `layout.ts`; 2026-12-21): a Split its SplitPanes and SplitHandles, a Panel its Tabs, as
   `INSIDE` (`catalog.ts`) has them, so a holder it gains is held too. Until then a Split
@@ -3090,7 +3108,16 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   page it holds or its first page, which `structureRead` reads as the resource was read
   (`firstPageOf`), and no further; their targets counted (`targets`: the Manifests their
   `partOf` names, their views, and those naming none), Presentation 2's AnnotationList
-  and Layer as those. The answer marks the resource `untrusted: true` and says what it
+  and Layer as those. An image given by its `info.json` is the one Canvas Clover shows it
+  as (2026-12-22), told from a Presentation resource by Clover's own rule
+  (`imageServiceOf`, held to `isImageService` by `structure.test.ts`): so the tools read
+  every kind of resource a preview shows, and no other, which
+  `packages/clover/mcp/src/preview.test.ts` holds. A Collection's members are counted, by
+  type (`membersCounted`), those of one in pages from its first page where it holds that
+  (`inPages`), and never named, as a label and an address are the publisher's words: the
+  answer says that `clover_preview_layout` names them (`membersNamed`, 2026-12-22). Until
+  then it said to ask by a member's address and gave none, and an assistant went to the
+  web for the records. The answer marks the resource `untrusted: true` and says what it
   did not read.
 - A resource may be given whole, as JSON, in place of its address (Mat, 2026-12-12:
   "any iiiif resource clover handles should be able to be handed direct as on the fly
@@ -3204,23 +3231,38 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
     (`research`): the first tool's examples, its answer given nothing and `llms.txt` then
     name it with no more; a new format is named in that tool's description too, by hand,
     within its 500 characters. An entry goes after those that already name its parts, as a
-    part's own sample is its first entry's. A new word for a need: its capability's
-    `words`, or a group's, in `GROUPS`, once, in its plain form: a need's inflections of
-    it are found already ("zoomed", "zooming" and "zooms" are "zoom"), never a plain word
-    as an inflection of one listed ("record" is no "recording"), and an inflection with
-    fewer than four letters before its "-ing" or "-ed" ("moved") is written out. What a
-    need says only in words apart ("tick up to four in a gallery to compare") is its
-    capability's `together`, one word from each list, a word left out where beside the
-    others it means something else ("check whether Clover can compare"). An everyday word
-    for a IIIF property ("title" for `label`) goes in `PROPERTY_WORDS`, by the property's
-    name, and "description" is the information panel's, whose About shows it (2026-12-21:
-    a researcher's own words for a layout came back as things Clover has nothing for).
-    What is two
-    resources at once names a second
+    part's own sample is its first entry's. What is two resources at once names a second
     sample (`beside`), by an address of its own. What the page itself does for it is its
     `page`, never left for an agent to assume of Clover, and what only code gives its
     parts for it is its `code`, each a code prop its part has (`catalog.test.ts`); one
     with a `page` and no sample is listed with a note, never placed.
+  - A new word for a need (`capabilities.ts`): first ask what else a person means by it,
+    at a library, a museum or an archive, or of Clover itself ("can I use it with
+    WordPress" is no question of rights), as that says where it goes.
+    - It asks for the thing wherever it is said ("captions", "contact sheet"): its
+      capability's `words`, or a group's, in `GROUPS`.
+    - It is the thing itself, or has other senses ("photograph", "pin"): `passing`, found
+      only where a need says nothing else.
+    - It means it by what else is said ("tick up to four in a gallery to compare"): a rule
+      in `together`, one word or phrase from `say`, one from `with`, and none from
+      `without`. What `say` finds is then read as nothing else. A word that means
+      something else beside the others stays out ("check whether Clover can compare").
+    - It is an everyday word for a IIIF property ("title" for `label`): the same three
+      lists, in `PROPERTY_WORDS`, by the property's name. "Description" is the information
+      panel's, whose About shows it.
+    - It asks for what Clover has nothing for, and one of Clover's words is in it ("a
+      timeline of the strike"): an entry in `BEYOND`, which says so and what the page does
+      in its place. What holds none of Clover's words needs no entry.
+    - Each is written once, in its plain form: a need's inflections of it are found
+      already ("zoomed", "zooming" and "zooms" are "zoom"), never a plain word as an
+      inflection of one listed ("record" is no "recording"). In a rule, a word written
+      with its "-ing" or "-ed" is found only so ("filmed" is who made it, never a film). An
+      inflection with fewer than four letters before its "-ing" or "-ed" ("moved") is
+      written out.
+    - A name of Clover's that is an everyday word goes in `ALONE`, and a plural whose
+      singular is another word in `PLURAL` (`suggest.ts`). A language needs nothing.
+    - `suggest.test.ts` gets the need as a person says it, with what it must find, and one
+      that has the word in another sense, with what it must not.
   - A new rule for fitting a layout to a question: a worked question in
     `fit-questions.ts`, which `fit.test.ts` then holds and `/test/fit` draws, judged by
     Mat there before the rule is kept; a part that sits beside the Body, its line in
@@ -3228,6 +3270,10 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
     arranges Clover's (`space.ts`), and its worked question's layout has them.
   - A new section a Panel shows by itself: its word in `PANEL_SECTIONS` (`suggest.ts`),
     which `catalog.test.ts` holds to the package's `PanelSection`.
+  - A new kind of resource Clover opens: its type in `structureOf` (`structure.ts`), told
+    as Clover's loader tells it and held to that by its test, in `CLOVER_OPENS`
+    (`read-resource.ts`), and in the server's `OPENS` (`packages/clover/mcp/src/preview.ts`),
+    so a suggestion reads what a preview shows.
   - Something new to find in a resource (a format, a service, a motivation): a count in
     `structure.ts`, or a token checked against what IIIF defines, never a string as the
     resource wrote it, and in `hasOf` (`suggest.ts`) the capability it shows, with its

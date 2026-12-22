@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { LIMITS, mediaType, structureOf } from "./structure";
+import { isImageService } from "../../../packages/clover/src/core/load";
+import { LIMITS, isImageAlone, mediaType, structureOf } from "./structure";
 
 const mock = (name: string, file = "manifest.json") =>
   JSON.parse(
@@ -233,6 +234,65 @@ describe("structureOf", () => {
     });
   });
 
+  it("counts Presentation 2's members alone where a Collection has them, as 2.1 asks", () => {
+    const stub = (type: string, n: number) => ({
+      "@id": `https://example.org/${type}/${n}`,
+      "@type": `sc:${type}`,
+    });
+    const shelf = {
+      "@context": "http://iiif.io/api/presentation/2/context.json",
+      "@id": "https://example.org/shelf",
+      "@type": "sc:Collection",
+      manifests: [stub("Manifest", 1), stub("Manifest", 2)],
+      collections: [stub("Collection", 1)],
+    };
+    expect(structureOf(shelf)?.members).toEqual({ Manifest: 2, Collection: 1 });
+    expect(
+      structureOf({
+        ...shelf,
+        members: [...shelf.manifests, ...shelf.collections],
+      })?.members,
+    ).toEqual({ Manifest: 2, Collection: 1 });
+  });
+
+  it("says a Collection's members are in pages, and counts those of a first page it holds", () => {
+    const paged = {
+      "@context": "http://iiif.io/api/presentation/4/context.json",
+      id: "https://example.org/letters",
+      type: "Collection",
+      total: 1234,
+      first: { id: "https://example.org/letters/1", type: "CollectionPage" },
+    };
+    expect(structureOf(paged)?.members).toEqual({
+      Manifest: 0,
+      Collection: 0,
+      inPages: true,
+      total: 1234,
+    });
+    const held = {
+      ...paged,
+      first: {
+        ...paged.first,
+        items: [1, 2].map((n) => ({
+          id: `https://example.org/letter/${n}`,
+          type: "Manifest",
+        })),
+      },
+    };
+    expect(structureOf(held)?.members).toMatchObject({
+      Manifest: 2,
+      inPages: true,
+    });
+    // One that lists its own is in no pages, whatever else it names.
+    expect(structureOf({ ...paged, items: held.first.items })?.members).toEqual(
+      { Manifest: 2, Collection: 0 },
+    );
+    // A total that is no count is not said.
+    expect(
+      structureOf({ ...paged, total: "many" })?.members,
+    ).not.toHaveProperty("total");
+  });
+
   it("keeps none of the resource's words, however they are written", () => {
     const words = {
       "@context": "http://iiif.io/api/presentation/3/context.json",
@@ -305,6 +365,87 @@ describe("structureOf", () => {
     expect(structureOf({ type: "Image" })).toBeUndefined();
     expect(structureOf([])).toBeUndefined();
     expect(structureOf("Manifest")).toBeUndefined();
+  });
+});
+
+describe("structureOf, of an image given by its info.json", () => {
+  /** Image API services as each version writes one, and what lists one and is none. */
+  const image3 = {
+    "@context": "http://iiif.io/api/image/3/context.json",
+    id: "https://example.org/iiif/wave",
+    type: "ImageService3",
+    protocol: "http://iiif.io/api/image",
+    profile: "level2",
+    width: 4000,
+    height: 3000,
+    rights: "http://creativecommons.org/publicdomain/zero/1.0/",
+    partOf: [{ id: "https://example.org/print", type: "Manifest" }],
+  };
+  const image2 = {
+    "@context": "http://iiif.io/api/image/2/context.json",
+    "@id": "https://example.org/iiif/wave",
+    protocol: "http://iiif.io/api/image",
+    profile: ["http://iiif.io/api/image/2/level1.json", { formats: ["png"] }],
+    width: 4000,
+    height: 3000,
+    attribution: "SECRET library",
+    logo: "https://example.org/SECRET.png",
+  };
+
+  it("reads it as one Canvas painted with the image, as Clover shows it", () => {
+    expect(structureOf(image3)).toMatchObject({
+      type: "ImageService3",
+      containers: { Canvas: 1, Timeline: 0, Scene: 0 },
+      painting: { image: 1 },
+      services: ["image-3", "image-level-2"],
+      // What Clover keeps of it: no label, and nothing of what it is part of.
+      properties: ["rights"],
+    });
+    const structure = structureOf(image2)!;
+    expect(structure).toMatchObject({
+      type: "ImageService2",
+      containers: { Canvas: 1 },
+      services: ["image-2", "image-level-1"],
+      properties: ["requiredStatement"],
+    });
+    expect(isImageAlone(structure.type)).toBe(true);
+    expect(JSON.stringify(structure)).not.toMatch(/SECRET/);
+  });
+
+  it("tells one from a Presentation resource as Clover does", () => {
+    const presentation = "http://iiif.io/api/presentation/3/context.json";
+    for (const json of [
+      image3,
+      image2,
+      { ...image3, type: "ImageService1" },
+      { type: "ImageService3" },
+      { protocol: "http://iiif.io/api/image" },
+      // Presentation resources whose context lists the Image API's beside their own.
+      {
+        "@context": [image2["@context"], presentation],
+        type: "Manifest",
+        items: [],
+      },
+      { "@context": image2["@context"], "@type": "sc:Collection" },
+      { "@context": image2["@context"], type: "Canvas" },
+      // And what is neither.
+      { "@context": presentation, type: "Range" },
+      { type: "Image" },
+      {},
+    ]) {
+      const type = structureOf(json)?.type;
+      expect(type ? isImageAlone(type) : false, JSON.stringify(json)).toBe(
+        isImageService(json),
+      );
+    }
+    // Annotations are annotations, whatever context they list.
+    expect(
+      structureOf({
+        "@context": image2["@context"],
+        type: "AnnotationPage",
+        items: [],
+      })?.type,
+    ).toBe("AnnotationPage");
   });
 });
 

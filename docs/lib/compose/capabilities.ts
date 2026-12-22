@@ -13,7 +13,10 @@ import type { PartDemoResource } from "docs/lib/part-demo-resources";
  * in an entry it belongs to or a new one; a new format or feature, an entry, with the
  * words a reader would ask for it by. A word is found in its inflections too ("zoomed",
  * "zooming" and "zooms" are "zoom"; `suggest.ts`), so each is written once, in its plain
- * form; what is said only in words apart ("tick up to four … to compare") is `together`.
+ * form. A word that asks for a thing wherever it is said is in `words`; one said of the
+ * thing itself, or with other senses, in `passing`; one that means it by what else is
+ * said ("tick up to four … to compare"), in `together`. What Clover has nothing for, where
+ * a word of its own would answer for it, is `BEYOND`, below.
  *
  * Two groups lead what an agent is told first (`overview` in `suggest.ts`, and
  * `llms.txt`): the formats Clover shows with nothing to set up (`modality`: images, video,
@@ -45,6 +48,124 @@ export const GROUPS = {
   { says: string; words: readonly string[] }
 >;
 
+/**
+ * Words that mean a thing by what else a need says, wherever each is in it: one of `say`,
+ * with one of `with`, and none of `without`. What `say` finds is then read as nothing
+ * else, so "rotate the helmet" is a model turned, and "rotate the page" the Body's
+ * control. Each a lowercase word or phrase, found in its inflections as `words` are; a
+ * word that means something else beside another ("check whether Clover can compare")
+ * stays out.
+ */
+export interface Together {
+  say: readonly string[];
+  with?: readonly string[];
+  without?: readonly string[];
+}
+
+/**
+ * What lies flat, and how it is turned: rotated by the Body's control. Anything else
+ * rotated is an object, turned to see its other sides.
+ */
+const FLAT = [
+  "photo",
+  "photograph",
+  "picture",
+  "image",
+  "page",
+  "folio",
+  "sheet",
+  "letter",
+  "document",
+  "manuscript",
+  "newspaper",
+  "map",
+  "plan",
+  "print",
+  "plate",
+  "drawing",
+  "painting",
+  "poster",
+  "postcard",
+  "negative",
+  "slide",
+  "view",
+  "screen",
+  "zoom",
+  "button",
+  "control",
+  "degree",
+  "clockwise",
+  "upright",
+  "sideways",
+] as const;
+
+/** What a page sets beside the view, a pane of its own: not a second thing to compare. */
+const BESIDE = [
+  "text",
+  "transcript",
+  "transcription",
+  "translation",
+  "captions",
+  "annotation",
+  "notes",
+  "comments",
+  "tags",
+  "title",
+  "label",
+  "metadata",
+  "details",
+  "description",
+  "summary",
+  "credit",
+  "contents",
+  "search",
+  "thumbnails",
+  "list",
+  "map",
+  "pin",
+  "recording",
+  "audio",
+  "video",
+  "panel",
+  "pane",
+  "button",
+  "link",
+] as const;
+
+/** Who a picture shows, for a request to name or label them. */
+const PEOPLE = [
+  "person",
+  "people",
+  "face",
+  "figure",
+  "men",
+  "women",
+  "children",
+  "everyone",
+] as const;
+
+/** What is spoken in: what is said there is a transcript's, where a letter's is its text. */
+const SPOKEN = [
+  "interview",
+  "oral history",
+  "recording",
+  "speech",
+  "talk",
+  "lecture",
+  "video",
+  "film",
+] as const;
+
+/** Whose page a link goes to, where it is no link to the view: its publisher's own. */
+const ITS_SITE = [
+  "website",
+  "library",
+  "museum",
+  "archive",
+  "catalog",
+  "catalogue",
+] as const;
+
 export interface Capability {
   /** What it is, in one sentence a reader could have asked for. */
   says: string;
@@ -54,13 +175,14 @@ export interface Capability {
    */
   words?: readonly string[];
   /**
-   * Words that mean it only together, wherever each is in a need: one from each list, so
-   * "tick up to four in a gallery to compare" is choosing to compare, where no phrase of
-   * `words` is in it. Each a single lowercase word, found in its inflections as `words`
-   * are; a word that means something else beside another ("check whether Clover can
-   * compare") stays out.
+   * Words that ask for it only where a need says nothing else (2026-12-21): the thing
+   * itself ("photograph", "book", "interview"), and a word with other senses ("pin",
+   * "panel"). So "compare two photographs" is comparing alone, and "her photographs" are
+   * images.
    */
-  together?: readonly (readonly string[])[];
+  passing?: readonly string[];
+  /** Words that mean it by what else a need says (`Together`). */
+  together?: readonly Together[];
   /** The parts that handle it, by their names (`Body`), the one to show it with first. */
   parts: readonly string[];
   /**
@@ -94,17 +216,52 @@ export const CAPABILITIES = {
   image: {
     says: "Images, zoomed deep through the IIIF Image API, or as plain files.",
     words: [
-      "photo",
-      "photograph",
-      "picture",
       "deep zoom",
       "zoom",
+      "up close",
+      "look up close",
+      "close up",
+      "closer",
+      "high resolution",
+      "enlarge",
+      "magnify",
+      "full size",
       "tiles",
       "iiif image api",
       "image service",
       "info.json",
+    ],
+    passing: [
+      "image",
+      "photo",
+      "photograph",
+      "picture",
       "artwork",
       "scan",
+      "detail",
+      "brushwork",
+      "brushstroke",
+    ],
+    together: [
+      {
+        say: ["close", "closely"],
+        with: ["look", "see", "view", "get", "examine"],
+      },
+      // The picture, never the page's type.
+      {
+        say: ["bigger", "larger"],
+        without: [
+          "type",
+          "text",
+          "font",
+          "print",
+          "letter",
+          "word",
+          "heading",
+          "captions",
+          "subtitles",
+        ],
+      },
     ],
     parts: ["Body", "Canvas"],
     resource: "paged",
@@ -113,9 +270,11 @@ export const CAPABILITIES = {
   paged: {
     says: "Books: pages one at a time or facing, in any viewing direction.",
     words: [
-      "book",
-      "pages",
       "page turning",
+      "turn pages",
+      "leaf through",
+      "page by page",
+      "folio by folio",
       "spread",
       "facing pages",
       "viewing direction",
@@ -123,8 +282,9 @@ export const CAPABILITIES = {
       "top to bottom",
       "manuscript",
       "newspaper",
-      "documents",
     ],
+    passing: ["book", "pages", "documents", "sheet music"],
+    together: [{ say: ["page"], with: ["through", "thru", "forward", "back"] }],
     parts: ["Body", "Canvas", "Items"],
     resource: "paged",
   },
@@ -135,9 +295,14 @@ export const CAPABILITIES = {
       "movie",
       "moving image",
       "footage",
+      "newsreel",
       "hls",
       "dash",
       "streaming",
+    ],
+    passing: ["watch", "play"],
+    together: [
+      { say: ["clip"], without: ["clippings", "paper", "audio", "sound"] },
     ],
     parts: ["Body", "Canvas", "Transcript"],
     resource: "footage",
@@ -147,19 +312,30 @@ export const CAPABILITIES = {
     says: "Sound on a timeline, with its captions, chapters and the Canvas that accompanies it.",
     words: [
       "sound",
+      "listen",
+      "hear",
+      "heard",
+      "spoken",
+      "singing",
+      "timeline",
+      "wax cylinder",
+      "phonograph",
+      "cassette",
+      // Never "tape" alone, which mends a letter.
+      "tape of",
+      "tape recording",
+    ],
+    passing: [
       "recording",
       "music",
       "podcast",
-      "timeline",
       "oral history",
       "interview",
       "broadcast",
       "radio",
-      "listen",
-      "hear",
       "speech",
-      "spoken",
       "talk",
+      "play",
     ],
     parts: ["Body", "Timeline", "Transcript"],
     resource: "audio",
@@ -170,13 +346,31 @@ export const CAPABILITIES = {
     words: [
       "3d model",
       "3d object",
-      "model",
+      // IIIF's Scene, never the one a painting shows (`ALONE`, `suggest.ts`).
+      "iiif scene",
+      "presentation 4 scene",
       "gltf",
       "glb",
-      "scene",
       "three dimensional",
-      "sculpture",
-      "artifact",
+      "spin",
+      "all sides",
+      "all angles",
+      "every side",
+      "every angle",
+      "every which way",
+    ],
+    passing: ["model", "scene", "sculpture", "artifact"],
+    together: [
+      { say: ["rotate"], without: FLAT },
+      {
+        say: ["walk around", "walk round"],
+        without: ["exhibit", "exhibition", "gallery", "museum", "city", "town"],
+      },
+      {
+        say: ["turn", "flip"],
+        with: ["around", "round", "over", "side", "back", "underside"],
+        without: FLAT,
+      },
     ],
     parts: ["Body", "Scene"],
     resource: "model",
@@ -187,12 +381,44 @@ export const CAPABILITIES = {
     words: [
       "thumbnails",
       "thumbnail strip",
+      "filmstrip",
+      "previews",
+      "contact sheet",
+      "light table",
+      "grid",
       "pager",
-      "slider",
       "carousel",
       "vertical slider",
       "masonry",
+      "slideshow",
       "next and previous",
+      "previous and next",
+      "arrows",
+      "arrow keys",
+      "go through",
+      "step through",
+      "click through",
+      "flip through",
+      "flick through",
+      "swipe",
+      "one by one",
+      "one after another",
+      "laid out",
+      "spread out",
+      "at once",
+      "at a glance",
+    ],
+    passing: ["slider", "gallery"],
+    together: [
+      { say: ["next", "previous"], without: ["next to"] },
+      {
+        say: ["item"],
+        with: ["every", "all"],
+        without: ["find", "look", "search"],
+      },
+      { say: ["at a time"], with: ["one"] },
+      { say: ["one page", "one screen"], with: ["all", "every", "whole"] },
+      { say: ["strip"], with: ["picture", "image", "photo", "photograph"] },
     ],
     parts: ["Items", "Position", "Previous", "Next"],
     resource: "paged",
@@ -201,6 +427,7 @@ export const CAPABILITIES = {
     says: "Annotations (commenting, tagging, linking), listed by layer and framed on the Body when picked.",
     words: [
       "annotation",
+      "annotate",
       "comments",
       "commenting",
       "tags",
@@ -208,6 +435,39 @@ export const CAPABILITIES = {
       "notes",
       "hotspots",
       "highlights",
+      "callouts",
+      "underline",
+      "arrow",
+      "box around",
+      "point to",
+      "point out",
+      "point at",
+      "draw attention",
+      "who's who",
+      "who is who",
+    ],
+    passing: ["circle", "identify"],
+    together: [
+      // To label a person in a picture, never a resource's `label`.
+      {
+        say: ["label", "identify", "circle", "mark"],
+        with: [...PEOPLE, "her", "him", "them", "who", "part"],
+      },
+      {
+        say: ["mark"],
+        with: ["where", "spot", "area", "region", "detail", "each"],
+      },
+      {
+        say: ["name"],
+        with: PEOPLE,
+        without: ["find", "look", "search"],
+      },
+      {
+        say: ["who is in", "who's in"],
+        with: ["photo", "photograph", "picture", "image", "painting"],
+      },
+      // Arrows drawn on a picture, never those that turn its pages.
+      { say: ["arrows"], with: ["point", "draw"] },
     ],
     parts: ["Annotations", "Body"],
     resource: "tagging",
@@ -238,9 +498,35 @@ export const CAPABILITIES = {
       "variants",
       "juxtapose",
       "before and after",
-      "choice",
+      "before after",
+      "then and now",
+      "difference",
+      "next to each other",
+      "flick between",
+      "flip between",
+      "fade between",
       "multispectral",
       "x-ray",
+    ],
+    passing: ["choice"],
+    together: [
+      { say: ["different", "differ"], with: ["what", "how"] },
+      { say: ["change"], with: ["between", "over time", "over the years"] },
+      // How a street changed, never how to change a color.
+      { say: ["changed"], with: ["how", "what"] },
+      {
+        say: ["overlay", "superimpose", "line up"],
+        with: ["two", "three", "both", "another", "copies"],
+      },
+      // Two things side by side; what sits beside the view is a pane (`panes`).
+      { say: ["side by side"], without: ["compare", ...BESIDE] },
+      { say: ["side by side"], with: ["two", "three"], without: ["compare"] },
+      { say: ["one screen", "same screen"], with: ["two", "three", "both"] },
+      {
+        say: ["next to", "beside"],
+        with: ["put", "set", "place"],
+        without: BESIDE,
+      },
     ],
     parts: ["Body", "Annotations", "Canvas"],
     resource: "wave",
@@ -319,8 +605,10 @@ export const CAPABILITIES = {
      * region to compare. "Chose" and "chosen" are no inflection `suggest.ts` finds.
      */
     together: [
-      ["select", "pick", "choose", "chose", "chosen", "tick"],
-      ["compare", "comparison"],
+      {
+        say: ["select", "pick", "choose", "chose", "chosen", "tick"],
+        with: ["compare", "comparison"],
+      },
     ],
     parts: ["Thumbnail", "Label"],
     group: "research",
@@ -359,8 +647,10 @@ export const CAPABILITIES = {
      * written out, as no word is cut to fewer than four letters (`suggest.ts`).
      */
     together: [
-      ["zoom", "pan", "move", "moving", "moved"],
-      ["together", "lock", "tandem", "unison", "mirror"],
+      {
+        say: ["zoom", "pan", "move", "moving", "moved"],
+        with: ["together", "lock", "tandem", "unison", "mirror"],
+      },
     ],
     parts: ["Body", "Canvas"],
     code: { Body: ["onReady"] },
@@ -374,11 +664,27 @@ export const CAPABILITIES = {
       "transcript",
       "captions",
       "subtitles",
+      "follow along",
+      "read along",
       "webvtt",
       "vtt",
-      "oral history",
-      "interview",
-      "lecture",
+    ],
+    passing: ["oral history", "interview", "lecture"],
+    together: [
+      {
+        say: ["lecture"],
+        with: ["recorded", "listen", "hear", "watch", "play"],
+      },
+      {
+        say: ["words"],
+        with: ["speech", "speak", "talk", "say", "said", "sing", "song"],
+        without: ["find", "look", "search", "where"],
+      },
+      {
+        say: ["say", "saying", "said", "transcribe", "transcription"],
+        with: SPOKEN,
+        without: ["find", "look", "search", "where"],
+      },
     ],
     parts: ["Transcript", "Body"],
     resource: "transcripts",
@@ -391,7 +697,36 @@ export const CAPABILITIES = {
       "full text search",
       "search inside",
       "find in text",
+      "look up",
+      "mention",
+      "keyword",
       "newspaper",
+    ],
+    together: [
+      {
+        say: ["find", "locate", "look for"],
+        with: [
+          "word",
+          "name",
+          "surname",
+          "phrase",
+          "passage",
+          "reference",
+          "every",
+          "all",
+          "where",
+        ],
+        without: ["find out"],
+      },
+      {
+        say: ["word", "phrase"],
+        with: ["where", "which", "anyone", "appear"],
+      },
+      { say: ["appear"], with: ["where", "which"] },
+      {
+        say: ["how many times", "how often"],
+        with: ["say", "said", "name", "word", "appear"],
+      },
     ],
     parts: ["Search", "Body"],
     resource: "search",
@@ -402,14 +737,25 @@ export const CAPABILITIES = {
     words: [
       "ocr",
       "transcription",
+      "transcribe",
+      "type up",
+      "typed up",
       "full text",
       "fulltext",
       "select text",
       "copy text",
-      "reading",
       "handwriting",
       "manuscript",
       "newspaper",
+    ],
+    passing: ["reading"],
+    together: [
+      // What a letter says; what a person says is a transcript.
+      {
+        say: ["say"],
+        with: ["what"],
+        without: [...SPOKEN, "tags", "notes", "comments"],
+      },
     ],
     parts: ["Annotations", "Transcript", "Search", "Body"],
     resource: "manuscript",
@@ -424,20 +770,23 @@ export const CAPABILITIES = {
       "structures",
       "sections",
       "chapters",
+      "outline of",
       "newspaper",
     ],
+    together: [{ say: ["jump", "skip", "take me"], with: ["to"] }],
     parts: ["Contents", "Body"],
     resource: "paged",
     group: "research",
   },
   collections: {
     says: "Collections: their members to pick, step through or list.",
-    words: ["collection", "members", "many manifests", "exhibit", "exhibition"],
+    words: ["collection", "many manifests", "exhibit", "exhibition"],
+    passing: ["members"],
     parts: ["Collection", "CollectionSelect", "Items"],
     resource: "collection",
   },
   maps: {
-    says: "Maps: a resource's places (navPlace) and its georeferenced images.",
+    says: "Maps: a resource's places (navPlace), and its georeferenced images laid over today's streets, as faint as the Map's `overlayOpacity` makes them.",
     words: [
       "map",
       "navplace",
@@ -445,6 +794,33 @@ export const CAPABILITIES = {
       "georeference",
       "georeferenced",
       "geolocation",
+      "coordinates",
+    ],
+    passing: ["pin", "route", "location"],
+    together: [
+      // An old plan over today's streets, never two pictures compared.
+      {
+        say: ["overlay", "superimpose", "fade", "lay", "on top"],
+        with: ["map", "plan", "street", "town", "city", "survey"],
+      },
+      {
+        say: ["where"],
+        with: [
+          "taken",
+          "took",
+          "made",
+          "found",
+          "sent",
+          "posted",
+          "written",
+          "printed",
+          "born",
+          "live",
+          "lived",
+          "happened",
+          "from",
+        ],
+      },
     ],
     parts: ["Map"],
     resource: "navplace",
@@ -453,6 +829,12 @@ export const CAPABILITIES = {
   downloads: {
     says: "Downloads: a resource's renderings (a PDF, a text), for the page in view and for all pages.",
     words: ["download", "pdf", "renderings"],
+    together: [
+      {
+        say: ["save"],
+        with: ["copy", "file", "photo", "image", "picture", "scan", "computer"],
+      },
+    ],
     parts: ["Download", "Rendering"],
     resource: "page-transcript",
   },
@@ -460,34 +842,33 @@ export const CAPABILITIES = {
     says: "An information panel of sections, as tabs or stacked boxes, shown and hidden by a toggle.",
     words: [
       "information panel",
-      "panel",
+      "side panel",
       "sidebar",
-      "tabs",
       "accordion",
+      "tabs",
       "about",
       "description",
-      "details",
+    ],
+    passing: ["panel", "details", "information"],
+    together: [
+      { say: ["tell me", "learn", "more"], with: ["about"] },
+      // What is known of it, never what is said in it.
+      { say: ["about this", "about it"], without: ["talk", "speak", "sing"] },
     ],
     parts: ["Panel", "Tab", "About", "PanelToggle"],
     resource: "paged",
   },
   panes: {
     says: "Panes side by side, resized by drag or keyboard, a pane shown and hidden by its toggle (a PanelToggle naming it) or shut by dragging its handle; a pane that doesn't fit floats over the others, opened by its toggle.",
-    words: [
-      "split",
-      "side by side",
-      "resizable",
-      "columns",
-      "drawer",
-      "floating",
-      "responsive",
-    ],
+    words: ["split", "side by side", "resizable", "floating", "responsive"],
+    passing: ["columns", "drawer"],
     parts: ["Split", "SplitPane", "SplitHandle"],
     resource: "paged",
   },
   status: {
     says: "Loading and what went wrong, shown and announced.",
-    words: ["loading", "errors", "error"],
+    words: ["loading"],
+    passing: ["errors"],
     parts: ["Status"],
     resource: "paged",
   },
@@ -495,6 +876,7 @@ export const CAPABILITIES = {
     says: "Resources in several languages, each value in the visitor's language, and Clover's interface language (control labels, section titles, announcements), with an A 文 glyph to choose between them.",
     words: [
       "multilingual",
+      "bilingual",
       "translation",
       "translations",
       "language toggle",
@@ -510,14 +892,41 @@ export const CAPABILITIES = {
     says: "IIIF content states: open a resource at a Canvas, a region or a time, and report the view as one, as an object or encoded for a link.",
     words: [
       "deep link",
+      "share",
       "share link",
+      "shareable link",
       "permalink",
+      "permanent link",
+      "stable link",
+      "link to this",
       "bookmark",
       "start time",
       "cite",
       "citation",
+      "send this",
+      "email this",
       "share a view",
       "link to a region",
+    ],
+    together: [
+      {
+        say: ["link"],
+        with: [
+          "moment",
+          "time",
+          "minute",
+          "exact",
+          "spot",
+          "view",
+          "page",
+          "passage",
+          "detail",
+          "share",
+          "send",
+          "email",
+        ],
+        without: ITS_SITE,
+      },
     ],
     parts: ["Body", "Items"],
     resource: "paged",
@@ -550,10 +959,19 @@ export const CAPABILITIES = {
       "zoom controls",
       "fullscreen",
       "full screen",
+      "whole screen",
+      "fill the screen",
       "rotate",
+      "rotate it",
       "rotation",
       "toolbar",
-      "buttons",
+    ],
+    passing: ["buttons"],
+    together: [
+      {
+        say: ["turn", "flip"],
+        with: ["sideways", "upright", "upside down", "right way", "degree"],
+      },
     ],
     parts: ["Body", "Canvas", "Scene", "Timeline"],
     resource: "paged",
@@ -575,17 +993,215 @@ export const CAPABILITIES = {
   },
 } as const satisfies Record<string, Capability>;
 
+/** How a need asks for a thing, as a capability's `words`, `passing` and `together` say it. */
+export type Asked = Pick<Capability, "words" | "passing" | "together">;
+
 /**
- * Other words for the IIIF properties the property parts read, where a person asks for one
- * by an everyday word ("the title", never "the label"; 2026-12-21, as AI + MCP's pages have
- * a researcher ask for a layout), by the property's own name, which `catalog.ts` gives each
- * already. A work's description is no one property's: it is what the information panel's
- * About shows, above.
+ * How a person asks for the IIIF properties the property parts read, by everyday words
+ * ("the title", never "the label"; 2026-12-21, as AI + MCP's pages have a researcher ask for
+ * a layout), by the property's own name, which `catalog.ts` gives each already. A work's
+ * description is no one property's: it is what the information panel's About shows, above.
  */
-export const PROPERTY_WORDS: Readonly<Record<string, readonly string[]>> = {
-  label: ["title"],
-  requiredStatement: ["attribution"],
-  rights: ["license", "copyright"],
+export const PROPERTY_WORDS: Readonly<Record<string, Asked>> = {
+  label: { words: ["title"] },
+  // A photograph's caption, never a film's.
+  summary: {
+    together: [
+      {
+        say: ["captions"],
+        with: ["photo", "photograph", "picture", "image", "print", "drawing"],
+        without: ["video", "film", "movie", "audio", "sound", "recording"],
+      },
+    ],
+  },
+  metadata: {
+    words: [
+      "catalog record",
+      "catalogue record",
+      "catalog entry",
+      "catalogue entry",
+      "wall label",
+      "object label",
+      "museum label",
+      "call number",
+      "shelfmark",
+      "accession number",
+      "provenance",
+      "dimensions",
+      "what size",
+      "how big",
+      "how large",
+      "how tall",
+    ],
+    passing: [
+      "tombstone",
+      "facts",
+      "date",
+      "creator",
+      "maker",
+      "medium",
+      "materials",
+      "donor",
+    ],
+    together: [
+      { say: ["made of"], with: ["what"] },
+      // Who made it, and when: "filmed" is no film to play.
+      {
+        say: [
+          "took",
+          "taken",
+          "made",
+          "painted",
+          "drew",
+          "wrote",
+          "written",
+          "printed",
+          "built",
+          "carved",
+          "composed",
+          "filmed",
+          "recorded",
+          "photographed",
+          "gave",
+          "donated",
+        ],
+        with: ["who", "when"],
+      },
+    ],
+  },
+  requiredStatement: { words: ["attribution", "credit", "courtesy"] },
+  rights: {
+    words: [
+      "license",
+      "licence",
+      "copyright",
+      "public domain",
+      "permission",
+      "reuse",
+    ],
+    together: [
+      // In a book or a class, never "can I use it with WordPress?".
+      {
+        say: ["can i use", "may i use", "can we use", "may we use"],
+        with: [
+          "photo",
+          "photograph",
+          "picture",
+          "image",
+          "scan",
+          "book",
+          "article",
+          "thesis",
+          "dissertation",
+          "class",
+          "classroom",
+          "exhibit",
+          "poster",
+          "cover",
+        ],
+      },
+      { say: ["reproduce", "reprint", "publish"], with: ["can", "may"] },
+      {
+        say: ["allowed"],
+        with: ["use", "print", "reproduce", "reprint", "publish"],
+      },
+    ],
+  },
+  provider: {
+    words: ["holding institution", "held by"],
+    together: [
+      {
+        say: ["archive", "museum", "library", "institution"],
+        with: ["which", "name"],
+        without: ["find", "look", "search"],
+      },
+      { say: ["who holds", "who owns"], without: ["rights", "copyright"] },
+    ],
+  },
+  homepage: {
+    together: [
+      { say: ["link"], with: ITS_SITE },
+      { say: ["website"], with: ["visit"] },
+    ],
+  },
+  partOf: {
+    words: ["part of a collection", "part of a series"],
+    together: [{ say: ["belongs to"], with: ["collection", "series"] }],
+  },
 };
+
+/** What a visitor has to say, for a page to take in, and how a need says it is theirs. */
+const TOLD = ["comments", "memory", "story", "message", "feedback"] as const;
+const THEIRS = ["add their", "add your", "share their", "share your"] as const;
+
+/**
+ * What a page is asked for that Clover has nothing for, where one of Clover's own words
+ * would answer for it (2026-12-21: "a timeline of the strike" came back as the Timeline
+ * that plays a recording). Each says so, and what the page does in its place. What holds
+ * none of Clover's words ("a quiz") needs no entry, as nothing matches it.
+ */
+export const BEYOND = {
+  chronology: {
+    says: "Clover has no timeline of events: its Timeline plays a recording. The page sets out the dates, and Clover shows the letter, photograph, or film each one is about.",
+    words: ["chronology", "key dates"],
+    together: [
+      { say: ["births"], with: ["deaths"] },
+      {
+        say: ["timeline"],
+        without: [
+          "audio",
+          "sound",
+          "recording",
+          "interview",
+          "speech",
+          "broadcast",
+          "music",
+          "song",
+          "podcast",
+          "video",
+          "film",
+          "player",
+          "captions",
+          "chapters",
+          "canvas",
+          "container",
+        ],
+      },
+    ],
+  },
+  transcribing: {
+    says: "Clover makes no captions or transcripts. It shows those already made, along with the recording or beside the page.",
+    words: ["speech to text"],
+    together: [
+      {
+        say: [
+          "captions",
+          "subtitles",
+          "transcript",
+          "transcribe",
+          "transcription",
+        ],
+        with: ["auto", "automatic", "automatically", "generate", "ai"],
+      },
+    ],
+  },
+  contributions: {
+    says: "Clover takes in nothing from visitors. The page gathers what they write or send, and keeps it. Kept as annotations, their words show in Clover on the photograph or page they are about.",
+    words: [
+      "comment box",
+      "comment form",
+      "comment section",
+      "public comments",
+      "guest book",
+      "guestbook",
+      "visitor comments",
+      "upload",
+    ],
+    together: [
+      { say: TOLD, with: ["leave", "post", "submit", "send", ...THEIRS] },
+      { say: THEIRS, with: [...TOLD, "photo", "photograph", "picture"] },
+    ],
+  },
+} as const satisfies Record<string, Asked & { says: string }>;
 
 export type CapabilityName = keyof typeof CAPABILITIES;

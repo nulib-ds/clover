@@ -14,7 +14,7 @@ import {
   underBody,
 } from "docs/lib/compose/arrange";
 import { spaced } from "docs/lib/compose/space";
-import type { Structure } from "docs/lib/compose/structure";
+import { type Structure, isImageAlone } from "docs/lib/compose/structure";
 import {
   type Meaning,
   NAMES_NO_MANIFEST,
@@ -194,6 +194,10 @@ const counted = (n: number, one: string, many = `${one}s`) =>
 /** A word with its article, as a sentence names one: "an AnnotationPage", "a Manifest". */
 export const indefinite = (word: string) =>
   `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
+
+/** What is said of images given by their `info.json` beside others (WCAG 2.4.6). */
+const UNTITLED =
+  "An image's `info.json` has no label, so nothing titles it: to title one, give it in a Manifest of its own, with a label, as JSON.";
 
 /** A template, as a sentence says it: "the Viewer in its Gallery template (a grid, …)". */
 function templateSaid(name: string) {
@@ -568,6 +572,10 @@ export function fit({
     );
   }
 
+  // Side by side, each is told from the next by its title, which an `info.json` lacks.
+  if (several > 1 && structures.some(({ type }) => isImageAlone(type)))
+    notes.push(UNTITLED);
+
   // A template or the Viewer, named: for each of several, side by side.
   if (template || viewer) {
     const said = templateSaid(shownIn ?? ANSWERING);
@@ -690,7 +698,7 @@ export function fit({
   if (structure.type === "Collection")
     return done(
       "browse",
-      `${templateSaid("Gallery")}: ${counted(structure.members?.Manifest ?? 0, "Manifest")} and ${counted(structure.members?.Collection ?? 0, "Collection")} as members`,
+      `${templateSaid("Gallery")}: ${evidenceOf(0, "collections")}`,
       { viewer: { template: "Gallery" } },
     );
 

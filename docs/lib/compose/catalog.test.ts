@@ -6,6 +6,8 @@ import docsMenu from "content/docs/_meta";
 import primitivesMenu from "content/docs/primitives/_meta";
 import { RESOURCES } from "docs/lib/part-demo-resources";
 import {
+  type Asked,
+  BEYOND,
   CAPABILITIES,
   type Capability,
   GROUPS,
@@ -426,31 +428,54 @@ describe("capabilities", () => {
     }
   });
 
-  it("says each in a sentence, and by lowercase words", () => {
+  it("says each in a sentence, and by lowercase words, each said outright or in passing", () => {
     for (const [name, capability] of all) {
       expect(capability.says, name).toMatch(/^[A-Z0-9].*\.$/);
-      for (const word of capability.words ?? [])
+      const words = [
+        ...(capability.words ?? []),
+        ...(capability.passing ?? []),
+      ];
+      for (const word of words)
         expect(word, `${name}: "${word}"`).toBe(word.toLowerCase());
+      expect(
+        words.length,
+        `${name}: a word is in \`words\` or in \`passing\`, once`,
+      ).toBe(new Set(words).size);
+    }
+    // Outright for one thing and in passing for another, a word would be read as both.
+    const outright = new Set(all.flatMap(([, each]) => each.words ?? []));
+    expect(
+      all
+        .flatMap(([, each]) => each.passing ?? [])
+        .filter((word) => outright.has(word)),
+    ).toEqual([]);
+  });
+
+  /** Who has a word, in `words` or `passing`, of the capabilities and the properties. */
+  const whoSays = (word: string) =>
+    Object.entries(capabilities())
+      .filter(
+        ([, each]) =>
+          each.words?.includes(word) || each.passing?.includes(word),
+      )
+      .map(([name]) => name);
+
+  it("gives a property's everyday words to the part that reads it, and each word once", () => {
+    for (const [property, asked] of Object.entries(PROPERTY_WORDS)) {
+      expect(
+        capabilities()[property],
+        `${property}: no property part reads it`,
+      ).toMatchObject(asked);
+      // A word another capability has would be read as that one, whichever came first.
+      for (const word of [...(asked.words ?? []), ...(asked.passing ?? [])])
+        expect(whoSays(word), `"${word}"`).toEqual([property]);
     }
   });
 
-  it("gives a property's everyday words to the part that reads it, and each word once", () => {
-    const every = Object.entries(capabilities());
-    for (const [property, words] of Object.entries(PROPERTY_WORDS)) {
-      const [, capability] = every.find(([name]) => name === property) ?? [];
-      expect(
-        capability,
-        `${property}: no property part reads it`,
-      ).toBeDefined();
-      expect(capability!.words, property).toEqual(words);
-      // A word another capability has would be read as that one, whichever came first.
-      for (const word of words)
-        expect(
-          every
-            .filter(([, each]) => each.words?.includes(word))
-            .map(([name]) => name),
-          `"${word}"`,
-        ).toEqual([property]);
+  it("says what Clover has nothing for in sentences, by words no capability has", () => {
+    for (const [name, { says, words }] of Object.entries(BEYOND)) {
+      expect(says, name).toMatch(/^Clover .*\. .*\.$/);
+      for (const word of words) expect(whoSays(word), `"${word}"`).toEqual([]);
     }
   });
 
@@ -500,27 +525,31 @@ describe("capabilities", () => {
       }
   });
 
-  it("lists what means a capability only together as single lowercase words, in two lists or more", () => {
-    const apart = all.filter(([, capability]) => capability.together);
-    expect(apart.map(([name]) => name)).toEqual(
-      expect.arrayContaining(["selection", "sync"]),
-    );
-    for (const [name, capability] of apart) {
-      const lists = capability.together!;
-      // One list alone is `words`: a word is in one list, and each list has one.
-      expect(lists.length, name).toBeGreaterThan(1);
-      const every = lists.flat();
-      expect(new Set(every).size, `${name}: a word is in one list only`).toBe(
-        every.length,
-      );
-      for (const list of lists) {
-        expect(list.length, name).toBeGreaterThan(0);
-        for (const word of list)
-          expect(word, `${name}: "${word}" is one lowercase word`).toMatch(
-            /^[a-z0-9]+$/,
-          );
+  it("rules on what else a need says by lowercase words, each in one list of its rule", () => {
+    const ruled: (readonly [string, Asked])[] = [
+      ...Object.entries(capabilities()),
+      ...Object.entries(BEYOND),
+    ];
+    expect(ruled.filter(([, each]) => each.together).length).toBeGreaterThan(9);
+    for (const [name, { together }] of ruled)
+      for (const rule of together ?? []) {
+        // With no more to go by, what it says is a word of its own (`words`).
+        expect(
+          rule.with ?? rule.without,
+          `${name}: a rule has \`with\` or \`without\``,
+        ).toBeDefined();
+        const every = [
+          ...rule.say,
+          ...(rule.with ?? []),
+          ...(rule.without ?? []),
+        ];
+        expect(rule.say.length, name).toBeGreaterThan(0);
+        expect(new Set(every).size, `${name}: ${rule.say[0]}`).toBe(
+          every.length,
+        );
+        for (const word of every)
+          expect(word, `${name}: "${word}"`).toMatch(/^[a-z']+( [a-z']+)*$/);
       }
-    }
   });
 
   it("shows a second sample beside the first only by addresses of their own, never a mock's path", () => {

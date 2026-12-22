@@ -25,13 +25,32 @@ export type AnnotationsType =
   | "AnnotationPage"
   | "AnnotationCollection";
 
+/** An image given by itself, by its `info.json`: its service, as IIIF names one. */
+export type ImageServiceType =
+  | "ImageService1"
+  | "ImageService2"
+  | "ImageService3";
+
 export interface Structure {
-  type: "Manifest" | "Collection" | ContainerType | AnnotationsType;
+  type:
+    | "Manifest"
+    | "Collection"
+    | ContainerType
+    | AnnotationsType
+    | ImageServiceType;
   version?: 2 | 3 | 4;
   /** Its containers, by type: the views it shows. */
   containers: Record<ContainerType, number>;
-  /** A Collection's members, by type. */
-  members?: { Manifest: number; Collection: number };
+  /**
+   * A Collection's members, by type. Of a Collection in pages (`inPages`), those of its
+   * first page, where it holds that, and how many it says it has in all.
+   */
+  members?: {
+    Manifest: number;
+    Collection: number;
+    inPages?: true;
+    total?: number;
+  };
   /** The containers painted with each kind of content. */
   painting: {
     image: number;
@@ -284,6 +303,61 @@ const ANNOTATIONS: Readonly<Partial<Record<string, AnnotationsType>>> = {
   Layer: "AnnotationCollection",
 };
 
+/**
+ * The service an `info.json` describes, given by itself: an image. It is told from a
+ * Presentation resource by Clover's own rule (`isImageService`, `core/load.ts`, which
+ * `structure.test.ts` holds this to): by its type, its protocol or its context, unless
+ * one of them says it is a Presentation resource, whose context may list the Image API's
+ * beside its own.
+ */
+function imageServiceOf(json: Json): ImageServiceType | undefined {
+  const said = JSON.stringify(
+    ["@context", "type", "@type", "protocol"].map((key) => json[key]),
+  );
+  if (
+    !/ImageService[123]|iiif\.io\/api\/image/.test(said) ||
+    /presentation\/\d|"(sc:)?(Manifest|Collection|Canvas|Range|Timeline|Scene)"/.test(
+      said,
+    )
+  )
+    return undefined;
+  const version =
+    said.match(/ImageService([123])/) ??
+    said.match(/iiif\.io\/api\/image\/([123])/);
+  return `ImageService${(version?.[1] ?? "2") as "1" | "2" | "3"}`;
+}
+
+/** Whether what was given is an image by itself, by its `info.json`. */
+export const isImageAlone = (
+  type: Structure["type"],
+): type is ImageServiceType => type.startsWith("ImageService");
+
+/** What else Clover shows, by IIIF's names for it: annotations are told apart first. */
+const isPresented = (
+  type?: string,
+): type is "Manifest" | "Collection" | ContainerType =>
+  type === "Manifest" ||
+  type === "Collection" ||
+  type === "Canvas" ||
+  type === "Timeline" ||
+  type === "Scene";
+
+/**
+ * What Clover shows of what an `info.json` says of its image, other than the image
+ * (`core/image-service-content.ts`): its rights and its attribution, and no label.
+ */
+const KEPT_OF_IMAGE = new Set(["rights", "requiredStatement"]);
+
+/**
+ * A Collection's members, as it lists them itself: its `items`, or in Presentation 2 its
+ * `members`, alone where it has them, as 2.1 asks, else its Manifests and Collections.
+ */
+const membersIn = (json: Json) =>
+  [list(json.items), list(json.members)].find(({ length }) => length) ?? [
+    ...list(json.manifests),
+    ...list(json.collections),
+  ];
+
 /** An id, as 3 and 4 write it (`id`) or 2 (`@id`); else nothing. */
 const idOf = (value: unknown) => {
   const id = isObject(value) ? (value.id ?? value["@id"]) : value;
@@ -301,18 +375,12 @@ export function structureOf(
 ): Structure | undefined {
   if (!isObject(json)) return undefined;
   const given = typeOf(json);
-  const type = given && (ANNOTATIONS[given] ?? given);
-  if (
-    type !== "Manifest" &&
-    type !== "Collection" &&
-    type !== "Canvas" &&
-    type !== "Timeline" &&
-    type !== "Scene" &&
-    type !== "Annotation" &&
-    type !== "AnnotationPage" &&
-    type !== "AnnotationCollection"
-  )
-    return undefined;
+  // Annotations are annotations, whatever context they list, as Clover reads them.
+  const type =
+    (given ? ANNOTATIONS[given] : undefined) ??
+    imageServiceOf(json) ??
+    (isPresented(given) ? given : undefined);
+  if (!type) return undefined;
 
   const contexts = list(json["@context"]).filter(
     (each): each is string => typeof each === "string",
@@ -351,7 +419,8 @@ export function structureOf(
   // Its properties, by name, as Presentation 3 calls them.
   const properties = new Set<string>();
   for (const [key, name] of Object.entries(PROPERTIES))
-    if (present(json[key])) properties.add(name);
+    if (present(json[key]) && (!isImageAlone(type) || KEPT_OF_IMAGE.has(name)))
+      properties.add(name);
   if (
     list(json.provider).some((agent) => isObject(agent) && present(agent.logo))
   )
@@ -544,18 +613,31 @@ export function structureOf(
     targets.views = views.size;
   };
 
-  if (type === "Collection") {
-    structure.members = { Manifest: 0, Collection: 0 };
-    for (const member of [
-      ...list(json.items),
-      ...list(json.manifests),
-      ...list(json.collections),
-      ...list(json.members),
-    ]) {
-      const kind = typeOf(member);
-      if (kind === "Manifest" || kind === "Collection")
-        structure.members[kind]++;
+  if (isImageAlone(type)) {
+    // One Canvas, painted with the image, as Clover shows it.
+    structure.containers.Canvas = 1;
+    structure.painting.image = 1;
+    for (const kind of serviceKinds(json)) services.add(kind);
+  } else if (type === "Collection") {
+    const members: NonNullable<Structure["members"]> = {
+      Manifest: 0,
+      Collection: 0,
+    };
+    // In pages, as Clover reads one: a Collection that lists none of its own.
+    let listed = membersIn(json);
+    if (!listed.length && present(json.first)) {
+      const page = firstOf(json.first);
+      listed = isObject(page) ? membersIn(page) : [];
+      members.inPages = true;
+      const { total } = json;
+      if (typeof total === "number" && Number.isInteger(total) && total > 0)
+        members.total = total;
     }
+    for (const member of listed) {
+      const kind = typeOf(member);
+      if (kind === "Manifest" || kind === "Collection") members[kind]++;
+    }
+    structure.members = members;
   } else if (type === "Manifest") {
     const containers = [
       ...list(json.items),
