@@ -158,11 +158,11 @@ export const BODY_DRAWS: readonly string[] = ["Canvas", "Timeline", "Scene"];
 
 /**
  * What a part shows of what a layout puts in it, by hand, as no spec says it: anything,
- * one element of the page's own (`oneElement`, `layout.ts`), or the parts it draws among
- * its own. It is what React's part and the element both show, as a layout is written as
- * either: a Canvas and a Map show children in React alone, so they are not here. A Panel
- * and a Split hold what sits in them (`INSIDE`), and any other part shows nothing put in
- * it (`heldBy`, `layout.ts`).
+ * one element (`oneElement`, `layout.ts`), or the parts it draws among its own. It is what
+ * React's part and the element both show, as a layout is written as either: a Canvas and a
+ * Map show children in React alone, so they are not here. A Panel and a Split hold what
+ * sits in them (`INSIDE`), and any other part shows nothing put in it (`heldBy`,
+ * `layout.ts`).
  */
 const HOLDS: Record<string, "anything" | "one element" | readonly string[]> = {
   Body: ["PanelToggle"],

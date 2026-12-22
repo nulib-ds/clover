@@ -528,9 +528,10 @@ describe("Clover's elements", () => {
       'style[data-clover="elements"]',
     )!.textContent!;
     expect(css).toMatch(/^@layer clover\{/);
-    // A label is no box of its own, and one the page hides stays hidden.
+    // A label is no box of its own, but where a ReadMore cuts it short, and one the page
+    // hides stays hidden.
     expect(css).toMatch(
-      /:is\(clover-label,[^)]*\):not\(\[hidden\]\)\{display:contents\}/,
+      /:is\(clover-label,[^)]*\):not\(\[hidden\],clover-read-more>\*\)\{display:contents\}/,
     );
     // A root (a root or a Viewer, or a Canvas, Timeline, Scene, Items or Map by itself) is
     // never wider than a page's grid track or flex row that holds it (WCAG 1.4.10).

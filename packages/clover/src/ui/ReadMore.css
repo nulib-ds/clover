@@ -1,14 +1,25 @@
 /*
  * "Read more" (`ReadMore.tsx`): the text cut short, and the button that opens it `xs`
  * under it (one item). The button is in the accent, faintly underlined, as a closed
- * section's heading is (`ui/Sections.css`), at `text-s`.
+ * section's heading is (`ui/Sections.css`), at `text-s`. The box is the element's too
+ * (`<clover-read-more>`), which a page may hide.
  */
-.clover-read-more {
+.clover-read-more:not([hidden]) {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--clover-space-xs);
   min-width: 0;
+}
+
+/*
+ * Open, the text shows whole, whatever cut it short: its own `style`, which only
+ * `!important` outranks, or a rule of the page's that goes on cutting it.
+ */
+.clover-read-more > [data-read-more="open"] {
+  -webkit-line-clamp: none !important;
+  height: auto !important;
+  max-height: none !important;
 }
 
 /* `button.x`: one class ties with a reset's `[type="button"]` (`ui/Button.css`). */

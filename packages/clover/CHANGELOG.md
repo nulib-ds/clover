@@ -29,8 +29,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   has a part inside one that never showed it: the answer names the part to move beside it.
   What a host adds to every call of its own, such as `sessionId`, is passed over.
 
-  With the other changes here, it adds 12.8 kB gzip to Clover's MCP command and 13.0 kB to
-  its service on AWS Lambda (257,474 B and 250,674 B). Budgets raised
+  With the other changes here, it adds 11.7 kB gzip to Clover's MCP command and 11.9 kB to
+  its service on AWS Lambda (256,461 B and 249,604 B). Budgets raised
   (`mcp/build/size-budget.json`): 258,000 B and 251,000 B.
 
 - **Clover's MCP server exports longer pages.** `clover_export_layout` refused
@@ -63,15 +63,39 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   in no `Tab`, which was loose over the tabs in HTML and missing in React, is now refused:
   the answer gives the `Tab` to write, its `label` yours to word.
 
+- **A ReadMore opens its text, however the text is cut.** Where the cut was in the text's
+  own `style`, or in CSS that did not leave `data-read-more="open"` alone, a press turned
+  the button to "Read less" and the text stayed cut short. Clover's stylesheet now lifts a
+  `-webkit-line-clamp`, a `height` or a `max-height` while the text is open, in React and
+  in `<clover-read-more>`. In React, text that comes late has its button too: a `Label`
+  was cut short with none, as it waits for its Manifest, and so was a component that takes
+  no `ref`, as `Value` in React 18.
+
+  `<clover-read-more>` is now laid out as React's `ReadMore` is. A part in it, such as
+  `<clover-label>`, is cut short by its own `style`, which did nothing before. Its button
+  is `--clover-space-xs` under the text, where it was 2px, and one you give `hidden` no
+  longer shows.
+
+  Nothing to change, unless you gave React's `ReadMore` a component of your own that cuts
+  short an element inside the one it returns: cut the outer one. `ReadMore` reads the
+  first element in it, as `<clover-read-more>` does, and no longer clones it, so a `ref`
+  of yours on it is kept, and your component is handed no `ref`, `id` or `data-read-more`.
+
+  It adds about 0.1 kB gzip to a template (the Default template 64 B, 92 B to first view;
+  `<clover-viewer>` 102 B) and 33 B to `styles.css`. Budgets raised to the next 50 B over
+  what is measured (`build/size-budget.json`): a Timeline alone 30,350 B gzip; the Default
+  and Gallery templates 90,250 and 35,150, and to first view the Default, Document and
+  Gallery templates 106,300, 114,000 and 56,900; `styles.css` 13,300 and `base.css`
+  17,700; labels alone 39,050; Document's and the Gallery's elements 162,450 and 145,900;
+  and `<clover-viewer>`'s own entry 117,650.
+
 - **A ReadMore opens all that a layout puts in it.** Clover's MCP server answered `ok`,
   with no note, to a layout that puts several parts or elements in a `ReadMore`, or none,
   though it takes one: React's code threw, and nothing showed, while `<clover-read-more>`
-  opened only the first. A part by itself failed too, cut short with no "Read more" to
-  open it: in React a `Label`, or any other that waits for its Manifest, and in React 18 a
-  `Value` as well. `clover_preview_layout`, `clover_compose_layout` and
-  `clover_export_layout` now put what is there in one `div`, and a note at the place says
-  so, how to write it, and the CSS that cuts it short. A part by itself hands the `div` its
-  `id`, `className` and `style`, so your CSS cuts short what it did.
+  opened only the first. `clover_preview_layout`, `clover_compose_layout` and
+  `clover_export_layout` now put several in one `div`, and a note at the place says so and
+  how to write it: the `div`'s own `style` cuts it short, and the button opens it, in a
+  conversation and in an exported page alike.
 
   Nothing to change. A `clover-layout.json` exported earlier with such a `ReadMore` comes
   out right when it is given back and exported again. A page already online keeps the code
