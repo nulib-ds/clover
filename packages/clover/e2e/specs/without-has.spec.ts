@@ -144,12 +144,14 @@ async function keyFocus(target: Locator) {
 /**
  * What draws the focus of the control holding it: its own outline, at least 2px, and
  * shown; and, where it lies over the control around it (a hidden input over its label),
- * how far its box is from that control's.
+ * how far its box is from that control's. A view's is `inside`: bands laid over its
+ * picture, inside its edge, an outline in forced colors (`Canvas.css`).
  */
 const focusRing = (page: Page) =>
   page.evaluate(() => {
     const active = document.activeElement as HTMLElement;
     const style = getComputedStyle(active);
+    const over = getComputedStyle(active, "::after");
     const label = active.closest("label");
     const box = active.getBoundingClientRect();
     const around = label?.getBoundingClientRect();
@@ -159,6 +161,9 @@ const focusRing = (page: Page) =>
         parseFloat(style.outlineWidth) >= 2 &&
         style.opacity === "1" &&
         style.visibility === "visible",
+      inside:
+        over.content !== "none" &&
+        (over.boxShadow !== "none" || over.outlineStyle !== "none"),
       off: around
         ? Math.max(
             Math.abs(box.left - around.left),
@@ -185,7 +190,7 @@ test("an annotation page's eye, and an annotation in the list, show their focus,
   await expect(eye).toBeAttached();
   await asIfNoHas(page);
   await keyFocus(eye);
-  expect(await focusRing(page)).toEqual({ shown: true, off: 0 });
+  expect(await focusRing(page)).toMatchObject({ shown: true, off: 0 });
   // Its name, as a control's popover shows it on focus.
   await expect
     .poll(() =>
@@ -271,7 +276,7 @@ test("a recording's Chapters and Captions show their focus and the one chosen", 
   await expect(showing).toHaveCount(1);
   expect(await filled(showing)).not.toBe("rgba(0, 0, 0, 0)");
   await keyFocus(showing.locator("> input"));
-  expect(await focusRing(page)).toEqual({ shown: true, off: 0 });
+  expect(await focusRing(page)).toMatchObject({ shown: true, off: 0 });
 });
 
 test("a Transcript's language codes show their focus and the one chosen", async ({
@@ -316,7 +321,7 @@ test("a Transcript's language codes show their focus and the one chosen", async 
     ),
   ).toBe("rgba(0, 0, 0, 0)");
   await keyFocus(chosen.locator("> input"));
-  expect(await focusRing(page)).toEqual({ shown: true, off: 0 });
+  expect(await focusRing(page)).toMatchObject({ shown: true, off: 0 });
 });
 
 test("Search's field shows its focus", async ({ page }) => {
@@ -385,4 +390,86 @@ test("a map and a recording's viewport show their focus", async ({ page }) => {
       .locator(".clover-canvas[data-player] > .clover-canvas-media")
       .evaluate((media) => getComputedStyle(media, "::after").boxShadow),
   ).not.toBe("none");
+});
+
+/*
+ * N70 (review of 2026-12-21). Two places took a control's own ring away in every browser,
+ * and gave what stands in for it through `:has()` alone.
+ */
+const FORCED = ["none", "active"] as const;
+
+test("Document's active page shows its focus, by one ring", async ({
+  page,
+}) => {
+  await serveIIIF(page);
+  await page.setViewportSize({ width: 1100, height: 760 });
+  await page.goto(
+    "/?scene=document&content=https://fixtures.test/generated/3.json",
+  );
+  const view = page.locator(
+    ".clover-template-document-live .clover-canvas-viewport",
+  );
+  await expect(page.locator(".clover-canvas")).toHaveAttribute(
+    "data-status",
+    "ready",
+  );
+  /** The ring round the page's pictures: its style, how thick and how far off. */
+  const round = () =>
+    page
+      .locator(
+        ".clover-template-document-sheet[data-active] > .clover-template-document-frame",
+      )
+      .evaluate((frame) => {
+        const style = getComputedStyle(frame);
+        return style.outlineStyle === "none"
+          ? "none"
+          : `${style.outlineStyle} ${style.outlineWidth} ${style.outlineOffset}`;
+      });
+  // Read: round the pictures, and none of the view's own (Mat, 2026-11-09).
+  for (const forcedColors of FORCED) {
+    await page.emulateMedia({ forcedColors });
+    await keyFocus(view);
+    expect(await round()).toBe("solid 3px 1px");
+    expect(await focusRing(page)).toMatchObject({
+      shown: false,
+      inside: false,
+    });
+  }
+  // Not read: the view's own, whole inside the column, which cuts what passes its edge.
+  await asIfNoHas(page);
+  for (const forcedColors of FORCED) {
+    await page.emulateMedia({ forcedColors });
+    await keyFocus(view);
+    expect(await round()).toBe("none");
+    expect(await focusRing(page)).toMatchObject({ inside: true });
+  }
+  const box = (await view.boundingBox())!;
+  const column = (await page
+    .locator(".clover-template-document-column")
+    .boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(column.x);
+  expect(box.y).toBeGreaterThanOrEqual(column.y);
+  expect(box.x + box.width).toBeLessThanOrEqual(column.x + column.width);
+  expect(box.y + box.height).toBeLessThanOrEqual(column.y + column.height);
+});
+
+test("an item of a page's own shows its focus", async ({ page }) => {
+  await serveIIIF(page);
+  await page.goto("/?scene=items&own=1");
+  const item = page.getByRole("option", { selected: true });
+  await expect(item).toBeVisible();
+  await expect(item.locator(".clover-items-pictures")).toHaveCount(0);
+  /** Whether focus shows on it, in the page's colors and in forced ones. */
+  const shown = async () => {
+    const seen: boolean[] = [];
+    for (const forcedColors of FORCED) {
+      await page.emulateMedia({ forcedColors });
+      await keyFocus(item);
+      seen.push((await focusRing(page)).shown);
+    }
+    return seen;
+  };
+  expect(await shown()).toEqual([true, true]);
+  await asIfNoHas(page);
+  expect(await shown()).toEqual([true, true]);
 });

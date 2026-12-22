@@ -964,7 +964,8 @@
  * band, at full strength. The dark and the light are `primary` and `secondary`, 9:1
  * apart or more, so one of them keeps 3:1 against whatever picture is behind (WCAG
  * 1.4.11, technique C40), as the hotspots' outlines do. Drawn as a pseudo-element above
- * the surface rather than an outline beneath it.
+ * the surface rather than an outline beneath it, in forced colors too, where no shadow is
+ * drawn and a picture keeps its colors: an outline over a border, in the theme's own two.
  */
 .clover-canvas-viewport:focus-visible::after {
   content: "";
@@ -979,7 +980,8 @@
 }
 
 @media (forced-colors: active) {
-  .clover-canvas-viewport:focus-visible {
+  .clover-canvas-viewport:focus-visible::after {
+    border: 5px solid Canvas;
     outline: 3px solid CanvasText;
     outline-offset: -3px;
   }

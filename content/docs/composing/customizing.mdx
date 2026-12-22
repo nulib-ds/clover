@@ -462,6 +462,37 @@ function useMyPopup() {
 </script>
 ```
 
+<div data-code-flavor="react">
+
+For a choice of your own, use radio buttons, and give each `chooseByArrow`. The arrow keys
+then choose as they do in Clover's own menus, and the focus shows in Safari too:
+
+</div>
+
+```jsx react {14}
+import * as Clover from "@nulib/clover";
+
+function Reading({ text, onChange }) {
+  return (
+    <fieldset>
+      <legend>Text</legend>
+      {["Transcription", "Translation"].map((each) => (
+        <label key={each}>
+          <input
+            type="radio"
+            name="text"
+            checked={each === text}
+            onChange={() => onChange(each)}
+            onKeyDown={Clover.chooseByArrow}
+          />
+          {each}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+```
+
 ### Icons
 
 Give a control over the Body an icon of your own with `controlButtons`, on `Body` or

@@ -19,7 +19,45 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   loads none of Download's links. It is React's alone: as web components, a
   `<clover-download>` with no file to list renders nothing.
 
+- **`chooseByArrow`**, for radio buttons of your own in React: as their `onKeyDown`, the
+  arrow keys choose as they do in Clover's own menus, and the focus shows in Safari too. A
+  copy of the Document template takes it from `@nulib/clover` with the rest.
+
 ### Fixed
+
+- **The focus ring stays in Safari's menus.** In Safari, the ring went at the first arrow
+  key in every set of choices: a Choice's Views, a recording's Captions, the languages in
+  About and in a Transcript, and Document's page layout. The arrow keys chose as they
+  should, with nothing to say where the focus was. Each choice they reach shows it now
+  (WCAG 2.4.7), and so does each row of the Canvas's Annotations menu, which showed none
+  once the image had been pressed. In Safari the keys also go around from either end of
+  the choices to the other, and Left and Right follow the direction of a page read right
+  to left, as in Chrome and Firefox. Nothing to change.
+
+  It adds 0.5 kB gzip to a recording's first view and to `<clover-viewer>` in Document,
+  0.3 kB to Document in React, and next to nothing elsewhere.
+
+  With the other changes here, budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`): the Document template 94,050 B gzip and the Gallery 35,200;
+  to first view, Default 106,350, Document 114,300, the Gallery 56,950 and a recording
+  57,650; `templates.css` 5,800; `<clover-viewer>` 142,300, and 162,850 in Document, its
+  own entry 117,700; and a `<clover-canvas>` alone 98,700.
+
+- **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
+  Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved
+  through it, its edge cut across the row in focus: in Firefox in all four, by more than
+  half of a chapter's; in Chrome by a sixth of a chapter's; and in Safari's Captions and
+  Views by all or nearly all of it, so that the focus could hardly be seen, or not at
+  all. Each row comes to rest whole now, in every browser (WCAG 2.4.11), and so does a
+  language's, in a menu of them. Nothing to change.
+
+  It adds next to nothing to what a page loads.
+
+- **An annotation in focus shows its whole focus ring.** In the Annotations list and the
+  Canvas's annotations menu, the ring around an entry that was not picked was cut off at
+  its start edge, so three sides of it showed. All four show now. Nothing to change.
+
+  It adds next to nothing to what a page loads.
 
 - **Tab leaves a list at once, from whichever entry has the focus.** With nothing picked,
   Chrome's Tab stopped at every entry of the Annotations list, and at every annotation on
@@ -39,10 +77,24 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   scheme had a button that opened an empty list. Document now goes by the same rule as the
   Panel's About, which showed none. Nothing to change.
 
-  With `useHasDownloads`, it adds 20 B gzip to the Document template to first view, and at
-  most 94 to a page of elements. Budgets raised to the next 50 B over what is measured
-  (`build/size-budget.json`): `<clover-viewer>` 142,300 B gzip; the layout page 140,200;
-  and a `<clover-canvas>` alone 98,700.
+  With `useHasDownloads`, it adds next to nothing to what a page loads.
+
+- **Focus shows on Document's pages, and on an item of your own, in browsers without
+  `:has()`.** Chrome and Edge before 105 and Firefox before 121 do not read that selector,
+  and two controls had their focus ring by it alone: the page in view among Document's
+  pages, and an item of `Items` you render yourself (`renderItem`). With a keyboard, there
+  was no telling when focus was on either. In those browsers Document's page now keeps the
+  Canvas's own ring, inside its edge, and an item of your own has its ring in every one.
+  Where `:has()` is read, both look as they did. Nothing to change.
+
+- **Focus on a Canvas shows in a contrast theme.** In Windows' contrast themes (forced
+  colors) the ring round a focused Canvas lay under its picture, so it could not be seen
+  wherever the picture reached the Body's edge: zoomed in, or in a Body of the picture's
+  own shape. It now lies over the picture, a band of the theme's text color outside one of
+  its background, so one of them shows on any picture. The same goes for a recording's
+  player, and under `base.css`. Nothing to change.
+
+  With the rings above, it adds next to nothing to what a page loads.
 
 ## [4.16.6] - 2026-12-22
 

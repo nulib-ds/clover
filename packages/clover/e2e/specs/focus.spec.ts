@@ -1,14 +1,59 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { type Locator, expect, test } from "@playwright/test";
+import { type Locator, type Page, expect, test } from "@playwright/test";
 
+import { manifest, SEARCH_V2, v2Pages } from "../../src/fixtures/search";
+import { RINGED, edge } from "./edge";
 import { serveIIIF } from "./fixtures";
 
 const BOOK = "https://fixtures.test/0009-book-1.json";
 
 const opacity = (locator: Locator) => () =>
   locator.evaluate((element) => getComputedStyle(element).opacity);
+
+/*
+ * Focus on a view shows in forced colors (Windows' contrast themes), where no shadow is
+ * drawn and a picture keeps its colors (WCAG 2.4.7, 1.4.11; N70, 2026-12-22): the ring was
+ * on the viewport, under its picture, so one that reached the Body's edge covered it.
+ */
+for (const [name, resource, player] of [
+  ["a picture that fills the Body", "0009-book-1", false],
+  ["a recording's player", "0002-mvm-audio", true],
+] as const)
+  for (const css of ["styles.css", "base.css"])
+    test(`In forced colors, focus on ${name} shows over it (${css})`, async ({
+      page,
+      browserName,
+      isMobile,
+    }) => {
+      test.skip(
+        browserName === "webkit" || isMobile,
+        "forced colors are emulated in desktop Chromium and Firefox alone",
+      );
+      await page.emulateMedia({ forcedColors: "active" });
+      await serveIIIF(page);
+      await page.goto(
+        `/?${css === "base.css" ? "css=base&" : ""}content=https://fixtures.test/${resource}.json`,
+      );
+      await expect(page.locator(".clover-canvas")).toHaveAttribute(
+        "data-status",
+        "ready",
+      );
+      const view = page.locator(".clover-canvas-viewport");
+      await view.focus();
+      // A key's press, so the ring shows; the picture grows past every edge.
+      for (let press = 0; press < (player ? 1 : 6); press++)
+        await page.keyboard.press("+");
+      await expect.poll(() => edge(page, view)).toMatch(RINGED);
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+      await expect.poll(() => edge(page, view)).not.toMatch(RINGED);
+      // Or the ring would be over the page's ground, where the old one showed.
+      if (!player)
+        await expect
+          .poll(() => edge(page, view))
+          .toMatch(/^between( between)*$/);
+    });
 
 /*
  * The press that reaches the first view or the last leaves focus on the arrow that made
@@ -304,4 +349,187 @@ test("Escape in the tray closes the tray, not an open menu too", async ({
   await page.keyboard.press("Escape");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(radios.first()).toBeVisible();
+});
+
+/**
+ * How much of its focus ring shows along each side of the radio in focus, from none of it
+ * (0) to all of it (1), its rounded corners aside. Read from the picture, as its style says
+ * the ring is there whether or not a box around it cuts it off.
+ */
+async function ringShown(page: Page) {
+  const { clip, ring } = await page.evaluate(() => {
+    const radio = document.activeElement!;
+    const { left, top, right, bottom } = radio.getBoundingClientRect();
+    const [x, y] = [Math.floor(left), Math.floor(top)];
+    return {
+      clip: {
+        x,
+        y,
+        width: Math.ceil(right) - x,
+        height: Math.ceil(bottom) - y,
+      },
+      ring: getComputedStyle(radio).outlineColor.match(/\d+/g)!.map(Number),
+    };
+  });
+  const png = (
+    await page.screenshot({ clip, scale: "css", animations: "disabled" })
+  ).toString("base64");
+  return page.evaluate(
+    async ({ png, ring }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const { width, height } = image;
+      const canvas = Object.assign(document.createElement("canvas"), {
+        width,
+        height,
+      });
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, width, height);
+      // The ring's color, give or take what this engine makes of it.
+      const ringed = ([x, y]: number[]) =>
+        [0, 1, 2].every(
+          (c) => Math.abs(data[(y * width + x) * 4 + c] - ring[c]) < 40,
+        );
+      /** How much of a side has the ring in its first 4px, `in` from the edge at `along`. */
+      const side = (
+        length: number,
+        at: (along: number, from: number) => number[],
+      ) => {
+        let shown = 0;
+        for (let along = 6; along < length - 6; along += 1)
+          if ([0, 1, 2, 3].some((from) => ringed(at(along, from)))) shown += 1;
+        return Math.round((shown / (length - 12)) * 10) / 10;
+      };
+      return {
+        top: side(width, (x, from) => [x, from]),
+        right: side(height, (y, from) => [width - 1 - from, y]),
+        bottom: side(width, (x, from) => [x, height - 1 - from]),
+        left: side(height, (y, from) => [from, y]),
+      };
+    },
+    { png, ring },
+  );
+}
+
+/*
+ * WCAG 2.4.7. A long list's rows are painted only near view (`content-visibility`), and a
+ * box painted so is cut at its padding's edge: at the start of an annotation's entry the
+ * ring lay over the entry's own 3px edge, past it, so it showed on three sides (until
+ * 2026-12-22). Each row here is one nothing has picked, as a picked one's edge is the
+ * ring's color, and comes to focus as a keyboard brings it.
+ */
+test.describe("A row in focus shows its ring on every side", () => {
+  const CATALOG =
+    "https://clover.iiif.library.northwestern.edu/mocks/paged/manifest.json";
+  const SEARCHED = "https://search.test/book.json";
+
+  const SANBORN =
+    "https://clover.iiif.library.northwestern.edu/mocks/sanborn/manifest.json";
+
+  /** Focus as a keyboard brings it, so a browser shows it: out of it, and back. */
+  const byTab = async (target: Locator) => {
+    const page = target.page();
+    // WebKit's Tab passes over buttons and radios unless its setting says otherwise.
+    const webkit = page.context().browser()?.browserType().name() === "webkit";
+    const tab = webkit ? "Alt+Tab" : "Tab";
+    await target.focus();
+    await page.keyboard.press(`Shift+${tab}`);
+    await page.keyboard.press(tab);
+    await expect(target).toBeFocused();
+  };
+
+  const ROWS: {
+    row: string;
+    content: string;
+    focus: (page: Page) => Promise<void>;
+  }[] = [
+    {
+      row: "an annotation in the panel's list",
+      content: CATALOG,
+      focus: async (page) => {
+        await page.getByRole("button", { name: "Annotations" }).click();
+        await byTab(
+          page.locator("li.clover-annotations-entry > input").first(),
+        );
+      },
+    },
+    {
+      row: "a georeferenced image in it",
+      content: SANBORN,
+      focus: async (page) => {
+        await page
+          .locator(".clover-sections")
+          .getByRole("button", { name: "Annotations" })
+          .click();
+        // Listed first under its Canvas, once its reader has loaded.
+        await byTab(
+          page.locator("li.clover-annotations-place > input").first(),
+        );
+      },
+    },
+    {
+      row: "an annotation in the Canvas's menu",
+      content: CATALOG,
+      focus: async (page) => {
+        await page.getByRole("option", { name: /Page 4/ }).click();
+        await byTab(
+          page
+            .locator("figure.clover-canvas")
+            .getByRole("button", { name: "Annotations" }),
+        );
+        await page.keyboard.press("Enter");
+        await expect(
+          page.locator("label.clover-annotations-entry > input").first(),
+        ).toBeFocused();
+      },
+    },
+    {
+      row: "a search's result",
+      content: `${SEARCHED}&panel=tabs`,
+      focus: async (page) => {
+        await page.getByRole("tab", { name: "Search" }).click();
+        const field = page
+          .locator(".clover-content-search")
+          .getByRole("searchbox");
+        await field.fill("bird");
+        await field.press("Enter");
+        await byTab(page.locator(".clover-content-search-hit > input").first());
+      },
+    },
+  ];
+
+  for (const { row, content, focus } of ROWS)
+    test(row, async ({ page, isMobile }) => {
+      test.skip(isMobile, "a keyboard's focus");
+      await serveIIIF(page);
+      const json = (body: unknown) => ({
+        status: 200,
+        contentType: "application/json",
+        headers: { "Access-Control-Allow-Origin": "*" },
+        body: JSON.stringify(body),
+      });
+      await page.route(SEARCHED, (route) =>
+        route.fulfill(
+          json(manifest([{ id: SEARCH_V2, type: "SearchService2" }])),
+        ),
+      );
+      await page.route(`${SEARCH_V2}**`, (route) =>
+        route.fulfill(
+          json(
+            (v2Pages as Record<string, unknown>)[route.request().url()] ?? {},
+          ),
+        ),
+      );
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.goto(`/?content=${content}`);
+      await focus(page);
+      expect(await ringShown(page)).toEqual({
+        top: 1,
+        right: 1,
+        bottom: 1,
+        left: 1,
+      });
+    });
 });

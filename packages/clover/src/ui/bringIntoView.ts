@@ -68,26 +68,30 @@ export function bringIntoView(
 }
 
 /**
- * For a list of rows (Search's results, a Transcript's cues), on its `onFocus`: the row
- * whose radio takes the keyboard's focus comes to rest whole in sight, in every box that
- * scrolls it and the window, as clear of their edges as their scroll padding keeps it
- * (`scrollIntoView`, as the browser's own focus moves the page too). A browser brings
- * what takes focus only so far, each in its own way: Firefox moves nothing for a row in
- * sight in part, so it leaves the row's edge past the box's (WCAG 2.4.11); WebKit
- * scrolls the page only as far as the radio, lying over the row (`Panel/Rows.css`),
+ * For a list of rows (Search's results, a Transcript's cues, a Canvas's menu), on its
+ * `onFocus`: the row whose radio takes the keyboard's focus comes to rest whole in sight,
+ * in every box that scrolls it and the window, as clear of their edges as their scroll
+ * padding keeps it (`scrollIntoView`, as the browser's own focus moves the page too). A
+ * browser brings what takes focus only so far, each in its own way: Firefox moves nothing
+ * for a row in sight in part, so it leaves the row's edge past the box's (WCAG 2.4.11);
+ * WebKit scrolls the page only as far as the radio, lying over the row (`Panel/Rows.css`),
  * needs, leaving a row its box then brings into view under the window's foot, where the
- * box runs past it. The keyboard's focus is a list's keys in use (`usingKeys`), as
- * WebKit shows no focus an arrow key moved where a press brought it first, or focus that
- * shows (Tab's). A press moves nothing under the pointer.
+ * box runs past it. The keyboard's focus is a list's keys in use (`usingKeys`), as Safari
+ * before 18.4 shows no focus an arrow key moved where a press brought it first, or focus
+ * that shows (Tab's); or what the list itself says (`byKey`: a menu, as the keys of a
+ * radio that chooses are not among those). A press moves nothing under the pointer.
  *
  * Then again for some frames more, while the row still holds the focus: a row painted
  * only near view (`content-visibility`) takes its own height once it is there, in place
  * of the one kept for it, which moves the rows after it, and WebKit, under load, takes
  * some frames to (a row above the one in focus grew 14px 50ms on, seen 2026-12-12).
  */
-export function keepRowClear(event: { target: Element }) {
-  const row = event.target.closest("label");
-  if (!row || !(usingKeys() || focusShows(event.target))) return;
+export function keepRowClear(
+  event: { target: EventTarget | null },
+  byKey = usingKeys() || focusShows(event.target as Element),
+) {
+  const row = (event.target as Element).closest("label");
+  if (!row || !byKey) return;
   let frames = SETTLING;
   const clear = () => {
     if (!row.contains(document.activeElement)) return;

@@ -172,6 +172,13 @@ const loaded = () =>
       import("./ImageControls"),
     ]);
   });
+/** Each item's picture in, or none to show, once its image is read (`AnnotationPicture`). */
+const pictured = () =>
+  waitFor(() =>
+    expect(
+      document.querySelectorAll("span.clover-entry-thumbnail:empty"),
+    ).toHaveLength(0),
+  );
 
 /**
  * An annotation's hotspot on the picture, by its name: its radio (`Annotations.tsx`),
@@ -2093,6 +2100,7 @@ describe("Canvas", () => {
         expect(
           within(menu).getByRole("radio", { name: "I. 54. Jahrgang" }),
         ).toBeInTheDocument();
+        await pictured();
       });
 
       it("is left to the search in a Root whose Manifest has one", async () => {
@@ -2514,14 +2522,6 @@ describe("Canvas", () => {
   });
   describe("Choice", () => {
     const xrayCanvas = choice.items as any[];
-    /** Each item's picture in, or none to show, once its image is read (`AnnotationPicture`). */
-    const pictured = () =>
-      waitFor(() =>
-        expect(
-          document.querySelectorAll("span.clover-entry-thumbnail:empty"),
-        ).toHaveLength(0),
-      );
-
     it("offers a choice control only when the Canvas has a Choice", async () => {
       const { rerender } = render(
         <Canvas canvases={book.items.slice(0, 1) as any} />,

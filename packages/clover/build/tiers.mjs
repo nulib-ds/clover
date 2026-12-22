@@ -238,8 +238,9 @@ const BAR_RULE = `:where(${BARS.map((name) => `.${name}`).join(",")}){background
  * the viewport's, which fills a box that clips what lies outside it (a recording's player
  * over it draws it again), and an entry's in Annotations, whose radio is out of sight.
  * Base.css draws each in the page's own colors, a dark edge and a light band
- * inside it, so one keeps 3:1 over any picture (1.4.11, C40), and in forced colors, where
- * no shadow is drawn, an outline. A page's look draws its own.
+ * inside it, so one keeps 3:1 over any picture (1.4.11, C40), and the same two in forced
+ * colors, where no shadow is drawn, as an outline over a border, over the picture too. A
+ * page's look draws its own.
  */
 export const FOCUSED_VIEWS = [
   ".clover-canvas-viewport:focus-visible",
@@ -252,7 +253,7 @@ export const FOCUSED_ENTRIES = [
 const FOCUS_RULE =
   `:where(${FOCUSED_VIEWS.join(",")})::after{box-shadow:inset 0 0 0 2px CanvasText,inset 0 0 0 4px Canvas}` +
   `:where(${FOCUSED_ENTRIES.join(",")}){outline:2px solid CanvasText;outline-offset:1px}` +
-  `@media (forced-colors:active){:where(${FOCUSED_VIEWS[0]}){outline:3px solid CanvasText;outline-offset:-3px}}`;
+  `@media (forced-colors:active){:where(${FOCUSED_VIEWS.join(",")})::after{border:5px solid Canvas;outline:3px solid CanvasText;outline-offset:-3px}}`;
 
 /**
  * Base.css says it is in the page, for the sheets that load with their parts' code (a
