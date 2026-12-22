@@ -26,7 +26,14 @@
  */
 import { parseAnnotationTarget } from "../../src/core/annotations";
 import { type Issue, unread } from "./engine";
-import { asList, asRecord, itemsOf, resourceId, resourceType } from "./iiif";
+import {
+  asList,
+  asRecord,
+  isAddress,
+  itemsOf,
+  resourceId,
+  resourceType,
+} from "./iiif";
 
 export type ContainerType = "Canvas" | "Timeline" | "Scene";
 
@@ -78,15 +85,6 @@ export const CONVERSATION_LABEL = "From this conversation";
 export const CONVERSATION_PAGE = "urn:clover-mcp:conversation";
 
 const CONTAINERS = new Set<string>(["Canvas", "Timeline", "Scene"]);
-
-/**
- * Whether a container's id is one an answer may say to the model: a web address, as IIIF
- * has every Canvas named, in the characters an address is written in and no longer than
- * one is. It is the publisher's own string, so anything else, words among it, is kept
- * from the model, as a resource's words are but in its summary.
- */
-export const isAddress = (id: string) =>
-  /^https?:\/\/[\w.~:/?#[\]@!$&'()*+,;=%-]{1,500}$/.test(id);
 
 const size = (value: unknown): number | undefined =>
   typeof value === "number" && Number.isFinite(value) && value > 0

@@ -13,6 +13,26 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Clover's MCP server never says it did what it did not read.** A key its tools do not
+  take was dropped without a word, and the answer said `ok`. At worst, a person was told
+  that something was marked when it was not: an annotation whose place came as
+  `"at": { "region": […] }`, as models write it as readily as a `region` beside its `text`,
+  went on the whole Canvas. That `at` is now read as its place. Any other key a tool, a
+  layout, a place or an annotation does not take is an error where it was given, with what
+  is taken there, and nothing is shown or written until it is put right: a `region` or a
+  `theme` beside `resource`, a `query` for `clover_suggest_layout`, a `format` for
+  `clover_export_layout`, a `caption` on a part. So are `parts` beside `viewer`, and a part
+  put in one that shows none of it, as a Label in a Body. A `style`, or a part's own prop,
+  given beside `part` or `element` is read as if it were in `props`, with a note.
+
+  Nothing to change. A `clover-layout.json` exported earlier is taken as it was, unless it
+  has a part inside one that never showed it: the answer names the part to move beside it.
+  What a host adds to every call of its own, such as `sessionId`, is passed over.
+
+  It adds 3.3 kB gzip to Clover's MCP command (250,570 B) and 3.4 kB to its service on AWS
+  Lambda (243,737 B). Budgets raised (`mcp/build/size-budget.json`): 252,000 B and
+  245,000 B.
+
 - **Clover's MCP server exports longer pages.** `clover_export_layout` refused
   `index.html` and `clover-layout.json` together for a page of ten Canvases made in a
   conversation, as it wrote the Manifest given as JSON three times, once with every

@@ -310,6 +310,54 @@ describe("Clover's agent tools on an MCP server", () => {
     await close();
   });
 
+  /*
+   * The SDK's own check would strip what a schema does not list, or refuse it with a
+   * protocol error; most hosts send it on as the model wrote it. Either way it reaches the
+   * engine, which says it. What is MCP's own is beside the arguments, never among them.
+   */
+  it("hands on what no schema lists, to be said, and nothing of the protocol's own", async () => {
+    const { client, close } = await connect({ fetch: answering() });
+    for (const [name, given, says] of [
+      ["clover_suggest_layout", { query: "3d" }, /takes `needs` and `res/],
+      [
+        "clover_compose_layout",
+        { parts: [{ part: "Body", caption: "a" }] },
+        /^A part takes `part`/,
+      ],
+      [
+        "clover_export_layout",
+        { parts: [{ part: "Body" }], format: "react" },
+        /Did you mean `formats`\?$/,
+      ],
+      [
+        PREVIEW_TOOL,
+        { resource: ADDRESS, region: [0, 0, 9, 9] },
+        /It goes in `at`/,
+      ],
+      [
+        PREVIEW_TOOL,
+        { resource: ADDRESS, annotations: [{ text: "a", xywh: "0,0,9,9" }] },
+        /^An annotation takes `text`/,
+      ],
+    ] as const) {
+      const result = await client.callTool({ name, arguments: given });
+      expect(result.isError, name).toBe(true);
+      const { issues } = answerOf(result) as { issues: { says: string }[] };
+      expect(issues, name).toHaveLength(1);
+      expect(issues[0].says, name).toMatch(says);
+    }
+    const plain = await client.callTool({
+      name: "clover_suggest_layout",
+      arguments: { needs: ["3d"], sessionId: "a1" },
+      _meta: { progressToken: 7 },
+    });
+    expect(plain.isError).toBeFalsy();
+    expect(answerOf(plain)).toEqual(
+      sent(await runTool("clover_suggest_layout", { needs: ["3d"] })),
+    );
+    await close();
+  });
+
   it("reads a resource for its structure alone, and passes on none of its words", async () => {
     const fetch = answering();
     const { client, close } = await connect({ fetch });

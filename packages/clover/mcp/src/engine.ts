@@ -9,11 +9,13 @@
  */
 export {
   ELEMENTS,
+  type Hints,
   type Issue,
   type Layout,
   MOST_BESIDE,
   TITLE_EACH,
   checkLayout,
+  hinted,
   isViewer,
   resourceText,
   unread,
@@ -40,6 +42,7 @@ export {
 export {
   type EngineTool,
   ENGINE_TOOLS,
+  argumentsOf,
   isEngineTool,
   layoutGiven,
   runTool,

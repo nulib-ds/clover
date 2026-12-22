@@ -1,4 +1,10 @@
 import { exportLayout } from "docs/lib/compose/export";
+import {
+  type Issue,
+  LAYOUT_TAKES,
+  goesInLayout,
+  unread,
+} from "docs/lib/compose/layout";
 import { readResource } from "docs/lib/compose/read-resource";
 import { suggest } from "docs/lib/compose/suggest";
 import { compose } from "docs/lib/compose/write";
@@ -48,6 +54,72 @@ export function layoutGiven(input: unknown): Record<string, unknown> {
   return isRecord(layout) ? { ...layout, ...beside } : given;
 }
 
+/** The flavors code is written in, as `clover_compose_layout` takes them. */
+export const FLAVORS = ["react", "html"] as const;
+
+/** What each of those tools takes, as its schema lists it (held by `tools.test.ts`). */
+export const TAKES: Record<EngineTool, Record<string, string>> = {
+  clover_suggest_layout: { needs: "", resource: "" },
+  clover_compose_layout: { ...LAYOUT_TAKES, flavor: "" },
+  clover_export_layout: { ...LAYOUT_TAKES, formats: "", title: "" },
+};
+
+/**
+ * What a host adds of its own to every call's arguments, whatever the tool: a name that
+ * starts with `_`, the ids it follows a call by, and the two others n8n's MCP client
+ * sends, `action` and `chatInput`. Passed over in silence, as the model that wrote the
+ * call never sent them and could not take them out. (MCP's own `_meta` is beside the
+ * arguments, not among them.)
+ */
+const HOSTS =
+  /^_|^(session|tool_?call|request|conversation|thread|chat|message|trace|run)_?id$|^(action|chatInput)$/i;
+
+/**
+ * What a tool was given of what it takes, and an error for each argument it does not
+ * (`unread`), but a host's own: a call is never answered as if one had been read. A tool
+ * whose schema says what it takes is still sent others, since few hosts hold a call to
+ * the schema, and until 2026-12-21 each was dropped: a `query` was answered as if nothing
+ * had been asked.
+ */
+export function argumentsOf(
+  tool: string,
+  input: unknown,
+  takes: Record<string, string>,
+  goes?: (key: string) => string | undefined,
+): { given: Record<string, unknown>; issues: Issue[] } {
+  const names = Object.keys(takes);
+  const all = Object.entries(isRecord(input) ? input : {}).filter(
+    ([key]) => names.includes(key) || !HOSTS.test(key),
+  );
+  return {
+    given: Object.fromEntries(all.filter(([key]) => names.includes(key))),
+    issues: unread(Object.fromEntries(all), "", `\`${tool}\``, takes, goes),
+  };
+}
+
+/** A layout's tool's arguments, the layout's own among them. */
+const layoutArguments = (
+  tool: "clover_compose_layout" | "clover_export_layout",
+  input: Record<string, unknown>,
+) => {
+  const inLayout = goesInLayout(input);
+  return argumentsOf(tool, input, TAKES[tool], (key) =>
+    // Left by its name where it is no object (`layoutGiven`).
+    key === "layout"
+      ? 'A layout is an object, by itself or as `layout`: { "parts": [{ "part": "Body" }] }.'
+      : inLayout(key),
+  );
+};
+
+/** An answer; or where the call gives what goes unread, that, with what else is wrong. */
+const answered = (
+  answer: { ok: true } | { ok: false; issues: Issue[] },
+  issues: Issue[],
+) =>
+  issues.length
+    ? { ok: false, issues: [...issues, ...(answer.ok ? [] : answer.issues)] }
+    : answer;
+
 /**
  * What one of those tools answers: plain data, a failure too (`ok: false`, with what is
  * wrong and how to put it right), never a thrown error but the caller's own cancel.
@@ -59,17 +131,33 @@ export async function runTool(
 ): Promise<unknown> {
   switch (name) {
     case "clover_suggest_layout": {
-      const given = isRecord(input) ? input : {};
+      const { given, issues } = argumentsOf(name, input, TAKES[name]);
+      if (issues.length)
+        return { ok: false, says: "What is asked for does not hold.", issues };
       if (given.resource === undefined) return suggest(given);
       // An address, a content state, or the resource itself, given whole as JSON.
       const read = await readResource(given.resource, { signal, fetch });
       return read.ok ? suggest(given, read) : read;
     }
     case "clover_compose_layout": {
-      const { flavor, ...layout } = layoutGiven(input);
-      return compose(layout, flavor === "html" ? "html" : "react");
+      // The title of an exported page, which its layout's file has: `checkLayout` says of it.
+      const { title, ...asked } = layoutGiven(input);
+      const { given, issues } = layoutArguments(name, asked);
+      const { flavor: named, ...layout } = given;
+      const flavor = FLAVORS.find(
+        (each) => each === String(named ?? "react").toLowerCase(),
+      );
+      if (!flavor)
+        issues.push({
+          level: "error",
+          at: "flavor",
+          says: "The flavors are react, and html, for Clover's web components.",
+        });
+      return answered(compose({ ...layout, title }, flavor ?? "react"), issues);
     }
-    case "clover_export_layout":
-      return exportLayout(layoutGiven(input));
+    case "clover_export_layout": {
+      const { given, issues } = layoutArguments(name, layoutGiven(input));
+      return answered(exportLayout(given), issues);
+    }
   }
 }

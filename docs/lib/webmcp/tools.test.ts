@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { catalog } from "docs/lib/compose/catalog";
-import { ENGINE_TOOLS, runTool } from "docs/lib/compose/run";
+import { ENGINE_TOOLS, TAKES, runTool } from "docs/lib/compose/run";
 import { needWords } from "docs/lib/compose/suggest";
 import {
   DRAWN_WAIT,
@@ -11,7 +11,7 @@ import {
   snapshot,
   subscribe,
 } from "./preview-store";
-import { run } from "./run";
+import { PREVIEW_TAKES, run } from "./run";
 import {
   DESCRIPTION_MOST,
   NAME_MOST,
@@ -173,6 +173,55 @@ describe("agentTools", () => {
       ).not.toMatch(/browser|this page|docs page|WebMCP|preview/i);
       // The page answers them as the engine does, and adds nothing of its own.
       expect(await run(name, {})).toEqual(await runTool(name, {}));
+    }
+  });
+
+  /*
+   * What a tool does not take is refused by the names `run.ts` holds, never by the schema,
+   * so the two name the same: an input added to one is added to the other.
+   */
+  it("takes what each schema says it takes, by the names a call is held to", () => {
+    for (const { name, inputSchema } of tools)
+      expect(Object.keys(inputSchema.properties as object), name).toEqual(
+        Object.keys(
+          name === "clover_preview_layout" ? PREVIEW_TAKES : TAKES[name],
+        ),
+      );
+  });
+
+  it("says what a preview does not take, and draws nothing", async () => {
+    const page = frame("/docs/composing", "drawn");
+    try {
+      const said = async (input: unknown) => {
+        const answer = (await run("clover_preview_layout", input)) as {
+          ok: boolean;
+          issues?: { at: string; says: string }[];
+        };
+        expect(answer.ok, JSON.stringify(input)).toBe(false);
+        expect(snapshot().shown).toBeNull();
+        return answer.issues!.map(({ at, says }) => [at, says]);
+      };
+      const PREVIEW =
+        "`clover_preview_layout` takes `layout`, `capability` and `reveal`, and nothing else.";
+      expect(await said({ need: "3d" })).toEqual([["need", PREVIEW]]);
+      expect(
+        await said({ resource: "https://example.org/manifest.json" }),
+      ).toEqual([
+        ["resource", expect.stringMatching(/It goes in `layout`, as clover_/)],
+      ]);
+      // In the layout, the engine says it, as it does of one to write.
+      expect(
+        await said({ layout: { parts: [{ part: "Body" }], columns: 2 } }),
+      ).toEqual([["columns", expect.stringMatching(/^A layout takes /)]]);
+      // A host's own is passed over.
+      expect(
+        await run("clover_preview_layout", {
+          capability: "3d",
+          sessionId: "a1",
+        }),
+      ).toMatchObject({ ok: true });
+    } finally {
+      page.remove();
     }
   });
 

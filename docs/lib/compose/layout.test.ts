@@ -2,14 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import {
   CONTROLS_NOTE,
+  LAYOUT_TAKES,
   type LayoutNode,
   MOST_BESIDE,
   TITLE_EACH,
+  TITLE_NOTE,
   checkLayout,
   closest,
   layoutSchema,
   titled,
   toggledIds,
+  unread,
 } from "./layout";
 import { catalog } from "./catalog";
 
@@ -583,6 +586,320 @@ describe("checkLayout", () => {
     expect(checkLayout(panel()).issues).toEqual([]);
   });
 
+  /*
+   * Each of these was dropped without a word, and the layout said to hold, until
+   * 2026-12-21: what a page then showed was not what was asked for, and nothing said so.
+   */
+  describe("what is given that goes unread", () => {
+    const A_PART =
+      "A part takes `part`, `props` (`id`, `className`, `style`, and its own) and `children`, and nothing else.";
+    const AN_ELEMENT =
+      "An element takes `element`, `props` (`id`, `className` and `style`) and `children`, and nothing else.";
+    const A_LAYOUT =
+      "A layout takes `resource`, `resources`, `viewer`, `root` and `parts`, and nothing else.";
+    const BODY = { part: "Body" };
+
+    it("reads a prop beside `props` as one of them, a style most of all, and says where it goes", () => {
+      const read = (node: Record<string, unknown>) => {
+        const { ok, layout, issues } = checkLayout({ parts: [node] });
+        expect(ok, JSON.stringify(node)).toBe(true);
+        expect(
+          issues.map(({ level }) => level),
+          JSON.stringify(node),
+        ).not.toContain("error");
+        return { node: (layout as { parts: unknown[] }).parts[0], issues };
+      };
+      const style = { height: 320 };
+      expect(read({ part: "Body", style })).toEqual({
+        node: { part: "Body", props: { style } },
+        issues: [
+          {
+            level: "note",
+            at: "parts[0].style",
+            says: "Read `style` as one of its props: it goes in `props`.",
+          },
+        ],
+      });
+      expect(
+        read({ element: "aside", style, id: "side", children: [BODY] }).node,
+      ).toEqual({
+        element: "aside",
+        props: { style, id: "side" },
+        children: [BODY],
+      });
+      // By any name a prop has, with the props it is beside.
+      expect(
+        read({
+          part: "Items",
+          layout: "Grid",
+          class: "all",
+          "thumbnail-size": 240,
+          props: { labels: false },
+        }).node,
+      ).toEqual({
+        part: "Items",
+        props: {
+          layout: "grid",
+          className: "all",
+          thumbnailSize: 240,
+          labels: false,
+        },
+      });
+      // Said twice alike, it is the same thing.
+      expect(read({ part: "Body", style, props: { style } }).node).toEqual({
+        part: "Body",
+        props: { style },
+      });
+      // As the Viewer's are, beside its template.
+      expect(
+        checkLayout({ viewer: { template: "gallery", summary: false, style } })
+          .layout,
+      ).toEqual({
+        viewer: { template: "Gallery", props: { summary: false, style } },
+      });
+      const address = "https://example.org/manifest.json";
+      expect(checkLayout({ viewer: { iiifContent: address } }).layout).toEqual({
+        resource: address,
+        viewer: {},
+      });
+    });
+
+    it("refuses one given twice that differs, and one whose value is wrong", () => {
+      expect(
+        errors({
+          parts: [
+            {
+              part: "Body",
+              style: { height: 320 },
+              props: { style: { height: 200 } },
+            },
+          ],
+        }),
+      ).toEqual([
+        {
+          level: "error",
+          at: "parts[0].style",
+          says: "`style` is given twice, in `props` and beside it, and the two differ: give it once, in `props`.",
+        },
+      ]);
+      expect(errors({ parts: [{ part: "Items", layout: "gird" }] })).toEqual([
+        expect.objectContaining({
+          at: "parts[0].layout",
+          says: "Items' `layout` is one of slider, list, grid, masonry, pager.",
+        }),
+      ]);
+      expect(
+        errors({ viewer: { template: "Document", gap: "l" } })[0],
+      ).toMatchObject({
+        at: "viewer.gap",
+        says: expect.stringMatching(/Gallery's: Document does not read it/),
+      });
+    });
+
+    it("says any other key at its place, with what is taken there and where it goes", () => {
+      const said = (node: Record<string, unknown>) =>
+        errors({ parts: [node] }).map(({ at, says }) => [at, says]);
+      const at = (key: string) => `parts[0].${key}`;
+      expect(said({ part: "Body", caption: "The wave" })).toEqual([
+        [at("caption"), A_PART],
+      ]);
+      expect(said({ part: "Body", width: "50%" })).toEqual([
+        [
+          at("width"),
+          `${A_PART} CSS goes in \`style\`, in its \`props\`: { "style": { "width": "50%" } }.`,
+        ],
+      ]);
+      expect(said({ part: "Items", layot: "grid" })).toEqual([
+        [at("layot"), `${A_PART} Did you mean \`layout\`, in its \`props\`?`],
+      ]);
+      expect(said({ part: "Body", prop: {} })).toEqual([
+        [at("prop"), `${A_PART} Did you mean \`props\`?`],
+      ]);
+      // An empty element was all a page showed of its words.
+      const VALUE =
+        'Words of the page\'s own are a Value: { "part": "Value", "props": { "value": "…" } }.';
+      expect(said({ element: "div", text: "My words" })).toEqual([
+        [at("text"), `${AN_ELEMENT} ${VALUE}`],
+      ]);
+      // Another word for one that is taken is told what is, and nothing nearer.
+      expect(said({ part: "Body", name: "The wave" })).toEqual([
+        [at("name"), A_PART],
+      ]);
+      expect(said({ element: "div", parts: [BODY] })).toEqual([
+        [at("parts"), AN_ELEMENT],
+      ]);
+      expect(errors({ viewer: { name: "Document" } })).toEqual([
+        {
+          level: "error",
+          at: "viewer.name",
+          says: "The Viewer takes `template` and `props` (`id`, `className`, `style`, and its own), and nothing else.",
+        },
+      ]);
+      expect(
+        errors({ viewer: { template: "Document", colors: "red" } }),
+      ).toEqual([
+        expect.objectContaining({
+          at: "viewer.colors",
+          says: expect.stringMatching(
+            /^The Viewer takes `template` and `props` .*, and nothing else\./,
+          ),
+        }),
+      ]);
+      // Deeper in, each at its own place; and given nothing, a key is not given.
+      expect(
+        errors({
+          parts: [
+            { element: "aside", children: [{ part: "Label", caption: "a" }] },
+          ],
+        }).map((issue) => issue.at),
+      ).toEqual(["parts[0].children[0].caption"]);
+      expect(
+        checkLayout({ parts: [{ part: "Body", caption: null }] }).issues,
+      ).toEqual([]);
+    });
+
+    it("writes a Value of the page's own words, as it says to", () => {
+      const checked = checkLayout({
+        parts: [{ part: "Value", props: { value: "My words" } }],
+      });
+      expect(checked).toMatchObject({ ok: true, issues: [] });
+    });
+
+    it("refuses a node that is a part and an element", () => {
+      expect(errors({ parts: [{ part: "Items", element: "aside" }] })).toEqual([
+        expect.objectContaining({
+          at: "parts[0]",
+          says: expect.stringMatching(
+            /^A node is a part or an element, not both/,
+          ),
+        }),
+      ]);
+    });
+
+    it("refuses what is put in a part that shows none of it, or only some", () => {
+      const said = (part: string, ...children: LayoutNode[]) =>
+        errors({ parts: [{ part, children }] }).map(({ at, says }) => [
+          at,
+          says,
+        ]);
+      const label: LayoutNode = { part: "Label" };
+      const at = "parts[0].children";
+      expect(said("Label", BODY)).toEqual([
+        [
+          at,
+          "A layout puts nothing in Label: put `Body` beside it, not in it.",
+        ],
+      ]);
+      expect(said("Body", label, { element: "div" })).toEqual([
+        [
+          at,
+          "A layout puts only a PanelToggle in Body: put `Label`, `div` beside it, not in it.",
+        ],
+      ]);
+      expect(said("Provider", label)).toEqual([
+        [
+          at,
+          "A layout puts only a Logo in Provider: put `Label` beside it, not in it.",
+        ],
+      ]);
+      // What each does show, it takes.
+      expect(
+        said("Body", { part: "PanelToggle", props: { controls: "side" } }),
+      ).toEqual([]);
+      expect(said("Provider", { part: "Logo" })).toEqual([]);
+      expect(said("ReadMore", { element: "div" })).toEqual([]);
+      expect(said("Panel")).toEqual([]);
+    });
+
+    it("says a key at a layout's top that is none of a layout's, and where it goes", () => {
+      const said = (given: Record<string, unknown>) =>
+        errors({ parts: [BODY], ...given }).map(({ at, says }) => [at, says]);
+      expect(said({ columns: 2 })).toEqual([["columns", A_LAYOUT]]);
+      expect(said({ theme: "dark" })).toEqual([
+        [
+          "theme",
+          `${A_LAYOUT} A look is CSS, in the \`style\` of the Root (\`root\`) or of the Viewer (its \`props\`): { "--clover-color-accent": "#4e2a84", "fontFamily": "Georgia, serif" }.`,
+        ],
+      ]);
+      expect(said({ manifest: "https://example.org/manifest.json" })).toEqual([
+        ["manifest", A_LAYOUT],
+      ]);
+      expect(said({ language: "fr", style: {} })).toEqual([
+        ["language", `${A_LAYOUT} It is the Root's: it goes in \`root\`.`],
+        ["style", `${A_LAYOUT} It is the Root's: it goes in \`root\`.`],
+      ]);
+      expect(errors({ viewer: {}, panelLayout: "accordion" })).toEqual([
+        expect.objectContaining({
+          at: "panelLayout",
+          says: `${A_LAYOUT} It is the Viewer's: it goes in \`viewer\`, in its \`props\`.`,
+        }),
+      ]);
+      // Alone, it is said beside what a layout is.
+      expect(errors({ template: "Document" }).map(({ at }) => at)).toEqual([
+        "template",
+        "",
+      ]);
+      // A tool that takes more beside a layout says so in its own words.
+      expect(
+        checkLayout({ parts: [BODY], at: {} }, (key) =>
+          key === "at" ? "It goes beside `layout`." : undefined,
+        ).issues,
+      ).toEqual([
+        expect.objectContaining({
+          at: "at",
+          says: `${A_LAYOUT} It goes beside \`layout\`.`,
+        }),
+      ]);
+    });
+
+    it("takes the Viewer or parts, never both, each as it is given", () => {
+      for (const [at, given] of [
+        ["parts", { parts: [BODY] }],
+        ["root", { root: { language: "fr" } }],
+        ["parts", { parts: [BODY], root: { language: "fr" } }],
+      ] as const)
+        expect(errors({ viewer: {}, ...given })).toEqual([
+          {
+            level: "error",
+            at,
+            says: "A layout is the Viewer (`viewer`), which takes its props in `props`, or parts of your own in a Root (`parts`, `root`), never both: leave one out.",
+          },
+        ]);
+      // Every key of the schema filled in, those with nothing in them are not given.
+      expect(checkLayout({ viewer: {}, parts: [], root: {} })).toMatchObject({
+        ok: true,
+        layout: { viewer: {} },
+      });
+      expect(checkLayout({ viewer: null, parts: [BODY] })).toMatchObject({
+        ok: true,
+        layout: { parts: [BODY] },
+      });
+      // Text for the Viewer, or a template that is none, was the Default without a word.
+      expect(errors({ viewer: "document" })).toEqual([
+        {
+          level: "error",
+          at: "viewer",
+          says: 'The Viewer is an object: { "template": "Document" }.',
+        },
+      ]);
+      expect(errors({ viewer: { template: 3 } })).toEqual([
+        {
+          level: "error",
+          at: "viewer.template",
+          says: "The templates are Default, Document, Gallery.",
+        },
+      ]);
+    });
+
+    it("takes the title of the page an export writes, as its layout's file has it, and says nothing shows it", () => {
+      expect(checkLayout({ title: "A page", parts: [BODY] })).toEqual({
+        ok: true,
+        layout: { parts: [BODY] },
+        issues: [{ level: "note", at: "title", says: TITLE_NOTE }],
+      });
+    });
+  });
+
   it("says what a layout is when it is not one", () => {
     expect(errors(null)[0].says).toBe("A layout is an object.");
     expect(errors({})[0].says).toMatch(/Give `parts`/);
@@ -608,7 +925,52 @@ describe("closest", () => {
   });
 });
 
+describe("unread", () => {
+  const TAKES = { canvas: "1 is the first", region: "", time: "" };
+
+  it("is an error for each key given that is not taken, at its place", () => {
+    expect(unread({ regoin: 1, canvas: 2 }, "at", "A place", TAKES)).toEqual([
+      {
+        level: "error",
+        at: "at.regoin",
+        says: "A place takes `canvas` (1 is the first), `region` and `time`, and nothing else. Did you mean `region`?",
+      },
+    ]);
+    expect(
+      unread({ query: 1, page: 2 }, "", "It", { needs: "" }).map(
+        ({ at, says }) => [at, says],
+      ),
+    ).toEqual([
+      ["query", "It takes `needs`, and nothing else."],
+      ["page", "It takes `needs`, and nothing else."],
+    ]);
+  });
+
+  it("never offers a key that is given already, nor finds one that is given nothing", () => {
+    expect(
+      unread({ regoin: 1, region: 2 }, "", "A place", TAKES)[0].says,
+    ).not.toMatch(/Did you mean/);
+    expect(
+      unread({ regoin: null, other: undefined }, "", "A place", TAKES),
+    ).toEqual([]);
+  });
+
+  it("says where a key goes that is known to go somewhere else, in place of the nearest", () => {
+    expect(
+      unread({ regoin: 1, area: 2 }, "", "A place", TAKES, (key) =>
+        key === "area" ? "It is a region." : undefined,
+      ).map(({ says }) => says.replace(/^.*else\. /, "")),
+    ).toEqual(["Did you mean `region`?", "It is a region."]);
+  });
+});
+
 describe("layoutSchema", () => {
+  it("says what a layout takes at its top, as the check does", () => {
+    expect(Object.keys(layoutSchema().properties)).toEqual(
+      Object.keys(LAYOUT_TAKES),
+    );
+  });
+
   it("lists the catalog's parts and templates for a tool's input", () => {
     const schema = layoutSchema();
     expect(schema.$defs.node.properties.part.enum).toEqual(

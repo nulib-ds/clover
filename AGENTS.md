@@ -2844,6 +2844,15 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   Panel holding what is in no Tab is refused, with the Tab to write, as a tab's name is
   the page's to give, as an Inset's is (`NEEDS`). A Split with one pane, with no handle,
   or with no size is left as it is: each lays out.
+- Nothing a call gives goes unread in silence (2026-12-21): a key a tool, a layout, a node,
+  a place or an annotation does not take is an error at its place, naming what is taken
+  there and, where it belongs elsewhere, where it goes (`unread`, `hinted`, `layout.ts`;
+  `argumentsOf`, `run.ts`), never a note, which models pass over. So is a part put in one
+  that shows none of it (`HOLDS`, `catalog.ts`). Until then each was dropped and answered
+  `ok`, and a mark meant for a region went on the whole Canvas. Two are no error: a
+  `style`, or a part's own prop, beside `part` or `element` is read as one of its `props`,
+  with a note, as it can mean nothing else; and what a host adds to every call of its own
+  (n8n's `sessionId`, a name that starts with `_`) is passed over.
 - Comparing is resources side by side (2026-12-06): a layout takes `resources`, two to
   four addresses (`MOST_BESIDE`: each loads apart, and a browser keeps only so many WebGL
   contexts), in place of `resource`, and is written once for each, in a Root or a Viewer
@@ -3169,6 +3178,7 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   - A new part: its element spec, as every part has, puts it in the catalog. Then a page in
     the docs' menu, or a line in `DOCUMENTED_ON`, and a line in `capabilities.ts`; in
     `INSIDE` if it sits only inside another part, which then holds nothing else; in
+    `HOLDS` if it shows what is put in it, in React and as an element alike; in
     `ENTRY`, with its entry point's source in `catalog.test.ts`, if it comes from a new
     entry point. A property part (in the Primitives menu, its `of` reading the Manifest) is named for the IIIF property it reads
     (`RequiredStatement` reads `requiredStatement`). `catalog.test.ts` says which is
@@ -3233,6 +3243,9 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
     resource wrote it, and in `hasOf` (`suggest.ts`) the capability it shows, with its
     evidence in Clover's words. `structure.test.ts`'s resource of marked words must still
     come through clean.
+  - A new argument of a tool: its schema, and its name in `TAKES` (`run.ts`), or
+    `PREVIEW_TAKES` for the page's preview, as what they do not name is refused
+    (`tools.test.ts` holds the two together).
   - A new tool, with Mat's agreement: a name in `TOOL_NAMES`, a definition in
     `agentTools()` (`tools.ts`), its description and schema from the catalog, never lists
     written into it, and a case in `run.ts` that works through the engine

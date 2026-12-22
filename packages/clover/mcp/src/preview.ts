@@ -50,6 +50,7 @@
  * homepage's playground.
  */
 import {
+  type Hints,
   type Issue,
   type Layout,
   type ToolDefinition,
@@ -62,12 +63,14 @@ import {
   TITLE_EACH,
   addressOf,
   agentTools,
+  argumentsOf,
   checkLayout,
   collectionOf,
   decodeContentState,
   encodeContentState,
   fit,
   gatheredOf,
+  hinted,
   indefinite,
   isViewer,
   jsonOf,
@@ -86,6 +89,7 @@ import {
   asRecord,
   describeWork,
   flattenLabel,
+  isAddress,
   projectWork,
   resourceType,
   type IIIFLabel,
@@ -100,7 +104,6 @@ import {
   MOST_ANNOTATIONS,
   annotationOf,
   beginningAt,
-  isAddress,
   isVersion2,
   noPlaces,
   noStart,
@@ -243,6 +246,41 @@ export const previewTool = (): ToolDefinition => {
     annotations: { readOnlyHint: true, untrustedContentHint: true },
   };
 };
+
+/** What the tool takes, by its schema's own names. */
+let takes: Record<string, string> | undefined;
+const previewTakes = () =>
+  (takes ??= Object.fromEntries(
+    Object.keys(previewTool().inputSchema.properties as object).map((name) => [
+      name,
+      "",
+    ]),
+  ));
+
+/** What sits in one of those, given beside them or in a `layout`. */
+const INSIDE_HINTS: Hints = [
+  [
+    /^(canvas|page|region|xywh|bbox|time|start|end)$/i,
+    'It goes in `at`, an argument of its own: { "canvas": 2, "region": [x, y, width, height], "time": [from, to] }.',
+  ],
+  [
+    /^(theme|accent|fonts?|colou?rs?|palette|look)$/i,
+    'It goes in `styling`, an argument of its own: { "theme": "dark", "accent": "#4e2a84", "font": "Georgia, serif" }.',
+  ],
+];
+
+/** And what sits in a `layout`, given beside it. */
+const HINTS: Hints = [
+  ...INSIDE_HINTS,
+  [
+    /^(viewer|template|root|parts)$/,
+    'It goes in `layout`: { "viewer": { "template": "Document" } }, or { "parts": [{ "part": "Body" }] }.',
+  ],
+  [
+    /^(title|label|heading|caption)$/i,
+    "What is shown is titled by its resource's own label.",
+  ],
+];
 
 export interface PreviewContext {
   /** What reads a resource: the server's own, which keeps to what it may read. */
@@ -596,8 +634,13 @@ export async function preview(
   input: unknown,
   { fetch, signal, apps }: PreviewContext,
 ): Promise<Previewed> {
-  const asked = asRecord(input) ?? {};
-  const issues: Issue[] = [];
+  // What the tool takes of what it was given, and what goes unread, said with the rest.
+  const { given: asked, issues } = argumentsOf(
+    PREVIEW_TOOL,
+    input,
+    previewTakes(),
+    hinted(HINTS),
+  );
   const wrong = (at: string, says: string) => {
     issues.push({ level: "error", at, says });
   };
@@ -653,11 +696,12 @@ export async function preview(
   const restyled: Restyled = given(asked.styling)
     ? restyle(asked.styling, wrong)
     : { notes: [] };
-  if (issues.length) return fail("What to show does not hold.");
-  if (!given(asked.layout) && !resource && !several)
+  // Nothing to show is said before what goes unread, which may be what was meant to be.
+  if (!given(asked.layout) && !resource && !given(asked.resources))
     return fail(
       "Give a `resource` to show, a `layout` to show it in, or both.",
     );
+  if (issues.length) return fail("What to show does not hold.");
   // What to draw as an answer is in one resource, which a Root or the Viewer opens.
   const answers = (["at", "annotations", "compare"] as const).filter((key) =>
     given(asked[key]),
@@ -680,8 +724,14 @@ export async function preview(
   // What the engine put right in the layout given, each said at its place. The plan's own
   // check reads the layout as it was put right, and finds none of it.
   let righted: string[] = [];
+  // An exported page's title, which its layout's file has: nothing shows it here.
+  const { title } = asRecord(asked.layout) ?? {};
   if (given(asked.layout)) {
-    const checked = checkLayout(asked.layout);
+    const checked = checkLayout(asked.layout, (key) =>
+      Object.keys(previewTakes()).includes(key)
+        ? "It goes beside `layout`, not in it."
+        : hinted(INSIDE_HINTS)(key),
+    );
     if (!checked.ok || !checked.layout) {
       issues.push(...checked.issues);
       return fail("The layout does not hold.");
@@ -1133,7 +1183,10 @@ export async function preview(
     const named = whole ? [] : [...openings, ...annotated];
     if (named.some(({ container }) => !isAddress(container.id)))
       return { says: LAYOUT_UNNAMED };
-    const told = givenBack(plan.layout, ours);
+    const told = {
+      ...(typeof title === "string" && { title }),
+      ...givenBack(plan.layout, ours),
+    };
     if (JSON.stringify(told).length > LAYOUT_MOST) return { says: LAYOUT_LONG };
     if (gathered.length)
       return {

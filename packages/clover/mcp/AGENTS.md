@@ -609,7 +609,11 @@ tool, `clover_preview_layout`, is the next section's.
 - **A tool's input is the engine's to check, never the SDK's** (`UNCHECKED`): the engine
   takes any input and says what is wrong in words an agent can act on, where a schema's
   refusal says only that the input did not match. The schema is still given to the
-  agent as the docs define it.
+  agent as the docs define it. So what no schema lists reaches the engine too, and none of
+  it goes unread in silence (2026-12-21): an argument a tool does not take is refused
+  (`argumentsOf`, `docs/lib/compose/run.ts`), but for a host's own, which n8n, for one,
+  adds to every call. The preview's own arguments are read from its schema
+  (`previewTakes`), so one added there is taken with no more.
 - **Annotations**: `readOnlyHint` as the docs define it, and `openWorldHint` where the
   docs mark a tool `untrustedContentHint`, its nearest in MCP: such a tool reads a
   resource from wherever it is.
@@ -776,6 +780,11 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   their ids, sizes and durations alone; `placeOf` and `annotationOf` hold a Canvas to
   being one of them, a region to its width and height, a time to its duration, an
   annotation's text to `MOST_TEXT` characters and their number to `MOST_ANNOTATIONS`).
+  Each is held to what it takes, too (the engine's `unread`; 2026-12-21): an annotation's
+  place is read beside its `text` or in an `at` of its own, as models write both, and
+  refused where the two differ; any other key is an error at its place, naming what is
+  taken there. Until then a place by another name was dropped, the whole Canvas was marked
+  in its stead, and the answer said it held.
   What does not hold is `ok: false` with an issue at each place and how to put it
   right, marked `isError`, with no view: nothing is shown. What the engine puts right
   itself, a Split whose sides are in no SplitPane among it (the root `AGENTS.md`, "Agent
@@ -786,7 +795,7 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   summary, one string of a publisher's is said, a Canvas's id, beside its size and where
   the layout given back opens at one or has an annotation on one ("The size of each
   Canvas is said", "The layout shown is given back"), and only where it is a web address
-  and nothing else (`isAddress`, `places.ts`: `http:` or `https:`, the characters an
+  and nothing else (`isAddress`, `iiif.ts`: `http:` or `https:`, the characters an
   address is written in, 500 at the most), since a publisher may write anything there.
   Everywhere, the answer names a Canvas by its place, 1 the first.
 - **The size of each Canvas is said** (`canvases` of each resource in the answer;
@@ -1143,7 +1152,13 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   4.16.5), over both, with no trim found that kept them. The budgets are now 247,000 B
   and 240,000 B. Opening at a place the call names wherever the resource
   begins, and saying where a search goes on from it (the same day), added some 0.24 kB to
-  each: 246,514 B and 239,560 B, within both.
+  each: 246,514 B and 239,560 B, within both. An export's longer pages (#541) took them to
+  247,267 B and 240,327 B, and their budgets to 248,000 B and 241,000 B. Saying what goes
+  unread (`unread`, `propsGiven`, `shownBy` and `goesInLayout`, `docs/lib/compose/layout.ts`,
+  over half of it; `argumentsOf`, `run.ts`; and what is said of a place and of the
+  preview's arguments) added 3.3 kB and 3.4 kB the same day, once tables of other words
+  for each key (`bbox` for `region`) were left out, as each message lists what is taken:
+  250,570 B and 243,737 B, over both, which are now 252,000 B and 245,000 B.
   Measured that day on Node 24, as Lambda runs it, it loads in 42 ms, and the most one
   request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB, which
   the function's 1,024 MB holds.

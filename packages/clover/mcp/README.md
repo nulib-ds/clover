@@ -139,10 +139,11 @@ where to look. One call may carry several of these:
   resource's own beginning holds. A search in the same call then goes to its first
   result: on that Canvas, or where it has none, the first of all. The answer gives each
   Canvas's size to measure a region and a time by (below).
-- `annotations`: annotations made in the conversation, each plain text at a place. They
-  are listed in a page of their own, labeled "From this conversation", apart from the
-  resource's. Given with no `at`, the view opens at the first, picked, with its words
-  beside its region, and goes on to each.
+- `annotations`: annotations made in the conversation, each plain text at a place, given
+  beside its `text` or as an `at` of its own. They are listed in a page of their own,
+  labeled "From this conversation", apart from the resource's. Given with no `at` beside
+  them, the view opens at the first, picked, with its words beside its region, and goes
+  on to each.
 - `compare`: two to four places in one resource, side by side.
 - `styling`: a look, only where you ask for one or suggest it: `theme` (`"dark"` or
   `"light"`), `accent` (a color as a hex, `"#4e2a84"`) and `font` (families, as CSS
@@ -191,9 +192,11 @@ not to be known, never to be missing.
 Each is checked before anything is shown: a layout as `clover_compose_layout` checks
 one, and a place or an annotation against the resource's own Canvases, their sizes and
 their durations. What does not hold is answered with what is wrong at each place, and
-nothing is shown; a note says where a layout was put right. Nothing is written to the
-resource: a place is a IIIF content state, and the annotations are an AnnotationPage the
-Viewer is given.
+nothing is shown; a note says where a layout was put right. A key the tool does not take,
+in the call or in a layout, a place or an annotation, does not hold either: the answer
+names those it takes, and never says it did what it did not read. Nothing is written to
+the resource: a place is a IIIF content state, and the annotations are an AnnotationPage
+the Viewer is given.
 
 What is shown follows the host: its light or dark theme, in Clover's colors for it, on
 the host's own background, and in the host's font. Its round controls are as Clover's

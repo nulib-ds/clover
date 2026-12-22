@@ -11,6 +11,7 @@ import {
   UNTITLED,
   exportLayout,
 } from "./export";
+import { TITLE_NOTE } from "./layout";
 import { compose } from "./write";
 
 const SERIES =
@@ -482,8 +483,11 @@ describe("exportLayout", () => {
     expect(saved.title).toBe("A film and its transcript");
     expect(exportLayout(saved)).toEqual(answer);
     expect(about).toContain("attach it to a conversation to change the page");
-    // The other tools take the file as it is too.
-    expect(compose(saved, "react")).toEqual(compose(STYLED, "react"));
+    // The other tools take the file as it is too, and say the title is an export's.
+    expect(compose(saved, "react")).toEqual({
+      ...compose(STYLED, "react"),
+      notes: [{ level: "note", at: "title", says: TITLE_NOTE }],
+    });
     // A page given no title has none in its file, which says so again as it comes back.
     const untitled = exported(STYLED);
     expect(
