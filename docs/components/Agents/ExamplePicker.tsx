@@ -4,6 +4,7 @@ import React, { useId } from "react";
 
 import { example } from "docs/lib/example";
 import { closePreview } from "docs/lib/webmcp/preview-store";
+import { chooseByArrow } from "../../../packages/clover/src/ui/radioKeys";
 
 import styles from "./Agents.module.css";
 import { choose, useChosen } from "./chosen";
@@ -54,6 +55,7 @@ export function ExamplePicker() {
                 closePreview();
                 choose(each.key);
               }}
+              onKeyDown={chooseByArrow}
             />
             <span className={styles.pickThumb} aria-hidden="true">
               {/* A static export, images unoptimized: next/image adds nothing. */}

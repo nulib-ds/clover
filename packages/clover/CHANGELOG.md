@@ -11,7 +11,30 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- **`chooseByArrow`**, for radio buttons of your own in React: as their `onKeyDown`, the
+  arrow keys choose as they do in Clover's own menus, and the focus shows in Safari too. A
+  copy of the Document template takes it from `@nulib/clover` with the rest.
+
 ### Fixed
+
+- **The focus ring stays in Safari's menus.** In Safari, the ring went at the first arrow
+  key in every set of choices: a Choice's Views, a recording's Captions, the languages in
+  About and in a Transcript, and Document's page layout. The arrow keys chose as they
+  should, with nothing to say where the focus was. Each choice they reach shows it now
+  (WCAG 2.4.7), and so does each row of the Canvas's Annotations menu, which showed none
+  once the image had been pressed. In Safari the keys also go around from either end of
+  the choices to the other, and Left and Right follow the direction of a page read right
+  to left, as in Chrome and Firefox. Nothing to change.
+
+  It adds 0.5 kB gzip to a recording's first view and to `<clover-viewer>` in Document,
+  0.3 kB to Document in React, and next to nothing elsewhere.
+
+  With the other changes here, budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`): the Document template 94,000 B gzip, 114,250 to first view;
+  a recording's first view 57,650; `<clover-viewer>` 142,300, and 162,900 in Document; the
+  layout page 140,200; and a `<clover-canvas>` alone 98,700.
 
 - **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
   Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved
@@ -21,8 +44,7 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   all. Each row comes to rest whole now, in every browser (WCAG 2.4.11), and so does a
   language's, in a menu of them. Nothing to change.
 
-  It adds next to nothing to what a page loads. The Document template's budget is raised
-  to the next 50 B over what is measured, 93,750 B gzip (`build/size-budget.json`).
+  It adds next to nothing to what a page loads.
 
 - **An annotation in focus shows its whole focus ring.** In the Annotations list and the
   Canvas's annotations menu, the ring around an entry that was not picked was cut off at

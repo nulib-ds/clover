@@ -157,7 +157,7 @@ describe("keepRowClear", () => {
     expect(row.scrollIntoView).not.toHaveBeenCalled();
   });
 
-  // WebKit shows no focus an arrow key moved where a press brought it first.
+  // Safari before 18.4 shows no focus an arrow key moved where a press brought it first.
   it("brings it into sight for an arrow key's focus, which shows or not", () => {
     const { radio, row } = list();
     vi.spyOn(radio, "matches").mockReturnValue(false);
@@ -168,7 +168,8 @@ describe("keepRowClear", () => {
     expect(row.scrollIntoView).toHaveBeenCalledWith(nearest);
   });
 
-  // WebKit never shows the focus of a plain radio its own arrow keys move.
+  // As a menu does: the keys of a radio that chooses are not among those in use, and
+  // Safari before 18.4 may not show the focus they move.
   it("takes a list's word for what brought the focus: a key, or a press", () => {
     const { radio, row } = list();
     vi.spyOn(radio, "matches").mockReturnValue(true);

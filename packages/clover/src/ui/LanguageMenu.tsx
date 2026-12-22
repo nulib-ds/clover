@@ -7,6 +7,7 @@ import { languageCode } from "../i18n/languageCode";
 import { useCloverTranslation } from "../i18n/useCloverTranslation";
 import { Chevron } from "./Chevron";
 import { LanguagesGlyph } from "./LanguagesGlyph";
+import { chooseByArrow } from "./radioKeys";
 import { Tip } from "./Tip";
 import { useUniqueId } from "./useUniqueId";
 
@@ -104,6 +105,7 @@ export default function LanguageMenu({
                   name={`${button}-language`}
                   checked={tag === chosen}
                   onChange={() => onChange(tag)}
+                  onKeyDown={chooseByArrow}
                 />
                 <span {...languageProps(tag)}>{autonym(tag)}</span>
               </label>

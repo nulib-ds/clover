@@ -393,20 +393,21 @@ test.describe("a recording's annotations", () => {
     await page.getByRole("button", { name: "Annotations" }).last().click();
     const listed = page.locator("li.clover-annotations-entry > input");
     await expect.poll(async () => listed.count()).toBeGreaterThan(2);
-    // The first, picked: the film opens past its still, there, and is not started.
+    // The first, picked: the film opens past its still and plays from there, once it is
+    // made, which comes after its controls show on a busy machine.
     await listed.first().focus();
     await page.keyboard.press("Space");
     await expect(listed.first()).toBeChecked();
     await expect(page.getByTestId("clover-canvas-transport")).toBeVisible();
-    const before = await plays(page);
+    await expect.poll(() => plays(page)).toBe(1);
     // An arrow key's move goes to the next, and starts nothing (WCAG 3.2.2).
     await page.keyboard.press("ArrowDown");
     await expect(listed.nth(1)).toBeFocused();
     await expect(listed.nth(1)).toBeChecked();
-    expect(await plays(page)).toBe(before);
+    expect(await plays(page)).toBe(1);
     // Space picks it: played from where it starts.
     await page.keyboard.press("Space");
-    await expect.poll(() => plays(page)).toBe(before + 1);
+    await expect.poll(() => plays(page)).toBe(2);
   });
 });
 
@@ -768,8 +769,8 @@ test.describe("a Transcript's cues", () => {
  * reaches comes to rest whole (WCAG 2.4.11). Firefox moves nothing for a row in sight in
  * part, and WebKit nothing for a radio that is, so the menu's edge cut across the row in
  * focus, or hid all but a hair of it (until 2026-12-22). A Choice's images and a
- * recording's captions are plain radios, moved by the browser's own arrow keys, which
- * WebKit never shows as the keyboard's focus (`:focus-visible`).
+ * recording's captions are radios that choose (`choices.spec.ts`), so the menu says itself
+ * that a key brought the focus: Safari before 18.4 may not show it.
  */
 test.describe("the Canvas's menus", () => {
   test.beforeEach(({ isMobile }) => {

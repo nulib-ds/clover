@@ -1748,6 +1748,11 @@ deadline.
     sets it too (`InstallGuide.tsx`). Its whole name has room at every width, a 320px
     phone's too (1.4.10); in the header, a phone showed "React | Web", the rest of the
     name still read (2.5.3), and under 360px the repository's icon gave way.
+  - Every radio on the site, a switch's, a card's or a picker's, takes its arrow keys from
+    Clover: `chooseByArrow` (`packages/clover/src/ui/radioKeys.ts`; 2026-12-22) as its
+    `onKeyDown`, after anything of the site's own that a key does. Left to the browser,
+    the keys lose the focus ring in Safari (WCAG 2.4.7; `packages/clover/AGENTS.md`,
+    "Radios that choose"). `docs/lib/radio-keys.test.ts` fails on one that does not.
   - Menus, calls to action, headings, titles, tabs and labels are in sentence case, on
     the site as in Clover (`packages/clover/DESIGN.md` §8; Mat, 2026-10-22): "Get
     started", "Composing layouts", "API reference", "Viewer documentation", "On this page"
