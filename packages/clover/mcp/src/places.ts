@@ -24,6 +24,7 @@
  * by its place (`sizesOf`), so a region measured on a smaller copy of a picture is scaled
  * to the Canvas's own pixels, and a time is one it has.
  */
+import { parseAnnotationTarget } from "../../src/core/annotations";
 import type { Issue } from "./engine";
 import { asList, asRecord, itemsOf, resourceId, resourceType } from "./iiif";
 
@@ -228,26 +229,42 @@ export function sizesOf(
   };
 }
 
-/** The id a target names its container by, without the fragment one may carry. */
-const targetId = (target: unknown): string | undefined => {
-  const named = asRecord(target)?.source ?? target;
-  const id = typeof named === "string" ? named : resourceId(named);
-  return id?.split("#")[0];
+/** Where a resource is said to begin: a container, and whether at a part of it alone. */
+export interface Beginning {
+  container: Container;
+  /** At a region or a time in it, so not where the container by itself opens. */
+  part: boolean;
+}
+
+/** A beginning by its container's id, where that is one of the resource's own. */
+export const beginningAt = (
+  { containers }: Places,
+  id: unknown,
+  part?: unknown,
+): Beginning | undefined => {
+  const container = containers.find((each) => each.id === id);
+  return container && { container, part: Boolean(part) };
 };
 
 /**
- * The container a Manifest says to begin at, where it is one of its own: its `start`, or
- * by Presentation 2's name its first Sequence's `startCanvas`.
+ * Where a Manifest says to begin, as Clover reads it (`selectStart`): its `start`, or in
+ * Presentation 2 its first Sequence's `startCanvas` alone. A publisher may write anything
+ * there, and what Clover's reader cannot take is no beginning.
  */
 export const startOf = (
   json: unknown,
-  { containers }: Places,
-): Container | undefined => {
+  places: Places,
+): Beginning | undefined => {
   const record = asRecord(json);
-  const id = targetId(
-    record?.start ?? asRecord(asList(record?.sequences)[0])?.startCanvas,
-  );
-  return containers.find((each) => each.id === id);
+  const start = isVersion2(json)
+    ? asRecord(asList(record?.sequences)[0])?.startCanvas
+    : record?.start;
+  try {
+    const { id, rect, t } = parseAnnotationTarget(start as string);
+    return beginningAt(places, id, rect || t);
+  } catch {
+    return undefined;
+  }
 };
 
 const isNumber = (value: unknown): value is number =>

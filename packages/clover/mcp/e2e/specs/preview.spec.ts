@@ -760,6 +760,142 @@ test("opens the Gallery's lightbox on the host's ground, nothing behind it showi
   await expect(viewer.getByRole("option").first()).toBeFocused();
 });
 
+/*
+ * A place the call names, where the resource begins elsewhere by itself: its Canvas is
+ * the one in view, not only the one the answer says (2026-12-21, when the first Canvas
+ * was asked for and the second shown). A layout's Canvas is no way past it, and with no
+ * place named the resource's own beginning holds.
+ */
+test.describe("a place in a resource that begins elsewhere", () => {
+  const PAGES = ["Blank page", "Frontispiece", "Title page"];
+  const book = fixture("0009-book-1");
+  const pageId = (page: number): string => book.items[page - 1].id;
+  /** Three of the book's pages, each a view of its own, beginning at one. */
+  const starting = (page?: number) => ({
+    ...book,
+    id: "https://iiif.example.org/made/start",
+    behavior: ["individuals"],
+    items: book.items.slice(0, 3),
+    ...(page && { start: { id: pageId(page), type: "Canvas" } }),
+  });
+  /** The book at its address, opened at a page of it. */
+  const stateAt = (page: number) => ({
+    "@context": "http://iiif.io/api/presentation/3/context.json",
+    id: `${pageId(page)}#content-state`,
+    type: "Annotation",
+    motivation: ["contentState"],
+    target: {
+      id: pageId(page),
+      type: "Canvas",
+      partOf: [{ id: LOCAL_BOOK, type: "Manifest" }],
+    },
+  });
+  const inRoot = (page: number) => ({
+    root: { canvasId: pageId(page) },
+    parts: [{ part: "Body" }, { part: "Items" }],
+  });
+  const inViewer = (page: number) => ({
+    viewer: { props: { defaultCanvasId: pageId(page) } },
+  });
+
+  for (const [name, input, own] of [
+    ["a Manifest's start", { resource: starting(2) }, 2],
+    ["a content state", { resource: stateAt(3) }, 3],
+    [
+      "a layout's Root, over the book at its address",
+      { resource: LOCAL_BOOK, layout: inRoot(3) },
+      3,
+    ],
+    [
+      "a layout's Root, over a Manifest given whole",
+      { resource: starting(), layout: inRoot(3) },
+      3,
+    ],
+    ["a layout's Viewer", { resource: LOCAL_BOOK, layout: inViewer(3) }, 3],
+    [
+      // Clover goes by the Manifest's `start` before a layout's Canvas.
+      "a start and a layout's Root, which names the first",
+      { resource: starting(2), layout: inRoot(1) },
+      2,
+    ],
+  ] as const)
+    test(`is what is in view, past ${name}`, async ({ page }) => {
+      for (const at of [undefined, 1, 2, 3]) {
+        await open(page, {
+          preview: { ...input, ...(at && { at: { canvas: at } }) },
+        });
+        const { answer } = await answered(page);
+        expect(answer).toMatchObject({ ok: true, shown: true });
+        await drawn(page);
+        // The Canvas in view: the item it is chosen by. The book is `paged`, so a view
+        // of it may be two pages: the one asked for is among them.
+        await expect(
+          app(page)
+            .getByRole("listbox", { name: "Items" })
+            .getByRole("option", { selected: true })
+            .filter({ hasText: PAGES[(at ?? own) - 1] }),
+        ).toHaveCount(1);
+        // And the answer says so, where the call named it.
+        expect(answer.opensAt).toEqual(at && { canvas: at });
+        expect(await violations(page)).toEqual([]);
+      }
+    });
+
+  /*
+   * Results that arrive take the view to the first of them (`Search.tsx`): on the Canvas
+   * it opened at, or where that has none, the first of all. So the answer says that a
+   * search goes on, beside where the view opens (2026-12-21).
+   */
+  for (const [name, pages, shows] of [
+    ["is kept by a search with a result there", [1, 3], 1],
+    ["is left by a search with none there, as the answer says", [3], 3],
+  ] as const)
+    test(name, async ({ page }) => {
+      const service = "https://iiif.example.org/made/search";
+      const results = {
+        "@context": "http://iiif.io/api/search/2/context.json",
+        id: `${service}?q=word`,
+        type: "AnnotationPage",
+        items: pages.map((result) => ({
+          id: `${service}/${result}`,
+          type: "Annotation",
+          motivation: "highlighting",
+          body: { type: "TextualBody", value: "word", format: "text/plain" },
+          target: `${pageId(result)}#xywh=100,100,400,100`,
+        })),
+      };
+      await open(
+        page,
+        {
+          preview: {
+            resource: {
+              ...starting(2),
+              service: [{ id: service, type: "SearchService2" }],
+            },
+            at: { canvas: 1 },
+            search: "word",
+            layout: {
+              parts: [{ part: "Body" }, { part: "Items" }, { part: "Search" }],
+            },
+          },
+        },
+        { [`${service}?**`]: json(results) },
+      );
+      const { answer } = await answered(page);
+      expect(answer).toMatchObject({ ok: true, opensAt: { canvas: 1 } });
+      expect(String(answer.notes)).toContain("Search then goes to its first");
+      await expect(
+        app(page).locator('.clover-content-search-hit[data-selected="true"]'),
+      ).toHaveCount(1);
+      await expect(
+        app(page)
+          .getByRole("listbox", { name: "Items" })
+          .getByRole("option", { selected: true }),
+      ).toContainText(PAGES[shows - 1]);
+      expect(await violations(page)).toEqual([]);
+    });
+});
+
 test("opens at an annotation made in the conversation, picked, with its words on the Body", async ({
   page,
 }) => {
