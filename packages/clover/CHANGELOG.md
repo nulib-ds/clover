@@ -11,6 +11,17 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **An annotation in focus shows its whole focus ring.** In the Annotations list and the
+  Canvas's annotations menu, the ring around an entry that was not picked was cut off at
+  its start edge, so three sides of it showed. All four show now. Nothing to change.
+
+  It adds next to nothing to what a page loads. Budgets raised to the next 50 B over what
+  is measured (`build/size-budget.json`): `<clover-viewer>` 142,350 B gzip; the composed
+  page 115,300; the layout page 140,250; a `<clover-canvas>` alone 98,700; and Document's
+  and the Gallery's elements 162,500 and 145,950.
+
 ## [4.16.6] - 2026-12-22
 
 ### Fixed
