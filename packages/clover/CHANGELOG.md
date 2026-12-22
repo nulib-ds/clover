@@ -11,6 +11,21 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **Clover's MCP server exports longer pages.** `clover_export_layout` refused
+  `index.html` and `clover-layout.json` together for a page of ten Canvases made in a
+  conversation, as it wrote the Manifest given as JSON three times, once with every
+  quotation mark as `&quot;` and twice spread over lines. HTML now holds it in the quotes
+  that need the fewest escapes, in what `clover_compose_layout` writes too. Where an
+  answer runs long, `clover-layout.json` has each Canvas on a line of its own, and
+  `manifest.json` is left out, with a note, since `clover-layout.json` holds the same
+  Manifest as its `resource`; ask for `json` alone to have both. Those two files took up
+  to 8 Canvases like that page's, and now take 21. What still cannot fit is answered with
+  each file's size and the formats that fit when asked for alone. A short page's files are
+  laid out as they were. Nothing to change, unless your code reads `manifest.json` from
+  every export: read `resource` in `clover-layout.json` where it is left out.
+
 ## [4.16.5] - 2026-12-21
 
 ### Fixed

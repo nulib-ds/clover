@@ -88,7 +88,10 @@ captions and a transcript beside the video."
   or those asked for (`formats`). In a host that shows MCP Apps, the conversation lists
   them, each to download where the host saves files, and its text to copy where it does
   not, and where they hold a page, links the steps in Clover's docs that put it online
-  with GitHub, with no code.
+  with GitHub, with no code. A resource given as JSON is written into each file. Where
+  that makes a long answer, its own file (`manifest.json`) is left out and a note says so,
+  as `clover-layout.json` holds the same; where it is more than an answer holds, the
+  answer gives each file's size and the formats that fit when asked for alone.
 - `clover_preview_layout` shows IIIF content in the conversation it is called from, in a
   host that shows MCP Apps: a resource in Clover's Viewer, or in a layout as
   `clover_compose_layout` takes one, opened where an answer is. "Show in the

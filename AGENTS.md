@@ -2817,9 +2817,13 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   brought back to be changed lost its title until then),
   with a file for each resource given as JSON, named by its type. The two a page online
   needs come first, `index.html` and `clover-layout.json`. `formats` asks for some
-  (`EXPORT_FORMATS`), all by default; an answer over `CONTENT_MOST` fails, saying to ask
-  for fewer, as a resource given as JSON is written into each file. Clover for MCP
-  servers lists the files in the conversation, to download where the host saves files
+  (`EXPORT_FORMATS`), all by default. A resource given as JSON is written into each file,
+  so a long one is written closely (2026-12-21, when a page of ten Canvases could not
+  give its two files at once): in HTML in the quotes that need the fewest escapes, and in
+  the JSON files, once the answer is past `ANSWER_ROOM`, a Canvas a line, then without
+  the resource's own file, which the layout's file holds already, a note saying so. Past
+  `CONTENT_MOST` it fails, giving each file's size and the formats that fit when asked for
+  alone. Clover for MCP servers lists the files in the conversation, to download where the host saves files
   (its `AGENTS.md`, "An export's files are listed in the viewer app"). All three are
   read-only, the first marked
   `untrustedContentHint`. `clover_preview_layout` draws a layout, or a capability over a

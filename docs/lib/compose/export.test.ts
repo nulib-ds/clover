@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { version } from "../../../packages/clover/package.json";
 import {
+  ANSWER_ROOM,
   CDN_SCRIPT,
-  CONTENT_MOST,
   EXPORT_FORMATS,
   type Exported,
   type ExportedFile,
@@ -537,28 +537,6 @@ describe("exportLayout", () => {
     });
   });
 
-  it("says so where a resource given whole would make the files more than an answer holds", () => {
-    const long = {
-      ...MADE,
-      summary: { en: ["A long story. ".repeat(CONTENT_MOST / 60)] },
-    };
-    const layout = { resource: long, parts: [{ part: "Summary" }] };
-    expect(exportLayout(layout)).toEqual({
-      ok: false,
-      issues: [
-        expect.objectContaining({
-          level: "error",
-          at: "formats",
-          says: expect.stringContaining("Ask for fewer formats at a time"),
-        }),
-      ],
-    });
-    // Fewer at a time, it writes them.
-    expect(exportLayout({ ...layout, formats: ["json"] })).toMatchObject({
-      ok: true,
-    });
-  });
-
   it("gives back what is wrong, and no files, for a layout that does not hold", () => {
     const answer = exportLayout({ parts: [{ part: "Nope" }] });
     expect(answer.ok).toBe(false);
@@ -568,5 +546,264 @@ describe("exportLayout", () => {
       at: "parts[0].part",
     });
     expect("files" in answer).toBe(false);
+  });
+});
+
+/**
+ * A page made in a conversation, as one was on 2026-12-21 (ten of Hokusai's prints along
+ * the Tōkaidō): a Manifest given as JSON, each Canvas with a sentence, a credit, a place
+ * and an annotation, some 2,100 characters of it.
+ */
+function road(canvases: number) {
+  const images = "https://images-understory.library.example.org/iiif/3/image";
+  const works =
+    "https://iiif-understory.library.example.org/published/presentation/manifest";
+  const own = "https://example.org/tokaido-hokusai";
+  return {
+    title: "Down the Tōkaidō with Hokusai",
+    resource: {
+      "@context": [
+        "http://iiif.io/api/extension/navplace/context.json",
+        "http://iiif.io/api/presentation/3/context.json",
+      ],
+      id: `${own}/manifest.json`,
+      type: "Manifest",
+      label: { en: ["Down the Tōkaidō with Hokusai"] },
+      summary: {
+        en: ["Prints from Hokusai's Thirty-six Views, in a traveler's order."],
+      },
+      items: Array.from({ length: canvases }, (_, index) => {
+        const work = `c563497b-5ff8-4c04-8e05-7ef14f77${String(index).padStart(4, "0")}`;
+        const canvas = `${works}/${work}/canvas/0`;
+        return {
+          id: canvas,
+          type: "Canvas",
+          width: 3830,
+          height: 2607,
+          label: {
+            en: ["Gotenyama, Shinagawa Along the Tōkaidō"],
+            ja: ["東海道品川御殿山の不二"],
+          },
+          summary: {
+            en: [
+              "Three picnickers settle on a red cloth under the cherry trees, while others pass with fans in their hands & children on their mothers' backs.",
+            ],
+          },
+          requiredStatement: {
+            label: { en: ["Attribution"] },
+            value: {
+              en: ["The Metropolitan Museum of Art, Rogers Fund, 1922"],
+            },
+          },
+          navPlace: {
+            id: `${own}/place/${index}`,
+            type: "FeatureCollection",
+            features: [
+              {
+                id: `${own}/place/${index}/point`,
+                type: "Feature",
+                properties: { label: { en: ["Shinagawa, station 1"] } },
+                geometry: { type: "Point", coordinates: [139.737, 35.6235] },
+              },
+            ],
+          },
+          items: [
+            {
+              id: `${own}/page/${index}`,
+              type: "AnnotationPage",
+              items: [
+                {
+                  id: `${own}/painting/${index}`,
+                  type: "Annotation",
+                  motivation: "painting",
+                  target: canvas,
+                  body: {
+                    id: `${images}/${work}/0/full/max/0/default.jpg`,
+                    type: "Image",
+                    format: "image/jpeg",
+                    width: 3830,
+                    height: 2607,
+                    service: [
+                      {
+                        id: `${images}/${work}/0`,
+                        type: "ImageService3",
+                        profile: "level2",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+          annotations: [
+            {
+              id: `${own}/people/${index}`,
+              type: "AnnotationPage",
+              label: { en: ["Who to look for"] },
+              items: [
+                {
+                  id: `${own}/people/${index}/mark`,
+                  type: "Annotation",
+                  motivation: "commenting",
+                  body: {
+                    type: "TextualBody",
+                    value: "The three picnickers on their red cloth",
+                    format: "text/plain",
+                    language: "en",
+                  },
+                  target: `${canvas}#xywh=712,2080,544,368`,
+                },
+              ],
+            },
+          ],
+        };
+      }),
+    },
+    parts: [
+      { part: "Label", props: { as: "h2" } },
+      { part: "Body" },
+      { part: "Items", props: { layout: "pager" } },
+      { part: "Summary", props: { of: "canvas" } },
+      { part: "Map" },
+    ],
+  };
+}
+
+const paths = (answer: Exported & { ok: true }) =>
+  answer.files.map((file) => file.path);
+
+/** What a host is handed: the answer as text, and again as structured content. */
+const handed = (answer: Exported) => JSON.stringify(answer).length * 2;
+
+/*
+ * The two files a page online needs, asked for by name, were refused for a page of ten
+ * Canvases (2026-12-21): the resource was written three times, once with every quotation
+ * mark as an entity and twice spread over lines, 113,075 characters for the 24,047 sent.
+ */
+describe("a resource given as JSON, in files that run long", () => {
+  it("writes the page and its layout for a dozen Canvases, with room to spare", () => {
+    const layout = road(12);
+    const answer = exported({ ...layout, formats: ["html", "json"] });
+    expect(paths(answer)).toEqual(["index.html", "clover-layout.json"]);
+    // Each file is near the size of what was sent, and both copies of the answer fit.
+    const sent = JSON.stringify(layout).length;
+    for (const { path, content } of answer.files)
+      expect(content.length, path).toBeLessThan(sent * 1.15);
+    expect(handed(answer)).toBeLessThan(ANSWER_ROOM * 0.8);
+    // The resource's own file is left out, and the answer says where it is.
+    expect(answer.notes).toEqual([
+      {
+        level: "note",
+        at: "formats",
+        says: "Left out manifest.json, to keep the answer short enough to read: the same resource is `resource` in clover-layout.json. To publish it, save that as manifest.json, or ask for `json` alone.",
+      },
+    ]);
+  });
+
+  it("gives the resource's own file where json is asked for alone", () => {
+    const answer = exported({ ...road(10), formats: ["json"] });
+    expect(paths(answer)).toEqual(["clover-layout.json", "manifest.json"]);
+    expect(JSON.parse(fileOf(answer, "manifest.json").content)).toEqual(
+      road(10).resource,
+    );
+    expect(answer.notes).toEqual([]);
+  });
+
+  it("writes a long resource a Canvas a line, and the layout around it as ever", () => {
+    const layout = road(10);
+    const { content } = fileOf(
+      exported({ ...layout, formats: ["html", "json"] }),
+      "clover-layout.json",
+    );
+    const lines = content.split("\n");
+    expect(
+      lines.filter((line) => line.startsWith('      {"id":"https:')),
+    ).toHaveLength(10);
+    expect(lines).toContain('  "parts": [');
+    expect(lines).toContain('      "part": "Body"');
+    expect(JSON.parse(content)).toEqual(layout);
+  });
+
+  it("exports the same files from the layout's own, given back", () => {
+    const formats = ["html", "json"];
+    const answer = exported({ ...road(10), formats });
+    const saved = JSON.parse(fileOf(answer, "clover-layout.json").content);
+    expect(exportLayout({ ...saved, formats })).toEqual(answer);
+  });
+
+  it("holds the same resource in the page's markup", () => {
+    const { content } = fileOf(
+      exported({ ...road(10), formats: ["html"] }),
+      "index.html",
+    );
+    const root = new DOMParser()
+      .parseFromString(content, "text/html")
+      .querySelector("clover-root")!;
+    expect(JSON.parse(root.getAttribute("iiif-content")!)).toEqual(
+      road(10).resource,
+    );
+    expect(content).not.toContain("&quot;");
+  });
+
+  it("leaves a short resource's files as easy to read as they were", () => {
+    const layout = road(2);
+    const answer = exported({ ...layout, formats: ["html", "json"] });
+    expect(paths(answer)).toEqual([
+      "index.html",
+      "clover-layout.json",
+      "manifest.json",
+    ]);
+    expect(fileOf(answer, "clover-layout.json").content).toBe(
+      `${JSON.stringify(layout, null, 2)}\n`,
+    );
+    expect(fileOf(answer, "manifest.json").content).toBe(
+      `${JSON.stringify(layout.resource, null, 2)}\n`,
+    );
+    expect(answer.notes).toEqual([]);
+  });
+
+  it("says each file's size, and what fits, where they are more than an answer holds", () => {
+    const answer = exportLayout(road(12));
+    if (answer.ok) throw new Error("It fits.");
+    expect(answer.issues).toHaveLength(1);
+    const [{ level, at, says }] = answer.issues;
+    expect({ level, at }).toEqual({ level: "error", at: "formats" });
+    expect(says).toMatch(
+      /^These files would hold [\d,]+ characters, more than an answer holds \(96,000\)/,
+    );
+    for (const path of [
+      "index.html",
+      "clover-layout.json",
+      "CloverLayout.jsx",
+      "clover-layout.html",
+      "clover-layout.mjs",
+    ])
+      expect(says).toMatch(
+        new RegExp(`${path.replace(".", "\\.")} [\\d,]+[,)]`),
+      );
+    expect(says).toContain(
+      "Each of these fits when asked for alone: html, json, react, web-components, css, js.",
+    );
+    // And each does.
+    for (const format of ["html", "json", "react", "web-components", "js"])
+      expect(exportLayout({ ...road(12), formats: [format] }).ok).toBe(true);
+  });
+
+  it("names only the formats that fit, and the way on where none does", () => {
+    // React's and the module's code are laid out over lines, so they run out first.
+    const some = exportLayout(road(35));
+    if (some.ok) throw new Error("It fits.");
+    expect(some.issues[0].says).toContain(
+      "Each of these fits when asked for alone: html, json, web-components, css.",
+    );
+    for (const format of ["react", "js"])
+      expect(exportLayout({ ...road(35), formats: [format] }).ok).toBe(false);
+
+    const none = exportLayout({ ...road(60), formats: ["html", "json"] });
+    if (none.ok) throw new Error("It fits.");
+    expect(none.issues[0].says).toContain(
+      "None fits alone. Publish the resource, and give its address in its place.",
+    );
+    expect(none.issues[0].says).not.toContain("alone:");
   });
 });

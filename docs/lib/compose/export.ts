@@ -83,12 +83,23 @@ export const UNTITLED = "Clover";
 const TITLE_MOST = 200;
 
 /**
- * The most the files hold together, in characters: about 24,000 tokens, within what an
- * agent reads of one answer (Claude Code's own limit for a tool's answer is 25,000
- * tokens, by default). A layout's own code is a few thousand; only a resource given whole
- * comes near it, written out in each file so that each works by itself.
+ * The most the files hold together, in characters. An answer is read in one go only so
+ * far: Claude.ai and Claude Desktop take about 150,000 characters of a tool's result, and
+ * Claude Code 25,000 tokens, saving one past 50,000 characters to a file that Claude then
+ * reads (Anthropic's docs, read 2026-12-21). A layout's own code is a few thousand; only
+ * a resource given whole comes near it, written out in each file so that each works by
+ * itself.
  */
 export const CONTENT_MOST = 96_000;
+
+/**
+ * And the room an answer is kept to where it can be, in characters: as JSON, both times a
+ * host is handed it, as text and as structured content (`exportResult`,
+ * `packages/clover/mcp/src/result.ts`), since Claude.ai's docs do not say which of the
+ * two its 150,000 counts. Past it, a resource given as JSON is written more closely, and
+ * then its own file left out (`exportLayout`).
+ */
+export const ANSWER_ROOM = 150_000;
 
 /**
  * Where the page loads Clover's web components from: the classic script Get started's
@@ -478,16 +489,60 @@ const typeOf = (resource: Record<string, unknown>) => {
 };
 
 /**
+ * JSON over lines to a depth, and on one line past it: a resource's properties a line
+ * each, and each of its Canvases, or a Collection's members, a line of its own. So a long
+ * one is near the size it was given at, and still read, and compared, a Canvas at a time.
+ */
+function closeJson(value: unknown, indent = "", depth = 2): string {
+  if (!depth || !value || typeof value !== "object")
+    return JSON.stringify(value);
+  const inner = `${indent}  `;
+  const list = Array.isArray(value);
+  const lines = list
+    ? value.map((each) => `${inner}${closeJson(each, inner, depth - 1)}`)
+    : Object.entries(value)
+        .filter(([, each]) => each !== undefined)
+        .map(
+          ([key, each]) =>
+            `${inner}${JSON.stringify(key)}: ${closeJson(each, inner, depth - 1)}`,
+        );
+  const [open, shut] = list ? "[]" : "{}";
+  return lines.length
+    ? `${open}\n${lines.join(",\n")}\n${indent}${shut}`
+    : `${open}${shut}`;
+}
+
+/** The layout's own JSON, the resources in it written closely, the rest as ever. */
+const closeLayout = (data: Record<string, unknown>) =>
+  [
+    "{",
+    Object.entries(data)
+      .filter(([, value]) => value !== undefined)
+      .map(([key, value]) => {
+        // Several resources are a list of them, so a level further in.
+        const said =
+          key === "resource" || key === "resources"
+            ? closeJson(value, "  ", key === "resource" ? 2 : 3)
+            : JSON.stringify(value, null, 2).replace(/\n/g, "\n  ");
+        return `  ${JSON.stringify(key)}: ${said}`;
+      })
+      .join(",\n"),
+    "}",
+  ].join("\n");
+
+/**
  * The layout as Clover's tools take it, a resource or a content state given as JSON the
  * object it is, so the file reads as JSON and goes back to the tools as it is, with the
  * page's title where it was given one, so the file alone exports the page it came from
  * (2026-12-21: given back by itself, it lost the title); and each resource given whole as
  * a file of its own, to publish: `manifest.json`, or by its place among several
- * (`manifest-2.json`).
+ * (`manifest-2.json`). Over lines throughout, or, where the files run long, a resource
+ * written `close`.
  */
 function jsonFiles(
   layout: Layout,
-  title?: string,
+  title: string | undefined,
+  close: boolean,
 ): { own: ExportedFile; resources: ExportedFile[] } {
   const shown = layout.resources ?? (layout.resource ? [layout.resource] : []);
   const wholes = shown.map((each) => wholeOf(each));
@@ -506,7 +561,7 @@ function jsonFiles(
     type: "application/json",
     about:
       "The layout itself. Keep it, and attach it to a conversation to change the page later: Clover's tools take it as it is.",
-    content: `${JSON.stringify(data, null, 2)}\n`,
+    content: `${close ? closeLayout(data) : JSON.stringify(data, null, 2)}\n`,
   };
   const resources: ExportedFile[] = [];
   const stems = wholes.map((whole) =>
@@ -523,7 +578,7 @@ function jsonFiles(
       format: "json",
       type: "application/json",
       about: `The ${type ? type.replace(/^\w+:/, "") : "resource"} given as JSON, to publish on a server of your own: its address can then take the JSON's place in the layout.`,
-      content: `${JSON.stringify(whole, null, 2)}\n`,
+      content: `${close ? closeJson(whole) : JSON.stringify(whole, null, 2)}\n`,
     });
   });
   return { own, resources };
@@ -548,6 +603,61 @@ function formatsOf(given: unknown) {
     unknown: [...words].filter(
       (word) => !(EXPORT_FORMATS as readonly string[]).includes(word),
     ),
+  };
+}
+
+const figure = (count: number) => count.toLocaleString("en-US");
+
+/** Words as a list says them: "a", "a and b", "a, b and c". */
+const listed = (words: string[]) =>
+  words.length < 2
+    ? words.join("")
+    : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+
+const contentOf = (files: ExportedFile[]) =>
+  files.reduce((sum, file) => sum + file.content.length, 0);
+
+/** Whether an answer that holds these files, handed twice, is within `ANSWER_ROOM`. */
+const hasRoom = (files: ExportedFile[]) =>
+  JSON.stringify(files).length * 2 <= ANSWER_ROOM;
+
+/** The files `json` alone asks for, written closely. */
+const jsonAlone = (layout: Layout, title?: string) => {
+  const { own, resources } = jsonFiles(layout, title, true);
+  return [own, ...resources];
+};
+
+/** That resources' own files are left out, and how to have them. */
+function leftOut(files: ExportedFile[], layout: Layout, alone: boolean): Issue {
+  const paths = listed(files.map(({ path }) => path));
+  const many = files.length > 1;
+  return {
+    level: "note",
+    at: "formats",
+    says: `Left out ${paths}, to keep the answer short enough to read: the same ${many ? "resources are" : "resource is"} \`${layout.resources ? "resources" : "resource"}\` in clover-layout.json. To publish ${many ? "one" : "it"}, save ${many ? "it as a file of its own" : `that as ${paths}`}${alone ? ", or ask for `json` alone" : ""}.`,
+  };
+}
+
+/**
+ * What to do where the files are more than an answer holds: each one's size, and the
+ * formats that fit when asked for alone. Of `json`, the layout's own file is enough.
+ */
+function tooLong(files: ExportedFile[]): Issue {
+  const fits = [...new Set(files.map(({ format }) => format))].filter(
+    (format) =>
+      contentOf(files.filter((file) => file.format === format)) <= CONTENT_MOST,
+  );
+  const sizes = files.map(
+    ({ path, content }) => `${path} ${figure(content.length)}`,
+  );
+  return {
+    level: "error",
+    at: "formats",
+    says: `These files would hold ${figure(contentOf(files))} characters, more than an answer holds (${figure(CONTENT_MOST)}), as each writes out the resource given as JSON (${sizes.join(", ")}). ${
+      fits.length
+        ? `Each of these fits when asked for alone: ${fits.join(", ")}. Ask for one at a time, or publish the resource and give its address in its place.`
+        : "None fits alone. Publish the resource, and give its address in its place."
+    }`,
   };
 }
 
@@ -608,8 +718,6 @@ export function exportLayout(input: unknown): Exported {
       ? titled.trim().slice(0, TITLE_MOST)
       : undefined;
 
-  const json = wants.has("json") ? jsonFiles(layout, title) : undefined;
-
   const files: ExportedFile[] = [];
   if (wants.has("html")) {
     files.push({
@@ -626,7 +734,6 @@ export function exportLayout(input: unknown): Exported {
         says: `index.html is titled "${UNTITLED}": give \`title\`, what the page shows, so its tab and its bookmarks say so.`,
       });
   }
-  if (json) files.push(json.own);
   if (wants.has("react"))
     files.push({
       path: `${COMPONENT}.jsx`,
@@ -665,25 +772,36 @@ export function exportLayout(input: unknown): Exported {
       about: `A JavaScript module for an app that builds its interface in script: mountCloverLayout(element) builds the layout in an element of the page's.${styled ? ` It imports ${STYLESHEET}.` : ""}`,
       content: `${moduleOf(styled ? withClasses : tree, styled)}\n`,
     });
-  if (json) files.push(...json.resources);
+  /*
+   * The layout's own file goes after the page, and the resources given whole last. Where
+   * that is more than an answer has room for, each resource is written closely, then left
+   * out as a file of its own, as the layout's file holds it.
+   */
+  const withJson = (close: boolean, whole = true) => {
+    if (!wants.has("json")) return files;
+    const { own, resources } = jsonFiles(layout, title, close);
+    const page = files.filter(({ format }) => format === "html");
+    const code = files.filter(({ format }) => format !== "html");
+    return [...page, own, ...code, ...(whole ? resources : [])];
+  };
+  let written = withJson(false);
+  if (!hasRoom(written)) written = withJson(true);
+  if (!hasRoom(written)) {
+    const left = written.slice(withJson(true, false).length);
+    if (left.length) {
+      const alone = formats.length > 1 && hasRoom(jsonAlone(layout, title));
+      notes.push(leftOut(left, layout, alone));
+      written = withJson(true, false);
+    }
+  }
 
-  const size = files.reduce((sum, file) => sum + file.content.length, 0);
-  if (size > CONTENT_MOST)
-    return {
-      ok: false,
-      issues: [
-        {
-          level: "error",
-          at: "formats",
-          says: `These files would hold ${size.toLocaleString("en-US")} characters, more than an answer holds (${CONTENT_MOST.toLocaleString("en-US")}): each writes out the resource given as JSON. Ask for fewer formats at a time, such as json alone for the resource's own file, or give the resource by its address once it is published.`,
-        },
-      ],
-    };
+  if (contentOf(written) > CONTENT_MOST)
+    return { ok: false, issues: [tooLong(written)] };
 
   const installs = ["react", "web-components", "js"] as const;
   return {
     ok: true,
-    files,
+    files: written,
     ...(installs.some((format) => wants.has(format)) && {
       install: "npm install @nulib/clover",
     }),
