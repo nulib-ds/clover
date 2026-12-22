@@ -667,7 +667,8 @@ describe("a prop's text", () => {
     for (const [text, react] of [
       ["Moskau", '"Moskau"'],
       ['"great wave"', `'"great wave"'`],
-      [`"Hokusai's" wave`, `"&quot;Hokusai's&quot; wave"`],
+      [`"Hokusai's" wave`, `'"Hokusai&#39;s" wave'`],
+      [`Hokusai's "wave', '`, `"Hokusai's &quot;wave', '"`],
       [`${URL}?a=1&b=2`, `"${URL}?a=1&b=2"`],
       ["&copy; 2026", '"&amp;copy; 2026"'],
       ["Two\nlines", '{"Two\\nlines"}'],

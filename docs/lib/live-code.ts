@@ -329,13 +329,19 @@ function literal(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** The quotes that hold an attribute's text with the fewest escapes (JSON keeps its own). */
+const countOf = (value: string, mark: string) => value.split(mark).length - 1;
+
+/**
+ * The quotes that hold an attribute's text with the fewest escapes: JSON keeps its own,
+ * an apostrophe among its words or not (2026-12-21: one apostrophe had each of a
+ * Manifest's quotation marks written as an entity, half as long again).
+ */
 const quoteFor = (value: string) =>
-  value.includes('"') && !value.includes("'") ? "'" : '"';
+  countOf(value, '"') > countOf(value, "'") ? "'" : '"';
 
 /** Text within those quotes, whose own of the same kind are escaped. */
 const within = (value: string, quote: string) =>
-  quote === '"' ? value.replace(/"/g, "&quot;") : value;
+  quote === '"' ? value.replace(/"/g, "&quot;") : value.replace(/'/g, "&#39;");
 
 function inQuotes(value: string) {
   const quote = quoteFor(value);
