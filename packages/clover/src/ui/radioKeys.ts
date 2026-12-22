@@ -27,6 +27,18 @@ export const isHeld = (event: React.KeyboardEvent) =>
   event.altKey || event.ctrlKey || event.metaKey;
 
 /**
+ * A radio's group as the browser has it, by name among one form's radios, or those of
+ * none, in a page's shadow root too; those a key may land on, none disabled (a closed
+ * entry's).
+ */
+export const groupOf = (radio: HTMLInputElement) =>
+  [
+    ...(radio.getRootNode() as Document).querySelectorAll<HTMLInputElement>(
+      "input[type=radio]:enabled",
+    ),
+  ].filter(({ name, form }) => name === radio.name && form === radio.form);
+
+/**
  * The radio an arrow key goes to from the one it is pressed on: the next of its group or
  * the one before, none disabled (a closed entry's), with nothing past either end unless
  * the group goes `around`. The key is Clover's then, never the browser's too, whose own
@@ -44,13 +56,7 @@ export function reachedBy(
   const turned =
     (event.key === "ArrowRight" || event.key === "ArrowLeft") &&
     getComputedStyle(radio).direction === "rtl";
-  // As the browser groups them, by name among one form's radios, or those of none; in a
-  // page's shadow root too, where the radio is in one.
-  const group = [
-    ...(radio.getRootNode() as Document).querySelectorAll<HTMLInputElement>(
-      "input[type=radio]:enabled",
-    ),
-  ].filter(({ name, form }) => name === radio.name && form === radio.form);
+  const group = groupOf(radio);
   const to = group.indexOf(radio) + (turned ? -way : way);
   return around ? group.at(to % group.length) : group[to];
 }

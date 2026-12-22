@@ -570,6 +570,42 @@ describe("Canvas media", () => {
     expect(mute).toHaveFocus();
   });
 
+  // WCAG 2.4.11, as every menu's: a long one scrolls, and a browser brings a row in
+  // sight in part no further.
+  it("brings the caption track a key reaches whole into sight, and moves nothing for a press", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(new Response("WEBVTT\n")),
+    );
+    const scrolled = vi.fn();
+    HTMLElement.prototype.scrollIntoView = function (options) {
+      scrolled(this, options);
+    };
+    onTestFinished(() => {
+      delete (HTMLElement.prototype as any).scrollIntoView;
+    });
+    render(<Canvas canvases={languages.items as any} />);
+    await transport();
+    const button = screen.getByRole("button", { name: "Captions" });
+    fireEvent.click(button);
+    const [off, english, italian] = screen.getAllByRole("radio");
+    act(() => english.focus());
+    expect(scrolled).toHaveBeenLastCalledWith(english, { block: "nearest" });
+    fireEvent.keyDown(english, { key: "ArrowDown" });
+    act(() => italian.focus());
+    expect(scrolled).toHaveBeenLastCalledWith(italian, { block: "nearest" });
+
+    scrolled.mockClear();
+    fireEvent.pointerDown(off.closest("label")!);
+    act(() => off.focus());
+    expect(scrolled).not.toHaveBeenCalled();
+    // Pressed, it is picked, and the menu closes; opened again, a key's focus is a key's.
+    fireEvent.click(off);
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(button);
+    act(() => screen.getAllByRole("radio")[0].focus());
+    expect(scrolled).toHaveBeenCalledTimes(1);
+  });
+
   it("offers caption tracks from the Canvas, with Off", async () => {
     // Fetched with CORS and its cues handed to the track, since a `dom` video does not
     // ask for CORS and a cross-origin track would be refused; never as an address, which

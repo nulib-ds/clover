@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { type Page, expect, test } from "@playwright/test";
 
 import {
@@ -6,7 +8,7 @@ import {
   SEARCH_V2,
   v2Pages,
 } from "../../src/fixtures/search";
-import { openPanel, serveIIIF } from "./fixtures";
+import { leavesAtOnce, openPanel, serveIIIF } from "./fixtures";
 
 /*
  * What leads somewhere is a radio, one way wherever Clover lists it (Mat, 2026-12-02;
@@ -192,6 +194,12 @@ test.describe("the Annotations list", () => {
     ).toBe(false);
     await page.keyboard.press("Tab");
     await expect(radios.nth(3)).toBeFocused();
+  });
+
+  test("is one tab stop with none picked too: Tab leaves it, on or back, from whichever entry has the focus", async ({
+    page,
+  }) => {
+    await leavesAtOnce(page, page.locator(".clover-annotations-entry > input"));
   });
 
   test("a press anywhere on an entry picks it, its radio checked", async ({
@@ -385,20 +393,21 @@ test.describe("a recording's annotations", () => {
     await page.getByRole("button", { name: "Annotations" }).last().click();
     const listed = page.locator("li.clover-annotations-entry > input");
     await expect.poll(async () => listed.count()).toBeGreaterThan(2);
-    // The first, picked: the film opens past its still, there, and is not started.
+    // The first, picked: the film opens past its still and plays from there, once it is
+    // made, which comes after its controls show on a busy machine.
     await listed.first().focus();
     await page.keyboard.press("Space");
     await expect(listed.first()).toBeChecked();
     await expect(page.getByTestId("clover-canvas-transport")).toBeVisible();
-    const before = await plays(page);
+    await expect.poll(() => plays(page)).toBe(1);
     // An arrow key's move goes to the next, and starts nothing (WCAG 3.2.2).
     await page.keyboard.press("ArrowDown");
     await expect(listed.nth(1)).toBeFocused();
     await expect(listed.nth(1)).toBeChecked();
-    expect(await plays(page)).toBe(before);
+    expect(await plays(page)).toBe(1);
     // Space picks it: played from where it starts.
     await page.keyboard.press("Space");
-    await expect.poll(() => plays(page)).toBe(before + 1);
+    await expect.poll(() => plays(page)).toBe(2);
   });
 });
 
@@ -698,6 +707,36 @@ test.describe("a Transcript's cues", () => {
     await expect(radios.nth(1)).toBeFocused();
   });
 
+  /*
+   * Between two cues, or past the last, none is the one playing, so none is checked. The
+   * recording comes to it by itself, the focus on whichever cue a key left it on.
+   */
+  test("are one tab stop while none is playing: Tab leaves them, on or back, from whichever has the focus", async ({
+    page,
+  }) => {
+    const radios = await open(page);
+    // A key opens the film past its still.
+    await radios.first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(radios.nth(1)).toBeChecked();
+    /** The film plays through the first cue, and on past the last. */
+    const playOn = async () => {
+      for (const [seconds, checked] of [
+        [(await startOf(radios.first())) + 1, 1],
+        [100_000, 0],
+      ]) {
+        await page.evaluate((seconds) => {
+          const film = document.querySelector("video")!;
+          film.currentTime = seconds;
+          film.dispatchEvent(new Event("timeupdate"));
+        }, seconds);
+        await expect(radios.and(page.locator(":checked"))).toHaveCount(checked);
+      }
+    };
+    await playOn();
+    await leavesAtOnce(page, radios, playOn);
+  });
+
   // WCAG 2.4.11 (review of 2026-12-02), as Search's results: in a box under the find field.
   test("a cue an arrow key reaches comes to rest whole in sight", async ({
     page,
@@ -723,4 +762,155 @@ test.describe("a Transcript's cues", () => {
         .toBe("");
     }
   });
+});
+
+/*
+ * A menu too long for its Canvas scrolls, and its rows are a list's: one an arrow key
+ * reaches comes to rest whole (WCAG 2.4.11). Firefox moves nothing for a row in sight in
+ * part, and WebKit nothing for a radio that is, so the menu's edge cut across the row in
+ * focus, or hid all but a hair of it (until 2026-12-22). A Choice's images and a
+ * recording's captions are radios that choose (`choices.spec.ts`), so the menu says itself
+ * that a key brought the focus: Safari before 18.4 may not show it.
+ */
+test.describe("the Canvas's menus", () => {
+  test.beforeEach(({ isMobile }) => {
+    test.skip(isMobile, "a keyboard's keys");
+  });
+
+  type Canvas = Record<string, any>;
+  /** A recipe's Manifest, its first Canvas changed to have as many of them as this. */
+  const recipe = (name: string, change: (canvas: Canvas) => void) => {
+    const file = resolve(__dirname, "../../src/fixtures/iiif-cookbook", name);
+    const manifest = JSON.parse(readFileSync(file, "utf8"));
+    change(manifest.items[0]);
+    return manifest;
+  };
+  /** Annotations of a Canvas's own, in place of any it had. */
+  const annotate = (canvas: Canvas, items: Canvas[]) => {
+    const id = `${canvas.id}/menu`;
+    canvas.annotations = [
+      {
+        id,
+        type: "AnnotationPage",
+        items: items.map((item, index) => ({
+          id: `${id}/${index}`,
+          type: "Annotation",
+          ...item,
+          target: `${canvas.id}${item.target ?? ""}`,
+        })),
+      },
+    ];
+  };
+  const names = [..."abcdefghijkl"];
+  const MANIFESTS: Record<string, unknown> = {
+    "https://menus.test/annotations.json": recipe(
+      "0009-book-1.json",
+      (canvas) =>
+        annotate(
+          canvas,
+          names.map((name, index) => ({
+            motivation: "commenting",
+            body: { type: "TextualBody", value: `Note ${name}` },
+            target: `#xywh=200,${200 + index * 150},900,100`,
+          })),
+        ),
+    ),
+    "https://menus.test/images.json": recipe("0033-choice.json", (canvas) => {
+      const { body } = canvas.items[0].items[0];
+      const [image] = body.items;
+      body.items = names.map((name) => ({
+        ...image,
+        id: `https://images.test/${name}.jpg`,
+        label: { en: [`Image ${name}`] },
+        service: undefined,
+      }));
+    }),
+    "https://menus.test/captions.json": recipe(
+      "0074-multiple-language-captions.json",
+      (canvas) =>
+        annotate(
+          canvas,
+          names.map((name) => ({
+            motivation: "supplementing",
+            body: {
+              id: `https://menus.test/${name}.vtt`,
+              type: "Text",
+              format: "text/vtt",
+              label: { en: [`Captions ${name}`] },
+              language: "en",
+            },
+          })),
+        ),
+    ),
+  };
+  const MENUS = [
+    ["Annotations", "https://menus.test/annotations.json"],
+    [
+      "Chapters",
+      "https://clover.iiif.library.northwestern.edu/mocks/rudolf-hess-nuremberg/manifest.json",
+    ],
+    ["Views", "https://menus.test/images.json"],
+    ["Captions", "https://menus.test/captions.json"],
+  ];
+  // Where a menu's edge falls among its rows is the window's doing.
+  for (const [menu, content] of MENUS)
+    for (const height of [420, 520])
+      test(`${menu}: a row an arrow key reaches comes to rest whole in sight, in a window ${height}px tall`, async ({
+        page,
+        browserName,
+      }) => {
+        await serveIIIF(page);
+        await page.route("https://menus.test/**", (route) => {
+          const manifest = MANIFESTS[route.request().url()];
+          return route.fulfill({
+            contentType: manifest ? "application/json" : "text/vtt",
+            headers: { "Access-Control-Allow-Origin": "*" },
+            body: manifest
+              ? JSON.stringify(manifest)
+              : "WEBVTT\n\n00:00.000 --> 00:05.000\nA caption.\n",
+          });
+        });
+        await page.setViewportSize({ width: 1280, height });
+        await page.goto(`/?content=${content}`);
+        const figure = page.locator("figure.clover-canvas");
+        await figure.getByRole("button", { name: menu, exact: true }).focus();
+        await page.keyboard.press("Enter");
+        const list = figure.locator(
+          ".clover-canvas-menu, .clover-canvas-transport-options",
+        );
+        const radios = list.locator("input[type=radio]");
+        /** The place of the one in focus among them, -1 for none. */
+        const place = () =>
+          radios.evaluateAll((all) => all.indexOf(document.activeElement!));
+        await expect(list).toBeVisible();
+        // The captions menu opens under the focus, which goes on into it by Tab, and in
+        // Firefox by its box first, as one that scrolls.
+        for (let tab = 0; tab < 2 && (await place()) < 0; tab += 1)
+          await page.keyboard.press(
+            browserName === "webkit" ? "Alt+Tab" : "Tab",
+          );
+        const count = await radios.count();
+        const from = await place();
+        expect(from).toBeGreaterThanOrEqual(0);
+        expect(count).toBeGreaterThan(6);
+        // It scrolls: a menu that showed every row would have none to cut.
+        expect(
+          await list.evaluate((node) => node.scrollHeight - node.clientHeight),
+        ).toBeGreaterThan(32);
+        for (const [key, start, end] of [
+          ["ArrowDown", from, count - 1],
+          ["ArrowUp", count - 1, 0],
+        ] as const) {
+          const way = Math.sign(end - start);
+          for (let row = start + way; row !== end + way; row += way) {
+            await page.keyboard.press(key);
+            await expect(radios.nth(row)).toBeFocused();
+            await expect
+              .poll(() => focusHidden(page), {
+                message: `row ${row + 1} of ${count}, by ${key}`,
+              })
+              .toBe("");
+          }
+        }
+      });
 });

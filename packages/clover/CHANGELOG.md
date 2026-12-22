@@ -28,13 +28,40 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the choices to the other, and Left and Right follow the direction of a page read right
   to left, as in Chrome and Firefox. Nothing to change.
 
-  It adds 0.4 kB gzip to a recording's first view (57,562 B), 0.5 kB to `<clover-viewer>`
-  in Document (162,917 B), 0.3 kB to Document in React (93,947 B), and 0.1 kB at most
-  elsewhere. Budgets raised to the next 50 B over what is measured
-  (`build/size-budget.json`): 57,600, 162,950 and 93,950 B for those three; 114,250 for
-  Document's first view; 46,650 for a Canvas's up-front JavaScript; `<clover-viewer>`
-  142,350, and 146,000 in the Gallery; the composed and layout pages 115,300 and 140,250;
-  and a `<clover-canvas>` alone 98,700.
+  It adds 0.5 kB gzip to a recording's first view and to `<clover-viewer>` in Document,
+  0.3 kB to Document in React, and next to nothing elsewhere.
+
+  With the other changes here, budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`): the Document template 94,000 B gzip, 114,250 to first view;
+  a recording's first view 57,650; `<clover-viewer>` 142,300, and 162,900 in Document; the
+  layout page 140,200; and a `<clover-canvas>` alone 98,700.
+
+- **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
+  Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved
+  through it, its edge cut across the row in focus: in Firefox in all four, by more than
+  half of a chapter's; in Chrome by a sixth of a chapter's; and in Safari's Captions and
+  Views by all or nearly all of it, so that the focus could hardly be seen, or not at
+  all. Each row comes to rest whole now, in every browser (WCAG 2.4.11), and so does a
+  language's, in a menu of them. Nothing to change.
+
+  It adds next to nothing to what a page loads.
+
+- **An annotation in focus shows its whole focus ring.** In the Annotations list and the
+  Canvas's annotations menu, the ring around an entry that was not picked was cut off at
+  its start edge, so three sides of it showed. All four show now. Nothing to change.
+
+  It adds next to nothing to what a page loads.
+
+- **Tab leaves a list at once, from whichever entry has the focus.** With nothing picked,
+  Chrome's Tab stopped at every entry of the Annotations list, and at every annotation on
+  the picture, on a page with React 19: sixteen presses to get past sixteen annotations.
+  In a Transcript, once its recording had played on past the cue in focus, it stopped at
+  one more cue on the way out, with React 18 and as a web component too. Firefox's
+  Shift+Tab went to a list's first entry before it left, in every list. Each is one tab
+  stop now, in every browser, on or back (WCAG 2.4.3). Nothing to change.
+
+  It adds about 0.1 kB gzip to each part with such a list (Annotations, Contents, Search
+  and Transcript), and next to nothing to a template.
 
 ## [4.16.6] - 2026-12-22
 

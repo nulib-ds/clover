@@ -196,6 +196,8 @@ function TransportMenu({
   };
   useEffect(() => {
     if (!open) return;
+    // A press that closed it last time says nothing of what comes into it now.
+    pointer.current = false;
     const close = (event: Event) => {
       if (event instanceof KeyboardEvent) {
         if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -298,6 +300,12 @@ function TransportMenu({
                   onChange={() => onSelect(index)}
                   onClick={() => {
                     if (pointer.current) dismiss();
+                  }}
+                  // A key's focus comes to rest whole in sight, as `keepRowClear` has
+                  // a list's: the radio lies over its row (`Transport.css`).
+                  onFocus={(event) => {
+                    if (!pointer.current)
+                      event.target.scrollIntoView?.({ block: "nearest" });
                   }}
                   onKeyDown={(event) => {
                     pointer.current = false;

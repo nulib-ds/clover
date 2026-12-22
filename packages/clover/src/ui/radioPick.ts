@@ -1,6 +1,6 @@
 import type React from "react";
 
-import { isHeld, reachedBy, SHOWN } from "./radioKeys";
+import { groupOf, isHeld, reachedBy, SHOWN } from "./radioKeys";
 
 /*
  * A radio that leads somewhere, one way wherever Clover lists what it leads to (Mat,
@@ -21,12 +21,40 @@ import { isHeld, reachedBy, SHOWN } from "./radioKeys";
  * the last radio where the others go around. So a click is a pick, always, and only a
  * pick: what listens for one around a list (a template that opens its viewer on a
  * choice) hears every pick, a key's too, and never a move.
+ *
+ * Tab is the browser's still, and leaves the group from whichever radio has the focus
+ * (`leaveGroup`), which a browser's own does only while nothing has changed under it.
  */
 
 /** Focus is going to a radio by an arrow key: its move, as it lands. */
 let moving = false;
 
 const noChange = () => {};
+
+/**
+ * Tab pressed on a radio leaves its group, on or back (WCAG 2.4.3): for that one key the
+ * others are no tab stops. Left to itself, Chromium's Tab goes on to another of them once
+ * the group is drawn again under the focus: a transcript's next cue is checked as its
+ * recording plays on, and React 19 writes a radio's name again each time it draws one,
+ * so every entry of a list with none checked was a stop (seen 2026-12-22). Firefox's
+ * Shift+Tab goes to the group's first before it leaves.
+ */
+function leaveGroup(radio: HTMLInputElement) {
+  // Moved already, by a page that keeps Tab within a dialog of its own: no way to find.
+  if (!radio.matches(":focus")) return;
+  const others = groupOf(radio).filter((other) => other !== radio);
+  for (const other of others) other.tabIndex = -1;
+  const back = () => {
+    for (const other of others) other.removeAttribute("tabindex");
+  };
+  // As the focus goes, the browser having found its way; or, where it had nowhere to go
+  // (Firefox, on a page's last stop), as the key is let go.
+  radio.addEventListener("blur", back, { once: true });
+  radio.ownerDocument.addEventListener("keyup", back, {
+    capture: true,
+    once: true,
+  });
+}
 
 export interface RadioPick {
   /**
@@ -59,6 +87,8 @@ export function radioPick({ checked, onMove, onPick }: RadioPick) {
     "data-checked": checked ? "" : undefined,
     onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
       keysInUse();
+      // With Option too, which is Safari's Tab to every control.
+      if (event.key === "Tab") return leaveGroup(event.currentTarget);
       if (isHeld(event)) return;
       const next = reachedBy(event);
       if (next) {

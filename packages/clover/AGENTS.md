@@ -1849,6 +1849,17 @@ every rule below.
     module ("What a row leads to is pointed at", below). Never write the keys by hand in a list again, as
     four copies had come apart (one played a recording on an arrow key, one did nothing
     on Space).
+  - **Tab leaves a list from whichever radio has the focus,** on or back (`leaveGroup`, in
+    the same module; 2026-12-22): for that one key the group's others are no tab stops
+    (`tabindex="-1"`), given back as the focus goes. A browser's own Tab does so only
+    while nothing has changed under the focus. In Chromium, checking another radio of the
+    group (a cue, as its recording plays on), or writing the focused one's `name`, as
+    React 19 does each time it draws one, has the next Tab go to another of them; where
+    each it reaches is drawn again in turn, as an annotation is, a list with none checked
+    had a stop at every entry. Firefox's Shift+Tab goes to the first of such a list. So
+    never give one of these radios a `tabindex`: the key would take it away. A new list
+    gets this with `radioPick`, and `leavesAtOnce` (`e2e/specs/fixtures.ts`) presses the
+    key in it.
   - **A move goes there; a pick does the rest** (WCAG 3.2.2). `onMove`: the annotation
     framed or its time gone to, the Canvas changed, the chapter's or the cue's start
     sought, with no `play` and no `autoplay`; over a recording's still, a chapter only
@@ -1916,7 +1927,11 @@ every rule below.
     `:has(> input:focus-visible)`, it showed in no browser without `:has()` (Firefox
     before 121 and Chromium before 105, both among `build/browsers.mjs`'s; WCAG 2.4.7);
     and outside the row's edge it is clipped where a row is painted only near view
-    (`content-visibility`: an annotation's entry, a search's result).
+    (`content-visibility`: a search's result). What such a box holds is cut at its
+    padding's edge, inside its own border, so an annotation's entry, which is the box
+    itself, cut its ring off at its start edge: it is painted whole while the focus is in
+    it (`:focus-within`, `Annotations.css`; N72, 2026-12-22). A style cannot say so, as
+    the outline is there either way: `focus.spec.ts` reads each side from the picture.
   - **Focus never needs `:has()`** (N59, cleared 2026-12-02). Every control that hides
     its native input lets the input lie over it, as a row's radio does, and draw the ring
     itself: the rows, the chapters menu's rows and a recording's captions menu's options
@@ -1939,27 +1954,36 @@ selector(:has(*))`, `Map.css`), as the field's pill has its query's own ring
     `@supports not selector(:has(*))` applied), then takes each control's focus by Tab;
     a new control that hides its input is checked there.
   - **A row comes to rest whole in sight** (WCAG 2.4.11; Search's results, a
-    Transcript's cues). A browser brings what takes focus only so far, each in its own
-    way: Firefox moves nothing for a row in sight in part, so a row's edge stayed past
-    its box's; WebKit moves the page only as far as the radio, lying over the row, needs,
-    so a row its box then brought in rested under the window's foot where the box ran
-    past it (seen 2026-12-12, the harness's Viewer taller than the window). So the list's
-    `onFocus` is `keepRowClear` (`ui/bringIntoView.ts`): for the keyboard's focus, the
-    row's own `scrollIntoView` (`nearest`), which moves every box that scrolls it and the
-    page, as focus itself does, each as far from its edges as its scroll padding keeps it
-    (an open section's `keepFocusClear` does the same for whatever takes focus in it).
+    Transcript's cues, a Canvas's menu). A browser brings what takes focus only so far,
+    each in its own way: Firefox moves nothing for a row in sight in part, so a row's
+    edge stayed past its box's; WebKit moves the page only as far as the radio, lying over
+    the row, needs, so a row its box then brought in rested under the window's foot where
+    the box ran past it (seen 2026-12-12, the harness's Viewer taller than the window). So
+    the list's `onFocus` is `keepRowClear` (`ui/bringIntoView.ts`): for the keyboard's
+    focus, the row's own `scrollIntoView` (`nearest`), which moves every box that scrolls
+    it and the page, as focus itself does, each as far from its edges as its scroll
+    padding keeps it (an open section's `keepFocusClear` does the same for whatever takes
+    focus in it).
     The keyboard's focus is a list's keys in use (`usingKeys`, `ui/radioPick.ts`), as
-    WebKit shows no focus an arrow key moved where a press brought it first, or focus
-    that shows (Tab's); a press moves nothing under the pointer. It looks again each
+    Safari before 18.4 shows no focus an arrow key moved where a press brought it first,
+    or focus that shows (Tab's); a press moves nothing under the pointer. It looks again each
     frame for ten (`SETTLING`), while the row holds the focus: a row painted only near
     view (`content-visibility`) takes its own height once it is there, in place of the
     one kept for it, which moves the rows after it, and WebKit under load takes some
     frames to (the row in focus left 14px past the window's foot, seen 2026-12-02 and
     again 2026-12-12, a row above it growing 50ms on). Clover's own scrolls
     (`bringIntoView`, a current cue or a picked entry) never move the page. A new list of
-    rows takes `keepRowClear`. `e2e/specs/radios.spec.ts` walks Search's results in tabs,
-    in an accordion and on a page that scrolls (the harness's `?scene=search`), and a
-    Transcript's cues, down and back up, asking at each what lies over the row in focus.
+    rows takes `keepRowClear`. So does a menu over the Canvas, which scrolls where it is
+    longer than its room (N75, 2026-12-22; `ControlMenu`, for every menu it makes). Its
+    rows may be radios that choose, a Choice's images say, whose arrow keys are not among
+    a list's keys in use, and whose focus Safari before 18.4 may not show, so the menu
+    says itself whether a key brought it (`byKey`: no press since the last one). The
+    captions menu (`TransportMenu`) has the least of this, its radio's own
+    `scrollIntoView`, as the rest of it put a Timeline's first load over its budgets.
+    `e2e/specs/radios.spec.ts` walks Search's results in tabs, in an accordion and on a
+    page that scrolls (the harness's `?scene=search`), a Transcript's cues, and four of a
+    Canvas's menus at two heights, down and back up, asking at each what lies over the row
+    in focus.
   - **What a row leads to is pointed at while the row is** (Mat, 2026-12-02: "keyboard
     focusing on annotation should be treated like a hover. where it highlights annotation
     in canvas and draws the popover"). Under the pointer or holding the keyboard's focus,
@@ -2073,7 +2097,8 @@ selector(:has(*))`, `Map.css`), as the field's pill has its query's own ring
     stopped at the ends and took no notice of the direction. Alt, Control or Command
     leaves the key to the browser.
   - A group is what the browser takes for one: the radios of one name in one form, or in
-    none (`reachedBy`), so a page with a form for each item keeps each to its own.
+    none (`groupOf`, which Tab's way out of a list takes too), so a page with a form for
+    each item keeps each to its own.
   - `radioPick` takes its arrow keys from the same module (`reachedBy`, `SHOWN`), and
     stops at either end. The two are apart so that a recording's first view loads the keys
     alone: `radioPick` there would put 0.6 kB more on it.
