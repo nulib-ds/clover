@@ -1175,6 +1175,50 @@ button.clover-template-document-live-play:focus-visible {
   outline-offset: 2px;
 }
 
+/*
+ * A page that a renderer of the page's own shows is a preview of it among the pages
+ * (`Sheets`), under a button over all of it: a press opens it, and a wheel or a finger
+ * scrolls the column. The button takes the pointer itself: a frame of another site's got
+ * a wheel through `inert` and `pointer-events` alike (Chromium 141; not Chrome 159). Its
+ * ring is the Canvas's own, inside its edge (`Canvas.css`), as what is behind it may be
+ * any color (WCAG 1.4.11).
+ */
+.clover-template-document-live[data-preview] > .clover-body {
+  isolation: isolate;
+}
+
+.clover-template-document-live-open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  cursor: zoom-in;
+}
+
+.clover-template-document-live-open:focus-visible {
+  outline: none;
+}
+
+.clover-template-document-live-open:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 0 0 0 2px var(--clover-color-primary, #1a1d1e),
+    inset 0 0 0 5px var(--clover-color-accent, #0065c3),
+    inset 0 0 0 7px var(--clover-color-secondary, #fff);
+}
+
+@media (forced-colors: active) {
+  .clover-template-document-live-open:focus-visible::after {
+    border: 5px solid Canvas;
+    outline: 3px solid CanvasText;
+    outline-offset: -3px;
+  }
+}
+
 /* A page that plays is pressed to play, not zoomed into. */
 .clover-template-document-sheets > .clover-template-document-sheet[data-media] {
   cursor: pointer;

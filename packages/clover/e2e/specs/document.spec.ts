@@ -1066,6 +1066,41 @@ test("among the pages, an annotation's radio keeps its arrow keys: they go throu
   await expect.poll(() => selected(page)).toBe(2);
 });
 
+/*
+ * Found on 4.16.5 (2026-12-22): PageUp and PageDown go to another page wherever focus is
+ * in the view, and one of its annotations, which goes with its page, took focus with it.
+ */
+for (const shown of ["in the full viewer", "among the pages"])
+  test(`PageDown and PageUp from an annotation ${shown} keep focus in the view (WCAG 2.4.3)`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "a keyboard's keys");
+    const pages = "https://fixtures.test/generated/12-commented-1,2.json";
+    await serveIIIF(page);
+    await page.setViewportSize({ width: 1100, height: 760 });
+    const annotations = shown === "among the pages" ? "&annotations=1" : "";
+    await page.goto(`/?scene=document${annotations}&content=${pages}`);
+    await settled(page, 0);
+    await viewport(page).focus();
+    if (!annotations) {
+      await page.keyboard.press("Enter");
+      await full(page);
+    }
+    const annotation = page.locator(
+      ".clover-template-document-live .clover-canvas-annotation > input",
+    );
+    await annotation.focus();
+    await page.keyboard.press("PageDown");
+    await expect.poll(() => selected(page)).toBe(1);
+    await expect(viewport(page)).toBeFocused();
+    await expect(annotation).toHaveAccessibleName("A comment on Page 2");
+    await annotation.focus();
+    await page.keyboard.press("PageUp");
+    await expect.poll(() => selected(page)).toBe(0);
+    await expect(viewport(page)).toBeFocused();
+  });
+
 // Audit of 2026-11-25: Escape from one of the full viewer's own controls dropped focus.
 test("Escape from a full viewer's own control closes it, focus on the page's Canvas", async ({
   page,

@@ -674,6 +674,17 @@ As web components, a renderer's `render` draws the view into the box it is given
 
 A renderer gets the view's `canvases` and their painting `bodies`.
 
+The `Body` around what a renderer shows is a group named by the view's label, and it takes
+focus where a Canvas would. `Tab` goes on from there, so give anything that scrolls or can
+be pressed a stop of its own, as the PDF's box has above.
+
+In the Document template, a view that a renderer shows is a preview among the pages. A press
+on it, or `Enter`, opens it in the full viewer, where it can be scrolled and pressed. A
+resource of one page can be used at once.
+
+An `<iframe>` keeps the keys pressed in it, so `Escape` there does not close the full viewer,
+or a picture opened from a Gallery. `Tab` leads out of the frame to the control that does.
+
 | 3.x `customDisplays`         | 4.x `renderers`                                     |
 | ---------------------------- | --------------------------------------------------- |
 | `target.canvasId`            | `canvasId`                                          |

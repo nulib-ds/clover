@@ -137,6 +137,8 @@ export function Sheets({
   children?: React.ReactNode;
 }) {
   const { clover, language } = Clover.useClover("Document");
+  const t = Clover.useT();
+  const langOf = Clover.useLangOf();
   const sequence = Clover.useSequence();
   const navigation = Clover.useNavigation();
   // The column's landmark, named by the title, then by the Viewer's name where it has one.
@@ -144,11 +146,23 @@ export function Sheets({
   const column = useRef<HTMLDivElement>(null);
   const sheetsBox = useRef<HTMLDivElement>(null);
   const live = useRef<HTMLDivElement>(null);
-  // The page's own stop: a page that plays, its Play; else its Canvas.
-  const pageStop = () =>
-    live.current?.querySelector<HTMLElement>(
-      ".clover-template-document-live-play",
-    ) ?? live.current?.querySelector<HTMLElement>(".clover-canvas-viewport");
+  const inLive = (selector: string) =>
+    live.current?.querySelector<HTMLElement>(selector);
+  /*
+   * The page's view: its Canvas; a sound's player, its own Play or Pause; or the Body,
+   * where a renderer of the page's own shows it, which alone gives it a `tabindex`. None
+   * while a Scene's or a Timeline's code loads.
+   */
+  const pageView = () =>
+    inLive(".clover-canvas-viewport") ??
+    inLive(`${FRAMES_PAUSE}, ${FRAMES_PLAY}`) ??
+    inLive(".clover-template-document-body[tabindex]");
+  /*
+   * The page's own stop: over a page that plays, its Play, and over one that a renderer
+   * of the page's own shows, its button (`preview`), which the full viewer has not; else
+   * its view.
+   */
+  const pageStop = () => inLive(":scope > button") ?? pageView();
 
   /* A spread's pages side by side, as the Canvas lays them: the book's way around. */
   const reversed =
@@ -365,36 +379,49 @@ export function Sheets({
    * of the same name.
    */
   const stepped = useRef(false);
-  // What it says: the page's labels, each in its own language, then its place.
-  const [said, setSaid] = useState<{
-    labels: { text: string; lang?: string }[];
-    place: string;
-  } | null>(null);
-  useEffect(() => {
-    if (!stepped.current) return;
-    stepped.current = false;
-    const labels = (sheets[position]?.canvases ?? [])
+  // The page in words: its labels, each in its own language, then its place.
+  const words = {
+    labels: (sheets[position]?.canvases ?? [])
       .map((canvas) => Clover.localize(canvas?.label as never, language))
-      .filter((label) => Boolean(label.text));
-    const place = t("canvasPosition", {
+      .filter((label) => Boolean(label.text)),
+    place: t("canvasPosition", {
       index: position + 1,
       total: navigation.total,
-    });
-    setSaid({ labels, place });
+    }),
+  };
+  const [said, setSaid] = useState<typeof words | null>(null);
+  /*
+   * Moved on some other way with focus in the view (PageUp and PageDown), focus goes there
+   * too where it was lost with the last page's, as a renderer's button or view goes for a
+   * Canvas (WCAG 2.4.3). Where it was is read before the render that takes it.
+   */
+  const inView = useRef(false);
+  inView.current = Boolean(live.current?.contains(document.activeElement));
+  useEffect(() => {
+    const step = stepped.current;
+    stepped.current = false;
+    if (step) setSaid(words);
+    else if (!inView.current) return;
     let frames = 60;
     let frame = 0;
     const land = () => {
+      const { activeElement } = document;
+      if (
+        !step &&
+        activeElement !== document.body &&
+        !activeElement?.closest("[inert]")
+      )
+        return;
       const stop = pageStop();
       if (stop && getComputedStyle(stop).visibility !== "hidden") {
-        if (document.activeElement !== stop)
-          stop.focus({ preventScroll: true });
+        if (activeElement !== stop) stop.focus({ preventScroll: true });
         return;
       }
       if (frames-- > 0) frame = requestAnimationFrame(land);
     };
     frame = requestAnimationFrame(land);
     return () => cancelAnimationFrame(frame);
-    // `sheets` and `t` follow `position`.
+    // `words` follow `position`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [position]);
   useEffect(() => {
@@ -818,12 +845,7 @@ export function Sheets({
     const layer = live.current;
     let frames = Math.round(REVEAL_MS / 16);
     const focus = () => {
-      // Its view, or a sound's player, its own Play or Pause.
-      const view =
-        layer?.querySelector<HTMLElement>(".clover-canvas-viewport") ??
-        layer?.querySelector<HTMLElement>(
-          ".clover-canvas-transport-bar :is([data-button='pause'], [data-button='play'])",
-        );
+      const view = pageView();
       if (!layer || !view) return;
       const active = layer.ownerDocument.activeElement;
       // Focus taken elsewhere meanwhile (not the page itself, nor in the Canvas): left.
@@ -832,7 +854,11 @@ export function Sheets({
         active === layer.ownerDocument.body ||
         layer.contains(active);
       if (!free || active === view) return;
-      if (getComputedStyle(view).visibility !== "hidden")
+      // A renderer's once it has opened, a preview until then.
+      if (
+        !view.closest("[inert]") &&
+        getComputedStyle(view).visibility !== "hidden"
+      )
         return view.focus({ preventScroll: true });
       if (frames-- > 0) requestAnimationFrame(focus);
     };
@@ -844,10 +870,8 @@ export function Sheets({
    * Canvas is already on it, in the press (a browser lets a page play with sound only
    * then); else once the Canvas has moved there and has its video.
    */
-  // What the active page plays, and Clover's words for its Play.
+  // What the active page plays.
   const livePlays = mediaOf(sheets[position]?.canvases ?? []);
-  const t = Clover.useT();
-  const langOf = Clover.useLangOf();
   // The keys the column takes for the page's viewport among the pages, said in its words.
   const pageKeys = useMemo(
     () => ({
@@ -857,6 +881,29 @@ export function Sheets({
     }),
     [t, langOf],
   );
+
+  /*
+   * A page that a renderer of the page's own shows (`renderers`) is a preview of it among
+   * the pages, as a video is its still: out of Tab's way (`inert`) and under a button of
+   * the template's own, its one stop (N71), so a wheel or a finger over it scrolls the
+   * column and a press opens it, whatever it shows (a frame would keep them all). In the
+   * full viewer it is live. The only page is live at once: nothing scrolls past it. Read
+   * from the Body, which chooses what shows each view.
+   */
+  const [preview, setPreview] = useState(false);
+  useLayout(() => {
+    const body = live.current?.querySelector<HTMLElement>(
+      ".clover-template-document-body",
+    );
+    const now =
+      !expanded &&
+      !livePlays &&
+      sheets.length > 1 &&
+      body?.dataset.renderer === "custom";
+    body?.toggleAttribute("inert", now);
+    setPreview(now);
+  });
+  const keysId = Clover.useUniqueId();
 
   const playOn = (here: boolean) => {
     const layer = live.current;
@@ -889,16 +936,23 @@ export function Sheets({
 
   /*
    * A press into the live Canvas among the sheets (a click or a tap, not a drag, and not
-   * on one of its controls or hotspots) opens it as the full viewer (Mat, 2026-11-09).
+   * on one of its controls or hotspots) opens it as the full viewer (Mat, 2026-11-09), as
+   * one on a renderer's preview does. Where a renderer shows the only page, it is live,
+   * its presses its own.
    * Not a press that stops the column's scroll, or comes as it settles: a finger that
    * stops a fling only stops it (Mat, 2026-11-11: "inadvertant clicks bring you into a
    * canvas spread causing a clunky UI"); nor a finger held, which asks for more.
    */
   const pressed = useRef<{ x: number; y: number; at: number } | null>(null);
   const press = (event: React.PointerEvent) => {
-    pressed.current = column.current?.hasAttribute("data-scrolling")
-      ? null
-      : { x: event.clientX, y: event.clientY, at: event.timeStamp };
+    pressed.current = {
+      x: event.clientX,
+      y: event.clientY,
+      // One that stops the scroll is taken as one held.
+      at: column.current?.hasAttribute("data-scrolling")
+        ? -Infinity
+        : event.timeStamp,
+    };
   };
   const into = (event: React.MouseEvent) => {
     const from = pressed.current;
@@ -908,7 +962,7 @@ export function Sheets({
     if (event.timeStamp - from.at > HELD_MS) return;
     if (
       (event.target as Element).closest?.(
-        "button, a, input, select, textarea, [role='button'], [role='menu'], .clover-canvas-controls",
+        "button:not(.clover-template-document-live-open), a, input, select, textarea, [role='button'], [role='menu'], .clover-canvas-controls, .clover-body[data-renderer='custom']",
       )
     )
       return;
@@ -942,7 +996,7 @@ export function Sheets({
   return (
     /*
      * The column, a region named by the resource's title, its one stop for the keyboard
-     * the page in view: its Canvas, or its Play. From there, among the pages, Up and Down
+     * the page in view: its Canvas, or its button. From there, among the pages, Up and Down
      * go to the previous page and the next, and Home and End to the first and last, as
      * the thumbnails' list steps, focus going with it to that page's own stop and its
      * place said, and Enter opens it (Mat, 2026-11-10: "it would tab to the active item ... then you could
@@ -965,13 +1019,13 @@ export function Sheets({
         if ((event.target as Element).matches?.("input")) return;
         if (
           !(event.target as Element).closest?.(
-            ".clover-canvas-viewport, .clover-template-document-live-play",
+            ".clover-canvas-viewport, .clover-template-document-live > button",
           )
         )
           return;
         // Enter on the page's Canvas opens it as the full viewer (Mat, 2026-11-10:
-        // "hitting enter on the focused item in the scroller should expand it"); a
-        // page that plays, its Play.
+        // "hitting enter on the focused item in the scroller should expand it"); on its
+        // button, a press of it.
         if (
           event.key === "Enter" &&
           (event.target as Element).matches(".clover-canvas-viewport")
@@ -1093,6 +1147,7 @@ export function Sheets({
           className="clover-template-document-live"
           // What its page plays, out of sight among the pages (`Document.css`).
           data-media={livePlays ?? undefined}
+          data-preview={preview || undefined}
           onPointerDown={press}
           onClick={into}
         >
@@ -1118,6 +1173,39 @@ export function Sheets({
                 <Clover.PlayGlyph />
               </svg>
               <span style={Clover.visuallyHidden}>{t("playerPlay")}</span>
+            </button>
+          )}
+          {/*
+           * Over a preview, its button: named as its page is, and said to take the
+           * column's keys, as a page's Canvas is. A pointer's press on it is the layer's
+           * to judge, as one on a Canvas is (`into`); a key's, or a screen reader's,
+           * opens it.
+           */}
+          {preview && (
+            <button
+              type="button"
+              className="clover-template-document-live-open"
+              aria-describedby={keysId}
+              aria-keyshortcuts={pageKeys.shortcuts}
+              onClick={(event) => {
+                if (event.detail > 0 && pressed.current) return;
+                event.stopPropagation();
+                openHere();
+              }}
+            >
+              <span style={Clover.visuallyHidden}>
+                {words.labels.length
+                  ? words.labels.map((label, index) => (
+                      <React.Fragment key={index}>
+                        {index > 0 && ", "}
+                        <span lang={label.lang}>{label.text}</span>
+                      </React.Fragment>
+                    ))
+                  : words.place}
+              </span>
+              <span hidden id={keysId} lang={pageKeys.lang}>
+                {pageKeys.description}
+              </span>
             </button>
           )}
           <Clover.Body

@@ -131,6 +131,16 @@
   --clover-items-lines: 1;
 }
 
+/*
+ * The stop at either end of it, which hands focus on (`Lightbox.tsx`): no size, and no
+ * place in the column, at its top, so Tab coming to one moves nothing.
+ */
+.clover-template-lightbox-guard {
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+}
+
 /* The Body's box while its code loads: its height and a Canvas's own background. */
 .clover-template-lightbox-pending {
   height: var(--clover-body-height, 60vh);

@@ -12,9 +12,16 @@ import { type BodyRenderer, paintingBodies, pickRenderer } from "./renderers";
 import ConnectedCanvas from "../Canvas/Connected";
 import type { CloverCanvasProps } from "../Canvas/Canvas.types";
 import { rendererSurface } from "../Canvas/rendererSurface";
+import { useContainerName } from "../../i18n/useContainerName";
 import { join } from "../../lib/classnames";
 import { useClover, useCloverSelector } from "../../react/context";
-import { useVisibleCanvases } from "../../react/hooks";
+import {
+  useLangOf,
+  useLocalized,
+  useManifest,
+  useT,
+  useVisibleCanvases,
+} from "../../react/hooks";
 import { useRootContentState } from "../../react/useContentStateOutput";
 import { Loading } from "../../ui/Loading";
 import { CanvasPending } from "./Pending";
@@ -92,25 +99,44 @@ export function Body({
     state.status === "error" && !state.manifest ? state.error : null,
   );
   /*
+   * A view that a renderer of the page's shows is a group named as a Canvas names its own,
+   * by its label, and takes focus where a Canvas's would (below, and from a link, the
+   * Panel or Document's pages). What it shows may have no stop, or be a frame, which keeps
+   * every key pressed in it (WCAG 2.1.1, N71). Never a stop of its own.
+   */
+  const t = useT();
+  const langOf = useLangOf();
+  const manifest = useManifest();
+  const label = useLocalized(
+    (canvas.label ?? canvases[0]?.label ?? manifest?.label) as Parameters<
+      typeof useLocalized
+    >[0],
+  );
+  const name = useContainerName(
+    label.text || t("canvasImage"),
+    label.text ? label.lang : langOf("canvasImage"),
+  );
+  /*
    * What the Root could not load, said in the Body, its code always there: loaded only
    * as loading fails, it would fail too where the network has gone, the very failure it
    * says, and take the Root with it (WCAG 4.1.3). As it comes, focus anywhere in the Root
    * on what goes with the failure (the view, a hotspot, a Panel with nothing left to show)
-   * goes to it, so it is never left on the page (2.4.3). Where focus was is read as the
-   * render that brings it begins, while all of that is still there.
+   * goes to it, so it is never left on the page (2.4.3). So too as one view follows
+   * another, for focus in the Body on what goes with the last (a Canvas's view, where a
+   * renderer of the page's shows the next): it goes to the next one's. Where focus was is
+   * read as the render that brings either begins, while all of that is still there.
    */
-  const failing = Boolean(failed);
-  const wasFailing = useRef(failing);
+  const view = failed ?? canvases;
+  const shown = useRef(view);
   const refocus = useRef(false);
-  if (wasFailing.current !== failing) {
-    wasFailing.current = failing;
-    refocus.current =
-      failing &&
-      Boolean(
-        box.current
-          ?.closest(".clover-root")
-          ?.contains(box.current.ownerDocument.activeElement),
-      );
+  if (shown.current !== view) {
+    shown.current = view;
+    const own = box.current;
+    refocus.current = Boolean(
+      (failed ? own?.closest(".clover-root") : own)?.contains(
+        own!.ownerDocument.activeElement,
+      ),
+    );
   }
   useEffect(() => {
     if (!refocus.current) return;
@@ -118,12 +144,19 @@ export function Body({
     const own = box.current;
     const { activeElement, body } = own?.ownerDocument ?? document;
     // Focus the reader put somewhere of their own meanwhile stays there.
-    if (activeElement && activeElement !== body && activeElement.isConnected)
+    if (
+      activeElement &&
+      activeElement !== body &&
+      activeElement !== own &&
+      activeElement.isConnected
+    )
       return;
-    own
-      ?.querySelector<HTMLElement>(".clover-body-alert")
-      ?.focus({ preventScroll: true });
-  }, [failed]);
+    (
+      own?.querySelector<HTMLElement>(
+        ".clover-body-alert, .clover-canvas-viewport",
+      ) ?? own
+    )?.focus({ preventScroll: true });
+  }, [view]);
   useEffect(() => {
     const own = box.current;
     if (!own) return;
@@ -157,7 +190,7 @@ export function Body({
     ({ floats, pane }) => floats.modeOf(pane) === "over",
   );
   const reach =
-    failing || Renderer || canvas.controls === false
+    failed || Renderer || canvas.controls === false
       ? 0
       : away < 0
         ? chain.length
@@ -200,6 +233,7 @@ export function Body({
     <div
       ref={box}
       aria-busy={busy}
+      {...(Renderer && { role: "group", tabIndex: -1, ...name.props })}
       className={join("clover-body", className)}
       data-renderer={Renderer ? "custom" : kind.toLowerCase()}
       style={{
@@ -213,10 +247,13 @@ export function Body({
           <BodyAlert error={failed} focusable />
         </CanvasPending>
       ) : Renderer ? (
-        // A renderer of the page's has the page's controls as they were given.
-        <Renderer canvases={canvases} bodies={bodies}>
-          {children}
-        </Renderer>
+        <>
+          {/* A renderer of the page's has the page's controls as they were given. */}
+          <Renderer canvases={canvases} bodies={bodies}>
+            {children}
+          </Renderer>
+          {name.node}
+        </>
       ) : kind === "Scene" ? (
         <Suspense fallback={<Loading overlay />}>
           <ConnectedScene {...canvas}>{controls}</ConnectedScene>

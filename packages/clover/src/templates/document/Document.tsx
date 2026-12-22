@@ -817,9 +817,10 @@ function DocumentLayout({
 
   /*
    * The full viewer's own controls (`ViewControls`): the way back, and the pager, out of
-   * sight while the map is over the pages, once it shows (`Document.css`).
+   * sight while the map is over the pages, once it shows (`Document.css`). While it is
+   * open whatever it holds: a renderer of the page's own gives no handle.
    */
-  const viewControls = (handle || several || media) && (
+  const viewControls = (handle || several || media || expanded) && (
     <ViewControls
       id={`${id}-view`}
       open={expanded}
@@ -827,10 +828,10 @@ function DocumentLayout({
       pages={several}
       view={() =>
         panes.current?.querySelector<HTMLElement>(
-          ".clover-template-document-live-play",
+          ".clover-template-document-live > button",
         ) ??
         panes.current?.querySelector<HTMLElement>(
-          ".clover-template-document-live :is(.clover-canvas-viewport, [tabindex='0'])",
+          ".clover-template-document-live :is(.clover-canvas-viewport, [tabindex='0'], .clover-body[tabindex])",
         )
       }
     />

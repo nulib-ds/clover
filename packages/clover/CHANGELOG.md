@@ -38,10 +38,11 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   0.3 kB to Document in React, and next to nothing elsewhere.
 
   With the other changes here, budgets raised to the next 50 B over what is measured
-  (`build/size-budget.json`): the Document template 94,050 B gzip and the Gallery 35,200;
-  to first view, Default 106,350, Document 114,300, the Gallery 56,950 and a recording
-  57,650; `templates.css` 5,800; `<clover-viewer>` 142,300, and 162,850 in Document, its
-  own entry 117,700; and a `<clover-canvas>` alone 98,700.
+  (`build/size-budget.json`): the Default and Document templates 90,400 and 94,450 B gzip;
+  to first view, Default 106,550, Document 114,850, the Gallery 57,000 and a recording
+  57,650; `templates.css` 5,850 and `base.css` 17,800; `<clover-viewer>` 142,500, 163,450
+  in Document and 146,100 in the Gallery, its own entry 117,800; the composed and layout
+  pages 115,450 and 140,450; and a `<clover-canvas>` alone 98,700.
 
 - **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
   Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved
@@ -69,6 +70,31 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   It adds about 0.1 kB gzip to each part with such a list (Annotations, Contents, Search
   and Transcript), and next to nothing to a template.
+
+- **A keyboard reaches a view your own renderer shows, and comes back from it.** A view
+  that a component of yours shows (`renderers`) may be an `<iframe>`, a PDF's, say, or have
+  nothing in it that takes focus, and Clover looked for focus only on a Canvas of its own.
+  In a picture opened from a Gallery, Tab went from such a frame to the page behind it.
+  Among Document's pages, the arrow keys lost focus there, a pointer could open the page
+  and a keyboard could not, a frame kept the wheel from scrolling the pages, and an
+  annotation opened a resource's only page with no way back. Focus was lost too as a link
+  from an annotation led to such a view, as the Panel's last section went beside one, and
+  as one followed a Canvas.
+
+  The Body is the view there now: a group named by the view's label, which takes focus as a
+  Canvas does, with the same ring, and is no stop of Tab's own. Among Document's pages, what
+  your renderer shows is a preview: a press on it, or Enter, opens it in the full viewer,
+  where it can be scrolled and pressed. Where people used it in place among the pages, they
+  now open it first. A resource's only page can be used at once, and a press on it is your
+  renderer's alone, where it opened the full viewer. Nothing to change in your code.
+
+- **PageDown and PageUp keep focus in Document's pages.** Pressed on one of a page's
+  annotations, they went to the next or the previous page and focus was lost with the
+  annotation, so the keys pressed after it never reached Document. It goes to the page now
+  in view. Nothing to change.
+
+  With the change above, it adds 0.5 kB gzip to the Document template to first view, 0.2 kB
+  to Default's, and at most 0.6 kB to a page of elements.
 
 - **Document offers Download only where there is a file to download.** The Document
   template's toolbar showed its Download button for a `rendering` at any address, where

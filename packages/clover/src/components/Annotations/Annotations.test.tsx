@@ -139,6 +139,30 @@ describe("Annotations", () => {
     expect(screen.getByTestId("clover-canvas-viewport")).toHaveFocus();
   });
 
+  // N71: a renderer's view has no viewport of Clover's, and focus was lost with the last.
+  it("follows a linking annotation to a Canvas a renderer of the page's shows, focus going to it", async () => {
+    const [, linked] = hotspotJson.items;
+    render(
+      <Clover.Root
+        iiifContent={hotspotJson}
+        renderers={[
+          {
+            canvasId: [linked.id],
+            component: () => <iframe title="A view of its own" />,
+          },
+        ]}
+      >
+        <Clover.Body />
+        <Clover.Annotations scope="view" />
+      </Clover.Root>,
+    );
+    await waitFor(() => expect(renderer.setImages).toHaveBeenCalled());
+    emit("open");
+    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    const frame = await screen.findByTitle("A view of its own");
+    expect(frame.closest(".clover-body")).toHaveFocus();
+  });
+
   it("opens a page on the web in a tab of its own, its glyph saying so", async () => {
     const page = "https://example.org/fountain";
     const json = structuredClone(hotspotJson) as any;

@@ -177,6 +177,61 @@ describe("Body renderers", () => {
     expect(mounts).toHaveBeenCalledTimes(1);
   });
 
+  // N71: what a renderer shows may have no stop, or be a frame, which keeps its keys.
+  it("show a view in a group named as a Canvas's is, which takes focus but is no stop of Tab's", async () => {
+    const { rerender } = render(
+      <Clover.Root
+        iiifContent={model}
+        renderers={[{ format: ["model/gltf-binary"], component: ModelViewer }]}
+      >
+        <Clover.Body />
+      </Clover.Root>,
+    );
+    const view = await screen.findByRole("group", { name: "A teapot" });
+    expect(view).toBe(document.querySelector(".clover-body"));
+    expect(view).toHaveAttribute("tabindex", "-1");
+    rerender(
+      <Clover.Root iiifContent={model} renderers={[]}>
+        <Clover.Body />
+      </Clover.Root>,
+    );
+    await waitFor(() => expect(view).not.toHaveAttribute("tabindex"));
+    expect(view).not.toHaveAttribute("role");
+    expect(view).not.toHaveAttribute("aria-label");
+  });
+
+  it("keep focus in the view as one of theirs follows a Canvas's, and back", async () => {
+    let clover: Clover.Clover | undefined;
+    const Spy = () => {
+      clover = Clover.useClover("Spy").clover;
+      return null;
+    };
+    const [first, second] = bookJson.items;
+    render(
+      <Clover.Root
+        iiifContent={bookJson}
+        renderers={[{ canvasId: [second.id], component: ModelViewer }]}
+      >
+        <Clover.Body />
+        <button type="button">Outside</button>
+        <Spy />
+      </Clover.Root>,
+    );
+    const viewport = () => screen.findByTestId("clover-canvas-viewport");
+    (await viewport()).focus();
+    act(() => clover!.goTo(second.id));
+    expect(await screen.findByTestId("model")).toBeInTheDocument();
+    expect(document.querySelector(".clover-body")).toHaveFocus();
+    act(() => clover!.goTo(first.id));
+    expect(await viewport()).toHaveFocus();
+    // Focus outside the view stays where it is.
+    const outside = screen.getByRole("button", { name: "Outside" });
+    act(() => outside.focus());
+    act(() => clover!.goTo(second.id));
+    expect(await screen.findByTestId("model")).toBeInTheDocument();
+    expect(outside).toHaveFocus();
+  });
+
   it("says in its middle what the Root could not load, and why, with no panel beside it", async () => {
     const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
       if (init?.mode === "no-cors") return new Response(null);

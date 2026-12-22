@@ -31,7 +31,8 @@ Canvas sets several images on it, or one on part of it, shows each where the Can
 it (`paintedSources`). A press on
 a page, the pointer a magnifier over it, or a zoom opens it as the full viewer: a
 keyboard's way in is the page's Canvas, which takes focus, and its Plus. Among the
-pages, Tab reaches the page in view (its Canvas, or its Play), and from there Up and Down
+pages, Tab reaches the page in view (its Canvas, or the button over it: its Play, or the one
+that opens a view a renderer of yours shows, a preview until then), and from there Up and Down
 go to the previous page and the next, Home and End to the first and last, focus going
 with them and each page's place said, as the thumbnails' list steps; Enter opens it, or
 plays it on a page that plays. The full viewer
