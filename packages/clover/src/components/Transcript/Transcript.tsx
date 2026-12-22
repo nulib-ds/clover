@@ -41,6 +41,7 @@ import {
 } from "../../ui/bringIntoView";
 import { CueTime } from "../../ui/Cue";
 import { FieldPill } from "../../ui/FieldPill";
+import { chooseByArrow } from "../../ui/radioKeys";
 import { radioPick } from "../../ui/radioPick";
 import { languageCode } from "../../i18n/languageCode";
 import { useSectionActions, useSectionShown } from "../../ui/sectionContext";
@@ -423,6 +424,7 @@ export const Transcript = forwardRef<HTMLElement, TranscriptProps>(
                     // A caption track is the captions' choice too; a transcript is not one.
                     if (isCaptionTrack(option)) clover.captions.emit(option.id);
                   }}
+                  onKeyDown={chooseByArrow}
                 />
                 {/*
                  * Named by the code it shows, then its file's own label in that label's

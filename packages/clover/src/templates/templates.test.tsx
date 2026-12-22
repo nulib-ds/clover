@@ -2550,9 +2550,9 @@ describe("templates", () => {
   });
 
   /*
-   * Document's toolbar asks the resource itself whether there is anything to download
-   * (`useOffersDownloads`, `SectionControls.tsx`), so the links' code waits for something
-   * to list. It must agree with what Clover's Download lists, for any `rendering`.
+   * Document's toolbar asks whether there is anything to download (`useHasDownloads`), so
+   * the links' code waits for something to list. It must agree with what Clover's Download
+   * lists, for any `rendering`.
    */
   it("Document: its Download button shows exactly where Download lists a file", async () => {
     const { rendering, ...plain } = renderingJson;
@@ -2575,6 +2575,14 @@ describe("templates", () => {
         false,
       ],
       ["an empty list", { ...plain, rendering: [] }, false],
+      // Addresses Clover never links to (`core/followable.ts`).
+      ...["javascript:alert(1)", "data:text/plain,Notes", "notes.pdf"].map(
+        (id): [string, Record<string, unknown>, boolean] => [
+          `one at ${id}`,
+          { ...plain, rendering: [{ ...file, id }] },
+          false,
+        ],
+      ),
     ];
     for (const [name, json, expected] of cases) {
       const part = render(

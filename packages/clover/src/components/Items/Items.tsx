@@ -826,6 +826,8 @@ function DrawnItems({
         data-upward={upward || undefined}
         data-navigation={navigation}
         data-per-view={perRow}
+        // Items of the page's own, which focus rings whole (`Items.css`).
+        data-own={renderItem ? "" : undefined}
         {...highContrastProps(contrast)}
         {...rest}
         style={

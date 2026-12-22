@@ -577,12 +577,12 @@
 }
 
 /*
- * An item of one's own (`renderItem`) has no pictures to ring, so focus rings the item:
- * the same ring, drawn inside the room it keeps, which a slider's edge never cuts.
+ * An item of one's own (`renderItem`, `data-own`) has no pictures to ring, so focus rings
+ * the item: the same ring, drawn inside the room it keeps, which a slider's edge never
+ * cuts. Never by `:has()`, which not every browser Clover is built for reads (N70).
  */
-:is(.clover-items-item[role="option"], .clover-items-link):not(
-    :has(.clover-items-pictures)
-  ):focus-visible {
+.clover-items[data-own]
+  :is(.clover-items-item[role="option"], .clover-items-link):focus-visible {
   border-radius: var(--clover-radius, 3px);
   outline: 3px solid var(--clover-color-primary, #1a1d1e);
   outline-offset: calc(1px - var(--clover-items-ring-room));
@@ -612,9 +612,8 @@
     outline-color: CanvasText;
   }
 
-  :is(.clover-items-item[role="option"], .clover-items-link):not(
-      :has(.clover-items-pictures)
-    ):focus-visible {
+  .clover-items[data-own]
+    :is(.clover-items-item[role="option"], .clover-items-link):focus-visible {
     outline-color: CanvasText;
   }
 }

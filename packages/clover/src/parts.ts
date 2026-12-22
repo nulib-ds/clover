@@ -144,6 +144,8 @@ export {
 export { useThumbnail } from "./react/useThumbnail";
 /** The provider a part is drawn for, inside `Provider`: for parts of your own there. */
 export { useProvider } from "./components/Primitives/resource";
+/** Whether `Download` has anything to list, without loading what lists it. */
+export { useHasDownloads } from "./components/Download/hasDownloads";
 /** Inline styles that hide text from sight but not from assistive technology. */
 export { visuallyHidden } from "./ui/visuallyHidden";
 /** The popover Clover's own controls show: a name, and a key when there is one. */
@@ -151,6 +153,8 @@ export { Tip } from "./ui/Tip";
 export type { Shortcut } from "./ui/Tip";
 /** Joins a popup of your own to Clover's, which open one at a time. */
 export { useOneOpen } from "./ui/useOneOpen";
+/** The arrow keys of Clover's radios, for a choice of your own: Safari shows their focus. */
+export { chooseByArrow } from "./ui/radioKeys";
 /** An id unique on the page, across Clover's roots: `useId` for a part of your own. */
 export { useUniqueId } from "./ui/useUniqueId";
 /** Where the page names its Root, the id of what holds that name, for a landmark of yours. */

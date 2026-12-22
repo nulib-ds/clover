@@ -548,6 +548,25 @@ export const PanelSectionsDemo = hookDemo(
   TABLE_OF_CONTENTS,
 );
 
+/** The IIIF Cookbook's playbill from Osaka (0046), with a PDF of its pages. */
+const WITH_PDF =
+  "https://iiif.io/api/cookbook/recipe/0046-rendering/manifest.json";
+
+export const HasDownloadsDemo = hookDemo(
+  (Clover) =>
+    function Files() {
+      const hasDownloads = Clover.useHasDownloads();
+      return hasDownloads ? (
+        <details>
+          <summary>Files</summary>
+          <Clover.Download headingLevel={4} />
+        </details>
+      ) : null;
+    },
+  false,
+  WITH_PDF,
+);
+
 /** The IIIF Cookbook's tagging recipe (0021): a photograph of Göttingen with one tag. */
 const TAGGING =
   "https://iiif.io/api/cookbook/recipe/0021-tagging/manifest.json";

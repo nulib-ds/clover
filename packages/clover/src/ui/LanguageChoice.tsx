@@ -15,6 +15,7 @@ import { useUniqueId } from "./useUniqueId";
 import { visuallyHidden } from "./visuallyHidden";
 import { languageProps } from "../i18n/direction";
 import { LanguagesGlyph } from "./LanguagesGlyph";
+import { chooseByArrow } from "./radioKeys";
 
 // The folded form, loaded only where there are more than five.
 const LanguageMenu = lazy(() => import("./LanguageMenu"));
@@ -201,6 +202,7 @@ export function LanguageChoice({
                 name={`${id}-language`}
                 checked={tag === chosen}
                 onChange={() => onChange(tag)}
+                onKeyDown={chooseByArrow}
               />
               <span className={`${part}-language-code`}>
                 {languageCode(tag)}

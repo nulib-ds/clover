@@ -11,7 +11,54 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- **`useHasDownloads`.** Whether `Download` has a file to list: a `rendering` of the
+  Manifest, or of a Canvas in view, at an address Clover follows. A layout of your own can
+  ask it first, and leave out the button or heading that would hold an empty list. Asking
+  loads none of Download's links. It is React's alone: as web components, a
+  `<clover-download>` with no file to list renders nothing.
+
+- **`chooseByArrow`**, for radio buttons of your own in React: as their `onKeyDown`, the
+  arrow keys choose as they do in Clover's own menus, and the focus shows in Safari too. A
+  copy of the Document template takes it from `@nulib/clover` with the rest.
+
 ### Fixed
+
+- **The focus ring stays in Safari's menus.** In Safari, the ring went at the first arrow
+  key in every set of choices: a Choice's Views, a recording's Captions, the languages in
+  About and in a Transcript, and Document's page layout. The arrow keys chose as they
+  should, with nothing to say where the focus was. Each choice they reach shows it now
+  (WCAG 2.4.7), and so does each row of the Canvas's Annotations menu, which showed none
+  once the image had been pressed. In Safari the keys also go around from either end of
+  the choices to the other, and Left and Right follow the direction of a page read right
+  to left, as in Chrome and Firefox. Nothing to change.
+
+  It adds 0.5 kB gzip to a recording's first view and to `<clover-viewer>` in Document,
+  0.3 kB to Document in React, and next to nothing elsewhere.
+
+  With the other changes here, budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`): the Default and Document templates 90,400 and 94,450 B gzip;
+  to first view, Default 106,550, Document 114,850, the Gallery 57,000 and a recording
+  57,650; `templates.css` 5,850 and `base.css` 17,800; `<clover-viewer>` 142,500, 163,450
+  in Document and 146,100 in the Gallery, its own entry 117,800; the composed and layout
+  pages 115,450 and 140,450; and a `<clover-canvas>` alone 98,700.
+
+- **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
+  Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved
+  through it, its edge cut across the row in focus: in Firefox in all four, by more than
+  half of a chapter's; in Chrome by a sixth of a chapter's; and in Safari's Captions and
+  Views by all or nearly all of it, so that the focus could hardly be seen, or not at
+  all. Each row comes to rest whole now, in every browser (WCAG 2.4.11), and so does a
+  language's, in a menu of them. Nothing to change.
+
+  It adds next to nothing to what a page loads.
+
+- **An annotation in focus shows its whole focus ring.** In the Annotations list and the
+  Canvas's annotations menu, the ring around an entry that was not picked was cut off at
+  its start edge, so three sides of it showed. All four show now. Nothing to change.
+
+  It adds next to nothing to what a page loads.
 
 - **Tab leaves a list at once, from whichever entry has the focus.** With nothing picked,
   Chrome's Tab stopped at every entry of the Annotations list, and at every annotation on
@@ -46,14 +93,34 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   annotation, so the keys pressed after it never reached Document. It goes to the page now
   in view. Nothing to change.
 
-  With the change above, it adds 553 B gzip to the Document template to first view, 204 to
-  Default's and 99 to the Gallery's, and at most 631 to a page of elements. Budgets raised
-  to the next 50 B over what is measured (`build/size-budget.json`): the Default and
-  Document templates 90,350 B gzip and 94,150, and to first view 106,500 and 114,500; the
-  Gallery template to first view 57,000; `templates.css` 5,850 and `base.css` 17,750;
-  `<clover-viewer>` 142,450; the composed page 115,400; the layout page 140,350; a
-  `<clover-canvas>` alone 98,700; Document's and the Gallery's elements 163,000 and
-  146,050; and `<clover-viewer>`'s own entry 117,800.
+  With the change above, it adds 0.5 kB gzip to the Document template to first view, 0.2 kB
+  to Default's, and at most 0.6 kB to a page of elements.
+
+- **Document offers Download only where there is a file to download.** The Document
+  template's toolbar showed its Download button for a `rendering` at any address, where
+  `Download` lists only a file at an `http:`, `https:` or `mailto:` one. So a resource
+  whose only `rendering` is a script (`javascript:`), a `data:` address or a path with no
+  scheme had a button that opened an empty list. Document now goes by the same rule as the
+  Panel's About, which showed none. Nothing to change.
+
+  With `useHasDownloads`, it adds next to nothing to what a page loads.
+
+- **Focus shows on Document's pages, and on an item of your own, in browsers without
+  `:has()`.** Chrome and Edge before 105 and Firefox before 121 do not read that selector,
+  and two controls had their focus ring by it alone: the page in view among Document's
+  pages, and an item of `Items` you render yourself (`renderItem`). With a keyboard, there
+  was no telling when focus was on either. In those browsers Document's page now keeps the
+  Canvas's own ring, inside its edge, and an item of your own has its ring in every one.
+  Where `:has()` is read, both look as they did. Nothing to change.
+
+- **Focus on a Canvas shows in a contrast theme.** In Windows' contrast themes (forced
+  colors) the ring round a focused Canvas lay under its picture, so it could not be seen
+  wherever the picture reached the Body's edge: zoomed in, or in a Body of the picture's
+  own shape. It now lies over the picture, a band of the theme's text color outside one of
+  its background, so one of them shows on any picture. The same goes for a recording's
+  player, and under `base.css`. Nothing to change.
+
+  With the rings above, it adds next to nothing to what a page loads.
 
 ## [4.16.6] - 2026-12-22
 

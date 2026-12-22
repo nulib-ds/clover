@@ -2,6 +2,7 @@
 
 import React, { useId } from "react";
 
+import { chooseByArrow } from "../../packages/clover/src/ui/radioKeys";
 import styles from "./RadioCards.module.css";
 
 export interface RadioCard<T extends string> {
@@ -60,6 +61,7 @@ export function RadioCards<T extends string>({
               value={each.value}
               checked={each.value === value}
               onChange={() => onChange(each.value)}
+              onKeyDown={chooseByArrow}
               aria-labelledby={`${id}-${each.value}`}
               aria-describedby={`${id}-${each.value}-note`}
             />

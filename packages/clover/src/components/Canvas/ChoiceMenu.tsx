@@ -9,6 +9,7 @@ import { localize } from "../../core/value";
 import { useContainerName } from "../../i18n/useContainerName";
 import { languageProps } from "../../i18n/direction";
 import { EntryPicture } from "../../ui/EntryPicture";
+import { chooseByArrow } from "../../ui/radioKeys";
 
 type CanvasLike = { id: string } & Record<string, any>;
 
@@ -151,6 +152,7 @@ const ChoiceMenu: React.FC<ChoiceMenuProps> = ({
                       checked={checked}
                       disabled={unplayable}
                       onChange={() => onSelect(group.key, index)}
+                      onKeyDown={chooseByArrow}
                     />
                     {picture?.src ? (
                       <img

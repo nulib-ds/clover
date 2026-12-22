@@ -1,5 +1,7 @@
 import type React from "react";
 
+import { groupOf, isHeld, reachedBy, SHOWN } from "./radioKeys";
+
 /*
  * A radio that leads somewhere, one way wherever Clover lists what it leads to (Mat,
  * 2026-12-02: "the annotations popover in the canvas uses a radio box for navigating
@@ -28,21 +30,6 @@ import type React from "react";
 let moving = false;
 
 const noChange = () => {};
-
-/** Which way each arrow key goes: on, or back; across a line, by its direction. */
-const WAYS: Record<string, 1 | -1 | "inline-end" | "inline-start"> = {
-  ArrowDown: 1,
-  ArrowUp: -1,
-  ArrowRight: "inline-end",
-  ArrowLeft: "inline-start",
-};
-
-/** A radio's group, those of it a key may land on: none disabled (a closed entry's). */
-const groupOf = (radio: HTMLInputElement) => [
-  ...radio.ownerDocument.querySelectorAll<HTMLInputElement>(
-    `input[type="radio"][name="${CSS.escape(radio.name)}"]:not(:disabled)`,
-  ),
-];
 
 /**
  * Tab pressed on a radio leaves its group, on or back (WCAG 2.4.3): for that one key the
@@ -100,33 +87,18 @@ export function radioPick({ checked, onMove, onPick }: RadioPick) {
     "data-checked": checked ? "" : undefined,
     onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
       keysInUse();
-      const radio = event.currentTarget;
       // With Option too, which is Safari's Tab to every control.
-      if (event.key === "Tab") return leaveGroup(radio);
-      // With Alt, Control or Command a key is the browser's or the page's (Alt and Left
-      // goes back a page): left alone, as a button left it.
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-      const way = WAYS[event.key];
-      if (way) {
-        // The browser's own move would check the radio reached, with a click.
-        event.preventDefault();
-        const rtl = getComputedStyle(radio).direction === "rtl";
-        const by =
-          typeof way === "number"
-            ? way
-            : (way === "inline-end") === rtl
-              ? -1
-              : 1;
-        const group = groupOf(radio);
-        const next = group[group.indexOf(radio) + by];
-        if (!next) return;
+      if (event.key === "Tab") return leaveGroup(event.currentTarget);
+      if (isHeld(event)) return;
+      const next = reachedBy(event);
+      if (next) {
         moving = true;
-        next.focus();
+        next.focus(SHOWN);
         moving = false;
       } else if (event.key === " " || event.key === "Enter") {
         // A pick, sent as the click a press sends, so all that hears one hears this.
         event.preventDefault();
-        if (!event.repeat) radio.click();
+        if (!event.repeat) event.currentTarget.click();
       }
     },
     onKeyUp(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -182,12 +154,12 @@ export function radioPick({ checked, onMove, onPick }: RadioPick) {
  *
  * The keys are in use from a key on one of these radios, or focus that shows coming to
  * one (Tab's), until the pointer moves. Not by `:focus-visible` on what holds the focus:
- * WebKit does not show a focus a script moved, as an arrow key's is here, where the
- * focus before it came by a press. And the pointer has moved when it is somewhere other
- * than where it was last known to be, told from its own `mousemove`s and from what it
- * enters: WebKit sends both where the pointer rests, as what lies under it changes.
- * Where it is not yet known (no move since the first key), what it enters has only come
- * under it.
+ * Safari before 18.4 does not show a focus a script moved, as an arrow key's is here,
+ * where the focus before it came by a press. And the pointer has moved when it is
+ * somewhere other than where it was last known to be, told from its own `mousemove`s and
+ * from what it enters: WebKit sends both where the pointer rests, as what lies under it
+ * changes. Where it is not yet known (no move since the first key), what it enters has
+ * only come under it.
  */
 
 /** Where the pointer was last known to be, and whether a list's keys are in use. */
@@ -204,8 +176,8 @@ function pointerIs(event: { clientX: number; clientY: number }) {
 
 /**
  * Whether a list's keys are in use: from a key on one of these radios, or Tab's focus on
- * one, until the pointer moves. What brings the row in focus into view reads it, as
- * WebKit shows no focus an arrow key moved where a press brought it first.
+ * one, until the pointer moves. What brings the row in focus into view reads it, as Safari
+ * before 18.4 shows no focus an arrow key moved where a press brought it first.
  */
 export function usingKeys() {
   return keyed;

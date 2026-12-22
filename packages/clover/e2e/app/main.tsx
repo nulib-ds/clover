@@ -41,6 +41,8 @@
  *                                          till it is expanded
  *   &perView=<n>                           (items) a slider of n items to a view, in
  *                                          place of the list
+ *   &own=1                                 (items) each item the page's own
+ *                                          (`renderItem`), its label alone
  *   &css=0                                 leave the stylesheet out (the plain layout)
  *   &css=base|spacing                      base.css alone, or base.css then spacing.css
  *                                          (`build/tiers.mjs`), in place of styles.css
@@ -347,6 +349,11 @@ function Scene() {
           <Clover.Items
             layout={perView ? "slider" : "list"}
             perView={perView}
+            renderItem={
+              params.get("own") === "1"
+                ? (item) => <Clover.Value value={item.label} />
+                : undefined
+            }
           />
           <button type="button">After the items</button>
         </Clover.Root>

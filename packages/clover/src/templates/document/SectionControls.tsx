@@ -14,7 +14,7 @@ import type { PanelSection } from "../../parts";
  * Search's field and Download's links, each loaded as it is wanted, never with the
  * template: the field as its magnifier is pointed at, focused or pressed, the links as
  * the Download button first draws, which it does only where there is something to
- * download (`useOffersDownloads`). A resource with nothing to download never loads them.
+ * download (`useHasDownloads`). A resource with nothing to download never loads them.
  */
 let searchField: React.ComponentType | undefined;
 const loadSearch = () =>
@@ -27,23 +27,6 @@ const loadDownload = () =>
 
 const useIsomorphicLayoutEffect =
   typeof window === "undefined" ? useEffect : useLayoutEffect;
-
-/** Whether a resource names a file to download: a `rendering` with an address. */
-const offers = (resource: Record<string, any> | null | undefined): boolean =>
-  ([] as Array<Record<string, any>>)
-    .concat(resource?.rendering ?? [])
-    .some((item) => typeof (item?.id ?? item?.["@id"]) === "string");
-
-/**
- * Whether there is anything to download, the Manifest's or a Canvas's in view: what
- * Clover's Download lists, asked of the resource itself, so the links' code waits for
- * something to list (`templates.test.tsx` holds the two together).
- */
-function useOffersDownloads(): boolean {
-  const manifest = Clover.useManifest();
-  const shown = Clover.useVisibleCanvases();
-  return offers(manifest) || shown.some(offers);
-}
 
 /**
  * The toolbar's controls at its top end, as a Mac's Preview groups its own (Mat,
@@ -110,7 +93,7 @@ export function SectionControls({
   provider?: React.ReactNode;
 }) {
   // Whether there is anything to download, for the view in sight or the whole.
-  const offered = useOffersDownloads();
+  const offered = Clover.useHasDownloads();
   const downloads = download && offered;
   // Whether the globe shows: `Clover.Language` draws nothing with nothing to choose.
   const [languages, setLanguages] = useState(false);
@@ -466,7 +449,7 @@ const GLYPHS: Record<PanelSection, React.ReactNode> = {
  * whole ("All pages"), each a link. Focus stays on the button as it opens, the links next
  * in the tab order; Escape closes it, focus back on the button, and a press outside it or
  * focus moving on past it closes it too. It is drawn only while there is something to
- * download (`useOffersDownloads`), and the links' code comes as it first draws, so a
+ * download (`useHasDownloads`), and the links' code comes as it first draws, so a
  * press shows them at once: the popover, always there and hidden while closed, holds
  * them from then on. Pressed before they have come, it opens as they do.
  */

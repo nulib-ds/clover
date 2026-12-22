@@ -2,6 +2,7 @@
 
 import React from "react";
 import styles from "docs/components/Clover4/ViewerDocs.module.css";
+import { chooseByArrow } from "../../../packages/clover/src/ui/radioKeys";
 
 /**
  * A switch over an example, outside its card (Mat, 2026-11-01: "move this above the
@@ -49,6 +50,7 @@ export function ExampleSwitch({
               value={option.key}
               checked={index === chosen}
               onChange={() => onChoose(index)}
+              onKeyDown={chooseByArrow}
             />
             <span>{option.label}</span>
           </label>

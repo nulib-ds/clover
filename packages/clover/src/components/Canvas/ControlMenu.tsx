@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef } from "react";
 
 import { join } from "../../lib/classnames";
+import { keepRowClear } from "../../ui/bringIntoView";
 import { useOneOpen } from "../../ui/useOneOpen";
 
 interface ControlMenuProps {
@@ -35,7 +36,8 @@ interface ControlMenuProps {
  * Its items are native radios in fieldsets, so a reader moves between them with the
  * arrow keys and hears the group's name and the current item; or a list (Items'), whose
  * own keys move through it. Opening focuses the checked
- * item (else the first that can be picked), scrolled into the menu's view. It closes on Escape (returning
+ * item (else the first that can be picked), scrolled into the menu's view; each a key
+ * reaches after comes to rest whole in sight (`keepRowClear`). It closes on Escape (returning
  * focus to the control when focus was in the menu or on the control, and then closing
  * nothing else), on a press outside, when focus moves on into the viewport, and when
  * another popup opens (`useOneOpen`).
@@ -102,7 +104,10 @@ const ControlMenu: React.FC<ControlMenuProps> = ({
     }
     item?.focus({ preventScroll: true });
 
+    /** The pointer brings the focus, by a press since the last key. */
+    let pressed = false;
     const onPointerDown = (event: PointerEvent) => {
+      pressed = true;
       const target = event.target as Element | null;
       if (ref.current?.contains(target)) return;
       // The control that opens the menu toggles it itself.
@@ -111,6 +116,7 @@ const ControlMenu: React.FC<ControlMenuProps> = ({
       onClose(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
+      pressed = false;
       if (event.key !== "Escape" || event.defaultPrevented) return;
       // Escape in the menu, or on its control, hands focus back to the control. From
       // anywhere else it only closes the menu, leaving focus where the reader is.
@@ -147,14 +153,14 @@ const ControlMenu: React.FC<ControlMenuProps> = ({
      */
     const onFocusIn = (event: FocusEvent) => {
       const target = event.target as Element | null;
-      if (
-        !target?.closest(
+      // On from the row it opened on, focused above: whole in sight, as any list's is.
+      if (ref.current?.contains(target)) keepRowClear(event, !pressed);
+      else if (
+        target?.closest(
           ".clover-canvas-viewport, .clover-canvas-place[data-swapped]",
         )
       )
-        return;
-      if (ref.current?.contains(target)) return;
-      onClose(false);
+        onClose(false);
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown, true);
