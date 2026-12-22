@@ -3048,6 +3048,20 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
     closer than 12, an outline too, however small, as one asked for from Annotations is
     (Mat, 2026-11-13: "Keep zoom 12", shown the campus's outline 10× farther out than its
     sheet); a `zoom` given caps both.
+  - **No place opens under a control** (2026-12-21; `ACCESSIBILITY.md`, N69). A map leaves
+    32px round what it frames (`ROOM`), and where that puts a place under one of its
+    controls, more at the side the control is on: `roomFor` (`Map/room.ts`, loaded with
+    MapLibre) works out where MapLibre would put each place and picks, of the rooms that
+    clear every control, the one that frames them largest. The controls' boxes are read as
+    they are laid out, never a figure for their size: the zoom row with its gear and Image
+    control, the credits' ⓘ, the Allmaps link, and the buttons of an `Inset` the map is in
+    or holds. A new control over a map is a `button` or a link in one of `CONTROLS`' boxes,
+    or is added there. Each framing of places hands `frame` its features; an image alone
+    hands none, so it fits as it did, as a lone point stays in the middle. The first
+    framing is made before a tile is asked for, and made again at `idle`, out of sight,
+    where a control came since (the credits come with the basemap's sources), so nothing
+    moves once a map is `ready`. `reach()` is how far a point's marks go, so a wider mark
+    in `addPlaceLayers` widens it.
   - Georeferences given as the content (an Annotation alone, or AnnotationPages or an
     AnnotationCollection of them; Mat, 2026-11-12) are never shown as annotations or read as content states:
     `core/georeference-content.ts`, a chunk of its own, reached from the chunks that

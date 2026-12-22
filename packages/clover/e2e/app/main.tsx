@@ -33,6 +33,9 @@
  *   &model=<glTF url>                      (scene, compare) a Scene of this one model
  *   &navigator=1                           (composed) show the Canvas's navigator
  *   &content=<url or content state>        its iiifContent
+ *   &height=<length>                       (map) how tall the map is
+ *   &inset=1                               (map) the map in an Inset, a thumb of itself
+ *                                          till it is expanded
  *   &perView=<n>                           (items) a slider of n items to a view, in
  *                                          place of the list
  *   &css=0                                 leave the stylesheet out (the plain layout)
@@ -206,6 +209,31 @@ function Compare() {
   );
 }
 
+/** A Map in an Inset: a thumb of itself, then, expanded, one to move. */
+function InsetMap() {
+  const [expanded, setExpanded] = React.useState(false);
+  return (
+    <Clover.Inset
+      label="Expand map"
+      expandId="expand-map"
+      expanded={expanded}
+      onExpand={() => setExpanded(true)}
+      style={expanded ? { height: "16rem" } : undefined}
+    >
+      <Map
+        styleUrl="https://fixtures.test/map-style.json"
+        items={false}
+        navigable={expanded}
+        style={
+          expanded
+            ? ({ "--clover-map-height": "16rem" } as React.CSSProperties)
+            : undefined
+        }
+      />
+    </Clover.Inset>
+  );
+}
+
 function Scene() {
   switch (scene) {
     case "items":
@@ -246,7 +274,18 @@ function Scene() {
       return (
         <Clover.Root iiifContent={content} request={request}>
           <Clover.Label of="canvas" as="p" data-testid="canvas-label" />
-          <Map styleUrl="https://fixtures.test/map-style.json" />
+          {params.get("inset") ? (
+            <InsetMap />
+          ) : (
+            <Map
+              styleUrl="https://fixtures.test/map-style.json"
+              style={
+                {
+                  "--clover-map-height": params.get("height") ?? undefined,
+                } as React.CSSProperties
+              }
+            />
+          )}
           <button type="button">After the map</button>
         </Clover.Root>
       );

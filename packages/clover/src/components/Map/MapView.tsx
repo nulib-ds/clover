@@ -43,6 +43,7 @@ import {
 import type { IIIFContent } from "../../core/load";
 import { type CloverRequest, sendsCredentials } from "../../core/request";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
+import { useIsomorphicLayoutEffect } from "../../hooks/useIsomorphicLayoutEffect";
 import useWithinFullscreen from "../../hooks/useWithinFullscreen";
 import { GestureHint, useGestureHint } from "../../ui/GestureHint";
 import { wheelZooms } from "../../lib/pointer";
@@ -313,9 +314,15 @@ const POINT_ZOOM = 8;
 
 /**
  * The closest a georeferenced image is framed: whole, however small its ground (a fire
- * insurance map's few blocks), where places stop at 12 (`frame`).
+ * insurance map's few blocks), where places stop at 12 (`PLACES_ZOOM`).
  */
 const OVERLAY_ZOOM = 19;
+
+/** The closest places are framed, but for a lone one, where the page gives no `zoom`. */
+const PLACES_ZOOM = 12;
+
+/** The room round what is framed, on every side, in pixels (`room.ts` may add to it). */
+const ROOM = 32;
 
 const NAVPLACE = "geomap-navplace";
 const FILL = "geomap-navplace-fill";
@@ -551,7 +558,7 @@ export function MapView({
    * frame, and the `load` that makes it ready, are of what it shows, never the world
    * before a jump (Mat, 2026-11-13: "make the load in seamless/smooth ux").
    */
-  const start = useRef<() => Record<string, unknown> | null>(() => null);
+  const start = useRef<() => Record<string, any> | null>(() => null);
   start.current = () => {
     const key = focus && !viewBounds() ? focus.key : null;
     const image =
@@ -569,12 +576,16 @@ export function MapView({
     const [[west, south], [east, north]] = bounds;
     if (west === east && south === north)
       return { center: [west, south], zoom: zoom ?? POINT_ZOOM };
+    // An image by itself, and what else it lies among.
+    const places = image ? [] : features.features;
     const most = image
       ? (zoom ?? OVERLAY_ZOOM)
       : place
         ? zoom
         : (zoom ?? (overlay && overlays.length ? OVERLAY_ZOOM : undefined));
-    return { bounds, fitBoundsOptions: { padding: 32, maxZoom: most ?? 12 } };
+    const maxZoom = most ?? PLACES_ZOOM;
+    const padding = roomRound(container.current, bounds, maxZoom, places);
+    return { bounds, fitBoundsOptions: { padding, maxZoom } };
   };
   /*
    * What the view's Canvases show, where the map frames the view (`framesView`): their
@@ -632,8 +643,10 @@ export function MapView({
         bundled.mapLibreSheet().then(() => bundled),
       ),
       latest.current.request?.fetch ? import("./mapRequests") : undefined,
+      import("./room"),
     ])
-      .then(async ([module, bundled, requests]) => {
+      .then(async ([module, bundled, requests, rooms]) => {
+        room = rooms;
         // ES builds export `Map` by name; a CommonJS interop may wrap it in `default`.
         const maplibre: any =
           "Map" in module ? module : (module as any).default;
@@ -701,6 +714,11 @@ export function MapView({
             ".maplibregl-ctrl-zoom-in, .maplibregl-ctrl-zoom-out",
           )
           .forEach(keepEnabled);
+        // Its controls over it, what it first frames is moved clear of them, before a
+        // tile is asked for.
+        const { bounds, fitBoundsOptions: fit } = start.current() ?? {};
+        if (fit && fit.padding !== ROOM)
+          instance.fitBounds(bounds, { ...fit, duration: 0 });
         /*
          * A map of places keeps north up: a two-finger twist or Shift+arrows would turn
          * it with no control or single pointer to turn it back (WCAG 2.5.1). The arrows
@@ -1092,11 +1110,21 @@ export function MapView({
             if (!reframeWanted.current) return;
             reframeWanted.current = false;
             // What it showed, at its new size, else everything it has.
-            const extent = kept.current;
+            const extent = kept.current as any;
             kept.current = null;
-            if (extent)
-              instance.fitBounds?.(extent, { padding: 0, duration: 0 });
-            else frameAll.current?.();
+            if (!extent) return frameAll.current?.();
+            instance.fitBounds?.(extent, { padding: 0, duration: 0 });
+            // One of its places under a control there: its places, clear of them, no closer.
+            const box = extent.toArray?.();
+            const own = container.current;
+            if (!box || !own) return;
+            const zoom = instance.getZoom();
+            const places = rooms.placesIn(
+              box,
+              latest.current.features.features,
+            );
+            if (rooms.roomFor(own, box, zoom, places, 0))
+              frame(instance, boundsOf(places)!, zoom, zoom, 0, places);
           });
           observer.observe(container.current);
         }
@@ -1409,13 +1437,15 @@ export function MapView({
     // Images laid over the map are framed whole; places alone, no closer than 12.
     const most =
       zoom ?? (overlay && overlays.length ? OVERLAY_ZOOM : undefined);
-    frameAll.current = () => frame(map, bounds, zoom ?? POINT_ZOOM, most);
+    const places = features.features;
+    frameAll.current = () =>
+      frame(map, bounds, zoom ?? POINT_ZOOM, most, 0, places);
     const extent = bounds.flat().join();
     if (extent === framed.current) return;
     // The first framing is at once; each one after glides there from where it was.
     const again = framed.current !== "";
     framed.current = extent;
-    frame(map, bounds, zoom ?? POINT_ZOOM, most, again ? glide : 0);
+    frame(map, bounds, zoom ?? POINT_ZOOM, most, again ? glide : 0, places);
     // Its glide is read as it frames.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, features, overlays, overlay, zoom, viewing]);
@@ -1506,6 +1536,7 @@ export function MapView({
         Math.max(map.getZoom(), zoom ?? POINT_ZOOM),
         zoom,
         settled ? glide : 0,
+        features.features,
       );
       name.current?.(feature, center(bounds));
     }
@@ -1727,6 +1758,7 @@ export function MapView({
         Math.max(map.getZoom(), zoom ?? POINT_ZOOM),
         view ? (zoom ?? OVERLAY_ZOOM) : zoom,
         settled ? glide : 0,
+        features.features,
       );
     if (place) markPlace.current?.(place);
     // Each time it is asked, once the map is up; the rest is read as it is then.
@@ -1756,24 +1788,30 @@ export function MapView({
    * after the framing above, in the same commit, so what waits on it (`Map.css`) shows it
    * whole, its work done, and fades it in with nothing else to do (Mat, 2026-11-13: "make
    * smooth. capture frames between the interactions and loads being ready"). A map that
-   * never settles shows all the same, in a few seconds.
+   * never settles shows all the same, in a few seconds. Controls that came since the
+   * framing (its credits, with the basemap's sources; the options' gear) are kept clear of
+   * too, framed again and drawn before any of it is seen.
    */
   useEffect(() => {
     if (!map) return;
-    let live = true;
     const done = () => {
-      if (live) setSettled(true);
+      stop();
+      setSettled(true);
+    };
+    const drawn = () => {
+      if (!framings.get(map)?.()) return done();
+      map.once("idle", drawn);
     };
     const late = setTimeout(done, DRAWN_BY);
+    const stop = () => {
+      clearTimeout(late);
+      if (typeof map.off === "function") map.off("idle", drawn);
+    };
     if (typeof map.once === "function") {
-      map.once("idle", done);
+      map.once("idle", drawn);
       if (map.triggerRepaint) map.triggerRepaint();
     } else done();
-    return () => {
-      live = false;
-      clearTimeout(late);
-      if (typeof map.off === "function") map.off("idle", done);
-    };
+    return stop;
   }, [map]);
 
   /*
@@ -2061,26 +2099,55 @@ export function MapView({
   );
 }
 
+/** What keeps a map's places clear of its controls (`room.ts`), here once MapLibre is. */
+let room: typeof import("./room") | undefined;
+
+/** The room a map leaves round what it frames, more where a control would lie over a place. */
+const roomRound = (
+  container: Element | null | undefined,
+  bounds: [Position, Position],
+  most: number,
+  places: MapFeature[],
+) =>
+  room && container
+    ? room.roomFor(container, bounds, most, places, ROOM)
+    : ROOM;
+
+/** How each map was last framed: frames it so again, where its controls now ask it. */
+const framings = new WeakMap<object, () => boolean>();
+
 /**
  * Frame a box: a lone point centered at `zoom`, anything else to its bounds, no closer
  * than `most` (the Map's `zoom`, or `OVERLAY_ZOOM` for a georeferenced image), else 12.
+ * Those of `places` in it are kept clear of the controls over the map, with more room at
+ * the sides where a control would lie over one (`room.ts`).
  */
 function frame(
   map: any,
   bounds: [Position, Position],
   zoom: number,
-  most = 12,
+  most = PLACES_ZOOM,
   glide = 0,
+  places: MapFeature[] = [],
 ) {
   // A map moving from one place to the next eases there, never where motion is reduced.
   const duration = glide && !reducedMotion() ? glide : 0;
   const [[west, south], [east, north]] = bounds;
-  if (west === east && south === north) {
+  const lone = west === east && south === north;
+  const maxZoom = lone ? zoom : most;
+  const left = () => roomRound(map.getContainer?.(), bounds, maxZoom, places);
+  const padding = left();
+  framings.set(map, () => {
+    if (JSON.stringify(left()) === JSON.stringify(padding)) return false;
+    frame(map, bounds, zoom, most, 0, places);
+    return true;
+  });
+  if (lone && padding === ROOM) {
     const view = { center: [west, south], zoom };
     if (duration) map.easeTo({ ...view, duration });
     else map.jumpTo(view);
   } else {
-    map.fitBounds(bounds, { padding: 32, maxZoom: most, duration });
+    map.fitBounds(bounds, { padding, maxZoom, duration });
   }
 }
 
@@ -2161,7 +2228,8 @@ function center([[west, south], [east, north]]: [Position, Position]) {
  */
 function useControlSlot(map: any, on: boolean, after?: unknown) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  useEffect(() => {
+  // Before the page is painted, so the row it is in is whole as a map is framed beside it.
+  useIsomorphicLayoutEffect(() => {
     if (!map || !on) return;
     const group = document.createElement("div");
     group.className = "maplibregl-ctrl maplibregl-ctrl-group";
