@@ -92,6 +92,19 @@ it("moves on an arrow key: focus to the next, its move made once, nothing picked
   done();
 });
 
+it("leaves the group on Tab: for that one key the other is no stop", () => {
+  const { lake, sheet, onMove, done } = group();
+  sheet.focus();
+  // The browser's to make, never taken.
+  expect(key(sheet, "Tab")).toBe(true);
+  expect(sheet.tabIndex).toBe(0);
+  expect(lake.tabIndex).toBe(-1);
+  sheet.blur();
+  expect(lake.hasAttribute("tabindex")).toBe(false);
+  expect(onMove).not.toHaveBeenCalled();
+  done();
+});
+
 it("picks on a press, and puts the check back where the host has it", () => {
   const { lake, sheet, onPick, onClick, done } = group();
   // The browser checks the radio pressed; this pick changes nothing the host holds.

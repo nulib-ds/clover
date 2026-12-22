@@ -82,13 +82,18 @@
 /*
  * A long list (a page's lines of OCR, hundreds of them) lays out and paints only the
  * entries near view; the rest keep a place their height (once seen, their own) and stay
- * in the page, for find-in-page and assistive technology. Its edge and tint are the
- * entry's own, and its radio's focus ring is inside its edge (`Rows.css`), so nothing of
- * it is clipped.
+ * in the page, for find-in-page and assistive technology. What is in an entry painted so
+ * is cut at its padding's edge, which leaves its own edge at the start out. So while the
+ * focus is in one it is painted as any other row, its radio's ring whole (`Rows.css`;
+ * WCAG 2.4.7).
  */
 :is(li, label).clover-annotations-entry {
   content-visibility: auto;
   contain-intrinsic-size: auto 2.618rem;
+}
+
+:is(li, label).clover-annotations-entry:focus-within {
+  content-visibility: visible;
 }
 
 .clover-annotations-body {

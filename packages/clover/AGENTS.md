@@ -1849,6 +1849,17 @@ every rule below.
     module ("What a row leads to is pointed at", below). Never write the keys by hand in a list again, as
     four copies had come apart (one played a recording on an arrow key, one did nothing
     on Space).
+  - **Tab leaves a list from whichever radio has the focus,** on or back (`leaveGroup`, in
+    the same module; 2026-12-22): for that one key the group's others are no tab stops
+    (`tabindex="-1"`), given back as the focus goes. A browser's own Tab does so only
+    while nothing has changed under the focus. In Chromium, checking another radio of the
+    group (a cue, as its recording plays on), or writing the focused one's `name`, as
+    React 19 does each time it draws one, has the next Tab go to another of them; where
+    each it reaches is drawn again in turn, as an annotation is, a list with none checked
+    had a stop at every entry. Firefox's Shift+Tab goes to the first of such a list. So
+    never give one of these radios a `tabindex`: the key would take it away. A new list
+    gets this with `radioPick`, and `leavesAtOnce` (`e2e/specs/fixtures.ts`) presses the
+    key in it.
   - **A move goes there; a pick does the rest** (WCAG 3.2.2). `onMove`: the annotation
     framed or its time gone to, the Canvas changed, the chapter's or the cue's start
     sought, with no `play` and no `autoplay`; over a recording's still, a chapter only
@@ -1916,7 +1927,11 @@ every rule below.
     `:has(> input:focus-visible)`, it showed in no browser without `:has()` (Firefox
     before 121 and Chromium before 105, both among `build/browsers.mjs`'s; WCAG 2.4.7);
     and outside the row's edge it is clipped where a row is painted only near view
-    (`content-visibility`: an annotation's entry, a search's result).
+    (`content-visibility`: a search's result). What such a box holds is cut at its
+    padding's edge, inside its own border, so an annotation's entry, which is the box
+    itself, cut its ring off at its start edge: it is painted whole while the focus is in
+    it (`:focus-within`, `Annotations.css`; N72, 2026-12-22). A style cannot say so, as
+    the outline is there either way: `focus.spec.ts` reads each side from the picture.
   - **Focus never needs `:has()`** (N59, cleared 2026-12-02). Every control that hides
     its native input lets the input lie over it, as a row's radio does, and draw the ring
     itself: the rows, the chapters menu's rows and a recording's captions menu's options
