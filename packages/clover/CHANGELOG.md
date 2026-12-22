@@ -11,6 +11,43 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **A Split written without its panes is laid out, and said.** Clover's MCP server
+  answered `ok`, with no note, to a layout that puts elements or parts straight in a
+  `Split`, in place of `SplitPane`s, and nothing gave the two sides a width: in a window
+  1200 × 900 the picture was 124px wide, or not there at all. `clover_preview_layout`,
+  `clover_compose_layout` and `clover_export_layout` now put each side in a pane, with a
+  handle between them, and a note at the place says so and how to write it: the same
+  picture is 761px wide. They also take panes out of an element around them, leave out a
+  handle with no pane on each side of it, which had the page scroll sideways, and, where
+  every pane has a `size`, leave out the picture's, as 60% and 40% with a handle put the
+  second pane away at every width.
+
+  Nothing to change. A `clover-layout.json` exported by 4.16.4 or 4.16.5 with such a
+  Split comes out right when it is given back and exported again. A page already online
+  keeps the Clover it was exported with, so export it again. One kind of layout is now
+  refused that was not: a `Panel` holding something in no `Tab`, which was loose over the
+  tabs in HTML and missing in React. The answer gives the `Tab` to write, its `label`
+  yours to word.
+
+- **A preview says what it put right.** `clover_preview_layout` kept to itself what it
+  changed in a layout it was given, such as a callback left out. Its answer now notes
+  each, as `clover_compose_layout`'s does, and gives back the layout it shows.
+
+- **Clover's MCP server opens a resource where it is asked to, its first Canvas too.**
+  Asked for the first Canvas of a Manifest whose `start` names another,
+  `clover_preview_layout` opened it at the `start`, and answered `ok` with no `opensAt`,
+  so a person who asked for page 1 saw page 2 and the assistant never knew. The same went
+  for Presentation 2's `startCanvas`, for a content state or a layout that names another
+  Canvas, for a `start` at a time in the first Canvas, and, in the code given to a client
+  that shows nothing, for an annotation on the first Canvas. The view, the layout given
+  back, the code and the link now all open at the place a call names, and every answer to
+  a call that gives `at` has `opensAt`. With no place named, a resource opens where it
+  says to begin, as before. Where the call also runs a search, a note says that the search
+  goes on to its first result: on that Canvas, or where it has none, the first of all.
+  Nothing to change.
+
 ## [4.16.5] - 2026-12-21
 
 ### Fixed

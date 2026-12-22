@@ -768,7 +768,10 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   being one of them, a region to its width and height, a time to its duration, an
   annotation's text to `MOST_TEXT` characters and their number to `MOST_ANNOTATIONS`).
   What does not hold is `ok: false` with an issue at each place and how to put it
-  right, marked `isError`, with no view: nothing is shown.
+  right, marked `isError`, with no view: nothing is shown. What the engine puts right
+  itself, a Split whose sides are in no SplitPane among it (the root `AGENTS.md`, "Agent
+  tools (WebMCP)"), is shown so, with a note at its place, and the layout the answer
+  gives back is the one put right.
 - **Structure only**, as the engine reads a resource: no string a resource wrote
   decides what is shown, and the answer marks each resource `untrusted`. Beside its
   summary, one string of a publisher's is said, a Canvas's id, beside its size and where
@@ -793,8 +796,8 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   - Bounded, as a book has hundreds: `MOST_SIZED` (8) of one resource, and 20 of all an
     answer shows, shared among them (`sizedOf`), one each for as many as a call may name
     (`MOST_GATHERED`). First those the view opens at, compares or annotates, a content
-    state's, a layout's `canvasId` and a Manifest's `start` among them (`openingOf`), then
-    the first few. `moreCanvases` counts the rest, and says their size where it is one;
+    state's, a Manifest's `start` and a layout's Canvas among them (`openingOf`), then the
+    first few. `moreCanvases` counts the rest, and says their size where it is one;
     opened at another, the answer says that one's. All of it is `SIZES_MOST` characters
     at the most (16,000; 13,910 with every id as long as `isAddress` allows, some 4,000
     tokens, measured 2026-12-21), a picture's one Canvas under 200, and eight pages about
@@ -812,6 +815,31 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   the plan
   wrote "a Canvas for each region": a content state is what Clover opens at a region
   today.
+- **A place the call names is where the view opens, whatever the resource says of its
+  own** (2026-12-21, on Mat's "automatically PR known faults"). Until then a place on the
+  first Canvas, whole, was taken for where any resource opens, so a Manifest whose `start`
+  is its second Canvas, asked for at its first, opened at its second, with `ok: true` and
+  no word of it.
+  - Where it would open by itself is `openingOf` (`preview.ts`), in the order Clover goes
+    by (`arrive`, `src/core/clover.ts`), checked in Chromium, WebKit and Firefox that day:
+    a content state's Canvas, else the Manifest's `start` (`startOf`, `places.ts`, by
+    Clover's own reader of a target; Presentation 2's `startCanvas` alike), else the
+    layout's Canvas, the Root's `canvasId` or the Viewer's `defaultCanvasId`. So a content
+    state, or a `start` on a copy, is enough beside a layout's Canvas, which stays in the
+    layout as the call gave it.
+  - A place is written (`isPlace`) unless it is the first Canvas, whole, and the resource
+    begins there too. That one keeps its own address, in the layout and the link, with no
+    content state made for nothing. A resource that begins at a region of its first Canvas,
+    or at a time in it, begins elsewhere than that Canvas, whole.
+  - `opensAt` says the place wherever the call gives `at`, written or not, and that of
+    an annotation the view opens at. With neither, the resource's own beginning holds, and
+    the answer has none.
+  - A search the layout runs may take the view on from there: results that arrive go to
+    their first, on the Canvas in view or, where that has none, the first of all (Mat,
+    2026-10-26, Clover's own rule, `Search.tsx`). So where a call has both, a note says so
+    (`SEARCH_GOES`), and `opensAt` is never taken for what stays in view.
+  - `preview.test.ts` asks Clover's own loader where each view lands, and
+    `preview.spec.ts` which Canvas a browser shows: never what the answer says alone.
 - **A resource given whole, as JSON, is first-class** (Mat, 2026-12-12: "any iiiif
   resource clover handles should be able to be handed direct as on the fly created
   json", and "Clover is not just about showing resources that already exist in digital
@@ -884,12 +912,16 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   it says, and what it leaves out:
   - It is given wherever what is shown is not the layout the call gave: Clover arranged
     it (a resource by itself, `needs`, `search`, `resources`), or wrote in it (a place,
-    annotations, a search, a title made a heading where resources are side by side).
+    annotations, a search, a title made a heading where resources are side by side), or
+    put it right (a Split's sides in panes, a prop only code gives left out; `righted`),
+    each said in a note at its place too. The plan checks the layout as it was put right,
+    so until 2026-12-21, with its notes alone, none of that was said.
     The two are told apart by the code each writes (`treeOf`), so nothing Clover comes
     to change in a layout is missed. A layout shown as it was given is not said again:
     the model has it.
   - A resource given as JSON is the model's own, and left out, the note saying what to
-    put back, a Manifest's `start` at the place among it (`layoutWithout`); so is a
+    put back, a Manifest's `start` at the place among it, or in Presentation 2 its first
+    Sequence's `startCanvas`, as Clover reads no `start` there (`layoutWithout`); so is a
     Collection made of many, whose members' labels are their publishers' words.
   - None of it is given, and a note says why, where a Canvas it would name has an id
     that is no web address (`LAYOUT_UNNAMED`), or where it is over `LAYOUT_MOST`,
@@ -1095,7 +1127,14 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   engine some 4.6 kB (`docs/lib/compose/export.ts`: the files and their notes, and 0.7 kB
   of it the page's room, ground and margins) and its result 0.4 kB (`result.ts`), the
   layout given back and its notes 0.7 kB (`preview.ts`), and 0.7 kB in all of what the
-  two need besides. The budgets are now 245,000 B and 238,000 B.
+  two need besides. The budgets were raised to 245,000 B and
+  238,000 B. A Split's sides put in panes, and a Panel's loose children refused
+  (`heldBy`, `panesOf`, `docs/lib/compose/layout.ts`), each with the words that say how to
+  write one, added some 1.5 kB to each the same day: 246,283 B and 239,320 B (measured on
+  4.16.5), over both, with no trim found that kept them. The budgets are now 247,000 B
+  and 240,000 B. Opening at a place the call names wherever the resource
+  begins, and saying where a search goes on from it (the same day), added some 0.24 kB to
+  each: 246,514 B and 239,560 B, within both.
   Measured that day on Node 24, as Lambda runs it, it loads in 42 ms, and the most one
   request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB, which
   the function's 1,024 MB holds.

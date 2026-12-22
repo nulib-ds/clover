@@ -43,6 +43,9 @@ export const SIDE_SHARE = {
   max: "24rem",
 } as const;
 
+/** The narrowest the Body's pane is before what sits beside it floats over it. */
+export const VIEW_LEAST = "16rem";
+
 /** How tall what is asked for grows under the Body before it scrolls in its box. */
 export const BOX_MOST = "24rem";
 
@@ -97,7 +100,7 @@ export function besideBody(
       children: [
         {
           part: "SplitPane",
-          props: { min: "16rem" },
+          props: { min: VIEW_LEAST },
           children: [
             { part: "Body", children: [toggleFor(id)] },
             ...(items ? [PAGER] : []),

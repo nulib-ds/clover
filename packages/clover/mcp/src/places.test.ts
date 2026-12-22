@@ -198,7 +198,23 @@ describe("where a resource says to begin", () => {
       { type: "SpecificResource", source: { id: PAGE, type: "Canvas" } },
       { type: "SpecificResource", source: PAGE },
     ])
-      expect(startOf(starting(start), PLACES)?.id).toBe(PAGE);
+      expect(startOf(starting(start), PLACES)?.container.id).toBe(PAGE);
+  });
+
+  it("is told from a part of it, as Clover reads a region or a time in its start", () => {
+    const within = (selector?: unknown) => ({
+      type: "SpecificResource",
+      source: { id: PAGE, type: "Canvas" },
+      ...(selector !== undefined && { selector }),
+    });
+    for (const [start, part] of [
+      [{ id: PAGE, type: "Canvas" }, false],
+      [within(), false],
+      [{ id: `${PAGE}#t=42`, type: "Canvas" }, true],
+      [within({ type: "FragmentSelector", value: "xywh=0,0,10,10" }), true],
+      [within({ type: "PointSelector", t: 120.5 }), true],
+    ] as const)
+      expect(startOf(starting(start), PLACES)?.part).toBe(part);
   });
 
   it("is Presentation 2's startCanvas, of its first Sequence", () => {
@@ -206,11 +222,28 @@ describe("where a resource says to begin", () => {
       "@type": "sc:Manifest",
       sequences: [{ startCanvas: PAGE }, { startCanvas: VIDEO }],
     };
-    expect(startOf(version2, PLACES)?.id).toBe(PAGE);
+    expect(startOf(version2, PLACES)?.container.id).toBe(PAGE);
+    // A `start` there is not Presentation 2's, and Clover drops it as it upgrades.
+    const start = { id: VIDEO, type: "Canvas" };
+    expect(startOf({ ...version2, start }, PLACES)?.container.id).toBe(PAGE);
+    expect(
+      startOf({ "@type": "sc:Manifest", sequences: [{}], start }, PLACES),
+    ).toBeUndefined();
   });
 
   it("is nothing where it names none of the resource's own", () => {
-    for (const start of [undefined, null, 5, {}, { id: `${ADDRESS}/range/1` }])
+    for (const start of [
+      undefined,
+      null,
+      5,
+      {},
+      [],
+      [null],
+      { id: 5 },
+      { type: "SpecificResource", source: { id: 5 } },
+      { type: "SpecificResource", source: null },
+      { id: `${ADDRESS}/range/1` },
+    ])
       expect(startOf(starting(start), PLACES)).toBeUndefined();
   });
 });

@@ -14,9 +14,11 @@
  * - Answer: where to open it (`at`), annotations made in the conversation
  *   (`annotations`), or places to set side by side (`compare`), each checked against the
  *   resource and written as IIIF that Clover reads today (`places.ts`). Nothing is
- *   written to the resource. Annotations given with no place to open at are the view's
- *   content themselves, in a page of the conversation's own, as Clover opens annotations
- *   given as its content: at the first, picked, its words on the Body, and on to each.
+ *   written to the resource, and the view opens at a place asked for wherever the
+ *   resource itself says to begin. Annotations given with no place to open at are the
+ *   view's content themselves, in a page of the conversation's own, as Clover opens
+ *   annotations given as its content: at the first, picked, its words on the Body, and on
+ *   to each.
  *   A resource given whole has no address for those to name: it opens at a place by its
  *   own `start`, on a copy, and its annotations are listed with it, at the first.
  * - Compose: a `layout`, as `clover_compose_layout` takes one, checked by the engine.
@@ -80,6 +82,7 @@ import {
   writeLayout,
 } from "./engine";
 import {
+  asList,
   asRecord,
   describeWork,
   flattenLabel,
@@ -90,12 +93,13 @@ import {
 } from "./iiif";
 import {
   type Annotated,
-  type Container,
+  type Beginning,
   type Placed,
   type Places,
   CONVERSATION_LABEL,
   MOST_ANNOTATIONS,
   annotationOf,
+  beginningAt,
   isAddress,
   isVersion2,
   noPlaces,
@@ -281,44 +285,60 @@ const placeSaid = ({ container, region, time }: Placed, places: Places) => ({
   ...(time && { time }),
 });
 
-/** Whether a place is more than the resource's first Canvas, whole: worth opening at. */
-const isPlace = ({ container, region, time }: Placed, places: Places) =>
-  Boolean(region || time) || places.containers[0] !== container;
+/**
+ * Whether a place has to be written for the view to open at it: any but the resource's
+ * first Canvas, whole, and that too where the resource begins elsewhere by itself
+ * (`begins`), at another Canvas or at a part of that one.
+ */
+const isPlace = (
+  { container, region, time }: Placed,
+  { containers: [first] }: Places,
+  begins?: Beginning,
+) =>
+  Boolean(region || time || begins?.part) ||
+  container !== first ||
+  (begins?.container ?? first) !== first;
+
+/** The props a layout gives its Root or its Viewer. */
+const propsOf = (layout: Layout): Record<string, unknown> =>
+  (isViewer(layout) ? layout.viewer.props : layout.root || undefined) ?? {};
 
 /**
- * The container a resource opens at where the call names no place in it: what a content
- * state given for it (`named`) names, else the layout's own `canvasId`, else where the
- * Manifest says to begin. Nothing where none is one of its own: it opens at its first.
+ * Where a resource opens if the call names no place in it, in the order Clover goes by
+ * (`arrive`, `packages/clover/src/core/clover.ts`): what a content state given for it
+ * (`named`) names, else where the Manifest says to begin, else the Canvas its layout
+ * gives the Root or, by its own name for it, the Viewer. Nothing where none is one of its
+ * own: it opens at its first.
  */
 const openingOf = (
   named: string,
   json: unknown,
   places: Places,
   layout: Layout,
-): Container | undefined => {
+): Beginning | undefined => {
   const state =
     wholeOf(named) || addressOf(named) === named
       ? null
       : decodeContentState(named);
-  const props = isViewer(layout) ? layout.viewer.props : layout.root || {};
-  const asked = [
-    state && resolveContentState(state)?.target?.canvasId,
-    props?.canvasId,
-  ].flatMap((id) => places.containers.find((each) => each.id === id) ?? []);
-  return asked[0] ?? startOf(json, places);
+  const asked = state && resolveContentState(state);
+  const { canvasId, region, time } = asked?.target ?? {};
+  return (
+    beginningAt(places, canvasId, region || time || asked?.pick) ??
+    startOf(json, places) ??
+    beginningAt(
+      places,
+      propsOf(layout)[isViewer(layout) ? "defaultCanvasId" : "canvasId"],
+    )
+  );
 };
 
 /** A layout's props for its Root or its Viewer, with these among them. */
-const withProps = (layout: Layout, props: Record<string, unknown>): Layout =>
-  isViewer(layout)
-    ? {
-        ...layout,
-        viewer: {
-          ...layout.viewer,
-          props: { ...layout.viewer.props, ...props },
-        },
-      }
-    : { ...layout, root: { ...(layout.root || undefined), ...props } };
+const withProps = (layout: Layout, more: Record<string, unknown>): Layout => {
+  const props = { ...propsOf(layout), ...more };
+  return isViewer(layout)
+    ? { ...layout, viewer: { ...layout.viewer, props } }
+    : { ...layout, root: props };
+};
 
 /**
  * A layout as an answer gives it back, as the docs' tools take one: each resource an
@@ -344,15 +364,7 @@ const givenBack = (
 };
 
 /** The annotations a layout's Root or Viewer is given already, as a list. */
-const annotationsOf = (layout: Layout): unknown[] => {
-  const props = isViewer(layout) ? layout.viewer.props : layout.root || {};
-  const own = props?.annotations;
-  return own === undefined || own === null
-    ? []
-    : Array.isArray(own)
-      ? own
-      : [own];
-};
+const annotationsOf = (layout: Layout) => asList(propsOf(layout).annotations);
 
 /** What a client that has not said it shows MCP Apps is told, with the layout's code. */
 export const NOT_SHOWN =
@@ -369,6 +381,14 @@ export const SHOWN =
  */
 export const REGION_SAID =
   "Each region is in its Canvas's own pixels, by the size `canvases` gives: scale one measured on a copy of another size to that, and call again.";
+
+/**
+ * And where the call names a place, and its layout runs a search too: results that arrive
+ * take the view to one, as Clover's Search has it (`Search.tsx`), so the place is where
+ * it opens and perhaps not where it stays.
+ */
+export const SEARCH_GOES =
+  "Search then goes to its first result: on the Canvas opened at, or where that has none, the first of all.";
 
 /** And of the layout the answer gives it back, what it is and what to do with it. */
 export const LAYOUT_SAID =
@@ -657,6 +677,9 @@ export async function preview(
   let layout: Layout = {
     viewer: answering ? {} : { template: PRESENTING },
   };
+  // What the engine put right in the layout given, each said at its place. The plan's own
+  // check reads the layout as it was put right, and finds none of it.
+  let righted: string[] = [];
   if (given(asked.layout)) {
     const checked = checkLayout(asked.layout);
     if (!checked.ok || !checked.layout) {
@@ -664,6 +687,10 @@ export async function preview(
       return fail("The layout does not hold.");
     }
     layout = checked.layout;
+    const still = checkLayout(layout).issues.map(({ says }) => says);
+    righted = checked.issues
+      .filter(({ says }) => !still.includes(says))
+      .map(({ at, says }) => `${at}: ${says}`);
   }
 
   /*
@@ -937,12 +964,12 @@ export async function preview(
    * character would run to hundreds of thousands of characters.
    */
   const content = lead && apps && Boolean(places?.manifest);
+  // Where it would open by itself, which a place the call names is held against.
+  const begins = places && openingOf(one, resources[0].json, places, layout);
+  const isMove = (placed: Placed) => isPlace(placed, places!, begins);
   // In code they are a page the Root is given, opened at the first with a place.
-  const opens =
-    at ??
-    (lead && !content
-      ? annotated.find((each) => isPlace(each, places!))
-      : undefined);
+  const opens = at ?? (lead && !content ? annotated.find(isMove) : undefined);
+  const moves = Boolean(opens && isMove(opens));
   let drawn: Layout =
     given(asked.layout) || fitted
       ? layout
@@ -964,7 +991,7 @@ export async function preview(
         ? "Opens at the first annotation, picked, and goes to each in turn."
         : "Opens at the annotation, picked.",
     );
-  } else if (opens && places && isPlace(opens, places)) {
+  } else if (opens && moves) {
     drawn = { ...drawn, resource: state(opens) };
     if (!at)
       notes.push("Opens at the first annotation with a place of its own.");
@@ -977,6 +1004,8 @@ export async function preview(
     });
   // Words to search for, in a layout given: its Root or its Viewer runs them.
   if (search && !fitted) drawn = withProps(drawn, { searchQuery: search });
+  if ((opens || content || compared.length) && propsOf(drawn).searchQuery)
+    notes.push(SEARCH_GOES);
   if (fitted) notes.push(...fitted.notes);
 
   // The engine's plan for it, in a frame of its own: the same tree its code is from.
@@ -997,6 +1026,7 @@ export async function preview(
     if (apps) notes.push(numberedSaid(of, "`compare`'s"));
   }
   notes.push(
+    ...righted,
     ...plan.notes.filter(
       (note) => !(compared.length && note.endsWith(TITLE_EACH)),
     ),
@@ -1032,15 +1062,16 @@ export async function preview(
   const namedBy = gathered.length && several ? several : addresses;
   const about = shownOf.map(({ address, type, json }, index) => {
     const own = places ?? placesOf(json, address);
-    const opening =
-      !placed.length && openingOf(namedBy[index], json, own, layout);
+    const opening = placed.length
+      ? undefined
+      : openingOf(namedBy[index], json, own, layout);
     return {
       ...(address && { address }),
       type,
       untrusted: true,
       ...sizesOf(
         own,
-        opening ? [opening] : placed.map(({ container }) => container),
+        (opening ? [opening] : placed).map(({ container }) => container),
         { most: sizedOf(shownOf.length), ids: Boolean(address) },
       ),
     };
@@ -1075,10 +1106,7 @@ export async function preview(
     ...(about.length === 1 && { resource: about[0] }),
     ...(about.length > 1 && { resources: about }),
     ...(content && { opensAt: placeSaid(annotated[0], places!) }),
-    ...(opens &&
-      places &&
-      isPlace(opens, places) &&
-      !compared.length && { opensAt: placeSaid(opens, places) }),
+    ...(opens && { opensAt: placeSaid(opens, places!) }),
     ...(compared.length > 0 && {
       compares: compared.map((each) => placeSaid(each, places!)),
     }),
@@ -1098,6 +1126,7 @@ export async function preview(
       : { ...layout, resource: one || plan.address };
     if (
       given(asked.layout) &&
+      !righted.length &&
       JSON.stringify(treeOf(own)) === JSON.stringify(plan.tree)
     )
       return {};
@@ -1116,12 +1145,16 @@ export async function preview(
       };
     if (resources.every(({ address }) => address))
       return { layout: told, says: LAYOUT_SAID };
+    const start =
+      whole && isVersion2(whole)
+        ? "its first Sequence's `startCanvas`"
+        : "its Manifest's `start`";
     const again = layout.resources
       ? "give it `resources` again, as you gave them,"
       : compared.length
-        ? "give it a copy for each place in `resources`, its Manifest's `start` there,"
-        : opens && isPlace(opens, places!)
-          ? "put it back as its `resource`, its Manifest's `start` at the place,"
+        ? `give it a copy for each place in \`resources\`, ${start} there,`
+        : moves
+          ? `put it back as its \`resource\`, ${start} at the place,`
           : "put it back as its `resource`";
     return { layout: told, says: layoutWithout("the JSON you gave", again) };
   };

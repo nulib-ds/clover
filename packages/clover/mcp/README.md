@@ -80,7 +80,8 @@ captions and a transcript beside the video."
 - `clover_compose_layout` checks a layout, the Viewer in a template or parts in a Root,
   and writes it as a module to save, in React or as web components, with how to install
   it and what each part loads. A layout that does not hold comes back with what is wrong
-  at each place, and no code.
+  at each place, and no code. One with a single way to put it right, such as a `Split`
+  whose sides are in no `SplitPane`, is put right, with a note at the place.
 - `clover_export_layout` checks a layout as `clover_compose_layout` does, and writes it
   as files, each its name, what it is and its text: a React component, web components
   for a page built with a bundler, a whole HTML page that works by itself, the layout's
@@ -129,8 +130,12 @@ where to look. One call may carry several of these:
 - `layout`: the Viewer in a template, or parts in a Root, as `clover_compose_layout`
   checks one. Two to four resources go side by side, each in a view of its own.
 - `at`: where to open the resource: a Canvas, by its place among the resource's or by
-  its id, a region of it in the Canvas's own pixels, and a time in seconds. The answer
-  gives each Canvas's size to measure them by (below).
+  its id, a region of it in the Canvas's own pixels, and a time in seconds. The view
+  opens there whatever the resource says of its own, a Manifest's `start`, a content
+  state or a layout's Canvas, and the answer says so, as `opensAt`. Left out, the
+  resource's own beginning holds. A search in the same call then goes to its first
+  result: on that Canvas, or where it has none, the first of all. The answer gives each
+  Canvas's size to measure a region and a time by (below).
 - `annotations`: annotations made in the conversation, each plain text at a place. They
   are listed in a page of their own, labeled "From this conversation", apart from the
   resource's. Given with no `at`, the view opens at the first, picked, with its words
@@ -183,8 +188,9 @@ not to be known, never to be missing.
 Each is checked before anything is shown: a layout as `clover_compose_layout` checks
 one, and a place or an annotation against the resource's own Canvases, their sizes and
 their durations. What does not hold is answered with what is wrong at each place, and
-nothing is shown. Nothing is written to the resource: a place is a IIIF content state,
-and the annotations are an AnnotationPage the Viewer is given.
+nothing is shown; a note says where a layout was put right. Nothing is written to the
+resource: a place is a IIIF content state, and the annotations are an AnnotationPage the
+Viewer is given.
 
 What is shown follows the host: its light or dark theme, in Clover's colors for it, on
 the host's own background, and in the host's font. Its round controls are as Clover's
