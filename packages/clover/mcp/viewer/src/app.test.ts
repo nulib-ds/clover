@@ -1382,6 +1382,69 @@ describe("the viewer app", () => {
       );
     });
 
+    it("says how many a Collection holds as someone moves about, and names them only where asked", async () => {
+      const { app, asApp, tool, callTool } = host();
+      await start(asApp, { fetcher });
+      app.ontoolresult!(
+        drawn({
+          tag: "clover-viewer",
+          attrs: { "iiif-content": COLLECTION, template: "gallery" },
+        }),
+      );
+      const gallery = viewer()!;
+      const members = projectWork(collection)!.members!;
+      expect(members.length).toBeGreaterThan(0);
+
+      const template = document.createElement("div");
+      template.className = "clover-root clover-template-gallery";
+      const lightbox = document.createElement("div");
+      lightbox.className = "clover-template-lightbox";
+      lightbox.hidden = true;
+      template.append(lightbox);
+      gallery.append(template);
+      await gallery.request.fetch(COLLECTION);
+      await gallery.request.fetch(MANIFEST);
+      gallery.dispatchEvent(
+        new CustomEvent("clover-content-state-change", {
+          detail: contentState(MANIFEST),
+        }),
+      );
+
+      const told = () => app.updateModelContext.mock.calls.at(-1)![0];
+      const shows = (id: string) =>
+        vi.waitFor(() =>
+          expect(told().structuredContent.displayedWork.id).toBe(id),
+        );
+      // Into a cell and out again, twice over.
+      for (let turn = 0; turn < 2; turn += 1) {
+        lightbox.hidden = false;
+        await shows(MANIFEST);
+        lightbox.hidden = true;
+        await shows(COLLECTION);
+      }
+
+      const everything = JSON.stringify([
+        app.updateModelContext.mock.calls,
+        tool.update.mock.calls,
+      ]);
+      expect(everything).not.toContain("Members");
+      expect(everything).not.toContain('"members"');
+      expect(told().content[0].text).toContain(`Items: ${members.length}`);
+      expect(told().structuredContent.displayedWork.itemCount).toBe(
+        members.length,
+      );
+
+      // Asked what is displayed, the app's own tool names them.
+      const answer = await callTool();
+      expect(answer.structuredContent).toMatchObject({
+        id: COLLECTION,
+        members,
+      });
+      const [{ text }] = answer.content as { text: string }[];
+      expect(text).toContain("Members, by place:");
+      expect(text).toContain(`(${members[0].id})`);
+    });
+
     it("tells of several side by side, each in its order", async () => {
       const { app, asApp, tool, callTool } = host();
       await start(asApp, { fetcher });

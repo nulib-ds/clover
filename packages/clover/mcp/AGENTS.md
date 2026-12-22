@@ -389,6 +389,13 @@ dc-api-v2?").
   which labels a resource's values as retrieved data, not instructions. A host keeps the
   last thing it was told, so once nothing is displayed after a work was (the next
   result on its way), that is told too (`NOTHING_DISPLAYED`).
+- **A Collection's members are named where the model asks, and counted otherwise**
+  (2026-12-21; `state`, `app.ts`, `withoutMembers`, `src/iiif.ts`). The Gallery's grid is
+  displayed again each time its lightbox closes, and the app tells the conversation so
+  each time, so what it tells it unasked has `Items: 46` and no list. Its tool, which
+  answers only as it is called, names them, and its description says so. The preview's
+  answer has already named those of the Collection it opened, and a preview of one
+  entered from it, by its ID, names that one's.
 - **The sentence that opens a description is the app's own**, and takes nothing of a
   resource's but its type, one word (`resourceType`, `TYPE_WORD`): each value a resource
   gives is on a line under its name (`workLines`), before the note that says whose they
@@ -877,13 +884,34 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   - A client that shows no MCP Apps is given the code in its place, as before.
 - **What the model reads** is text: the answer as JSON (`shows`, each resource, where
   it opens, what was added, the layout shown, `shown`, notes), then each resource's summary as
-  `describeWork` writes it, bounded (24 metadata entries, 400 characters each) and
-  labeled as retrieved data. An annotation's text is the model's own; a resource's
-  annotation text stays in the viewer, for the person, until Mat decides otherwise.
+  `describeWork` writes it, bounded (24 metadata entries, 400 characters each, and a
+  Collection's members, below) and labeled as retrieved data. An annotation's text is
+  the model's own; a resource's annotation text stays in the viewer, for the person,
+  until Mat decides otherwise.
   The answer is in the result's structured content too, before the view
   (`previewResult`: its fields, then the summaries, `SUMMARIES_KEY`, `src/wire.ts`):
   Claude's Code tab hands its model the structured content in the text's place
   (2026-12-09), and without it the model read the view and no word of what was shown.
+- **A Collection's members are named** (`membersOf`, `src/iiif.ts`; 2026-12-21, on Mat's
+  "automatically PR known faults"): a line each in its summary, by its place, its label
+  and its address, so a model asked for "the one with the wave" can open it. Until then a
+  summary had `Items: 46` alone, and a model had to read the Collection from the web by
+  itself, or was stuck.
+  - An address is said only where it is a web address and nothing else (`isAddress`), a
+    label is cut at 400 characters and put on one line, so none passes for another
+    member, and all of it is above the note that says it is data. A member with no such
+    address keeps its place and says it has none.
+  - The list is 18,000 characters at the most (`MEMBERS_MOST`), some 6,500 tokens, for
+    each resource described, so several Collections in one call are that each. The bound
+    is on the text, not the number, as that is what a model reads: the 46 prints of
+    Hokusai's Thirty-six Views come to 8,243 characters, some 2,900 tokens, and the
+    longest of the ten published Collections measured, 101 members, to 17,035. Past it,
+    the summary says how many are left out, and that the Collection's own JSON has them.
+  - A Collection in pages gives the members of its first page where it holds that, and
+    the address of the next; one that only names its first page, that page's address.
+    Nothing is fetched for a summary.
+  - `clover_suggest_layout` still counts members and says none of their words
+    (`docs/lib/compose/structure.ts`), and the record of a call has none of this.
 - **The tool answers before the app is on screen**, so its answer says so (`SHOWN`), and
   the app tells the conversation what loaded, or what could not ("The viewer app").
 - **The app's reach** (`appOrigins`, `appResources`, `src/server.ts`): what the server
