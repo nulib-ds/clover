@@ -38,11 +38,12 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   0.3 kB to Document in React, and next to nothing elsewhere.
 
   With the other changes here, budgets raised to the next 50 B over what is measured
-  (`build/size-budget.json`): the Default and Document templates 90,400 and 94,450 B gzip;
-  to first view, Default 106,550, Document 114,850, the Gallery 57,000 and a recording
-  57,650; `templates.css` 5,850 and `base.css` 17,800; `<clover-viewer>` 142,500, 163,450
-  in Document and 146,100 in the Gallery, its own entry 117,800; the composed and layout
-  pages 115,450 and 140,450; and a `<clover-canvas>` alone 98,700.
+  (`build/size-budget.json`): a Canvas alone 46,700 B gzip, a recording 30,450 and a
+  model 20,950, and to first view 53,900, 57,750 and 31,350; the Default and Document
+  templates 90,500 and 94,500, and to first view 106,600 and 114,900, the Gallery
+  57,000; `templates.css` 5,850 and `base.css` 17,800; `<clover-viewer>` 142,500,
+  163,450 in Document and 146,100 in the Gallery, its own entry 117,900; the composed
+  and layout pages 115,450 and 140,450; and a `<clover-canvas>` alone 98,750.
 
 - **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
   Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved
@@ -121,6 +122,16 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   player, and under `base.css`. Nothing to change.
 
   With the rings above, it adds next to nothing to what a page loads.
+
+- **Focus is kept as full screen is left by its labeled button.** "Exit full screen", at
+  the top left of a Canvas or a Scene in full screen, goes as full screen does, and
+  keyboard focus went with it, showing nowhere until the next Tab: by Enter or Space on it,
+  and by Escape while it was focused. It did so in every browser, in React and as web
+  components, and where Clover fills the window instead, as on iPhone. Focus goes to the
+  Full screen control now, or to the view where that is not shown (WCAG 2.4.3). Focus
+  anywhere else in full screen stays where it is, as it did. Nothing to change.
+
+  It adds at most 0.1 kB gzip to what a page first loads.
 
 ## [4.16.6] - 2026-12-22
 

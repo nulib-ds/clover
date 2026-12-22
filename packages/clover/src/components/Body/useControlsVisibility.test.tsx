@@ -14,6 +14,9 @@ function Probe() {
   const visible = useControlsVisibility(element, undefined, picture);
   return (
     <div data-testid="probe" data-visible={visible} ref={setElement}>
+      <button type="button" className="clover-canvas-exit-full-screen">
+        Exit full screen
+      </button>
       <button type="button">Inside</button>
       <div data-testid="controls">
         <button type="button">Zoom in</button>
@@ -187,6 +190,31 @@ describe("useControlsVisibility", () => {
     act(() => zoom.focus());
     wait(TAP_MS);
     expect(probe).toHaveAttribute("data-visible", "false");
+  });
+
+  /*
+   * The way out of full screen hands its focus on as it goes (`useFullscreenExit`), once
+   * the browser has left, which may be well after a press on it.
+   */
+  it("holds for focus the way out of full screen hands on only if it held for it there", () => {
+    const { getByTestId, getByRole } = render(<Probe />);
+    const probe = getByTestId("probe");
+    const exit = getByRole("button", { name: "Exit full screen" });
+    const zoom = getByRole("button", { name: "Zoom in" });
+    press(exit, "pointerdown", { pointerType: "mouse" });
+    press(exit, "pointerup", { pointerType: "mouse" });
+    act(() => exit.focus());
+    wait(DEFAULT_HIDE_DELAY);
+    expect(probe).toHaveAttribute("data-visible", "false");
+    act(() => zoom.focus());
+    expect(probe).toHaveAttribute("data-visible", "false");
+
+    // Focus no press brought to it, the keyboard's or a screen reader's.
+    act(() => exit.focus());
+    expect(probe).toHaveAttribute("data-visible", "true");
+    act(() => zoom.focus());
+    wait(DEFAULT_HIDE_DELAY * 30);
+    expect(probe).toHaveAttribute("data-visible", "true");
   });
 
   it("treats a pen that hovers as a mouse: shown by its moves, and faded after the delay", () => {

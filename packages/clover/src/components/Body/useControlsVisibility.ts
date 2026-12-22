@@ -308,8 +308,16 @@ export function useControlsVisibility(
       // A press hands the controls back to the pointer.
       if (event.type === "pointerdown") focusHeld = false;
     };
-    const focus = () => {
-      if (Date.now() - pressedAt < PRESS_FOCUS_MS) return;
+    const focus = (event: FocusEvent) => {
+      if (
+        Date.now() - pressedAt < PRESS_FOCUS_MS ||
+        // Handed on by the way out of full screen, once the browser has left, which may
+        // be well after a press on it: held if it was there, and not if it was not.
+        (event.relatedTarget as Element | null)?.matches(
+          ".clover-canvas-exit-full-screen",
+        )
+      )
+        return;
       focusHeld = true;
       stop();
       set(true);
