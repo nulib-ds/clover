@@ -108,8 +108,10 @@ components, or as JavaScript, or ask for every file at once:
 | `manifest.json`      | A Manifest you gave as JSON rather than by its address. A Collection or another resource has a file named for its type. |
 
 A coding agent writes them straight into your project. A resource given as JSON is written
-into every file, so a long one can be more than one answer holds. Clover says so when it is:
-ask for fewer files at a time, or publish the resource and give its address.
+into every file, so a long one can be more than one answer holds. Clover then says how large
+each file is and which you can ask for by themselves. You can also publish the resource and
+give its address. To keep an answer short, Clover may leave out `manifest.json`, and says so:
+`clover-layout.json` holds the same Manifest, as its `resource`.
 
 ## The guide in the package
 

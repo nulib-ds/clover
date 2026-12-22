@@ -577,9 +577,18 @@ tool, `clover_preview_layout`, is the next section's.
   which the React, web components and JavaScript files load where the layout has styles
   of its own (their `about` says so), and `index.html` loads Clover at the release that
   wrote it, from jsDelivr, by its exact version, as an unversioned address mixes
-  releases file by file. A resource given as JSON is written into each file, so an
-  export over `CONTENT_MOST` (96,000 characters, about 24,000 tokens, within Claude
-  Code's 25,000-token default for one answer) fails, saying to ask for fewer formats.
+  releases file by file. A resource given as JSON is written into each file, and an
+  answer is read only so far: Claude.ai and Claude Desktop take about 150,000 characters
+  of a tool's result, and Claude Code 25,000 tokens, saving one past 50,000 characters to
+  a file that Claude then reads (Anthropic's docs, read 2026-12-21). Those of Claude.ai
+  do not say whether the text and the structured content both count, so an answer is kept
+  to 150,000 with both where it can be (`ANSWER_ROOM`): past it, a resource is written a
+  Canvas a line in the JSON files, then its own file left out, with a note, as
+  `clover-layout.json` holds the same. Past `CONTENT_MOST` (96,000 characters of files) an
+  export fails, giving each file's size and the formats that fit when asked for alone. A
+  page of ten Canvases, each with a sentence, a credit, a place and an annotation, gives
+  `index.html` and `clover-layout.json` in 48,159 characters, where it was refused at
+  113,075; 21 such Canvases fit, where 8 did.
 - **A build describes the Clover it is part of**: the engine is bundled from source,
   with Clover's element specs and `sizes.json`, as the package is built. `CLOVER_VERSION`
   is the package's version at the build, the server's own (its name to a client, its
