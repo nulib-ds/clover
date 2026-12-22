@@ -29,8 +29,9 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   has a part inside one that never showed it: the answer names the part to move beside it.
   What a host adds to every call of its own, such as `sessionId`, is passed over.
 
-  It adds 3.3 kB gzip to Clover's MCP command and to its service on AWS Lambda (257,059 B
-  and 250,248 B). Budgets raised (`mcp/build/size-budget.json`): 258,000 B and 251,000 B.
+  With the other changes here, it adds 12.8 kB gzip to Clover's MCP command and 13.0 kB to
+  its service on AWS Lambda (257,474 B and 250,674 B). Budgets raised
+  (`mcp/build/size-budget.json`): 258,000 B and 251,000 B.
 
 - **Clover's MCP server exports longer pages.** `clover_export_layout` refused
   `index.html` and `clover-layout.json` together for a page of ten Canvases made in a
@@ -45,9 +46,6 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   laid out as they were. Nothing to change, unless your code reads `manifest.json` from
   every export: read `resource` in `clover-layout.json` where it is left out.
 
-  It adds 0.8 kB gzip to Clover's MCP command and to its service on AWS Lambda (247,267 B
-  and 240,327 B). Budgets raised (`mcp/build/size-budget.json`): 248,000 B and 241,000 B.
-
 - **A Split written without its panes is laid out, and said.** Clover's MCP server
   answered `ok`, with no note, to a layout that puts elements or parts straight in a
   `Split`, in place of `SplitPane`s, and nothing gave the two sides a width: in a window
@@ -61,10 +59,9 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   Nothing to change. A `clover-layout.json` exported by 4.16.4 or 4.16.5 with such a
   Split comes out right when it is given back and exported again. A page already online
-  keeps the Clover it was exported with, so export it again. One kind of layout is now
-  refused that was not: a `Panel` holding something in no `Tab`, which was loose over the
-  tabs in HTML and missing in React. The answer gives the `Tab` to write, its `label`
-  yours to word.
+  keeps the Clover it was exported with, so export it again. A `Panel` holding something
+  in no `Tab`, which was loose over the tabs in HTML and missing in React, is now refused:
+  the answer gives the `Tab` to write, its `label` yours to word.
 
 - **A ReadMore opens all that a layout puts in it.** Clover's MCP server answered `ok`,
   with no note, to a layout that puts several parts or elements in a `ReadMore`, or none,
@@ -78,8 +75,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   Nothing to change. A `clover-layout.json` exported earlier with such a `ReadMore` comes
   out right when it is given back and exported again. A page already online keeps the code
-  it was exported with, so export it again. One kind of layout is now refused that was
-  not: a `ReadMore` with nothing in it.
+  it was exported with, so export it again. A `ReadMore` with nothing in it is now
+  refused.
 
 - **A preview says what it put right.** `clover_preview_layout` kept to itself what it
   changed in a layout it was given, such as a callback left out. Its answer now notes
@@ -130,10 +127,6 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   lays it out for what is asked, by itself or side by side with up to three others. An
   `info.json` has no label, so an answer that needs a title says how to give one. Nothing
   to change.
-
-  With the words above, it adds 6.5 kB gzip to Clover's MCP command and 6.6 kB to its
-  service on AWS Lambda (253,767 B and 246,923 B). Budgets raised
-  (`mcp/build/size-budget.json`): 255,000 B and 248,000 B.
 
 - **A Map's current point lies over the points beside it.** Points on a Map lay in the
   order of their Canvases, so one close by covered most of the current or the chosen one.
