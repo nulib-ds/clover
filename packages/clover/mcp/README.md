@@ -516,12 +516,13 @@ what it declares: the read of the web that the package's own server gives its ap
   by it, where the host offers to. Where it offers neither, Download is not shown.
 - **Says which work is displayed**, two ways. Its own tool, `get_displayed_work`, takes
   no arguments and returns the work's ID with a short summary of its descriptive
-  metadata, for a host that offers an app's tools to the model. And as the work changes,
-  the app gives the same summary to the conversation's context
-  (`ui/update-model-context`), so a request like "find more like this one" already has
-  it. Each says whether someone chose the work or the Viewer opened it by default, as the
-  first Manifest of a Collection is. Where a layout shows several resources, each is
-  said.
+  metadata and, of a Collection, its members by name and address, for a host that offers
+  an app's tools to the model. And as the work changes, the app gives the same summary to
+  the conversation's context (`ui/update-model-context`), so a request like "find more
+  like this one" already has it, but with a Collection's members only counted, as
+  someone may come back to it many times. Each says whether someone chose the work or the
+  Viewer opened it by default, as the first Manifest of a Collection is. Where a layout
+  shows several resources, each is said.
 - **Describes any resource the Viewer opens**, as its publisher gives it. A Presentation
   2 Manifest is described by its own `@id`, with its `description` as the summary. A
   Canvas or an image service given by itself is the work displayed. Where the Viewer
@@ -567,16 +568,17 @@ What the app tells a conversation about a work, for your own tools to say the sa
 import { describeWork, projectWork } from "@nulib/clover/mcp";
 
 const work = projectWork(await (await fetch(iiifContentUrl)).json());
-// { id, type, label, summary?, attribution?, homepage?, metadata, partOf, itemCount? }
+// { id, type, label, summary?, attribution?, homepage?, metadata, partOf, itemCount?,
+//   members?, membersLeftOut? }
 
 if (work) describeWork(work); // The same, as text for a model.
 ```
 
 - `projectWork(resource)` reduces a IIIF resource to a `WorkSummary`: 24 metadata
-  entries at the most, 400 characters a value. It returns `null` for a resource with no
-  `id`. It reads a Manifest, a Collection, a Canvas or annotations in version 2, 3 or 4
-  of the Presentation API, and an image service's `info.json`, each as its publisher
-  wrote it.
+  entries at the most, 400 characters a value, and a Collection's members up to 18,000
+  characters of text in all. It returns `null` for a resource with no `id`. It reads a
+  Manifest, a Collection, a Canvas or annotations in version 2, 3 or 4 of the
+  Presentation API, and an image service's `info.json`, each as its publisher wrote it.
 - `describeWork(work, lead?)` writes a `WorkSummary` as text, opening with `lead`.
 - `manifestIdFromContentState(contentState)` finds the Manifest in what Clover's
   `onContentStateChange` gives (`clover-content-state-change`, as an element).
@@ -585,21 +587,31 @@ if (work) describeWork(work); // The same, as text for a model.
 
 What a `WorkSummary` holds, in any version:
 
-| Field         | Versions 3 and 4          | Version 2                                                         |
-| ------------- | ------------------------- | ----------------------------------------------------------------- |
-| `id`          | `id`                      | `@id`                                                             |
-| `type`        | `type`                    | `@type`, by its name since version 3: `sc:Manifest` is `Manifest` |
-| `label`       | `label`                   | `label`                                                           |
-| `summary`     | `summary`                 | `description`                                                     |
-| `attribution` | `requiredStatement.value` | `attribution`                                                     |
-| `homepage`    | `homepage`, the first     | `related`: the web page among several, else the first             |
-| `partOf`      | `partOf`                  | `within`                                                          |
-| `itemCount`   | `items`, counted          | a Manifest's Canvases, a Collection's members                     |
+| Field            | Versions 3 and 4                                        | Version 2                                                              |
+| ---------------- | ------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `id`             | `id`                                                    | `@id`                                                                  |
+| `type`           | `type`                                                  | `@type`, by its name since version 3: `sc:Manifest` is `Manifest`      |
+| `label`          | `label`                                                 | `label`                                                                |
+| `summary`        | `summary`                                               | `description`                                                          |
+| `attribution`    | `requiredStatement.value`                               | `attribution`                                                          |
+| `homepage`       | `homepage`, the first                                   | `related`: the web page among several, else the first                  |
+| `partOf`         | `partOf`                                                | `within`                                                               |
+| `itemCount`      | `items`, counted                                        | a Manifest's Canvases, a Collection's members                          |
+| `members`        | a Collection's `items`                                  | a Collection's `members`, else its `manifests`, then its `collections` |
+| `membersLeftOut` | `total` and a page's `next`, where `members` is not all | the same                                                               |
 
 An image service's `type` is `ImageService2` or `ImageService3`. A `type` that is more
 than one word is `Unknown`, since it opens a sentence a model reads. Where a Collection
 lists its members in pages, or an AnnotationCollection its annotations, `itemCount` is
 the `total` it gives.
+
+Each of a Collection's `members` is `{ place, type, label, id? }`, in the Collection's own
+order, so a model can name one and open it by its address. `id` is left out where it is
+no web address. Where the list is longer than 18,000 characters of text, or in pages,
+`membersLeftOut` is `{ count?, next? }`: how many more there are, where that is known, and
+the address of the page they go on at. A Collection in pages gives the members of its
+first page, if it holds that page. Nothing is fetched for them. `describeWork` writes each
+member on a line, and then how many are not listed and where they are.
 
 ## Try it
 

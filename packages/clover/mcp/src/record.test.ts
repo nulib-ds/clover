@@ -135,6 +135,39 @@ describe("What the service records", () => {
       expect(hostOf(own), String(own)).toBeUndefined();
   });
 
+  it("names a Collection's members to the model, and none of them in the line", async () => {
+    const collection = {
+      "@context": MANIFEST["@context"],
+      id: "https://iiif.example.org/collections/MARKED.json",
+      type: "Collection",
+      label: { en: ["MARKED collection"] },
+      items: ["one", "two"].map((name) => ({
+        id: `https://elsewhere.example.org/MARKED/${name}/manifest.json`,
+        type: "Manifest",
+        label: { en: [`MARKED ${name}`] },
+      })),
+    };
+    const { client, lines, close } = await connect({
+      fetch: async () =>
+        new Response(JSON.stringify(collection), {
+          headers: { "content-type": "application/json" },
+        }),
+    });
+    const { content } = await client.callTool({
+      name: PREVIEW_TOOL,
+      arguments: { resource: collection.id },
+    });
+
+    const said = (content as { text?: string }[])
+      .map(({ text }) => text)
+      .join("\n");
+    expect(said).toContain(`1. MARKED one (${collection.items[0].id})`);
+    expect(said).toContain(`2. MARKED two (${collection.items[1].id})`);
+    expect(JSON.stringify(lastOf(lines))).toContain("iiif.example.org");
+    expect(JSON.stringify(lines)).not.toMatch(/MARKED|elsewhere/);
+    await close();
+  });
+
   it("keeps a client's name, version and revision to what a line holds", () => {
     expect(
       identityOf({

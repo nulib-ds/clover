@@ -31,6 +31,26 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `<clover-viewer>` 142,250, a composed page 115,250, a layout's page 140,150, Document's
   and the Gallery's elements 162,400 and 145,850, and `base.css` 17,650.
 
+- **Clover's MCP server names a Collection's members.** Shown a Collection, an assistant
+  was told `Items: 46` and nothing more, so it could not open "the one with the wave"
+  without reading the Collection from the web by itself. The summary after
+  `clover_preview_layout`'s answer now lists each member by its place, its label and its
+  address, in Presentation 2, 3 and 4, up to 18,000 characters for a Collection. Past
+  that, or where a Collection lists its members in pages, it says how many are left out
+  and where they are. An address is given only where it is a web address and nothing
+  else. As someone moves about in the viewer, the app still tells the conversation how
+  many there are, and its tool, `get_displayed_work`, names them where it is called.
+
+  For a server built on `@nulib/clover/mcp`: `projectWork` gives a Collection's
+  `WorkSummary` two more fields, `members` and `membersLeftOut`, and `describeWork`
+  writes them. A tool that returns a `WorkSummary` as structured content, with an output
+  schema that takes no other fields, adds the two to its schema, or leaves them out of
+  what it returns:
+
+  ```ts
+  const { members, membersLeftOut, ...work } = projectWork(collection)!;
+  ```
+
 ## [4.16.4] - 2026-12-21
 
 ### Added

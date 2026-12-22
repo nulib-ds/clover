@@ -14,6 +14,8 @@
  * nothing loaded for it, so a server carries no parser: `iiif.test.ts` holds what is
  * read of version 2 to Clover's own reader of it.
  */
+import { isAddress } from "./places";
+
 export type IIIFLabel = string | { none?: string[]; [key: string]: unknown };
 
 export type IIIFResource = {
@@ -34,6 +36,16 @@ export type WorkMetadata = {
   value: string;
 };
 
+/** A Collection's member, as the Collection itself lists it. */
+export type WorkMember = {
+  /** Its place in that list, 1 the first. */
+  place: number;
+  type: string;
+  label: string;
+  /** Its address, where it has one that is a web address and nothing else. */
+  id?: string;
+};
+
 /** Compact, model-readable projection of a IIIF resource. */
 export type WorkSummary = {
   id: string;
@@ -45,6 +57,13 @@ export type WorkSummary = {
   metadata: WorkMetadata[];
   partOf: Array<{ id: string; label: string }>;
   itemCount?: number;
+  /** A Collection's members, in order, as many as `MEMBERS_MOST` has room for. */
+  members?: WorkMember[];
+  /**
+   * Where `members` is not all of them: how many more, where that is known, and the
+   * address of the page they go on at, where the Collection lists them in pages.
+   */
+  membersLeftOut?: { count?: number; next?: string };
 };
 
 /**
@@ -53,6 +72,16 @@ export type WorkSummary = {
  */
 const MAX_METADATA_ENTRIES = 24;
 const MAX_VALUE_LENGTH = 400;
+
+/**
+ * The most a Collection's members come to as text, in characters, a line each. A bound
+ * on the whole and not on their number, as what costs a model is the text: a member is
+ * some 70 to 180 characters, most of it its address (ten published Collections, measured
+ * on 2026-12-21), so this is 100 of the longest of those and some 250 of the shortest: a
+ * page of 100, as publishers often give, is said whole. It is some 6,500 tokens, at the
+ * 2.8 characters a token such addresses come to.
+ */
+export const MEMBERS_MOST = 18_000;
 
 export const asRecord = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" && !Array.isArray(value)
@@ -231,6 +260,99 @@ const relatedPage = (related: unknown): string | null => {
   return linkId(page ?? links.find(linkId));
 };
 
+const COLLECTION = /^Collection(Page)?$/;
+
+/** A member as a line of text: its place, its label, and its address after its type. */
+const memberLine = ({ place, type, label, id }: WorkMember): string => {
+  // Most are Manifests, so only what is not one is named.
+  const kind = type === "Manifest" ? "" : `${type}: `;
+  return `${place}. ${label || "(untitled)"} (${kind}${id ?? "no web address"})`;
+};
+
+/**
+ * A Collection's members, so a model can name one and open it: each by its place, its
+ * label and its address, in the order the Collection gives them, up to `MEMBERS_MOST`.
+ * They are those it lists itself, or, where it lists none and has them in pages, those
+ * of its first page, if it holds that: nothing is fetched for them.
+ *
+ * All of it is the publisher's own. An address is said only where it is one
+ * (`isAddress`), and a label is on one line, so none can pass for another member.
+ */
+const membersOf = (
+  resource: IIIFResource,
+): Pick<WorkSummary, "members" | "membersLeftOut"> => {
+  if (!COLLECTION.test(resourceType(resource))) return {};
+
+  const own = itemsOf(resource);
+  const [first] = asList(resource.first);
+  // As Clover reads one: a Collection with an empty list and pages is one in pages.
+  const paged = !own?.length && first !== undefined;
+  const page = paged ? asRecord(first) : resource;
+  const listed =
+    (paged ? itemsOf({ "@type": "sc:Collection", ...page }) : own) ?? [];
+
+  const members: WorkMember[] = [];
+  let length = 0;
+  for (const [at, member] of listed.entries()) {
+    const id = linkId(member);
+    const said: WorkMember = {
+      place: at + 1,
+      type: resourceType(member),
+      label: truncate(
+        readText(asRecord(member)?.label).replace(/\s+/g, " ").trim(),
+      ),
+      ...(id && isAddress(id) && { id }),
+    };
+    length += memberLine(said).length + 1;
+    if (length > MEMBERS_MOST) break;
+    members.push(said);
+  }
+
+  // How many in all: those it lists, as `itemCount` has it, or a `total` for its pages.
+  const all = paged
+    ? Math.max(listed.length, countOf({ total: resource.total }) ?? 0)
+    : listed.length;
+  const count = all - members.length;
+  // The page after the one listed whole, or the first, where that is only named.
+  const [next] =
+    members.length < listed.length
+      ? []
+      : paged && !listed.length
+        ? [linkId(first)]
+        : asList(page?.next).map(linkId);
+  return {
+    ...(members.length > 0 && { members }),
+    ...((count > 0 || next) && {
+      membersLeftOut: {
+        ...(count > 0 && { count }),
+        ...(next && isAddress(next) && { next }),
+      },
+    }),
+  };
+};
+
+/** The members as lines: those listed, then how many are not, and where they are. */
+const memberLines = ({ members, membersLeftOut }: WorkSummary): string[] => {
+  const lines = members?.length
+    ? ["Members, by place:", ...members.map(memberLine)]
+    : [];
+  if (membersLeftOut) {
+    const { count, next } = membersLeftOut;
+    const many = members?.length
+      ? count === undefined
+        ? "more"
+        : `${count} more`
+      : count === undefined
+        ? "all"
+        : `all ${count}`;
+    const where = next
+      ? `on pages that ${members?.length ? "go on" : "begin"} at ${next}`
+      : "in this Collection's own JSON, at its ID";
+    lines.push(`Members not listed here: ${many}, ${where}.`);
+  }
+  return lines;
+};
+
 /**
  * Reduce a IIIF resource to a compact, model-readable summary: what it says of itself,
  * in whichever version it says it. Null for one with no id.
@@ -284,7 +406,18 @@ export const projectWork = (
   const count = countOf(resource);
   if (count !== undefined) work.itemCount = count;
 
-  return work;
+  return { ...work, ...membersOf(resource) };
+};
+
+/**
+ * A summary with a Collection's members counted and not named, for what is said of it
+ * again and again: the viewer app's word of what is displayed, as someone moves about.
+ */
+export const withoutMembers = (work: WorkSummary): WorkSummary => {
+  const counted = { ...work };
+  delete counted.members;
+  delete counted.membersLeftOut;
+  return counted;
 };
 
 /** What follows every description: its values are a remote resource's, not ours. */
@@ -314,7 +447,7 @@ export const workLines = (work: WorkSummary): string[] => {
     }
   }
 
-  return lines;
+  return [...lines, ...memberLines(work)];
 };
 
 /**
