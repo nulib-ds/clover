@@ -251,6 +251,35 @@ every rule below.
   is set): Clover reads at the page's type. Select a part's insides by structure under its
   one root class, and write families (round controls, field pills, rows, fields) once. `src/styles/scale.test.ts` fails on any literal rem or em in
   spacing, and on any font family.
+- **A box that scrolls is settled for the keyboard** (N77, 2026-12-22). Browsers disagree
+  on which are Tab stops by themselves: Firefox makes one of any box that scrolls and has
+  no `tabindex`, whatever it holds, Chromium of one with nothing in it to focus, and
+  WebKit of none. So each box Clover has scroll is one of two things, and
+  `src/styles/scrolls.test.ts` fails on a rule (`overflow: auto`, `scroll`, or one axis
+  `hidden` with nothing said of the other) until it says which:
+  - **No stop,** where it always holds stops of its own, which reach and scroll all of it:
+    `{...noTabStop}` (`ui/noTabStop.ts`), a `tabindex` of -1, or `takeTabStop(element)` for
+    an element drawn elsewhere (a Root in full screen, `<clover-split-pane>`, MapLibre's
+    credits). Only while it surely holds one: a strip of items, a pane over the others
+    (its close button), a Transcript's cues and never its plain words. The keys pressed
+    in it scroll it as they did.
+  - **A stop while it scrolls,** where it may hold words alone (WCAG 2.1.1): a `tabindex`
+    of 0, a role, a name, and Clover's ring inside its edge, all gone while the whole of
+    it shows. An accordion's open section (`markScrolls`), the one open in Document
+    (`SectionContent.tsx`), the Map's credits with no link in them (`MapView`), a request
+    for access taller than the Body, and the words selected over a picture (`TextLayer`).
+  - **A press goes by a box that is no stop,** as if it had no `tabindex`. With one there,
+    a press on its ground would focus it, and the next Tab go to its first stop, scrolled
+    back to it (Chromium, Firefox), in place of on from the spot pressed. So it is gone
+    from a `pointerdown` until that press has moved the focus. Never by a listener for
+    `mousedown` or `click` on the box: browsers report a box with one as something to
+    click, which NVDA reads out ("clickable"), and as an element each listener is on its
+    own box (Preact).
+  - `@nulib/clover` exports `noTabStop`, for a page's own boxes and because a template
+    takes only what the package exports.
+  - `e2e/specs/scroll-boxes.spec.ts` brings each to where it scrolls, in Chromium, WebKit
+    and Firefox (`text.spec.ts` the words selected over a picture). A new one that is no
+    stop goes in its `BOXES`.
 - **Plain-layout scaffolding.** Every part must still lay out plainly without the
   stylesheet: semantic HTML in reading order, SVG icons with `width`/`height`
   attributes, and the few functional styles inline (the Body's position and height,
@@ -3630,10 +3659,15 @@ Presentation 4's other containers (2026-10-23), documented on `content/docs/time
   hotspots), unseen and `aria-hidden`, each run its region's height and stretched to its
   width. A mouse or a hovering pen on it selects (`GestureController`'s `onText`), a
   finger pans; Control or Command with A on the viewport selects all. A copy, and the
-  popover a held selection shows (a status, with Copy and Close, focus back to the
-  viewport as it goes), join the runs with one space. Its styles are the `text` part
-  sheet, loaded with it. The Internet Archive's OCR (word by word, no granularity) is the
-  fixture, `src/fixtures/internet-archive/`.
+  popover a held selection shows (a status, with Copy and Close), join the runs with one
+  space. The keyboard reaches the popover by Tab, its words first where they scroll (a
+  stop named "Selected text"; N77, 2026-12-22), though as the focus moves Safari lets a
+  page's selection go and Firefox makes it a caret, either of which would put it away: so
+  focus coming to it puts the selection back in a microtask (`keepSelection`), after the
+  browser's change and before `selectionchange`. The focus is back on the viewport before
+  the popover goes (`show`), never in an effect's cleanup, whose focus React undoes. Its
+  styles are the `text` part sheet, loaded with it. The Internet Archive's OCR (word by
+  word, no granularity) is the fixture, `src/fixtures/internet-archive/`.
 - **A Canvas's annotations' state is in the hotspots' chunk** (Mat, 2026-10-27):
   `Canvas/AnnotationState.tsx` holds which pages show, the placing, hover and pick,
   framing, seeking and the placeholder's quiet open, draws the hotspots, and reports a

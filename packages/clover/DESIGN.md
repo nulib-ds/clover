@@ -2,9 +2,9 @@
 
 How `@nulib/clover` sizes everything it draws, how its stylesheet is written, how its
 words are cased, and how its glyphs are drawn. This is a rule, not a guideline.
-`src/styles/scale.test.ts`, `src/styles/colors.test.ts`, `build/tiers.test.mjs`,
-`src/i18n/locales/locales.test.ts` and `src/ui/glyphs/weight.test.ts` enforce the parts a
-test can check; the rest is review.
+`src/styles/scale.test.ts`, `src/styles/colors.test.ts`, `src/styles/scrolls.test.ts`,
+`build/tiers.test.mjs`, `src/i18n/locales/locales.test.ts` and
+`src/ui/glyphs/weight.test.ts` enforce the parts a test can check; the rest is review.
 
 The aim is natural whitespace. Space between things should say how closely they belong
 together, so a reader can see the structure before reading a word. Every value comes
@@ -94,6 +94,10 @@ schedule excuses a failure.
   its picture, in forced colors too ("A view's ring lies over what it shows"). Every
   radio's arrow keys are Clover's (`ui/radioKeys.ts`), as Safari shows no focus its own
   arrow keys move (`AGENTS.md`, "Radios that choose").
+- A box that scrolls is no Tab stop where it always holds stops of its own, and is one
+  while it scrolls where it may hold words alone, with a role, a name and the focus ring
+  (2.1.1, 2.4.7): browsers disagree on which boxes are stops by themselves (`AGENTS.md`, "A
+  box that scrolls is settled for the keyboard").
 - `e2e/specs/axe.spec.ts` catches some failures. Most need a keyboard, a screen reader
   and a look. Known failures and the plan to clear them are in the repository's
   `ACCESSIBILITY.md`.

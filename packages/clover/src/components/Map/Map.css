@@ -572,7 +572,8 @@
 /*
  * The words keep `s` clear of the zoom row beside them (`--clover-map-controls-start`)
  * and of what is over them (`--clover-map-controls-top`), scrolling past that on a short
- * map (their links take focus, so the keyboard reaches them), never under two lines.
+ * map, never under two lines. Their links take focus, so the keyboard reaches them; words
+ * alone are a Tab stop while they scroll (`MapView`), ringed inside in their own color.
  */
 .clover-geomap .maplibregl-compact-show .maplibregl-ctrl-attrib-inner {
   box-sizing: border-box;
@@ -593,6 +594,11 @@
   line-height: inherit;
   text-align: end;
   overflow-wrap: anywhere;
+}
+
+.clover-geomap .maplibregl-ctrl-attrib-inner:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
 }
 
 .clover-geomap .maplibregl-ctrl-attrib-inner a {

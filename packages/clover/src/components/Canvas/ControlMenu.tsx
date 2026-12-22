@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef } from "react";
 
 import { join } from "../../lib/classnames";
 import { keepRowClear } from "../../ui/bringIntoView";
+import { noTabStop } from "../../ui/noTabStop";
 import { useOneOpen } from "../../ui/useOneOpen";
 
 interface ControlMenuProps {
@@ -178,6 +179,7 @@ const ControlMenu: React.FC<ControlMenuProps> = ({
       data-testid={testId}
       id={id}
       ref={ref}
+      {...noTabStop}
     >
       {children}
     </div>

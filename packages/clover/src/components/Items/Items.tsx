@@ -36,6 +36,7 @@ import { useCloverSelector, useOptionalClover } from "../../react/context";
 import { HostLanguageContext } from "../../i18n/hostLanguage";
 import { useRootLanguage } from "../../i18n/useRootLanguage";
 import { useContainerName } from "../../i18n/useContainerName";
+import { noTabStop } from "../../ui/noTabStop";
 import { useRovingFocus } from "../../ui/useRovingFocus";
 import { useScrollTrack } from "../../ui/useScrollTrack";
 import { visuallyHidden } from "../../ui/visuallyHidden";
@@ -851,6 +852,8 @@ function DrawnItems({
             id={`${id}-viewport`}
             className="clover-items-viewport"
             ref={slider ? track.ref : viewport}
+            // The strip scrolls; its items and its arrows are the stops (WCAG 2.4.7).
+            {...(slider && noTabStop)}
           >
             {listbox ? (
               <div

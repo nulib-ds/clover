@@ -208,6 +208,8 @@ describe("a clover-split's pane that floats", () => {
     await open();
     expect(side().hidden).toBe(false);
     await waitFor(() => expect(split()).toHaveAttribute("data-float", "over"));
+    // Over them it scrolls, and is no stop for it: its close button is one (WCAG 2.4.7).
+    expect(side()).toHaveAttribute("tabindex", "-1");
     expect(toggleOf("side")).toHaveAttribute("aria-expanded", "true");
     expect(washes()).toHaveLength(1);
     expect(washes()[0]).toHaveAttribute("aria-hidden", "true");

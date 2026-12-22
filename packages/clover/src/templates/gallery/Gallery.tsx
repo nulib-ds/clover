@@ -298,6 +298,8 @@ function GalleryGrid({
         of={set ? "annotations" : collection ? "members" : "views"}
         singleItem
         onSelect={onOpen}
+        // Given a height, it scrolls (`Gallery.css`), its items the stops.
+        {...Clover.noTabStop}
       />
     </>
   );

@@ -36,6 +36,7 @@
   "canvasKeysText": "Press Control+A or Command+A to select the text in the picture.",
   "canvasTextCopy": "Copy",
   "canvasTextCopied": "Copied",
+  "canvasTextSelected": "Selected text",
   "sceneModel": "3D model",
   "sceneRoleDescription": "rotatable 3D model",
   "sceneKeys": "Use the arrow keys to rotate the model, with Shift for larger steps, plus and minus to zoom, 0 to reset the view, and R or Shift+R to rotate it right or left.",

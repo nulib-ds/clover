@@ -36,6 +36,7 @@
   "canvasKeysText": "Pulse Control+A o Comando+A para seleccionar el texto de la imagen.",
   "canvasTextCopy": "Copiar",
   "canvasTextCopied": "Copiado",
+  "canvasTextSelected": "Texto seleccionado",
   "sceneModel": "Modelo 3D",
   "sceneRoleDescription": "modelo 3D giratorio",
   "sceneKeys": "Use las teclas de flecha para girar el modelo, con Mayús para avanzar más, las teclas más y menos para acercar y alejar, 0 para restablecer la vista, y R o Mayús+R para girarlo a la derecha o a la izquierda.",

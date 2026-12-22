@@ -8,6 +8,7 @@ import { useContainerName } from "../i18n/useContainerName";
 import { useScrollTrack } from "./useScrollTrack";
 import { useCloverTranslation } from "../i18n/useCloverTranslation";
 import { Chevron } from "./Chevron";
+import { noTabStop } from "./noTabStop";
 import { languageProps } from "../i18n/direction";
 import { useLandmarkLabelledBy } from "../i18n/rootName";
 import { useIsomorphicLayoutEffect } from "../hooks/useIsomorphicLayoutEffect";
@@ -419,6 +420,7 @@ export function Sections({
               role="tablist"
               ref={track.ref}
               {...name.props}
+              {...noTabStop}
               className="clover-sections-list"
             >
               {items.map(button)}

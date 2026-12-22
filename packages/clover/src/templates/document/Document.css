@@ -479,6 +479,12 @@
   padding: var(--clover-inset);
 }
 
+/* A Tab stop while it scrolls (`SectionContent.tsx`): its ring, inside its edge. */
+.clover-template-document-aside-scroll:focus-visible {
+  outline: 2px solid var(--clover-color-accent, #0065c3);
+  outline-offset: -2px;
+}
+
 /*
  * Floating over the page, a finger's drag sideways is the pane's, back off its edge, at
  * any speed, as in an open section's box (`ui/Sections.css`): the browser reads the pane's

@@ -19,6 +19,7 @@ import { imageSource } from "../../../core/thumbnail";
 import { useLoaded } from "../../../hooks/useLoaded";
 import { languageCode } from "../../../i18n/languageCode";
 import { SHORTCUTS, Tip } from "../../../ui/Tip";
+import { noTabStop } from "../../../ui/noTabStop";
 import { chooseByArrow } from "../../../ui/radioKeys";
 import { useOneOpen } from "../../../ui/useOneOpen";
 import {
@@ -278,6 +279,7 @@ function TransportMenu({
       {open && (
         <fieldset
           {...name.props}
+          {...noTabStop}
           className="clover-canvas-transport-options"
           id={id}
           ref={list}

@@ -36,6 +36,7 @@
   "canvasKeysText": "Valitse kuvan teksti painamalla Ctrl+A tai Komento+A.",
   "canvasTextCopy": "Kopioi",
   "canvasTextCopied": "Kopioitu",
+  "canvasTextSelected": "Valittu teksti",
   "sceneModel": "3D-malli",
   "sceneRoleDescription": "käännettävä 3D-malli",
   "sceneKeys": "Kierrä mallia nuolinäppäimillä, pidemmin Vaihto-näppäimen kanssa, lähennä ja loitonna plus- ja miinusnäppäimillä, palauta näkymä näppäimellä 0 ja kierrä oikealle tai vasemmalle näppäimellä R tai Vaihto+R.",

@@ -95,6 +95,8 @@ describe("Sections", () => {
         "false",
       ]);
       expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
+      // Their row scrolls where they are many, and is no stop for it (WCAG 2.4.7).
+      expect(list).toHaveAttribute("tabindex", "-1");
       expect(screen.getByRole("tabpanel", { name: "About" })).toHaveTextContent(
         "About body",
       );

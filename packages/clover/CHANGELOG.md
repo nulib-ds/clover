@@ -19,11 +19,40 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   loads none of Download's links. It is React's alone: as web components, a
   `<clover-download>` with no file to list renders nothing.
 
+- **`noTabStop`**, for a box of your own that scrolls, in React: `<div {...Clover.noTabStop}>`.
+  Firefox makes a Tab stop of any box that scrolls, and this takes that stop away. Give it
+  to a box that always holds something the keyboard can focus, never to one that may hold
+  words alone. A copy of the Document or the Gallery template has such boxes: give it to
+  Document's thumbnails and its column of pages, and to Gallery's `Items`, as Clover's own
+  do now.
+
 - **`chooseByArrow`**, for radio buttons of your own in React: as their `onKeyDown`, the
   arrow keys choose as they do in Clover's own menus, and the focus shows in Safari too. A
   copy of the Document template takes it from `@nulib/clover` with the rest.
 
 ### Fixed
+
+- **No stray Tab stops in Firefox.** Firefox makes a Tab stop of any box that scrolls, and
+  so of Document's column of pages and its thumbnails, a strip of items, a menu longer
+  than its room, a Panel's tabs where they are many, Search's results, a Transcript's
+  cues, a pane over the others, the Gallery at a height, and a Viewer in full screen on a
+  short screen. In many of them nothing showed where the focus was (WCAG 2.4.7). None is
+  a stop itself now, in React or as a web component. Each scrolls as it did, by the keys
+  pressed in what it holds too.
+
+  A box that may hold words alone is a stop while it scrolls, so that the keyboard can
+  scroll it in every browser (WCAG 2.1.1), with a name and Clover's focus ring: the
+  section open beside the pages in Document, and a map's credits where they have no link.
+  Nothing to change, but in a copy of a template (`noTabStop`, above).
+
+  It adds 0.1 to 0.2 kB gzip to a page with a Canvas, a list or a template, and 0.3 kB to
+  a Map.
+
+- **The keyboard reaches the text selected over a picture.** Its words, Copy and Close
+  show as a selection does, and in Firefox and Safari they went at the first Tab, the
+  focus with them. They stay now, with the words a Tab stop while they scroll, named
+  "Selected text", and Escape gives the focus back to the Canvas in every browser (WCAG
+  2.1.1, 2.4.3). Nothing to change.
 
 - **The focus ring stays in Safari's menus.** In Safari, the ring went at the first arrow
   key in every set of choices: a Choice's Views, a recording's Captions, the languages in
@@ -38,11 +67,13 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   0.3 kB to Document in React, and next to nothing elsewhere.
 
   With the other changes here, budgets raised to the next 50 B over what is measured
-  (`build/size-budget.json`): the Default and Document templates 90,400 and 94,450 B gzip;
-  to first view, Default 106,550, Document 114,850, the Gallery 57,000 and a recording
-  57,650; `templates.css` 5,850 and `base.css` 17,800; `<clover-viewer>` 142,500, 163,450
-  in Document and 146,100 in the Gallery, its own entry 117,800; the composed and layout
-  pages 115,450 and 140,450; and a `<clover-canvas>` alone 98,700.
+  (`build/size-budget.json`): the Default template 90,600 B gzip, Document 94,650 and the
+  Gallery 35,300; to first view, Default 106,700, Document 115,050, the Gallery 57,200, a
+  Canvas 53,950, a recording 57,800, a Scene 31,400 and a Map 53,350; before what they
+  load on demand, a Canvas 46,750, a recording 30,450, a Scene 20,950 and a Map 28,000;
+  `templates.css` 5,900 and `base.css` 17,800; `<clover-viewer>` 142,700, 163,700 in
+  Document and 146,300 in the Gallery, its own entry 117,950; the composed and layout
+  pages 115,600 and 140,550; and a `<clover-canvas>` alone 98,850.
 
 - **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
   Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved

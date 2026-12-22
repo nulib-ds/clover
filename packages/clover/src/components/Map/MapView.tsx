@@ -46,6 +46,7 @@ import { useCloverTranslation } from "../../i18n/useCloverTranslation";
 import { useIsomorphicLayoutEffect } from "../../hooks/useIsomorphicLayoutEffect";
 import useWithinFullscreen from "../../hooks/useWithinFullscreen";
 import { GestureHint, useGestureHint } from "../../ui/GestureHint";
+import { takeTabStop } from "../../ui/noTabStop";
 import { wheelZooms } from "../../lib/pointer";
 import { join } from "../../lib/classnames";
 import { HostLanguageContext } from "../../i18n/hostLanguage";
@@ -1282,6 +1283,44 @@ export function MapView({
     nameId,
     rootName,
   ]);
+
+  /*
+   * Its credits scroll on a short map (`Map.css`). Their links are the stops there, but
+   * words alone, a basemap of the page's own may have, are one while they scroll, named as
+   * what shows them is (WCAG 2.1.1). Read again as they are shown, as the map changes size
+   * and as MapLibre fills them.
+   */
+  useEffect(() => {
+    const words = container.current
+      ?.closest(".clover-geomap")
+      ?.querySelector<HTMLElement>(".maplibregl-ctrl-attrib-inner");
+    const shows = words?.previousElementSibling;
+    if (!made || !words || !shows || typeof ResizeObserver === "undefined")
+      return;
+    shows.id = `${nameId}-credits`;
+    const giveBack = takeTabStop(words);
+    const mark = () => {
+      const stop =
+        words.scrollHeight > words.clientHeight + 1 &&
+        !words.querySelector("a[href]");
+      words.tabIndex = stop ? 0 : -1;
+      for (const [name, value] of [
+        ["role", "group"],
+        ["aria-labelledby", shows.id],
+      ])
+        if (stop) words.setAttribute(name, value);
+        else words.removeAttribute(name);
+    };
+    const sizes = new ResizeObserver(mark);
+    const fills = new MutationObserver(mark);
+    sizes.observe(words);
+    fills.observe(words, { childList: true });
+    return () => {
+      sizes.disconnect();
+      fills.disconnect();
+      giveBack?.();
+    };
+  }, [made, nameId]);
 
   // The overlays: one canvas source each, under the places.
   const drawn = useRef<Record<string, string>>({});

@@ -75,11 +75,8 @@ const region = (page: Page) =>
 const selected = (page: Page) =>
   page.evaluate(() => document.getSelection()?.toString() ?? "");
 
-test("on a Canvas's text, a click zooms, a drag selects, and a double click takes no word", async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(isMobile, "a mouse's");
+/** The page of text on its Canvas, in a window so tall, and its lines over the picture. */
+const open = async (page: Page, height: number) => {
   await serveIIIF(page);
   await page.route("https://ocr.test/manifest.json", (route) =>
     route.fulfill({
@@ -89,11 +86,20 @@ test("on a Canvas's text, a click zooms, a drag selects, and a double click take
       body: JSON.stringify(MANIFEST),
     }),
   );
-  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.setViewportSize({ width: 1100, height });
   await page.goto("/?scene=composed&content=https://ocr.test/manifest.json");
   const lines = page.locator(".clover-canvas-text span");
   await expect(lines.first()).toBeAttached({ timeout: 15_000 });
   await page.waitForTimeout(800);
+  return lines;
+};
+
+test("on a Canvas's text, a click zooms, a drag selects, and a double click takes no word", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "a mouse's");
+  const lines = await open(page, 800);
   const center = async (line: number) => {
     const box = (await lines.nth(line).boundingBox())!;
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -129,4 +135,43 @@ test("on a Canvas's text, a click zooms, a drag selects, and a double click take
   await page.mouse.dblclick(twice.x, twice.y);
   await page.waitForTimeout(300);
   expect(await selected(page)).toBe("");
+});
+
+/*
+ * What a selection copies, over the picture: more of it than its box has room for scrolls,
+ * and the keyboard reaches it to (WCAG 2.1.1), named and ringed (2.4.7, 4.1.2). Firefox and
+ * Safari let the page's selection go as the focus moves, and the box went with it.
+ */
+test("the words selected are a stop while they scroll, named and ringed", async ({
+  page,
+  browserName,
+  isMobile,
+}) => {
+  test.skip(isMobile, "a keyboard's");
+  await open(page, 420);
+  // WebKit's Tab stops at fields alone, as Safari's does; with Option it stops at all.
+  const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+  const viewport = page.getByTestId("clover-canvas-viewport").first();
+  await viewport.focus();
+  await page.keyboard.press("Control+a");
+  const words = page.getByRole("group", { name: "Selected text" });
+  await expect(words).toContainText("Line 12 of the test page");
+  await expect(words).toHaveAttribute("tabindex", "0");
+  await page.keyboard.press(tab);
+  await expect(words).toBeFocused();
+  await expect(words).toHaveCSS("outline-style", "solid");
+  await expect(async () => {
+    await page.keyboard.press("ArrowDown", { delay: 200 });
+    expect(
+      await words.evaluate((element) => element.scrollTop),
+    ).toBeGreaterThan(0);
+  }).toPass();
+  // Then its buttons, what they copy still selected.
+  await page.keyboard.press(tab);
+  await expect(page.getByRole("button", { name: "Copy" })).toBeFocused();
+  expect(await selected(page)).toContain("Line 12 of the test page");
+  // Escape puts it away, and the view has the focus, never the page (2.4.3).
+  await page.keyboard.press("Escape");
+  await expect(words).toHaveCount(0);
+  await expect(viewport).toBeFocused();
 });

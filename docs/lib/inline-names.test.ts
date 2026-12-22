@@ -39,6 +39,7 @@ describe("Clover's names in prose, as web components write them", () => {
     );
     expect(webNameOf("useClover()", names)).toBe("root.clover");
     expect(webNameOf("tableOfContents", names)).toBe("root.clover.contents()");
+    expect(webNameOf("noTabStop", names)).toBe('tabindex="-1"');
     expect(webNameOf('<Clover.Items layout="pager" />', names)).toBe(
       '<clover-items layout="pager"></clover-items>',
     );

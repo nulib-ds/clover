@@ -6,6 +6,7 @@ import type { ItemModel } from "../../core/items";
 import type { CloverRequest } from "../../core/request";
 import type { LanguageMapLike } from "../../core/value";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
+import { noTabStop } from "../../ui/noTabStop";
 import { ItemsView } from "../Items/Items";
 
 /** The layouts the map's list takes: Items', but the pager's. */
@@ -87,6 +88,8 @@ export default function MapItems({
       // No landmark of its own: the map is the region, its list what follows it.
       as="div"
       className="clover-geomap-items"
+      // A layout may have it scroll, as Document does over its map: its items are the stops.
+      {...noTabStop}
       items={items}
       selected={index(selected)}
       optionProps={pointing(index(pointed), (item) =>

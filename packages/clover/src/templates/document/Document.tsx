@@ -436,6 +436,8 @@ function DocumentLayout({
     followFocus,
   });
   const asideOpen = aside.open && offered.includes(section);
+  /** What scrolls in it, for its content to measure (`SectionContent`). */
+  const asideBox = useRef<HTMLDivElement>(null);
   /*
    * One panel at a time where either floats over the page (Mat, 2026-11-11: "if one
    * opens, the other should close"): the one just opened stays, the other goes, focus
@@ -999,7 +1001,10 @@ function DocumentLayout({
            * What scrolls: inside the pane's inset, so a thumbnail Items brings into view
            * (to the scrolling box's edge) stands as far from the top as from the sides.
            */}
-          <div className="clover-template-document-thumbnails">
+          <div
+            className="clover-template-document-thumbnails"
+            {...Clover.noTabStop}
+          >
             <Clover.Items
               layout="list"
               singleItem={singleItem}
@@ -1141,7 +1146,7 @@ function DocumentLayout({
             </span>
             <Clover.Tip label={t("informationPanelClose")} />
           </button>
-          <div className="clover-template-document-aside-scroll">
+          <div ref={asideBox} className="clover-template-document-aside-scroll">
             <div className="clover-template-document-aside-head">
               <AsideTitle
                 id={`${asideId}-title`}
@@ -1152,6 +1157,8 @@ function DocumentLayout({
             {asideContent && (
               <Suspense fallback={null}>
                 <SectionContent
+                  box={asideBox}
+                  titleId={`${asideId}-title`}
                   section={section}
                   headingLevel={below(below(headingLevel))}
                   pages={described}

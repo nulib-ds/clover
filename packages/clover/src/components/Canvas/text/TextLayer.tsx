@@ -9,6 +9,7 @@ import {
 } from "../textUnits";
 import { languageProps } from "../../../i18n/direction";
 import { useCloverTranslation } from "../../../i18n/useCloverTranslation";
+import { useContainerName } from "../../../i18n/useContainerName";
 import type { CanvasRenderer } from "../../../lib/renderer";
 import { overlaysOf } from "../../../lib/renderer/overlays/OverlayLayer";
 import { worldLayerOf } from "../../../lib/renderer/overlays/WorldLayer";
@@ -64,8 +65,14 @@ export function TextLayer({
   const [pieces, setPieces] = useState<SelectedPiece[]>([]);
   const [copied, setCopied] = useState(false);
   const popover = useRef<HTMLDivElement>(null);
-  const words = useRef<HTMLParagraphElement>(null);
+  const words = useRef<HTMLDivElement>(null);
+  const name = useContainerName(
+    t("canvasTextSelected"),
+    langOf("canvasTextSelected"),
+  );
   const layerRef = useRef<HTMLDivElement | null>(null);
+  // The selection the popover shows.
+  const kept = useRef<Range | null>(null);
   const host = renderer.host;
 
   useLayoutEffect(() => {
@@ -191,17 +198,20 @@ export function TextLayer({
     // The popover: shown once a selection over the text holds still, no button down.
     let held = false;
     let settle = 0;
-    const say = (said: SelectedPiece[]) => {
+    const show = () => {
+      const range = rangeOver(layer);
+      const said = range ? selectedPieces(range, elements) : [];
+      kept.current = range && range.cloneRange();
+      // Put away, focus in it goes to the view it was over, never to the page (WCAG
+      // 2.4.3): before it is, as React gives focus back to what had it, hidden or not.
+      if (!said.length && popover.current?.contains(document.activeElement))
+        host.focus({ preventScroll: true });
       setPieces(said);
       setShown(said.map((piece) => piece.text).join(" "));
     };
-    const show = () => {
-      const range = rangeOver(layer);
-      say(range ? selectedPieces(range, elements) : []);
-    };
     const onSelection = () => {
       clearTimeout(settle);
-      if (!rangeOver(layer)) return say([]);
+      if (!rangeOver(layer)) return show();
       if (!held) settle = window.setTimeout(show, SETTLE_MS);
     };
     const onDown = (event: PointerEvent) => {
@@ -244,8 +254,7 @@ export function TextLayer({
       if (rangeOver(layer)) document.getSelection()?.removeAllRanges();
       layer.remove();
       layerRef.current = null;
-      setShown("");
-      setPieces([]);
+      show();
     };
   }, [renderer, units, host]);
 
@@ -290,13 +299,8 @@ export function TextLayer({
       frame = requestAnimationFrame(place);
     };
     place();
-    return () => {
-      cancelAnimationFrame(frame);
-      // Focus in it goes back to the view it was over, never to the page (WCAG 2.4.3).
-      if (box.contains(document.activeElement))
-        host.focus({ preventScroll: true });
-    };
-  }, [shown, host]);
+    return () => cancelAnimationFrame(frame);
+  }, [shown]);
 
   useLayoutEffect(() => {
     if (!copied) return;
@@ -318,6 +322,25 @@ export function TextLayer({
     host.focus({ preventScroll: true });
     document.getSelection()?.removeAllRanges();
   };
+  /*
+   * As the focus moves, Safari lets the page's selection go, and Firefox makes it a caret
+   * at what took the focus: the popover would go with it, its words and buttons out of the
+   * keyboard's reach (WCAG 2.1.1). So focus coming to it puts the selection back: once the
+   * browser is done with it, and before the page hears that it went.
+   */
+  const keepSelection = () =>
+    queueMicrotask(() => {
+      const range = kept.current;
+      if (range && !rangeOver(layerRef.current))
+        document
+          .getSelection()
+          ?.setBaseAndExtent(
+            range.startContainer,
+            range.startOffset,
+            range.endContainer,
+            range.endOffset,
+          );
+    });
   const copyKey = copied ? "canvasTextCopied" : "canvasTextCopy";
 
   return createPortal(
@@ -326,8 +349,9 @@ export function TextLayer({
       className="clover-canvas-text-copy"
       data-clover-canvas-interactive=""
       data-shown={shown ? "" : undefined}
-      // A press in it keeps the selection it shows.
+      // A press in it keeps the selection it shows, and so does the keyboard's focus.
       onMouseDown={(event) => event.preventDefault()}
+      onFocus={keepSelection}
       style={{
         position: "absolute",
         top: 0,
@@ -335,20 +359,23 @@ export function TextLayer({
         pointerEvents: shown ? "auto" : "none",
       }}
     >
-      <p
+      {/* What scrolls, named for when it is a stop; the words in it are heard as they come. */}
+      <div
         ref={words}
         className="clover-canvas-text-copy-words"
-        role="status"
-        style={{ margin: 0 }}
+        {...(shown && { role: "group", ...name.props })}
       >
-        {/* Each run of one language marked with it, a space between (WCAG 3.1.2). */}
-        {byLanguage(pieces).map(({ text, lang }, index) => (
-          <React.Fragment key={index}>
-            {index > 0 && " "}
-            <span {...languageProps(lang)}>{text}</span>
-          </React.Fragment>
-        ))}
-      </p>
+        <p role="status" style={{ margin: 0 }}>
+          {/* Each run of one language marked with it, a space between (WCAG 3.1.2). */}
+          {byLanguage(pieces).map(({ text, lang }, index) => (
+            <React.Fragment key={index}>
+              {index > 0 && " "}
+              <span {...languageProps(lang)}>{text}</span>
+            </React.Fragment>
+          ))}
+        </p>
+      </div>
+      {shown && name.node}
       {shown && (
         <div className="clover-canvas-text-copy-actions">
           <button

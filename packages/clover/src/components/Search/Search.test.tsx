@@ -593,9 +593,12 @@ describe("Search in the Panel", () => {
     expect(within(field).getByRole("button", { name: "Next" })).toBeVisible();
     expect(within(field).getByText("1 / 3")).toBeInTheDocument();
     // The field is held in view there (`sticky`).
-    expect(field.closest(".clover-content-search")).toHaveAttribute(
-      "data-sticky",
-    );
+    const search = field.closest(".clover-content-search")!;
+    expect(search).toHaveAttribute("data-sticky");
+    // So its results scroll in a box of their own, no stop for that: they are (2.4.7).
+    expect(
+      search.querySelector(".clover-content-search-results"),
+    ).toHaveAttribute("tabindex", "-1");
   });
 
   it("takes focus in its field as the reader opens its section, in an accordion", async () => {

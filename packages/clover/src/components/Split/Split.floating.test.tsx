@@ -144,6 +144,8 @@ describe("a Split's pane that floats", () => {
     expect(split()).not.toHaveAttribute("data-float");
     expect(split()).not.toHaveAttribute("data-tight");
     expect(side()).not.toHaveAttribute("data-float");
+    // In the row it scrolls nothing: how it does there is the page's to say.
+    expect(side()).not.toHaveAttribute("tabindex");
     expect(side().hidden).toBe(false);
     expect(side().style.minWidth).toBe("14rem");
     expect(document.querySelector("button[aria-controls]")).toBeNull();
@@ -200,6 +202,8 @@ describe("a Split's pane that floats", () => {
     await open(side());
     expect(side().hidden).toBe(false);
     expect(split()).toHaveAttribute("data-float", "over");
+    // Over them it scrolls, and is no stop for it: its close button is one (WCAG 2.4.7).
+    expect(side()).toHaveAttribute("tabindex", "-1");
     expect(toggleOf(side())).toHaveAttribute("aria-expanded", "true");
     expect(washes()).toHaveLength(1);
     expect(washes()[0]).toHaveAttribute("aria-hidden", "true");
