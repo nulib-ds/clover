@@ -82,6 +82,55 @@ describe("radioPick", () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 
+  /*
+   * One tab stop, whichever of the group has the focus: a browser's own Tab goes on to
+   * another of them once the group has been drawn again under the focus. Where it goes is
+   * the browser's own, so `e2e/specs/radios.spec.ts` presses it.
+   */
+  it("leaves the group on Tab: for that one key the others are no stops", () => {
+    const { onMove, radio } = group();
+    const names = ["Arrival", "Landing", "Fire"];
+    const stops = () => names.filter((name) => radio(name).tabIndex >= 0);
+    for (const modifier of [{}, { shiftKey: true }, { altKey: true }]) {
+      radio("Landing").focus();
+      // Never taken: the browser moves the focus.
+      expect(
+        fireEvent.keyDown(radio("Landing"), { key: "Tab", ...modifier }),
+      ).toBe(true);
+      expect(stops()).toEqual(["Landing"]);
+      // Gone, each is what the browser has it be again.
+      radio("Landing").blur();
+      expect(stops()).toEqual(names);
+    }
+    // Nowhere to go, so the focus stays: as the key is let go.
+    radio("Fire").focus();
+    fireEvent.keyDown(radio("Fire"), { key: "Tab" });
+    expect(stops()).toEqual(["Fire"]);
+    fireEvent.keyUp(radio("Fire"), { key: "Tab" });
+    expect(stops()).toEqual(names);
+    for (const name of names)
+      expect(radio(name)).not.toHaveAttribute("tabindex");
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  // A page's focus trap hears the key first, on its way down, and moves the focus itself.
+  it("leaves every stop as it is where the page has taken Tab already", () => {
+    const { radio } = group();
+    const close = document.body.appendChild(document.createElement("button"));
+    const trap = (event: KeyboardEvent) => {
+      event.preventDefault();
+      close.focus();
+    };
+    document.addEventListener("keydown", trap, true);
+    radio("Fire").focus();
+    fireEvent.keyDown(radio("Fire"), { key: "Tab" });
+    document.removeEventListener("keydown", trap, true);
+    expect(close).toHaveFocus();
+    for (const name of ["Arrival", "Landing", "Fire"])
+      expect(radio(name)).not.toHaveAttribute("tabindex");
+    close.remove();
+  });
+
   it("passes over a radio a key may not land on", () => {
     const { onMove, radio } = group({ disabled: "Landing" });
     fireEvent.keyDown(radio("Arrival"), { key: "ArrowDown" });

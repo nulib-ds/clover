@@ -21,12 +21,28 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Tab leaves a list at once, from whichever entry has the focus.** With nothing picked,
+  Chrome's Tab stopped at every entry of the Annotations list, and at every annotation on
+  the picture, on a page with React 19: sixteen presses to get past sixteen annotations.
+  In a Transcript, once its recording had played on past the cue in focus, it stopped at
+  one more cue on the way out, with React 18 and as a web component too. Firefox's
+  Shift+Tab went to a list's first entry before it left, in every list. Each is one tab
+  stop now, in every browser, on or back (WCAG 2.4.3). Nothing to change.
+
+  It adds about 0.1 kB gzip to each part with such a list (Annotations, Contents, Search
+  and Transcript), and next to nothing to a template.
+
 - **Document offers Download only where there is a file to download.** The Document
   template's toolbar showed its Download button for a `rendering` at any address, where
   `Download` lists only a file at an `http:`, `https:` or `mailto:` one. So a resource
   whose only `rendering` is a script (`javascript:`), a `data:` address or a path with no
   scheme had a button that opened an empty list. Document now goes by the same rule as the
   Panel's About, which showed none. Nothing to change.
+
+  With `useHasDownloads`, it adds 20 B gzip to the Document template to first view, and at
+  most 94 to a page of elements. Budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`): `<clover-viewer>` 142,300 B gzip; the layout page 140,200;
+  and a `<clover-canvas>` alone 98,700.
 
 ## [4.16.6] - 2026-12-22
 

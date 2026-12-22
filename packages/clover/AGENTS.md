@@ -1851,6 +1851,17 @@ every rule below.
     module ("What a row leads to is pointed at", below). Never write the keys by hand in a list again, as
     four copies had come apart (one played a recording on an arrow key, one did nothing
     on Space).
+  - **Tab leaves a list from whichever radio has the focus,** on or back (`leaveGroup`, in
+    the same module; 2026-12-22): for that one key the group's others are no tab stops
+    (`tabindex="-1"`), given back as the focus goes. A browser's own Tab does so only
+    while nothing has changed under the focus. In Chromium, checking another radio of the
+    group (a cue, as its recording plays on), or writing the focused one's `name`, as
+    React 19 does each time it draws one, has the next Tab go to another of them; where
+    each it reaches is drawn again in turn, as an annotation is, a list with none checked
+    had a stop at every entry. Firefox's Shift+Tab goes to the first of such a list. So
+    never give one of these radios a `tabindex`: the key would take it away. A new list
+    gets this with `radioPick`, and `leavesAtOnce` (`e2e/specs/fixtures.ts`) presses the
+    key in it.
   - **A move goes there; a pick does the rest** (WCAG 3.2.2). `onMove`: the annotation
     framed or its time gone to, the Canvas changed, the chapter's or the cue's start
     sought, with no `play` and no `autoplay`; over a recording's still, a chapter only
