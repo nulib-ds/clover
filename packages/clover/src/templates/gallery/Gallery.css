@@ -20,6 +20,20 @@
   color: var(--clover-color-primary, #1a1d1e);
 }
 
+/*
+ * While its lightbox is open (`data-lightbox`, `Lightbox.tsx`) a Gallery as tall as its
+ * grid is at least as tall as Document is, however few its cells: the lightbox fills its
+ * bounds, and three cells in a row left the picture opened a strip 226px tall in a window
+ * of 900. A grid taller than that keeps its height, so the page around it never moves, and
+ * one given a `height` keeps that. Of the window's smallest height, where a browser knows
+ * it, as Document's is.
+ */
+.clover-template-gallery[data-height="auto"][data-lightbox] {
+  box-sizing: border-box;
+  min-height: min(85vh, 56rem);
+  min-height: min(85svh, 56rem);
+}
+
 /* A fixed height: the header keeps its place and the grid scrolls in what is left. */
 .clover-template-gallery[data-height="fixed"] {
   box-sizing: border-box;

@@ -45,19 +45,15 @@
   max-height: var(--frame-tall);
 }
 
+.frame
+  :global(.clover-template-gallery[data-lightbox]:not([data-fill-screen])) {
+  min-height: var(--frame-tall);
+}
+
 .frame :global(.clover-template-gallery > .clover-items) {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
   margin: calc(-1 * var(--clover-items-ring-room, 4px));
   padding: var(--clover-items-ring-room, 4px);
-}
-
-.frame
-  :global(
-    .clover-template-gallery:not([data-fill-screen]):has(
-        > .clover-template-lightbox:not([hidden])
-      )
-  ) {
-  height: var(--frame-tall);
 }

@@ -51,6 +51,9 @@ import "@nulib/clover/templates.css";
 | `headingLevel`            | `2`                         | The title's level; the lightbox's title is one below.                                            |
 | …                         |                             | Every `Clover.Root` prop.                                                                        |
 
+While the lightbox is open, a Gallery with no `height` is at least 85% of the window's
+height, up to 56rem, so a picture opened from a few cells has room.
+
 The lightbox fills the Gallery by default, with no background of its own: the page shows
 through it, and the grid and its header are out of sight while it is open.
 `lightboxBackgroundColor` gives it one, and the grid stays in sight around it.

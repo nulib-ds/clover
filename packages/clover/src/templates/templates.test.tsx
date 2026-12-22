@@ -1626,6 +1626,52 @@ describe("templates", () => {
     expect(gallery).not.toHaveAttribute("data-lightbox");
   });
 
+  /*
+   * The lightbox fills the Gallery's bounds, so a Gallery as tall as a grid of three cells
+   * opened a picture in a strip 226px tall, the window under it empty. jsdom lays nothing
+   * out, so the rule is read as written; `e2e/specs/gallery.spec.ts` measures it.
+   */
+  it("Gallery: while its lightbox is open it has a least height, unless given its own", async () => {
+    const sheet = readFileSync(
+      resolve(__dirname, "gallery/Gallery.css"),
+      "utf8",
+    ).replace(/\/\*[\s\S]*?\*\//g, "");
+    /** What the Gallery itself is held to at the least, as it is now, by its own sheet. */
+    const leastOf = (gallery: Element) =>
+      [...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+        .filter(([, selector]) => gallery.matches(selector.trim()))
+        .flatMap(([, , rules]) => rules.match(/min-height:[^;]+/g) ?? [])
+        .map((rule) => rule.replace(/\s+/g, " "));
+    const open = async () => {
+      fireEvent.click((await screen.findAllByRole("option"))[0]);
+      await screen.findByRole("dialog");
+    };
+
+    const { container, unmount } = render(
+      <Templates.Gallery iiifContent={bookJson} />,
+    );
+    const gallery = container.querySelector(".clover-template-gallery")!;
+    await screen.findAllByRole("option");
+    expect(leastOf(gallery)).toEqual([]);
+    await open();
+    // The window's height, then its smallest, where a browser knows it.
+    expect(leastOf(gallery)).toEqual([
+      "min-height: min(85vh, 56rem)",
+      "min-height: min(85svh, 56rem)",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(leastOf(gallery)).toEqual([]);
+    unmount();
+
+    const { container: held } = render(
+      <Templates.Gallery iiifContent={bookJson} height="20rem" />,
+    );
+    await open();
+    expect(leastOf(held.querySelector(".clover-template-gallery")!)).toEqual(
+      [],
+    );
+  });
+
   it("Gallery: height, gap, and its Items as masonry with no secondary line", async () => {
     const { container } = render(
       <Templates.Gallery
