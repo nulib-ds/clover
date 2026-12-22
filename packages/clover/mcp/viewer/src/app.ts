@@ -16,6 +16,7 @@ import {
   describeWork,
   manifestIdFromContentState,
   RETRIEVED,
+  withoutMembers,
   workLines,
 } from "../../src/iiif";
 import {
@@ -104,7 +105,8 @@ export const DISPLAYED_WORK_TOOL = "get_displayed_work";
 export const DISPLAYED_WORK_DESCRIPTION =
   "Returns the ID and descriptive metadata of the IIIF work currently " +
   "displayed in the Clover viewer. Call this to find out what the user is " +
-  "looking at before searching for or retrieving related items.";
+  "looking at before searching for or retrieving related items, or, of a " +
+  "Collection, to have its members by name and address.";
 
 export const NOTHING_DISPLAYED =
   "The Clover viewer is not currently displaying any IIIF content.";
@@ -885,15 +887,22 @@ export const start = async (
    * What is on screen, as the conversation is told it: the works displayed, each once
    * (places side by side in one Manifest are one work), and how many of what the page
    * was given Clover could not show.
+   *
+   * A Collection is told of again each time someone comes back to it, so its members are
+   * named only where the model asks (`named`), and counted otherwise.
    */
-  const state = () => {
+  const state = (named = false) => {
     const works: DisplayedWork[] = [];
     const seen = new Set<string>();
     for (const { displayed } of shown) {
       const key = displayed && JSON.stringify(displayed);
       if (!displayed || !key || seen.has(key)) continue;
       seen.add(key);
-      works.push(displayed);
+      works.push(
+        named
+          ? displayed
+          : { ...displayed, work: withoutMembers(displayed.work) },
+      );
     }
     const failed = shown.filter((each) => each.failed);
     const origins = lost();
@@ -977,7 +986,7 @@ export const start = async (
     DISPLAYED_WORK_TOOL,
     { title: "Get displayed work", description: DISPLAYED_WORK_DESCRIPTION },
     async () => {
-      const { works, text } = state();
+      const { works, text } = state(true);
       return works.length
         ? {
             content: [{ type: "text", text }],

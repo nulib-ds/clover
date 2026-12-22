@@ -22,6 +22,25 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Manifests names it by. The Canvases the view opens at come first, 8 for one resource and
   20 at the most for several, and `moreCanvases` says how many are left out. Nothing to
   change. A server of your own on `CloverUIResource` is as it was.
+- **Clover's MCP server names a Collection's members.** Shown a Collection, an assistant
+  was told `Items: 46` and nothing more, so it could not open "the one with the wave"
+  without reading the Collection from the web by itself. The summary after
+  `clover_preview_layout`'s answer now lists each member by its place, its label and its
+  address, in Presentation 2, 3 and 4, up to 18,000 characters for a Collection. Past
+  that, or where a Collection lists its members in pages, it says how many are left out
+  and where they are. An address is given only where it is a web address and nothing
+  else. As someone moves about in the viewer, the app still tells the conversation how
+  many there are, and its tool, `get_displayed_work`, names them where it is called.
+
+  For a server built on `@nulib/clover/mcp`: `projectWork` gives a Collection's
+  `WorkSummary` two more fields, `members` and `membersLeftOut`, and `describeWork`
+  writes them. A tool that returns a `WorkSummary` as structured content, with an output
+  schema that takes no other fields, adds the two to its schema, or leaves them out of
+  what it returns:
+
+  ```ts
+  const { members, membersLeftOut, ...work } = projectWork(collection)!;
+  ```
 
 ## [4.16.4] - 2026-12-21
 
