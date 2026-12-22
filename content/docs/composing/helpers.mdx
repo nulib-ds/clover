@@ -11,6 +11,7 @@ import {
   CloverDemo,
   CloverSelectorDemo,
   FilmAt42,
+  HasDownloadsDemo,
   ItemsDemo,
   LangOfDemo,
   LightboxDemo,
@@ -229,6 +230,7 @@ re-renders only when what it reads changes.
 | `useLangOf()`                        | `langOf(key)`: a string's `lang` where it is not the page's language.                                                                                                                    |
 | `useThumbnail(source, size)`         | A picture's URL, as `resolveThumbnail` gives it, given again as access to the image is granted or let go.                                                                                |
 | `usePanelSections(names?)`           | Which of a `Panel`'s default sections this resource has data for, in the panel's order, narrowed to `names`: none of them, and a `Panel` would draw nothing.                             |
+| `useHasDownloads()`                  | Whether a [`Download`](/docs/download) here would have a file to list: the Manifest's, or a Canvas's in view. None, and it would render nothing.                                         |
 | `useAnnotationPages({ listed })`     | Each AnnotationPage the Manifest's Canvases carry, and each the `Root`'s `annotations` adds: its `id`, `label` and annotations (`entries`). With `listed`, only those Annotations lists. |
 | `useCloverSelector(select, isEqual)` | Any value from the Root's state, by `select`, re-rendering only when it changes. `isEqual` compares it, where `select` returns a new object each time.                                   |
 | `useUniqueId()`                      | An id unique on the page, as Clover uses wherever it needs one.                                                                                                                          |
@@ -244,8 +246,8 @@ IIIF Cookbook's book (recipe 0009). Its comments show the first view.
 <div data-code-flavor="web-components">
 
 As web components, the root's `clover` has a method for each hook but `usePanelSections`,
-`useUniqueId`, `useRootNameId` and `useMapPutAway`, and `subscribe` hears of every
-change. A landmark of the page's own in a `<clover-root>` it names is named by the page:
+`useHasDownloads`, `useUniqueId`, `useRootNameId` and `useMapPutAway`, and `subscribe`
+hears of every change. A landmark of the page's own in a `<clover-root>` it names is named by the page:
 give the root `aria-labelledby` an element of the page's, and the landmark
 `aria-labelledby` its own words' id and then that one.
 
@@ -977,6 +979,37 @@ function ContentsPanel() {
 <Clover.Root iiifContent="https://iiif.io/api/cookbook/recipe/0024-book-4-toc/manifest.json">
   <Clover.Body style={{ height: "12rem" }} />
   <ContentsPanel />
+</Clover.Root>;
+```
+
+</Example>
+
+### `useHasDownloads()`
+
+Whether there is a file to download, so a layout keeps no button, heading or box for [`Download`](/docs/download) where it would list nothing. Asking loads none of Download's links. The IIIF Cookbook's playbill from Osaka (recipe 0046) comes as a PDF too.
+
+<Example>
+<HasDownloadsDemo />
+
+```jsx
+import * as Clover from "@nulib/clover";
+
+function Files() {
+  const hasDownloads = Clover.useHasDownloads();
+  // true: this playbill has a PDF of its pages.
+  // false: a resource with no file to download, and no box is rendered.
+
+  return hasDownloads ? (
+    <details>
+      <summary>Files</summary>
+      <Clover.Download headingLevel={4} />
+    </details>
+  ) : null;
+}
+
+<Clover.Root iiifContent="https://iiif.io/api/cookbook/recipe/0046-rendering/manifest.json">
+  <Clover.Body style={{ height: "12rem" }} />
+  <Files />
 </Clover.Root>;
 ```
 

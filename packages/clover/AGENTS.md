@@ -1357,13 +1357,15 @@ every rule below.
   view's check apart from the list), and where a first-view part only asks whether there
   is any, it asks that alone (`hasContents`, `useHasDownloads`), held to the whole by a test.
   A template asks it of the parts' own hooks, as it imports nothing else: Document's
-  toolbar draws its Download button by `useOffersDownloads` (`SectionControls.tsx`: the
-  Manifest's `rendering`, or a Canvas's in view), and loads the links' code as the
-  button first draws, so a resource with nothing to download never loads it. Until
-  2026-12-05 it drew the links, hidden, to see whether there were any, 2 kB gzip that
-  every Document's first view fetched and its figure did not count, and its button came
-  after the toolbar. Never learn whether a part has anything to show by loading it.
-  Where two lazy parts share one, it rides in a chunk they share already
+  toolbar draws its Download button by `useHasDownloads` (the Manifest's `rendering`, or
+  a Canvas's in view), public for it since 2026-12-22, and loads the links' code as the
+  button first draws, so a resource with nothing to download never loads it. It never
+  keeps a copy of a part's rule: Document's own of this one, from 2026-12-05, missed
+  `followable` as the links took it (2026-12-19), and showed the button over an empty
+  list. Until 2026-12-05 it drew the links, hidden, to see whether there were any, 2 kB
+  gzip that every Document's first view fetched and its figure did not count, and its
+  button came after the toolbar. Never learn whether a part has anything to show by
+  loading it. Where two lazy parts share one, it rides in a chunk they share already
   (`Map/overlayItems.ts`'s `pointing`), or the elements' build keeps it with its old
   module (`text` in `build/web-components.config.mjs`).
 - **The browsers Clover is built for** (Mat, 2026-11-20: "Yes, raise it"; Vite's default,

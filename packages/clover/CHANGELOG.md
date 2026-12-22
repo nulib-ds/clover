@@ -13,6 +13,12 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`useHasDownloads`.** Whether `Download` has a file to list: a `rendering` of the
+  Manifest, or of a Canvas in view, at an address Clover follows. A layout of your own can
+  ask it first, and leave out the button or heading that would hold an empty list. Asking
+  loads none of Download's links. It is React's alone: as web components, a
+  `<clover-download>` with no file to list renders nothing.
+
 - **`chooseByArrow`**, for radio buttons of your own in React: as their `onKeyDown`, the
   arrow keys choose as they do in Clover's own menus, and the focus shows in Safari too. A
   copy of the Document template takes it from `@nulib/clover` with the rest.
@@ -32,11 +38,10 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   0.3 kB to Document in React, and next to nothing elsewhere.
 
   With the other changes here, budgets raised to the next 50 B over what is measured
-  (`build/size-budget.json`): the Document template 94,000 B gzip; to first view, Default
-  106,350, Document 114,300 and a recording 57,650; `templates.css` 5,800;
-  `<clover-viewer>` 142,350, 162,950 in Document and 145,950 in the Gallery, its own entry
-  117,700; the composed and layout pages 115,300 and 140,250; and a `<clover-canvas>`
-  alone 98,700.
+  (`build/size-budget.json`): the Document template 94,050 B gzip and the Gallery 35,200;
+  to first view, Default 106,350, Document 114,300, the Gallery 56,950 and a recording
+  57,650; `templates.css` 5,800; `<clover-viewer>` 142,300, and 162,850 in Document, its
+  own entry 117,700; and a `<clover-canvas>` alone 98,700.
 
 - **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
   Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved
@@ -64,6 +69,15 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   It adds about 0.1 kB gzip to each part with such a list (Annotations, Contents, Search
   and Transcript), and next to nothing to a template.
+
+- **Document offers Download only where there is a file to download.** The Document
+  template's toolbar showed its Download button for a `rendering` at any address, where
+  `Download` lists only a file at an `http:`, `https:` or `mailto:` one. So a resource
+  whose only `rendering` is a script (`javascript:`), a `data:` address or a path with no
+  scheme had a button that opened an empty list. Document now goes by the same rule as the
+  Panel's About, which showed none. Nothing to change.
+
+  With `useHasDownloads`, it adds next to nothing to what a page loads.
 
 - **Focus shows on Document's pages, and on an item of your own, in browsers without
   `:has()`.** Chrome and Edge before 105 and Firefox before 121 do not read that selector,
