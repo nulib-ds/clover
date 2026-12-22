@@ -12,7 +12,7 @@ import {
   decodeContentState,
   resolveContentState,
 } from "../../src/core/content-state-reader";
-import { encodeContentState, type Issue } from "./engine";
+import { MOST_GATHERED, encodeContentState, type Issue } from "./engine";
 import {
   CONVERSATION_LABEL,
   CONVERSATION_PAGE,
@@ -26,6 +26,8 @@ import {
   pageOf,
   placeOf,
   placesOf,
+  sizedOf,
+  startOf,
   startingAt,
   stateOf,
   type Places,
@@ -183,6 +185,41 @@ describe("a container's id, before it is said to the model", () => {
       `https://iiif.example.org/${"a".repeat(501)}`,
     ])
       expect(isAddress(id), id).toBe(false);
+  });
+});
+
+describe("where a resource says to begin", () => {
+  const starting = (start: unknown) => ({ ...MANIFEST, start });
+
+  it("is the container its start names, by itself or as a SpecificResource's source", () => {
+    for (const start of [
+      { id: PAGE, type: "Canvas" },
+      { id: `${PAGE}#xywh=0,0,10,10`, type: "Canvas" },
+      { type: "SpecificResource", source: { id: PAGE, type: "Canvas" } },
+      { type: "SpecificResource", source: PAGE },
+    ])
+      expect(startOf(starting(start), PLACES)?.id).toBe(PAGE);
+  });
+
+  it("is Presentation 2's startCanvas, of its first Sequence", () => {
+    const version2 = {
+      "@type": "sc:Manifest",
+      sequences: [{ startCanvas: PAGE }, { startCanvas: VIDEO }],
+    };
+    expect(startOf(version2, PLACES)?.id).toBe(PAGE);
+  });
+
+  it("is nothing where it names none of the resource's own", () => {
+    for (const start of [undefined, null, 5, {}, { id: `${ADDRESS}/range/1` }])
+      expect(startOf(starting(start), PLACES)).toBeUndefined();
+  });
+});
+
+describe("how many Canvases an answer gives the size of", () => {
+  it("is shared among the resources it shows, one of each at the least", () => {
+    expect([1, 2, 3, 4, 5, 10, MOST_GATHERED].map(sizedOf)).toEqual([
+      8, 8, 6, 5, 4, 2, 1,
+    ]);
   });
 });
 

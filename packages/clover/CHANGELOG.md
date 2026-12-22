@@ -31,6 +31,15 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `<clover-viewer>` 142,250, a composed page 115,250, a layout's page 140,150, Document's
   and the Gallery's elements 162,400 and 145,850, and `base.css` 17,650.
 
+- **Clover's MCP server says how large each Canvas is.** `clover_preview_layout` takes a
+  region in the Canvas's own pixels, and never said how many there are, so an assistant
+  that measured a face on a smaller copy of a picture marked the wrong place, and was
+  answered `ok`. Its answer now gives each resource's Canvases by their place, as
+  `canvases`: `width` and `height` in pixels, `duration` in seconds for sound and film, and
+  the Canvas's `id` where it is a web address, which an annotation made across several
+  Manifests names it by. The Canvases the view opens at come first, 8 for one resource and
+  20 at the most for several, and `moreCanvases` says how many are left out. Nothing to
+  change. A server of your own on `CloverUIResource` is as it was.
 - **Clover's MCP server names a Collection's members.** Shown a Collection, an assistant
   was told `Items: 46` and nothing more, so it could not open "the one with the wave"
   without reading the Collection from the web by itself. The summary after

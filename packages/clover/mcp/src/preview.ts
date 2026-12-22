@@ -34,6 +34,10 @@
  * palette, an accent, a font), resolved and held to WCAG's contrast (`restyle.ts`), and
  * nothing here chooses one that was not asked for.
  *
+ * The answer says how large each Canvas shown is, and how long (`sizesOf`, `places.ts`;
+ * 2026-12-21): a region measured on a smaller copy of a picture holds, and lands on the
+ * wrong thing, unless the model knows the size to scale it to.
+ *
  * What the viewer app is handed is the engine's own tree for the checked layout, as
  * plain data (`view.ts`), so a conversation shows what the layout's code would. And the
  * model is handed that layout, where the call did not give it as it is shown
@@ -58,6 +62,7 @@ import {
   agentTools,
   checkLayout,
   collectionOf,
+  decodeContentState,
   encodeContentState,
   fit,
   gatheredOf,
@@ -67,6 +72,7 @@ import {
   pageAddress,
   planPreview,
   readJson,
+  resolveContentState,
   resourceText,
   structureRead,
   treeOf,
@@ -84,6 +90,7 @@ import {
 } from "./iiif";
 import {
   type Annotated,
+  type Container,
   type Placed,
   type Places,
   CONVERSATION_LABEL,
@@ -96,6 +103,9 @@ import {
   pageOf,
   placeOf,
   placesOf,
+  sizedOf,
+  sizesOf,
+  startOf,
   startingAt,
   stateOf,
 } from "./places";
@@ -141,7 +151,8 @@ const PLACE = {
   region: {
     type: "array",
     items: { type: "number" },
-    description: "[x, y, width, height], in the Canvas's own pixels.",
+    description:
+      "[x, y, width, height], in the Canvas's own pixels, which the answer's `canvases` give: scale one measured on a copy.",
   },
   time: {
     description: "Seconds into the Canvas: a number, or [from, to].",
@@ -159,7 +170,7 @@ export const previewTool = (): ToolDefinition => {
   return {
     name: docs.name,
     title: docs.title,
-    description: `Shows IIIF content in the conversation: a resource, by address or as JSON, in Clover's Viewer, or in a layout, fitted to the question's \`needs\` or as clover_compose_layout takes one. To answer about an item, opens it at a place, with your annotations, or sets places side by side. What does not hold is answered with what to fix. With no MCP Apps, gives code and a link. ${CLOVER}`,
+    description: `Shows IIIF content in the conversation: a resource, by address or as JSON, in Clover's Viewer, or in a layout, fitted to the question's \`needs\` or as clover_compose_layout takes one. To answer about an item, opens it at a place, with your annotations, or sets places side by side. Gives its Canvases' sizes, or what to fix. With no MCP Apps, gives code and a link. ${CLOVER}`,
     inputSchema: {
       type: "object",
       properties: {
@@ -274,6 +285,29 @@ const placeSaid = ({ container, region, time }: Placed, places: Places) => ({
 const isPlace = ({ container, region, time }: Placed, places: Places) =>
   Boolean(region || time) || places.containers[0] !== container;
 
+/**
+ * The container a resource opens at where the call names no place in it: what a content
+ * state given for it (`named`) names, else the layout's own `canvasId`, else where the
+ * Manifest says to begin. Nothing where none is one of its own: it opens at its first.
+ */
+const openingOf = (
+  named: string,
+  json: unknown,
+  places: Places,
+  layout: Layout,
+): Container | undefined => {
+  const state =
+    wholeOf(named) || addressOf(named) === named
+      ? null
+      : decodeContentState(named);
+  const props = isViewer(layout) ? layout.viewer.props : layout.root || {};
+  const asked = [
+    state && resolveContentState(state)?.target?.canvasId,
+    props?.canvasId,
+  ].flatMap((id) => places.containers.find((each) => each.id === id) ?? []);
+  return asked[0] ?? startOf(json, places);
+};
+
 /** A layout's props for its Root or its Viewer, with these among them. */
 const withProps = (layout: Layout, props: Record<string, unknown>): Layout =>
   isViewer(layout)
@@ -328,6 +362,13 @@ export const NOT_SHOWN_LINK = `${NOT_SHOWN} The link opens it in the playground 
 /** And one that has, of what the model cannot see for itself. */
 export const SHOWN =
   "Shown in the conversation by the viewer app, which says what loaded, or what could not, once it is on screen.";
+
+/**
+ * And where the call gives a region, what it is measured in: one measured on a smaller
+ * copy of the picture is within the Canvas, so it holds, and only its author can tell.
+ */
+export const REGION_SAID =
+  "Each region is in its Canvas's own pixels, by the size `canvases` gives: scale one measured on a copy of another size to that, and call again.";
 
 /** And of the layout the answer gives it back, what it is and what to do with it. */
 export const LAYOUT_SAID =
@@ -985,13 +1026,27 @@ export async function preview(
     const work = address && projectWork(json as IIIFResource);
     return work ? [describeWork(work)] : [];
   });
-  const about = shownOf.map(({ address, type }) => ({
-    ...(address && { address }),
-    type,
-    untrusted: true,
-  }));
-  // Presentation 2 says where to begin by a Canvas alone.
   const openings = [...(opens ? [opens] : []), ...compared];
+  // Each with the size of its Canvases, first those shown: a place is in the one resource.
+  const placed = [...openings, ...annotated];
+  const namedBy = gathered.length && several ? several : addresses;
+  const about = shownOf.map(({ address, type, json }, index) => {
+    const own = places ?? placesOf(json, address);
+    const opening =
+      !placed.length && openingOf(namedBy[index], json, own, layout);
+    return {
+      ...(address && { address }),
+      type,
+      untrusted: true,
+      ...sizesOf(
+        own,
+        opening ? [opening] : placed.map(({ container }) => container),
+        { most: sizedOf(shownOf.length), ids: Boolean(address) },
+      ),
+    };
+  });
+  if (placed.some(({ region }) => region)) notes.push(REGION_SAID);
+  // Presentation 2 says where to begin by a Canvas alone.
   if (
     whole &&
     isVersion2(whole) &&

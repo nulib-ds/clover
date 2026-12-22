@@ -19,6 +19,10 @@
  * A resource given whole, as JSON, has no address for a content state to name: it opens
  * at a place by its own `start`, as IIIF has a Manifest say where to begin, set on a copy
  * of it (`startingAt`), and the JSON given is left as it was.
+ *
+ * And the model is told what a place is measured against: the size of each Canvas shown,
+ * by its place (`sizesOf`), so a region measured on a smaller copy of a picture is scaled
+ * to the Canvas's own pixels, and a time is one it has.
  */
 import type { Issue } from "./engine";
 import { asList, asRecord, itemsOf, resourceId, resourceType } from "./iiif";
@@ -135,6 +139,115 @@ export const noPlaces = ({ type, containers }: Places): string | undefined => {
   if (type === "Collection")
     return "A place is in a Manifest's Canvases, and this resource is a Collection: give one of its Manifests as the resource.";
   return `A place is in a Manifest's Canvases, and this resource is ${/^[AEIOU]/.test(type) ? "an" : "a"} ${type}.`;
+};
+
+/**
+ * The most Canvases an answer gives the size of: of one resource, and of all it shows,
+ * shared among them, which leaves one each for as many as a call may name (twenty).
+ */
+export const MOST_SIZED = 8;
+const MOST_SIZED_ALL = 20;
+
+/**
+ * The most those sizes come to, in characters, whatever a publisher writes: twenty
+ * Canvases whose ids are each as long as `isAddress` lets one be (`preview.test.ts` holds
+ * it).
+ */
+export const SIZES_MOST = 16_000;
+
+/** How many Canvases an answer says of each of the resources it shows. */
+export const sizedOf = (resources: number) =>
+  Math.min(MOST_SIZED, Math.max(1, Math.floor(MOST_SIZED_ALL / resources)));
+
+/** A container's size, in figures: pixels, and seconds. */
+const figuresOf = ({ width, height, duration }: Container) => ({
+  ...(width && height && { width, height }),
+  ...(duration && { duration }),
+});
+
+/** The one size several containers share, in words, or nothing where they differ. */
+const sharedSize = ([first, ...rest]: Container[]): string | undefined => {
+  const said = JSON.stringify(figuresOf(first));
+  if (rest.some((each) => JSON.stringify(figuresOf(each)) !== said))
+    return undefined;
+  const { width, height, duration } = first;
+  const parts = [
+    ...(width && height ? [`${width} by ${height}`] : []),
+    ...(duration ? [`${duration} seconds long`] : []),
+  ];
+  return parts.join(" and ") || "with no size";
+};
+
+/** A container's size as an answer says it, by its place, as `canvas` names one. */
+export interface Sized {
+  canvas: number;
+  /** Where it is no Canvas: Presentation 4's Timeline or Scene. */
+  type?: ContainerType;
+  id?: string;
+  width?: number;
+  height?: number;
+  duration?: number;
+}
+
+/**
+ * The size of a resource's Canvases, as an answer says it: those it opens at or annotates
+ * (`shown`) first, then its first few, `most` of them, and of the rest how many there are
+ * and their size, where it is one. Figures alone, and beside each its id where that is a
+ * web address and nothing else (`isAddress`), which an annotation made across several
+ * Manifests names its Canvas by. A resource given whole (no `ids`) is the model's own, so
+ * its ids are not said back. One that lists no Canvases says nothing.
+ */
+export function sizesOf(
+  { containers }: Places,
+  shown: readonly Container[],
+  { most, ids }: { most: number; ids: boolean },
+): { canvases?: Sized[]; moreCanvases?: string } {
+  if (!containers.length) return {};
+  const listed = [...new Set([...shown, ...containers.slice(0, most)])].slice(
+    0,
+    most,
+  );
+  const canvases = listed.map((container) => ({
+    canvas: containers.indexOf(container) + 1,
+    ...(container.type !== "Canvas" && { type: container.type }),
+    ...(ids && isAddress(container.id) && { id: container.id }),
+    ...figuresOf(container),
+  }));
+  const among = new Set(listed);
+  const rest = containers.filter((container) => !among.has(container));
+  if (!rest.length) return { canvases };
+  const size = sharedSize(rest);
+  const untold = [...(size ? [] : ["size"]), ...(ids ? ["id"] : [])];
+  return {
+    canvases,
+    moreCanvases: `${rest.length} more${size ? `, each ${size}` : ""}.${
+      untold.length
+        ? ` For another's ${untold.join(" and ")}, show this resource opened at it (\`at\`).`
+        : ""
+    }`,
+  };
+}
+
+/** The id a target names its container by, without the fragment one may carry. */
+const targetId = (target: unknown): string | undefined => {
+  const named = asRecord(target)?.source ?? target;
+  const id = typeof named === "string" ? named : resourceId(named);
+  return id?.split("#")[0];
+};
+
+/**
+ * The container a Manifest says to begin at, where it is one of its own: its `start`, or
+ * by Presentation 2's name its first Sequence's `startCanvas`.
+ */
+export const startOf = (
+  json: unknown,
+  { containers }: Places,
+): Container | undefined => {
+  const record = asRecord(json);
+  const id = targetId(
+    record?.start ?? asRecord(asList(record?.sequences)[0])?.startCanvas,
+  );
+  return containers.find((each) => each.id === id);
 };
 
 const isNumber = (value: unknown): value is number =>
