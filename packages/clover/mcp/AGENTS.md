@@ -332,9 +332,12 @@ dc-api-v2?").
   2026-12-17, when the Panel's sections were a grid under it, a space between each
   heading and the next, and About's label went one letter a line beside its Download
   control (`viewer.spec.ts`, "Clover's own parts, laid out as Clover lays them out").
-  And a heading or a paragraph takes no margin of the browser's, in a layer before
-  Clover's (`@layer page`), so Clover's own rule wins wherever it sets one. A layout of
-  parts has room around it (`data-room`); the Viewer runs to the frame's edges. Since
+  And a heading or a paragraph takes no margin of the browser's: in Clover's own layer,
+  with no specificity (`:where()`), so Clover's rule wins wherever it sets one. In a
+  layer of the page's, as it was until 2026-12-21, it came after Clover's, whose styles
+  the elements put first in the head, and took Clover's own off too: a Canvas's label,
+  in its information, had no space under it (`preview.spec.ts`). A layout of parts has
+  room around it (`data-room`); the Viewer runs to the frame's edges. Since
   2026-12-18 the engine writes the same spaces into every layout of parts itself
   (`space.ts`, "A layout fitted to the question"), so the code a client is given is
   spaced as the view is; these rules space what it leaves as it is (a box held to a
@@ -521,10 +524,10 @@ server's resource declares. The test host writes it five ways (`e2e/serve.mjs`,
 ## The server for coding agents
 
 `dist/mcp/bin.mjs`, the package's command, `clover mcp`: an MCP server over stdio that offers
-`clover_suggest_layout` and `clover_compose_layout`, the docs' agent tools that need no
-page (the root `AGENTS.md`, "Agent tools (WebMCP)"), to an agent with no browser: Claude
-Code, Codex, any that starts a server by its command. Its third tool,
-`clover_preview_layout`, is the next section's.
+`clover_suggest_layout`, `clover_compose_layout` and `clover_export_layout`, the docs'
+agent tools that need no page (the root `AGENTS.md`, "Agent tools (WebMCP)"), to an agent
+with no browser: Claude Code, Codex, any that starts a server by its command. Its fourth
+tool, `clover_preview_layout`, is the next section's.
 
 - **The tools are the docs' own, never a copy.** `src/engine.ts` takes from the docs
   the tools' definitions (`agentTools()`), which of them need no page (`ENGINE_TOOLS`)
@@ -536,7 +539,38 @@ Code, Codex, any that starts a server by its command. Its third tool,
   The docs' `clover_preview_layout` draws on a docs page, so the engine does not answer
   it: the server's tool of that name shows a layout in the conversation, and is this
   package's own in all but its name, its title and its `layout` ("Showing in the
-  conversation"). Lean tools, as the root has it: three, and a fourth is Mat's call.
+  conversation"). Lean tools, as the root has it: four since 2026-12-21, when Mat asked
+  for the export (Mat: "add export as an additional tool in our MCP. we should be able
+  to export React code, Web Components, HTML, CSS, JS, and JSON. the there should be
+  download features"), and a fifth is his call.
+- **An export's files are listed in the viewer app.** `clover_export_layout` is the
+  engine's (`docs/lib/compose/export.ts`), answered as the others are, but registered
+  through the app (`app.registerTool`, `EXPORT_TOOL`, `server.ts`), its answer in the
+  result's structured content too (`exportResult`, `result.ts`), so a host that shows
+  MCP Apps shows the files in the conversation (`viewer/src/files.ts`): each by its
+  name, its size and what it is, its text in a box that scrolls, and, where the host
+  saves files (`downloadFile`), a press of its name that saves it and Download all, one
+  request for all of them, each file's text given whole (`file:///` and its name, as
+  Claude's guide for MCP Apps has it; `.mjs`, never `.js`, which Claude refuses to
+  save), waited for as long as a person takes over the host's dialog (`SAVE_WAIT`). A
+  host that saves none leaves the text to copy. The engine gives the page and its layout
+  first, as they are the two a page online needs, and `clover-layout.json` keeps the
+  page's `title`, so it alone, attached to a conversation later, exports the same page. Where the files hold a page
+  (`index.html`), the list says under its heading how to put it online, the files to
+  download, `clover-layout.json` too, which brings the layout back to change it, and a
+  link to Clover's steps for GitHub on the docs' Build page (`ONLINE_STEPS`, `onlineOf`),
+  opened through the host as every link out is (Mat, 2026-12-21: "make it full circle.
+  wholistic. someone show be able to understand fully the workflow."). The docs list an
+  export the same way (`docs/components/Agents/Files.tsx`), from the same words. The
+  app lists a file only as the engine
+  writes one (a plain name, a media type it knows, text, no more than an answer holds),
+  as what a result holds is data. Each file is self-contained but for the stylesheet,
+  which the React, web components and JavaScript files load where the layout has styles
+  of its own (their `about` says so), and `index.html` loads Clover at the release that
+  wrote it, from jsDelivr, by its exact version, as an unversioned address mixes
+  releases file by file. A resource given as JSON is written into each file, so an
+  export over `CONTENT_MOST` (96,000 characters, about 24,000 tokens, within Claude
+  Code's 25,000-token default for one answer) fails, saying to ask for fewer formats.
 - **A build describes the Clover it is part of**: the engine is bundled from source,
   with Clover's element specs and `sizes.json`, as the package is built. `CLOVER_VERSION`
   is the package's version at the build, the server's own (its name to a client, its
@@ -547,7 +581,7 @@ Code, Codex, any that starts a server by its command. Its third tool,
   describe different Clovers (until 2026-12-12 the server was a package of its own,
   whose version Mat had not set).
 - **A result is the engine's answer as JSON, in one text block** (`resultOf`,
-  `src/server.ts`), which every host passes on to its model. No `structuredContent` and
+  `src/result.ts`), which every host passes on to its model. No `structuredContent` and
   no `outputSchema` for the docs' two: an answer's shape goes by what was asked, a
   failure's too, every agent would read the schema, and a host that shows its model the
   structured answer alone would be told it twice otherwise. (The preview's result holds
@@ -727,7 +761,13 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   What does not hold is `ok: false` with an issue at each place and how to put it
   right, marked `isError`, with no view: nothing is shown.
 - **Structure only**, as the engine reads a resource: no string a resource wrote
-  decides what is shown, and the answer marks each resource `untrusted`.
+  decides what is shown, and the answer marks each resource `untrusted`. Beside its
+  summary, one string of a publisher's is said, a Canvas's id, where the layout given
+  back opens at one or has an annotation on one ("The layout shown is given back"), and
+  only where it is a web address and nothing else (`isAddress`, `places.ts`: `http:` or
+  `https:`, the characters an address is written in, 500 at the most), since a
+  publisher may write anything there. Elsewhere the answer names a Canvas by its place,
+  1 the first.
 - **What holds is IIIF Clover reads today, and nothing is written to the resource.** A
   place is a content state as Clover writes one (`stateOf`: an annotation whose target
   is the Canvas, `partOf` the Manifest by the address it was read from, in a
@@ -794,11 +834,49 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   another may hand its model the structured content in the text's place. Any other is
   answered with the layout's code in React (`writeLayout`) and, for the Viewer over one
   resource by its address, a link to the homepage's playground (`NOT_SHOWN`,
-  `NOT_SHOWN_LINK`), as the plan has it. In code a content state stays encoded, since
-  JSX takes no escapes in an attribute, and a resource given whole is a constant the
-  module declares (`const resource = {…}`), as the engine writes one.
+  `NOT_SHOWN_LINK`), as the plan has it. That code says a place as a content state
+  encoded, as a link carries one, on one line. What is given as JSON, a resource or a
+  content state, is a constant the module declares (`const resource = {…}`), as the
+  engine writes one, since JSX takes no escapes in an attribute.
+- **The layout shown is given back** (`layout` in the answer; `back`, `givenBack`,
+  `preview.ts`; Mat, 2026-12-21, asked whether Clover should tell the assistant the
+  layout it shows, so an export matches the screen: "Yes, add it"). Until then a model
+  knew only the rule a layout was fitted by, so what it exported could be another
+  layout than the one on screen. It is as the tools take one, and a note says what to
+  do with it (`LAYOUT_SAID`): `clover_export_layout` writes its files as it is,
+  `clover_compose_layout` its code, and changed, it is shown again. A place in it is a
+  content state as an object, never encoded, so a model can read it and move it. What
+  it says, and what it leaves out:
+  - It is given wherever what is shown is not the layout the call gave: Clover arranged
+    it (a resource by itself, `needs`, `search`, `resources`), or wrote in it (a place,
+    annotations, a search, a title made a heading where resources are side by side).
+    The two are told apart by the code each writes (`treeOf`), so nothing Clover comes
+    to change in a layout is missed. A layout shown as it was given is not said again:
+    the model has it.
+  - A resource given as JSON is the model's own, and left out, the note saying what to
+    put back, a Manifest's `start` at the place among it (`layoutWithout`); so is a
+    Collection made of many, whose members' labels are their publishers' words.
+  - None of it is given, and a note says why, where a Canvas it would name has an id
+    that is no web address (`LAYOUT_UNNAMED`), or where it is over `LAYOUT_MOST`,
+    24,000 characters, some 6,000 tokens, which only many long annotations reach
+    (`LAYOUT_LONG`).
+  - A look is not in it, as the app's page wears that, not the layout: shown again in a
+    host of the other theme, a color made for the first could fail WCAG's contrast. A
+    note says how an export wears it (`exportSaid`), as CSS in the `style` of the Root
+    or the Viewer, tried in a browser that day; the page exported is on that ground too.
+  - Its spaces are in it, as the engine writes them into every layout (`space.ts`), and
+    given back they stay as they are. What only the conversation adds is not: the "1 / 2"
+    over views side by side, and Full screen kept from the Body. Nor is what the app's
+    page gives a layout (`viewer.css`): the room around it, its font's lines and its
+    ground, no margins of the browser's on its headings and paragraphs, and no space
+    beside a part with nothing to show, each of which an exported page gives it as well
+    (`pageOf`, `docs/lib/compose/export.ts`), so a change to one is made to both; and a
+    Body's height, by the frame's width there and by the window's height on a page.
+    `preview.spec.ts` holds the page to what was shown, part for part, its edges, spaces
+    and margins.
+  - A client that shows no MCP Apps is given the code in its place, as before.
 - **What the model reads** is text: the answer as JSON (`shows`, each resource, where
-  it opens, what was added, `shown`, notes), then each resource's summary as
+  it opens, what was added, the layout shown, `shown`, notes), then each resource's summary as
   `describeWork` writes it, bounded (24 metadata entries, 400 characters each) and
   labeled as retrieved data. An annotation's text is the model's own; a resource's
   annotation text stays in the viewer, for the person, until Mat decides otherwise.
@@ -856,8 +934,10 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   0.7 kB, 0.2 kB gzipped, with what a view that fills the frame needs; and by 16.8 kB,
   6.1 kB gzipped, later that day, with what reads a `Video` or a `Sound` through the
   server and what Clover asks through a page's `fetch` for streaming media and the Map
-  component. Its budget is
-  `build/size-budget.json` (`pageGzip`, raised to 1,050,000 B for the first), held by
+  component. On 2026-12-21, over Clover 4.16.3, it was 3,619.1 kB, 1,050.7 kB gzipped:
+  some 13 kB of that with Clover's own player for DASH streams, and 1.6 kB with the list
+  of an export's files (`files.ts`). Its budget is `build/size-budget.json` (`pageGzip`:
+  1,050,000 B from the first of these, 1,070,000 B with the last), held by
   `npm run test:build`, with room for Clover's own growth: it is there to catch a second
   copy of something, or a new dependency. `node build/sizes.mjs` lists what the page is
   made of.
@@ -916,12 +996,12 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   (`arrange.ts`), the web read for the app as a tool some 1.6 kB (`clover_read_web`),
   resources given whole as JSON some 0.4 kB, and annotations given as the resource,
   read and suggested for, some 1.3 kB more; nothing of React, the page or the worked
-  questions, and one copy of the SDK. Its budget is `binGzip`, 235,000 B, set at
-  234,000 B some 9 kB over what was measured: room for the engine to grow with Clover, a
-  capability or a prop at a time, as `main` grows it in changes that never touch this
-  package, and little enough to catch a second copy of Zod or of the SDK, or a module of
-  the docs that brought React or the page with it. Find what joined it before raising
-  it, and write down what did here.
+  questions, and one copy of the SDK. Its budget is `binGzip`, 245,000 B, first set at
+  234,000 B, some 9 kB over what was measured then: room for the engine to grow with
+  Clover, a capability or a prop at a time, as `main` grows it in changes that never touch
+  this package, and little enough to catch a second copy of Zod or of the SDK, or a module
+  of the docs that brought React or the page with it. Find what joined it before raising
+  it, and write down what did under the function, below: what joins one joins both.
 - **The function** of the service for everyone ("The service for everyone"),
   `dist/mcp/lambda.mjs` (`buildLambda`), built as the command is (`buildServer`): one
   file with all it needs inside it but the library beside it, which no entry names, nor
@@ -929,7 +1009,7 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   service is NUL's, never an API of the package's. On
   2026-12-13 it was 956,291 B, 218.9 kB gzipped (218,906 B), some 7.6 kB under the
   command, which carries stdio and its command line where the function carries the
-  service. Its budget is `lambdaGzip`, 228,000 B, for the same reasons as `binGzip`.
+  service. Its budget is `lambdaGzip`, for the same reasons as `binGzip`.
   It was 225,476 B gzipped with 4.15.4, and on 2026-12-18 227,015 B, over the 226,000
   B it had then, with the fixes of that day's testing, each module weighed minified
   alone: suggestions that agree with the preview and say what a resource has some
@@ -953,7 +1033,13 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   what React's code gives a closable Panel and an Inset (`wireClosers`, `wireInsets`,
   `write.ts`), and React's names in a suggestion's props, added some 0.9 kB to each:
   236,346 B and 230,043 B, over both budgets, which were raised to 237,000 B and
-  231,000 B.
+  231,000 B. The export (Mat, the same day: "add export as an additional tool in our
+  MCP") and the layout an answer gives back ("The layout shown is given back") took the
+  command to 243,048 B and the function to 235,988 B, measured on 4.16.3: the export's
+  engine some 4.6 kB (`docs/lib/compose/export.ts`: the files and their notes, and 0.7 kB
+  of it the page's room, ground and margins) and its result 0.4 kB (`result.ts`), the
+  layout given back and its notes 0.7 kB (`preview.ts`), and 0.7 kB in all of what the
+  two need besides. The budgets are now 245,000 B and 238,000 B.
   Measured that day on Node 24, as Lambda runs it, it loads in 42 ms, and the most one
   request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB, which
   the function's 1,024 MB holds.
@@ -995,7 +1081,11 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   each redirect, what a request carries), over a server of the test's own on 127.0.0.1
   with `node:dns` wrapped, so nothing reaches the network. The preview
   (`preview.test.ts`: its definition within the limits, each job and each way it does
-  not hold, what a client with no apps is given), a place and the conversation's page
+  not hold, what a client with no apps is given), the layout it gives back
+  (`preview-layout.test.ts`: for each kind of call, shown again and exported as given,
+  the same parts in the same order, with the same attributes and styles, code that
+  compiles, what is left out put back as the note says, and none of a publisher's words
+  but a Canvas's web address), a place and the conversation's page
   (`places.test.ts`, held to Clover's own readers: `resolveContentState`,
   `loadAnnotationSets`, `loadContent`), the view (`view.test.ts`) and, in the app, the
   builder and what it refuses (`elements.test.ts`) and a view drawn and followed
@@ -1084,7 +1174,13 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   for less motion (a list's shade at its end goes by its scroll, so it is not counted),
   the Map component under the specification's policy, what does not hold showing
   nothing, and a
-  client with no apps given code. And a look the conversation asked for: none where
+  client with no apps given code. Where a move leads is said in a status region that was
+  in the accessibility tree before it (WCAG 4.1.3). And the layout an answer gives back,
+  beside what was asked for, opened at an annotation and side by side, is exported as a
+  page (`clover_export_layout`, from the same server, Clover from this build in
+  jsDelivr's place) and held to the frame: its accessibility tree, line for line but for
+  Full screen, and the edges of each title and Body in a window as wide. And a look the
+  conversation asked for: none where
   the tool is asked for none, in a dark host; one worn as the server resolved it and
   said to the model, then gone with a call that gives none; one that does not keep
   WCAG's contrast showing nothing; and the page's CSS for a client with no apps. A new
@@ -1651,7 +1747,8 @@ deploy runs, the address answers nothing.
   long number (`wordsOf`); each resource by its host alone, never an IP address's, a
   private network's or a name with no dot (`hostOf`), and how many were given as JSON;
   what a layout was made of (its parts by Clover's names, its template, the fit's
-  rule) and how many annotations or places it showed. It never keeps a resource, an
+  rule) and how many annotations or places it showed; and for an export, the formats
+  asked for, by Clover's words, and whether a title was given, never the title. It never keeps a resource, an
   address's path or query, an annotation's or a search's words, a styling, an IP
   address or anything that tells who asked. Each read of the web for the viewer app is
   a line too, by its host, its status, how long a site asked to be left where it asked
@@ -1815,19 +1912,38 @@ The docs that give the address, for Claude, ChatGPT and Codex, come once Mat has
 the server there, in a docs update of his own, where every release's come with it (root
 `AGENTS.md`, "Releasing"; Mat, 2026-12-14: "still keep ai + mcp out of the menus. I
 will handle a docs update after testing the server. we can commit everything else."):
-Build with an agent, the homepage's Install, `llms.txt`, the READMEs and the changelog,
-the address first and running the server yourself after it. Until then none of them
-names it.
+AI + MCP (Build with an agent until 2026-12-18), the homepage's Install, `llms.txt`, the
+READMEs and the changelog, the address first and running the server yourself after it. That update began on
+2026-12-18 (Mat: "i want to spin back up my AI + MCP page"): AI + MCP says what the
+server presents, answers and composes and, at its close, its ways in, and Connect, under
+it (`/docs/agents/connect`), gives each host's steps, the tools by name and running the
+server yourself. The pages are hidden, at their addresses alone, until they have been
+walked through in Claude and ChatGPT with the released server (Mat, 2026-12-21: "I'm not
+ready. we need some end to end tests. lets hide ai/mcp pages for now, release as patch.
+then come back and run extensive run throughs in real world experiments
+(claude/chatgpt)"), and nothing else names the address yet. An export's list in a
+conversation links to Build's steps for putting a page online all the same
+(`ONLINE_STEPS`, `viewer/src/files.ts`), as those steps are part of what is to be walked
+through. Each of that page's conversations shows what the
+server answers for it (Mat, 2026-12-18: "make it show results in all cases where
+conversations occur"), from the server's own functions: as the page is built,
+`preview`, `previewResult` and `callOf` write the summary an assistant is given and the
+line kept for a call (`docs/components/Agents/served.ts`), and in the browser the docs
+make what `preview` shows, held to it by `docs/lib/agents-shown.test.ts`. So
+`preview.ts`, `result.ts` and `record.ts`, and what they import, read no constant the
+build defines (`__CLOVER_VERSION__`, `__APP_ICON__`) as they load, only within a call,
+as the docs' build defines none; `server.ts`, which does, stays out of the docs.
 
 Waiting on him from the second phase: the call that registers the tools in a server of
 someone's own (an addition to the library's API); a word of the server in the guide
 `@nulib/clover` carries, which names no tool on purpose; and notices for the code of
 others the page and the server carry, before a release. Done since: a page for the
-server in the docs, Build with an agent's "In Claude and ChatGPT" (nulib-ds/clover#504),
-hidden at its address. The page in the menu, the navbar and search, a word of the
-server in `llms.txt` after the page's tools, its address first, and the homepage's
-Install for Claude and ChatGPT come with Mat's docs update, once he has tried the server
-at its address (Mat, 2026-12-14: "remove ai + mcp from menus and search index until the
-end. that should be the final PR. keep all of other docs changes.", then "this should
-also include reverting the install section at the bottom of the homepage.", and, as the
-server's pull request opened, "I will handle a docs update after testing the server").
+server in the docs, AI + MCP's "In Claude and ChatGPT" (nulib-ds/clover#504),
+hidden at its address until Mat's docs update (Mat, 2026-12-14: "remove ai + mcp from
+menus and search index until the end. that should be the final PR. keep all of other
+docs changes.", then "this should also include reverting the install section at the
+bottom of the homepage.", and, as the server's pull request opened, "I will handle a
+docs update after testing the server"), and since 2026-12-21, as that update, until its
+pages have been walked through (above). With them come the menu, the navbar and search, a
+word of the server in `llms.txt` after the page's tools, its address first, and the
+homepage's Install for Claude and ChatGPT.

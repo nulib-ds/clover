@@ -58,13 +58,31 @@ const MASKS =
 
 /**
  * One of each kind of thing a page might show, in the select's order (Mat, 2026-10-26):
- * the catalog of pages first (the templates' default), Hokusai's prints second (Mat,
- * 2026-11-21), then the footage, the Collection of masks, the model in 3D, etu.wiki's
- * calligraphy in four languages (Mat, 2026-11-08), the recording, a manuscript, then a
- * postcard, a photo, the film after it, a map and an animation.
- * Every template opens each.
+ * Hokusai's prints first, the templates' default (Mat, 2026-12-21: "make thirty six
+ * views the first and default item example"; second from 2026-11-21, after the catalog,
+ * which was the default), then the catalog of pages, the footage, the Collection of
+ * masks, the model in 3D, etu.wiki's calligraphy in four languages (Mat, 2026-11-08), the
+ * recording, a manuscript, then a postcard, a photo, the film after it, a map and an
+ * animation. Every template opens each.
  */
 export const resources: PlaygroundResource[] = [
+  // Katsushika Hokusai's Thirty-six Views of Mount Fuji, as Northwestern's Understory
+  // publishes it: a Collection of the series' 46 prints, from the Minneapolis Institute of
+  // Art, each a Manifest labeled in English and Japanese (Mat, 2026-11-21: "as the second
+  // fixture"), the first and every template's default since 2026-12-21 (Mat: "make thirty
+  // six views the first and default item example"), opening on its first print, The Great
+  // Wave off Kanagawa. Its server sends CORS headers.
+  {
+    key: "prints",
+    name: "Prints",
+    title: "Thirty-six Views of Mount Fuji",
+    description: "Collection of manifests with labels in English and Japanese",
+    resource:
+      "https://iiif-understory.dc.library.northwestern.edu/published/presentation/collection/thirty-six-views-of-mount-fuji/collection.json",
+    // The Collection's own thumbnail, as it gives it.
+    thumbnail:
+      "https://images-understory.dc.library.northwestern.edu/iiif/3/image/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/thumbnail/full/400,/0/default.jpg",
+  },
   // The White Sewing Machine Company's 1896 bicycle catalog, from Northwestern's
   // Transportation Library: a cover and its pages, some in color, 31 Canvases in spreads.
   // A mock, its double-page plate (Page 15) `facing-pages`, so it stands alone and the
@@ -79,21 +97,6 @@ export const resources: PlaygroundResource[] = [
     resource: "paged/manifest.json",
     mock: true,
     thumbnail: `${works}/386ff30f-1975-4d9c-9905-ec76381d6992/thumbnail`,
-  },
-  // Katsushika Hokusai's Thirty-six Views of Mount Fuji, as Northwestern's Understory
-  // publishes it: a Collection of the series' 46 prints, from the Minneapolis Institute of
-  // Art, each a Manifest labeled in English and Japanese (Mat, 2026-11-21: "as the second
-  // fixture"). Its server sends CORS headers.
-  {
-    key: "prints",
-    name: "Prints",
-    title: "Thirty-six Views of Mount Fuji",
-    description: "Collection of manifests with labels in English and Japanese",
-    resource:
-      "https://iiif-understory.dc.library.northwestern.edu/published/presentation/collection/thirty-six-views-of-mount-fuji/collection.json",
-    // The Collection's own thumbnail, as it gives it.
-    thumbnail:
-      "https://images-understory.dc.library.northwestern.edu/iiif/3/image/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/thumbnail/full/400,/0/default.jpg",
   },
   // The National Archives' footage of the Nuremberg judgment, as Commons publishes it
   // (a mock): Rudolf Hess and the other defendants followed through it, frame by frame
@@ -265,9 +268,9 @@ export interface TemplateSpec {
 }
 
 export const templateSpecs: Record<TemplateKey, TemplateSpec> = {
-  default: { key: "default", name: "Default", defaultResource: "catalog" },
-  document: { key: "document", name: "Document", defaultResource: "catalog" },
-  gallery: { key: "gallery", name: "Gallery", defaultResource: "collection" },
+  default: { key: "default", name: "Default", defaultResource: "prints" },
+  document: { key: "document", name: "Document", defaultResource: "prints" },
+  gallery: { key: "gallery", name: "Gallery", defaultResource: "prints" },
 };
 
 export const templateOrder: TemplateKey[] = ["default", "document", "gallery"];

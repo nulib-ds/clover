@@ -1,0 +1,265 @@
+{
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json",
+  "type": "Manifest",
+  "label": {
+    "en": [
+      "The Great Wave off Kanagawa"
+    ],
+    "ja": [
+      "神奈川沖浪裏"
+    ]
+  },
+  "summary": {
+    "en": [
+      "A great wave curls over three boats off Kanagawa, with Mount Fuji small in its trough."
+    ]
+  },
+  "metadata": [
+    {
+      "label": {
+        "en": [
+          "Artist"
+        ]
+      },
+      "value": {
+        "en": [
+          "Katsushika Hokusai"
+        ],
+        "ja": [
+          "葛飾北斎"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Series"
+        ]
+      },
+      "value": {
+        "en": [
+          "Thirty-six Views of Mount Fuji"
+        ],
+        "ja": [
+          "富嶽三十六景"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Number in series"
+        ]
+      },
+      "value": {
+        "none": [
+          "1"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Romanized title"
+        ]
+      },
+      "value": {
+        "ja-Latn": [
+          "Kanagawa oki nami-ura"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Date"
+        ]
+      },
+      "value": {
+        "en": [
+          "1830–33"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Publisher"
+        ]
+      },
+      "value": {
+        "en": [
+          "Nishimuraya Yohachi (Eijudō)"
+        ],
+        "ja": [
+          "西村屋与八（永寿堂）"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Medium"
+        ]
+      },
+      "value": {
+        "en": [
+          "Woodblock print (nishiki-e), ink and color on paper"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Format"
+        ]
+      },
+      "value": {
+        "en": [
+          "Horizontal ōban"
+        ],
+        "ja": [
+          "横大判"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Subject"
+        ]
+      },
+      "value": {
+        "en": [
+          "Mount Fuji",
+          "Kanagawa"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Holding institution"
+        ]
+      },
+      "value": {
+        "en": [
+          "Minneapolis Institute of Art"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Accession number"
+        ]
+      },
+      "value": {
+        "none": [
+          "74.1.230"
+        ]
+      }
+    }
+  ],
+  "requiredStatement": {
+    "label": {
+      "en": [
+        "Attribution"
+      ]
+    },
+    "value": {
+      "en": [
+        "Minneapolis Institute of Art, Bequest of Richard P. Gale"
+      ]
+    }
+  },
+  "rights": "http://creativecommons.org/publicdomain/mark/1.0/",
+  "navDate": "1830-01-01T00:00:00Z",
+  "homepage": [
+    {
+      "id": "https://collections.artsmia.org/art/8747",
+      "type": "Text",
+      "label": {
+        "en": [
+          "Object page at the Minneapolis Institute of Art"
+        ]
+      },
+      "format": "text/html",
+      "language": [
+        "en"
+      ]
+    }
+  ],
+  "thumbnail": [
+    {
+      "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/thumbnail/full/400,/0/default.jpg",
+      "type": "Image",
+      "format": "image/jpeg",
+      "width": 400,
+      "height": 275,
+      "service": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/thumbnail",
+          "type": "ImageService3",
+          "profile": "level2"
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/canvas/0",
+      "type": "Canvas",
+      "label": {
+        "en": [
+          "The Great Wave off Kanagawa"
+        ],
+        "ja": [
+          "神奈川沖浪裏"
+        ]
+      },
+      "width": 9568,
+      "height": 6583,
+      "items": [
+        {
+          "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/canvas/0/page/1",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/canvas/0/annotation/1",
+              "type": "Annotation",
+              "motivation": "painting",
+              "body": {
+                "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/0/full/max/0/default.jpg",
+                "type": "Image",
+                "format": "image/jpeg",
+                "width": 9568,
+                "height": 6583,
+                "service": [
+                  {
+                    "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/0",
+                    "type": "ImageService3",
+                    "profile": "level2"
+                  }
+                ]
+              },
+              "target": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/canvas/0"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "partOf": [
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/collection/thirty-six-views-of-mount-fuji/collection.json",
+      "type": "Collection",
+      "label": {
+        "none": [
+          "Thirty-six Views of Mount Fuji"
+        ]
+      }
+    }
+  ]
+}

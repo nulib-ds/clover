@@ -17,6 +17,7 @@
     "build:mocks": "vite-node scripts/build-mocks.mjs",
     "build:paged-ocr": "node scripts/build-paged-ocr.mjs",
     "build:cookbook": "vite-node -c vitest.config.mjs scripts/build-cookbook.mjs",
+    "build:agents-fixtures": "vite-node -c vitest.config.mjs scripts/build-agents-fixtures.mjs",
     "build:maplibre-worker": "node ./scripts/build-maplibre-worker.mjs",
     "build:icons": "node scripts/build-icons.mjs",
     "build:readme-hero": "node scripts/build-readme-hero.mjs",

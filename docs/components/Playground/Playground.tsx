@@ -220,7 +220,9 @@ const Playground = forwardRef<PlaygroundHandle, PlaygroundProps>(
     const [active, setActive] = useState<TemplateKey>("default");
     /*
      * The resource the reader picked: a resource's key, or `OWN`. Until they pick one, each
-     * template opens on its own, so the first look at each is a resource it suits.
+     * template opens on its own (`templateSpecs`), Hokusai's prints for all three since
+     * 2026-12-21 (Mat: "make thirty six views the first and default item example"; the
+     * catalog for Default and Document and the masks for Gallery until then).
      */
     const [picked, setPicked] = useState<string | null>(null);
     const [own, setOwn] = useState("");

@@ -1,0 +1,88 @@
+---
+title: What Clover's MCP server reads and keeps
+searchable: false
+description: What Clover's MCP server sees of your conversation, what it reads of a IIIF Manifest, the one line it keeps for each request, and how to keep it private.
+codeSwitch: false
+---
+
+import { GivenSummary, KeptLine } from "docs/components/Agents/Answers";
+import { Turn } from "docs/components/Agents/Turn";
+import { Related, RelatedLink } from "docs/components/Related";
+
+# Privacy
+
+<div className="docs-lede">
+  Clover's server never sees your conversation. It reads the Manifest you name
+  as anyone on the web could, and keeps one line for each request, which never
+  says who asked.
+</div>
+
+<Turn ask="Do you see our conversation?">
+
+No, only what your assistant sends when it asks Clover for something: a Manifest's address,
+say, how you'd like to see it, or the words of an annotation to show. The conversation stays
+with Claude or ChatGPT, which keep it by their own rules.
+
+</Turn>
+
+<Turn ask="What do you read?">
+
+The Manifest or Collection you name, from the public web, with no cookies and no sign-in. To
+fit a layout, Clover looks at its structure alone: its Canvases, what's on them, and its
+services. When it shows the Manifest, it tells your assistant what the Manifest says of
+itself. For The Great Wave off Kanagawa, that's this:
+
+<GivenSummary call="fuji" />
+
+</Turn>
+
+<Turn ask="What do you keep?">
+
+One line for each request, for a year. It says which tool was asked for, how that went,
+which assistant asked, and which site the Manifest came from, and it counts what was shown
+rather than quote it. For the same print, with one annotation, it's this:
+
+<KeptLine call="fuji" />
+
+</Turn>
+
+## What it never keeps
+
+The line never has the Manifest or the rest of its address, the words of an annotation or a
+search, your IP address, or anything else that tells who asked. Where a request says what
+you need, the line names it in Clover's words, such as `transcripts` or `maps`. Where Clover
+has nothing for it, the line has the first 40 characters of what was asked, to show what
+Clover still lacks, and not even those if they hold an address, an email, or a long number.
+
+Your assistant's app may not load every image or film by itself. Clover's server fetches
+those for it, and keeps a line for each, with the site it came from.
+
+## Manifests that aren't public
+
+Clover's server refuses an address on your own computer or a private network. A Manifest you
+attach as a JSON file does pass through it, the whole of it, though the line it keeps has no
+word of what the Manifest says. For work you'd rather not send through Northwestern's server
+at all, [run it on your own computer](/docs/agents/connect#run-it-on-your-computer), where it
+keeps no line. Your assistant is told what each Manifest says of itself either way.
+
+## The tools on these pages
+
+An agent in your browser can use Clover's tools on
+[any page of these docs](/docs/agents/build#in-your-browser). They run in your browser, and
+send Clover's server nothing. They read a Manifest from its publisher, without your cookies
+or the address of the page you're on, and a preview changes only that page.
+
+## Next
+
+<Related>
+  <RelatedLink
+    href="/docs/agents/connect"
+    title="Connect"
+    note="Add Clover to Claude, ChatGPT, Claude Code, or Codex, and open your first Manifest."
+  />
+  <RelatedLink
+    href="/docs/agents/build"
+    title="Build"
+    note="Turn a layout from a conversation into a page on the web, with no code, or have a coding agent build with Clover."
+  />
+</Related>

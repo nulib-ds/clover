@@ -21,6 +21,7 @@ import {
 } from "./places";
 import {
   CONVERSATION_COLLECTION,
+  LAYOUT_SAID,
   NO_FULL_SCREEN,
   NOT_SHOWN,
   NOT_SHOWN_LINK,
@@ -212,8 +213,10 @@ describe("a resource, shown in the conversation", () => {
       ok: true,
       shows: "the Viewer (Document)",
       resource: { address: ADDRESS, type: "Manifest", untrusted: true },
+      // What it chose to show, for an export or a change (`preview-layout.test.ts`).
+      layout: { resource: ADDRESS, viewer: { template: "Document" } },
       shown: true,
-      notes: [SHOWN],
+      notes: [LAYOUT_SAID, SHOWN],
     });
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch.mock.calls[0][0]).toBe(ADDRESS);
@@ -1299,6 +1302,7 @@ describe("an answer, drawn in the resource", () => {
     });
     expect(previewed.answer.notes).toEqual([
       "Opens at the first annotation, picked, and goes to each in turn.",
+      LAYOUT_SAID,
       SHOWN,
     ]);
   });
@@ -1317,6 +1321,7 @@ describe("an answer, drawn in the resource", () => {
     expect(previewed.answer.opensAt).toEqual({ canvas: 1 });
     expect(previewed.answer.notes).toEqual([
       "Opens at the annotation, picked.",
+      LAYOUT_SAID,
       SHOWN,
     ]);
   });
@@ -1357,7 +1362,7 @@ describe("an answer, drawn in the resource", () => {
       items: [{ body: { value: "A page." }, target: PAGE }],
     });
     expect(at.answer.opensAt).toEqual({ canvas: 1, time: [42] });
-    expect(at.answer.notes).toEqual([SHOWN]);
+    expect(at.answer.notes).toEqual([LAYOUT_SAID, SHOWN]);
 
     // A content state says where itself: it is left as given.
     const state = encodeContentState({
@@ -1420,7 +1425,7 @@ describe("an answer, drawn in the resource", () => {
     expect(JSON.parse(viewer.attrs!.annotations)[0].items[0].target).toBe(
       alone,
     );
-    expect(previewed.answer.notes).toEqual([SHOWN]);
+    expect(previewed.answer.notes).toEqual([LAYOUT_SAID, SHOWN]);
   });
 
   it("writes nothing to the resource, and nothing of an annotation as markup", async () => {
@@ -1496,6 +1501,7 @@ describe("an answer, drawn in the resource", () => {
     });
     expect(previewed.answer.notes).toEqual([
       "Numbered each view by its place, 1 / 2 to 2 / 2, over it and to a screen reader, in `compare`'s order.",
+      LAYOUT_SAID,
       SHOWN,
     ]);
     // One resource, read once and told once, however many places.
@@ -1725,8 +1731,12 @@ describe("a resource given whole, as JSON, made or reshaped in the conversation"
         ok: true,
         shows: "the Viewer (Document)",
         resource: { type: "Manifest", untrusted: true },
+        layout: { viewer: { template: "Document" } },
         shown: true,
-        notes: [SHOWN],
+        notes: [
+          "`layout` is what is shown, without the JSON you gave: put it back as its `resource` before it is exported, composed or shown again.",
+          SHOWN,
+        ],
       });
       // It is the model's own: nothing of it is said back to it.
       expect(previewed.described).toEqual([]);
@@ -1841,6 +1851,7 @@ describe("a resource given whole, as JSON, made or reshaped in the conversation"
     });
     expect(previewed.answer.notes).toEqual([
       "Opens at the first annotation with a place of its own.",
+      expect.stringMatching(/^`layout` is what is shown, without the JSON/),
       SHOWN,
     ]);
   });
@@ -1950,6 +1961,7 @@ describe("a resource given whole, as JSON, made or reshaped in the conversation"
     );
     expect(previewed.answer.notes).toEqual([
       "Presentation 2 says where to begin by a Canvas alone: given as JSON, it opens at the Canvas, whole.",
+      expect.stringMatching(/^`layout` is what is shown, without the JSON/),
       SHOWN,
     ]);
     const lone = {
@@ -1995,15 +2007,17 @@ describe("a look, where the user asked for one", () => {
   it("is the host's where the call gives none, and a palette where it names one", async () => {
     const previewed = held(await shown({ resource: ADDRESS }));
     expect(previewed).not.toHaveProperty("styling");
-    expect(previewed.answer.notes).toEqual([SHOWN]);
+    expect(previewed.answer.notes).toEqual([LAYOUT_SAID, SHOWN]);
     // Light, asked for, is worn whatever the host's theme.
     const light = held(
       await shown({ resource: ADDRESS, styling: { theme: "light" } }),
     );
     expect(light.styling).toEqual({ theme: "light" });
+    // An export is in Clover's light palette already: there is nothing to say of one.
     expect(light.answer.notes).toEqual([
       "Styled as asked: the light palette.",
       STYLED_EACH_CALL,
+      LAYOUT_SAID,
       SHOWN,
     ]);
   });
@@ -2030,9 +2044,15 @@ describe("a look, where the user asked for one", () => {
       `Styled as asked: the dark palette; the accent ${styling.accent}, filling a control with #4e2a84; the font Georgia, serif.`,
     );
     expect(notes.some((note) => note.includes("#4e2a84"))).toBe(true);
-    // And how the look is kept, then what every shown answer ends on.
-    expect(notes.at(-2)).toBe(STYLED_EACH_CALL);
-    expect(notes.at(-1)).toBe(SHOWN);
+    // How the look is kept, and where an export wears it, then what an answer ends on.
+    expect(notes.slice(-4)).toEqual([
+      STYLED_EACH_CALL,
+      expect.stringMatching(
+        /^An export wears this look where its layout says it, in the `style` of its Root or its Viewer\. In a page it is the page's CSS: :root \{ color-scheme: dark; background: #111113; .* font-family: Georgia, serif; \} And `highContrast` on the Viewer or the Root\.$/,
+      ),
+      LAYOUT_SAID,
+      SHOWN,
+    ]);
     // The view is the layout's own: a look is the page's, never an element's.
     expect(previewed.view).toEqual(
       held(await shown({ resource: ADDRESS })).view,

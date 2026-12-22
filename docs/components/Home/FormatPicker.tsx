@@ -7,10 +7,13 @@ import { resourceByKey } from "docs/components/Playground/playground-config";
 
 /**
  * The formats Clover opens, each by one of the playground's resources (Mat, 2026-10-25:
- * images, A/V, 3D models and textual materials), in the order the story names them.
+ * images, A/V, 3D models and textual materials), in the order the story names them. An
+ * image is Hokusai's prints, which open on The Great Wave off Kanagawa, its first print
+ * and the series' own thumbnail (Mat, 2026-12-21: "make this this the great wave"; the
+ * catalog until then).
  */
 const FORMATS: { name: string; key: string }[] = [
-  { name: "Image", key: "catalog" },
+  { name: "Image", key: "prints" },
   { name: "Audio & video", key: "footage" },
   { name: "3D model", key: "model" },
   { name: "Text", key: "manuscript" },

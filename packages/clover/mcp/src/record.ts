@@ -31,8 +31,10 @@ import type {
 } from "@modelcontextprotocol/server";
 import {
   addressOf,
+  EXPORT_FORMATS,
   findPart,
   findTemplate,
+  layoutGiven,
   type Meaning,
   needsWrong,
   readNeeds,
@@ -124,6 +126,9 @@ export interface CallRecord extends Identity {
   /** The flavor of code a layout was written in, and its template. */
   flavor?: string;
   template?: string;
+  /** An export's: the formats asked for, by Clover's words, and whether a title was given. */
+  formats?: string[];
+  title?: boolean;
   /** What was asked, in Clover's words: capabilities, parts, templates, the Viewer. */
   asked?: string[];
   /** The first words of each need Clover had nothing for, cut short (`wordsOf`). */
@@ -204,6 +209,8 @@ export const FIELDS = [
   "compare",
   "styling",
   "flavor",
+  "formats",
+  "title",
   "template",
   "host",
   "type",
@@ -490,7 +497,7 @@ const FAILURES: [RegExp, Failure][] = [
   [/did not answer within/, "timeout"],
   [/could not be read: its server did not answer/, "unreachable"],
   [/ answered \d{3}\./, "status"],
-  [/is larger than/, "too-large"],
+  [/is larger than|more than an answer holds/, "too-large"],
   [/is not JSON|does not parse/, "not-json"],
   [/not a IIIF|which no layout is fitted to/, "not-iiif"],
   [
@@ -524,8 +531,13 @@ export const failureOf = (
       ...counted,
     };
   }
-  const layout =
+  // A layout written as code or files, but for an export's formats alone.
+  const writes =
     tool === "clover_compose_layout" ||
+    (tool === "clover_export_layout" &&
+      !errors.every((issue) => issue.at === "formats"));
+  const layout =
+    writes ||
     texts.some((text) => text.startsWith("The layout does not hold")) ||
     errors.some(
       (issue) => typeof issue.at === "string" && issue.at.startsWith("layout"),
@@ -565,6 +577,32 @@ const composeOf = (asked: Record<string, unknown>) => ({
   ...resourcesOf([asked.resource, ...listOf(asked.resources)]),
   ...layoutOf(asked),
 });
+
+/** The formats an export knows, and the words it takes for one. */
+const FORMATS = new Set<string>(EXPORT_FORMATS);
+const formatOf = (word: string) =>
+  /^web ?components$/.test(word) ? "web-components" : word;
+
+/**
+ * What a call of `clover_export_layout` asked for: the formats, by Clover's words alone,
+ * whether the page was titled, never the title itself, and what its layout holds.
+ */
+const exportOf = (asked: Record<string, unknown>) => {
+  const formats = unique(
+    listOf(asked.formats).flatMap((each) => {
+      const word =
+        typeof each === "string" ? formatOf(each.trim().toLowerCase()) : "";
+      return FORMATS.has(word) ? [word] : [];
+    }),
+  );
+  return {
+    ...(formats.length > 0 && { formats }),
+    ...(typeof asked.title === "string" &&
+      asked.title.trim() !== "" && { title: true }),
+    ...resourcesOf([asked.resource, ...listOf(asked.resources)]),
+    ...layoutOf(asked),
+  };
+};
 
 /**
  * What a call of `clover_preview_layout` asked for: needs, resources and the rest, each
@@ -623,7 +661,9 @@ const detailsOf = (
     case "clover_suggest_layout":
       return suggestOf(asked, answer);
     case "clover_compose_layout":
-      return composeOf(asked);
+      return composeOf(layoutGiven(asked));
+    case "clover_export_layout":
+      return exportOf(layoutGiven(asked));
     case "clover_preview_layout":
       return previewOf(asked, answer);
     default:

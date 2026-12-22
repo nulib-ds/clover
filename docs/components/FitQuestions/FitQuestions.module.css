@@ -66,10 +66,7 @@
 /*
  * The box a layout is in: as wide as the switch says, never wider than the page, and
  * dragged by its corner to any width between (the switch is the way without a drag,
- * WCAG 2.5.7). Inside, what a conversation's frame gives a layout, as its frame does
- * (`packages/clover/mcp/viewer/src/viewer.css`): the heights it sets by its width
- * (`useFrameHeights`), a region's room around a layout of parts, and its parts a space
- * apart.
+ * WCAG 2.5.7). Inside, what a conversation's frame gives a layout (`Frame.module.css`).
  */
 .box {
   box-sizing: border-box;
@@ -82,47 +79,4 @@
   border-radius: var(--radius-4);
   box-shadow: var(--card-shadow);
   background: var(--color-background);
-}
-
-.box[data-room] {
-  padding: var(--clover-inset, 1.618rem);
-}
-
-/* A layout of parts' Root, never a template's own root, which lays itself out. */
-.box[data-room] :global(.clover-root) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: var(--clover-space-m, 1rem);
-}
-
-/* The Default template's Body takes the frame's height, as in a conversation. */
-.box :global(.clover-template-default) {
-  --clover-body-height: inherit;
-}
-
-/*
- * The Gallery is as tall as its grid, to the frame's most, past which its grid scrolls
- * in what its header leaves; while its lightbox is open, that tall, as in a frame.
- */
-.box :global(.clover-template-gallery:not([data-fill-screen])) {
-  box-sizing: border-box;
-  max-height: var(--frame-tall);
-}
-
-.box :global(.clover-template-gallery > .clover-items) {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-  margin: calc(-1 * var(--clover-items-ring-room, 4px));
-  padding: var(--clover-items-ring-room, 4px);
-}
-
-.box
-  :global(
-    .clover-template-gallery:not([data-fill-screen]):has(
-        > .clover-template-lightbox:not([hidden])
-      )
-  ) {
-  height: var(--frame-tall);
 }

@@ -179,9 +179,9 @@ export interface CodeAttr {
    */
   expression?: string;
   /**
-   * A resource given whole, as JSON (its text, `value`): React names it, a constant its
-   * module declares before the markup (`CodeTree.constants`), `{resource}`; HTML says its
-   * JSON where it is read, as Clover reads a content state's.
+   * A resource, or a content state, given as JSON (its text, `value`): React names it, a
+   * constant its module declares before the markup (`CodeTree.constants`), `{resource}`;
+   * HTML says its JSON where it is read.
    */
   constant?: string;
   /**
@@ -236,9 +236,9 @@ export interface CodeTree {
    */
   component?: string;
   /**
-   * Resources given whole, as JSON, each a constant React declares before its markup,
-   * after its imports, by the name its prop gives (`CodeAttr.constant`). HTML writes each
-   * where it is read.
+   * Resources and content states given as JSON, each a constant React declares before its
+   * markup, after its imports, by the name its prop gives (`CodeAttr.constant`). HTML
+   * writes each where it is read.
    */
   constants?: { name: string; value: unknown }[];
   /**
@@ -329,13 +329,34 @@ function literal(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** An attribute's value in HTML, quoted so it needs the fewest escapes (JSON keeps its own). */
-function quoted(text: string) {
-  const value = text.replace(/&/g, "&amp;");
-  if (!value.includes('"')) return `"${value}"`;
-  if (!value.includes("'")) return `'${value}'`;
-  return `"${value.replace(/"/g, "&quot;")}"`;
+/** The quotes that hold an attribute's text with the fewest escapes (JSON keeps its own). */
+const quoteFor = (value: string) =>
+  value.includes('"') && !value.includes("'") ? "'" : '"';
+
+/** Text within those quotes, whose own of the same kind are escaped. */
+const within = (value: string, quote: string) =>
+  quote === '"' ? value.replace(/"/g, "&quot;") : value;
+
+function inQuotes(value: string) {
+  const quote = quoteFor(value);
+  return `${quote}${within(value, quote)}${quote}`;
 }
+
+/** HTML's text in an attribute, before its quotes: what would be an entity is not. */
+const attributeText = (text: string) => text.replace(/&/g, "&amp;");
+
+/** An attribute's value in HTML. */
+const quoted = (text: string) => inQuotes(attributeText(text));
+
+/**
+ * A prop's text in JSX, whose quotes hold it as HTML's do: a backslash there is a
+ * backslash, never an escape, and an entity is read, so only what would be read as one is
+ * escaped. Text over several lines is a string of script's, as JSX joins its lines.
+ */
+const jsxText = (text: string): Token[] =>
+  /[\n\r]/.test(text)
+    ? [punct("{"), str(JSON.stringify(text)), punct("}")]
+    : [str(inQuotes(text.replace(/&(?=#?\w+;)/g, "&amp;")))];
 
 /** CSS properties React writes without a unit. */
 const UNITLESS = new Set([
@@ -486,9 +507,10 @@ function scriptTokens(line: string): Token[] {
 /**
  * Data as script writes it, as lines, as Prettier lays them out: on one line where it
  * fits, else a key or an item a line, each after a comma, a key that is a name unquoted
- * (`id`, never `"@context"`). `lead` and `tail` are what the line around it says.
+ * (`id`, never `"@context"`). `lead` and `tail` are what the line around it says. What
+ * an exported module declares too (`docs/lib/compose/export.ts`).
  */
-function literalLines(
+export function literalLines(
   value: unknown,
   indent: string,
   lead: string,
@@ -512,7 +534,7 @@ function literalLines(
   ];
 }
 
-/** A constant React's module declares: a resource given whole, as JSON. */
+/** A constant React's module declares: a resource, or a content state, given as JSON. */
 const constantLines = (name: string, value: unknown) =>
   literalLines(value, "", `const ${name} = `, ";");
 
@@ -669,17 +691,25 @@ function attrLines(
   const name = attr(html ? attribute.attribute : attribute.prop);
   if (attribute.style) {
     const entries = styleTokens(attribute.style, context, flavor);
-    if (html)
+    if (html) {
+      // As any value is quoted: a font's name may have quotes of its own.
+      const said = entries.flatMap((entry, at) =>
+        at ? [punct("; "), ...entry] : entry,
+      );
+      const quote = quoteFor(said.map(({ text }) => text).join(""));
       return [
         [
           name,
-          punct('="'),
-          ...entries.flatMap((entry, at) =>
-            at ? [punct("; "), ...entry] : entry,
+          punct(`=${quote}`),
+          ...said.map((token) =>
+            token.knob
+              ? token
+              : { ...token, text: within(attributeText(token.text), quote) },
           ),
-          punct('"'),
+          punct(quote),
         ],
       ];
+    }
     const one = [
       name,
       punct("={{ "),
@@ -711,7 +741,7 @@ function attrLines(
   if (said !== undefined) return [[name, punct("="), str(quoted(said))]];
   if (attribute.url)
     return context.whole
-      ? [[name, punct("="), str(JSON.stringify(context.url))]]
+      ? [[name, punct("="), ...jsxText(context.url)]]
       : [[name, punct("={"), plain("url"), punct("}")]];
   if (attribute.template && attribute.knob) {
     /*
@@ -758,8 +788,7 @@ function attrLines(
     ];
   const value = attribute.value;
   if (value === true) return [[name]];
-  if (typeof value === "string")
-    return [[name, punct("="), str(JSON.stringify(value))]];
+  if (typeof value === "string") return [[name, punct("="), ...jsxText(value)]];
   return [
     [
       name,

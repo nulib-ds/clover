@@ -5,7 +5,12 @@ import { describe, expect, it } from "vitest";
 import docsMenu from "content/docs/_meta";
 import primitivesMenu from "content/docs/primitives/_meta";
 import { RESOURCES } from "docs/lib/part-demo-resources";
-import { CAPABILITIES, type Capability, GROUPS } from "./capabilities";
+import {
+  CAPABILITIES,
+  type Capability,
+  GROUPS,
+  PROPERTY_WORDS,
+} from "./capabilities";
 import {
   attributeFor,
   capabilities,
@@ -426,6 +431,26 @@ describe("capabilities", () => {
       expect(capability.says, name).toMatch(/^[A-Z0-9].*\.$/);
       for (const word of capability.words ?? [])
         expect(word, `${name}: "${word}"`).toBe(word.toLowerCase());
+    }
+  });
+
+  it("gives a property's everyday words to the part that reads it, and each word once", () => {
+    const every = Object.entries(capabilities());
+    for (const [property, words] of Object.entries(PROPERTY_WORDS)) {
+      const [, capability] = every.find(([name]) => name === property) ?? [];
+      expect(
+        capability,
+        `${property}: no property part reads it`,
+      ).toBeDefined();
+      expect(capability!.words, property).toEqual(words);
+      // A word another capability has would be read as that one, whichever came first.
+      for (const word of words)
+        expect(
+          every
+            .filter(([, each]) => each.words?.includes(word))
+            .map(([name]) => name),
+          `"${word}"`,
+        ).toEqual([property]);
     }
   });
 

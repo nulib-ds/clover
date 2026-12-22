@@ -1,7 +1,11 @@
 import docsMenu from "content/docs/_meta";
 import primitivesMenu from "content/docs/primitives/_meta";
 import { elementLoads, partLoads, sizes, kB } from "docs/lib/sizes";
-import { CAPABILITIES, type Capability } from "docs/lib/compose/capabilities";
+import {
+  CAPABILITIES,
+  type Capability,
+  PROPERTY_WORDS,
+} from "docs/lib/compose/capabilities";
 import { USE_CASES } from "docs/lib/compose/use-cases";
 import type {
   AttributeType,
@@ -494,6 +498,7 @@ export function capabilities(): Record<string, Capability> {
     for (const name of part.capabilities)
       all[name] ??= {
         says: `The IIIF \`${name}\` property: ${part.description}`,
+        ...(PROPERTY_WORDS[name] && { words: PROPERTY_WORDS[name] }),
         parts: [part.name],
         resource: "paged",
       };

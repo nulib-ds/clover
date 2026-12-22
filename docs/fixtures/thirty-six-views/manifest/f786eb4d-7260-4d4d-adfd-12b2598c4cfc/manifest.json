@@ -1,0 +1,264 @@
+{
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/f786eb4d-7260-4d4d-adfd-12b2598c4cfc/manifest.json",
+  "type": "Manifest",
+  "label": {
+    "en": [
+      "Fine Wind, Clear Morning"
+    ],
+    "ja": [
+      "凱風快晴"
+    ]
+  },
+  "summary": {
+    "en": [
+      "Mount Fuji turns red in the morning sun under a sky of high, mottled clouds."
+    ]
+  },
+  "metadata": [
+    {
+      "label": {
+        "en": [
+          "Artist"
+        ]
+      },
+      "value": {
+        "en": [
+          "Katsushika Hokusai"
+        ],
+        "ja": [
+          "葛飾北斎"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Series"
+        ]
+      },
+      "value": {
+        "en": [
+          "Thirty-six Views of Mount Fuji"
+        ],
+        "ja": [
+          "富嶽三十六景"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Number in series"
+        ]
+      },
+      "value": {
+        "none": [
+          "2"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Romanized title"
+        ]
+      },
+      "value": {
+        "ja-Latn": [
+          "Gaifū kaisei"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Date"
+        ]
+      },
+      "value": {
+        "en": [
+          "early 1830s"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Publisher"
+        ]
+      },
+      "value": {
+        "en": [
+          "Nishimuraya Yohachi (Eijudō)"
+        ],
+        "ja": [
+          "西村屋与八（永寿堂）"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Medium"
+        ]
+      },
+      "value": {
+        "en": [
+          "Woodblock print (nishiki-e), ink and color on paper"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Format"
+        ]
+      },
+      "value": {
+        "en": [
+          "Horizontal ōban"
+        ],
+        "ja": [
+          "横大判"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Subject"
+        ]
+      },
+      "value": {
+        "en": [
+          "Mount Fuji"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Holding institution"
+        ]
+      },
+      "value": {
+        "en": [
+          "The Cleveland Museum of Art"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": [
+          "Accession number"
+        ]
+      },
+      "value": {
+        "none": [
+          "1930.189"
+        ]
+      }
+    }
+  ],
+  "requiredStatement": {
+    "label": {
+      "en": [
+        "Attribution"
+      ]
+    },
+    "value": {
+      "en": [
+        "The Cleveland Museum of Art, Bequest of Edward L. Whittemore"
+      ]
+    }
+  },
+  "rights": "http://creativecommons.org/publicdomain/zero/1.0/",
+  "navDate": "1830-01-01T00:00:00Z",
+  "homepage": [
+    {
+      "id": "https://clevelandart.org/art/1930.189",
+      "type": "Text",
+      "label": {
+        "en": [
+          "Object page at The Cleveland Museum of Art"
+        ]
+      },
+      "format": "text/html",
+      "language": [
+        "en"
+      ]
+    }
+  ],
+  "thumbnail": [
+    {
+      "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/f786eb4d-7260-4d4d-adfd-12b2598c4cfc/thumbnail/full/400,/0/default.jpg",
+      "type": "Image",
+      "format": "image/jpeg",
+      "width": 400,
+      "height": 274,
+      "service": [
+        {
+          "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/f786eb4d-7260-4d4d-adfd-12b2598c4cfc/thumbnail",
+          "type": "ImageService3",
+          "profile": "level2"
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/f786eb4d-7260-4d4d-adfd-12b2598c4cfc/canvas/0",
+      "type": "Canvas",
+      "label": {
+        "en": [
+          "Fine Wind, Clear Morning"
+        ],
+        "ja": [
+          "凱風快晴"
+        ]
+      },
+      "width": 12310,
+      "height": 8433,
+      "items": [
+        {
+          "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/f786eb4d-7260-4d4d-adfd-12b2598c4cfc/canvas/0/page/1",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/f786eb4d-7260-4d4d-adfd-12b2598c4cfc/canvas/0/annotation/1",
+              "type": "Annotation",
+              "motivation": "painting",
+              "body": {
+                "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/f786eb4d-7260-4d4d-adfd-12b2598c4cfc/0/full/max/0/default.jpg",
+                "type": "Image",
+                "format": "image/jpeg",
+                "width": 12310,
+                "height": 8433,
+                "service": [
+                  {
+                    "id": "https://images-understory.dc.library.northwestern.edu/iiif/3/image/f786eb4d-7260-4d4d-adfd-12b2598c4cfc/0",
+                    "type": "ImageService3",
+                    "profile": "level2"
+                  }
+                ]
+              },
+              "target": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/f786eb4d-7260-4d4d-adfd-12b2598c4cfc/canvas/0"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "partOf": [
+    {
+      "id": "https://iiif-understory.dc.library.northwestern.edu/published/presentation/collection/thirty-six-views-of-mount-fuji/collection.json",
+      "type": "Collection",
+      "label": {
+        "none": [
+          "Thirty-six Views of Mount Fuji"
+        ]
+      }
+    }
+  ]
+}

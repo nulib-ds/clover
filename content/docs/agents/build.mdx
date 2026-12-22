@@ -1,0 +1,195 @@
+---
+title: Build with an agent
+searchable: false
+description: Put a layout from your conversation online as a page of your own, with no code, or build with a coding agent, these docs' tools, or your own MCP server.
+codeSwitch: false
+---
+
+import { Say } from "docs/components/Agents/Say";
+import { Related, RelatedLink } from "docs/components/Related";
+
+# Build
+
+<div className="docs-lede">
+  Put a layout from your conversation online as a page of your own, with no code
+  to write. The parts after that are for building with a coding agent, or
+  showing Manifests from an MCP server your institution runs.
+</div>
+
+## Export a layout
+
+Export turns a layout you made in a conversation into a page of your own on the web, and
+brings you back to change it whenever you like. You'll need a free GitHub account, and
+Clover in Claude or ChatGPT, as [Connect](/docs/agents/connect) shows. It goes in four
+stages, and none of them needs code.
+
+<div className="docs-steps">
+
+### Make your layout in a conversation
+
+Give your assistant a Manifest or a Collection by its address, and say what goes where. For
+The Great Wave off Kanagawa, you could ask:
+
+<Say text="Show this print in Clover, with its title over the print and its description beside it: https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json" />
+
+Clover shows the layout in your conversation. Ask for changes until it's right.
+
+### Download its files
+
+Ask for the layout as a page, give the page a title, and name the two files it needs:
+
+<Say text="Export this layout as a page titled The Great Wave off Kanagawa. I need index.html and clover-layout.json." />
+
+- `index.html` is the whole page, and works by itself.
+- `clover-layout.json` is the layout, which brings you back to change the page.
+
+Clover lists both in your conversation. Press each one's name to download it, and agree
+where your assistant asks whether to save it. An app that saves no files shows what's in
+each one instead: copy that into a plain text file, and save it under the name Clover gives
+it.
+
+Open `index.html` in your browser before you go on. If the page isn't what you had in your
+conversation, say what's different, and export it again.
+
+### Put the page online with GitHub
+
+GitHub keeps your page in a repository, its word for a project's folder, and GitHub Pages
+puts it on the web for free:
+
+1. Open
+   [GitHub's form for a new repository](https://github.com/new?name=clover-page&visibility=public&owner=@me).
+   It's filled in already, named clover-page and public. Change the name if you like,
+   turn **Add README** on, and press **Create repository**.
+2. In your new repository, press **Add file**, then **Upload files**. Drag `index.html`
+   and `clover-layout.json` onto the page, or press **choose your files** to pick them.
+   Then press **Commit changes**, which is how GitHub says save.
+3. Under your repository's name, press **Settings**, then **Pages**. Under **Source**,
+   choose **Deploy from a branch**, choose **main** in the branch menu, and press
+   **Save**.
+4. Within ten minutes, your page is online at an address like
+   `https://your-name.github.io/clover-page/`, your GitHub name and then your
+   repository's. Press **Visit site** in the same settings to open it.
+
+Share the address as you would any page's. On GitHub's free plan, a repository with a page
+has to be public, and the page is public either way: anyone with its address can see it.
+If your institution gives you web space of your own, the same two files work there too.
+
+### Change the page later
+
+Your page stays as it is until you change it, and changing it starts where you began, in
+a conversation:
+
+1. Attach `clover-layout.json` to a conversation with Clover in it, and say what you'd like
+   to change. If the file isn't on your computer, open it in your repository and press
+   **Download raw file**, at its top right.
+
+   <Say text="This is my page's layout, made with Clover. Show it with the description under the print." />
+
+2. When it's right, ask for `index.html` and `clover-layout.json` again, and download both.
+   Where the old ones are still in the same folder, your computer may name the new ones
+   `index (1).html` and `clover-layout (1).json`. Give them back their old names, since
+   GitHub replaces a file by its name.
+3. Upload both to your repository, as before. They take the old files' place, and your page
+   follows within ten minutes.
+
+</div>
+
+## The same layout, as code
+
+For a developer, the same export writes the layout as code. Ask for it in React, as web
+components, or as JavaScript, or ask for every file at once:
+
+| File                 | What it is                                                                                                              |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `CloverLayout.jsx`   | A React component, `CloverLayout`, its default export.                                                                  |
+| `clover-layout.html` | Clover's web components, for a page made with a bundler.                                                                |
+| `clover-layout.mjs`  | A JavaScript module. Its `mountCloverLayout(element)` builds the layout in an element of your page.                     |
+| `clover-layout.css`  | The layout's own styles, where it has any, which the three above load.                                                  |
+| `manifest.json`      | A Manifest you gave as JSON rather than by its address. A Collection or another resource has a file named for its type. |
+
+A coding agent writes them straight into your project. A resource given as JSON is written
+into every file, so a long one can be more than one answer holds. Clover says so when it is:
+ask for fewer files at a time, or publish the resource and give its address.
+
+## The guide in the package
+
+Clover comes with a guide for coding agents, `llms.txt`, written for the version you
+installed. It says what Clover shows, how to use the Viewer and its templates, and how to
+compose a layout of your own, with code in React and as web components. Tell your agent to
+read it first, with a line in your project's `AGENTS.md` or `CLAUDE.md`:
+
+```md
+Before writing code with `@nulib/clover`, read `node_modules/@nulib/clover/llms.txt`.
+```
+
+## These docs, for agents
+
+These docs are written for agents as much as for people. Point your agent at them, and it
+can guide your build, from choosing one of the Viewer's templates to composing a layout of
+your own.
+
+An agent starts at [llms.txt](/llms.txt), which says what Clover handles, how to use the
+Viewer, and how to compose a layout, and then lists every page. Each page is also
+Markdown, at its address with `.md` added, so your agent reads only the pages it needs.
+[llms-full.txt](/llms-full.txt) holds every page in one file, and
+[custom-elements.json](/custom-elements.json) describes each of Clover's elements.
+
+## In your browser
+
+WebMCP is how an agent in your browser uses these docs efficiently. It's a W3C draft that
+lets a web page offer agents tools of its own, so your agent asks the page a question
+where it would otherwise read through the docs for the answer. You need an agent that works
+in your browser, and a browser that offers WebMCP, which browsers are
+[only starting to try](https://webmachinelearning.github.io/webmcp/). Without either, your
+agent can still read these pages as Markdown.
+
+Every page here offers Clover's four tools, so you can ask what would suit your Manifest,
+watch it appear on the page, and take the code or its files.
+
+- **Suggest a Clover layout** finds the components for what you describe ("What would
+  show this print with its title in English and Japanese?"), what each is for, and its
+  page in these docs. Given the address of a Manifest or a Collection, it suggests a
+  layout that fits what's in it, and says whether one of the Viewer's templates would do,
+  such as Gallery for a Collection of prints or Document for a long book.
+- **Write a Clover layout's code** checks a layout and writes it, in React or as web
+  components, ready to save.
+- **Export a Clover layout** checks a layout and writes it as files: a page that works by
+  itself, the layout as JSON, and its code in React, as web components, and as JavaScript.
+- **Preview a Clover layout** shows it on the page, live, over your Manifest or one of
+  these docs' examples, with its code under it ("Show me.").
+
+The preview takes the place of the page's first example, and "Show this page's example"
+brings the page's own back. Your place on the page and your keyboard focus stay where they
+are, and a screen reader announces the preview as it appears and as it goes. Leaving the
+page takes it with it.
+
+## In your own server
+
+If your institution runs an MCP server of its own, Clover can be its Viewer. Say your
+server searches your catalog: a tool of yours answers with a Manifest's address, and the
+Manifest opens in the conversation that asked, in any assistant that shows MCP Apps, as
+Claude and ChatGPT do. The assistant is told which work is on screen. All of it comes with
+Clover, as `@nulib/clover/mcp`:
+
+```bash
+npm install @nulib/clover @modelcontextprotocol/server
+```
+
+The [server's README](https://github.com/nulib-ds/clover/tree/main/packages/clover/mcp#use-it-in-a-server)
+shows a server with one such tool, and what a server declares for the assistants that call
+it.
+
+## Next
+
+<Related>
+  <RelatedLink
+    href="/docs/agents/connect"
+    title="Connect"
+    note="Add Clover to Claude, ChatGPT, Claude Code, or Codex, and open your first Manifest."
+  />
+  <RelatedLink
+    href="/docs/agents/privacy"
+    title="Privacy"
+    note="What Clover's server sees of your conversation, what it reads, and the one line it keeps for each request."
+  />
+</Related>

@@ -465,6 +465,8 @@ export const CAPABILITIES = {
       "tabs",
       "accordion",
       "about",
+      "description",
+      "details",
     ],
     parts: ["Panel", "Tab", "About", "PanelToggle"],
     resource: "paged",
@@ -572,5 +574,18 @@ export const CAPABILITIES = {
     parts: ["Inset"],
   },
 } as const satisfies Record<string, Capability>;
+
+/**
+ * Other words for the IIIF properties the property parts read, where a person asks for one
+ * by an everyday word ("the title", never "the label"; 2026-12-21, as AI + MCP's pages have
+ * a researcher ask for a layout), by the property's own name, which `catalog.ts` gives each
+ * already. A work's description is no one property's: it is what the information panel's
+ * About shows, above.
+ */
+export const PROPERTY_WORDS: Readonly<Record<string, readonly string[]>> = {
+  label: ["title"],
+  requiredStatement: ["attribution"],
+  rights: ["license", "copyright"],
+};
 
 export type CapabilityName = keyof typeof CAPABILITIES;

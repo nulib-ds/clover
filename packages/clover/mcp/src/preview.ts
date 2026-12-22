@@ -35,10 +35,13 @@
  * nothing here chooses one that was not asked for.
  *
  * What the viewer app is handed is the engine's own tree for the checked layout, as
- * plain data (`view.ts`), so a conversation shows what the layout's code would. What
- * does not hold is answered with what to fix, and with nothing to show. A client that
- * has not said it shows MCP Apps is answered with the layout's code and, for the Viewer,
- * a link to the homepage's playground.
+ * plain data (`view.ts`), so a conversation shows what the layout's code would. And the
+ * model is handed that layout, where the call did not give it as it is shown
+ * (`givenBack`; Mat, 2026-12-21: "Yes, add it"), so what a person sees is what they get
+ * as files or as code, and what is changed when they ask for a change. What does not hold
+ * is answered with what to fix, and with nothing to show. A client that has not said it
+ * shows MCP Apps is answered with the layout's code and, for the Viewer, a link to the
+ * homepage's playground.
  */
 import {
   type Issue,
@@ -60,11 +63,13 @@ import {
   gatheredOf,
   indefinite,
   isViewer,
+  jsonOf,
   pageAddress,
   planPreview,
   readJson,
   resourceText,
   structureRead,
+  treeOf,
   wholeOf,
   writeLayout,
 } from "./engine";
@@ -84,6 +89,7 @@ import {
   CONVERSATION_LABEL,
   MOST_ANNOTATIONS,
   annotationOf,
+  isAddress,
   isVersion2,
   noPlaces,
   noStart,
@@ -280,6 +286,29 @@ const withProps = (layout: Layout, props: Record<string, unknown>): Layout =>
       }
     : { ...layout, root: { ...(layout.root || undefined), ...props } };
 
+/**
+ * A layout as an answer gives it back, as the docs' tools take one: each resource an
+ * address or a content state as it was given, or what this module wrote, a place or the
+ * conversation's annotations, as the JSON it is (`ours`, by the text the layout holds it
+ * as), which a model reads, and changes, more surely than it copies a content state
+ * encoded. A resource given whole is left out, and any beside it: it is the model's own,
+ * or a Collection made of its publishers' words.
+ */
+const givenBack = (
+  { resource, resources, ...layout }: Layout,
+  ours: ReadonlyMap<string, Record<string, unknown>>,
+) => {
+  const said = (resources ?? (resource ? [resource] : [])).map(
+    (each) =>
+      ours.get(each) ?? (wholeOf(each) ? undefined : (jsonOf(each) ?? each)),
+  );
+  return {
+    ...(!said.includes(undefined) &&
+      (resources ? { resources: said } : said.length && { resource: said[0] })),
+    ...layout,
+  };
+};
+
 /** The annotations a layout's Root or Viewer is given already, as a list. */
 const annotationsOf = (layout: Layout): unknown[] => {
   const props = isViewer(layout) ? layout.viewer.props : layout.root || {};
@@ -299,6 +328,27 @@ export const NOT_SHOWN_LINK = `${NOT_SHOWN} The link opens it in the playground 
 /** And one that has, of what the model cannot see for itself. */
 export const SHOWN =
   "Shown in the conversation by the viewer app, which says what loaded, or what could not, once it is on screen.";
+
+/** And of the layout the answer gives it back, what it is and what to do with it. */
+export const LAYOUT_SAID =
+  "`layout` is what is shown: as it is, clover_export_layout writes its files and clover_compose_layout its code, and changed, it can be shown again.";
+
+/** The same, where a resource is left out of it: which, and how to put it back. */
+const layoutWithout = (what: string, back: string) =>
+  `\`layout\` is what is shown, without ${what}: ${back} before it is exported, composed or shown again.`;
+
+/** And where it is not given back at all, why. */
+export const LAYOUT_UNNAMED =
+  "The layout shown is not given back: a Canvas in it has an id that is not a web address.";
+export const LAYOUT_LONG =
+  "The layout shown is not given back: with this many annotations it is longer than an answer should be. With fewer, it is.";
+
+/**
+ * The most a layout given back holds, in characters: about 6,000 tokens. Only many
+ * annotations come near it, and an answer past what a host hands its model is no answer
+ * at all (Claude Code takes 25,000 tokens of one by default, the view beside the layout).
+ */
+export const LAYOUT_MOST = 24_000;
 
 /**
  * An accent as a look wears it: with what fills a control under the pointer where that
@@ -356,6 +406,18 @@ const pageSaid = (asked: Asked): string => {
       : "In a page it is Clover's own colors, which need no CSS."
   }${pageLook(asked).highContrast ? " And `highContrast` on the Viewer or the Root." : ""}`;
 };
+
+/**
+ * And for an export, since a look is the page's and never in the layout given back: where
+ * a layout of the model's says one, and the CSS. Nothing for Clover's own light palette,
+ * which an export has already.
+ */
+const exportSaid = (asked: Asked): string[] =>
+  (isLooks(asked) ? [asked.light, asked.dark] : [asked]).some(cssOf)
+    ? [
+        `An export wears this look where its layout says it, in the \`style\` of its Root or its Viewer. ${pageSaid(asked)}`,
+      ]
+    : [];
 
 /** And what keeps it: each call says its own look, and one that says none is the host's. */
 export const STYLED_EACH_CALL =
@@ -809,10 +871,15 @@ export async function preview(
    * a Root for each.
    */
   const notes: string[] = [];
-  const state = (placed: Placed) =>
-    whole
-      ? JSON.stringify(startingAt(whole, placed))
-      : encodeContentState(stateOf(placed, places!));
+  // What is written here, by the text the layout holds it as, which the answer says as JSON.
+  const ours = new Map<string, Record<string, unknown>>();
+  const state = (placed: Placed) => {
+    if (whole) return JSON.stringify(startingAt(whole, placed));
+    const json = stateOf(placed, places!);
+    const text = encodeContentState(json);
+    ours.set(text, json);
+    return text;
+  };
   // Annotations say where to look, unless the call says where, or how, itself.
   const lead =
     annotated.length > 0 &&
@@ -847,7 +914,10 @@ export async function preview(
     delete rest.resource;
     drawn = { ...rest, resources: compared.map(state) } as Layout;
   } else if (content) {
-    drawn = { ...drawn, resource: JSON.stringify(pageOf(annotated, places)) };
+    const page = pageOf(annotated, places);
+    const text = JSON.stringify(page);
+    ours.set(text, page);
+    drawn = { ...drawn, resource: text };
     notes.push(
       annotated.length > 1
         ? "Opens at the first annotation, picked, and goes to each in turn."
@@ -962,15 +1032,58 @@ export async function preview(
     }),
   };
 
-  if (apps)
+  /*
+   * The layout shown, for the model to hand on or to change: the one fitted or chosen
+   * here, or the call's own with what was written in it. Shown as the call gave it (its
+   * code is the same), the model has it already.
+   */
+  const back = (): { layout?: Record<string, unknown>; says?: string } => {
+    const own = layout.resources
+      ? layout
+      : { ...layout, resource: one || plan.address };
+    if (
+      given(asked.layout) &&
+      JSON.stringify(treeOf(own)) === JSON.stringify(plan.tree)
+    )
+      return {};
+    const named = whole ? [] : [...openings, ...annotated];
+    if (named.some(({ container }) => !isAddress(container.id)))
+      return { says: LAYOUT_UNNAMED };
+    const told = givenBack(plan.layout, ours);
+    if (JSON.stringify(told).length > LAYOUT_MOST) return { says: LAYOUT_LONG };
+    if (gathered.length)
+      return {
+        layout: told,
+        says: layoutWithout(
+          `the Collection made of these ${gathered.length} for this conversation`,
+          "give it one of your own, as JSON, as its `resource`,",
+        ),
+      };
+    if (resources.every(({ address }) => address))
+      return { layout: told, says: LAYOUT_SAID };
+    const again = layout.resources
+      ? "give it `resources` again, as you gave them,"
+      : compared.length
+        ? "give it a copy for each place in `resources`, its Manifest's `start` there,"
+        : opens && isPlace(opens, places!)
+          ? "put it back as its `resource`, its Manifest's `start` at the place,"
+          : "put it back as its `resource`";
+    return { layout: told, says: layoutWithout("the JSON you gave", again) };
+  };
+
+  if (apps) {
+    const { says, ...told } = back();
     return {
       ok: true,
       answer: {
         ...answer,
+        ...told,
         shown: true,
         notes: [
           ...notes,
+          ...(styling ? exportSaid(styling) : []),
           ...(asksControls(view.elements) ? [NO_FULL_SCREEN] : []),
+          ...(says ? [says] : []),
           SHOWN,
         ],
       },
@@ -978,6 +1091,7 @@ export async function preview(
       view,
       ...(styling && { styling }),
     };
+  }
 
   // A client that draws nothing: the layout's code, and where the Viewer opens it.
   const complete: Layout = plan.addresses

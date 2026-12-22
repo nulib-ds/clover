@@ -1,0 +1,96 @@
+---
+title: AI agents and MCP
+searchable: false
+description: Clover opens IIIF Manifests and Collections in Claude and ChatGPT, on the region that answers you, and writes pages for them in Claude Code and Codex.
+codeSwitch: false
+asIndexPage: true
+---
+
+import { ExportedFiles } from "docs/components/Agents/Answers";
+import { Chat, Exchange } from "docs/components/Agents/Chat";
+import { ExamplePicker } from "docs/components/Agents/ExamplePicker";
+import { FocusExample } from "docs/components/Agents/FocusExample";
+import { More, Story } from "docs/components/Agents/Story";
+import { ServerAddress, Ways } from "docs/components/Agents/Ways";
+
+{/* The outline, each thing said once: AGENTS.md, "AI + MCP". A new example takes the place of one here. */}
+
+# AI + MCP
+
+<div className="docs-lede">
+  Clover opens IIIF Manifests and Collections in your conversation with Claude,
+  ChatGPT, or another AI assistant. It turns to the region that answers you,
+  composes a layout when you need one, and exports it as files for your site.
+</div>
+
+<ExamplePicker />
+
+<Story id="present" label="Present" title="Open any Manifest right in your conversation." mark="your conversation">
+
+All it takes is an address. Copy it from the work's page at a library or museum and paste
+it in, and Clover opens the print, the book, or the film. A Collection brings every
+Manifest in it, and an AnnotationPage each Canvas it annotates.
+
+<FocusExample focus="present" level={3} />
+
+{/* prettier-ignore */}
+<More href="/docs/agents/connect#open-your-first-manifest">Open your first Manifest</More>
+
+</Story>
+
+<Story id="answer" label="Answer" title="Ask a question, and see where the answer is." mark="the answer is">
+
+Ask about what you're studying the way you'd ask a colleague. Clover opens the Manifest
+at the region or the moment that answers, and your assistant's words appear there as
+annotations. Nothing is written to the Manifest.
+
+<FocusExample focus="answer" level={3} />
+
+</Story>
+
+<Story id="compose" label="Compose" title="Describe a layout, and Clover composes it." mark="composes it">
+
+Some questions need more than one view. Ask for a story told across several prints, a
+film beside its transcript, or two photographs side by side, and the layout comes back
+made to fit. Then refine it in plain words.
+
+<FocusExample focus="compose" level={3} />
+
+</Story>
+
+<Story id="export" label="Export" title="Download any layout as files for your site." mark="files for your site">
+
+Ready to share a layout? Ask Clover to export it. You get a page that works by itself, its
+code for developers, and the layout's own file. Put the page online with GitHub without
+writing code, and bring the layout back later to change it.
+
+<Chat label="Exporting a page as files">
+  <Exchange
+    ask="Make a page for The Great Wave off Kanagawa, with its title over the print and its description beside it, and give me the files for our site: https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json"
+    calls={[
+      { title: "Suggest a Clover layout", given: "with the Manifest" },
+      { title: "Export a Clover layout", given: "with the layout" },
+    ]}
+    reply="Here are the page's files. Open index.html in a browser to see it working, and keep clover-layout.json, which brings the layout back when you want to change it."
+  >
+    <ExportedFiles call="wave" />
+  </Exchange>
+</Chat>
+
+<More href="/docs/agents/build#export-a-layout">Export a layout</More>
+
+</Story>
+
+<Story id="use-clover-mcp" label="Use Clover MCP" title="Use Clover where you work." mark="you work">
+
+One address lets your assistant present, answer, compose, and export with Clover. It works
+through MCP, an open standard for giving an assistant tools, and Northwestern University
+Libraries runs the server for everyone, with no sign-in.
+
+<ServerAddress />
+
+<Ways />
+
+<More href="/docs/agents/privacy">What Clover's server reads and keeps</More>
+
+</Story>

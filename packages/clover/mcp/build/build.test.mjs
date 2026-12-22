@@ -380,6 +380,7 @@ describe("the ready server, over stdio", () => {
     ],
   };
   const PREVIEW = "clover_preview_layout";
+  const EXPORT = "clover_export_layout";
   /** The tool that reads the web for the viewer app, which a host offers no model. */
   const WEB = "clover_read_web";
   const APP_URI = "ui://clover-mcp/viewer";
@@ -549,7 +550,7 @@ describe("the ready server, over stdio", () => {
     );
   });
 
-  it("offers the docs' three tools, those that need no page word for word", async () => {
+  it("offers the docs' four tools, those that need no page word for word", async () => {
     const all = tools.agentTools();
     const defined = all.filter((tool) => engine.isEngineTool(tool.name));
     const { tools: offered } = await client.listTools();
@@ -590,7 +591,7 @@ describe("the ready server, over stdio", () => {
       assert.equal(tool.annotations.readOnlyHint, true);
   });
 
-  it("offers the third to show IIIF content in the conversation, in the viewer app", async () => {
+  it("offers the preview to show IIIF content in the conversation, in the viewer app", async () => {
     const docsOwn = tools.agentTools().find((tool) => tool.name === PREVIEW);
     const { tools: offered } = await client.listTools();
     const shows = offered.find((tool) => tool.name === PREVIEW);
@@ -634,12 +635,14 @@ describe("the ready server, over stdio", () => {
         `\`${name}\` is described in ${description?.length} characters: 150 at the most`,
       );
     }
-    // It alone names the app, which the server gives as a resource.
+    // It and the export name the app, which the server gives as a resource: the
+    // export's files are listed there.
     assert.deepEqual(
       offered.map((tool) => [tool.name, tool._meta?.ui?.resourceUri]),
       [
         ["clover_suggest_layout", undefined],
         ["clover_compose_layout", undefined],
+        [EXPORT, APP_URI],
         [PREVIEW, APP_URI],
         [WEB, undefined],
       ],
@@ -706,11 +709,20 @@ describe("the ready server, over stdio", () => {
         },
       ],
       ["clover_compose_layout", { parts: [{ part: "Nope" }] }],
+      [EXPORT, { ...layout, title: "A page" }],
+      [EXPORT, { ...layout, formats: ["json", "pdf"] }],
+      [EXPORT, { parts: [{ part: "Nope" }] }],
     ]) {
       const result = await client.callTool({ name, arguments: input });
       const expected = sent(await engine.runTool(name, input));
       assert.deepEqual(answerOf(result), expected, JSON.stringify(input));
       assert.equal(result.isError === true, expected.ok === false);
+      // An export's files, the same in the structured content the viewer app lists.
+      if (name === EXPORT)
+        assert.deepEqual(
+          result.structuredContent,
+          expected.ok ? expected : undefined,
+        );
       largest = Math.max(largest, result.content[0].text.length);
     }
     t.diagnostic(`The largest of these answers ${kB(largest)}`);
@@ -1460,6 +1472,7 @@ describe("the ready server, over HTTP", () => {
     const { tools } = await apps.listTools();
     assert.deepEqual(tools.map(({ name }) => name).sort(), [
       "clover_compose_layout",
+      "clover_export_layout",
       "clover_preview_layout",
       "clover_read_web",
       "clover_suggest_layout",

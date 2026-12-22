@@ -29,6 +29,7 @@ import {
   DISPLAYED_WORK_DESCRIPTION,
   DISPLAYED_WORK_TOOL,
   FILE_NOT_SAVED,
+  FILES_NOT_SAVED,
   IN_A_FRAME,
   LINK_NOT_OPENED,
   loadedMedia,
@@ -46,6 +47,7 @@ import {
   readingMedia,
   REFUSED_WHY,
   refusedNote,
+  SAVE_WAIT,
   SERVER_GRACE,
   SERVER_WAIT,
   start as startApp,
@@ -53,11 +55,142 @@ import {
   type ViewerApp,
   hostFont,
 } from "./app";
+import { COPY_THE_TEXT } from "./files";
 import { MOST_MEDIA } from "./media";
 import { ASKING, SERVER_DID_NOT_READ } from "./through-server";
 
 const MANIFEST = "https://api.example.org/works/abc?as=iiif";
 const COLLECTION = "https://api.example.org/collections/xyz?as=iiif";
+
+describe("an export's files", () => {
+  /** A layout's files, as `clover_export_layout` answers with them. */
+  const FILES = [
+    {
+      path: "CloverLayout.jsx",
+      format: "react",
+      type: "text/javascript",
+      about: "A React component, its default export.",
+      content: 'import Viewer from "@nulib/clover";\n',
+    },
+    {
+      path: "index.html",
+      format: "html",
+      type: "text/html",
+      about: "A whole page that works by itself.",
+      content: "<!doctype html>\n",
+    },
+  ];
+  const exported = (files: unknown = FILES) => ({
+    content: [{ type: "text", text: "{}" }],
+    structuredContent: { ok: true, files, notes: [] },
+  });
+  const named = (name: string) =>
+    [...document.querySelectorAll("button")].find(
+      (button) =>
+        button.getAttribute("aria-label") === name ||
+        button.textContent === name,
+    );
+
+  it("lists each by its name, its size and what it is, with its contents to read", async () => {
+    const { app, asApp } = host({ capabilities: { downloadFile: {} } });
+    await start(asApp, { fetcher });
+    app.ontoolresult!(result(MANIFEST));
+    app.ontoolresult!(exported());
+
+    // In place of what the last result showed.
+    expect(viewer()).toBeNull();
+    const section = document.querySelector("main > section")!;
+    expect(section.getAttribute("aria-labelledby")).toBe("clover-files-title");
+    expect(document.getElementById("clover-files-title")!.textContent).toBe(
+      "2 files",
+    );
+    const items = [...section.querySelectorAll("li")];
+    expect(
+      items.map((item) => item.querySelector("code")!.textContent),
+    ).toEqual(["CloverLayout.jsx", "index.html"]);
+    expect(items[0].textContent).toContain("0.1 kB");
+    expect(items[0].textContent).toContain(
+      "A React component, its default export.",
+    );
+    const contents = items[0].querySelector("details pre")!;
+    expect(contents.textContent).toBe(FILES[0].content);
+    // A box that scrolls, which the keyboard reaches, named for its file.
+    expect(contents.getAttribute("tabindex")).toBe("0");
+    expect(contents.getAttribute("aria-label")).toBe(
+      "Contents of CloverLayout.jsx",
+    );
+    expect(document.querySelector("main")!.hasAttribute("data-room")).toBe(
+      true,
+    );
+    expect(status()).toBe("");
+  });
+
+  it("has the host save one, or all of them in one request, each its text given whole", async () => {
+    const { app, asApp } = host({ capabilities: { downloadFile: {} } });
+    await start(asApp, { fetcher });
+    app.ontoolresult!(exported());
+
+    named("Download index.html")!.click();
+    expect(app.downloadFile).toHaveBeenLastCalledWith(
+      {
+        contents: [
+          {
+            type: "resource",
+            resource: {
+              uri: "file:///index.html",
+              mimeType: "text/html",
+              text: "<!doctype html>\n",
+            },
+          },
+        ],
+      },
+      { timeout: SAVE_WAIT },
+    );
+    named("Download all")!.click();
+    expect(app.downloadFile.mock.lastCall![0].contents).toHaveLength(2);
+
+    // Refused, cancelled or failed alike, the page says it was not saved.
+    app.downloadFile.mockResolvedValueOnce({ isError: true });
+    named("Download all")!.click();
+    await vi.waitFor(() => expect(status()).toBe(FILES_NOT_SAVED));
+    app.downloadFile.mockResolvedValueOnce({ isError: true });
+    named("Download CloverLayout.jsx")!.click();
+    await vi.waitFor(() => expect(status()).toBe(FILE_NOT_SAVED));
+  });
+
+  it("leaves the text to copy where the host saves no file", async () => {
+    const { app, asApp } = host({ capabilities: { openLinks: {} } });
+    await start(asApp, { fetcher });
+    app.ontoolresult!(exported());
+
+    expect(document.querySelectorAll("main button")).toHaveLength(0);
+    expect(document.querySelector(".clover-files-note")!.textContent).toBe(
+      COPY_THE_TEXT,
+    );
+    expect(document.querySelectorAll("main details pre")).toHaveLength(2);
+    expect(app.downloadFile).not.toHaveBeenCalled();
+  });
+
+  it("lists only files as the engine writes them", async () => {
+    const { app, asApp } = host({ capabilities: { downloadFile: {} } });
+    await start(asApp, { fetcher });
+    for (const files of [
+      [],
+      [{ ...FILES[0], path: "../secret.jsx" }],
+      [{ ...FILES[0], path: "run.exe" }],
+      [{ ...FILES[0], type: "application/x-msdownload" }],
+      [{ ...FILES[0], content: 5 }],
+      "files",
+    ]) {
+      app.ontoolresult!(exported(files));
+      expect(
+        document.querySelector("main > section"),
+        JSON.stringify(files),
+      ).toBeNull();
+    }
+    expect(status()).toBe(NO_CONTENT);
+  });
+});
 
 const manifest = {
   id: MANIFEST,
@@ -2816,16 +2949,20 @@ describe("the viewer app", () => {
       const { prevented, reached } = press(LINK);
 
       expect([prevented, reached]).toEqual([true, false]);
-      expect(app.downloadFile).toHaveBeenCalledWith({
-        contents: [
-          {
-            type: "resource_link",
-            uri: FILE,
-            name: "A book.pdf",
-            title: "PDF (application/pdf)",
-          },
-        ],
-      });
+      expect(app.downloadFile).toHaveBeenCalledWith(
+        {
+          contents: [
+            {
+              type: "resource_link",
+              uri: FILE,
+              name: "A book.pdf",
+              title: "PDF (application/pdf)",
+            },
+          ],
+        },
+        // As long as a person may take over the host's dialog.
+        { timeout: SAVE_WAIT },
+      );
       expect(app.openLink).not.toHaveBeenCalled();
     });
 

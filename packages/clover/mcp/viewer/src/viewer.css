@@ -70,18 +70,15 @@
 }
 
 /*
- * The page's own base rules, in a layer before Clover's (`@layer clover`, which its
- * styles arrive in), so wherever Clover sets one of these it wins. A heading's and a
- * paragraph's room is the layout's to give (below), never the browser's own margins.
+ * A heading's and a paragraph's room is the layout's to give (below), or Clover's own,
+ * never the browser's margins: in Clover's layer, with no specificity, so any rule of
+ * Clover's wins. Not in a layer of the page's: the elements put Clover's styles first in
+ * the head (`web-components/styles.ts`), so one would come after Clover's and win
+ * (2026-12-21: a Canvas's label, in its information, lost the space Clover leaves
+ * under it).
  */
-@layer page {
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6,
-  p {
+@layer clover {
+  :where(h1, h2, h3, h4, h5, h6, p) {
     margin: 0;
   }
 }
@@ -145,10 +142,13 @@ main[data-room] {
  * parts (`scale.css`), in a column no wider than the frame (WCAG 1.4.10): in a Root, and
  * in each element of the page's own a layout places (`data-plain`), wherever the layout
  * does not say otherwise in that element's own style. A part with nothing to show for a
- * resource leaves its element empty, and takes no room. Never by `data-layout`: Clover
- * keys its own layouts on it (Items, the Panel and its sections), and this rule, outside
- * Clover's layer, would outweigh them there (2026-12-17: the Panel's sections were a
- * grid, a space between each heading and the next).
+ * resource leaves its element empty, and takes no room. A status region is never hidden:
+ * the Root's is empty until a move, then says where it led ("Item 2 of 3"), which a
+ * screen reader reads only of a region it had already (WCAG 4.1.3); it is out of sight,
+ * and takes no room either. Never by `data-layout`: Clover keys its own layouts on it
+ * (Items, the Panel and its sections), and this rule, outside Clover's layer, would
+ * outweigh them there (2026-12-17: the Panel's sections were a grid, a space between
+ * each heading and the next).
  */
 :is(clover-root, [data-plain]):not([hidden]) {
   display: grid;
@@ -157,7 +157,7 @@ main[data-room] {
   gap: var(--clover-space-m, 1rem);
 }
 
-:is(clover-root, [data-plain]) > :empty {
+:is(clover-root, [data-plain]) > :empty:not([role="status"]) {
   display: none;
 }
 
@@ -290,4 +290,134 @@ main[data-beside] {
  */
 img[data-asking-server] {
   visibility: hidden;
+}
+
+/*
+ * An export's files (`files.ts`), listed as Clover's Download part lists a work's
+ * (`Download.css`): a heading small, bold and muted; each file's name a press in the
+ * accent's text, underlined, where the host saves files, and in the text's color where it
+ * does not; its size and what it is muted; each file `m` from the next. Its contents, shown
+ * on a press, in a box with a hairline that scrolls, its lines wrapped so the box is never
+ * wider than the frame (WCAG 1.4.10). Each press is 24 pixels tall at the least (2.5.8)
+ * and ringed in the accent when focused, as Clover's fields are (2.4.7).
+ */
+.clover-files {
+  display: grid;
+  gap: var(--clover-space-m, 1rem);
+}
+
+.clover-files-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--clover-space-xs, 0.382rem) var(--clover-space-m, 1rem);
+}
+
+.clover-files-title {
+  color: var(--clover-color-primary-muted, #26292b);
+  font-size: var(--clover-text-s, 0.854rem);
+  font-weight: 700;
+}
+
+.clover-files-note,
+.clover-file-about,
+.clover-file-size {
+  color: var(--clover-color-primary-muted, #26292b);
+  font-size: var(--clover-text-s, 0.854rem);
+}
+
+/* The page's way online: the text's own color, its link underlined (WCAG 1.4.1). */
+.clover-files-online {
+  margin: 0;
+  font-size: var(--clover-text-s, 0.854rem);
+}
+
+.clover-files-online a {
+  color: inherit;
+  text-decoration-line: underline;
+  text-underline-offset: var(--clover-space-3xs, 0.146rem);
+}
+
+/* Read, never seen: the comma between a file's name and its size. */
+.clover-files-hidden {
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.clover-files-list {
+  display: grid;
+  gap: var(--clover-space-m, 1rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clover-file {
+  display: grid;
+  gap: var(--clover-space-2xs, 0.236rem);
+  min-width: 0;
+}
+
+.clover-file-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--clover-space-xs, 0.382rem);
+}
+
+.clover-file-name {
+  overflow-wrap: anywhere;
+}
+
+.clover-file-size {
+  font-variant-numeric: tabular-nums;
+}
+
+.clover-files-save {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--clover-color-accent-text, var(--clover-color-accent, #0065c3));
+  font: inherit;
+  text-align: start;
+  text-decoration-line: underline;
+  text-underline-offset: var(--clover-space-3xs, 0.146rem);
+  cursor: pointer;
+}
+
+.clover-file-contents > summary {
+  min-height: 24px;
+  color: var(--clover-color-primary-muted, #26292b);
+  font-size: var(--clover-text-s, 0.854rem);
+  cursor: pointer;
+}
+
+.clover-file-contents > pre {
+  box-sizing: border-box;
+  max-height: 16rem;
+  margin: var(--clover-space-2xs, 0.236rem) 0 0;
+  padding: var(--clover-space-s, 0.618rem);
+  overflow: auto;
+  border: 1px solid var(--clover-color-secondary-muted, #e6e8eb);
+  border-radius: var(--clover-radius, 3px);
+  font-size: var(--clover-text-s, 0.854rem);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+:is(
+  .clover-files-save,
+  .clover-files-online a,
+  .clover-file-contents > summary,
+  .clover-file-contents > pre
+):focus-visible {
+  outline: 2px solid var(--clover-color-accent, #0065c3);
+  outline-offset: 1px;
 }

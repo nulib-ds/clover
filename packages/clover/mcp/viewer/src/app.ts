@@ -39,6 +39,7 @@ import {
   type DisplaySource,
 } from "./displayed";
 import { buildView, viewIn } from "./elements";
+import { buildFiles, filesIn, type ListedFile, savedAs } from "./files";
 import {
   type MediaKind,
   type MediaOptions,
@@ -383,6 +384,13 @@ export const NOT_CONNECTED =
   "The viewer could not connect to this conversation.";
 export const LINK_NOT_OPENED = "That link was not opened.";
 export const FILE_NOT_SAVED = "That file was not saved.";
+export const FILES_NOT_SAVED = "Those files were not saved.";
+
+/**
+ * How long a file is waited for while the host asks the person where to save it: a
+ * person may take some time over the host's dialog, as Claude's guide for MCP Apps says.
+ */
+export const SAVE_WAIT = 600_000;
 
 /** What the app asks of the MCP Apps SDK's `App`: a test hands it a stand-in. */
 export type ViewerApp = Pick<
@@ -1350,6 +1358,24 @@ export const start = async (
     viewer.iiifContent = content;
   };
 
+  /**
+   * An export's files (`files.ts`), listed in place of what the last result showed: each
+   * saved by the host where it saves files, else its text to copy. Nothing IIIF is shown.
+   */
+  const list = (exported: ListedFile[]) => {
+    forget();
+    say("");
+    wear(null);
+    viewer = null;
+    place([buildFiles(doc, exported, canSave() ? saveFiles : null)], []);
+    publish();
+  };
+  const saveFiles = (files: ListedFile[]) =>
+    ask(
+      app.downloadFile(savedAs(files), { timeout: SAVE_WAIT }),
+      files.length > 1 ? FILES_NOT_SAVED : FILE_NOT_SAVED,
+    );
+
   /** A view: its elements built, each Root and Viewer in it followed. */
   const draw = (view: unknown, styling: Asked | null): boolean => {
     const built = buildView(view, doc);
@@ -1395,6 +1421,9 @@ export const start = async (
     const styling = stylingIn(result);
     const view = viewIn(result);
     if (view && draw(view, styling)) return;
+    // An export's files, where the result holds them.
+    const exported = filesIn(result);
+    if (exported) return list(exported);
     const content = contentOf(result);
     if (content) show(content, styling);
     else if (!onPage.length) say(NO_CONTENT);
@@ -1434,16 +1463,19 @@ export const start = async (
     if (!canSave()) return open(link);
     const title = link.textContent?.replace(/\s+/g, " ").trim();
     ask(
-      app.downloadFile({
-        contents: [
-          {
-            type: "resource_link",
-            uri: link.href,
-            name: fileName(link),
-            ...(title && { title }),
-          },
-        ],
-      }),
+      app.downloadFile(
+        {
+          contents: [
+            {
+              type: "resource_link",
+              uri: link.href,
+              name: fileName(link),
+              ...(title && { title }),
+            },
+          ],
+        },
+        { timeout: SAVE_WAIT },
+      ),
       FILE_NOT_SAVED,
     );
   };

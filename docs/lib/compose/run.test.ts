@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { exportLayout } from "./export";
 import { Refused } from "./read-resource";
-import { ENGINE_TOOLS, isEngineTool, runTool } from "./run";
+import { ENGINE_TOOLS, isEngineTool, layoutGiven, runTool } from "./run";
 import { structureOf } from "./structure";
 import { suggest } from "./suggest";
 import { type Composed, compose } from "./write";
@@ -109,6 +110,7 @@ describe("runTool", () => {
     expect([...ENGINE_TOOLS]).toEqual([
       "clover_suggest_layout",
       "clover_compose_layout",
+      "clover_export_layout",
     ]);
     expect(ENGINE_TOOLS.every(isEngineTool)).toBe(true);
     // A preview is drawn on a page.
@@ -131,6 +133,51 @@ describe("runTool", () => {
     expect(
       await runTool("clover_compose_layout", { ...layout, flavor: "html" }),
     ).toEqual(compose(layout, "html"));
+    const asked = { ...layout, formats: ["react", "json"], title: "A book" };
+    expect(await runTool("clover_export_layout", asked)).toEqual(
+      exportLayout(asked),
+    );
+  });
+
+  /*
+   * A preview takes its layout by name and answers with one (Clover for MCP servers'),
+   * while these take a layout's fields by themselves: handed on as it came, it failed.
+   */
+  it("reads a layout given by its name as one given by itself", async () => {
+    const layout = {
+      resource: ADDRESS,
+      parts: [{ part: "Label" }, { part: "Body" }],
+    };
+    for (const flavor of ["react", "html"])
+      expect(
+        await runTool("clover_compose_layout", { layout, flavor }),
+      ).toEqual(await runTool("clover_compose_layout", { ...layout, flavor }));
+    const asked = { formats: ["html", "json"], title: "A book" };
+    expect(await runTool("clover_export_layout", { layout, ...asked })).toEqual(
+      await runTool("clover_export_layout", { ...layout, ...asked }),
+    );
+    // What is said beside it stands before its own, as a saved layout has its title.
+    expect(
+      await runTool("clover_export_layout", {
+        layout: { ...layout, title: "As it was saved" },
+        ...asked,
+      }),
+    ).toEqual(await runTool("clover_export_layout", { ...layout, ...asked }));
+    expect(layoutGiven({ layout, resource: "another" })).toEqual({
+      ...layout,
+      resource: "another",
+    });
+    // Wrong in it is wrong where it is, and what is no layout is told so.
+    expect(
+      await runTool("clover_compose_layout", {
+        layout: { parts: [{ part: "Nope" }] },
+      }),
+    ).toMatchObject({ ok: false, issues: [{ at: "parts[0].part" }] });
+    for (const layout of ["parts", 5, null, [{ part: "Body" }]])
+      expect(
+        await runTool("clover_compose_layout", { layout }),
+        JSON.stringify(layout),
+      ).toMatchObject({ ok: false });
   });
 
   it("takes whatever it is given, and answers what is wrong with it", async () => {
@@ -144,6 +191,9 @@ describe("runTool", () => {
     });
     expect(
       await runTool("clover_compose_layout", { parts: [{ part: "Nope" }] }),
+    ).toMatchObject({ ok: false, issues: [{ at: "parts[0].part" }] });
+    expect(
+      await runTool("clover_export_layout", { parts: [{ part: "Nope" }] }),
     ).toMatchObject({ ok: false, issues: [{ at: "parts[0].part" }] });
   });
 

@@ -20,8 +20,10 @@ import { GROUPS } from "./compose/capabilities";
 import { catalog } from "./compose/catalog";
 import { overview } from "./compose/suggest";
 import { publishedAddress } from "./live-code";
+import { MCP_ADDRESS } from "./mcp-server";
 import { RESOURCES } from "./part-demo-resources";
 import { siteUrl } from "./site";
+import { SITE_NAV } from "./site-nav";
 
 // Nextra's page map is the site's build's: here `llms.txt` is written from the menu alone,
 // its pages without their descriptions, which is all these tests read of them.
@@ -47,6 +49,42 @@ describe("the docs' folders", () => {
         listed,
         `content/docs/${folder}/ has a menu: add it to FOLDERS in docs/lib/agents.ts`,
       ).toContain(folder);
+  });
+});
+
+/*
+ * Until they have been walked through in Claude and ChatGPT (Mat, 2026-12-21: "I'm not
+ * ready. we need some end to end tests. lets hide ai/mcp pages for now"), AI + MCP and the
+ * pages under it are at their addresses alone. Each place that would list them is here, so
+ * none is left out as they are hidden, nor as they come back.
+ */
+describe("AI + MCP and the pages under it, hidden for now", () => {
+  it("are out of the menu and the navbar", () => {
+    expect(docsMenu.agents).toMatchObject({ display: "hidden" });
+    expect(SITE_NAV.map(({ href }) => href)).toEqual([
+      "/docs/viewer",
+      "/docs/composing",
+    ]);
+  });
+
+  // `searchable: false` keeps a page out of search, the sitemap and the Markdown, and has
+  // search engines leave it out (`page.tsx`, `publishedPages`).
+  it("are each out of search and the sitemap", () => {
+    const pages = readdirSync(join(DOCS, "agents")).filter((file) =>
+      file.endsWith(".mdx"),
+    );
+    expect(pages.length).toBeGreaterThan(3);
+    for (const file of pages)
+      expect(
+        readFileSync(join(DOCS, "agents", file), "utf8").split("\n---\n")[0],
+        `content/docs/agents/${file} is not \`searchable: false\``,
+      ).toMatch(/^searchable: false$/m);
+  });
+
+  it("are not in llms.txt, nor is the server's address", async () => {
+    const text = await llmsTxt();
+    expect(text).not.toContain("/docs/agents");
+    expect(text).not.toContain(MCP_ADDRESS);
   });
 });
 
@@ -357,8 +395,8 @@ describe("the guide the package carries", () => {
     const routes = pages.map((page) => page.route);
     for (const route of ["/docs", "/docs/viewer", "/docs/composing"])
       expect(routes).toContain(route);
-    // Not the hidden (Build with an agent, AI + MCP, until Clover's MCP server has its
-    // address; Mocks), a component's (linked where the guide names its part), or 3.x's.
+    // Not the hidden (AI + MCP, until it has been walked through in Claude and ChatGPT;
+    // Mocks), a component's (linked where the guide names its part), or 3.x's.
     for (const route of [
       "/docs/agents",
       "/docs/mocks",

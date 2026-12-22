@@ -5,6 +5,7 @@ import { codeLines, textOf } from "docs/lib/live-code";
 import { sideOf } from "./arrange";
 import { checkLayout } from "./layout";
 import { BESIDE, COMPONENT, DEFAULT_RESOURCE, compose, treeOf } from "./write";
+import { encodeContentState } from "../../../packages/clover/src/core/content-state";
 import { SPECS } from "../../../packages/clover/src/web-components/specs";
 
 const URL = "https://example.org/iiif/manifest.json";
@@ -617,6 +618,41 @@ describe("compose", () => {
   it("reads, with no resource, the book the docs' examples read", () => {
     expect(DEFAULT_RESOURCE).toBe(DEFAULT_URL);
     expect(code({ parts: [{ part: "Label" }] }).code).toContain(DEFAULT_URL);
+  });
+
+  it("writes a content state given as JSON as data, and one encoded as it is", () => {
+    const state = {
+      id: `${URL}/canvas/2#content-state`,
+      type: "Annotation",
+      motivation: ["contentState"],
+      target: {
+        id: `${URL}/canvas/2`,
+        type: "Canvas",
+        partOf: [{ id: URL, type: "Manifest" }],
+      },
+    };
+    // As an object or its text: in quotes, its own would end the prop it is in.
+    for (const resource of [state, JSON.stringify(state, null, 2)]) {
+      const { code: react } = code({ resource, viewer: {} });
+      const declared = /^const resource = (\{[\s\S]*?^\});$/m.exec(react);
+      expect(declared, react).not.toBeNull();
+      expect(new Function(`return ${declared![1]};`)()).toEqual(state);
+      expect(react).toContain("return <Viewer iiifContent={resource} />;");
+      // HTML says it where it is read.
+      expect(code({ resource, viewer: {} }, "html").code).toContain(
+        `iiif-content='${JSON.stringify(state)}'`,
+      );
+    }
+    // Beside an address, by its place among them.
+    const beside = code({ resources: [URL, state], parts: [{ part: "Body" }] });
+    expect(beside.code).toContain(`<Clover.Root iiifContent="${URL}">`);
+    expect(beside.code).toContain("const resource2 = {");
+    expect(beside.code).toContain("<Clover.Root iiifContent={resource2}>");
+    // As a link carries one, it is text, and stays so.
+    const encoded = encodeContentState(state);
+    const { code: linked } = code({ resource: encoded, viewer: {} });
+    expect(linked).toContain(`iiifContent="${encoded}"`);
+    expect(linked).not.toContain("const ");
   });
 
   it("gives back what is wrong, and no code, for a layout that does not hold", () => {

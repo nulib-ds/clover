@@ -31,6 +31,7 @@ export {
   type ReadJson,
   Refused,
   addressOf,
+  jsonOf,
   readJson,
   structureRead,
   wholeOf,
@@ -39,6 +40,7 @@ export {
   type EngineTool,
   ENGINE_TOOLS,
   isEngineTool,
+  layoutGiven,
   runTool,
 } from "docs/lib/compose/run";
 /*
@@ -52,7 +54,9 @@ export {
   readNeeds,
 } from "docs/lib/compose/suggest";
 export { findPart, findTemplate } from "docs/lib/compose/catalog";
-export { writeLayout } from "docs/lib/compose/write";
+export { treeOf, writeLayout } from "docs/lib/compose/write";
+// The files a layout is exported as, which the service records a call's by.
+export { EXPORT_FORMATS } from "docs/lib/compose/export";
 export {
   type CodeNode,
   type CodeTree,

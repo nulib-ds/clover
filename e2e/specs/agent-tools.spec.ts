@@ -65,6 +65,7 @@ test("registers each tool as the draft has it, read-only but the preview", async
       "Write a Clover layout's code",
       { readOnlyHint: true },
     ],
+    ["clover_export_layout", "Export a Clover layout", { readOnlyHint: true }],
     [
       "clover_preview_layout",
       "Preview a Clover layout",
@@ -77,8 +78,8 @@ test("registers each tool as the draft has it, read-only but the preview", async
   expect(tools[0].description).toMatch(
     /^Start here\. Clover shows IIIF images, video, audio, 3D models and text, with annotations, comparing/,
   );
-  // Kept from an agent until all three were there, the hold let go once (`ready.ts`).
-  await expect.poll(() => holds(page)).toEqual([{ settled: true, tools: 3 }]);
+  // Kept from an agent until all four were there, the hold let go once (`ready.ts`).
+  await expect.poll(() => holds(page)).toEqual([{ settled: true, tools: 4 }]);
 });
 
 test("tells agents what Clover handles in llms.txt, ahead of the docs' menu", async ({
@@ -96,6 +97,7 @@ test("tells agents what Clover handles in llms.txt, ahead of the docs' menu", as
   for (const name of [
     "clover_suggest_layout",
     "clover_compose_layout",
+    "clover_export_layout",
     "clover_preview_layout",
   ])
     expect(text).toContain(`- \`${name}\` (`);
@@ -147,7 +149,24 @@ test("keeps the tools as the reader moves through the docs", async ({
     now: (window as unknown as { __tools: Map<string, unknown> }).__tools.size,
     ever: (window as unknown as { __registered: string[] }).__registered.length,
   }));
-  expect(registered).toEqual({ now: 3, ever: 3 });
+  expect(registered).toEqual({ now: 4, ever: 4 });
+});
+
+test("exports a layout as files, from the page's own engine", async ({
+  page,
+}) => {
+  await open(page, "/docs/composing");
+  const exported = (await call(page, "clover_export_layout", {
+    parts: [{ part: "Label" }, { part: "Body" }],
+    formats: ["react", "html"],
+    title: "A page",
+  })) as { ok: boolean; files: { path: string; content: string }[] };
+  expect(exported.ok).toBe(true);
+  expect(exported.files.map(({ path }) => path)).toEqual([
+    "index.html",
+    "CloverLayout.jsx",
+  ]);
+  expect(exported.files[0].content).toContain("<title>A page</title>");
 });
 
 test("writes a layout's code, or says what is wrong and how to put it right", async ({
@@ -918,9 +937,120 @@ test("previews what sits beside the Body with its toggle, shut by a press or a d
   expect(await violations(page)).toEqual([]);
 });
 
-test("previews on Build with an agent, in the page's own example", async ({
+test("previews a Panel opened on the section a layout names, another shown as it is chosen", async ({
   page,
 }) => {
+  await open(page, "/docs/composing");
+  expect(
+    await call(page, "clover_preview_layout", {
+      layout: {
+        parts: [
+          { part: "Body" },
+          {
+            part: "Panel",
+            props: { sections: ["about", "contents"], value: "contents" },
+          },
+        ],
+      },
+    }),
+  ).toMatchObject({ ok: true });
+  const preview = page.getByRole("group", { name: "Preview from your agent" });
+  const contents = preview.getByRole("tab", { name: "Contents" });
+  const about = preview.getByRole("tab", { name: "About" });
+  // Open where the layout says, as its element opens there.
+  await expect(contents).toHaveAttribute("aria-selected", "true");
+  // And another section as its tab is pressed: drawn with `value`, as the layout names it,
+  // the Panel would hold the one it opened on, so it is drawn with `defaultValue`.
+  await about.click();
+  await expect(about).toHaveAttribute("aria-selected", "true");
+  await expect(contents).toHaveAttribute("aria-selected", "false");
+  await expect(preview.getByRole("tabpanel", { name: "About" })).toBeVisible();
+  // By the keyboard too: the arrow keys move between the tabs.
+  await about.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(contents).toHaveAttribute("aria-selected", "true");
+});
+
+/*
+ * What React's code for a layout holds as state (`write.ts`), the preview holds too: a
+ * Panel closed by its own button, and an Inset expanded as it is pressed.
+ */
+test("previews a Panel its own button closes, and an Inset a press expands", async ({
+  page,
+}) => {
+  await open(page, "/docs/composing");
+  const preview = page.getByRole("group", { name: "Preview from your agent" });
+  expect(
+    await call(page, "clover_preview_layout", {
+      layout: {
+        parts: [
+          {
+            part: "Body",
+            children: [{ part: "PanelToggle", props: { controls: "info" } }],
+          },
+          {
+            part: "Panel",
+            props: { id: "info", sections: ["about"], closable: true },
+          },
+        ],
+      },
+    }),
+  ).toMatchObject({ ok: true });
+  const toggle = preview.getByRole("button", { name: "More information" });
+  const close = preview.getByRole("button", {
+    name: "Close information panel",
+  });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  // Closed, focus goes to the toggle that opens it again (WCAG 2.4.3).
+  await close.focus();
+  await page.keyboard.press("Enter");
+  await expect(close).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(close).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+  // With no toggle, the Panel itself goes.
+  expect(
+    await call(page, "clover_preview_layout", {
+      layout: {
+        parts: [
+          { part: "Body" },
+          { part: "Panel", props: { sections: ["about"], closable: true } },
+        ],
+      },
+    }),
+  ).toMatchObject({ ok: true });
+  await expect(toggle).toHaveCount(0);
+  await close.click();
+  await expect(close).toBeHidden();
+
+  // An Inset shows what it holds small, in a box, until it is pressed: then as it is.
+  expect(
+    await call(page, "clover_preview_layout", {
+      layout: {
+        parts: [
+          {
+            part: "Inset",
+            props: { label: "Expand thumbnail" },
+            children: [{ part: "Thumbnail" }],
+          },
+          { part: "Body" },
+        ],
+      },
+    }),
+  ).toMatchObject({ ok: true });
+  const expand = preview.getByRole("button", { name: "Expand thumbnail" });
+  await expect(preview.locator(".clover-inset")).toHaveCount(1);
+  await expand.focus();
+  await page.keyboard.press("Enter");
+  await expect(expand).toHaveCount(0);
+  await expect(preview.locator(".clover-inset")).toHaveCount(0);
+  await expect(preview.locator(".clover-thumbnail")).toBeVisible();
+});
+
+test("previews on AI + MCP, in the page's first example", async ({ page }) => {
   await open(page, "/docs/agents");
   expect(
     await call(page, "clover_preview_layout", { capability: "metadata" }),
@@ -931,9 +1061,87 @@ test("previews on Build with an agent, in the page's own example", async ({
     .getByRole("button", { name: "Show this page's example" })
     .click();
   await expect(preview).toHaveCount(0);
+  // Present's example again: Hokusai's Thirty-six Views of Mount Fuji in the Gallery, its
+  // title under Present's `h2`.
   await expect(
-    page.getByRole("group", { name: "Example" }).getByRole("listbox"),
+    page.getByRole("group", { name: "Example" }).getByRole("heading", {
+      name: "Thirty-six Views of Mount Fuji",
+      level: 3,
+    }),
+  ).toBeVisible({ timeout: 20_000 });
+
+  // Another of the page's examples chosen, while a preview has the place of Present's:
+  // choosing one puts the preview away, so Present shows what was chosen, James Turner's
+  // AnnotationPage in the Gallery.
+  expect(
+    await call(page, "clover_preview_layout", { capability: "metadata" }),
+  ).toMatchObject({ ok: true, shows: "Metadata" });
+  await expect(preview.locator("dl").first()).toBeVisible();
+  const examples = page.getByRole("radiogroup", { name: "Example" });
+  await examples.locator("label", { hasText: "James Turner" }).click();
+  await expect(
+    examples.getByRole("radio", { name: /^James Turner/ }),
+  ).toBeChecked();
+  await expect(preview).toHaveCount(0);
+  await expect(
+    page.getByRole("group", { name: "Example" }).getByRole("heading", {
+      name: "James Turner",
+      exact: true,
+      level: 3,
+    }),
+  ).toBeVisible({ timeout: 20_000 });
+});
+
+test("shows the example chosen on AI + MCP in each place Clover is used", async ({
+  page,
+}) => {
+  await open(page, "/docs/agents");
+  const examples = page.getByRole("radiogroup", { name: "Example" });
+  const pictured = (name: string) =>
+    examples.locator("label", { hasText: name }).locator("img");
+  // Each of Use Clover MCP's cards has a scene, of a place of its own.
+  const scenes = page.locator("[data-scene]");
+  await expect(scenes).toHaveCount(4);
+  expect(
+    await scenes.evaluateAll((all) =>
+      all.map((scene) => scene.getAttribute("data-scene")),
+    ),
+  ).toEqual(["conversation", "page", "docs", "server"]);
+  // Hokusai's until another is chosen: the picker's own picture, so it loads once.
+  const hokusai = await pictured("Hokusai").getAttribute("src");
+  expect(hokusai).toBeTruthy();
+  for (const scene of await scenes.all())
+    await expect(scene.locator("img")).toHaveAttribute("src", hokusai!);
+  await examples.locator("label", { hasText: "James Turner" }).click();
+  const turner = await pictured("James Turner").getAttribute("src");
+  expect(turner).not.toBe(hokusai);
+  for (const scene of await scenes.all())
+    await expect(scene.locator("img")).toHaveAttribute("src", turner!);
+
+  // A scene is decoration: no part of what is read, and nothing in it takes focus
+  // (WCAG 1.1.1, 2.1.1), so a card reads as its title, its words and its link.
+  for (const scene of await scenes.all()) {
+    await expect(scene).toHaveAttribute("aria-hidden", "true");
+    await expect(scene.locator("img")).toHaveAttribute("alt", "");
+    await expect(
+      scene.locator("a, button, input, select, textarea, [tabindex]"),
+    ).toHaveCount(0);
+  }
+  const card = page
+    .getByRole("heading", { name: /Add Clover to Claude or ChatGPT\./ })
+    .locator("xpath=ancestor::article[1]");
+  const read = await card.ariaSnapshot();
+  expect(read).toContain("Add Clover to Claude or ChatGPT.");
+  expect(read).toContain("Add it to Claude or ChatGPT");
+  expect(read).not.toContain("Preview a Clover layout");
+  // Its action word under the hero's stroke, which is no part of what is read: the
+  // heading reads whole, its label first, in whatever case its style sets.
+  await expect(
+    card.getByRole("heading", {
+      name: /^For research\s*: Add Clover to Claude or ChatGPT\.$/i,
+    }),
   ).toBeVisible();
+  await expect(card.locator("h3 [aria-hidden='true']")).toHaveCount(1);
 });
 
 test("previews the Viewer on its page, and refuses a page with no example", async ({
