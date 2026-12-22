@@ -509,11 +509,13 @@ test.describe("transport", () => {
     );
     await expect(menu).toBeVisible();
     expect(await inBody(menu)).toBe(true);
-    // Opening focuses the frame showing, the first: it is in the Body, not hidden
-    // above it (WCAG 2.4.11).
-    const first = menu.locator(".clover-canvas-menu-item").first();
-    await expect(first.locator("input")).toBeFocused();
-    expect(await inBody(first)).toBe(true);
+    // Opening focuses the frame showing, the first or whichever the animation had reached:
+    // it is in the Body, not hidden above it (WCAG 2.4.11).
+    const showing = menu
+      .locator(".clover-canvas-menu-item")
+      .filter({ has: page.locator("input:checked") });
+    await expect(showing.locator("input")).toBeFocused();
+    expect(await inBody(showing)).toBe(true);
   });
 
   test("marks a toggle that is on with more than its fill (WCAG 1.4.1)", async ({

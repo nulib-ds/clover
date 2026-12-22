@@ -32,9 +32,11 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   0.3 kB to Document in React, and next to nothing elsewhere.
 
   With the other changes here, budgets raised to the next 50 B over what is measured
-  (`build/size-budget.json`): the Document template 94,000 B gzip, 114,250 to first view;
-  a recording's first view 57,650; `<clover-viewer>` 142,300, and 162,900 in Document; the
-  layout page 140,200; and a `<clover-canvas>` alone 98,700.
+  (`build/size-budget.json`): the Document template 94,000 B gzip; to first view, Default
+  106,350, Document 114,300 and a recording 57,650; `templates.css` 5,800;
+  `<clover-viewer>` 142,350, 162,950 in Document and 145,950 in the Gallery, its own entry
+  117,700; the composed and layout pages 115,300 and 140,250; and a `<clover-canvas>`
+  alone 98,700.
 
 - **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
   Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved
@@ -62,6 +64,23 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   It adds about 0.1 kB gzip to each part with such a list (Annotations, Contents, Search
   and Transcript), and next to nothing to a template.
+
+- **Focus shows on Document's pages, and on an item of your own, in browsers without
+  `:has()`.** Chrome and Edge before 105 and Firefox before 121 do not read that selector,
+  and two controls had their focus ring by it alone: the page in view among Document's
+  pages, and an item of `Items` you render yourself (`renderItem`). With a keyboard, there
+  was no telling when focus was on either. In those browsers Document's page now keeps the
+  Canvas's own ring, inside its edge, and an item of your own has its ring in every one.
+  Where `:has()` is read, both look as they did. Nothing to change.
+
+- **Focus on a Canvas shows in a contrast theme.** In Windows' contrast themes (forced
+  colors) the ring round a focused Canvas lay under its picture, so it could not be seen
+  wherever the picture reached the Body's edge: zoomed in, or in a Body of the picture's
+  own shape. It now lies over the picture, a band of the theme's text color outside one of
+  its background, so one of them shows on any picture. The same goes for a recording's
+  player, and under `base.css`. Nothing to change.
+
+  With the rings above, it adds next to nothing to what a page loads.
 
 ## [4.16.6] - 2026-12-22
 

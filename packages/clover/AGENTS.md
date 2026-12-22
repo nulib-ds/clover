@@ -1945,14 +1945,27 @@ input:focus-visible ~ .clover-tip`, `ui/Tip.css`) and a player's copy of the
     viewport's ring (`Player.css`). The map's ring, on the box around MapLibre's canvas,
     has one band on the canvas itself where `:has()` is not read (`@supports not
 selector(:has(*))`, `Map.css`), as the field's pill has its query's own ring
-    (`FieldPill.css`). Each rule that hides such an input keeps `opacity: 0` and its
-    offsets in one rule, so `base.css` leaves all of it out and the browser's control
-    stays in sight there (`drawnByTheLook`): an offset in a rule of its own came into
-    `base.css` and stretched the browser's radio across its row. `e2e/specs/without-has.spec.ts`
+    (`FieldPill.css`). And a ring is taken away only where what stands in for it shows
+    (N70, 2026-12-22): among Document's pages the accent's ring round the page's pictures
+    takes `:has()`, so the Canvas's own goes only inside `@supports selector(:has(*))`
+    (`Document.css`); and an item of a page's own (`renderItem`), with no pictures to
+    ring, is found by its Items' `data-own`, never by what it lacks (`Items.css`). Each
+    rule that hides such an input keeps `opacity: 0` and its offsets in one rule, so
+    `base.css` leaves all of it out and the browser's control stays in sight there
+    (`drawnByTheLook`): an offset in a rule of its own came into `base.css` and stretched
+    the browser's radio across its row. `e2e/specs/without-has.spec.ts`
     reads the page's stylesheets as such a browser does (`asIfNoHas`: a rule needing
     `:has()` dropped, but for an argument of a forgiving `:is()` or `:where()`, and
     `@supports not selector(:has(*))` applied), then takes each control's focus by Tab;
     a new control that hides its input is checked there.
+  - **A view's ring lies over what it shows** (N70, 2026-12-22; WCAG 2.4.7, 1.4.11). It is
+    on an `::after` over the picture, as inset shadows; and in forced colors, where no
+    shadow is drawn and a picture keeps its colors, as an outline over a border on that
+    same `::after` (`CanvasText` outside `Canvas`, so one shows on any picture). An outline
+    on the view itself is painted under whatever is positioned in it: the Canvas's went
+    under its picture. A computed style said it was there, so `e2e/specs/focus.spec.ts`
+    reads the pixels (`edge.ts`), and `src/styles/rings.test.ts` holds each such ring in
+    the stylesheets to it.
   - **A row comes to rest whole in sight** (WCAG 2.4.11; Search's results, a
     Transcript's cues, a Canvas's menu). A browser brings what takes focus only so far,
     each in its own way: Firefox moves nothing for a row in sight in part, so a row's

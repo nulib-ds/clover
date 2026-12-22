@@ -685,7 +685,7 @@ describe("Items standalone", () => {
   });
 
   it("renders an item of your own", () => {
-    render(
+    const { container, rerender } = render(
       <Clover.Items
         items={collection.items}
         renderItem={(item) => <span>custom {item.id}</span>}
@@ -694,6 +694,11 @@ describe("Items standalone", () => {
     expect(
       screen.getByText("custom https://example.org/m2"),
     ).toBeInTheDocument();
+    // What its focus ring goes by (`Items.css`; WCAG 2.4.7): it has no pictures to ring.
+    const list = container.querySelector(".clover-items");
+    expect(list).toHaveAttribute("data-own", "");
+    rerender(<Clover.Items items={collection.items} />);
+    expect(list).not.toHaveAttribute("data-own");
   });
 
   // Wellcome's `thumbs` services give the protected image service as their `@id`, which
