@@ -16,6 +16,7 @@ export {
   checkLayout,
   isViewer,
   resourceText,
+  unread,
 } from "docs/lib/compose/layout";
 export {
   type Fitted,

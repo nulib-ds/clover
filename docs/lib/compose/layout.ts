@@ -166,9 +166,12 @@ export function closest(name: string, names: readonly string[]) {
   let least = Math.max(2, Math.floor(name.length / 3)) + 1;
   for (const each of names) {
     const other = each.toLowerCase();
-    if (other.includes(lower) || lower.includes(other)) return each;
+    // A name of a letter or two is in many that mean something else: "at" in "format".
+    const shorter = Math.min(lower.length, other.length);
+    if (shorter > 2 && (other.includes(lower) || lower.includes(other)))
+      return each;
     const apart = distance(lower, other);
-    if (apart < least) [best, least] = [each, apart];
+    if (apart < least && apart < shorter) [best, least] = [each, apart];
   }
   return best;
 }
@@ -193,6 +196,41 @@ const didYouMean = (name: string, names: readonly string[]) => {
   const near = closest(name, names);
   return near ? ` Did you mean \`${near}\`?` : "";
 };
+
+/**
+ * What is given and read by nothing: an error for each such key, at its place, naming the
+ * keys that are taken there, and the one it was likely meant for. Dropped without a word,
+ * a key is answered as if it had been read: a region given where no place takes one marked
+ * the whole Canvas, and the answer said it held (2026-12-21). `takes` is each key with
+ * what it holds, or `""` where its name says enough. A key given nothing (`null`) is not
+ * given.
+ */
+export function unread(
+  given: Record<string, unknown>,
+  at: string,
+  whose: string,
+  takes: Record<string, string>,
+): Issue[] {
+  const has = (key: string) => given[key] !== undefined && given[key] !== null;
+  const names = Object.keys(takes);
+  const said = names.map((name) =>
+    takes[name] ? `\`${name}\` (${takes[name]})` : `\`${name}\``,
+  );
+  const listed =
+    said.length > 1
+      ? `${said.slice(0, -1).join(", ")} and ${said.at(-1)}`
+      : said[0];
+  return Object.keys(given)
+    .filter((key) => has(key) && !names.includes(key))
+    .map((key) => ({
+      level: "error" as const,
+      at: at ? `${at}.${key}` : key,
+      says: `${whose} takes ${listed}, and nothing else.${didYouMean(
+        key,
+        names.filter((name) => !has(name)),
+      )}`,
+    }));
+}
 
 /** A name's possessive: "The Root's", "Items'". */
 const possessive = (name: string) =>

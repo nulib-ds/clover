@@ -394,6 +394,22 @@ describe("a place, checked against the resource", () => {
       ]);
   });
 
+  it("refuses a key no place takes, naming those it does, and never ends as the Canvas, whole", () => {
+    for (const key of ["xywh", "bbox", "at", "regoin"]) {
+      const { place, issues } = placed({ [key]: [0, 0, 10, 10] });
+      expect(place, key).toBeUndefined();
+      expect(issues, key).toEqual([
+        {
+          level: "error",
+          at: `at.${key}`,
+          says: `A place takes \`canvas\` (1 is the first, or its id), \`region\` ([x, y, width, height]) and \`time\` (seconds, or [from, to]), and nothing else.${key === "regoin" ? " Did you mean `region`?" : ""}`,
+        },
+      ]);
+    }
+    // Given nothing, it is not given.
+    expect(placed({ canvas: 2, xywh: null }).issues).toEqual([]);
+  });
+
   it("repeats none of a resource's own words in what it says", () => {
     const marked = placesOf(
       {
@@ -455,6 +471,94 @@ describe("an annotation made in the conversation, checked", () => {
       container: PLACES.containers[0],
       text: "A video.",
     });
+  });
+
+  it("has its place in an `at` of its own as readily as beside its text", () => {
+    const region = [120, 80, 200, 180];
+    for (const place of [
+      { region },
+      { canvas: 1, region },
+      { canvas: 2, region },
+      { time: [42, 50] },
+      { canvas: 1, region, time: 42 },
+    ]) {
+      const beside = annotated({ text: "a", ...place });
+      expect(beside.annotation).toBeDefined();
+      expect(
+        annotated({ text: "a", at: place }),
+        JSON.stringify(place),
+      ).toEqual(beside);
+    }
+    // Some of it in each, and one thing written two ways.
+    expect(
+      annotated({ text: "a", canvas: 2, at: { region } }).annotation,
+    ).toMatchObject({ container: PLACES.containers[1], region });
+    expect(
+      annotated({
+        text: "a",
+        canvas: VIDEO,
+        region: "xywh=120,80,200,180",
+        time: 42,
+        at: { canvas: 1, region, time: [42] },
+      }).issues,
+    ).toEqual([]);
+  });
+
+  it("is refused where its `at` and what is beside its text differ, or its `at` does not hold", () => {
+    const at = (given: unknown) => {
+      const { annotation, issues } = annotated(given);
+      expect(annotation, JSON.stringify(given)).toBeUndefined();
+      return issues.map((issue) => issue.at);
+    };
+    const { issues } = annotated({
+      text: "a",
+      region: [0, 0, 10, 10],
+      at: { region: [0, 0, 20, 20] },
+    });
+    expect(issues).toEqual([
+      {
+        level: "error",
+        at: "annotations[0].at.region",
+        says: "`region` is given twice, in `at` and beside `text`, and the two differ: give it once.",
+      },
+    ]);
+    expect(at({ text: "a", canvas: 1, at: { canvas: 2 } })).toEqual([
+      "annotations[0].at.canvas",
+    ]);
+    expect(at({ text: "a", at: { region: [0, 0, 900, 10] } })).toEqual([
+      "annotations[0].at.region",
+    ]);
+    expect(at({ text: "a", at: { at: { region: [0, 0, 1, 1] } } })).toEqual([
+      "annotations[0].at.at",
+    ]);
+    expect(at({ text: "a", at: "the mountain" })).toEqual([
+      "annotations[0].at",
+    ]);
+  });
+
+  it("refuses every other key, at its place, and marks nothing", () => {
+    for (const key of [
+      "place",
+      "xywh",
+      "bbox",
+      "target",
+      "start",
+      "end",
+      "t",
+    ]) {
+      const { annotation, issues } = annotated({ text: "a", [key]: "0,0,1,1" });
+      expect(annotation, key).toBeUndefined();
+      expect(issues, key).toEqual([
+        {
+          level: "error",
+          at: `annotations[0].${key}`,
+          says: "An annotation takes `text`, `language`, `at` (its place), `canvas` (1 is the first, or its id), `region` ([x, y, width, height]) and `time` (seconds, or [from, to]), and nothing else.",
+        },
+      ]);
+    }
+    expect(
+      annotated({ text: "a", regoin: [0, 0, 1, 1] }).issues[0].says,
+    ).toMatch(/Did you mean `region`\?$/);
   });
 
   it("needs its text, within what a view takes", () => {

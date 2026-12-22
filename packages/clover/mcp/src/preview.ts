@@ -210,7 +210,7 @@ export const previewTool = (): ToolDefinition => {
           type: "array",
           items: { type: "object" },
           description:
-            'Annotations of your own, each { "text": "…" } with a place as `at` gives one. With no `at`, it opens at the first. Nothing is written to the resource.',
+            'Yours: { "text": "…", "canvas": 2, "region": [x, y, width, height], "time": [from, to] } each. With no `at`, it opens at the first. None are saved.',
         },
         compare: {
           type: "array",

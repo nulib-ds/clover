@@ -25,7 +25,7 @@
  * to the Canvas's own pixels, and a time is one it has.
  */
 import { parseAnnotationTarget } from "../../src/core/annotations";
-import type { Issue } from "./engine";
+import { type Issue, unread } from "./engine";
 import { asList, asRecord, itemsOf, resourceId, resourceType } from "./iiif";
 
 export type ContainerType = "Canvas" | "Timeline" | "Scene";
@@ -299,10 +299,30 @@ const timeOf = (value: unknown): number[] | undefined => {
 /** Seconds, to the hundredth, as a fragment writes them. */
 const seconds = (value: number) => String(Math.round(value * 100) / 100);
 
+/** What a place takes, each as it is given. */
+const PLACE_TAKES = {
+  canvas: "1 is the first, or its id",
+  region: "[x, y, width, height]",
+  time: "seconds, or [from, to]",
+};
+type PlaceKey = keyof typeof PLACE_TAKES;
+const PLACE_KEYS = Object.keys(PLACE_TAKES) as PlaceKey[];
+
+/** And an annotation: its words, and its place, beside them or in an `at` of its own. */
+const ANNOTATION_TAKES = {
+  text: "",
+  language: "",
+  at: "its place",
+  ...PLACE_TAKES,
+};
+
+const isGiven = (value: unknown) => value !== undefined && value !== null;
+
 /**
  * A place as an answer gives it, checked against the resource: its container, and the
  * region and time where it names them. What does not hold is added to `issues`, each
- * with where it is (`at`) and how to put it right.
+ * with where it is (`at`) and how to put it right, and so is a key no place takes: a
+ * place that is not read never ends as the Canvas, whole.
  */
 export function placeOf(
   given: unknown,
@@ -310,16 +330,32 @@ export function placeOf(
   places: Places,
   issues: Issue[],
 ): Placed | undefined {
+  const input = asRecord(given);
+  if (!input) {
+    issues.push({
+      level: "error",
+      at,
+      says: 'A place is an object: { "canvas": 2, "region": [x, y, width, height], "time": [from, to] }, each where it applies.',
+    });
+    return undefined;
+  }
+  const loose = unread(input, at, "A place", PLACE_TAKES);
+  issues.push(...loose);
+  const placed = placedIn(input, (key) => `${at}.${key}`, places, issues);
+  return loose.length ? undefined : placed;
+}
+
+/** A place's own keys, checked: `at` says where each was given. */
+function placedIn(
+  input: Partial<Record<PlaceKey, unknown>>,
+  at: (key: PlaceKey) => string,
+  places: Places,
+  issues: Issue[],
+): Placed | undefined {
   const wrong = (where: string, says: string) => {
     issues.push({ level: "error", at: where, says });
     return undefined;
   };
-  const input = asRecord(given);
-  if (!input)
-    return wrong(
-      at,
-      'A place is an object: { "canvas": 2, "region": [x, y, width, height], "time": [from, to] }, each where it applies.',
-    );
 
   const count = places.containers.length;
   const among =
@@ -335,7 +371,7 @@ export function placeOf(
     container = Number.isInteger(nth) ? places.containers[nth - 1] : undefined;
     if (!container)
       return wrong(
-        `${at}.canvas`,
+        at("canvas"),
         count === 1
           ? `${among}: leave \`canvas\` out, or give 1.`
           : `${among}: \`canvas\` is one's place among them, 1 to ${count}, or its id.`,
@@ -344,7 +380,7 @@ export function placeOf(
     container = places.containers.find((each) => each.id === asked);
     if (!container)
       return wrong(
-        `${at}.canvas`,
+        at("canvas"),
         `${among}, and none has that id: give one's place among them, 1 to ${count}, or leave \`canvas\` out for the first.`,
       );
   }
@@ -355,7 +391,7 @@ export function placeOf(
 
   if (input.region !== undefined && input.region !== null) {
     const region = fourOf(input.region);
-    const where = `${at}.region`;
+    const where = at("region");
     if (!region) {
       wrong(
         where,
@@ -388,7 +424,7 @@ export function placeOf(
 
   if (input.time !== undefined && input.time !== null) {
     const time = timeOf(input.time);
-    const where = `${at}.time`;
+    const where = at("time");
     if (!time) {
       wrong(where, "`time` is seconds: a number, or [from, to].");
       holds = false;
@@ -422,9 +458,21 @@ export function placeOf(
 /** A language tag, as BCP 47 writes one: `fr`, `pt-BR`, `zh-Hant`. */
 const LANGUAGE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$/;
 
+/** A place's value as it reads, so one written two ways is told for the same. */
+const readAs = (key: PlaceKey, value: unknown, { containers }: Places) =>
+  JSON.stringify(
+    (key === "region"
+      ? fourOf(value)
+      : key === "time"
+        ? timeOf(value)
+        : containers[Number(value) - 1]?.id) ?? value,
+  );
+
 /**
  * An annotation as an answer gives it, checked: plain text, bounded, in a language it may
- * name, at a place that holds.
+ * name, at a place that holds. Its place is beside its text, or in an `at` of its own, as
+ * the call's own `at` gives one: dropped there, it marked the whole Canvas (2026-12-21).
+ * Given both ways it is one where the two read alike, and refused where they differ.
  */
 export function annotationOf(
   given: unknown,
@@ -433,10 +481,34 @@ export function annotationOf(
   issues: Issue[],
 ): Annotated | undefined {
   const input = asRecord(given);
-  const placed = placeOf(given, at, places, issues);
-  if (!input) return undefined;
+  // What is no object is told a place's shape.
+  if (!input) return void placeOf(given, at, places, issues);
+  const before = issues.length;
+  issues.push(...unread(input, at, "An annotation", ANNOTATION_TAKES));
+  const own = asRecord(input.at) ?? {};
+  if (isGiven(input.at) && !asRecord(input.at))
+    placeOf(input.at, `${at}.at`, places, issues);
+  issues.push(...unread(own, `${at}.at`, "A place", PLACE_TAKES));
+  for (const key of PLACE_KEYS)
+    if (
+      isGiven(own[key]) &&
+      isGiven(input[key]) &&
+      readAs(key, own[key], places) !== readAs(key, input[key], places)
+    )
+      issues.push({
+        level: "error",
+        at: `${at}.at.${key}`,
+        says: `\`${key}\` is given twice, in \`at\` and beside \`text\`, and the two differ: give it once.`,
+      });
+  const read = issues.length === before;
+  const placed = placedIn(
+    Object.fromEntries(PLACE_KEYS.map((key) => [key, own[key] ?? input[key]])),
+    (key) => (isGiven(own[key]) ? `${at}.at.${key}` : `${at}.${key}`),
+    places,
+    issues,
+  );
   const text = typeof input.text === "string" ? input.text.trim() : "";
-  let holds = Boolean(placed);
+  let holds = read && Boolean(placed);
   if (!text) {
     issues.push({
       level: "error",
