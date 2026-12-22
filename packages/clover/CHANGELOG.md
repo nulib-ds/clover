@@ -28,12 +28,13 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the choices to the other, and Left and Right follow the direction of a page read right
   to left, as in Chrome and Firefox. Nothing to change.
 
-  It adds 0.4 kB gzip to a recording's first view (57,549 B) and to `<clover-viewer>` in
-  Document (162,843 B), 0.2 kB to Document in React (93,928 B), and next to nothing
+  It adds 0.4 kB gzip to a recording's first view (57,562 B), 0.5 kB to `<clover-viewer>`
+  in Document (162,917 B), 0.3 kB to Document in React (93,947 B), and 0.1 kB at most
   elsewhere. Budgets raised to the next 50 B over what is measured
-  (`build/size-budget.json`): 57,550, 162,850 and 93,950 B for those three; 114,200 for
+  (`build/size-budget.json`): 57,600, 162,950 and 93,950 B for those three; 114,250 for
   Document's first view; 46,650 for a Canvas's up-front JavaScript; `<clover-viewer>`
-  142,300; the layout page 140,200; and a `<clover-canvas>` alone 98,700.
+  142,350, and 146,000 in the Gallery; the composed and layout pages 115,300 and 140,250;
+  and a `<clover-canvas>` alone 98,700.
 
 ## [4.16.6] - 2026-12-22
 

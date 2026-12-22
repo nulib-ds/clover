@@ -44,12 +44,13 @@ export function reachedBy(
   const turned =
     (event.key === "ArrowRight" || event.key === "ArrowLeft") &&
     getComputedStyle(radio).direction === "rtl";
-  // By its name, each group's own; in a page's shadow root too, where the radio is in one.
+  // As the browser groups them, by name among one form's radios, or those of none; in a
+  // page's shadow root too, where the radio is in one.
   const group = [
     ...(radio.getRootNode() as Document).querySelectorAll<HTMLInputElement>(
-      "input:enabled",
+      "input[type=radio]:enabled",
     ),
-  ].filter(({ name }) => name === radio.name);
+  ].filter(({ name, form }) => name === radio.name && form === radio.form);
   const to = group.indexOf(radio) + (turned ? -way : way);
   return around ? group.at(to % group.length) : group[to];
 }
@@ -57,8 +58,8 @@ export function reachedBy(
 /**
  * Focus as a key moves it: it shows. By itself a focus a script moves shows in WebKit
  * only where a press was not the last to move it. A browser before `focusVisible` (Safari
- * 18.4, Chrome 145, Firefox 104) goes by its own rule, which shows it to a keyboard's
- * reader.
+ * 18.4, Chrome 145, Firefox 104) goes by its own rule, which shows it where the keyboard
+ * brought it.
  */
 export const SHOWN = { focusVisible: true } as FocusOptions;
 

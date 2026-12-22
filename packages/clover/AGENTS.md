@@ -2072,6 +2072,8 @@ selector(:has(*))`, `Map.css`), as the field's pill has its query's own ring
     direction, as WAI-ARIA's radio group does and as Chromium and Firefox did; WebKit
     stopped at the ends and took no notice of the direction. Alt, Control or Command
     leaves the key to the browser.
+  - A group is what the browser takes for one: the radios of one name in one form, or in
+    none (`reachedBy`), so a page with a form for each item keeps each to its own.
   - `radioPick` takes its arrow keys from the same module (`reachedBy`, `SHOWN`), and
     stops at either end. The two are apart so that a recording's first view loads the keys
     alone: `radioPick` there would put 0.6 kB more on it.

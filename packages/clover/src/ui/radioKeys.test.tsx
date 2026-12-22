@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import React, { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -110,6 +110,34 @@ describe("chooseByArrow", () => {
       expect(fireEvent.keyDown(radio("Natural light"), init)).toBe(true);
     expect(radio("Natural light")).toHaveFocus();
     expect(onChoose).not.toHaveBeenCalled();
+  });
+
+  // As the browser groups them: by name, among the radios of one form, or of none.
+  it("keeps to its own group where another form, or another field, has its name", () => {
+    const onChoose = vi.fn();
+    render(
+      <>
+        <input type="hidden" name="views" />
+        <form aria-label="Recto">
+          <input type="hidden" name="views" />
+          <Choice onChoose={onChoose} />
+        </form>
+        <form aria-label="Verso">
+          <Choice onChoose={onChoose} />
+        </form>
+      </>,
+    );
+    const radio = (form: string, name: string) =>
+      within(screen.getByRole("form", { name: form })).getByRole("radio", {
+        name,
+      });
+    fireEvent.keyDown(radio("Recto", "Natural light"), { key: "ArrowUp" });
+    expect(radio("Recto", "Infrared")).toHaveFocus();
+    expect(radio("Recto", "Infrared")).toBeChecked();
+    fireEvent.keyDown(radio("Recto", "Infrared"), { key: "ArrowDown" });
+    expect(radio("Recto", "Natural light")).toHaveFocus();
+    expect(radio("Verso", "Natural light")).toBeChecked();
+    expect(onChoose.mock.calls).toEqual([["Infrared"], ["Natural light"]]);
   });
 
   // As a page of web components may keep one: a query of the document finds none there.
