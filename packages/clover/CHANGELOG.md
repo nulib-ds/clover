@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.16.6] - 2026-12-22
+
 ### Fixed
 
 - **Clover's MCP server never says it did what it did not read.** A key its tools do not
