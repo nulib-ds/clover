@@ -160,7 +160,7 @@ kept on the same site, under
 
 ## License
 
-MIT, © 2026 Northwestern University Libraries. See
+MIT, © 2027 Northwestern University Libraries. See
 [LICENSE](https://github.com/nulib-ds/clover/blob/main/LICENSE).
 
 ## Credits

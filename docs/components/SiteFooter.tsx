@@ -53,7 +53,7 @@ export function SiteFooter() {
       </div>
       <div className="site-footer-legal">
         <p>
-          MIT licensed, and fully open source. © 2026 Northwestern University
+          MIT licensed, and fully open source. © 2027 Northwestern University
           Libraries.
         </p>
         <div className="site-footer-links">
