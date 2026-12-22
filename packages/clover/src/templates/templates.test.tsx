@@ -1207,7 +1207,7 @@ describe("templates", () => {
       );
       // Tabbing on from the panel reaches the strip it covers.
       const option = screen.getAllByRole("option")[0];
-      option.focus();
+      act(() => option.focus());
       fireEvent.keyDown(option, { key: "Escape" });
       expect(toggle()).toHaveAttribute("aria-expanded", "false");
       expect(option).toHaveFocus();

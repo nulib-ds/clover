@@ -108,7 +108,7 @@ describe("Items in a Root", () => {
     const onSelect = vi.fn();
     renderInRoot({ onSelect });
     const options = await screen.findAllByRole("option");
-    options[0].focus();
+    act(() => options[0].focus());
     fireEvent.keyDown(options[0], { key: "ArrowRight" });
     expect(options[1]).toHaveFocus();
     // The option in focus is the one shown.
@@ -132,7 +132,7 @@ describe("Items in a Root", () => {
     try {
       renderInRoot();
       const options = await screen.findAllByRole("option");
-      options[0].focus();
+      act(() => options[0].focus());
       fireEvent.keyDown(options[0], { key: "ArrowRight", repeat: true });
       expect(options[1]).toHaveFocus();
       expect(screen.getByTestId("active")).toHaveTextContent("Blank page");
@@ -295,7 +295,7 @@ describe("Items in a Root", () => {
       </Clover.Root>,
     );
     const options = await screen.findAllByRole("option");
-    options[0].focus();
+    act(() => options[0].focus());
     fireEvent.keyDown(options[0], { key: "ArrowLeft" });
     expect(options[1]).toHaveFocus();
   });
@@ -329,7 +329,7 @@ describe("Items in a Root", () => {
       "aria-orientation",
       "vertical",
     );
-    options[0].focus();
+    act(() => options[0].focus());
     fireEvent.keyDown(options[0], { key: "ArrowDown" });
     expect(options[1]).toHaveFocus();
     expect(options[1]).toHaveAttribute("aria-selected", "true");
@@ -354,7 +354,7 @@ describe("Items in a Root", () => {
     expect(screen.getByRole("listbox")).toHaveStyle({
       flexDirection: "column-reverse",
     });
-    options[0].focus();
+    act(() => options[0].focus());
     fireEvent.keyDown(options[0], { key: "ArrowUp" });
     expect(options[1]).toHaveFocus();
     expect(options[1]).toHaveAttribute("aria-selected", "true");
