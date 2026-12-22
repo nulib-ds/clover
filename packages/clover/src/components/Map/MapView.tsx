@@ -336,7 +336,9 @@ const OUTLINES = "geomap-overlay-outlines";
 const POINT = "geomap-navplace-point";
 const POINT_EDGE = "geomap-navplace-point-edge";
 const POINT_HIT = "geomap-navplace-point-hit";
-const CLICKABLE = [FILL, CASING, LINE, POINT_HIT, POINT];
+const ACTIVE = "geomap-navplace-active";
+const ACTIVE_EDGE = "geomap-navplace-active-edge";
+const CLICKABLE = [FILL, CASING, LINE, POINT_HIT, POINT, ACTIVE_EDGE, ACTIVE];
 
 interface ViewProps
   extends Omit<
@@ -999,14 +1001,6 @@ export function MapView({
             pick(null);
             unname();
           };
-          for (const layer of CLICKABLE) {
-            instance.on("click", layer, (event: any) => {
-              const feature = event.features?.[0] as MapFeature | undefined;
-              if (!feature || !latest.current.navigable) return;
-              name.current?.(feature, event.lngLat);
-              latest.current.onSelect?.(feature);
-            });
-          }
           /*
            * The place under the pointer, read across every layer of places at once, so
            * moving between a point and its larger area to press, or across places that
@@ -1066,14 +1060,19 @@ export function MapView({
             latest.current.point(null);
             pointSheet(null);
           });
-          // A press off the places lets go of the one picked, and one on an image chooses
-          // it, as its row in the list does: framed, and its Canvas gone to.
+          // A press chooses the place seen there, of several the one over the rest. Off the
+          // places it lets go of the one picked, and one on an image chooses it, as its row
+          // in the list does: framed, and its Canvas gone to.
           instance.on("click", (event: any) => {
             if (!latest.current.navigable) return;
             const under = instance.queryRenderedFeatures?.(event.point, {
               layers: CLICKABLE.filter((layer) => instance.getLayer?.(layer)),
-            });
-            if (under?.length) return;
+            }) as MapFeature[] | undefined;
+            if (under?.length) {
+              name.current?.(under[0], event.lngLat);
+              latest.current.onSelect?.(under[0]);
+              return;
+            }
             picked = null;
             pick(null);
             unname();
@@ -2434,40 +2433,48 @@ function addPlaceLayers(map: any, colors: ReturnType<typeof colorsOf>) {
     filter: points,
     paint: { "circle-radius": 12, "circle-opacity": 0 },
   });
-  map.addLayer({
-    id: POINT_EDGE,
-    type: "circle",
-    source: NAVPLACE,
-    filter: points,
-    paint: {
-      // Marked, the accent's 3px band round the light ring, then the dark edge round that:
-      // whole while chosen or current, at half strength while pointed at. At rest, the
-      // edge alone, with no accent under the dot.
-      "circle-radius": ["case", MARKED, dot + 2 + 3, dot + 2],
-      "circle-color": accent,
-      "circle-opacity": ["case", WHOLE, 1, POINTED, 0.5, 0],
-      "circle-stroke-width": 1,
-      "circle-stroke-color": control,
-    },
-  });
-  map.addLayer({
-    id: POINT,
-    type: "circle",
-    source: NAVPLACE,
-    filter: points,
-    paint: {
-      "circle-radius": dot,
-      // The controls' fill, or the color its feature asks for; current or chosen, the accent.
-      "circle-color": [
-        "case",
-        WHOLE,
-        accent,
-        ["coalesce", ["get", "marker-color"], control],
-      ],
-      "circle-stroke-width": 2,
-      "circle-stroke-color": glyph,
-    },
-  });
+  // The points, then the current and the chosen again over them all, so none beside one
+  // lies on it (Mat, 2026-12-21: "the active map annotation point is always above other
+  // annotation points"). MapLibre orders a layer's points by nothing a state can change:
+  // in the second pair, any other has no size, so no press finds it there either.
+  for (const over of [false, true]) {
+    const sized = (size: unknown) => (over ? ["case", WHOLE, size, 0] : size);
+    map.addLayer({
+      id: over ? ACTIVE_EDGE : POINT_EDGE,
+      type: "circle",
+      source: NAVPLACE,
+      filter: points,
+      paint: {
+        // Marked, the accent's 3px band round the light ring, then the dark edge round
+        // that: whole while chosen or current, at half strength while pointed at. At
+        // rest, the edge alone, with no accent under the dot.
+        "circle-radius": sized(["case", MARKED, dot + 2 + 3, dot + 2]),
+        "circle-color": accent,
+        "circle-opacity": ["case", WHOLE, 1, POINTED, 0.5, 0],
+        "circle-stroke-width": sized(1),
+        "circle-stroke-color": control,
+      },
+    });
+    map.addLayer({
+      id: over ? ACTIVE : POINT,
+      type: "circle",
+      source: NAVPLACE,
+      filter: points,
+      paint: {
+        "circle-radius": sized(dot),
+        // The controls' fill, or the color its feature asks for; current or chosen, the
+        // accent.
+        "circle-color": [
+          "case",
+          WHOLE,
+          accent,
+          ["coalesce", ["get", "marker-color"], control],
+        ],
+        "circle-stroke-width": sized(2),
+        "circle-stroke-color": glyph,
+      },
+    });
+  }
 }
 
 /**

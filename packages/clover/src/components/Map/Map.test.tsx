@@ -583,12 +583,9 @@ describe("Map", () => {
     expect(map.canvas.tabIndex).toBe(-1);
     // A press on a place is left to what holds it: no name, no choice.
     const feature = placeData(map).features[0];
+    map.under = [feature];
     act(() =>
-      map.fire(
-        "click",
-        { features: [feature], lngLat: [-87.69, 42.04] },
-        "geomap-navplace-point-hit",
-      ),
+      map.fire("click", { point: { x: 0, y: 0 }, lngLat: [-87.69, 42.04] }),
     );
     expect(onSelect).not.toHaveBeenCalled();
     expect(popups.filter((popup) => !popup.removed)).toHaveLength(0);
@@ -647,12 +644,9 @@ describe("Map", () => {
     expect(map.fitBounds).toHaveBeenCalled();
 
     const second = placeData(map).features[1];
+    map.under = [second];
     act(() =>
-      map.fire(
-        "click",
-        { features: [second], lngLat: { lng: 0, lat: 0 } },
-        "geomap-navplace-point",
-      ),
+      map.fire("click", { point: { x: 0, y: 0 }, lngLat: { lng: 0, lat: 0 } }),
     );
     expect(popups.at(-1)?.text).toBe("Current Location of Painting");
     expect(popups.at(-1)?.node?.lang).toBe("en");
@@ -700,6 +694,17 @@ describe("Map", () => {
       expect(paint("geomap-navplace-point-edge")).toMatchObject({
         "circle-stroke-color": "#1a1d1e",
       });
+      // The current and the chosen again, over every point; any other has no size there.
+      const ids = maps[0].layers.map(({ id }: any) => id);
+      const places = ids.filter((id: string) => id.includes("navplace"));
+      expect(places.slice(-2)).toEqual([
+        "geomap-navplace-active-edge",
+        "geomap-navplace-active",
+      ]);
+      expect(paint("geomap-navplace-active")["circle-radius"].at(-1)).toBe(0);
+      expect(
+        paint("geomap-navplace-active")["circle-stroke-width"].at(-1),
+      ).toBe(0);
     } finally {
       dark.remove();
     }
@@ -1213,12 +1218,9 @@ describe("Map", () => {
     const place = placeData(map).features.find(
       (feature: any) => feature.properties.annotationId === id,
     );
+    map.under = [place];
     act(() =>
-      map.fire(
-        "click",
-        { features: [place], lngLat: { lng: 0, lat: 0 } },
-        "geomap-navplace-point",
-      ),
+      map.fire("click", { point: { x: 0, y: 0 }, lngLat: { lng: 0, lat: 0 } }),
     );
     const named = popups.at(-1)!;
     expect(named.removed).toBe(false);

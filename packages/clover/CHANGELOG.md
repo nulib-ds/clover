@@ -48,6 +48,26 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   goes on to its first result: on that Canvas, or where it has none, the first of all.
   Nothing to change.
 
+- **A Map's current point lies over the points beside it.** Points on a Map lay in the
+  order of their Canvases, so one close by covered most of the current or the chosen one.
+  Those two now lie over every other point, and a press where points overlap chooses the
+  one on top, and it alone. Nothing to change.
+
+- **A Map opens with none of its places under its buttons.** A Map left the same 32px on
+  every side of what it showed, and its zoom buttons are in a corner of that room, so a
+  place in that corner opened under one, where a press on the place zoomed the map: on a
+  map 256px tall, a line of ten places had one under Zoom out at widths from 377 to 548px.
+  A Map now leaves more room at the side where a button would lie over a place, as much as
+  clears it, and keeps its places as large as that allows. It holds as the Map opens and
+  each time it moves to a place or changes size, for its zoom buttons, gear, Image control,
+  credits and Allmaps link, and for the buttons of an Inset around it or in it, on a page
+  read left to right or right to left. A Map with nothing in the way opens as it did, as do
+  one place alone and a georeferenced image. Nothing to change.
+
+  It adds about 390 B gzip to a Map to first view, and 2.1 kB as MapLibre loads. Budgets
+  raised (`build/size-budget.json`): the Map to first view 51,450 B and before MapLibre
+  27,650, and the Timeline 30,350, 4 B larger.
+
 ## [4.16.5] - 2026-12-21
 
 ### Fixed

@@ -3062,6 +3062,12 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
     where a control came since (the credits come with the basemap's sources), so nothing
     moves once a map is `ready`. `reach()` is how far a point's marks go, so a wider mark
     in `addPlaceLayers` widens it.
+  - **The current and the chosen point lie over every other** (Mat, 2026-12-21: "make it so
+    the active map annotation point is always above other annotation points").
+    `addPlaceLayers` lays the points, then a second pair of layers over them (`ACTIVE`,
+    `ACTIVE_EDGE`) where only those two have a size, as MapLibre orders a layer's points
+    by nothing a feature's state can change. A press is one handler over every layer
+    (`CLICKABLE`), which takes the topmost place, so it chooses the point that is seen.
   - Georeferences given as the content (an Annotation alone, or AnnotationPages or an
     AnnotationCollection of them; Mat, 2026-11-12) are never shown as annotations or read as content states:
     `core/georeference-content.ts`, a chunk of its own, reached from the chunks that

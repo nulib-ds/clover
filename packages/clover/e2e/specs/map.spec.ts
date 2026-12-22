@@ -900,8 +900,8 @@ type Box = { left: number; top: number; right: number; bottom: number };
 
 /**
  * What the map shows of its places, read from its pixels with everything over it gone:
- * the box round them all, and which of the controls lie over any. Boxes are in the map's
- * own pixels.
+ * the box round them all, which of the controls lie over any, and how much of it is the
+ * accent, as the current or chosen place is. Boxes are in the map's own pixels.
  */
 async function readPlaces(page: Page) {
   const map = page.locator(".clover-geomap-canvas");
@@ -953,6 +953,7 @@ async function readPlaces(page: Page) {
       const ground = at(image.width >> 1, 4);
       const box = { left: 1e4, top: 1e4, right: -1, bottom: -1 };
       const under = new Set<string>();
+      let accent = 0;
       for (let y = 1; y < image.height - 1; y++)
         for (let x = 1; x < image.width - 1; x++) {
           const i = at(x, y);
@@ -960,6 +961,9 @@ async function readPlaces(page: Page) {
             (c) => Math.abs(data[i + c] - data[ground + c]) > 24,
           );
           if (!off) continue;
+          // Clover's accent, #0065c3, give or take what this engine makes of it.
+          if ([0, 101, 195].every((c, n) => Math.abs(data[i + n] - c) < 40))
+            accent += 1;
           box.left = Math.min(box.left, x);
           box.top = Math.min(box.top, y);
           box.right = Math.max(box.right, x + 1);
@@ -973,7 +977,7 @@ async function readPlaces(page: Page) {
             )
               under.add(control.name);
         }
-      return { box, under: [...under] };
+      return { box, under: [...under], accent };
     },
     { png: png.toString("base64"), controls },
   );
@@ -1066,4 +1070,39 @@ test("places kept clear of a control stay where the map opened on them", async (
   expect(opened.box.left).toBeLessThan(32);
   await page.waitForTimeout(800);
   expect((await readPlaces(page)).box).toEqual(opened.box);
+});
+
+test("the current point lies over the points beside it, and so does one chosen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 393, height: 700 });
+  const [first] = ROAD;
+  await openPlaces(page, placesOf([first]));
+  const alone = (await readPlaces(page)).accent;
+  expect(alone).toBeGreaterThan(200);
+
+  // Two more, 6px to its left and right at the closest a map frames several.
+  const beside = [-0.001, 0.001].map((east) => [first[0] + east, first[1]]);
+  await openPlaces(page, placesOf([first, ...beside]));
+  const whole = async () => (await readPlaces(page)).accent / alone;
+  expect(await whole()).toBeGreaterThan(0.97);
+  expect(await whole()).toBeLessThan(1.03);
+
+  // The one drawn first of the two beside it, chosen: its own Canvas's then.
+  await page.getByRole("option", { name: "Stop 2" }).click();
+  await expect(page.getByTestId("canvas-label")).toHaveText("Stop 2");
+  await expect.poll(whole).toBeGreaterThan(0.97);
+  await expect.poll(whole).toBeLessThan(1.03);
+
+  // In the map's middle, the others 6px and 12px to its right: a press where they lie
+  // under it is its own, and one past it is theirs.
+  const map = page.locator(".clover-geomap-canvas canvas");
+  const { width, height } = (await map.boundingBox())!;
+  const press = (right: number) =>
+    map.click({ position: { x: width / 2 + right, y: height / 2 } });
+  await press(8);
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId("canvas-label")).toHaveText("Stop 2");
+  await press(20);
+  await expect(page.getByTestId("canvas-label")).toHaveText("Stop 3");
 });
