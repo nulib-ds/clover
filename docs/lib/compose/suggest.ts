@@ -8,6 +8,8 @@ import {
   underBody,
 } from "docs/lib/compose/arrange";
 import {
+  type Asked,
+  BEYOND,
   CAPABILITIES,
   type Capability,
   type CapabilityGroup,
@@ -31,7 +33,7 @@ import {
   isViewer,
 } from "docs/lib/compose/layout";
 import { spaced } from "docs/lib/compose/space";
-import type { Structure } from "docs/lib/compose/structure";
+import { type Structure, isImageAlone } from "docs/lib/compose/structure";
 import { USE_CASES } from "docs/lib/compose/use-cases";
 import { pageAddress, publishedAddress } from "docs/lib/live-code";
 import { type PartDemoResource, RESOURCES } from "docs/lib/part-demo-resources";
@@ -47,9 +49,12 @@ import { type PartDemoResource, RESOURCES } from "docs/lib/part-demo-resources";
  * several things (a newspaper: its pages, their text, a search, its articles), and gets
  * them all. A need is as often a clause of a user's own ("zoom locked together", "tick up
  * to four in a gallery to compare"), so a word is found in its inflections (`stem`), and
- * what is said only in words apart by those words (`together`). What a need names comes
- * whole: a part's props and what only code gives it, the Viewer's and a template's props,
- * the Root's.
+ * what is said only in words apart by those words (`together`). What it says in passing, of
+ * the thing itself, counts only where it says nothing else ("compare two photographs" is
+ * comparing). What Clover has nothing for, though a word of its own is in it ("a timeline
+ * of his life"), is said to be so, with what the page does in its place (`BEYOND`). What a
+ * need names comes whole: a part's props and what only code gives it, the Viewer's and a
+ * template's props, the Root's.
  *
  * Given a resource's structure (`read-resource.ts`), it says what the resource
  * has, in Clover's terms, each with its evidence in counts and checked tokens, and starts
@@ -195,7 +200,10 @@ export type Suggested =
       /** What the resource has, as Clover's capabilities, each with its evidence. */
       has?: { capability: string; evidence: string }[];
       handled: Handled[];
-      /** Needs it could not match, each with what it might have meant. */
+      /**
+       * Needs it could not match, each with what it might have meant, and what Clover has
+       * nothing for, each with what the page does in its place.
+       */
       unknown?: { need: string; says: string }[];
       parts: PartSummary[];
       /**
@@ -243,9 +251,11 @@ const listedAs = (names: string[]) =>
     ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
     : (names[0] ?? "");
 
-/** A need's words, plainly: lowercase, no articles or punctuation. */
+/** A need's words, plainly: lowercase, no accents, articles or punctuation. */
 const plainly = (text: string) =>
   text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .replace(/\b(a|an|the)\b/g, " ")
@@ -290,6 +300,72 @@ const stemmed = (phrase: string) => {
   return said.length > 1 ? said.map(stem).join(" ") : baseOf(phrase, false);
 };
 
+/** A rule's phrase, its words as a need's stems find them. */
+const stemsOf = (phrase: string) => stemmed(plainly(phrase)).split(" ");
+
+let languages: { asked: RegExp; written: string[] } | undefined;
+
+/**
+ * Whether a need asks for a language by its name: "in Welsh, please", "a Portuguese
+ * version", "en español", "日本語". The names are the platform's (`Intl`), in English and
+ * as each language calls itself, so none is kept here. Said of the thing itself, a name
+ * asks for nothing ("in Irish newspapers", "Chinese and Japanese prints").
+ */
+function asksLanguage(need: string) {
+  languages ??= languagesNamed();
+  const { asked, written } = languages;
+  const said = need.toLowerCase();
+  return (
+    asked.test(plainly(need)) || written.some((name) => said.includes(name))
+  );
+}
+
+function languagesNamed() {
+  const letters = Array.from("abcdefghijklmnopqrstuvwxyz");
+  const english = nameIn("en");
+  const codes = letters
+    .flatMap((a) => letters.map((b) => a + b))
+    .filter((code) => english(code));
+  // The longest first, so "Scottish Gaelic" is met before a name inside it.
+  const either = (names: (string | undefined)[]) =>
+    `(?:${[...new Set(names.map((name) => plainly(name ?? "")))]
+      .filter(Boolean)
+      .sort((a, b) => b.length - a.length)
+      .join("|")})`;
+  const ownNames = codes.map((code) => nameIn(code)(code) ?? "");
+  const own = either(ownNames);
+  const named = either(codes.map(english));
+  const any = `(?:${named}|${own})`;
+  const kind =
+    "(?:both|original|ancient|classical|old|middle|modern|simplified|traditional) ";
+  // What may follow the language asked for: nothing, or a word that goes on from it.
+  const after =
+    "(?= (?:and|or|too|also|please|for|as|with|if|when|so|to|on|at|by|but|not|first|instead|beside|below|side|under|version|translation|text|captions|subtitles)\\b|$)";
+  const asked = new RegExp(
+    [
+      `\\b(?:en|em|auf|pa) ${own}\\b`,
+      `\\b(?:in|into|between) (?:${kind})?${any}(?: (?:and|or) ${any})*(?! (?:and|or) ${any})${after}`,
+      `\\b${named} and ${named}${after}`,
+      `\\b${named} (?:under|over|above|below|beside|alongside|next to|with|to) ${named}\\b`,
+      `\\b${named} (?:version|speaker|label|interface)`,
+    ].join("|"),
+  );
+  // Those written in letters `plainly` drops are nothing else in a need.
+  const written = ownNames
+    .filter((name) => name && !plainly(name))
+    .map((name) => name.toLowerCase());
+  return { asked, written };
+}
+
+/** What a language calls each language, by its code; nothing for a code that is none. */
+function nameIn(language: string) {
+  const names = new Intl.DisplayNames([language], {
+    type: "language",
+    fallback: "none",
+  });
+  return (code: string) => names.of(code);
+}
+
 /** A name's words: `requiredStatement` is "required statement", `own-controls` "own controls". */
 const spelled = (name: string) =>
   plainly(name.replace(/([a-z])([A-Z])/g, "$1 $2"));
@@ -303,110 +379,222 @@ export type Meaning =
   | { root: true }
   | { group: CapabilityGroup };
 
-interface Vocabulary {
-  /** Every word a need may say, and what it means, found anywhere in the need. */
-  words: Map<string, Meaning[]>;
-  /** Words that mean it only as the whole need: a template's bare name ("document"). */
-  whole: Map<string, Meaning[]>;
-  /** The same words by their stems (`stemmed`), for a need that says one another way. */
-  stems: Map<string, Meaning[]>;
-  /** Capabilities by words apart, one from each list (`capabilities.ts`' `together`). */
-  together: [capability: string, lists: string[][]][];
+/** The same, and what Clover has nothing for, though a word of its own is in it. */
+type Sense = Meaning | { beyond: keyof typeof BEYOND };
+
+/** A word of the vocabulary: what it means, and whether a need says it only in passing. */
+interface Said {
+  means: Sense[];
+  passing: boolean;
 }
 
-const same = (a: Meaning) => (b: Meaning) =>
+/** A rule for words apart (`capabilities.ts`' `Together`), each phrase its words' stems. */
+interface Rule {
+  means: Sense[];
+  say: string[][];
+  with?: string[][];
+  without: string[][];
+}
+
+interface Vocabulary {
+  /** Every word a need may say, and what it means, found anywhere in the need. */
+  words: Map<string, Said>;
+  /** Words that mean it only as the whole need: a template's bare name ("document"). */
+  whole: Map<string, Said>;
+  /** The same words by their stems (`stemmed`), for a need that says one another way. */
+  stems: Map<string, Said>;
+  /** What is meant by words apart. */
+  together: Rule[];
+}
+
+const same = (a: Sense) => (b: Sense) =>
   JSON.stringify(a) === JSON.stringify(b);
 
 /** The longest phrase of a need matched against the vocabulary, in words. */
 const MOST_WORDS = 4;
 
 /**
- * Every word a need may say, and what it means: capabilities first, then the parts, the
- * Viewer and its templates, the Root, and the groups. The first to take a word keeps it,
- * but among `capabilities.ts`' own entries, where a word may be several of them (a
- * newspaper). A template's bare name means it only as the whole need, as "document" and
- * "default" are ordinary words inside one, so it has no stem either.
+ * Everyday words, found only as the whole need. Most are names of Clover's: "Next" is the
+ * part, and "the next letter" another view; "a part of the letter" is not what it is
+ * `partOf`, and "the market scene" is what a painting shows. "Lecture" is a recording by
+ * itself, and in "for my lecture" where it is shown.
+ */
+const ALONE = new Set([
+  "about",
+  "body",
+  "id",
+  "lecture",
+  "next",
+  "part of",
+  "partof",
+  "position",
+  "previous",
+  "scene",
+  "status",
+  "tip",
+  "values",
+]);
+
+/**
+ * Plurals whose singular is another word, found as they are written: "rights" are a
+ * resource's, and "right there" is not; nor is "the French version" two versions
+ * compared, nor "a donation button" one of the Body's. The singular is found as the whole
+ * need, where it is no other word's: "item" is Items, and "an arrow" marks a picture,
+ * where "arrows" turn pages.
+ */
+const PLURAL = new Set([
+  "arrows",
+  "buttons",
+  "contents",
+  "details",
+  "items",
+  "pages",
+  "previews",
+  "ranges",
+  "rights",
+  "structures",
+  "versions",
+]);
+
+let vocabulary: Vocabulary | undefined;
+
+/**
+ * Every word a need may say, and what it means: capabilities first, then what Clover has
+ * nothing for, the parts, the Viewer and its templates, the Root, and the groups. The
+ * first to take a word keeps it, but among `capabilities.ts`' own entries, where a word
+ * may be several of them (a newspaper). A template's bare name means it only as the whole
+ * need, as "document" and "default" are ordinary words inside one, so it has no stem
+ * either; as do Clover's names that are everyday words (`ALONE`).
  */
 function vocabularyOf(): Vocabulary {
-  const words = new Map<string, Meaning[]>();
-  const whole = new Map<string, Meaning[]>();
-  const stems = new Map<string, Meaning[]>();
-  const together: Vocabulary["together"] = [];
+  if (vocabulary) return vocabulary;
+  const words = new Map<string, Said>();
+  const whole = new Map<string, Said>();
+  const stems = new Map<string, Said>();
+  const singulars = new Map<string, Said>();
+  const together: Rule[] = [];
   const add = (
-    into: Map<string, Meaning[]>,
     word: string,
-    meaning: Meaning,
-    shared = false,
+    means: Sense,
+    {
+      shared = false,
+      passing = false,
+      alone = false,
+    }: { shared?: boolean; passing?: boolean; alone?: boolean } = {},
   ) => {
-    const keep = (kept: Map<string, Meaning[]>, each: string) => {
+    const keep = (kept: Map<string, Said>, each: string) => {
       if (!each) return;
       const held = kept.get(each);
-      if (!held) kept.set(each, [meaning]);
-      else if (shared && !held.some(same(meaning))) held.push(meaning);
+      if (!held) kept.set(each, { means: [means], passing });
+      else if (shared && !held.means.some(same(means))) held.means.push(means);
     };
-    for (const each of new Set([plainly(word), singular(plainly(word))]))
-      keep(into, each);
-    if (into === words) keep(stems, stemmed(plainly(word)));
+    const said = plainly(word);
+    const one = singular(said);
+    const kept = alone || ALONE.has(said) ? whole : words;
+    keep(kept, said);
+    keep(PLURAL.has(said) ? singulars : kept, one);
+    if (kept === words && !PLURAL.has(said)) keep(stems, stemmed(said));
+  };
+  const asked = (
+    { words: said, passing, together: rules }: Asked,
+    means: Sense,
+    shared: boolean,
+  ) => {
+    for (const word of said ?? []) add(word, means, { shared });
+    for (const word of passing ?? [])
+      add(word, means, { shared, passing: true });
+    for (const rule of rules ?? [])
+      together.push({
+        means: [means],
+        say: rule.say.map(stemsOf),
+        with: rule.with?.map(stemsOf),
+        without: (rule.without ?? []).map(stemsOf),
+      });
   };
   for (const [name, capability] of Object.entries(capabilities())) {
-    const meaning = { capability: name };
+    const means = { capability: name };
     const own = name in CAPABILITIES;
-    add(words, spelled(name), meaning, own);
-    add(words, name, meaning, own);
-    for (const word of capability.words ?? []) add(words, word, meaning, own);
-    if (capability.together)
-      together.push([
-        name,
-        capability.together.map((list) =>
-          list.map((word) => baseOf(word, false)),
-        ),
-      ]);
+    // A capability named by a word a need says in passing ("image") is found as one.
+    const passing = capability.passing?.includes(name);
+    for (const each of [spelled(name), name])
+      add(each, means, { shared: own, passing });
+    asked(capability, means, own);
   }
-  for (const part of catalog().parts) {
-    add(words, spelled(part.name), { part: part.name });
-    add(words, part.name, { part: part.name });
-  }
+  for (const [beyond, entry] of Object.entries(BEYOND) as [
+    keyof typeof BEYOND,
+    Asked,
+  ][])
+    asked(entry, { beyond }, false);
+  for (const part of catalog().parts)
+    for (const each of [spelled(part.name), part.name])
+      add(each, { part: part.name });
   for (const template of catalog().templates) {
-    const meaning = { template: template.name };
-    add(whole, template.word, meaning);
-    add(words, `${template.word} template`, meaning);
-    add(words, `${template.word} viewer`, meaning);
+    const means = { template: template.name };
+    add(template.word, means, { alone: true });
+    add(`${template.word} template`, means);
+    add(`${template.word} viewer`, means);
   }
   for (const word of ["viewer", "template", "templates"])
-    add(words, word, { viewer: true });
-  add(words, "root", { root: true });
+    add(word, { viewer: true });
+  add("root", { root: true });
   for (const [group, { words: said }] of Object.entries(GROUPS) as [
     CapabilityGroup,
     { words: readonly string[] },
   ][])
-    for (const word of [group, ...said]) add(words, word, { group });
-  return { words, whole, stems, together };
+    for (const word of [group, ...said]) add(word, { group });
+  for (const [one, said] of singulars)
+    if (!words.has(one) && !whole.has(one)) whole.set(one, said);
+  vocabulary = { words, whole, stems, together };
+  return vocabulary;
 }
 
 /**
- * What a need means: its words whole, else every phrase of the vocabulary inside them,
- * the longest first from each word on, so "compare two manuscripts" is comparing and a
- * manuscript, and "full text search" is one thing, not three. A phrase is found as it is
- * written, then by its stems, so "zoom locked" is views kept in step ("zoom lock") before
- * "zoom" is an image's. Then what its words mean only together, wherever they are in it
- * ("tick up to four in a gallery to compare"). A list for each phrase found, as one
- * phrase may be several things (a manuscript: its pages and their text).
+ * What a need means, phrase by phrase: its words whole, else every phrase of the
+ * vocabulary inside them, the longest first from each word on, so "compare two
+ * manuscripts" is comparing and a manuscript, and "full text search" is one thing, not
+ * three. A phrase is found as it is written, then by its stems, so "zoom locked" is views
+ * kept in step ("zoom lock") before "zoom" is an image's. Then what its words mean only
+ * together, wherever they are in it ("tick up to four in a gallery to compare"), which
+ * are then read as nothing else. What it says in passing counts only where it says
+ * nothing else, or names it beside a format ("photographs and film"), and is else marked
+ * so (`passing`), as a layout still shows it. One phrase may be several things (a
+ * manuscript: its pages and their text).
  */
-function meaningsOf(
-  need: string,
-  { words, whole, stems, together }: Vocabulary,
-): Meaning[][] {
-  const said = plainly(need);
-  const exact = whole.get(said) ?? words.get(said) ?? words.get(singular(said));
-  if (exact) return [exact];
-  const tokens = said.split(" ").filter(Boolean);
-  const seen: Meaning[] = [];
-  const found: Meaning[][] = [];
-  const take = (meanings: Meaning[]) => {
-    const fresh = meanings.filter((meaning) => !seen.some(same(meaning)));
-    seen.push(...fresh);
-    if (fresh.length) found.push(fresh);
-  };
+function meaningsOf(need: string): Said[] {
+  const { words, whole, stems, together } = vocabularyOf();
+  // A part as code names it is its name: `Clover.Next`, `clover-next`.
+  const said = plainly(need).replace(/^clover /, "");
+  const one = singular(said);
+  const exact =
+    whole.get(said) ?? words.get(said) ?? whole.get(one) ?? words.get(one);
+  if (exact) return [{ means: exact.means, passing: false }];
+  const tokens = plainly(need.replaceAll(",", " and ")).split(" ");
+  // Each word as a rule may write it: its plural off, and its "-ing" or "-ed" too.
+  // "Together with" is "along with", never "in step": that "together" is no word of it.
+  const forms = tokens.map((word, at) =>
+    word === "together" && tokens[at + 1] === "with"
+      ? []
+      : [baseOf(word, false), stem(word)],
+  );
+  const spoken = new Set(forms.flat());
+  /** Where a phrase is in the need: each of its words' places. */
+  const placesOf = (phrase: string[]) =>
+    phrase.every((word) => spoken.has(word))
+      ? forms.flatMap((_, at) =>
+          phrase.every((word, n) => forms[at + n]?.includes(word))
+            ? phrase.map((__, n) => at + n)
+            : [],
+        )
+      : [];
+  const says = (phrase: string[]) => placesOf(phrase).length > 0;
+  const rules = together.filter(
+    (rule) =>
+      rule.say.some(says) &&
+      (!rule.with || rule.with.some(says)) &&
+      !rule.without.some(says),
+  );
+  const read = new Set(rules.flatMap((rule) => rule.say.flatMap(placesOf)));
+  const phrases: (Said & { at: number; end: number })[] = [];
   for (let at = 0; at < tokens.length; ) {
     let taken = 0;
     for (
@@ -415,28 +603,69 @@ function meaningsOf(
       length--
     ) {
       const phrase = tokens.slice(at, at + length);
+      // Words a rule read are read as nothing else, but in a longer phrase of their own.
+      if (phrase.every((_, n) => read.has(at + n))) continue;
       const last = singular(phrase[length - 1]);
-      const meanings =
+      const meant =
         words.get(phrase.join(" ")) ??
         words.get([...phrase.slice(0, -1), last].join(" ")) ??
         stems.get(phrase.map(stem).join(" "));
-      if (!meanings) continue;
-      take(meanings);
+      if (!meant) continue;
+      phrases.push({ ...meant, at, end: at + length });
       taken = length;
     }
     at += taken || 1;
   }
-  // "Together with" is "along with", never "in step": that "together" is no word of it.
-  const apart = new Set(
-    tokens
-      .filter((word, at) => word !== "together" || tokens[at + 1] !== "with")
-      .map(stem),
-  );
-  for (const [capability, lists] of together)
-    if (lists.every((list) => list.some((word) => apart.has(word))))
-      take([{ capability }]);
-  return found;
+  // What each of its words means, a word said twice read once, and whether in passing.
+  const asked = new Map<Sense[], boolean>();
+  const note = (means: Sense[], passing: boolean) =>
+    asked.set(means, passing && asked.get(means) !== false);
+  phrases.forEach(({ means, passing, at, end }, n) => {
+    const [before, after] = [phrases[n - 1], phrases[n + 1]];
+    const besideFormat =
+      (before && isFormat(before) && joins(tokens, before.end, at)) ||
+      (after && isFormat(after) && joins(tokens, end, after.at));
+    note(means, passing && !besideFormat);
+  });
+  for (const { means } of rules) note(means, false);
+  if (asksLanguage(need)) note([{ capability: "languages" }], false);
+  const every = [...asked];
+  const onlyPassing = every.every(([, passing]) => passing);
+  // Each meaning once, by the first phrase that has it.
+  const seen: Sense[] = [];
+  return every.flatMap(([means, passing]): Said[] => {
+    if (passing && !onlyPassing) return [{ means, passing }];
+    // "Play the speech" is sound: of two words in passing, the narrower says which.
+    const narrower =
+      onlyPassing &&
+      every.find(
+        ([other]) =>
+          other.length < means.length &&
+          other.every((each) => means.some(same(each))),
+      );
+    const fresh = (narrower ? narrower[0] : means).filter(
+      (each) => !seen.some(same(each)),
+    );
+    seen.push(...fresh);
+    return fresh.length ? [{ means: fresh, passing: false }] : [];
+  });
 }
+
+/** The longest word looked for among Clover's names, in letters: more is no slip of one. */
+const LONGEST_NAME = 64;
+
+/** Whether a phrase asks outright for a format Clover shows: film, sound, models, text. */
+const isFormat = ({ means, passing }: Said) =>
+  !passing &&
+  means.some(
+    (each) =>
+      "capability" in each &&
+      capabilities()[each.capability].group === "modality",
+  );
+
+/** Whether one phrase ends, and the next begins, on either side of an "and" or an "or". */
+const joins = (tokens: string[], end: number, at: number) =>
+  end + 1 === at && /^(and|or)$/.test(tokens[end]);
 
 /** Why needs cannot be read, where they cannot: a list of words, `MOST_NEEDS` at most. */
 export function needsWrong(given: unknown): string | undefined {
@@ -462,11 +691,25 @@ export interface HasNames {
  * to his talk", of a recording Clover plays, read as if it could not), with what to ask
  * for by name instead: what the resource read has (`has`), else a few of Clover's words.
  */
-const unknownNeed = (need: string, { words }: Vocabulary, has?: HasNames) => {
+const unknownNeed = (need: string, has?: HasNames) => {
+  const names = [...vocabularyOf().words.keys()];
   const said = plainly(need);
-  const near = closest(said, [...words.keys()]);
+  const tokens = said.split(" ");
+  const near =
+    tokens.length > 1
+      ? tokens
+          .filter((word) => word.length > 4)
+          .map((word) =>
+            names.find(
+              (name) => slipped(word, name) && singular(name) !== word,
+            ),
+          )
+          .find(Boolean)
+      : said.length <= LONGEST_NAME
+        ? closest(said, names)
+        : undefined;
   const meant = near ? ` Did you mean "${near}"?` : "";
-  if (!said.includes(" "))
+  if (tokens.length === 1)
     return {
       need,
       says: `Clover has nothing by that name.${meant} Ask with no needs for everything it handles.`,
@@ -476,6 +719,50 @@ const unknownNeed = (need: string, { words }: Vocabulary, has?: HasNames) => {
     : 'Name what is needed in a word or two ("sound", "captions", "compare"), or ask with no needs for everything Clover handles.';
   return { need, says: `No capability matches these words.${meant} ${ask}` };
 };
+
+/**
+ * Whether a word is another with a slip in it, past its first letter: a letter left out
+ * or added, or two swapped ("annotatons", "vidoe").
+ */
+function slipped(word: string, name: string) {
+  let at = 0;
+  while (at < name.length && word[at] === name[at]) at++;
+  const [rest, other] = [word.slice(at), name.slice(at)];
+  return (
+    at > 0 &&
+    (rest.slice(1) === other ||
+      rest === other.slice(1) ||
+      (rest[0] === other[1] &&
+        rest[1] === other[0] &&
+        rest.slice(2) === other.slice(2)))
+  );
+}
+
+/**
+ * A need as it is read: what each of its phrases means, those it says in passing marked
+ * so, and what is said of it where Clover has nothing for it, or for some of it.
+ */
+function readNeed(need: string, has?: HasNames) {
+  const said = meaningsOf(need);
+  const beyond = said
+    .flatMap(({ means }) => means)
+    .filter((each) => "beyond" in each);
+  const phrases = said
+    .map(({ means, passing }) => ({
+      meanings: means.filter((each): each is Meaning => !("beyond" in each)),
+      passing,
+    }))
+    .filter(({ meanings }) => meanings.length);
+  const handled = phrases.some(({ passing }) => !passing);
+  return {
+    phrases: handled ? phrases : [],
+    unknown: beyond.length
+      ? beyond.map((each) => ({ need, says: BEYOND[each.beyond].says }))
+      : handled
+        ? []
+        : [unknownNeed(need, has)],
+  };
+}
 
 /** What a resource has, as `HasNames` gives it: each capability `hasOf` finds, once. */
 export const hasNames = (
@@ -493,15 +780,18 @@ export const hasNames = (
  * them (`fit.ts`).
  */
 export function readNeeds(needs: readonly string[], has?: HasNames) {
-  const vocabulary = vocabularyOf();
-  const meant: { need: string; meanings: Meaning[] }[] = [];
-  const unknown: { need: string; says: string }[] = [];
-  for (const need of needs) {
-    const phrases = meaningsOf(need, vocabulary);
-    if (phrases.length) meant.push({ need, meanings: phrases.flat() });
-    else unknown.push(unknownNeed(need, vocabulary, has));
-  }
-  return { meant, unknown };
+  const read = needs.map((need) => ({ need, ...readNeed(need, has) }));
+  return {
+    meant: read
+      .filter(({ phrases }) => phrases.length)
+      .map(({ need, phrases }) => ({
+        need,
+        meanings: phrases.flatMap(({ meanings, passing }) =>
+          passing ? [] : meanings,
+        ),
+      })),
+    unknown: read.flatMap((each) => each.unknown),
+  };
 }
 
 /**
@@ -692,6 +982,49 @@ function annotationsGiven({ type, annotations, targets }: Structure) {
   return `${read}${from}${where}`;
 }
 
+/**
+ * A Collection's members, in Clover's words: how many, by type, and, of a Collection in
+ * pages, how many it says it has in all.
+ */
+function membersCounted({
+  Manifest,
+  Collection,
+  inPages,
+  total,
+}: NonNullable<Structure["members"]>) {
+  const listed = [
+    ...(Manifest ? [counted(Manifest, "Manifest")] : []),
+    ...(Collection ? [counted(Collection, "Collection")] : []),
+  ].join(" and ");
+  const all = total ? `, ${total} in all` : "";
+  if (!listed)
+    return inPages ? `members in pages not read here${all}` : "no members";
+  const as = Manifest + Collection === 1 ? "as a member" : "as members";
+  return `${listed} ${as}${inPages ? `, on its first page${all}` : ""}`;
+}
+
+/**
+ * Where a Collection's members are named, as their labels and addresses are its
+ * publisher's words, never said here: a preview names them as it shows the Collection, or,
+ * where the Collection only names the pages they are on, shows them. A Collection given
+ * whole (`byAddress` false) is the caller's own.
+ */
+function membersNamed(
+  { Manifest, Collection, inPages }: NonNullable<Structure["members"]>,
+  byAddress: boolean,
+) {
+  const listed = Manifest + Collection > 0;
+  if (!listed && !inPages) return [];
+  const where = !byAddress
+    ? ""
+    : listed
+      ? "clover_preview_layout names them as it shows this Collection. "
+      : "clover_preview_layout shows them. ";
+  return [
+    `A Collection: its members were not read. ${where}For what one of them has, ask here again with its address, or with the member itself as JSON.`,
+  ];
+}
+
 /** What a need to browse means where no resource holds what is browsed: the page's index. */
 const BROWSING = "discovery";
 
@@ -807,11 +1140,7 @@ export function hasOf(structure: Structure) {
       ].join(", "),
     );
   if (structure.ranges) add("contents", counted(structure.ranges, "Range"));
-  if (structure.members)
-    add(
-      "collections",
-      `${counted(structure.members.Manifest, "Manifest")} and ${counted(structure.members.Collection, "Collection")} as members`,
-    );
+  if (structure.members) add("collections", membersCounted(structure.members));
   const georeferenced = annotations.motivations.includes("georeferencing");
   if (structure.navPlace || georeferenced)
     add(
@@ -899,7 +1228,6 @@ export function suggest(
   const wrong = needsWrong(given);
   if (wrong) return { ok: false, says: wrong };
 
-  const vocabulary = vocabularyOf();
   // What the resource read has: for the layout, and to ask for by name.
   const has = read ? hasOf(read.structure) : undefined;
   const handled: Handled[] = [];
@@ -948,15 +1276,22 @@ export function suggest(
   // What browsing is, of the resource read: what it holds, where it holds what is browsed.
   const browsed = read && browsedIn(read.structure);
   for (const need of given as string[]) {
-    const phrases = meaningsOf(need, vocabulary);
-    if (!phrases.length) {
-      unknown.push(unknownNeed(need, vocabulary, has && hasNames(has)));
-      continue;
-    }
+    const { phrases, unknown: nothing } = readNeed(need, has && hasNames(has));
+    unknown.push(...nothing);
+    if (!phrases.length) continue;
     const outright = partNamed(need);
     if (outright) named.add(outright);
     const seen: Meaning[] = [];
-    for (const meanings of phrases) {
+    for (const { meanings, passing } of phrases) {
+      // "The photograph with its title": said in passing, it is still what Body shows.
+      if (passing) {
+        const shown = meanings.some(
+          (each) =>
+            "capability" in each && leadOf(all[each.capability]) === "Body",
+        );
+        if (shown && !placed.includes("Body")) placed.push("Body");
+        continue;
+      }
       const fresh = meanings
         .map((meaning) =>
           browsed && "capability" in meaning && meaning.capability === BROWSING
@@ -1126,8 +1461,10 @@ export function suggest(
       ...(panelled && !rest.includes("Panel") ? ["Panel"] : []),
     );
     if (structure.members)
+      notes.push(...membersNamed(structure.members, Boolean(read.address)));
+    if (isImageAlone(structure.type))
       notes.push(
-        "A Collection: its members were not read. Ask with a member's address, or the member itself as JSON, for what it has.",
+        "An image by itself, from its `info.json`: Clover shows it as one Canvas. It has no label, so give the page a title of its own.",
       );
     if (structure.targets)
       notes.push(

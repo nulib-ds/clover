@@ -86,7 +86,7 @@ export function agentTools(): ToolDefinition[] {
           resource: {
             type: ["string", "object"],
             description:
-              "A IIIF Manifest, Collection, Canvas, Timeline, Scene or annotations, by address (https://…), a content state, or as JSON. Read for structure alone.",
+              "A IIIF Manifest, Collection, Canvas, Timeline, Scene, annotations or image (info.json), by address, content state, or JSON. Read for structure alone.",
           },
         },
       },

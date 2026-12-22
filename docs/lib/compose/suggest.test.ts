@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { CAPABILITIES, type Capability, GROUPS } from "./capabilities";
-import { catalog } from "./catalog";
+import { type Asked, BEYOND, CAPABILITIES, GROUPS } from "./capabilities";
+import { capabilities, catalog } from "./catalog";
 import { checkLayout, isViewer } from "./layout";
 import { structureOf } from "./structure";
 import {
@@ -104,6 +104,17 @@ function suggested(needs: string[]) {
   const result = suggest({ needs });
   if (!result.ok || !("handled" in result))
     throw new Error(JSON.stringify(result));
+  return result;
+}
+
+/** What handles a need, by name, and what is said of it where nothing does. */
+const named = (need: string) =>
+  suggestedOf(need).handled.map((each) => each.capability ?? each.part);
+const said = (need: string) =>
+  (suggestedOf(need).unknown ?? []).map((each) => each.says);
+function suggestedOf(need: string) {
+  const result = suggest({ needs: [need] });
+  if (!result.ok || !("handled" in result)) throw new Error(need);
   return result;
 }
 
@@ -663,23 +674,233 @@ describe("suggest", () => {
       expect(all(need), need).toContain(capability);
   });
 
-  it("finds each word of a capability's `together`, said with one from each other list", () => {
-    for (const [name, capability] of Object.entries(CAPABILITIES) as [
-      string,
-      Capability,
-    ][])
-      (capability.together ?? []).forEach((list, at, lists) => {
-        for (const word of list) {
-          const need = lists
-            .map((other, index) => (index === at ? word : other[0]))
-            .join(" and ");
-          // A word no need's stem meets (an inflection, "linked") is written plain.
-          expect(
-            suggested([need]).handled.map((each) => each.capability),
-            `${name}: "${need}"`,
-          ).toContain(name);
-        }
-      });
+  it("finds each thing by what else a need says, each word of its rules with each beside it", () => {
+    const needs = ({ together }: Asked) =>
+      (together ?? []).flatMap((rule) =>
+        rule.say.flatMap((say) =>
+          // With nothing it must be beside, a word that means nothing.
+          (rule.with ?? ["here"]).map((beside) => `${say} ${beside}`),
+        ),
+      );
+    // A word no need's stem meets (an inflection, "linked") is written plain.
+    for (const [name, capability] of Object.entries(capabilities()))
+      for (const need of needs(capability))
+        expect(named(need), `${name}: "${need}"`).toContain(name);
+    for (const [name, beyond] of Object.entries(BEYOND))
+      for (const need of needs(beyond))
+        expect(said(need), `${name}: "${need}"`).toContain(beyond.says);
+  });
+
+  it("knows what a person at a library, a museum or an archive would say", () => {
+    for (const [need, ...found] of [
+      ["let students get right up close to the brushwork", "image"],
+      ["look really close at the stitching", "image"],
+      ["arrows to go to the next glass negative", "navigation"],
+      ["a contact sheet of the whole roll", "navigation"],
+      ["leaf through the ledger, folio by folio", "paged"],
+      ["the sketch and the poster side by side", "compare"],
+      ["put the draft next to the finished painting", "compare"],
+      ["what is different about the second state", "compare"],
+      ["circle the captain and label him", "annotations"],
+      ["an arrow on the maker's mark", "annotations"],
+      ["name the people in the class photograph", "annotations"],
+      ["drop a pin on the village", "maps"],
+      ["lay the 1850 survey over the city today", "maps"],
+      ["where was this vase found", "maps"],
+      ["who carved it, and when", "metadata"],
+      ["the shelfmark and the accession number", "metadata"],
+      ["a credit line for the lender", "requiredStatement"],
+      ["which museum has the original", "provider"],
+      ["can I reprint it in my book", "rights"],
+      ["watch the ferry launch", "video"],
+      ["hear the bell ring", "audio"],
+      ["turn the jug around to see its handle", "3d"],
+      ["find every mention of the flood", "search"],
+      ["look up a surname", "search"],
+      ["jump to the second act", "contents"],
+      ["what does the inscription say", "text"],
+      ["type up my great-grandfather's letter", "text"],
+      ["follow along as she reads", "transcripts"],
+      ["a link to this exact minute", "content-state"],
+      ["save a copy for my slides", "downloads"],
+      ["a strip of little pictures along the bottom", "navigation"],
+      ["one day of the ship's log at a time", "navigation"],
+      ["the two diary entries on one screen", "compare"],
+      ["name the men on the platform", "annotations"],
+      ["walk round the statue", "3d"],
+      ["who gave us this painting", "metadata"],
+      ["what size is the tapestry", "metadata"],
+      ["a tape of the hearing", "audio"],
+      ["every item in the box", "navigation"],
+      // What is said is a transcript's, and what a letter says is its text.
+      ["what does he say in the interview", "transcripts"],
+      ["transcribe the interview", "transcripts"],
+      ["transcribe the letter", "text"],
+      // An arrow marks a picture, and arrows turn pages.
+      ["an arrow", "annotations"],
+      ["arrows", "navigation"],
+      ["how many times does he say her name", "search"],
+      ["send this page to a colleague", "content-state"],
+      ["a link to the library's own page", "homepage"],
+      ["how the street changed", "compare"],
+      ["who is in the photograph", "annotations"],
+      ["can I use this photo in my book", "rights"],
+    ])
+      expect(named(need), need).toEqual(found);
+  });
+
+  it("knows each part by its name, as a person or as code writes it", () => {
+    for (const { name, tag } of catalog().parts)
+      for (const need of [name, `Clover.${name}`, tag]) {
+        const { handled, parts } = suggestedOf(need);
+        // Among the parts of what it is for ("Timeline" is sound), or placed itself.
+        const found = [
+          ...handled.flatMap((each) => each.parts ?? []),
+          ...parts.map((part) => part.name),
+        ];
+        expect(found, need).toContain(name);
+      }
+  });
+
+  it("takes no everyday word for the name of one of Clover's parts", () => {
+    for (const [need, ...found] of [
+      // Rights, Label, PartOf, Next, Body and Status are parts.
+      ["right up close", "image"],
+      ["label her", "annotations"],
+      ["jump to a part of the interview", "contents"],
+      ["put this next to the original", "compare"],
+      ["a note on her body of work", "annotations"],
+      ["a IIIF Scene", "3d"],
+      // "Pages", "versions" and "details" are words of Clover's, and "this page" is not.
+      ["a stable link to this page", "content-state"],
+      ["the translation beside the page", "languages"],
+      ["a French version", "languages"],
+      // An object is turned to see its other sides, and a page is set upright.
+      ["rotate the scanned bullhorn", "3d"],
+      ["rotate the scanned letter", "controls"],
+      ["turn the photograph sideways", "controls"],
+      // Beside the view, a pane of the page's, and no second thing to compare.
+      ["the letter and its transcription side by side", "text", "panes"],
+      ["a photograph and its caption", "summary"],
+      ["a film and its captions", "video", "transcripts"],
+    ])
+      expect(named(need), need).toEqual(found);
+    for (const need of [
+      "a seat right there in the front row",
+      "for my lecture on Tuesday",
+      "the story behind the strike",
+      "make it feel like old parchment",
+      // A scene is what a painting shows, and a button is the page's own.
+      "the market scene in the corner of the painting",
+      "a presentation copy, bound with a hunting scene",
+      "the tilt of her head",
+      "the sticky tape on the letter",
+      "a donation button",
+      // Asked of Clover, never of a photograph's rights, or of two maps.
+      "can I use it with WordPress",
+      "how do I change the color",
+    ])
+      expect(named(need), need).toEqual([]);
+  });
+
+  it("reads what a need says in passing only where it says nothing else", () => {
+    for (const [need, ...found] of [
+      ["photographs", "image"],
+      ["her photographs", "image"],
+      ["compare two photographs", "compare"],
+      ["the notes on this photograph", "annotations"],
+      ["an interview", "audio", "transcripts"],
+      ["captions for the interview", "transcripts"],
+      // Named beside another format, each is asked for.
+      ["photographs and film", "image", "video"],
+      ["images, audio, and video", "image", "audio", "video"],
+      ["overlay two pictures and flick between them", "compare"],
+    ])
+      expect(named(need), need).toEqual(found);
+    // What it says in passing is still shown: the photograph, in a Body.
+    const layout = (need: string) => suggested([need]).layout;
+    expect(layout("the title over the photograph")).toEqual({
+      root: SPACED,
+      parts: [{ part: "Label" }, { part: "Body" }],
+    });
+    expect(layout("the title")).toEqual({ parts: [{ part: "Label" }] });
+  });
+
+  it("knows a language by its name, asked for, and never said of the thing itself", () => {
+    for (const need of [
+      "in Japanese",
+      "the whole thing in Welsh, please",
+      "a Portuguese version too",
+      "switch between English and Navajo",
+      "in the original Latin",
+      "the English under the Japanese",
+      "en español",
+      "auf Deutsch, bitte",
+      "på norsk",
+      // In letters of its own, wherever it is.
+      "日本語",
+      "show it in العربية",
+      "Русский",
+    ])
+      expect(named(need), need).toEqual(["languages"]);
+    for (const need of [
+      "Chinese and Japanese prints",
+      "in Irish newspapers",
+      "a Dutch painting",
+    ])
+      expect(named(need), need).not.toContain("languages");
+  });
+
+  it("says what Clover has nothing for, and what the page does in its place", () => {
+    for (const [need, name] of [
+      ["a timeline of the strike", "chronology"],
+      ["a timeline of his life", "chronology"],
+      ["births, marriages, and deaths", "chronology"],
+      ["let visitors leave comments", "contributions"],
+      ["a comments section for the public", "contributions"],
+      ["a guest book", "contributions"],
+      ["people can add their memories", "contributions"],
+      ["visitors share their own photographs", "contributions"],
+      ["auto-generated captions", "transcribing"],
+      ["speech to text", "transcribing"],
+    ] as const) {
+      const result = suggest({ needs: [need] });
+      // Alone, nothing handles it, so nothing is laid out.
+      expect(result, need).toMatchObject({ ok: true, handled: [] });
+      expect("layout" in result, need).toBe(false);
+      expect(said(need), need).toEqual([BEYOND[name].says]);
+    }
+    // Its Timeline plays a recording, and annotations are read.
+    expect(named("timeline")).toEqual(["audio"]);
+    expect(named("a timeline for the recording")).toEqual(["audio"]);
+    expect(named("the comments on this page")).toEqual(["annotations"]);
+    // What Clover has is still given, beside what it has not.
+    const mixed = suggested(["a timeline of his life beside a map"]);
+    expect(mixed.handled.map((each) => each.capability)).toEqual(["maps"]);
+    expect(mixed.unknown).toEqual([
+      {
+        need: "a timeline of his life beside a map",
+        says: BEYOND.chronology.says,
+      },
+    ]);
+  });
+
+  it("asks whether a word was meant, a letter out, and never takes it as meant", () => {
+    for (const [need, meant] of [
+      ["the archivist's annotatons on this one", "annotations"],
+      ["a vidoe of the weaving", "video"],
+      ["put up a trancript", "transcript"],
+    ]) {
+      expect(named(need), need).toEqual([]);
+      expect(said(need), need).toEqual([
+        expect.stringContaining(`Did you mean "${meant}"?`),
+      ]);
+    }
+    // A plural is no slip, nor is a word with another first letter.
+    for (const need of ["the man on the right", "a narrow street in the rain"])
+      expect(said(need), need).toEqual([
+        expect.not.stringContaining("Did you mean"),
+      ]);
   });
 
   it("takes no word for another: a plain word is no inflection of it, nor words apart a phrase", () => {
@@ -1062,8 +1283,12 @@ describe("suggest", () => {
           /^Fitted to what the resource is: The Viewer in its Gallery template .*as members\.$/,
         ),
       );
+      // Its members are counted, by what there is of them, and named by a preview.
+      expect(result.has?.[0].evidence).toMatch(
+        /^\d+ Manifests( and \d+ Collections?)? as members$/,
+      );
       expect(result.notes).toContainEqual(
-        expect.stringMatching(/members were not read/),
+        "A Collection: its members were not read. clover_preview_layout names them as it shows this Collection. For what one of them has, ask here again with its address, or with the member itself as JSON.",
       );
       // The template it is laid out in, whole, so its props are set from this answer.
       expect(
@@ -1080,6 +1305,101 @@ describe("suggest", () => {
     expect(result.layout).toEqual({ viewer: { template: "Gallery" } });
     expect(result.notes).toContain(
       "The layout leaves out the resource given as JSON: give it as the layout's `resource`, as it is or reshaped.",
+    );
+    // Its members are the caller's own, so nothing names them to it.
+    expect(result.notes).toContain(
+      "A Collection: its members were not read. For what one of them has, ask here again with its address, or with the member itself as JSON.",
+    );
+  });
+
+  it("says what is in a Collection in pages, or in one with no members", () => {
+    const collection = (more: Record<string, unknown>) => ({
+      address: "https://example.org/letters.json",
+      structure: structureOf({
+        "@context": "http://iiif.io/api/presentation/4/context.json",
+        id: "https://example.org/letters.json",
+        type: "Collection",
+        label: { en: ["SECRET letters"] },
+        ...more,
+      })!,
+    });
+    const page = "https://example.org/letters/1.json";
+    const letter = (n: number) => ({
+      id: `https://example.org/SECRET/${n}`,
+      type: "Manifest",
+      label: { en: ["A SECRET letter"] },
+    });
+    const suggested = (more: Record<string, unknown>) => {
+      const result = suggest({}, collection(more));
+      if (!result.ok || !("handled" in result))
+        throw new Error("no suggestion");
+      // Counted, and never named: a member's label and address are its publisher's.
+      expect(JSON.stringify(result)).not.toMatch(/SECRET/);
+      return result;
+    };
+    // Pages it only names: a preview shows them, and cannot name them either.
+    const named = suggested({ first: page, total: 1234 });
+    expect(named.has).toEqual([
+      {
+        capability: "collections",
+        evidence: "members in pages not read here, 1234 in all",
+      },
+    ]);
+    expect(named.notes).toContain(
+      "A Collection: its members were not read. clover_preview_layout shows them. For what one of them has, ask here again with its address, or with the member itself as JSON.",
+    );
+    // A first page it holds.
+    const held = suggested({
+      first: { id: page, type: "CollectionPage", items: [1, 2].map(letter) },
+      total: 40,
+    });
+    expect(held.has?.[0].evidence).toBe(
+      "2 Manifests as members, on its first page, 40 in all",
+    );
+    expect(held.notes).toContainEqual(
+      expect.stringContaining("clover_preview_layout names them"),
+    );
+    // Its own, one of them.
+    expect(suggested({ items: [letter(1)] }).has?.[0].evidence).toBe(
+      "1 Manifest as a member",
+    );
+    const none = suggested({ items: [] });
+    expect(none.has?.[0].evidence).toBe("no members");
+    expect(none.notes.join(" ")).not.toMatch(/its members were not read/);
+  });
+
+  it("reads an image given by its info.json, and says it has no title", () => {
+    const service = "https://example.org/iiif/wave";
+    const result = suggest(
+      { needs: ["zoom"] },
+      {
+        address: `${service}/info.json`,
+        structure: structureOf({
+          "@context": "http://iiif.io/api/image/3/context.json",
+          id: service,
+          type: "ImageService3",
+          protocol: "http://iiif.io/api/image",
+          profile: "level2",
+          width: 4000,
+          height: 3000,
+        })!,
+      },
+    );
+    if (!result.ok || !("handled" in result)) throw new Error("no suggestion");
+    expect(result.has).toEqual([
+      {
+        capability: "image",
+        evidence:
+          "1 view painted with images, with IIIF Image API services (image-3, image-level-2)",
+      },
+    ]);
+    expect(result.layout).toMatchObject({
+      resource: `${service}/info.json`,
+      parts: [{ part: "Body" }],
+    });
+    expect(checkLayout(result.layout).ok).toBe(true);
+    expect(result.notes).toContain(
+      "An image by itself, from its `info.json`: Clover shows it as one Canvas. It has no label, so give the page a title of its own.",
     );
   });
 

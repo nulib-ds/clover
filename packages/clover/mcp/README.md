@@ -75,8 +75,9 @@ captions and a transcript beside the video."
 - `clover_suggest_layout` finds the parts for what a page needs, in your own words
   ("captions", "compare two prints", "a map") or by name, for a IIIF resource by its
   address or as JSON, or for both. It answers with each part, its props and its docs, a
-  layout to start from, and the Viewer's templates beside it. Asked nothing, it says
-  what Clover handles.
+  layout to start from, and the Viewer's templates beside it. Where Clover has nothing
+  for a need, a timeline of events, say, it tells you so, and what your page does in its
+  place. Asked nothing, it says what Clover handles.
 - `clover_compose_layout` checks a layout, the Viewer in a template or parts in a Root,
   and writes it as a module to save, in React or as web components, with how to install
   it and what each part loads. A layout that does not hold comes back with what is wrong

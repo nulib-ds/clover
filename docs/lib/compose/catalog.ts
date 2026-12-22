@@ -517,7 +517,7 @@ export function capabilities(): Record<string, Capability> {
     for (const name of part.capabilities)
       all[name] ??= {
         says: `The IIIF \`${name}\` property: ${part.description}`,
-        ...(PROPERTY_WORDS[name] && { words: PROPERTY_WORDS[name] }),
+        ...PROPERTY_WORDS[name],
         parts: [part.name],
         resource: "paged",
       };

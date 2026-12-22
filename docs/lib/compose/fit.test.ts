@@ -586,6 +586,46 @@ describe("fit, of annotations given as the resource", () => {
   });
 });
 
+describe("fit, of an image given by its info.json", () => {
+  const image = structureOf({
+    "@context": "http://iiif.io/api/image/3/context.json",
+    id: "https://example.org/iiif/wave",
+    type: "ImageService3",
+    profile: "level2",
+    width: 4000,
+    height: 3000,
+  })!;
+
+  it("presents it, and says what is asked of it that no image has", () => {
+    expect(fit({ needs: ["zoom"], structures: [image] })).toMatchObject({
+      ok: true,
+      rule: "look",
+      layout: { viewer: { template: "Document" } },
+    });
+    expect(fit({ needs: ["annotations"], structures: [image] })).toMatchObject({
+      ok: true,
+      layout: { viewer: { template: "Document" } },
+      unmet: [{ need: "annotations", says: "It has no annotations." }],
+    });
+  });
+
+  it("compares it with others, saying that nothing titles it", () => {
+    const fitted = fit({ needs: ["compare"], structures: [image, PAGED] });
+    if (!fitted.ok) throw new Error(fitted.says);
+    expect(fitted.rule).toBe("compare");
+    expect(fitted.notes).toContainEqual(
+      "An image's `info.json` has no label, so nothing titles it: to title one, give it in a Manifest of its own, with a label, as JSON.",
+    );
+    // More than four are members of a Collection, which an image is not.
+    expect(fit({ structures: Array.from({ length: 5 }, () => image) })).toEqual(
+      {
+        ok: false,
+        says: "More than 4 are shown as one Collection, whose members are Manifests and Collections: resource 1 is an ImageService3.",
+      },
+    );
+  });
+});
+
 describe("fit, of a Collection", () => {
   const COOKBOOK = read("cookbook/collection.json");
 

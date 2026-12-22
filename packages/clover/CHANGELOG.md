@@ -29,9 +29,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   has a part inside one that never showed it: the answer names the part to move beside it.
   What a host adds to every call of its own, such as `sessionId`, is passed over.
 
-  It adds 3.3 kB gzip to Clover's MCP command (250,570 B) and 3.4 kB to its service on AWS
-  Lambda (243,737 B). Budgets raised (`mcp/build/size-budget.json`): 252,000 B and
-  245,000 B.
+  It adds 3.3 kB gzip to Clover's MCP command and to its service on AWS Lambda (257,059 B
+  and 250,248 B). Budgets raised (`mcp/build/size-budget.json`): 258,000 B and 251,000 B.
 
 - **Clover's MCP server exports longer pages.** `clover_export_layout` refused
   `index.html` and `clover-layout.json` together for a page of ten Canvases made in a
@@ -83,6 +82,43 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   says to begin, as before. Where the call also runs a search, a note says that the search
   goes on to its first result: on that Canvas, or where it has none, the first of all.
   Nothing to change.
+
+- **Clover's MCP server reads a request as a person words it.** `clover_suggest_layout`
+  took some everyday words for the name of a part, and knew nothing of others. "Right up
+  close" found the rights statement, "label her" the title, and "rotate the scanned
+  bullhorn" the controls of a flat picture, where a 3D model was meant. "Who took it and
+  when", "the credit line", "a contact sheet" and "find every mention of her name" found
+  nothing. Each now finds what a person at a library or a museum means by it, and few
+  parts come along that nobody asked for: "compare two photographs" is comparing alone. A
+  language is known by its name, in English or its own ("in Welsh", "en español",
+  "日本語"), and a request with a word misspelled ("show the annotatons") is answered with
+  the word it may have meant. Nothing to change.
+
+- **Clover's MCP server says where Clover has nothing for a need.** Asked for "a timeline
+  of the strike", `clover_suggest_layout` gave the part that plays a recording, and asked
+  to "let visitors leave comments", the part that shows annotations, so an assistant could
+  build on one that does neither. It now answers that Clover has no timeline of events,
+  takes in nothing from visitors, and makes no captions or transcripts, and each answer
+  says what to do instead. A preview fitted to such a need says so too. Nothing to change.
+
+- **Clover's MCP server says where to learn what is in a Collection.** Given a Collection,
+  `clover_suggest_layout` said to ask again with a member's address, and gave none, so an
+  assistant went to the web for them, and took minutes. It now says how many Manifests and
+  Collections are in it, and that `clover_preview_layout` names each as it shows the
+  Collection. Of a Collection in pages, it gives the total, and how many are on the first
+  page where the Collection holds that page itself. Nothing to change.
+
+- **Clover's MCP server reads an image's `info.json` in every tool.**
+  `clover_suggest_layout` refused one that `clover_preview_layout` showed, and a preview
+  of one took no `needs`, and no other resource beside it. Both now read it as Clover
+  shows it, one Canvas with the image on it: a suggestion starts from it, and a preview
+  lays it out for what is asked, by itself or side by side with up to three others. An
+  `info.json` has no label, so an answer that needs a title says how to give one. Nothing
+  to change.
+
+  With the words above, it adds 6.5 kB gzip to Clover's MCP command and 6.6 kB to its
+  service on AWS Lambda (253,767 B and 246,923 B). Budgets raised
+  (`mcp/build/size-budget.json`): 255,000 B and 248,000 B.
 
 - **A Map's current point lies over the points beside it.** Points on a Map lay in the
   order of their Canvases, so one close by covered most of the current or the chosen one.

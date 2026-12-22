@@ -988,8 +988,9 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   - A Collection in pages gives the members of its first page where it holds that, and
     the address of the next; one that only names its first page, that page's address.
     Nothing is fetched for a summary.
-  - `clover_suggest_layout` still counts members and says none of their words
-    (`docs/lib/compose/structure.ts`), and the record of a call has none of this.
+  - `clover_suggest_layout` counts members and says none of their words
+    (`docs/lib/compose/structure.ts`), and its answer sends an assistant here for them
+    (2026-12-22). The record of a call has none of this.
 - **The tool answers before the app is on screen**, so its answer says so (`SHOWN`), and
   the app tells the conversation what loaded, or what could not ("The viewer app").
 - **The app's reach** (`appOrigins`, `appResources`, `src/server.ts`): what the server
@@ -1152,16 +1153,23 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   4.16.5), over both, with no trim found that kept them. The budgets are now 247,000 B
   and 240,000 B. Opening at a place the call names wherever the resource
   begins, and saying where a search goes on from it (the same day), added some 0.24 kB to
-  each: 246,514 B and 239,560 B, within both. An export's longer pages (#541) took them to
-  247,267 B and 240,327 B, and their budgets to 248,000 B and 241,000 B. Saying what goes
-  unread (`unread`, `propsGiven`, `shownBy` and `goesInLayout`, `docs/lib/compose/layout.ts`,
-  over half of it; `argumentsOf`, `run.ts`; and what is said of a place and of the
-  preview's arguments) added 3.3 kB and 3.4 kB the same day, once tables of other words
-  for each key (`bbox` for `region`) were left out, as each message lists what is taken:
-  250,570 B and 243,737 B, over both, which are now 252,000 B and 245,000 B.
-  Measured that day on Node 24, as Lambda runs it, it loads in 42 ms, and the most one
-  request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB, which
-  the function's 1,024 MB holds.
+  each: 246,514 B and 239,560 B, within both. Fitting longer pages in an export's answer
+  took them to 247,267 B and 240,327 B, and their budgets to 248,000 B and 241,000 B. On
+  2026-12-22, reading a need as a person words it added some 6.6 kB to each, 253,767 B and
+  246,923 B: the words themselves some 3.6 kB (`capabilities.ts`), what tells one sense of
+  a word from another and knows a language by its name some 2.4 kB (`suggest.ts`), and an
+  image's `info.json` and a Collection's members counted some 0.5 kB (`structure.ts`,
+  `fit.ts`). The budgets were raised to 255,000 B and 248,000 B. Neither file is minified, so a
+  table of words weighs there about a third more than it would minified.
+  Saying what goes unread the same day (`unread`, `propsGiven`, `shownBy` and
+  `goesInLayout`, `docs/lib/compose/layout.ts`, over half of it; `argumentsOf`, `run.ts`;
+  and what is said of a place and of the preview's arguments) added 3.3 kB to each, once
+  tables of other words for each key (`bbox` for `region`) were left out, as each message
+  lists what is taken: 257,059 B and 250,248 B, over both budgets, which are now 258,000 B
+  and 251,000 B.
+  Measured on 2026-12-13 on Node 24, as Lambda runs it, it loads in 42 ms, and the most
+  one request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB,
+  which the function's 1,024 MB holds.
 - The SDKs and SystemJS are pinned exactly: the page is their code, and a build should be
   the same page until someone changes one on purpose.
 - A build prints no warning. Zod's misplaced `@__PURE__` mark is filtered, by its code
