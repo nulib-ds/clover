@@ -6,7 +6,7 @@ import {
   SEARCH_V2,
   v2Pages,
 } from "../../src/fixtures/search";
-import { openPanel, serveIIIF } from "./fixtures";
+import { leavesAtOnce, openPanel, serveIIIF } from "./fixtures";
 
 /*
  * What leads somewhere is a radio, one way wherever Clover lists it (Mat, 2026-12-02;
@@ -192,6 +192,12 @@ test.describe("the Annotations list", () => {
     ).toBe(false);
     await page.keyboard.press("Tab");
     await expect(radios.nth(3)).toBeFocused();
+  });
+
+  test("is one tab stop with none picked too: Tab leaves it, on or back, from whichever entry has the focus", async ({
+    page,
+  }) => {
+    await leavesAtOnce(page, page.locator(".clover-annotations-entry > input"));
   });
 
   test("a press anywhere on an entry picks it, its radio checked", async ({
@@ -696,6 +702,36 @@ test.describe("a Transcript's cues", () => {
     await page.keyboard.press("Space");
     await expect.poll(() => plays(page)).toBe(1);
     await expect(radios.nth(1)).toBeFocused();
+  });
+
+  /*
+   * Between two cues, or past the last, none is the one playing, so none is checked. The
+   * recording comes to it by itself, the focus on whichever cue a key left it on.
+   */
+  test("are one tab stop while none is playing: Tab leaves them, on or back, from whichever has the focus", async ({
+    page,
+  }) => {
+    const radios = await open(page);
+    // A key opens the film past its still.
+    await radios.first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(radios.nth(1)).toBeChecked();
+    /** The film plays through the first cue, and on past the last. */
+    const playOn = async () => {
+      for (const [seconds, checked] of [
+        [(await startOf(radios.first())) + 1, 1],
+        [100_000, 0],
+      ]) {
+        await page.evaluate((seconds) => {
+          const film = document.querySelector("video")!;
+          film.currentTime = seconds;
+          film.dispatchEvent(new Event("timeupdate"));
+        }, seconds);
+        await expect(radios.and(page.locator(":checked"))).toHaveCount(checked);
+      }
+    };
+    await playOn();
+    await leavesAtOnce(page, radios, playOn);
   });
 
   // WCAG 2.4.11 (review of 2026-12-02), as Search's results: in a box under the find field.

@@ -13,6 +13,17 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Tab leaves a list at once, from whichever entry has the focus.** With nothing picked,
+  Chrome's Tab stopped at every entry of the Annotations list, and at every annotation on
+  the picture, on a page with React 19: sixteen presses to get past sixteen annotations.
+  In a Transcript, once its recording had played on past the cue in focus, it stopped at
+  one more cue on the way out, with React 18 and as a web component too. Firefox's
+  Shift+Tab went to a list's first entry before it left, in every list. Each is one tab
+  stop now, in every browser, on or back (WCAG 2.4.3). Nothing to change.
+
+  It adds about 0.1 kB gzip to each part with such a list (Annotations, Contents, Search
+  and Transcript), and next to nothing to a template.
+
 - **A keyboard reaches a view your own renderer shows, and comes back from it.** A view
   that a component of yours shows (`renderers`) may be an `<iframe>`, a PDF's, say, or have
   nothing in it that takes focus, and Clover looked for focus only on a Canvas of its own.
@@ -35,10 +46,10 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   annotation, so the keys pressed after it never reached Document. It goes to the page now
   in view. Nothing to change.
 
-  With the change above, it adds 554 B gzip to the Document template to first view, 206 to
-  Default's and 118 to the Gallery's, and at most 579 to a page of elements. Budgets raised
+  With the change above, it adds 553 B gzip to the Document template to first view, 204 to
+  Default's and 99 to the Gallery's, and at most 631 to a page of elements. Budgets raised
   to the next 50 B over what is measured (`build/size-budget.json`): the Default and
-  Document templates 90,350 B gzip and 94,150, and to first view 106,500 and 114,550; the
+  Document templates 90,350 B gzip and 94,150, and to first view 106,500 and 114,500; the
   Gallery template to first view 57,000; `templates.css` 5,850 and `base.css` 17,750;
   `<clover-viewer>` 142,450; the composed page 115,400; the layout page 140,350; a
   `<clover-canvas>` alone 98,700; Document's and the Gallery's elements 163,000 and
