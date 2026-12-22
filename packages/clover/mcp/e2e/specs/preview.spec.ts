@@ -708,6 +708,21 @@ test("opens the Gallery's lightbox on the host's ground, nothing behind it showi
     grid: "0",
   });
 
+  /*
+   * As tall as the frame's width gives a whole layout (`--frame-tall`, `viewer.css`),
+   * though its grid is two cells: never the template's own share of the window's height,
+   * which in a frame that grows with what it holds is the frame's own.
+   */
+  await expect
+    .poll(async () =>
+      (await appFrame(page)).evaluate(() => {
+        const gallery = document.querySelector(".clover-template-gallery")!;
+        const tall = Math.min(Math.max(512, innerWidth), 704);
+        return Math.round(gallery.getBoundingClientRect().height - tall);
+      }),
+    )
+    .toBe(0);
+
   // A point in the panel's own room, before Back, and one beside the frame, on the
   // host's page: the same color, the host's ground.
   const panel = (await viewer

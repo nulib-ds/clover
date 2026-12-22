@@ -11,6 +11,26 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **A picture opened from a Gallery of a few cells has room.** The lightbox fills the
+  Gallery's bounds, and a Gallery is as tall as its grid, so one with a row or two of
+  cells opened its picture in a short strip with the rest of the window empty, on a page
+  Clover's MCP server exports among others: in a window 1200 × 900, three cells gave it
+  226px of height, and six with a strip of thumbnails 125px. While its lightbox is open, a
+  Gallery is now at least as tall as Document, 85% of the window's height up to 56rem
+  (631px and 502px for those two), and goes back to its grid's height as it closes. What
+  follows it on the page moves down meanwhile. A grid taller than that is as it was, and
+  so is a Gallery given a `height`. Nothing to change, unless your own CSS sets the
+  Gallery's height: it grows to this too, so give `height` instead, or a `min-height` of
+  your own on `.clover-template-gallery[data-lightbox]`.
+
+  It adds 32 B gzip to the Gallery template to first view, and 10 to 82 B to a page of
+  elements. Budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`): the Document template to first view 113,950 B,
+  `<clover-viewer>` 142,250, a composed page 115,250, a layout's page 140,150, Document's
+  and the Gallery's elements 162,400 and 145,850, and `base.css` 17,650.
+
 ## [4.16.4] - 2026-12-21
 
 ### Added

@@ -1136,7 +1136,15 @@ every rule below.
   not like the breadcrumb. but we want to retain ability to toggle back obviously to the
   level above it"). Its title is the Manifest's label, the view's under its Body (Mat,
   2026-11-01). It fills the layout's bounds unless `--clover-template-lightbox-inset`,
-  `-backdrop` and `-radius` give it room; the layout positions it. Its panel paints no
+  `-backdrop` and `-radius` give it room; the layout positions it. So a Gallery as tall as
+  its grid is, while its lightbox is open, at least as tall as Document
+  (`min-height: min(85svh, 56rem)`, in `Gallery.css`; 2026-12-21): three cells in a row
+  opened their picture in a strip 226px tall, the window under it empty. That is the
+  Gallery's own rule, for every page and every use, never one a page writes for it; a
+  frame that sizes by something else sets its own `min-height` (Clover for MCP servers'
+  viewer app, its `--frame-tall`). A grid taller than that keeps its height, so nothing on
+  the page moves, and one given a `height` keeps that (`e2e/specs/gallery.spec.ts`). Its
+  panel paints no
   ground (Mat, 2026-12-19: "transparency should be default"), as a template paints none,
   unless its `backgroundColor` (the Gallery's `lightboxBackgroundColor`), any CSS color,
   gives it one. While it is open it marks the layout `data-lightbox`: `open` with no

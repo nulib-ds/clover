@@ -231,12 +231,17 @@ main[data-beside] {
 /*
  * The Gallery is as tall as its grid, to a point: past it the grid scrolls in what its
  * header leaves, as it does where the template is given a height (`Gallery.css`), so a
- * Collection of hundreds is not a frame of as many rows. Its lightbox fills the
- * Gallery's bounds: while one is open the Gallery is that tall, however few its cells.
+ * Collection of hundreds is not a frame of as many rows. While its lightbox is open it is
+ * that tall, however few its cells: the template's own least height then (`Gallery.css`),
+ * a share of the window's, goes by the frame's width too.
  */
 .clover-template-gallery {
   box-sizing: border-box;
   max-height: var(--frame-tall);
+}
+
+.clover-template-gallery[data-lightbox] {
+  min-height: var(--frame-tall);
 }
 
 .clover-template-gallery > .clover-items {
@@ -246,10 +251,6 @@ main[data-beside] {
   /* Each cell's ring shows whole in the box that scrolls, as in `Gallery.css`. */
   margin: calc(-1 * var(--clover-items-ring-room, 4px));
   padding: var(--clover-items-ring-room, 4px);
-}
-
-.clover-template-gallery:has(> .clover-template-lightbox:not([hidden])) {
-  height: var(--frame-tall);
 }
 
 /*

@@ -20,6 +20,8 @@ export type GalleryProps = Omit<RootProps, "children"> & {
   /**
    * The Gallery's height: `"auto"` (the default) grows with its grid; a number (pixels)
    * or any CSS length fixes it, its padding inside, and the grid scrolls under the header.
+   * At `"auto"` it grows, where its grid is shorter, to at least 85% of the window's height
+   * (56rem at the most) while its lightbox is open; a height given holds.
    */
   height?: number | string;
   /**

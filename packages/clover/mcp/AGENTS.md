@@ -346,8 +346,10 @@ dc-api-v2?").
   grows with what it holds the window's height is the frame's own: a Body's
   (`--clover-body-height`), and a whole layout's, the Document template's and the
   Gallery's most (`--frame-tall`, 32rem to 44rem: at 28rem an item opened from the
-  Gallery's grid in a frame 320 pixels wide had a Body 160 pixels tall). Several side by
-  side are each shorter (`data-beside`). All keep within the most a host lets the frame
+  Gallery's grid in a frame 320 pixels wide had a Body 160 pixels tall). While its
+  lightbox is open the Gallery is that tall, however few its cells: the template's own
+  least height then (`Gallery.css`, since 2026-12-21), a share of the window's, set here
+  by the frame's width. Several side by side are each shorter (`data-beside`). All keep within the most a host lets the frame
   grow (`--frame-most`).
 - **It knows which work is displayed without fetching twice** (`displayed.ts`): it gives
   Clover a `fetch` of its own (`request.fetch`) that passes every answer on as it came
