@@ -17,10 +17,18 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Canvas's annotations menu, the ring around an entry that was not picked was cut off at
   its start edge, so three sides of it showed. All four show now. Nothing to change.
 
-  It adds next to nothing to what a page loads. Budgets raised to the next 50 B over what
-  is measured (`build/size-budget.json`): `<clover-viewer>` 142,350 B gzip; the composed
-  page 115,300; the layout page 140,250; a `<clover-canvas>` alone 98,700; and Document's
-  and the Gallery's elements 162,500 and 145,950.
+  It adds next to nothing to what a page loads.
+
+- **Tab leaves a list at once, from whichever entry has the focus.** With nothing picked,
+  Chrome's Tab stopped at every entry of the Annotations list, and at every annotation on
+  the picture, on a page with React 19: sixteen presses to get past sixteen annotations.
+  In a Transcript, once its recording had played on past the cue in focus, it stopped at
+  one more cue on the way out, with React 18 and as a web component too. Firefox's
+  Shift+Tab went to a list's first entry before it left, in every list. Each is one tab
+  stop now, in every browser, on or back (WCAG 2.4.3). Nothing to change.
+
+  It adds about 0.1 kB gzip to each part with such a list (Annotations, Contents, Search
+  and Transcript), and next to nothing to a template.
 
 ## [4.16.6] - 2026-12-22
 

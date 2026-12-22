@@ -1,7 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import type { Page, Request } from "@playwright/test";
+import {
+  type Locator,
+  type Page,
+  type Request,
+  expect,
+} from "@playwright/test";
 
 /** The package's Cookbook fixtures, as `https://fixtures.test/<name>.json`. */
 const FIXTURES = resolve(__dirname, "../../src/fixtures/iiif-cookbook");
@@ -192,6 +197,37 @@ export async function serveIIIF(page: Page): Promise<Request[]> {
 export async function openPanel(page: Page, isMobile: boolean) {
   if (!isMobile) return;
   await page.getByRole("button", { name: "More information" }).click();
+}
+
+/**
+ * A group of radios with none checked is one tab stop: from the third of them, as from any,
+ * Tab leaves the group, and so does Shift+Tab. A browser's own Tab does not always. React
+ * 19 writes a radio's name again each time it draws one, and Chromium's Tab then goes from
+ * the one in focus to the next, and the next, through every one of them; Firefox's
+ * Shift+Tab goes to the group's first before it leaves (`ui/radioPick`). Focus coming to a
+ * radio has most lists draw it again; `redraw` is what does in one where it does not.
+ */
+export async function leavesAtOnce(
+  page: Page,
+  radios: Locator,
+  redraw?: () => Promise<void>,
+) {
+  expect(await radios.count()).toBeGreaterThan(3);
+  await expect(radios.and(page.locator(":checked"))).toHaveCount(0);
+  // Something to go on to: Firefox keeps the focus on a page's last stop.
+  await page.evaluate(() => {
+    const after = document.createElement("button");
+    after.textContent = "After";
+    document.body.append(after);
+  });
+  for (const key of ["Tab", "Shift+Tab"]) {
+    await radios.nth(2).focus();
+    await redraw?.();
+    await page.keyboard.press(key);
+    await expect(radios.and(page.locator(":focus")), key).toHaveCount(0);
+  }
+  // None of them is left out of the keyboard's reach.
+  await expect(radios.and(page.locator("[tabindex]"))).toHaveCount(0);
 }
 
 /** A content state as a link carries it: base64url of the URI-encoded JSON. */
