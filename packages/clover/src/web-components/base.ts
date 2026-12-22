@@ -10,24 +10,25 @@ export type LoadPart = () => Promise<React.ComponentType<HostedProps>>;
 
 /*
  * How the elements are shown, before Clover's own styles: a root and the boxes a layout
- * places are blocks, the Split a row, and the Body (`<clover-body>`, or a
+ * places are blocks, the Split a row, a ReadMore flex as `ReadMore.css` has it, so a part
+ * in it is a box its own `style` can cut short, and the Body (`<clover-body>`, or a
  * `<clover-canvas>`, `<clover-timeline>` or `<clover-scene>`) takes its height from
  * `--clover-body-height`, as React's `Body` does, so `style="height: 60vh"` on it sizes
- * it too. A label, and a panel's toggle outside a Body, are no box of their own: what
- * they draw sits in the page as if written there. What an element only reads (a tab, a
- * slot's children), or draws elsewhere (a tip, in its button), is not shown where it is
- * written. Each leaves an element `hidden` hidden, as the browser's own rule does, which
- * an author's rule beats. A root (a root or a Viewer, or a Canvas, Timeline, Scene, Items
- * or Map by itself) is never wider than what holds it, as React's are (`styles/scale.css`):
- * in a page's grid track or flex row, as wide as the track (WCAG 1.4.10). In
- * `@layer clover`, so any rule of the page's wins.
+ * it too. A label, and a panel's toggle outside a Body, are no box of their own, but in a
+ * ReadMore: what they draw sits in the page as if written there. What an element only
+ * reads (a tab, a slot's children), or draws elsewhere (a tip, in its button), is not
+ * shown where it is written. Each leaves an element `hidden` hidden, as the browser's own
+ * rule does, which an author's rule beats. A root (a root or a Viewer, or a Canvas,
+ * Timeline, Scene, Items or Map by itself) is never wider than what holds it, as React's
+ * are (`styles/scale.css`): in a page's grid track or flex row, as wide as the track
+ * (WCAG 1.4.10). In `@layer clover`, so any rule of the page's wins.
  */
 const ELEMENT_CSS =
   "@layer clover{:is(clover-root,clover-viewer,clover-items,clover-canvas,clover-timeline,clover-scene,clover-map){min-inline-size:0}" +
-  ":is(clover-root,clover-items,clover-viewer,clover-panel,clover-read-more,clover-inset):not([hidden]){display:block}" +
+  ":is(clover-root,clover-items,clover-viewer,clover-panel,clover-inset):not([hidden]){display:block}" +
   ":is(clover-body,clover-canvas,clover-timeline,clover-scene):not([hidden]){display:block;height:var(--clover-body-height,60vh)}" +
-  "clover-split:not([hidden]){display:flex}" +
-  ":is(clover-label,clover-panel-toggle):not([hidden]){display:contents}" +
+  ":is(clover-split,clover-read-more):not([hidden]){display:flex}" +
+  ":is(clover-label,clover-panel-toggle):not([hidden],clover-read-more>*){display:contents}" +
   "clover-tab,clover-tip,clover-status>[slot]{display:none}}";
 
 /**

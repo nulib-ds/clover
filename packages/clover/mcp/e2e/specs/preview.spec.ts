@@ -329,6 +329,56 @@ test.describe("a layout's own elements", () => {
     expect(await violations(page)).toEqual([]);
   });
 
+  test("open what a ReadMore cuts short, and cut it again, by keyboard", async ({
+    page,
+  }) => {
+    // Cut in its own `style`, as the tool says to write it: a layout has no other CSS.
+    const props = { style: { maxHeight: "6em", overflow: "hidden" } };
+    const several = [{ part: "Metadata" }, { part: "RequiredStatement" }];
+    const readMore = (child: object) => ({
+      part: "ReadMore",
+      children: [child],
+    });
+    await open(page, {
+      preview: {
+        layout: {
+          resource: RECORD,
+          parts: [
+            titled,
+            readMore({ element: "div", props, children: several }),
+            // By itself, and shown only once the Manifest is in.
+            readMore({ part: "Metadata", props }),
+          ],
+        },
+      },
+    });
+    const boxes = app(page).locator("clover-read-more");
+    await expect(boxes).toHaveCount(2);
+    for (const box of await boxes.all()) {
+      const text = box.locator("> :first-child");
+      const shown = () =>
+        text.evaluate((node) => ({
+          height: node.clientHeight,
+          cut: node.scrollHeight > node.clientHeight + 1,
+        }));
+      const more = box.getByRole("button", { name: "Read more" });
+      const less = box.getByRole("button", { name: "Read less" });
+      await expect(more).toHaveAttribute("aria-expanded", "false");
+      const before = await shown();
+      expect(before.cut).toBe(true);
+      await more.focus();
+      await page.keyboard.press("Enter");
+      await expect(less).toBeFocused();
+      await expect(less).toHaveAttribute("aria-expanded", "true");
+      expect((await shown()).cut).toBe(false);
+      expect(await violations(page)).toEqual([]);
+      await page.keyboard.press("Enter");
+      await expect(more).toBeFocused();
+      expect(await shown()).toEqual(before);
+    }
+    expect((await answered(page)).answer).toMatchObject({ ok: true });
+  });
+
   test("keep within a frame 320 pixels wide", async ({ page }) => {
     await open(page, { preview: { layout: ARRANGED }, width: 320 });
     await drawn(page);

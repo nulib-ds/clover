@@ -559,14 +559,12 @@ function shownBy(
 }
 
 /**
- * What a ReadMore takes: one element of the page's own, which it marks and measures and
- * its button names. Given several, or none, React's throws, and HTML's marks its first
- * alone, though a layout with either was said to hold (2026-12-22). A part by itself is no
- * such element: React never measures one that waits for the resource, nor, in React 18, a
- * Value, so its text is cut short with no button to open it.
+ * What a ReadMore takes: one element, the page's own or a part's, which it marks and
+ * measures and its button names. Given several, or none, React's throws, and HTML's marks
+ * its first alone, though a layout with either was said to hold (2026-12-22).
  *
- * Several, or a part, go in a `div`, with a note, as a Split's sides go in panes: there is
- * one way to, and it needs no words of the page's. None leaves nothing to put right.
+ * Several go in a `div`, with a note, as a Split's sides go in panes: there is one way to,
+ * and it needs no words of the page's. None leaves nothing to put right.
  */
 function oneElement(
   nodes: LayoutNode[],
@@ -577,42 +575,16 @@ function oneElement(
     issues.push({
       level,
       at,
-      says: `A ReadMore takes one element of the page's own${found} Write it so: { "part": "ReadMore", "children": [{ "element": "div", "props": { "className": "note" }, "children": [ … ] }] }. The page's CSS cuts that \`div\` short until it is opened: .note:not([data-read-more="open"]) { max-height: 6em; overflow: hidden; }`,
+      says: `A ReadMore takes one element${found} Write it so: { "part": "ReadMore", "children": [{ "element": "div", "props": { "style": { "maxHeight": "6em", "overflow": "hidden" } }, "children": [ … ] }] }. Its \`style\` cuts it short, and the button opens it.`,
     });
-  const [first, ...others] = nodes;
-  if (!first) {
-    // What was in it did not hold, and that is said already.
-    if (!issues.some((issue) => issue.at.startsWith(at)))
-      say("error", ", and has none.");
-    return nodes;
+  if (nodes.length > 1) {
+    say("note", `: ${named(nodes)} are now in a \`div\`.`);
+    return [{ element: "div", children: nodes }];
   }
-  if (!others.length && "element" in first) return nodes;
-  // A part's `className` is what the page's CSS cuts short, so it is the `div`'s now, with
-  // its `id` and `style`. A view keeps its own, which give it its size.
-  const lone = !others.length && !holdsView(first) ? first : undefined;
-  const given = Object.entries(lone?.props ?? {});
-  const isOwn = ([key]: [string, unknown]) =>
-    (OWN_PROPS as readonly string[]).includes(key);
-  const own = given.filter(isOwn);
-  const rest = given.filter((each) => !isOwn(each));
-  say(
-    "note",
-    `: ${named(nodes)} ${others.length ? "are" : "is"} now in a \`div\`${own.length ? `, with its ${own.map(([key]) => `\`${key}\``).join(" and ")}` : ""}.`,
-  );
-  return [
-    {
-      element: "div",
-      ...(own.length && { props: Object.fromEntries(own) }),
-      children: lone
-        ? [
-            {
-              ...lone,
-              props: rest.length ? Object.fromEntries(rest) : undefined,
-            },
-          ]
-        : nodes,
-    },
-  ];
+  // What was in it did not hold, and that is said already.
+  if (!nodes.length && !issues.some((issue) => issue.at.startsWith(at)))
+    say("error", ", and has none.");
+  return nodes;
 }
 
 /**

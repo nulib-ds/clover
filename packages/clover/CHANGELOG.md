@@ -11,6 +11,41 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **A ReadMore opens its text, however the text is cut.** Where the cut was in the text's
+  own `style`, or in CSS that did not leave `data-read-more="open"` alone, a press turned
+  the button to "Read less" and the text stayed cut short. Clover's stylesheet now lifts a
+  `-webkit-line-clamp`, a `height` or a `max-height` while the text is open, in React and
+  in `<clover-read-more>`. In React, text that comes late has its button too: a `Label`
+  was cut short with none, as it waits for its Manifest, and so was a component that takes
+  no `ref`, as `Value` in React 18.
+
+  `<clover-read-more>` is now laid out as React's `ReadMore` is. A part in it, such as
+  `<clover-label>`, is cut short by its own `style`, which did nothing before. Its button
+  is `--clover-space-xs` under the text, where it was 2px, and one you give `hidden` no
+  longer shows.
+
+  Nothing to change, unless you gave React's `ReadMore` a component of your own that cuts
+  short an element inside the one it returns: cut the outer one. `ReadMore` reads the
+  first element in it, as `<clover-read-more>` does, and no longer clones it, so a `ref`
+  of yours on it is kept, and your component is handed no `ref`, `id` or `data-read-more`.
+
+  It adds about 0.1 kB gzip to a template (the Default template 64 B, 92 B to first view;
+  `<clover-viewer>` 102 B) and 33 B to `styles.css`. Budgets raised to the next 50 B over
+  what is measured (`build/size-budget.json`): a Timeline alone 30,350 B gzip; the Default
+  and Gallery templates 90,250 and 35,150, and to first view the Default, Document and
+  Gallery templates 106,300, 114,000 and 56,900; `styles.css` 13,300 and `base.css`
+  17,700; labels alone 39,050; Document's and the Gallery's elements 162,450 and 145,900;
+  and `<clover-viewer>`'s own entry 117,650.
+
+- **A ReadMore in a layout from Clover's MCP server works by itself.** The note on one
+  that holds several parts asked for a rule in your page's CSS to cut them short. It now
+  gives the cut in the `div`'s `style`, so the text is cut and opened in a conversation and
+  in an exported page alike. A part by itself in a `ReadMore` stays as it is written, with
+  no `div` around it. Nothing to change. Clover's MCP command and its service on AWS Lambda
+  are 1.0 kB lighter (256,461 B and 249,604 B).
+
 ## [4.16.6] - 2026-12-22
 
 ### Fixed

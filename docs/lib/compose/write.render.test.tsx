@@ -285,7 +285,7 @@ describe("React's code, saved and drawn", () => {
         { name: "Read more" },
         LOADED,
       );
-      const text = container.querySelector(".clover-read-more > div")!;
+      const text = container.querySelector(".clover-read-more > :first-child")!;
       expect(text).toHaveTextContent(words);
       // Its button names the element it opens, and says whether it has (WCAG 4.1.2).
       expect(more).toHaveAttribute("aria-controls", text.id);
@@ -324,15 +324,15 @@ describe("React's code, saved and drawn", () => {
         words,
       );
 
-      // And HTML's gives its element the same one, all of them in it.
+      // And HTML's gives its element one too, of several the one with all in it.
       const html = compose(layout, "html");
       if (!html.ok) throw new Error(JSON.stringify(html.issues));
       const page = new DOMParser().parseFromString(html.code, "text/html");
       const [only, ...others] =
         page.querySelector("clover-read-more")!.children;
       expect(others).toEqual([]);
-      expect(only.tagName).toBe("DIV");
-      expect(only.children).toHaveLength(children.length);
+      if (children.length > 1)
+        expect(only.children).toHaveLength(children.length);
     }
   });
 });

@@ -137,7 +137,7 @@ describe("catalog", () => {
     const reads = readdirSync(at)
       .filter((file) => /^[a-z-]+\.tsx$/.test(file) && file !== "nodes.tsx")
       .filter((file) =>
-        /\.children\b|<Placed\b/.test(
+        /\.children\b|<Placed\b|\btextIn\(/.test(
           readFileSync(path.join(at, file), "utf8"),
         ),
       )
@@ -161,9 +161,9 @@ describe("catalog", () => {
     for (const { name, holds } of parts)
       if (Array.isArray(holds))
         for (const each of holds) expect(findPart(each), name).toBeDefined();
-    // One whose child React's part clones takes one element, and throws at several or none.
+    // One whose React part takes one child takes one element, and throws at several or none.
     const src = path.join(root, "packages/clover/src");
-    const clones = (readdirSync(src, { recursive: true }) as string[])
+    const takesOne = (readdirSync(src, { recursive: true }) as string[])
       .filter((file) => /(?<!\.test)\.tsx$/.test(file))
       .filter((file) =>
         readFileSync(path.join(src, file), "utf8").includes("Children.only("),
@@ -174,7 +174,7 @@ describe("catalog", () => {
         .filter((part) => part.holds === "one element")
         .map((part) => part.name)
         .sort(),
-    ).toEqual(clones.sort());
+    ).toEqual(takesOne.sort());
     expect(findPart("Body")?.holds).toEqual(["PanelToggle"]);
     expect(findPart("Label")?.holds).toBeUndefined();
   });

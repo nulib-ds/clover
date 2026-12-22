@@ -566,7 +566,7 @@ describe("checkLayout", () => {
       part: "Value",
       props: { value: words, ...props },
     });
-    const TAKES = "A ReadMore takes one element of the page's own";
+    const TAKES = "A ReadMore takes one element";
 
     it("puts several in one element, each as it was, and says how to write it", () => {
       const letter = [value("Written in ink."), value("Folded in four.")];
@@ -576,8 +576,8 @@ describe("checkLayout", () => {
       expect(says[0]).toContain(
         `${TAKES}: \`Value\`, \`Value\` are now in a \`div\`. Write it so: `,
       );
-      // Cut short only until it is opened, or its button opens nothing.
-      expect(says[0]).toContain('.note:not([data-read-more="open"]) {');
+      // Cut short by the layout itself, which has no CSS of the page's.
+      expect(says[0]).toContain('"style": { "maxHeight": "6em"');
       writesOne(says[0], "ReadMore");
 
       // The page's elements too, each keeping what is its own.
@@ -588,41 +588,18 @@ describe("checkLayout", () => {
       expect(read(...mixed).row).toEqual([div(mixed)]);
     });
 
-    it("puts a part by itself in one, which takes the class the page's CSS cuts short", () => {
-      for (const part of ["Label", "Metadata", "Transcript"]) {
-        const { row, says } = read({ part });
-        expect(row).toEqual([div([{ part }])]);
-        expect(says).toEqual([
-          expect.stringContaining(
-            `${TAKES}: \`${part}\` is now in a \`div\`. Write it so: `,
-          ),
-        ]);
-      }
-      const own = {
-        id: "letter",
-        className: "note",
-        style: { fontStyle: "italic" },
-      };
-      const { row, says } = read(value("Written in ink.", own));
-      expect(row).toEqual([div([value("Written in ink.")], own)]);
-      expect(says[0]).toContain(
-        "`Value` is now in a `div`, with its `id` and `className` and `style`.",
-      );
-      expect(read({ part: "Label", props: { className: "note" } }).row).toEqual(
-        [div([{ part: "Label" }], { className: "note" })],
-      );
-      // A view's own give it its size.
-      const body = { part: "Body", props: { style: { height: "20rem" } } };
-      expect(read(body).row).toEqual([div([body])]);
-    });
-
-    it("leaves one element as it is written", () => {
-      for (const element of [
+    it("leaves one element or part as it is written", () => {
+      for (const one of [
         div([value("Written in ink.")], { className: "note" }),
         { element: "section", children: [{ part: "Label" }, value("1849")] },
         { element: "div" },
+        // One that waits for the resource, and one with a cut of its own.
+        { part: "Label" },
+        value("Written in ink.", {
+          style: { maxHeight: "6em", overflow: "hidden" },
+        }),
       ])
-        expect(read(element)).toEqual({ row: [element], says: [] });
+        expect(read(one)).toEqual({ row: [one], says: [] });
     });
 
     it("refuses one with nothing in it, and says what was wrong with what was", () => {
@@ -644,7 +621,7 @@ describe("checkLayout", () => {
       expect(said({ children: [{ part: "Note" }] })).toEqual([
         [`${at}[0].part`, expect.stringMatching(/^Clover has no part `Note`/)],
       ]);
-      // One that holds is cut short, and the other is said.
+      // One that holds is kept, and the other is said.
       expect(
         said({ children: ["Written in ink.", { part: "Label" }] }),
       ).toEqual([[`${at}[0]`, expect.stringMatching(/^A node is an object/)]]);

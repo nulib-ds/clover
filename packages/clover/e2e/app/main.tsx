@@ -2,7 +2,7 @@
  * The end-to-end harness: one scene of @nulib/clover, chosen by the query string, over
  * the package's source.
  *
- *   ?scene=viewer|items|document|gallery|composed|collection|map|panel|canvas|timeline|scene|search|edge|split
+ *   ?scene=viewer|items|document|gallery|composed|collection|map|panel|canvas|timeline|scene|search|edge|split|read-more
  *                                          what to render (default
  *                                          viewer, in its Default template; document
  *                                          and gallery are the Viewer in those
@@ -27,8 +27,11 @@
  *                                          of the page's around them to clip them;
  *                                          `split` is one of the twenty layouts of a
  *                                          Split (`../split-layouts.ts`), as wide as
- *                                          the page
+ *                                          the page; `read-more` is text cut short in a
+ *                                          Root's ReadMore
  *   &layout=<key>                          (split) which layout: `end`, `both`, `never`…
+ *   &cut=<key>                             (read-more) what cuts which text short:
+ *                                          `clamp`, `label`… (`CUT`)
  *   &engine=clover|three                   (scene) what draws the Scene's models
  *   &model=<glTF url>                      (scene, compare) a Scene of this one model
  *   &navigator=1                           (composed) show the Canvas's navigator
@@ -209,6 +212,46 @@ function Compare() {
   );
 }
 
+const WORDS = "Words, and more words. ".repeat(40);
+
+/** A component of the page's own, which passes on nothing it is given. */
+const Note = () => <p className="note">{WORDS}</p>;
+
+/**
+ * Text cut short, each its own way: in its `style`, or by the page's CSS (`.note`,
+ * `index.html`), which does not leave it alone once it is open. `read-more.spec.ts` gives
+ * the same as elements.
+ */
+const CUT: Record<string, React.ReactElement> = {
+  clamp: (
+    <p
+      style={{
+        display: "-webkit-box",
+        WebkitBoxOrient: "vertical",
+        WebkitLineClamp: 2,
+        overflow: "hidden",
+      }}
+    >
+      {WORDS}
+    </p>
+  ),
+  height: <p style={{ height: "3em", overflow: "hidden" }}>{WORDS}</p>,
+  "max-height": <p style={{ maxHeight: "3em", overflow: "hidden" }}>{WORDS}</p>,
+  css: <p className="note">{WORDS}</p>,
+  label: <Clover.Label className="note" />,
+  "label-style": (
+    <Clover.Label style={{ maxHeight: "3em", overflow: "hidden" }} />
+  ),
+  value: <Clover.Value className="note" value={{ en: [WORDS] }} />,
+  "value-style": (
+    <Clover.Value
+      style={{ maxHeight: "3em", overflow: "hidden" }}
+      value={{ en: [WORDS] }}
+    />
+  ),
+  own: <Note />,
+};
+
 /** A Map in an Inset: a thumb of itself, then, expanded, one to move. */
 function InsetMap() {
   const [expanded, setExpanded] = React.useState(false);
@@ -331,6 +374,13 @@ function Scene() {
     case "split":
       return (
         <SplitScene layout={layoutOf(params.get("layout"))} content={content} />
+      );
+    case "read-more":
+      return (
+        <Clover.Root iiifContent={content} request={request}>
+          <Clover.ReadMore>{CUT[params.get("cut") ?? "clamp"]}</Clover.ReadMore>
+          <button type="button">After the text</button>
+        </Clover.Root>
       );
     case "search":
       // No box of its own to scroll in: the page scrolls its results under its field.

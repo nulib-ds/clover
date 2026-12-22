@@ -1168,7 +1168,8 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   lists what is taken: 257,059 B and 250,248 B, over both budgets, which are now 258,000 B
   and 251,000 B. What a ReadMore holds put in one element, or refused where it holds
   nothing (`oneElement`, the same file and day), added some 0.4 kB to each: 257,474 B and
-  250,674 B, within both.
+  250,674 B, within both. Its case for a part by itself went the same day, as a ReadMore
+  finds one for itself since: 256,461 B and 249,604 B.
   Measured on 2026-12-13 on Node 24, as Lambda runs it, it loads in 42 ms, and the most
   one request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB,
   which the function's 1,024 MB holds.

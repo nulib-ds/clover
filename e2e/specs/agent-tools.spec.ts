@@ -1072,34 +1072,28 @@ test("previews a ReadMore, whose button opens all it holds", async ({
   page,
 }) => {
   await open(page, "/docs/composing");
-  // The page's CSS, written as the note on such a layout says to.
-  await page.addStyleTag({
-    content:
-      '.note:not([data-read-more="open"]) { max-height: 3em; overflow: hidden; }',
-  });
   const preview = page.getByRole("group", { name: "Preview from your agent" });
   const more = preview.getByRole("button", { name: "Read more" });
   const less = preview.getByRole("button", { name: "Read less" });
-  const text = preview.locator(".clover-read-more > .note");
+  const text = preview.locator(".clover-read-more > :first-child");
   const height = async () => (await text.boundingBox())!.height;
-  const note = { className: "note" };
-  const value = (words: string, props?: object) => ({
-    part: "Value",
-    props: { value: words.repeat(40), ...props },
-  });
-  // One element holding several; a part by itself, and one that waits for the resource,
-  // each put in a `div`, which has its class.
-  for (const [child, says] of [
-    [
-      {
-        element: "div",
-        props: note,
-        children: [value("In brown ink. "), value("Folded in four. ")],
-      },
-    ],
-    [value("In brown ink. ", note), "`Value` is now in a `div`"],
-    [{ part: "Metadata", props: note }, "`Metadata` is now in a `div`"],
-  ] as [object, string?][]) {
+  // Cut short by the layout itself, as the note on several says to write it: it has no
+  // CSS of the page's.
+  const props = { style: { maxHeight: "3em", overflow: "hidden" } };
+  const value = (words: string) => ({ value: words.repeat(40) });
+  // One element that holds several, a part by itself, and one that waits for the resource.
+  for (const child of [
+    {
+      element: "div",
+      props,
+      children: [
+        { part: "Value", props: value("In brown ink. ") },
+        { part: "Value", props: value("Folded in four. ") },
+      ],
+    },
+    { part: "Value", props: { ...value("In brown ink. "), ...props } },
+    { part: "Metadata", props },
+  ]) {
     const answer = (await call(page, "clover_preview_layout", {
       layout: {
         parts: [{ part: "Body" }, { part: "ReadMore", children: [child] }],
@@ -1107,7 +1101,7 @@ test("previews a ReadMore, whose button opens all it holds", async ({
     })) as { ok: boolean; notes: string[] };
     expect(answer.ok).toBe(true);
     expect(answer.notes.filter((each) => each.includes("ReadMore"))).toEqual(
-      says ? [expect.stringContaining(says)] : [],
+      [],
     );
     await expect(more).toHaveAttribute("aria-expanded", "false");
     await expect(more).toHaveAttribute(
