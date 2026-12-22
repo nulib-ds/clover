@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   CONTROLS_NOTE,
+  type LayoutNode,
   MOST_BESIDE,
   TITLE_EACH,
   checkLayout,
@@ -367,6 +368,219 @@ describe("checkLayout", () => {
     expect(checkLayout(elsewhere).ok).toBe(true);
     // A toggle naming nothing at all.
     expect(notes({ parts: [{ part: "PanelToggle" }] })).toHaveLength(1);
+  });
+
+  describe("a Split", () => {
+    const body = [
+      { part: "Body" },
+      { part: "Items", props: { layout: "pager" } },
+    ];
+    const facts = [{ part: "Label" }, { part: "Metadata" }];
+    const handle = { part: "SplitHandle" };
+    const div = (children: unknown[], props?: object) => ({
+      element: "div",
+      ...(props && { props }),
+      children,
+    });
+    const pane = (children: unknown[], props?: object) => ({
+      part: "SplitPane",
+      ...(props && { props }),
+      children,
+    });
+    /** A Split's children as they were read, with what was said of them. */
+    const read = (...children: unknown[]) => {
+      const checked = checkLayout({
+        parts: [{ part: "Label" }, { part: "Split", children }],
+      });
+      expect(checked.ok).toBe(true);
+      const { parts } = checked.layout as { parts: LayoutNode[] };
+      for (const { level, at } of checked.issues)
+        expect({ level, at }).toEqual({
+          level: "note",
+          at: "parts[1].children",
+        });
+      // What was put right is a layout that holds: checked again, it says nothing.
+      expect(checkLayout({ parts })).toEqual({
+        ok: true,
+        issues: [],
+        layout: { parts },
+      });
+      return {
+        row: parts[1].children,
+        says: checked.issues.map((issue) => issue.says),
+      };
+    };
+    const VIEW = { min: "16rem" };
+    const SIDE = { size: "38.2%", min: "14rem", max: "24rem" };
+
+    it("puts what is in no pane in one, with a handle between and a size on one, and says how", () => {
+      const { row, says } = read(div(body), div(facts));
+      expect(row).toEqual([
+        pane([div(body)], VIEW),
+        handle,
+        pane([div(facts)], SIDE),
+      ]);
+      expect(says).toHaveLength(1);
+      expect(says[0]).toMatch(
+        /^A Split gives a width only to its SplitPanes: /,
+      );
+      expect(says[0]).toContain("`div`, `div`, in none, are now each in one.");
+      // The Split it says to write is one that holds.
+      const [example] = says[0].match(/\{ "part": "Split".*\}/)!;
+      expect(
+        checkLayout({ parts: [JSON.parse(example.replaceAll("…", ""))] }),
+      ).toMatchObject({ ok: true, issues: [] });
+    });
+
+    it("does so for a part, whichever side the view is on, and beside a pane", () => {
+      const annotations = { part: "Annotations", props: { scope: "all" } };
+      expect(read(div([{ part: "Body" }]), annotations).row).toEqual([
+        pane([div([{ part: "Body" }])], VIEW),
+        handle,
+        pane([annotations], SIDE),
+      ]);
+      expect(read({ part: "Metadata" }, { part: "Body" }).row).toEqual([
+        pane([{ part: "Metadata" }], SIDE),
+        handle,
+        pane([{ part: "Body" }], VIEW),
+      ]);
+      const beside = read(pane(body), handle, annotations);
+      expect(beside.row).toEqual([
+        pane(body),
+        handle,
+        pane([annotations], SIDE),
+      ]);
+      expect(beside.says[0]).toContain(
+        "`Annotations`, in none, is now in one.",
+      );
+      // A pane that has a size leaves it the rest.
+      expect(read(pane(body, { size: "60%" }), div(facts)).row).toEqual([
+        pane(body, { size: "60%" }),
+        handle,
+        pane([div(facts)]),
+      ]);
+    });
+
+    it("gives the pane the width an element asked for, but the view's, which takes the rest", () => {
+      const sized = (style: object, size: string, kept?: object) =>
+        expect(
+          read(
+            div(body, { style: { width: "70%" } }),
+            div(facts, { id: "facts", style }),
+          ).row,
+        ).toEqual([
+          pane([div(body)], VIEW),
+          handle,
+          pane([div(facts, { id: "facts", ...(kept && { style: kept }) })], {
+            size,
+          }),
+        ]);
+      sized({ width: "30%" }, "30%");
+      sized({ width: 320, padding: 8 }, "320px", { padding: 8 });
+      sized({ flex: "1 1 20rem" }, "20rem", { flex: "1 1 20rem" });
+      // All of it, or a word of CSS's, is no size: the share the engine gives a side.
+      for (const style of [{ width: "100%" }, { flex: "1 1 0%" }, { flex: 1 }])
+        expect(read(div(body), div(facts, { style })).row?.[2]).toEqual(
+          pane([div(facts, { style })], SIDE),
+        );
+    });
+
+    it("takes its panes and handles out of the page's elements, where it cannot read them", () => {
+      const right = [pane(body), handle, pane(facts, { size: "38.2%" })];
+      for (const children of [
+        [div(right)],
+        [div([right[0]]), right[1], div([div([right[2]])])],
+        [right[0], div([handle]), right[2]],
+      ]) {
+        const { row, says } = read(...children);
+        expect(row).toEqual(right);
+        expect(says).toEqual([
+          expect.stringMatching(
+            /^Left out `div`.*: a Split reads its SplitPanes and SplitHandles only directly in it/,
+          ),
+        ]);
+      }
+    });
+
+    it("leaves out a handle that divides nothing, and one size where every pane has one", () => {
+      const side = pane(facts, { size: "40%" });
+      expect(read(pane(body), handle)).toEqual({
+        row: [pane(body)],
+        says: ["Left out a SplitHandle with no SplitPane on each side of it."],
+      });
+      expect(read(pane(body), handle, side, handle).row).toEqual([
+        pane(body),
+        handle,
+        side,
+      ]);
+      const every = read(side, handle, pane(body, { size: "60%", id: "view" }));
+      expect(every.row).toEqual([side, handle, pane(body, { id: "view" })]);
+      expect(every.says).toEqual([
+        expect.stringMatching(
+          /^Left out the `size` \(60%\) of the SplitPane that holds `Body`, `Items`/,
+        ),
+      ]);
+      // With no view among them, the first takes the rest.
+      expect(read(side, handle, side).row).toEqual([pane(facts), handle, side]);
+    });
+
+    it("leaves one that lays out as it is written", () => {
+      const side = pane(facts, { size: "38.2%" });
+      for (const children of [
+        [pane(body), handle, side],
+        [pane(body), side],
+        [pane(body), handle, pane(facts)],
+        [side, handle, pane(body), handle, side],
+        [pane(body)],
+        [pane(body, { size: "40%" })],
+        // Over the others at every width, it takes nothing of the row.
+        [
+          pane(body, { size: "60%" }),
+          pane(facts, { size: "40%", float: "always" }),
+        ],
+        // A Split of its own in a pane, and in an element there.
+        [pane([{ part: "Split", children: [pane(body), handle, side] }])],
+        [pane([div([{ part: "Split", children: [side, pane(body)] }])])],
+      ])
+        expect(read(...children)).toEqual({ row: children, says: [] });
+    });
+  });
+
+  it("keeps a Panel to its Tabs, each named by the page, and says what to write", () => {
+    const tab = {
+      part: "Tab",
+      props: { value: "facts", label: "Facts" },
+      children: [{ part: "Metadata" }],
+    };
+    const panel = (...children: unknown[]) => ({
+      parts: [{ part: "Body" }, { part: "Panel", children }],
+    });
+    for (const children of [
+      [{ part: "Metadata" }],
+      [tab, { element: "div", children: [{ part: "Metadata" }] }],
+    ]) {
+      const [issue, ...more] = checkLayout(panel(...children)).issues;
+      expect(more).toEqual([]);
+      expect(issue).toMatchObject({ level: "error", at: "parts[1].children" });
+      expect(issue.says).toMatch(
+        /^A Panel shows only its Tabs: put `(Metadata|div)` in one/,
+      );
+      const [example] = issue.says.match(/\{ "part": "Tab".*\] \}/)!;
+      expect(
+        checkLayout(panel(JSON.parse(example.replace("…", "")))).issues,
+      ).toEqual([]);
+    }
+    // In an element, a Tab is read by nothing: it is taken out of it.
+    const lifted = checkLayout(panel({ element: "div", children: [tab] }));
+    expect(lifted.layout).toEqual(panel(tab));
+    expect(lifted.issues).toEqual([
+      {
+        level: "note",
+        at: "parts[1].children",
+        says: "Left out `div`: a Panel reads its Tabs only directly in it, in no element.",
+      },
+    ]);
+    expect(checkLayout(panel()).issues).toEqual([]);
   });
 
   it("says what a layout is when it is not one", () => {

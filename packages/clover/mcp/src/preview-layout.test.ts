@@ -308,6 +308,41 @@ describe("the layout shown, given back to the model", () => {
     expect(place.answer.layout).toEqual({ resource: STATE, viewer: {} });
   });
 
+  it("is given, and said, where the engine put it right", async () => {
+    const split = (...children: unknown[]) => ({
+      resource: BOOK,
+      parts: [{ part: "Split", children }],
+    });
+    const { answer } = await shown({
+      layout: split(
+        { element: "div", children: [{ part: "Body" }] },
+        { element: "div", children: [{ part: "Metadata" }] },
+      ),
+    });
+    expect(answer.layout).toMatchObject(
+      split(
+        { part: "SplitPane", children: [{ element: "div" }] },
+        { part: "SplitHandle" },
+        { part: "SplitPane", props: { size: "38.2%" } },
+      ),
+    );
+    expect(answer.notes[0]).toMatch(
+      /^parts\[0\]\.children: A Split gives a width only to its SplitPanes/,
+    );
+    // And so is a prop left out. What still holds of the layout is said once.
+    const props = await shown({
+      layout: {
+        resources: [BOOK, FILM],
+        parts: [{ part: "Body", props: { onReady: "go" } }],
+      },
+    });
+    expect(props.answer.notes[0]).toMatch(
+      /^parts\[0\]\.props\.onReady: Left out `onReady`/,
+    );
+    expect(props.answer).toHaveProperty("layout");
+    expect(new Set(props.answer.notes).size).toBe(props.answer.notes.length);
+  });
+
   it("is left out where the call gave it as it is shown", async () => {
     const parts = [{ part: "Label", props: { as: "h2" } }, { part: "Body" }];
     for (const input of [

@@ -35,6 +35,8 @@ the code, or change a value, and the example follows.
 - `Items` moves between the views, and `Panel` gathers the resource's sections, such as
   About, Contents, Search and Annotations.
 - `Tab` goes inside a `Panel`, and `SplitPane` and `SplitHandle` go inside a `Split`.
+  Neither holds anything else directly: put each side of a `Split` in a `SplitPane`, with a
+  `SplitHandle` between them, and give a `size` to one, so the other takes the rest.
 - Each [primitive](/docs/primitives) shows one IIIF property of the Manifest, or of the
   current Canvas with `of` set to <span data-code-flavor="both">`canvas`</span>.
 - `Canvas`, `Timeline`, `Scene`, `Map` and `Items` also work on their own, outside a
