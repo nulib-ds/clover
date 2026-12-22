@@ -13,6 +13,17 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Tab leaves a list at once, from whichever entry has the focus.** With nothing picked,
+  Chrome's Tab stopped at every entry of the Annotations list, and at every annotation on
+  the picture, on a page with React 19: sixteen presses to get past sixteen annotations.
+  In a Transcript, once its recording had played on past the cue in focus, it stopped at
+  one more cue on the way out, with React 18 and as a web component too. Firefox's
+  Shift+Tab went to a list's first entry before it left, in every list. Each is one tab
+  stop now, in every browser, on or back (WCAG 2.4.3). Nothing to change.
+
+  It adds about 0.1 kB gzip to each part with such a list (Annotations, Contents, Search
+  and Transcript), and next to nothing to a template.
+
 - **Focus shows on Document's pages, and on an item of your own, in browsers without
   `:has()`.** Chrome and Edge before 105 and Firefox before 121 do not read that selector,
   and two controls had their focus ring by it alone: the page in view among Document's
@@ -28,12 +39,11 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   its background, so one of them shows on any picture. The same goes for a recording's
   player, and under `base.css`. Nothing to change.
 
-  With the rings above, it adds 30 B gzip to the Document template to first view, 38 to the
-  Gallery's and 10 to Default's, and at most 66 to a page of elements. Budgets raised to
+  With the rings above, it adds 62 B gzip to the Document template to first view, 41 to the
+  Gallery's and 17 to Default's, and at most 68 to a page of elements. Budgets raised to
   the next 50 B over what is measured (`build/size-budget.json`): the Gallery template to
-  first view 56,950 B gzip; `templates.css` 5,800; `<clover-viewer>` 142,300; the layout
-  page 140,250; a `<clover-canvas>` alone 98,700; Document's and the Gallery's elements
-  162,500 and 145,950; and `<clover-viewer>`'s own entry 117,700.
+  first view 56,950 B gzip; `templates.css` 5,800; and `<clover-viewer>`'s own entry
+  117,700.
 
 ## [4.16.6] - 2026-12-22
 

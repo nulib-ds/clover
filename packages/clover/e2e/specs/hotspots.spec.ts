@@ -1,6 +1,6 @@
 import { type Locator, type Page, expect, test } from "@playwright/test";
 
-import { serveIIIF } from "./fixtures";
+import { leavesAtOnce, serveIIIF } from "./fixtures";
 
 /*
  * Annotation hotspots on a landscape Canvas, as a reader meets them: in the order given,
@@ -205,6 +205,15 @@ test.describe("Hotspots", () => {
     // And back in, on the one picked.
     await page.keyboard.press("Tab");
     await expect(radio(page, names.at(-2)!)).toBeFocused();
+  });
+
+  test("are one tab stop with none picked too: Tab leaves them, on or back, from whichever has the focus", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "a keyboard's keys");
+    await open(page);
+    await leavesAtOnce(page, page.locator(".clover-canvas-annotation > input"));
   });
 
   /*
