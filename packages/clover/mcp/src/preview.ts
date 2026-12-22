@@ -657,6 +657,9 @@ export async function preview(
   let layout: Layout = {
     viewer: answering ? {} : { template: PRESENTING },
   };
+  // What the engine put right in the layout given, each said at its place. The plan's own
+  // check reads the layout as it was put right, and finds none of it.
+  let righted: string[] = [];
   if (given(asked.layout)) {
     const checked = checkLayout(asked.layout);
     if (!checked.ok || !checked.layout) {
@@ -664,6 +667,10 @@ export async function preview(
       return fail("The layout does not hold.");
     }
     layout = checked.layout;
+    const still = checkLayout(layout).issues.map(({ says }) => says);
+    righted = checked.issues
+      .filter(({ says }) => !still.includes(says))
+      .map(({ at, says }) => `${at}: ${says}`);
   }
 
   /*
@@ -997,6 +1004,7 @@ export async function preview(
     if (apps) notes.push(numberedSaid(of, "`compare`'s"));
   }
   notes.push(
+    ...righted,
     ...plan.notes.filter(
       (note) => !(compared.length && note.endsWith(TITLE_EACH)),
     ),
@@ -1098,6 +1106,7 @@ export async function preview(
       : { ...layout, resource: one || plan.address };
     if (
       given(asked.layout) &&
+      !righted.length &&
       JSON.stringify(treeOf(own)) === JSON.stringify(plan.tree)
     )
       return {};

@@ -1,3 +1,4 @@
+import { SIDE_SHARE, VIEW_LEAST } from "docs/lib/compose/arrange";
 import {
   type PropInfo,
   catalog,
@@ -112,6 +113,14 @@ export const titled = (nodes: LayoutNode[]): boolean =>
         /^h[1-6]$/.test(String(node.props?.as ?? ""))) ||
       titled(node.children ?? []),
   );
+
+/** The parts that show a view: the Body, and what it draws with. */
+const VIEWS = new Set(["Body", "Canvas", "Timeline", "Scene"]);
+
+/** Whether a node is, or holds, a view. */
+export const holdsView = (node: LayoutNode): boolean =>
+  ("part" in node && VIEWS.has(node.part)) ||
+  (node.children ?? []).some(holdsView);
 
 /** Props any part or element takes as the page's own: written as HTML writes them. */
 export const OWN_PROPS = ["id", "className", "style"] as const;
@@ -378,6 +387,179 @@ function checkProps(props: unknown, check: PropsCheck): Props {
  */
 const NEEDS: Record<string, readonly string[]> = { Inset: ["label"] };
 
+const isPart = (node: LayoutNode, name: string): node is PartNode =>
+  "part" in node && node.part === name;
+
+/** Some nodes by their names, each as code: "`div`, `Annotations`". */
+const named = (nodes: readonly LayoutNode[]) =>
+  nodes
+    .map((node) => `\`${"part" in node ? node.part : node.element}\``)
+    .join(", ");
+
+/**
+ * What a part that reads only its own kind of child holds, each where that part reads it:
+ * a Panel its Tabs, a Split its SplitPanes and SplitHandles (`inside`, `catalog.ts`). Its
+ * page comes out broken where it holds anything else, and said nothing (2026-12-21): a
+ * Split gives no width to what is in no pane, so a Body there was a strip as wide as its
+ * pager, or nothing; and what a Panel holds in no Tab is loose over its tabs in HTML, and
+ * gone in React.
+ *
+ * A Split is put right, with a note, as there is one way to and it needs no words of the
+ * page's: so a layout saved with such a Split, brought back to change, comes out whole. A
+ * Panel is not, as each Tab needs a name in the page's words, as an Inset does (`NEEDS`).
+ */
+function heldBy(
+  holder: string,
+  nodes: LayoutNode[],
+  at: string,
+  issues: Issue[],
+): LayoutNode[] {
+  const held = catalog().parts.filter((each) => each.inside?.includes(holder));
+  if (!held.length) return nodes;
+  const reads = (node: LayoutNode) =>
+    held.some(({ name }) => isPart(node, name));
+  // The page's own elements around them, which keep them from the part that reads them.
+  const around = (node: LayoutNode): boolean =>
+    "element" in node &&
+    (node.children ?? []).some((child) => reads(child) || around(child));
+  const between: LayoutNode[] = [];
+  const lift = (each: LayoutNode[]): LayoutNode[] =>
+    each.flatMap((node) => {
+      if (!around(node)) return [node];
+      between.push(node);
+      return lift(node.children ?? []);
+    });
+  const lifted = lift(nodes);
+  if (between.length)
+    issues.push({
+      level: "note",
+      at,
+      says: `Left out ${named(between)}: a ${holder} reads its ${held.map(({ name }) => `${name}s`).join(" and ")} only directly in it, in no element.`,
+    });
+  const loose = lifted.filter((node) => !reads(node));
+  if (holder === "Split") return panesOf(lifted, loose, at, issues);
+  if (loose.length)
+    issues.push({
+      level: "error",
+      at,
+      says: `A ${holder} shows only its Tabs: put ${named(loose)} in one, { "part": "Tab", "props": { "value": "notes", "label": "Notes" }, "children": [ … ] }, its \`label\` in the page's words, or beside the ${holder}. With no children, it shows the sections the resource has.`,
+    });
+  return lifted;
+}
+
+/** A width a style gives that a SplitPane's \`size\` takes: px, rem or %, short of it all. */
+function sizeIn({ width, flexBasis, flex }: Record<string, unknown>) {
+  for (const each of [width, flexBasis, String(flex).split(" ").pop()]) {
+    const [, value, unit] =
+      (typeof each === "number" ? `${each}px` : String(each)).match(
+        /^([\d.]+)(px|rem|%)$/,
+      ) ?? [];
+    if (Number(value) > 0 && !(unit === "%" && Number(value) >= 100))
+      return value + unit;
+  }
+  return undefined;
+}
+
+/**
+ * A node in a pane of its own, any width its style gives it now the pane's: on the node,
+ * it would be a share of the pane. One that holds a view takes the width that is left.
+ */
+function paneAround(node: LayoutNode): PartNode {
+  const { style = {}, ...own } = (node.props ?? {}) as {
+    style?: Record<string, unknown>;
+  };
+  const size = sizeIn(style);
+  const kept = { ...style };
+  if (size) delete kept.width;
+  const props = {
+    ...own,
+    ...(Object.keys(kept).length && { style: kept }),
+  };
+  return {
+    part: "SplitPane",
+    ...(holdsView(node)
+      ? { props: { min: VIEW_LEAST } }
+      : size && { props: { size } }),
+    children: [
+      { ...node, props: Object.keys(props).length ? props : undefined },
+    ],
+  };
+}
+
+/**
+ * What a Split lays out, as it lays it out: each side in a pane, a handle between two,
+ * and one pane left with no size, to take the width that is left. \`loose\` is what was in
+ * no pane.
+ */
+function panesOf(
+  nodes: LayoutNode[],
+  loose: LayoutNode[],
+  at: string,
+  issues: Issue[],
+): LayoutNode[] {
+  const note = (says: string) => issues.push({ level: "note", at, says });
+  const isPane = (node: LayoutNode) => isPart(node, "SplitPane");
+  let row = nodes.map((node) =>
+    loose.includes(node) ? paneAround(node) : node,
+  );
+  if (loose.length) {
+    // Beside a view, what has no width of its own takes the share the engine gives it.
+    const [view, side] = [...row]
+      .filter(isPane)
+      .sort((a, b) => Number(holdsView(b)) - Number(holdsView(a)));
+    if (
+      row.filter(isPane).length === 2 &&
+      holdsView(view) &&
+      !holdsView(side) &&
+      view.props?.size === undefined &&
+      side.props === undefined
+    )
+      row = row.map((node) =>
+        node === side ? { ...node, props: { ...SIDE_SHARE } } : node,
+      );
+    if (row.every(isPane))
+      row = row.flatMap((node, index) =>
+        index ? [{ part: "SplitHandle" }, node] : [node],
+      );
+    note(
+      `A Split gives a width only to its SplitPanes: ${named(loose)}, in none, ${loose.length > 1 ? "are now each" : "is now"} in one. Write a Split so, a SplitHandle between two panes, a \`size\` on one and the other left to take the rest: { "part": "Split", "children": [{ "part": "SplitPane", "children": [ … ] }, { "part": "SplitHandle" }, { "part": "SplitPane", "props": { "size": "${SIDE_SHARE.size}" }, "children": [ … ] }] }.`,
+    );
+  }
+  // A handle at the row's edge divides nothing, and its Tip has the page scroll sideways.
+  const divides = (node: LayoutNode, index: number) =>
+    isPane(node) ||
+    (row.slice(0, index).some(isPane) && row.slice(index).some(isPane));
+  if (!row.every(divides)) {
+    row = row.filter(divides);
+    note("Left out a SplitHandle with no SplitPane on each side of it.");
+  }
+  // Each sized, they seldom fit: 60% and 40%, with a handle, are more than the row, and
+  // the Split then puts one away, over the others, at every width.
+  const panes = row.filter(
+    (node) => isPane(node) && node.props?.float !== "always",
+  );
+  if (
+    panes.length > 1 &&
+    panes.every((node) => node.props?.size !== undefined)
+  ) {
+    const rest = panes.find(holdsView) ?? panes[0];
+    const { size, ...props } = rest.props!;
+    row = row.map((node) =>
+      node === rest
+        ? ({
+            part: "SplitPane",
+            ...(Object.keys(props).length && { props }),
+            ...(rest.children && { children: rest.children }),
+          } as PartNode)
+        : node,
+    );
+    note(
+      `Left out the \`size\` (${size}) of the SplitPane that holds ${named(rest.children ?? []) || "nothing"}: one pane of a Split has none, and takes the width that is left. With every pane sized, one is put away where they do not fit.`,
+    );
+  }
+  return row;
+}
+
 /** A part's or an element's children, each checked in turn. */
 function checkNodes(
   nodes: unknown,
@@ -491,11 +673,10 @@ function checkNode(
           part.props.find((each) => each.prop === need)?.description ?? ""
         }`.trim(),
       });
-  const children = checkNodes(
-    node.children,
-    `${at}.children`,
-    inRoot,
+  const children = heldBy(
     part.name,
+    checkNodes(node.children, `${at}.children`, inRoot, part.name, issues),
+    `${at}.children`,
     issues,
   );
   return {
@@ -747,7 +928,7 @@ export function layoutSchema() {
       parts: {
         type: "array",
         description:
-          'A layout of your own, in a Root: nodes, each { "part": "Body" } or { "element": "aside", "children": [ … ] }. Tab goes in Panel.',
+          'A layout of your own, in a Root: nodes, each { "part": "Body" } or { "element": "aside", "children": [ … ] }. Panel holds Tabs, Split SplitPanes.',
         items: { $ref: "#/$defs/node" },
       },
     },

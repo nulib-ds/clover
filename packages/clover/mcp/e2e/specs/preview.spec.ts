@@ -969,6 +969,82 @@ test.describe("a layout fitted to the question", () => {
   });
 });
 
+test.describe("a Split whose sides are in no pane", () => {
+  /** The pages beside their record, as a model writes a Split that knows no SplitPane. */
+  const side = [{ part: "Label" }, { part: "Metadata" }];
+  const split = (...children: unknown[]) => ({
+    resource: LOCAL_BOOK,
+    parts: [titled, { part: "Split", children }],
+  });
+  const body = [
+    { part: "Body" },
+    { part: "Items", props: { layout: "pager" } },
+  ];
+
+  for (const [name, layout] of [
+    [
+      "elements",
+      split(
+        { element: "div", children: body },
+        { element: "div", children: side },
+      ),
+    ],
+    [
+      "a part",
+      split(
+        { element: "div", children: [{ part: "Body" }] },
+        { part: "Annotations", props: { scope: "all" } },
+      ),
+    ],
+  ] as const)
+    test(`is laid out in panes, the Body the wider, and the model told: ${name}`, async ({
+      page,
+    }) => {
+      await open(page, { preview: { layout } });
+      await drawn(page);
+      // As written, the Body was as wide as its pager, or had no width at all.
+      const [whole, view, bar, beside] = await boxes(
+        page,
+        "clover-split, clover-split > *",
+      );
+      const [shown] = await boxes(page, "clover-body");
+      const width = ({ left, right }: { left: number; right: number }) =>
+        right - left;
+      expect(width(shown)).toBe(width(view));
+      expect(width(view)).toBeGreaterThan(width(whole) / 2);
+      expect(width(beside)).toBeGreaterThanOrEqual(14 * 16);
+      expect(bar.left).toBe(view.right);
+      expect(beside.right).toBe(whole.right);
+      await expect(app(page).getByRole("separator")).toBeVisible();
+      expect(await overflow(page)).toBe(0);
+      expect(await violations(page)).toEqual([]);
+      // The model is told where it is, and handed the layout as it is shown.
+      const { answer } = await answered(page);
+      expect(answer).toMatchObject({
+        ok: true,
+        shown: true,
+        notes: expect.arrayContaining([
+          expect.stringMatching(
+            /parts\[1\]\.children: A Split gives a width only to its SplitPanes/,
+          ),
+        ]),
+        layout: {
+          parts: [
+            { part: "Label" },
+            {
+              part: "Split",
+              children: [
+                { part: "SplitPane" },
+                { part: "SplitHandle" },
+                { part: "SplitPane", props: { size: "38.2%" } },
+              ],
+            },
+          ],
+        },
+      });
+    });
+});
+
 test("moves nothing by itself where the system asks for less motion", async ({
   page,
 }) => {
