@@ -13,6 +13,12 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **An annotation in focus shows its whole focus ring.** In the Annotations list and the
+  Canvas's annotations menu, the ring around an entry that was not picked was cut off at
+  its start edge, so three sides of it showed. All four show now. Nothing to change.
+
+  It adds next to nothing to what a page loads.
+
 - **Tab leaves a list at once, from whichever entry has the focus.** With nothing picked,
   Chrome's Tab stopped at every entry of the Annotations list, and at every annotation on
   the picture, on a page with React 19: sixteen presses to get past sixteen annotations.

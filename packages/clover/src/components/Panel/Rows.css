@@ -140,8 +140,9 @@
  * - its focus ring is the radio's own outline, the accent's, 2px, inside the entry's
  *   edge as the panel's disclosures have theirs (`ui/Chevron.css`; WCAG 2.4.7): in
  *   every browser Clover is built for, where `:has()` on the entry drew none in those
- *   without it, and inside, as an entry painted only near view clips what lies past
- *   its edge (`Annotations.css`, `Search.css`).
+ *   without it, and inside, as a result's box, painted only near view, cuts off what
+ *   lies past it (`Search.css`). An annotation's entry is such a box itself, its start
+ *   edge past what it cuts, so in focus it is painted whole (`Annotations.css`).
  */
 :is(
     .clover-annotations-entry,
