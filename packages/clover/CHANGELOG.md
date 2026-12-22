@@ -11,6 +11,20 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
+  Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved
+  through it, its edge cut across the row in focus: in Firefox in all four, by more than
+  half of a chapter's; in Chrome by a sixth of a chapter's; and in Safari's Captions and
+  Views by all or nearly all of it, so that the focus could hardly be seen, or not at
+  all. Each row comes to rest whole now, in every browser (WCAG 2.4.11), and so does a
+  language's, in a menu of them. Nothing to change.
+
+  It adds next to nothing to what a page loads. Budgets raised to the next 50 B over what
+  is measured (`build/size-budget.json`): `<clover-viewer>` 142,300 B gzip, the layout
+  page 140,200, and a `<clover-canvas>` alone 98,700.
+
 ## [4.16.6] - 2026-12-22
 
 ### Fixed

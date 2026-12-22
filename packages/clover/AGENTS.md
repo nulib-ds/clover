@@ -1939,15 +1939,16 @@ selector(:has(*))`, `Map.css`), as the field's pill has its query's own ring
     `@supports not selector(:has(*))` applied), then takes each control's focus by Tab;
     a new control that hides its input is checked there.
   - **A row comes to rest whole in sight** (WCAG 2.4.11; Search's results, a
-    Transcript's cues). A browser brings what takes focus only so far, each in its own
-    way: Firefox moves nothing for a row in sight in part, so a row's edge stayed past
-    its box's; WebKit moves the page only as far as the radio, lying over the row, needs,
-    so a row its box then brought in rested under the window's foot where the box ran
-    past it (seen 2026-12-12, the harness's Viewer taller than the window). So the list's
-    `onFocus` is `keepRowClear` (`ui/bringIntoView.ts`): for the keyboard's focus, the
-    row's own `scrollIntoView` (`nearest`), which moves every box that scrolls it and the
-    page, as focus itself does, each as far from its edges as its scroll padding keeps it
-    (an open section's `keepFocusClear` does the same for whatever takes focus in it).
+    Transcript's cues, a Canvas's menu). A browser brings what takes focus only so far,
+    each in its own way: Firefox moves nothing for a row in sight in part, so a row's
+    edge stayed past its box's; WebKit moves the page only as far as the radio, lying over
+    the row, needs, so a row its box then brought in rested under the window's foot where
+    the box ran past it (seen 2026-12-12, the harness's Viewer taller than the window). So
+    the list's `onFocus` is `keepRowClear` (`ui/bringIntoView.ts`): for the keyboard's
+    focus, the row's own `scrollIntoView` (`nearest`), which moves every box that scrolls
+    it and the page, as focus itself does, each as far from its edges as its scroll
+    padding keeps it (an open section's `keepFocusClear` does the same for whatever takes
+    focus in it).
     The keyboard's focus is a list's keys in use (`usingKeys`, `ui/radioPick.ts`), as
     WebKit shows no focus an arrow key moved where a press brought it first, or focus
     that shows (Tab's); a press moves nothing under the pointer. It looks again each
@@ -1957,9 +1958,17 @@ selector(:has(*))`, `Map.css`), as the field's pill has its query's own ring
     frames to (the row in focus left 14px past the window's foot, seen 2026-12-02 and
     again 2026-12-12, a row above it growing 50ms on). Clover's own scrolls
     (`bringIntoView`, a current cue or a picked entry) never move the page. A new list of
-    rows takes `keepRowClear`. `e2e/specs/radios.spec.ts` walks Search's results in tabs,
-    in an accordion and on a page that scrolls (the harness's `?scene=search`), and a
-    Transcript's cues, down and back up, asking at each what lies over the row in focus.
+    rows takes `keepRowClear`. So does a menu over the Canvas, which scrolls where it is
+    longer than its room (N75, 2026-12-22; `ControlMenu`, for every menu it makes). Its
+    rows may be plain radios, a Choice's images say, which the browser's own arrow keys
+    move, and WebKit never shows the focus of one of those (`:focus-visible`), so the menu
+    says itself whether a key brought it (`byKey`: no press since the last one). The
+    captions menu (`TransportMenu`) has the least of this, its radio's own
+    `scrollIntoView`, as the rest of it put a Timeline's first load over its budgets.
+    `e2e/specs/radios.spec.ts` walks Search's results in tabs, in an accordion and on a
+    page that scrolls (the harness's `?scene=search`), a Transcript's cues, and four of a
+    Canvas's menus at two heights, down and back up, asking at each what lies over the row
+    in focus.
   - **What a row leads to is pointed at while the row is** (Mat, 2026-12-02: "keyboard
     focusing on annotation should be treated like a hover. where it highlights annotation
     in canvas and draws the popover"). Under the pointer or holding the keyboard's focus,
