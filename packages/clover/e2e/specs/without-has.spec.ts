@@ -5,6 +5,7 @@ import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import { manifest, SEARCH_V2 } from "../../src/fixtures/search";
 import { serveIIIF } from "./fixtures";
+import { ELEMENTS_URL } from "./split-reader";
 
 /*
  * N59 (review of 2026-12-02). Firefox before 121 and Chromium before 105, among the
@@ -472,4 +473,64 @@ test("an item of a page's own shows its focus", async ({ page }) => {
   expect(await shown()).toEqual([true, true]);
   await asIfNoHas(page);
   expect(await shown()).toEqual([true, true]);
+});
+
+/*
+ * The Panel's toggle has a corner of the Body to itself by `:has()`, which keeps its room
+ * there. Over a view that a renderer of the page's shows (N78, 2026-12-22), a browser
+ * without it has the toggle in line with the page's own controls, over none of them.
+ */
+test("over a view a renderer shows, the Panel's toggle covers no other control", async ({
+  page,
+}) => {
+  await serveIIIF(page);
+  await page.goto(ELEMENTS_URL);
+  await page.evaluate(() => {
+    const main = document.querySelector("main")!;
+    main.innerHTML = `<clover-root iiif-content="https://fixtures.test/0009-book-1.json">
+      <clover-body>
+        <clover-panel-toggle controls="panel"></clover-panel-toggle>
+        <button type="button">Print</button>
+        <button type="button">Share</button>
+      </clover-body>
+      <clover-panel id="panel" hidden></clover-panel>
+    </clover-root>`;
+    Object.assign(main.firstElementChild!, {
+      renderers: [
+        {
+          match: () => true,
+          render: (container: HTMLElement) => container.append("A page."),
+        },
+      ],
+    });
+  });
+  const row = page.locator(".clover-body > .clover-canvas-controls");
+  await expect(row.getByRole("button")).toHaveCount(3);
+  /** Each, from the left, and whether a press at its middle is its own. */
+  const across = () =>
+    row.getByRole("button").evaluateAll((buttons) =>
+      buttons
+        .map((button) => {
+          const { left, top, width, height } = button.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            left + width / 2,
+            top + height / 2,
+          );
+          const name = button.getAttribute("aria-label") ?? button.textContent;
+          return { left, said: `${name}: ${button.contains(hit)}` };
+        })
+        .sort((one, other) => one.left - other.left)
+        .map(({ said }) => said),
+    );
+  expect(await across()).toEqual([
+    "Print: true",
+    "Share: true",
+    "More information: true",
+  ]);
+  await asIfNoHas(page);
+  expect(await across()).toEqual([
+    "More information: true",
+    "Print: true",
+    "Share: true",
+  ]);
 });

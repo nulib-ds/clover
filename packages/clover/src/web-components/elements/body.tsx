@@ -58,8 +58,8 @@ export function BodyElement({ hosted, props }: HostedProps) {
       renderers={adapted}
       style={FILL}
     >
-      {toggle && <Toggle element={toggle} />}
-      <Placed from={hosted.element} picks={isButton} />
+      {toggle && <Toggle key="toggle" element={toggle} />}
+      <Placed key="own" from={hosted.element} picks={isButton} />
     </Body>
   );
 }

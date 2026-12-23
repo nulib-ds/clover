@@ -52,12 +52,17 @@
  *                                          `window.__asked`
  *   &panel=tabs|accordion                  the information panel's sections as tabs or boxes
  *   &panel=none                            (gallery) no information panel in its lightbox
- *   &renders=frame|elsewhere|box|still     (viewer, document, gallery) a renderer of the
+ *   &renders=frame|elsewhere|box|still|placed|late
+ *                                          (viewer, document, gallery) a renderer of the
  *                                          page's own for one Canvas: a frame of this
  *                                          site's (`../frame.ts`), one of another site's,
  *                                          a box that scrolls and takes focus, as a PDF
  *                                          viewer's pages do, or a view that takes none,
- *                                          raised as a map library's layers are;
+ *                                          raised as a map library's layers are; or one
+ *                                          with a bar of its own, where it places its
+ *                                          Body's controls, there from the start or not
+ *                                          until the page says so (a `bar` event on the
+ *                                          window, which puts it away again too);
  *                                          the page has a button after the Viewer
  *   &canvas=<n>                            which Canvas it is for, from 1 (default 1)
  *   &header=false|collection               (viewer) Default's `header`: none, or the
@@ -124,6 +129,25 @@ const FILL: React.CSSProperties = {
   background: "#fff",
 };
 
+/** A view with a bar of its own for its Body's controls, there or not as the page says. */
+function Barred({
+  children,
+  starts,
+}: Clover.BodyRendererProps & { starts: boolean }) {
+  const [bar, setBar] = React.useState(starts);
+  React.useEffect(() => {
+    const flip = () => setBar((shown) => !shown);
+    addEventListener("bar", flip);
+    return () => removeEventListener("bar", flip);
+  }, []);
+  return (
+    <div style={{ ...FILL, background: "#888" }}>
+      {bar && <div className="bar">{children}</div>}
+      <p>Nothing else here takes focus.</p>
+    </div>
+  );
+}
+
 /** What a renderer of the page's own shows (`&renders=`), whatever its Canvas paints. */
 const RENDERED: Record<
   string,
@@ -151,6 +175,8 @@ const RENDERED: Record<
       Nothing here takes focus.
     </p>
   ),
+  placed: (props) => <Barred {...props} starts />,
+  late: (props) => <Barred {...props} starts={false} />,
 };
 const rendered = RENDERED[params.get("renders") ?? ""];
 const renderers: Clover.BodyRenderer[] | undefined = rendered && [

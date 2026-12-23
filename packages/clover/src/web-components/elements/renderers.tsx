@@ -66,13 +66,12 @@ export function toRenderers(value: unknown): BodyRenderer[] | undefined {
 /**
  * A view, drawn by the page's `render` in a box filling the Body, and drawn again when
  * the view changes, after what the last drawing returned undoes it. The Body's controls
- * stay over it, in the cluster, where the Canvas has them.
+ * are left to it, so it shows them over the box, where a Canvas has them.
  */
 function Rendered({
   render,
   canvases,
   bodies,
-  children,
 }: BodyRendererProps & { render: PageRenderer["render"] }) {
   const box = useRef<HTMLDivElement>(null);
   const clover = useContext(CloverApiContext);
@@ -86,13 +85,10 @@ function Rendered({
     };
   }, [render, canvases, bodies, clover]);
   return (
-    <>
-      <div
-        ref={box}
-        className="clover-body-renderer"
-        style={{ position: "absolute", inset: 0 }}
-      />
-      {children && <div className="clover-canvas-controls">{children}</div>}
-    </>
+    <div
+      ref={box}
+      className="clover-body-renderer"
+      style={{ position: "absolute", inset: 0 }}
+    />
   );
 }
