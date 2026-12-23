@@ -1,4 +1,5 @@
 import {
+  type AnnotationEntry,
   type AnnotationSet,
   findEntry,
   manifestOfAnnotation,
@@ -25,6 +26,7 @@ import type { Presentation4Collection, Manifest } from "./presentation";
 import type { CloverRequest } from "./request";
 import {
   canvasOfView,
+  isInView,
   selectPosition,
   selectCanvas,
   selectSequence,
@@ -81,6 +83,12 @@ export interface CloverState {
   target: Target | null;
   /** The annotation picked, from a list or its hotspot; the Canvas frames it. */
   annotationId: string | null;
+  /**
+   * That annotation while a Canvas is still to go to it: from when it is picked until the
+   * view leaves its Canvas, or is told to `stay`. After that it is only marked, picked
+   * still, so a page come back to shows whole.
+   */
+  asked: AnnotationEntry | null;
   /** Annotation sets switched off: their hotspots are not drawn. */
   hiddenSets: string[];
   /**
@@ -228,6 +236,12 @@ export interface Clover {
   last(): void;
   /** Mark the pending target applied, so it is not applied again. */
   consumeTarget(): void;
+  /**
+   * Stay where the view is. What it is still to go to, a target or an annotation picked on
+   * a page not drawn yet or in content still loading, is not gone to: the page opens as it
+   * is, and the annotation stays picked.
+   */
+  stay(): void;
   /** A controlled host's Canvas, applied without asking it again. */
   syncCanvas(canvasId: string | null): void;
   /**
@@ -337,6 +351,7 @@ const INITIAL: CloverState = {
   canvasId: null,
   target: null,
   annotationId: null,
+  asked: null,
   hiddenSets: [],
   shownSets: [],
   annotationsShown: true,
@@ -405,6 +420,8 @@ export function createClover({
   let arrivals = 0;
   /** One of those to pick once a host that holds the Manifest moves to it. */
   let pending: string | null = null;
+  /** Told to `stay` since the content was asked for: what it opens at is only marked. */
+  let staying = false;
   /** A content state's several targets, kept through moves among them (`goToTarget`). */
   let contentTargets: ContentTargets | null = null;
   /** A target's place, to go to once a host that holds the Manifest moves to it. */
@@ -528,8 +545,8 @@ export function createClover({
      * the pick frames it once the spread is drawn, as a pick from the list does: one move
      * into it, not a cut to its region and a second move to the annotation.
      */
-    const picked =
-      pick && findEntry(stateSets, pick)?.canvasId === canvasId ? pick : null;
+    const entry = findEntry(stateSets, pick ?? null);
+    const picked = entry?.canvasId === canvasId ? entry : null;
     const arrival =
       target && picked ? { ...target, region: undefined } : target;
     const at = ++arrivals;
@@ -543,9 +560,10 @@ export function createClover({
       opening: null,
       collection,
       canvasId,
-      target: arrival && arrival.canvasId === canvasId ? arrival : null,
+      target: !staying && arrival?.canvasId === canvasId ? arrival : null,
       addedSets: added(),
-      annotationId: picked,
+      annotationId: picked ? picked.id : null,
+      asked: staying ? null : picked,
       targets: contentTargets,
     });
     /*
@@ -583,6 +601,16 @@ export function createClover({
         : { hiddenSets: [...hidden, setId], shownSets: shown };
     });
 
+  /** The view at a Canvas: an annotation still to be gone to on one it leaves is not. */
+  const viewAt = (canvasId: string) => {
+    const { manifest, asked } = store.get();
+    return {
+      canvasId,
+      asked:
+        asked && isInView(manifest, canvasId, asked.canvasId) ? asked : null,
+    };
+  };
+
   /** Move to a Canvas, or ask a controlled host to. */
   const navigate = (canvasId: string | null, target: Target | null) => {
     if (!canvasId) return;
@@ -592,7 +620,7 @@ export function createClover({
       return;
     }
     const changed = store.get().canvasId !== canvasId;
-    store.set({ canvasId, target });
+    store.set({ ...viewAt(canvasId), target });
     if (changed) onCanvasChange(canvasId);
   };
 
@@ -632,6 +660,7 @@ export function createClover({
       stateSets = [];
       contentTargets = null;
     }
+    staying = false;
     // The last Manifest's place, asked for from its list, goes with it.
     place.emit(null);
     store.set({
@@ -642,6 +671,7 @@ export function createClover({
       canvasId: null,
       target: null,
       annotationId: null,
+      asked: null,
       search: NO_SEARCH,
       regions: null,
       addedSets: added(),
@@ -877,8 +907,12 @@ export function createClover({
     consumeTarget() {
       store.set({ target: null });
     },
+    stay() {
+      staying = true;
+      store.set({ target: null, asked: null });
+    },
     syncCanvas(canvasId) {
-      if (canvasId) store.set({ canvasId });
+      if (canvasId) store.set(viewAt(canvasId));
     },
     selectAnnotation(id) {
       const { manifest, addedSets, canvasId, search, regions } = store.get();
@@ -886,7 +920,7 @@ export function createClover({
         selectDrawnSets(manifest, addedSets, search.set, regions),
         id,
       );
-      store.set({ annotationId: entry ? id : null });
+      store.set({ annotationId: entry ? id : null, asked: entry });
       if (!entry) return;
       found.emit(id);
       /*
@@ -908,11 +942,9 @@ export function createClover({
         setVisible(entry.setId, true);
       // On a Canvas not in view: go there; the Canvas frames it once laid out. One this
       // Manifest does not have stays picked, with nowhere to go.
-      const shown = selectVisibleCanvases(manifest, canvasId).some(
-        (canvas) => canvas.id === entry.canvasId,
-      );
       const exists = selectCanvas(manifest, entry.canvasId) !== null;
-      if (!shown && exists) navigate(entry.canvasId, null);
+      if (exists && !isInView(manifest, canvasId, entry.canvasId))
+        navigate(entry.canvasId, null);
       // On a Canvas of another Manifest it names (`partOf`): open that one there.
       const elsewhere = exists
         ? undefined
@@ -927,7 +959,7 @@ export function createClover({
         searching = null;
         // No search to answer with a content state's annotation: it is listed.
         settle(sought);
-        store.set({ search: NO_SEARCH, annotationId: null });
+        store.set({ search: NO_SEARCH, annotationId: null, asked: null });
         return;
       }
       const controller = new AbortController();
@@ -946,6 +978,7 @@ export function createClover({
           controller.signal,
           sought,
           settle,
+          () => staying,
         );
       } catch {
         // The search's own code would not load.

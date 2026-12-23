@@ -1019,10 +1019,12 @@ every rule below.
   sheet before it had drawn there, showed the last one in its place). Zoomed, moved or turned (the handle's
   `atHome`, which a resize keeps, so growing never reads as zooming out), the active
   sheet fills the column (`data-zoomed`), the others dissolve, and the Canvas takes every
-  drag; another view or home puts it back. A resize keeps the active sheet at the top
-  (`pin`). It relies on the Canvas leaving a plain wheel alone (`scrollToZoom: false`),
-  so the wheel scrolls the column; at home a finger does too (`touch-action: pan-y`),
-  never on a Scene's viewport (`.clover-scene`), whose drag turns it, as in Default.
+  drag; another view or home puts it back. A zoom there is taken for someone opening the
+  page, so nothing may zoom a page by itself ("A pick is gone to once", below). A resize
+  keeps the active sheet at the top (`pin`). It relies on the Canvas leaving a plain wheel
+  alone (`scrollToZoom: false`), so the wheel scrolls the column; at home a finger does too
+  (`touch-action: pan-y`), never on a Scene's viewport (`.clover-scene`), whose drag turns
+  it, as in Default.
   The toolbar is the `Label` and Download. No pager, no `CollectionSelect` (Mat: the
   panel's Collection section does that). The page thumbnails' toggle is a pill drawn as
   the round controls are, open or shut (control fill, control glyph, accent on hover and
@@ -1738,7 +1740,9 @@ every rule below.
   sets of entries, memoized on the Manifest. A painted image's own annotations (Cookbook 0326)
   are `core/image-layers.ts`'s, imported likewise, only for a Manifest whose images
   carry some (`paintsLayers`), and held among `addedSets` (`layerSets` in `clover.ts`),
-  their sets still `source: "manifest"`. The store holds `annotationId`, `hiddenSets` and `addedSets`; hover is
+  their sets still `source: "manifest"`. The store holds `annotationId`, `asked` (that
+  annotation while the view is still to go to it, "A pick is gone to once", below),
+  `hiddenSets` and `addedSets`; hover is
   the `highlight` channel. Selection is controlled on the Canvas (`selectedAnnotation`),
   which frames a new id once its hotspot is placed. Presentation 4 groups several bodies
   in `Independents`/`Composite`/`List`; read bodies through `bodiesOf()`. What a
@@ -2285,6 +2289,21 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   glided in the wrong scene, then jumped at the swap. Framing is a cut
   (`fitAnnotation(world, true)`) unless `animateAnnotations`. A content state with a
   body drops its region from the target, so the pick does the one framing.
+- **A pick is gone to once** (N83, 2026-12-22): framed, its recording taken to its time, its
+  placeholder opened, as it is picked, and never again for its page coming back to view,
+  where it is only marked. A pick stays picked as the view moves on, in every template, and
+  Document takes any zoom from home among its pages for someone opening one, so a kept pick
+  framed again there opened the full viewer by itself. The Root says what is still to be
+  gone to (`asked`): from the pick until the view leaves its Canvas (`isInView`, a spread
+  being one view), or is told to stay. The Canvas's own refs (`framed`, `sought`,
+  `pendingPick`) are not enough, as `Body` puts the Canvas away for a Timeline or a Scene;
+  they serve a Canvas alone, and hold through a view with no annotations, as
+  `AnnotationState` stays from the first view with some (`annotated`, `CanvasView`).
+  Picked again in a list, it is gone to again (`found`, `refind`). `clover.stay()` ends it
+  sooner, and with it a target still to be applied, and what content still loading is to
+  open at: Document's `onClose`, its full viewer closed by its button or Escape, never by
+  a new document, whose own place is still to be gone to. Whatever goes to a pick reads
+  `asked`, never `annotationId`, which only marks it.
 - **The upgrader and fragments.** `@iiif/parser`'s upgrader turns an object target with a
   fragment in its id into a path (`…/canvas/1/xywh=…`); `toPresentation4` runs
   `keepFragments` (lazy, with the upgrader) first, rewriting it as a SpecificResource.
@@ -3730,7 +3749,9 @@ Presentation 4's other containers (2026-10-23), documented on `content/docs/time
   `Canvas/AnnotationState.tsx` holds which pages show, the placing, hover and pick,
   framing, seeking and the placeholder's quiet open, draws the hotspots, and reports a
   model CanvasView reads (through a ref where a callback outlives a render). New
-  annotation behavior goes there, not in CanvasView; CanvasView sees only the model.
+  annotation behavior goes there, not in CanvasView; CanvasView sees only the model. It
+  stays mounted through a view with no annotations, drawing nothing, so what it holds does
+  not go with them; the hover does, as each view comes.
 - **What a renderer may never need loads when it first does** (Mat, 2026-10-27; and
   2026-10-30, the placeholder's still and toggle, `Canvas/Placeholder.tsx`, lazy in
   `CanvasView`, where only a Canvas with a `placeholderContainer` draws it, 430 B of

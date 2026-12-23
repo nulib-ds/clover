@@ -3,6 +3,7 @@ import type { CloverState } from "./clover";
 import type { Store } from "./store";
 import { parseAnnotationTarget } from "./annotations";
 import { type CloverRequest, fetchJson } from "./request";
+import { isInView } from "./selectors";
 import {
   SEARCH_SET_ID,
   type SearchHit,
@@ -36,9 +37,18 @@ export async function searchInto(
   sought?: AnnotationSet | null,
   /** Settles it: listed with the content's own annotations where given. */
   settle?: (listed?: AnnotationSet | null) => void,
+  /** Whether the view has been told to stay where it is (`Clover.stay`). */
+  staying?: () => boolean,
 ): Promise<void> {
   const manifestId = store.get().manifest?.id;
-  const soughtId = sought?.entries[0]?.id;
+  const target = sought?.entries[0];
+  // Chosen, and gone to where the view is on its Canvas still; moved on from, only marked.
+  const chosen = () => {
+    if (!target) return {};
+    const { manifest, canvasId } = store.get();
+    const goes = !staying?.() && isInView(manifest, canvasId, target.canvasId);
+    return { annotationId: target.id, asked: goes ? target : null };
+  };
   try {
     const { hits, set } = await search(service, query, { request, signal });
     if (signal.aborted || store.get().manifest?.id !== manifestId) return;
@@ -48,12 +58,10 @@ export async function searchInto(
      * ("10 / 10"); where none has, it is listed with the content's own annotations, an
      * annotation like any other, and chosen there only where the search found nothing.
      */
-    const found = set.entries.some((entry) => entry.id === soughtId);
+    const found = set.entries.some((entry) => entry.id === target?.id);
     store.set({
       search: { query, status: "ready", hits, set },
-      ...(soughtId && (found || !hits.length)
-        ? { annotationId: soughtId }
-        : {}),
+      ...(found || !hits.length ? chosen() : {}),
     });
     if (sought) settle?.(found ? null : sought);
   } catch {
@@ -62,7 +70,7 @@ export async function searchInto(
     // No answer to hold it: listed, and chosen.
     if (sought) {
       settle?.(sought);
-      store.set({ annotationId: soughtId });
+      store.set(chosen());
     }
   }
 }

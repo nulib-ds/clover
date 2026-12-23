@@ -787,6 +787,7 @@ describe("a hotspot's number", () => {
           sceneVersion={1}
           active={null}
           selected={null}
+          toGoTo={null}
           onActivate={() => undefined}
           onSelect={() => undefined}
           numbers={(hotspots) => <Numbers {...hotspots} numbers={numbers} />}

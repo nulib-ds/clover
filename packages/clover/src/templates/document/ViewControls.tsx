@@ -28,7 +28,7 @@ import * as Clover from "../../parts";
 export function ViewControls({
   id,
   open,
-  onOpenChange,
+  onClose,
   pages,
   view,
 }: {
@@ -36,7 +36,7 @@ export function ViewControls({
   id: string;
   /** The full viewer open. */
   open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onClose: () => void;
   /** Whether there are pages to step through, for the pager. */
   pages: boolean;
   /** What focus goes back to as the full viewer closes: the page's Canvas, or its button. */
@@ -52,7 +52,7 @@ export function ViewControls({
 
   // Closed, focus goes to what opens it again, once it is drawn.
   const close = () => {
-    onOpenChange(false);
+    onClose();
     requestAnimationFrame(() => view()?.focus());
   };
   if (!open) return null;
