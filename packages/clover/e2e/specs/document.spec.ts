@@ -1,6 +1,7 @@
 import { type Page, expect, test } from "@playwright/test";
 
 import { manifestOf, serveIIIF } from "./fixtures";
+import { ELEMENTS_URL } from "./split-reader";
 
 /*
  * Document's pages down one column (`templates/document/Sheets.tsx`), as a PDF reader's
@@ -36,8 +37,23 @@ const CATALOG =
 
 async function open(page: Page, content = PAGES) {
   await serveIIIF(page);
+  await go(page, content);
+}
+
+/** Its resources served, the document open, React's or as an element. */
+async function go(page: Page, content: string, element = false) {
   await page.setViewportSize({ width: 1100, height: 760 });
-  await page.goto(`/?scene=document&content=${content}`);
+  if (element)
+    await page.addInitScript(
+      (html) =>
+        addEventListener("DOMContentLoaded", () => {
+          document.querySelector("main")!.innerHTML = html;
+        }),
+      `<clover-viewer template="document" iiif-content="${content}"></clover-viewer>`,
+    );
+  await page.goto(
+    element ? ELEMENTS_URL : `/?scene=document&content=${content}`,
+  );
   await expect(page.locator(".clover-canvas")).toHaveAttribute(
     "data-status",
     /ready|loading/,
@@ -936,6 +952,239 @@ test("an annotation on a page far down opens the full viewer there, its thumbnai
   await page.locator(".clover-template-document-view > button").first().click();
   await expect(column(page)).not.toHaveAttribute("data-expanded");
   await settled(page, 8);
+});
+
+/*
+ * Found on 4.16.6 (2026-12-22). The Back button leaves an annotation picked in the full
+ * viewer picked, as every template does one whose page is left. As that page came back the
+ * Canvas went to the annotation again, and the column took the zoom for someone opening
+ * the page. An annotation is gone to as it is picked, and once: among the pages only a
+ * person's own zoom or press, or a pick, opens the full viewer.
+ */
+const annotation = (page: Page) =>
+  page.locator(
+    ".clover-template-document-live .clover-canvas-annotation > input",
+  );
+/** The annotations' entries, their list open in the aside. */
+const listed = async (page: Page) => {
+  await page
+    .locator(".clover-template-document-toolbar")
+    .getByRole("button", { name: "Annotations" })
+    .click();
+  return page.locator(
+    ".clover-template-document-aside .clover-annotations-entry",
+  );
+};
+/** Back to the pages, by the full viewer's own button. */
+const back = async (page: Page) => {
+  await page.locator(".clover-template-document-view > button").first().click();
+  await expect(column(page)).not.toHaveAttribute("data-expanded");
+};
+/** The view drawn, and a moment more, in which it would go to what it is still to. */
+const drawn = async (page: Page) => {
+  await expect(page.locator(".clover-canvas")).toHaveAttribute(
+    "data-status",
+    "ready",
+  );
+  await page.waitForTimeout(500);
+};
+/** Still among the pages then, sheet `index` in place. */
+const stays = async (page: Page, index: number) => {
+  await expect.poll(() => selected(page)).toBe(index);
+  await drawn(page);
+  await expect(column(page)).not.toHaveAttribute("data-expanded");
+  await settled(page, index);
+};
+
+for (const [between, element] of [
+  ["a page with no annotations", false],
+  ["a page with no annotations", true],
+  ["a recording", false],
+] as const)
+  test(`a page come back to with its annotation still picked stays among the pages: ${between} between${element ? ", as an element" : ""}`, async ({
+    page,
+  }, { project }) => {
+    test.skip(element && project.name === "react19", "the elements, once");
+    const pages = manifestOf(12, [3]);
+    if (between === "a recording") {
+      const recording: Record<string, unknown> = pages.items[3];
+      delete recording.width;
+      delete recording.height;
+      recording.duration = 60;
+      Object.assign(pages.items[3].items[0].items[0].body, {
+        id: "https://media.test/recording.mp3",
+        type: "Sound",
+        format: "audio/mp3",
+        duration: 60,
+      });
+    }
+    await serveIIIF(page);
+    await page.route(pages.id, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "Access-Control-Allow-Origin": "*" },
+        body: JSON.stringify(pages),
+      }),
+    );
+    await go(page, pages.id, element);
+    await viewport(page).focus();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await settled(page, 2);
+    // Opened, and its annotation picked: the view goes to it.
+    await page.keyboard.press("Enter");
+    await full(page);
+    await drawn(page);
+    await expect(column(page)).not.toHaveAttribute("data-zoomed");
+    await annotation(page).focus();
+    await page.keyboard.press("Space");
+    await expect(annotation(page)).toBeChecked();
+    await expect(column(page)).toHaveAttribute("data-zoomed");
+    await back(page);
+    await stays(page, 2);
+    // Down to the next page, and Up to it again.
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(() => selected(page)).toBe(3);
+    await settled(page, 3);
+    await page.keyboard.press("ArrowUp");
+    await stays(page, 2);
+    // The same by the thumbnails' arrow keys, which move the focus alone (WCAG 3.2.1).
+    const thumbnails = page.locator(".clover-items [role='option']");
+    await thumbnails.nth(2).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(() => selected(page)).toBe(3);
+    await settled(page, 3);
+    await page.keyboard.press("ArrowUp");
+    await stays(page, 2);
+    await expect(thumbnails.nth(2)).toBeFocused();
+    // Opened by someone, it is whole, its annotation still marked as the one picked.
+    await viewport(page).focus();
+    await page.keyboard.press("Enter");
+    await full(page);
+    await expect(annotation(page)).toBeChecked();
+    await drawn(page);
+    await expect(column(page)).not.toHaveAttribute("data-zoomed");
+  });
+
+for (const element of [false, true])
+  test(`a page closed before it is drawn stays among the pages as it arrives, the annotation it was opened at still marked${element ? ", as an element" : ""}`, async ({
+    page,
+  }, { project }) => {
+    test.skip(element && project.name === "react19", "the elements, once");
+    await serveIIIF(page);
+    // Page 9's image on its way until it is let go.
+    let arrive = () => {};
+    const held = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route("**/iiif/12/9/**", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await go(
+      page,
+      "https://fixtures.test/generated/12-commented-3,9.json",
+      element,
+    );
+    const entry = (await listed(page)).filter({ hasText: "Page 9" });
+    await entry.click();
+    await expect(column(page)).toHaveAttribute("data-expanded");
+    await expect.poll(() => selected(page)).toBe(8);
+    await back(page);
+    arrive();
+    await stays(page, 8);
+    await expect(entry.getByRole("radio")).toBeChecked();
+  });
+
+// Its Manifest loading, where the page above was: it opens there, unless it was closed.
+for (const closed of [false, true])
+  test(`an annotation on another Manifest, picked in the list, ${closed ? "stays among its pages once closed as they load" : "opens its page there at it"}`, async ({
+    page,
+  }) => {
+    const [book, other] = [manifestOf(12), manifestOf(5)];
+    const notes = "https://fixtures.test/notes/across.json";
+    const note = (value: string, manifest: typeof book, index: number) => ({
+      id: `${notes}#${value.toLowerCase()}`,
+      type: "Annotation",
+      motivation: "commenting",
+      body: { type: "TextualBody", value, format: "text/plain" },
+      target: {
+        type: "SpecificResource",
+        source: {
+          id: manifest.items[index].id,
+          type: "Canvas",
+          partOf: [{ id: manifest.id, type: "Manifest" }],
+        },
+        selector: { type: "FragmentSelector", value: "xywh=200,300,400,500" },
+      },
+    });
+    await serveIIIF(page);
+    await page.route(notes, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "Access-Control-Allow-Origin": "*" },
+        body: JSON.stringify({
+          "@context": "http://iiif.io/api/presentation/3/context.json",
+          id: notes,
+          type: "AnnotationPage",
+          items: [note("Here", book, 2), note("Elsewhere", other, 1)],
+        }),
+      }),
+    );
+    let arrive = () => {};
+    const held = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route(other.id, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    // Annotations as the content open their first's page at it.
+    await page.setViewportSize({ width: 1100, height: 760 });
+    await page.goto(`/?scene=document&content=${notes}`);
+    await full(page);
+    await expect(annotation(page)).toBeChecked();
+    await back(page);
+    const entry = (await listed(page)).filter({ hasText: "Elsewhere" });
+    await entry.click();
+    await expect(column(page)).toHaveAttribute("data-expanded");
+    if (closed) await back(page);
+    arrive();
+    await expect(page.locator(".clover-template-document-title")).toHaveText(
+      "5 Canvases",
+    );
+    if (closed) await stays(page, 1);
+    else {
+      await full(page);
+      await expect.poll(() => selected(page)).toBe(1);
+      await expect(annotation(page)).toBeChecked();
+      await expect(column(page)).toHaveAttribute("data-zoomed");
+    }
+    await expect(entry.getByRole("radio")).toBeChecked();
+  });
+
+// What a pick from the list does, its annotation picked already or not.
+test("an annotation picked in the list again opens its page at it again, from that page or another", async ({
+  page,
+}) => {
+  await open(page, "https://fixtures.test/generated/12-commented-3,9.json");
+  const entry = (await listed(page)).filter({ hasText: "Page 3" });
+  const opened = async () => {
+    await full(page);
+    await expect.poll(() => selected(page)).toBe(2);
+    await expect(annotation(page)).toBeChecked();
+    await expect(column(page)).toHaveAttribute("data-zoomed");
+  };
+  await entry.click();
+  await opened();
+  await back(page);
+  await stays(page, 2);
+  await entry.click();
+  await opened();
+  await back(page);
+  await viewport(page).focus();
+  await page.keyboard.press("End");
+  await settled(page, 11);
+  await entry.click();
+  await opened();
 });
 
 /*

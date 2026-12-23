@@ -120,6 +120,8 @@ const ConnectedCanvas: React.FC<CanvasViewProps> = ({
     ),
   );
   const selectedAnnotation = useCloverSelector((state) => state.annotationId);
+  // The same, while it is still to be gone to: not once its page has been left.
+  const askedAnnotation = useCloverSelector((state) => state.asked?.id ?? null);
   /*
    * The annotation selected already, asked for again (its entry in the Annotations list
    * picked again once the view has moved, Cookbook 0021): framed again (`refind`), as a
@@ -390,6 +392,7 @@ const ConnectedCanvas: React.FC<CanvasViewProps> = ({
       highlightedChapter={highlightedChapter}
       onChapterHighlight={(id) => clover.chapter.emit(id)}
       selectedAnnotation={selectedAnnotation}
+      askedAnnotation={askedAnnotation}
       refind={refind}
       askedPlace={askedPlace}
       onAskedPlaceClose={() => clover.place.emit(null)}

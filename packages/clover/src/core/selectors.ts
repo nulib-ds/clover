@@ -101,6 +101,16 @@ export function selectVisibleCanvases(
   return viewCanvases(manifest, selectPosition(manifest, canvasId));
 }
 
+/** Whether the view holding `canvasId` shows `other` too: the same, or its spread's. */
+export const isInView = (
+  manifest: Manifest | null,
+  canvasId: string | null,
+  other: string,
+) =>
+  selectVisibleCanvases(manifest, canvasId).some(
+    (canvas) => canvas.id === other,
+  );
+
 /**
  * The Canvases of the view after the one holding `canvasId`, what a reader turns to next
  * (none after the last): a Canvas reads them ahead once its own view is drawn.

@@ -1,5 +1,6 @@
 import {
   CANVAS,
+  MANIFEST,
   SEARCH_V1,
   SEARCH_V2,
   manifest,
@@ -7,6 +8,7 @@ import {
   v2Pages,
 } from "../fixtures/search";
 import { p4 } from "../fixtures/presentation4";
+import { createClover } from "./clover";
 import { search } from "./search";
 import { SEARCH_SET_ID, searchServiceOf } from "./search-service";
 
@@ -161,5 +163,59 @@ describe("search", () => {
       [undefined, "bird", undefined],
       [undefined, "Birdsong", undefined],
     ]);
+  });
+});
+
+/*
+ * A content state that targets one result, by its annotation's `id`: the answer picks it,
+ * and the view goes to it where it is on its Canvas still. Moved on from while the search
+ * was under way, it is only marked: nothing takes the view back, nor zooms as its page
+ * comes back to view.
+ */
+describe("a search's answer, for the result a content state targets", () => {
+  const HIT = "https://example.org/hit/2";
+  const state = {
+    "@context": "http://iiif.io/api/presentation/3/context.json",
+    type: "Annotation",
+    motivation: ["contentState"],
+    target: {
+      id: HIT,
+      type: "Annotation",
+      motivation: "highlighting",
+      target: {
+        type: "SpecificResource",
+        source: {
+          id: CANVAS(1),
+          type: "Canvas",
+          partOf: [{ id: MANIFEST, type: "Manifest" }],
+        },
+        selector: { type: "FragmentSelector", value: "xywh=100,400,250,20" },
+      },
+    },
+  };
+
+  it.each([
+    ["goes to it on its Canvas", null],
+    ["only marks it once the view has moved on", "next"],
+    ["only marks it once the view is told to stay", "stay"],
+  ] as const)("%s", async (_, meanwhile) => {
+    const clover = createClover({
+      request: {
+        fetch: mockFetch({
+          [MANIFEST]: manifest([{ id: SEARCH_V2, type: "SearchService2" }]),
+          ...v2Pages,
+        }),
+      },
+    });
+    await clover.load(state, { searching: true });
+    expect(clover.store.get().canvasId).toBe(CANVAS(1));
+    const searching = clover.search("bird");
+    if (meanwhile) clover[meanwhile]();
+    await searching;
+    const { annotationId, asked, canvasId, search } = clover.store.get();
+    expect(search.status).toBe("ready");
+    expect(annotationId).toBe(HIT);
+    expect(asked?.id).toBe(meanwhile ? undefined : HIT);
+    expect(canvasId).toBe(CANVAS(meanwhile === "next" ? 2 : 1));
   });
 });

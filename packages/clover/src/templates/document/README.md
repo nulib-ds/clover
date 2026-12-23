@@ -42,7 +42,8 @@ has a place, which shows the map in a box hanging just under them, in the Canvas
 Tips lie over it, and puts it away), and centered at its foot a button back to
 the pages, its two arrows pointing at each other, Previous and
 Next after it (over its top left for a recording, whose player's controls are at its
-foot); the button, or Escape, closes it and puts the view home. A press on a thumbnail, and PageUp and PageDown, bring their page to the
+foot); the button, or Escape, closes it and puts the view home. An annotation chosen in it
+stays chosen, and is only marked as its page comes back into view. A press on a thumbnail, and PageUp and PageDown, bring their page to the
 top. An annotation chosen in the aside (a search's hit, a region in Contents, a hotspot
 too), or a Transcript's cue, opens the full viewer on its page, framed
 or playing from its time, its thumbnail chosen; on a phone the aside goes as it opens. A single page takes the column's whole height, its picture fitted whole in the

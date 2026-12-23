@@ -274,6 +274,8 @@ interface AnnotationsProps {
   active: string | null;
   /** The picked annotation, exposed as current (WCAG 4.1.2). */
   selected: string | null;
+  /** The same while it is still to be gone to, for one that follows the recording. */
+  toGoTo: string | null;
   /**
    * Where the active annotation lies, when it is on a whole Canvas (`placeWholeCanvas`):
    * the line drawn round that Canvas.
@@ -385,6 +387,7 @@ const Annotations: React.FC<AnnotationsProps> = ({
   sceneVersion,
   active,
   selected,
+  toGoTo,
   whole,
   onActivate,
   onSelect,
@@ -416,12 +419,12 @@ const Annotations: React.FC<AnnotationsProps> = ({
    */
   const sought = useRef<string | null>(null);
   useEffect(() => {
-    const picked = placed.find((entry) => entry.id === selected && entry.track);
-    if (!selected) sought.current = null;
-    if (!picked || !media || sought.current === selected) return;
-    sought.current = selected;
+    const picked = placed.find((entry) => entry.id === toGoTo && entry.track);
+    if (!toGoTo) sought.current = null;
+    if (!picked || !media || sought.current === toGoTo) return;
+    sought.current = toGoTo;
     goToTrack(picked, media);
-  }, [placed, selected, media]);
+  }, [placed, toGoTo, media]);
 
   /*
    * In the given order, which Tab and a screen reader follow, as the menu lists them

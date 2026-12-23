@@ -309,6 +309,171 @@ describe("createClover: navigation", () => {
   });
 });
 
+/*
+ * A pick is gone to while the view is on its Canvas, and only marked once the view has
+ * left it. Before December 22, 2026 a Canvas remembered for itself what it had gone to,
+ * and forgot on a page with no annotations or a page of another kind, so a page come back
+ * to was zoomed to its old pick, which opened Document's full viewer by itself.
+ */
+describe("createClover: an annotation picked, while it is still to be gone to", () => {
+  const NOTE = "https://example.org/note";
+  // On the second Canvas: with the third, the paged book's first spread.
+  const notes = {
+    id: "https://example.org/notes",
+    type: "AnnotationPage",
+    items: [
+      {
+        id: NOTE,
+        type: "Annotation",
+        motivation: "commenting",
+        body: { type: "TextualBody", value: "A note" },
+        target: `${canvasIds[1]}#xywh=10,20,30,40`,
+      },
+    ],
+  };
+  const picked = (clover: ReturnType<typeof createClover>) => {
+    const { annotationId, asked } = clover.store.get();
+    return { annotationId, asked: asked?.id ?? null };
+  };
+  const opened = async (
+    settings: Parameters<typeof createClover>[0] = {},
+    initial: { canvasId?: string } = {},
+  ) => {
+    const clover = createClover(settings);
+    await clover.load(bookJson, initial);
+    await clover.loadAnnotations(notes);
+    return clover;
+  };
+
+  it("holds in the view that shows its Canvas, and ends as the view leaves it, the annotation still picked", async () => {
+    const clover = await opened();
+    expect(picked(clover)).toEqual({ annotationId: null, asked: null });
+    // Picked on another page: gone to there.
+    clover.selectAnnotation(NOTE);
+    expect(clover.store.get().canvasId).toBe(canvasIds[1]);
+    expect(picked(clover)).toEqual({ annotationId: NOTE, asked: NOTE });
+    // The other page of its spread is the same view.
+    clover.goTo(canvasIds[2]);
+    expect(picked(clover)).toEqual({ annotationId: NOTE, asked: NOTE });
+
+    clover.next();
+    expect(picked(clover)).toEqual({ annotationId: NOTE, asked: null });
+    clover.previous();
+    expect(clover.store.get().canvasId).toBe(canvasIds[1]);
+    expect(picked(clover)).toEqual({ annotationId: NOTE, asked: null });
+    // Picked again, it is gone to again.
+    clover.selectAnnotation(NOTE);
+    expect(picked(clover)).toEqual({ annotationId: NOTE, asked: NOTE });
+    clover.selectAnnotation(null);
+    expect(picked(clover)).toEqual({ annotationId: null, asked: null });
+  });
+
+  it("ends, with a target not applied yet, as the view is told to stay", async () => {
+    const clover = await opened();
+    clover.goTo(canvasIds[3], { region: { x: 1, y: 2, w: 3, h: 4 } });
+    expect(clover.store.get().target).not.toBeNull();
+    clover.stay();
+    expect(clover.store.get().target).toBeNull();
+    expect(clover.store.get().canvasId).toBe(canvasIds[3]);
+
+    clover.selectAnnotation(NOTE);
+    clover.stay();
+    expect(clover.store.get().canvasId).toBe(canvasIds[1]);
+    expect(picked(clover)).toEqual({ annotationId: NOTE, asked: null });
+  });
+
+  it("waits for a controlled host to go to its Canvas, and ends as the host leaves it", async () => {
+    const onCanvasChange = vi.fn();
+    const clover = await opened(
+      { onCanvasChange, isControlled: () => true },
+      { canvasId: canvasIds[0] },
+    );
+    clover.selectAnnotation(NOTE);
+    expect(onCanvasChange).toHaveBeenLastCalledWith(canvasIds[1]);
+    expect(clover.store.get().canvasId).toBe(canvasIds[0]);
+    expect(picked(clover)).toEqual({ annotationId: NOTE, asked: NOTE });
+    clover.syncCanvas(canvasIds[1]);
+    expect(picked(clover)).toEqual({ annotationId: NOTE, asked: NOTE });
+    clover.syncCanvas(canvasIds[3]);
+    expect(picked(clover)).toEqual({ annotationId: NOTE, asked: null });
+    clover.syncCanvas(canvasIds[1]);
+    expect(picked(clover)).toEqual({ annotationId: NOTE, asked: null });
+  });
+
+  it("is a content state's own annotation as it opens, and none of the last content's", async () => {
+    const clover = await opened({
+      request: { fetch: mockFetch({ [BOOK]: bookJson }) },
+    });
+    clover.selectAnnotation(NOTE);
+    const state = "https://example.org/state/1";
+    const loading = clover.load({
+      id: state,
+      type: "Annotation",
+      motivation: ["contentState"],
+      body: { type: "TextualBody", value: "hospital" },
+      target: {
+        type: "SpecificResource",
+        source: {
+          id: canvasIds[3],
+          type: "Canvas",
+          partOf: [{ id: BOOK, type: "Manifest" }],
+        },
+        selector: { type: "FragmentSelector", value: "xywh=10,20,30,40" },
+      },
+    });
+    expect(picked(clover)).toEqual({ annotationId: null, asked: null });
+    await loading;
+    expect(clover.store.get().canvasId).toBe(canvasIds[3]);
+    expect(picked(clover)).toEqual({ annotationId: state, asked: state });
+  });
+
+  it("is only marked, on its Canvas, where the view was told to stay while its content loads", async () => {
+    const clover = createClover({
+      request: { fetch: mockFetch({ [BOOK]: bookJson }) },
+    });
+    const at = (value: string, body?: string) => ({
+      id: "https://example.org/state/1",
+      type: "Annotation",
+      motivation: ["contentState"],
+      ...(body && { body: { type: "TextualBody", value: body } }),
+      target: {
+        type: "SpecificResource",
+        source: {
+          id: canvasIds[3],
+          type: "Canvas",
+          partOf: [{ id: BOOK, type: "Manifest" }],
+        },
+        selector: { type: "FragmentSelector", value },
+      },
+    });
+    const place = "xywh=10,20,30,40";
+    let loading = clover.load(at(place, "hospital"));
+    clover.stay();
+    await loading;
+    expect(clover.store.get().canvasId).toBe(canvasIds[3]);
+    expect(clover.store.get().target).toBeNull();
+    expect(picked(clover)).toEqual({
+      annotationId: "https://example.org/state/1",
+      asked: null,
+    });
+    // A region alone too, its Canvas opened whole; and the next content goes to its own.
+    loading = clover.load(at(place));
+    clover.stay();
+    await loading;
+    expect(clover.store.get()).toMatchObject({
+      canvasId: canvasIds[3],
+      target: null,
+    });
+    await clover.load(at(place));
+    expect(clover.store.get().target?.region).toEqual({
+      x: 10,
+      y: 20,
+      w: 30,
+      h: 40,
+    });
+  });
+});
+
 describe("createClover: referenced annotation pages", () => {
   it("embeds a shown Canvas's referenced page, replacing only its path", async () => {
     const pageId = "https://example.org/pages/1";
@@ -811,9 +976,10 @@ describe("createClover: annotations as the content", () => {
     await clover.load(page);
     clover.selectAnnotation("https://example.org/tag/2");
     await vi.waitFor(() => expect(clover.store.get().manifest?.id).toBe(OTHER));
-    const { canvasId, annotationId, addedSets } = clover.store.get();
+    const { canvasId, annotationId, asked, addedSets } = clover.store.get();
     expect(canvasId).toBe(`${OTHER}/canvas/1`);
     expect(annotationId).toBe("https://example.org/tag/2");
+    expect(asked?.id).toBe("https://example.org/tag/2");
     expect(addedSets.flatMap((set) => set.entries)).toHaveLength(2);
     expect(onManifestChange).toHaveBeenLastCalledWith(OTHER);
   });

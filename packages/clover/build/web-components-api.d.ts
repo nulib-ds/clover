@@ -319,6 +319,9 @@ export interface CloverControlButtons {
   fullPage?: (control: CloverControl) => Element;
   rotateRight?: (control: CloverControl) => Element;
   rotateLeft?: (control: CloverControl) => Element;
+  /** A Scene's: its models turned up, or down, about the horizontal axis. */
+  rotateUp?: (control: CloverControl) => Element;
+  rotateDown?: (control: CloverControl) => Element;
   reset?: (control: CloverControl) => Element;
   choice?: (control: CloverControl) => Element;
   /** clover-items' slider arrows. */

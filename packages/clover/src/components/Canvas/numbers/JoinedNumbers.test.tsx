@@ -105,6 +105,7 @@ function Hotspots({
       sceneVersion={1}
       active={active}
       selected={selected}
+      toGoTo={selected}
       onActivate={setActive}
       onSelect={({ id }: PlacedAnnotation) => {
         setSelected(id);
