@@ -1753,7 +1753,8 @@ button.clover-template-document-live-play:focus-visible {
 /*
  * Under the map, once it has come in, the pages go out of sight and reach, with the full
  * viewer's own controls, the fade done first; in the full viewer, where the map lies in
- * the Canvas, the Canvas's own under it.
+ * the Canvas, or in the Body where a renderer of the page's shows the view, all else in
+ * the Body under it.
  */
 .clover-template-document-main[data-map]:has(
     > .clover-inset-host
@@ -1766,13 +1767,13 @@ button.clover-template-document-live-play:focus-visible {
   )
   .clover-template-document-view,
 .clover-template-document-main[data-map]:has(
-    .clover-canvas
+    :is(.clover-canvas, .clover-body)
       > .clover-inset-host
       > .clover-template-document-map
       > .clover-geomap:is([data-status="ready"], [data-status="error"])
   )
   .clover-template-document-live
-  .clover-canvas {
+  .clover-body {
   visibility: hidden;
   transition: visibility 0s 200ms;
 }
@@ -1787,7 +1788,7 @@ button.clover-template-document-live-play:focus-visible {
   .clover-template-document-main[data-map] .clover-template-document-view,
   .clover-template-document-main[data-map]
     .clover-template-document-live
-    .clover-canvas {
+    .clover-body {
     transition: none;
   }
 }

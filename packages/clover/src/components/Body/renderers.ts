@@ -17,7 +17,10 @@ export interface BodyRendererProps {
    * `SpecificResource` as its `source`, Presentation 4's groups as their items.
    */
   bodies: Array<Record<string, any>>;
-  /** `Body`'s children (its controls), to place if the renderer wants them. */
+  /**
+   * `Body`'s children (its controls: the information panel's toggle, say), to place if the
+   * renderer wants them. Those it does not, the Body shows over the view.
+   */
   children?: React.ReactNode;
 }
 

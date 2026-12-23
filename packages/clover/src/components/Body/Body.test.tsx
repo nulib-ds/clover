@@ -1,5 +1,12 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
-import React, { useEffect } from "react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import React, { useEffect, useState } from "react";
 
 import bookJson from "../../fixtures/iiif-cookbook/0009-book-1.json";
 import { stubViewport } from "../Canvas/testing/viewport";
@@ -230,6 +237,127 @@ describe("Body renderers", () => {
     act(() => clover!.goTo(second.id));
     expect(await screen.findByTestId("model")).toBeInTheDocument();
     expect(outside).toHaveFocus();
+  });
+
+  // N78: a Body's controls went with a renderer that did not place them, the panel's toggle too.
+  describe("given the Body's controls", () => {
+    const cluster = () =>
+      document.querySelector<HTMLElement>(
+        ".clover-body > .clover-canvas-controls",
+      );
+    const names = (box: HTMLElement) =>
+      within(box)
+        .queryAllByRole("button")
+        .map((button) => button.textContent);
+    /** The model, shown by `component`, in a Body given two controls. */
+    const shown = (
+      component: Clover.BodyRenderer["component"],
+      props?: Clover.BodyProps,
+    ) => (
+      <Clover.Root
+        iiifContent={model}
+        renderers={[{ format: ["model/gltf-binary"], component }]}
+      >
+        <Clover.Body {...props}>
+          <button type="button">One</button>
+          <button type="button">Two</button>
+        </Clover.Body>
+      </Clover.Root>
+    );
+
+    it("may leave them out: the Body shows them, before the view, over it", async () => {
+      render(shown(() => <p data-testid="model">A teapot</p>));
+      const view = await screen.findByTestId("model");
+      expect(names(cluster()!)).toEqual(["One", "Two"]);
+      expect(cluster()!.nextElementSibling).toBe(view);
+      expect(cluster()).toHaveStyle({ position: "absolute" });
+    });
+
+    it("may place them, or some: each shows once, where it is placed or over the view", async () => {
+      const all = render(shown(ModelViewer));
+      expect(names(await screen.findByTestId("model"))).toEqual(["One", "Two"]);
+      expect(cluster()).toBeNull();
+      all.unmount();
+
+      render(
+        shown(({ children }) => (
+          <div data-testid="model">{React.Children.toArray(children)[1]}</div>
+        )),
+      );
+      expect(names(await screen.findByTestId("model"))).toEqual(["Two"]);
+      expect(names(cluster()!)).toEqual(["One"]);
+    });
+
+    it("has them at once where it places them as it follows a Canvas, never over it first", async () => {
+      const came = vi.fn();
+      const Counted = () => {
+        useEffect(() => came(), []);
+        return <button type="button">One</button>;
+      };
+      let clover: Clover.Clover | undefined;
+      const Spy = () => {
+        clover = Clover.useClover("Spy").clover;
+        return null;
+      };
+      const [, second] = bookJson.items;
+      render(
+        <Clover.Root
+          iiifContent={bookJson}
+          renderers={[{ canvasId: [second.id], component: ModelViewer }]}
+        >
+          <Clover.Body>
+            <Counted />
+          </Clover.Body>
+          <Spy />
+        </Clover.Root>,
+      );
+      await screen.findByRole("button", { name: "One" });
+      came.mockClear();
+      act(() => clover!.goTo(second.id));
+      expect(names(await screen.findByTestId("model"))).toEqual(["One"]);
+      expect(came).toHaveBeenCalledTimes(1);
+    });
+
+    it("may place them for a time: focus on one goes with it, and stays put elsewhere", async () => {
+      render(
+        shown(({ children }) => {
+          const [bar, setBar] = useState(false);
+          return (
+            <div data-testid="model">
+              <button type="button" onClick={() => setBar(!bar)}>
+                Bar
+              </button>
+              {bar && children}
+            </div>
+          );
+        }),
+      );
+      const view = await screen.findByTestId("model");
+      const bar = screen.getByRole("button", { name: "Bar" });
+      const two = () => screen.getByRole("button", { name: "Two" });
+      act(() => two().focus());
+      fireEvent.click(bar);
+      expect(names(view)).toEqual(["Bar", "One", "Two"]);
+      expect(cluster()).toBeNull();
+      expect(two()).toHaveFocus();
+      fireEvent.click(bar);
+      expect(names(view)).toEqual(["Bar"]);
+      expect(names(cluster()!)).toEqual(["One", "Two"]);
+      expect(two()).toHaveFocus();
+      act(() => bar.focus());
+      fireEvent.click(bar);
+      expect(names(view)).toEqual(["Bar", "One", "Two"]);
+      expect(bar).toHaveFocus();
+    });
+
+    it("leave them out where the Body shows none, as over a Canvas", async () => {
+      render(
+        shown(() => <p data-testid="model">A teapot</p>, { controls: false }),
+      );
+      expect(await screen.findByTestId("model")).toBeInTheDocument();
+      expect(cluster()).toBeNull();
+      expect(screen.queryByRole("button")).toBeNull();
+    });
   });
 
   it("says in its middle what the Root could not load, and why, with no panel beside it", async () => {

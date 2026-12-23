@@ -68,8 +68,8 @@ or focused. The Canvas's annotations menu over the Body lists the view's annotat
 the same way, each with its picture, its words and its time, by Canvas, its
 georeferenced images among them, and its one eye hides them all. A still image's OCR (`supplementing` text on its lines or words)
 is neither listed nor drawn: a [search](/docs/search) finds in it and draws its hits. A
-transcription of the whole page, captions and a recording's text show as ever. In a box
-that scrolls, the Canvases in view come to its top as the
+transcription of the whole page, captions and a recording's text show as ever. The labels
+of the Canvases in view are bold, and in a box that scrolls, they come to its top as the
 current Canvas changes. Where the same words come as separate annotations, one per language,
 it lists one language at a time, offered by their codes at its head: the Root's
 `language` to start, else the browser's. An annotation that tags a place (a GeoJSON
@@ -107,6 +107,47 @@ goes to the map, then back to the panel's toggle as the map closes. Its places
 </ApiReference>
 
 ## Examples
+
+### Numbered annotations
+
+Give the Root `annotationNumbers`, and each annotation has its number beside it on the
+picture and before it in the list, as in the key to a group portrait. Numbers count from 1
+in each view. In a spread they run on from one page to the next, and the list puts both
+pages under one label, "Page 24 · Page 25".
+
+A number never covers its annotation, however small that is. Where numbers would overlap,
+one control stands for them, "1–3", and opens a list of their annotations; as the view
+zooms in, they part. A search's results have no numbers.
+
+A toggle beside the eye hides the numbers and leaves the annotations. Call
+`clover.setNumbersHidden(true)`, from `useClover()`, to hide them as the toggle does.
+
+<Example>
+<PartDemo
+  part="Annotations"
+  canvas="Page 24"
+  rootProps={{ annotationNumbers: true }}
+  props={{ headingLevel: 4, style: { maxHeight: "20rem", overflowY: "auto" } }}
+  body={{ placeholder: false }}
+  height={420}
+/>
+
+```jsx {4}
+<Clover.Root
+  iiifContent="https://clover.iiif.library.northwestern.edu/mocks/paged/manifest.json"
+  defaultCanvasId="https://clover.iiif.library.northwestern.edu/mocks/paged/canvas/25"
+  annotationNumbers
+>
+  <Clover.Body placeholder={false} />
+  <Clover.Annotations />
+</Clover.Root>
+```
+
+</Example>
+
+The [Viewer](/docs/viewer), in every template, and a [Canvas](/docs/canvas#annotations) on
+its own take `annotationNumbers` too. Set a number's size, and its gap from its
+annotation, with the [Body's variables](/docs/styling/variables#the-body).
 
 ### On a recording
 

@@ -219,6 +219,57 @@ describe("templates", () => {
     expect(toggle().closest(".clover-canvas-controls")).not.toBeNull();
   });
 
+  // N78: left out by a renderer, the toggle went with the panel it closed, and focus with it.
+  describe.each([
+    ["leaves it out", "clover-canvas-controls", () => <p>A page of its own</p>],
+    [
+      "has it in a bar of its own",
+      "bar",
+      ({ children }: Clover.BodyRendererProps) => (
+        <div>
+          <p>A page of its own</p>
+          <div className="bar">{children}</div>
+        </div>
+      ),
+    ],
+  ])("over a view whose renderer %s", (_, holds, component) => {
+    it.each([
+      ["Default", Templates.Default],
+      ["the Gallery's lightbox", Templates.Gallery],
+    ])(
+      "%s: the panel closed, its toggle is there, with focus, and opens it again",
+      async (_, Template) => {
+        const { container } = render(
+          <Template
+            iiifContent={singleJson}
+            renderers={[{ match: () => true, component }]}
+            defaultPanelOpen
+          />,
+        );
+        if (Template === Templates.Gallery)
+          fireEvent.click(await screen.findByRole("option"));
+        await screen.findByText("A page of its own");
+        const toggle = () =>
+          screen.getByRole("button", { name: "More information" });
+        const panel = () =>
+          container.querySelector<HTMLElement>(".clover-template-panel");
+        await waitFor(() => expect(panel()).toBeVisible());
+        act(() => toggle().focus());
+        fireEvent.click(toggle());
+        expect(panel()).not.toBeVisible();
+        expect(toggle()).toHaveAttribute("aria-expanded", "false");
+        expect(toggle().parentElement).toHaveClass(holds);
+        await waitFor(() => expect(toggle()).toHaveFocus());
+        fireEvent.click(toggle());
+        expect(panel()).toBeVisible();
+        await waitFor(() => expect(toggle()).toHaveFocus());
+        expect(
+          container.querySelector(`.clover-canvas-controls, .${holds} button`),
+        ).toBeNull();
+      },
+    );
+  });
+
   // `fill` lays it out in the box it is given; without it, the Body keeps its height.
   // Cookbook 0540: one content state naming two Canvases, each in its own Manifest.
   it("Default: a content state's targets, counted and stepped in the header, listed in Views", async () => {

@@ -19,7 +19,7 @@ import Annotations, {
   timeAnnotations,
   wholeCanvasComments,
 } from "./Annotations";
-import type { CloverCanvasProps } from "./Canvas.types";
+import type { CanvasViewProps } from "./CanvasView";
 import {
   type ChoiceSelections,
   type MediaPlacement,
@@ -28,9 +28,18 @@ import {
 } from "./layout";
 import { type TextUnit, readTextUnits } from "./textUnits";
 import { useSvgReader } from "./useSvgReader";
+import type { AnnotationNumbers } from "../../core/annotation-numbers";
 import { isRegionText, parseAnnotationTarget } from "../../core/annotations";
+import { useLoaded } from "../../hooks/useLoaded";
 import type { CanvasRenderer } from "../../lib/renderer";
 import { playFrom } from "../../lib/time";
+import {
+  useOptionalClover,
+  useOptionalCloverSelector,
+} from "../../react/context";
+
+// The annotations' numbers, with their styles: only where the page numbers them.
+const loadNumbers = () => import("./numbers/Numbers");
 
 const NONE: CanvasAnnotation[] = [];
 const NO_PAGES: string[] = [];
@@ -66,11 +75,16 @@ export interface AnnotationModel {
   hasText: boolean;
   /** Pick a placed annotation by its id, its hotspot focused: whether one was placed. */
   zoomTo: (id: string) => boolean;
+  /**
+   * Where the page numbers its annotations, each listed one's number, which its hotspot
+   * shows, for the menu to show as the Annotations list does, and its toggle for them all.
+   */
+  numbers?: AnnotationNumbers | null;
 }
 
 export interface AnnotationStateProps {
   /** The Canvas's own props: its annotations and what the host says of them. */
-  given: CloverCanvasProps;
+  given: CanvasViewProps;
   /** The Choices' images chosen, whose annotations alone are drawn. */
   selections: ChoiceSelections;
   scene: ReturnType<typeof canvasScene> | null;
@@ -208,6 +222,57 @@ export function AnnotationState({
   const listedCount = useMemo(
     () => listed(allAnnotations).length,
     [allAnnotations, listed],
+  );
+  /*
+   * Where the page numbers its annotations (`annotationNumbers`, the Canvas's own, else its
+   * Root's), each one the Annotations list shows has the number it has there, every
+   * Choice's item counted, so a number holds as another is chosen: in its Root's view the
+   * list's own (`selectAnnotationNumbers`), alone as that would count them.
+   */
+  const root = useOptionalClover();
+  const numbered = given.annotationNumbers ?? root?.annotationNumbers ?? false;
+  const loaded = useLoaded(loadNumbers, numbered);
+  const numbering = numbered ? loaded : null;
+  const listedNumbers = useOptionalCloverSelector(
+    ({ manifest, addedSets }) =>
+      numbering && given.rooted
+        ? numbering.selectAnnotationNumbers(manifest, addedSets)
+        : null,
+    null,
+  );
+  // Switched off here or in a list, one choice for all of a Root's; alone, the Canvas's.
+  const [ownHidden, hideOwn] = useState(false);
+  const listHidden = useOptionalCloverSelector(
+    (state) => state.numbersHidden,
+    false,
+  );
+  const numbers = useMemo<AnnotationNumbers | null>(
+    () =>
+      listedNumbers
+        ? {
+            of: listedNumbers,
+            hidden: listHidden,
+            onHide: root!.clover.setNumbersHidden,
+          }
+        : numbering && {
+            of: numbering.numberAnnotations(
+              given.annotations ?? NONE,
+              canvases,
+              unlistedPages,
+            ),
+            hidden: ownHidden,
+            onHide: hideOwn,
+          },
+    [
+      numbering,
+      listedNumbers,
+      listHidden,
+      root,
+      given.annotations,
+      canvases,
+      unlistedPages,
+      ownHidden,
+    ],
   );
   /** Those of the pages shown: all of them while none is hidden, the same list. */
   const shown = useCallback(
@@ -659,6 +724,7 @@ export function AnnotationState({
       quietlyOpened,
       hasText,
       zoomTo,
+      numbers,
     }),
     [
       menuAnnotations,
@@ -675,6 +741,7 @@ export function AnnotationState({
       quietlyOpened,
       hasText,
       zoomTo,
+      numbers,
     ],
   );
   // Before paint, so the Canvas draws with it in the same frame.
@@ -705,6 +772,20 @@ export function AnnotationState({
         onFollow={followLink}
         // The recording a tracked hotspot follows, where there is one to follow.
         media={media ? mediaElement : undefined}
+        numbers={
+          numbering && numbers && !numbers.hidden
+            ? (hotspots) => (
+                <numbering.Numbers
+                  {...hotspots}
+                  numbers={numbers.of}
+                  unlisted={unlistedPages}
+                  canvases={canvases}
+                  language={language}
+                  request={given.options?.request}
+                />
+              )
+            : null
+        }
       />
     </>
   ) : null;

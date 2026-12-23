@@ -256,6 +256,14 @@ export interface CloverCanvasProps {
    * asks for reduced motion gets the cut either way.
    */
   animateAnnotations?: boolean;
+  /**
+   * Number the annotations: each has its number by its hotspot and in the annotations menu,
+   * counted from 1, the Canvases shown together. Numbers that would overlap are one control,
+   * which opens them as a list. A still Canvas's OCR has none. The menu shows and hides them
+   * all. Inside a `Root`, the Root's (`annotationNumbers`), as the Annotations list counts
+   * them. Default `false`.
+   */
+  annotationNumbers?: boolean;
   /** An annotation to highlight, as hovering it in a list beside the Canvas does. */
   highlightedAnnotation?: string | null;
   /**

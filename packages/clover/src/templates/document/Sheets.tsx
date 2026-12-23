@@ -1019,8 +1019,10 @@ export function Sheets({
       onKeyDownCapture={(event) => {
         if (open.current || event.altKey || event.ctrlKey || event.metaKey)
           return;
-        // An annotation's radio on the page keeps its own: the arrows go through its group.
-        if ((event.target as Element).matches?.("input")) return;
+        // An annotation's radio on the page keeps its own: the arrows go through its group,
+        // as they do through the numbers joined there, a toolbar.
+        if ((event.target as Element).closest?.("input, [role='toolbar']"))
+          return;
         if (
           !(event.target as Element).closest?.(
             ".clover-canvas-viewport, .clover-template-document-live > button",

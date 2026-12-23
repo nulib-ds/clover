@@ -44,7 +44,10 @@ export class OverlayLayer {
     this.container = container;
   }
 
-  /** Pin `element` to `rect` (world units). Returns a function that unpins it. */
+  /**
+   * Pin `element` to `rect` (world units), put in the layer unless it is somewhere in it
+   * already. Returns a function that unpins it.
+   */
   add(element: HTMLElement, rect: Rect): () => void {
     this.overlays.set(element, rect);
     element.classList.add("clover-canvas-overlay");
@@ -54,9 +57,7 @@ export class OverlayLayer {
       left: "0",
       pointerEvents: "auto",
     });
-    if (element.parentElement !== this.container) {
-      this.container.appendChild(element);
-    }
+    if (!this.container.contains(element)) this.container.appendChild(element);
     return () => {
       this.overlays.delete(element);
     };
@@ -107,18 +108,20 @@ export class OverlayLayer {
         (degrees ? ` rotate(${degrees}deg)` : "");
       /*
        * Where it sits in the layer, so what it shows beside itself (a hotspot's popover)
-       * can stay inside: its center across, its top and bottom edges, and the side with
-       * more room, above it in the lower half and below it in the upper. Not while the
-       * view is turned, since what it shows turns with it.
+       * can stay inside: its left edge and its center across, its top and bottom edges, and
+       * the side with more room, above it in the lower half and below it in the upper. Not
+       * while the view is turned, since what it shows turns with it.
        */
       const { style, dataset } = element;
       if (upright) {
+        style.setProperty("--clover-overlay-left", `${left}px`);
         style.setProperty("--clover-overlay-x", `${center.x}px`);
         style.setProperty("--clover-overlay-top", `${top}px`);
         style.setProperty("--clover-overlay-bottom", `${top + height}px`);
         const room = center.y > viewport.height / 2 ? "above" : "below";
         if (dataset.overlayRoom !== room) dataset.overlayRoom = room;
       } else {
+        style.removeProperty("--clover-overlay-left");
         style.removeProperty("--clover-overlay-x");
         style.removeProperty("--clover-overlay-top");
         style.removeProperty("--clover-overlay-bottom");

@@ -578,6 +578,20 @@ describe("capabilities", () => {
       }
   });
 
+  it("gives the Root, for a capability, props the Root and the Viewer both take", () => {
+    const rooted = all.filter(([, capability]) => capability.root);
+    expect(rooted.map(([name]) => name)).toContain("annotationNumbers");
+    for (const [name, capability] of rooted)
+      for (const prop of Object.keys(capability.root!)) {
+        const { root, viewer } = catalog();
+        for (const infos of [root, viewer])
+          expect(
+            infos.map((info) => info.prop),
+            `${name}: \`${prop}\` is a prop of the Root's and the Viewer's specs`,
+          ).toContain(prop);
+      }
+  });
+
   it("rules on what else a need says by lowercase words, each in one list of its rule", () => {
     const ruled: (readonly [string, Asked])[] = [
       ...Object.entries(capabilities()),

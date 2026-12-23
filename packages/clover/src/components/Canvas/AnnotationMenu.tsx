@@ -4,6 +4,7 @@ import type { ListedAnnotation } from "./Annotations";
 import ControlMenu from "./ControlMenu";
 import type { Place } from "../Annotations/Places";
 import { readBodies } from "../../core/annotation-bodies";
+import type { AnnotationNumbers } from "../../core/annotation-numbers";
 import { parseAnnotationTarget } from "../../core/annotations";
 import type { CloverRequest } from "../../core/request";
 import { type LanguageMapLike, localize } from "../../core/value";
@@ -43,6 +44,12 @@ interface AnnotationMenuProps {
   onPageVisibilityChange?: (pageIds: string[], visible: boolean) => void;
   /** The annotation last picked, which is checked. */
   selected: string | null;
+  /**
+   * Where the page numbers its annotations, each one's number, which its hotspot and the
+   * Annotations list show, before its entry (Mat, 2026-12-10: "make it more subtle like a
+   * numbered list"), and their toggle, beside the one that hides them all.
+   */
+  numbers?: AnnotationNumbers | null;
   /**
    * Picks one. `play` is false for an arrow key's move through the list, which only goes
    * to where a timed one starts: a press, Space or Enter plays from there (WCAG 3.2.2).
@@ -104,6 +111,7 @@ const AnnotationMenu: React.FC<AnnotationMenuProps> = ({
   hiddenPages = [],
   onPageVisibilityChange,
   selected,
+  numbers,
   onSelect,
   onActivate,
   places: mapped = false,
@@ -189,10 +197,95 @@ const AnnotationMenu: React.FC<AnnotationMenuProps> = ({
   );
   // Its Canvases named where the view shows several, each a group within its own.
   const grouped = groups.length > 1;
+  /*
+   * Numbers count by view, so numbered the view's entries are one list, its Canvases' in
+   * their order, headed where it shows several Canvases by all of their labels (Mat,
+   * 2026-12-11: "Head by spread"), as the Default template's header names a view, a dot
+   * between them, as the Annotations list heads a spread.
+   */
+  const viewLabel = useMemo(
+    () =>
+      numbers && canvases.length > 1
+        ? canvases
+            .map((canvas) =>
+              localize(canvas.label as LanguageMapLike, language),
+            )
+            .filter((page) => page.text)
+        : [],
+    [numbers, canvases, language],
+  );
   const titleId = `${id}-title`;
+  const viewId = `${id}-view`;
   // What an entry that opens the map says it does, before it is chosen (WCAG 3.2.2).
   const onMapId = `${id}-on-map`;
   let number = 0;
+  const lists = groups.map((group, g) => {
+    const canvasLabel = localize(
+      group.canvas?.label as LanguageMapLike,
+      language,
+    );
+    const labelId = `${id}-canvas-${g}`;
+    const items = (
+      <>
+        {placesModule &&
+          group.places.map((listed) => (
+            <PlaceItem
+              key={listed.key}
+              name={id}
+              onMap={onMapId}
+              place={listed}
+              request={request}
+              Content={placesModule.PlaceContent}
+              actions={actions}
+            />
+          ))}
+        {group.items.map((annotation) => (
+          <AnnotationItem
+            key={annotation.id}
+            name={id}
+            onMap={onMapId}
+            annotation={annotation}
+            canvas={group.canvas}
+            number={(number += 1)}
+            numberShown={
+              numbers?.hidden ? undefined : numbers?.of.get(annotation.id)
+            }
+            checked={selected === annotation.id}
+            language={language}
+            request={request}
+            actions={actions}
+          />
+        ))}
+      </>
+    );
+    // Numbered, the view's entries are one list (`viewLabel`).
+    if (numbers)
+      return (
+        <React.Fragment key={group.canvas?.id ?? g}>{items}</React.Fragment>
+      );
+    const entries = <div className="clover-annotations-list">{items}</div>;
+    return grouped && canvasLabel.text ? (
+      <fieldset
+        key={group.canvas?.id ?? g}
+        aria-labelledby={labelId}
+        className="clover-canvas-menu-group clover-annotations-canvas"
+      >
+        <legend
+          className="clover-canvas-menu-legend clover-annotations-canvas-label"
+          id={labelId}
+          {...languageProps(canvasLabel.lang)}
+        >
+          {canvasLabel.text}
+        </legend>
+        {entries}
+      </fieldset>
+    ) : (
+      <React.Fragment key={group.canvas?.id ?? g}>{entries}</React.Fragment>
+    );
+  });
+  const viewList = numbers && (
+    <div className="clover-annotations-list">{lists}</div>
+  );
   return (
     <ControlMenu
       // Drawn as the Annotations list draws its entries, the same parts and rules.
@@ -222,6 +315,13 @@ const AnnotationMenu: React.FC<AnnotationMenuProps> = ({
           <span id={titleId} {...languageProps(labelLang)}>
             {label}
           </span>
+          {onPageVisibilityChange && pageIds.length > 0 && numbers && (
+            <HideToggle
+              numbers
+              hidden={numbers.hidden}
+              onChange={numbers.onHide}
+            />
+          )}
           {onPageVisibilityChange && pageIds.length > 0 && (
             <HideToggle
               hidden={pageIds.every((page) => hiddenPages.includes(page))}
@@ -230,63 +330,44 @@ const AnnotationMenu: React.FC<AnnotationMenuProps> = ({
             />
           )}
         </legend>
-        {groups.map((group, g) => {
-          const canvasLabel = localize(
-            group.canvas?.label as LanguageMapLike,
-            language,
-          );
-          const labelId = `${id}-canvas-${g}`;
-          const entries = (
-            <div className="clover-annotations-list">
-              {placesModule &&
-                group.places.map((listed) => (
-                  <PlaceItem
-                    key={listed.key}
-                    name={id}
-                    onMap={onMapId}
-                    place={listed}
-                    request={request}
-                    Content={placesModule.PlaceContent}
-                    actions={actions}
-                  />
-                ))}
-              {group.items.map((annotation) => (
-                <AnnotationItem
-                  key={annotation.id}
-                  name={id}
-                  onMap={onMapId}
-                  annotation={annotation}
-                  canvas={group.canvas}
-                  number={(number += 1)}
-                  checked={selected === annotation.id}
-                  language={language}
-                  request={request}
-                  actions={actions}
-                />
-              ))}
-            </div>
-          );
-          return grouped && canvasLabel.text ? (
-            <fieldset
-              key={group.canvas?.id ?? g}
-              aria-labelledby={labelId}
-              className="clover-canvas-menu-group clover-annotations-canvas"
+        {!numbers ? (
+          lists
+        ) : viewLabel.length ? (
+          <fieldset
+            aria-labelledby={viewId}
+            className="clover-canvas-menu-group clover-annotations-canvas"
+          >
+            <legend
+              className="clover-canvas-menu-legend clover-annotations-canvas-label"
+              id={viewId}
+              {...languageProps(
+                viewLabel.length === 1 ? viewLabel[0].lang : undefined,
+              )}
             >
-              <legend
-                className="clover-canvas-menu-legend clover-annotations-canvas-label"
-                id={labelId}
-                {...languageProps(canvasLabel.lang)}
-              >
-                {canvasLabel.text}
-              </legend>
-              {entries}
-            </fieldset>
-          ) : (
-            <React.Fragment key={group.canvas?.id ?? g}>
-              {entries}
-            </React.Fragment>
-          );
-        })}
+              {viewLabel.length === 1
+                ? viewLabel[0].text
+                : viewLabel.map((page, at) => (
+                    <React.Fragment key={at}>
+                      {at > 0 && (
+                        <>
+                          {" "}
+                          <span
+                            className="clover-annotations-canvas-dot"
+                            aria-hidden="true"
+                          >
+                            ·
+                          </span>{" "}
+                        </>
+                      )}
+                      <span {...languageProps(page.lang)}>{page.text}</span>
+                    </React.Fragment>
+                  ))}
+            </legend>
+            {viewList}
+          </fieldset>
+        ) : (
+          viewList
+        )}
       </fieldset>
     </ControlMenu>
   );
@@ -295,7 +376,7 @@ const AnnotationMenu: React.FC<AnnotationMenuProps> = ({
 const NO_CANVASES: readonly CanvasLike[] = [];
 
 /** The Canvas an annotation is on: the one its target names, else its place in the view. */
-function canvasOf(
+export function canvasOf(
   annotation: ListedAnnotation,
   canvases: readonly CanvasLike[],
 ): CanvasLike | undefined {
@@ -311,13 +392,20 @@ function canvasOf(
   );
 }
 
-interface EntryActions {
+export interface EntryActions {
   select: (annotation: ListedAnnotation, play?: boolean) => void;
   activate: (id: string | null) => void;
   /** Close the menu, focus back on its control. */
   close: () => void;
   place: (key: string) => void;
 }
+
+/**
+ * What names an entry that says nothing: its place in the menu, else, where it shows its
+ * number, nothing more, as the number names it.
+ */
+const said = (number: number, shown: number | undefined) =>
+  shown === undefined ? String(number) : "";
 
 /** What an entry is drawn from: its words and where it points, read once. */
 function useEntry(annotation: ListedAnnotation): EntryOf {
@@ -333,12 +421,13 @@ function useEntry(annotation: ListedAnnotation): EntryOf {
 }
 
 /** One annotation: a radio's label, holding the entry the Annotations section shows. */
-const AnnotationItem = memo(function AnnotationItem({
+export const AnnotationItem = memo(function AnnotationItem({
   name,
   onMap,
   annotation,
   canvas,
   number,
+  numberShown,
   checked,
   language,
   request,
@@ -351,6 +440,8 @@ const AnnotationItem = memo(function AnnotationItem({
   canvas?: CanvasLike;
   /** Its place in the menu, which names it where it says nothing. */
   number: number;
+  /** Its number where the page numbers them, which names it then. */
+  numberShown?: number;
   checked: boolean;
   language?: string;
   request?: CloverRequest;
@@ -395,6 +486,12 @@ const AnnotationItem = memo(function AnnotationItem({
           },
         })}
       />
+      {/* Its number, heard first in its name, as its hotspot's is. */}
+      {numberShown !== undefined && (
+        <>
+          <span className="clover-annotations-number">{numberShown}</span>{" "}
+        </>
+      )}
       <EntryContent
         start={startOf(annotation)}
         picture={picture}
@@ -404,14 +501,14 @@ const AnnotationItem = memo(function AnnotationItem({
           <EntryWords
             bodies={entry.bodies}
             language={language}
-            fallback={annotation.label ?? String(number)}
+            fallback={annotation.label ?? said(number, numberShown)}
           />
         ) : (
           <span
             className="clover-annotations-text"
             {...languageProps(annotation.label ? annotation.lang : undefined)}
           >
-            {annotation.label ?? String(number)}
+            {annotation.label ?? said(number, numberShown)}
           </span>
         )}
       </EntryContent>

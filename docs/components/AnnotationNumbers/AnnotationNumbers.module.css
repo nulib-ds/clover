@@ -1,0 +1,67 @@
+/*
+ * The annotation numbers' test page (`AnnotationNumbers.tsx`, `/test/annotation-numbers`):
+ * as the other test pages are, its switches over a card, the Body beside the list of its
+ * annotations, stacked where the page is narrow.
+ */
+.page {
+  padding: 2.618rem 1.618rem 4.236rem;
+}
+
+.title {
+  margin: 0 0 0.618rem;
+  font-size: 1.618rem;
+  font-weight: 700;
+}
+
+.lede {
+  margin: 0 0 1.618rem;
+  max-width: 48rem;
+}
+
+.switches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem 1.618rem;
+}
+
+/* Side by side here, so neither keeps the room a switch has over its example's card. */
+.switches > fieldset:global(.code-switch-frame) {
+  margin: 0;
+}
+
+.card {
+  min-height: 36rem;
+  margin-block-start: 1.618rem;
+  overflow: hidden;
+  border-radius: var(--radius-4);
+  box-shadow: var(--card-shadow);
+  background: var(--color-background);
+}
+
+.root {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+}
+
+.side {
+  max-height: 36rem;
+  overflow-y: auto;
+  padding: 1rem 1.618rem;
+}
+
+.label {
+  margin: 0 0 0.618rem;
+  font-size: 1.236rem;
+  font-weight: 700;
+}
+
+@media (max-width: 48rem) {
+  .root {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side {
+    max-height: none;
+  }
+}

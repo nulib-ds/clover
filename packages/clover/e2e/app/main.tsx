@@ -52,12 +52,17 @@
  *                                          `window.__asked`
  *   &panel=tabs|accordion                  the information panel's sections as tabs or boxes
  *   &panel=none                            (gallery) no information panel in its lightbox
- *   &renders=frame|elsewhere|box|still     (viewer, document, gallery) a renderer of the
+ *   &renders=frame|elsewhere|box|still|placed|late
+ *                                          (viewer, document, gallery) a renderer of the
  *                                          page's own for one Canvas: a frame of this
  *                                          site's (`../frame.ts`), one of another site's,
  *                                          a box that scrolls and takes focus, as a PDF
  *                                          viewer's pages do, or a view that takes none,
- *                                          raised as a map library's layers are;
+ *                                          raised as a map library's layers are; or one
+ *                                          with a bar of its own, where it places its
+ *                                          Body's controls, there from the start or not
+ *                                          until the page says so (a `bar` event on the
+ *                                          window, which puts it away again too);
  *                                          the page has a button after the Viewer
  *   &canvas=<n>                            which Canvas it is for, from 1 (default 1)
  *   &header=false|collection               (viewer) Default's `header`: none, or the
@@ -95,6 +100,8 @@ const host = params.get("host");
 if (host === "grid" || host === "flex")
   document.getElementById("app")!.dataset.host = host;
 const perView = Number(params.get("perView")) || undefined;
+/** Whether a Root, a Viewer or a Canvas alone numbers its annotations (`&numbers=1`). */
+const numbered = params.get("numbers") === "1";
 const headerParam = params.get("header");
 const header =
   headerParam === "false"
@@ -121,6 +128,25 @@ const FILL: React.CSSProperties = {
   border: 0,
   background: "#fff",
 };
+
+/** A view with a bar of its own for its Body's controls, there or not as the page says. */
+function Barred({
+  children,
+  starts,
+}: Clover.BodyRendererProps & { starts: boolean }) {
+  const [bar, setBar] = React.useState(starts);
+  React.useEffect(() => {
+    const flip = () => setBar((shown) => !shown);
+    addEventListener("bar", flip);
+    return () => removeEventListener("bar", flip);
+  }, []);
+  return (
+    <div style={{ ...FILL, background: "#888" }}>
+      {bar && <div className="bar">{children}</div>}
+      <p>Nothing else here takes focus.</p>
+    </div>
+  );
+}
 
 /** What a renderer of the page's own shows (`&renders=`), whatever its Canvas paints. */
 const RENDERED: Record<
@@ -149,6 +175,8 @@ const RENDERED: Record<
       Nothing here takes focus.
     </p>
   ),
+  placed: (props) => <Barred {...props} starts />,
+  late: (props) => <Barred {...props} starts={false} />,
 };
 const rendered = RENDERED[params.get("renders") ?? ""];
 const renderers: Clover.BodyRenderer[] | undefined = rendered && [
@@ -360,7 +388,11 @@ function Scene() {
       );
     case "composed":
       return (
-        <Clover.Root iiifContent={content} request={request}>
+        <Clover.Root
+          iiifContent={content}
+          request={request}
+          annotationNumbers={numbered}
+        >
           <Clover.Label as="h1" />
           <Clover.Body
             style={{ height: "60vh" }}
@@ -460,7 +492,11 @@ function Scene() {
     case "canvas":
       return (
         <div style={{ height: "60vh" }}>
-          <Clover.Canvas iiifContent={content} options={{ request }} />
+          <Clover.Canvas
+            iiifContent={content}
+            options={{ request }}
+            annotationNumbers={numbered}
+          />
         </div>
       );
     case "timeline":
@@ -490,6 +526,7 @@ function Scene() {
           request={request}
           renderers={renderers}
           template={Templates.Gallery}
+          annotationNumbers={numbered}
           panel={params.get("panel") !== "none"}
         />
       );
@@ -500,6 +537,7 @@ function Scene() {
           request={request}
           renderers={renderers}
           template={Templates.Document}
+          annotationNumbers={numbered}
           panelLayout={panelLayout}
           // Annotations among the pages too, not only in the full viewer (`&annotations=1`).
           defaultAnnotationsShown={
@@ -514,6 +552,7 @@ function Scene() {
           request={request}
           renderers={renderers}
           panelLayout={panelLayout}
+          annotationNumbers={numbered}
           header={header}
           panelSections={panelSections}
         />

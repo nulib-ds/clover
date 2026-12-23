@@ -103,6 +103,13 @@ export interface CloverState {
    */
   annotationsShown: boolean;
   /**
+   * Whether the annotations' numbers are switched off, where the page numbers them (a
+   * Root's `annotationNumbers`; Mat, 2026-12-22: "add a control to toggle numbers
+   * on/off"): one choice for the picture and every list of them, kept from one Manifest to
+   * the next.
+   */
+  numbersHidden: boolean;
+  /**
    * How the pages are laid out, the reader's choice over the Manifest's `behavior`, as a
    * PDF reader's page display is: `"auto"`, as the Manifest says; `"individuals"`, a page
    * at a time; `"paged"`, two at a time, the first alone. The Manifest in `manifest` is
@@ -249,6 +256,8 @@ export interface Clover {
   search(query: string): Promise<void>;
   /** Show or hide a set's hotspots. */
   setSetVisible(setId: string, visible: boolean): void;
+  /** Hide or show the annotations' numbers, where the page numbers them. */
+  setNumbersHidden(hidden: boolean): void;
   /** Add annotations beside the Manifest's: pages, collections, or a list of either. */
   loadAnnotations(input: AnnotationsInput | null): Promise<void>;
   /** Where the reader is, as a content state: the Canvas and its region or time. */
@@ -346,6 +355,7 @@ const INITIAL: CloverState = {
   hiddenSets: [],
   shownSets: [],
   annotationsShown: true,
+  numbersHidden: false,
   pageLayout: "auto",
   declaredLayout: "individuals",
   addedSets: [],
@@ -979,6 +989,9 @@ export function createClover({
     },
     setSetVisible(setId, visible) {
       setVisible(setId, visible);
+    },
+    setNumbersHidden(numbersHidden) {
+      store.set({ numbersHidden });
     },
     async loadAnnotations(input) {
       annotating?.abort();

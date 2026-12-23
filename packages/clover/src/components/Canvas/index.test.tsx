@@ -2343,6 +2343,38 @@ describe("Canvas", () => {
         expect(renderer.fitAnnotation).toHaveBeenCalledTimes(1);
       });
 
+      /*
+       * Its state outlasts a page with none, so what numbers them is asked about that page
+       * too (found as the two were merged, December 23, 2026: it asked for a list there).
+       */
+      it("keeps its number past a page with no annotations, by itself", async () => {
+        // What the numbers ask the view about, for their places.
+        Object.assign(renderer, {
+          getCamera: () => ({ zoom: 1 }),
+          getZoomLimits: () => ({ home: 1 }),
+          getHomeBounds: () => ({ x: 0, y: 0, width: 1000, height: 800 }),
+        });
+        const at = (index: number) => (
+          <Canvas
+            canvases={[pages[index]]}
+            annotations={index === 0 ? onPage : undefined}
+            annotationNumbers
+          />
+        );
+        const numbered = () =>
+          expect(boxOf(hotspot(/A note/))).toHaveAttribute("data-number", "1");
+        const { rerender } = render(at(0));
+        await open();
+        await waitFor(numbered);
+        renderer.isOpen = true;
+        rerender(at(1));
+        await drawn();
+        expect(noHotspot(/A note/)).toBeNull();
+        rerender(at(0));
+        await drawn();
+        numbered();
+      });
+
       it("is only marked, in a Root, by a Canvas that mounts as its page comes back, and gone to by one that mounts on it", async () => {
         const notes = {
           id: "https://example.org/notes",

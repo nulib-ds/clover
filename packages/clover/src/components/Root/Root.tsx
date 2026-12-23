@@ -86,6 +86,14 @@ export interface RootProps
    */
   annotationPages?: "view" | "all";
   /**
+   * Number the annotations: each has its number on the picture and in the Annotations
+   * list, counted from 1 in each view, a spread's Canvases together. Numbers that would
+   * overlap on the picture are one control, which opens them as a list. A search's results
+   * and a still Canvas's OCR have none. The list and the Canvas's annotations menu show and
+   * hide them all. Default `false`.
+   */
+  annotationNumbers?: boolean;
+  /**
    * Whether annotations start shown on the Body. Default `true`; Document's is `false`.
    * With `false`, each annotation set starts hidden, as a still Canvas's OCR does, and
    * its toggle in Annotations or the Canvas's annotations menu shows it, as picking one

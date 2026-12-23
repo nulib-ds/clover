@@ -84,6 +84,18 @@
 }
 
 /*
+ * Over a view that a renderer of the page's shows, where the Body's own controls are over
+ * whatever that raises (`Body.tsx`): so is it, under them; and expanded, over them too.
+ */
+.clover-body > .clover-canvas-controls ~ .clover-inset-host > * {
+  z-index: 2147483647;
+}
+
+.clover-body > .clover-canvas-controls ~ .clover-inset-host > .clover-inset {
+  z-index: 2147483646;
+}
+
+/*
  * In a map's box (the Map's `children`), the same under its zoom row, over the map and
  * under MapLibre's controls: the page's picture over its map, which trades them back
  * (Document's, the Canvas's place box's). At the right, as the zoom row is in every

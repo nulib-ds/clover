@@ -13,6 +13,37 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Numbered annotations.** With `annotationNumbers`, each annotation has its number beside
+  it on the picture and before it in the Annotations list, as in the key to a group
+  portrait. Give it to a `Viewer` in any template, to a `Root`, or to a `Canvas` by itself.
+  As web components, it is `annotation-numbers`. It is off unless you ask for it.
+
+  ```jsx
+  <Viewer iiifContent={url} annotationNumbers />
+  ```
+
+  Numbers count from 1 in each view. In a spread they run on from one page to the next,
+  and the list puts both pages under one label. A number never covers its annotation.
+  Where numbers would overlap, one control stands for them, "1–3", and opens a list of
+  their annotations. A search's results have none. A toggle beside the eye hides the
+  numbers and leaves the annotations, and so does `clover.setNumbersHidden(true)` in a
+  control of your own.
+
+  `--clover-annotation-number-size` sets a number's size, and
+  `--clover-annotation-number-gap` its space from its annotation. A server's page that
+  imports Clover's sheets one at a time takes `styles/numbers.css` after
+  `styles/hotspots.css`.
+
+  The agent tools give it where a need asks for it: "number the people in this group
+  portrait". Their budgets are raised (`mcp/build/size-budget.json`): the command
+  259,000 B, the service 252,000 B.
+
+  Its code is 10.3 kB gzip, and loads only where a page asks for the numbers. With the
+  changes below, a page without them loads next to nothing more for a template in React,
+  0.3 kB for a Canvas or a recording by itself, 0.4 kB for `<clover-viewer>`, and 1.2 kB
+  for the Annotations list, or 1.3 kB as a web component. `base.css`, which holds the
+  structure of every part, is 1.4 kB larger.
+
 - **`useHasDownloads`.** Whether `Download` has a file to list: a `rendering` of the
   Manifest, or of a Canvas in view, at an address Clover follows. A layout of your own can
   ask it first, and leave out the button or heading that would hold an empty list. Asking
@@ -36,7 +67,25 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   stays picked. Document calls it as its full viewer is closed, and a copy of that template
   should too.
 
+### Changed
+
+- **An annotation on an SVG shape looks as one on a rectangle does.** Its shape (an
+  `SvgSelector`) has a rectangle's lines now, at rest and as it is pointed at, focused or
+  picked, and the picture around it dims with it. Nothing to change, unless a stylesheet
+  of yours sets the strokes in `.clover-canvas-annotation-shape`: they are paths now, each
+  named by its `data-line`.
+
+- **The Annotations list shows the Canvases in view by weight.** Their label is bold, and
+  the others regular and gray, where a line in the accent stood at its start. Nothing to
+  change.
+
 ### Fixed
+
+- **Annotations leave the picture clear in a contrast theme.** In Windows' contrast themes
+  (forced colors), the space between an annotation on the picture and its popover was
+  painted solid, a band as wide as the popover, and an annotation on an SVG shape had a
+  box around it. Both are clear now, and the popover's edge goes round its words alone.
+  Nothing to change.
 
 - **No stray Tab stops in Firefox.** Firefox makes a Tab stop of any box that scrolls, and
   so of Document's column of pages and its thumbnails, a strip of items, a menu longer
@@ -73,13 +122,14 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   0.3 kB to Document in React, and next to nothing elsewhere.
 
   With the other changes here, budgets raised to the next 50 B over what is measured
-  (`build/size-budget.json`): the Default template 90,800 B gzip, Document 94,850 and the
-  Gallery 35,400; to first view, Default 106,900, Document 115,250, the Gallery 57,250, a
-  Canvas 54,050, a recording 57,900, a Scene 31,500 and a Map 53,400; before what they
-  load on demand, a Canvas 46,850, a recording 30,550, a Scene 21,050 and a Map 28,000;
-  `templates.css` 5,900 and `base.css` 17,800; `<clover-viewer>` 142,850, 163,850 in
-  Document and 146,450 in the Gallery, its own entry 118,200; labels alone 39,150; the
-  composed and layout pages 115,800 and 140,750; and a `<clover-canvas>` alone 99,050.
+  (`build/size-budget.json`): the Default template 91,300 B gzip, Document 95,350 and
+  the Gallery 35,450; to first view, Default 107,500, Document 115,850, the Gallery
+  57,400, a Canvas 54,350, a recording 58,200, a Scene 31,500 and a Map 53,450; before
+  what they load on demand, a Canvas 46,950, a recording 30,650, a Scene 21,050 and a
+  Map 28,000; `styles.css` 13,400, `styles/core.css` 8,500, `templates.css` 5,900,
+  `base.css` 19,300 and `spacing.css` 4,700; `<clover-viewer>` 143,850, 164,850 in
+  Document and 147,400 in the Gallery, its own entry 118,800; the label, composed and
+  layout pages 39,250, 116,750 and 141,750; and a `<clover-canvas>` alone 99,300.
 
 - **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
   Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved
@@ -147,8 +197,31 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   by itself as its page comes back. Picked again in the list, an annotation is gone to
   again. Nothing to change, but in a copy of the Document template (`clover.stay()`, above).
 
-  It adds 0.1 to 0.2 kB gzip to a page of web components, and at most 0.1 kB to one in
-  React.
+  It adds at most 0.2 kB gzip to a page, in React or as web components.
+
+- **The Panel can be opened again beside a view your own renderer shows.** A `Body` hands
+  its controls to a component of yours that shows a view (`renderers`), as its `children`,
+  and one that did not place them left them out. One is the Panel's toggle, once the Panel
+  is closed. So in the Default template, and in a picture opened from a Gallery, closing
+  the Panel over such a view left nothing to open it again, by keyboard or pointer, and
+  focus was lost. On a narrow page, where the Panel starts closed, there was no way to it
+  at all (WCAG 2.1.1, 2.4.3).
+
+  The `Body` now shows the controls your component leaves out: over the view, at its top,
+  where a Canvas has them. That holds for the Panel's toggle, for Document's Map control in
+  its full viewer, and for any control you put in a `Body` of your own. Those your
+  component places stay where it places them, and none shows twice. Nothing to change, but
+  where you left a control out on purpose: take it out of the `Body`, or give the `Body`
+  `controls={false}`.
+
+  As web components, the controls were there already. The Panel's toggle was at the wrong
+  corner, though, and under a view that raises what it shows, as a map library does. It is
+  at its own corner now, over the view. And `<clover-body controls="false">` leaves out the
+  buttons you put in it over such a view too, as it does over a Canvas.
+
+  It adds 0.5 kB gzip to the Default and Document templates to first view, 0.4 kB to a
+  layout of your own with a `Body`, 0.6 kB to each as web components, and at most 0.1 kB
+  elsewhere.
 
 - **Document offers Download only where there is a file to download.** The Document
   template's toolbar showed its Download button for a `rendering` at any address, where
@@ -175,6 +248,15 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   player, and under `base.css`. Nothing to change.
 
   With the rings above, it adds next to nothing to what a page loads.
+
+- **Only the one chosen has a line in a contrast theme.** In Windows' contrast themes
+  (forced colors), every row of a recording's Chapters menu and of a menu of languages had
+  a line at its start, where only the one playing or in use should. Every tab of a Panel
+  had one under it, so the color of its line alone told the open tab from the rest (WCAG
+  1.4.1). Now the one chosen has its line, in the theme's highlight color, and the others
+  have none. Nothing to change.
+
+  It adds next to nothing to what a page loads.
 
 - **Focus is kept as full screen is left by its labeled button.** "Exit full screen", at
   the top left of a Canvas or a Scene in full screen, goes as full screen does, and

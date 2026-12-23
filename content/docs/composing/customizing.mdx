@@ -698,6 +698,16 @@ As web components, a renderer's `render` draws the view into the box it is given
 
 A renderer gets the view's `canvases` and their painting `bodies`.
 
+Controls in the `Body` show over the view, as they do over a Canvas: your own, and the
+button a template puts there for its Panel.
+
+<div data-code-flavor="react">
+
+A renderer can place them itself, in a toolbar, say. They are its `children`, and the `Body`
+shows only those it leaves out.
+
+</div>
+
 The `Body` around what a renderer shows is a group named by the view's label, and it takes
 focus where a Canvas would. `Tab` goes on from there, so give anything that scrolls or can
 be pressed a stop of its own, as the PDF's box has above.

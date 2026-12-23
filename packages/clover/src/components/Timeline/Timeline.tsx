@@ -28,6 +28,7 @@ export type TimelineProps = Omit<
   | "onViewportChange"
   | "onReady"
   | "animateAnnotations"
+  | "annotationNumbers"
 > & {
   /**
    * A Presentation 4 Timeline to play: its sound, with what it carries (captions, a

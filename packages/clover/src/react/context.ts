@@ -31,6 +31,11 @@ export interface CloverContextValue {
    * every one inside (`cooperative`, `scrollToZoom`, and the Canvas's others).
    */
   gestures?: Partial<GestureOptions>;
+  /**
+   * The Root's `annotationNumbers`: whether the page numbers its annotations, on every
+   * Canvas inside that leaves it unset and in the Annotations list.
+   */
+  annotationNumbers?: boolean;
 }
 
 export const CloverContext = createContext<CloverContextValue | null>(null);

@@ -77,6 +77,16 @@ test("all of the Manifest's annotations, by Canvas, the one in view marked and b
     })
     .toBe(true);
   expect((await placeOf(page, "Page 6")).scrollTop).toBeGreaterThan(0);
+  // Told by its label's weight, not its color alone (WCAG 1.4.1), and by no line.
+  const looks = await labels.evaluateAll((all) =>
+    all.map((label) => {
+      const style = getComputedStyle(label);
+      return [style.fontWeight, style.borderInlineStartWidth];
+    }),
+  );
+  expect(looks).toEqual(
+    looks.map((_, at) => [at === 1 ? "600" : "400", "0px"]),
+  );
 });
 
 test("a press in the list moves the Canvas, never the list under the pointer", async ({

@@ -1,6 +1,7 @@
 import React, {
   Suspense,
   lazy,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -25,6 +26,7 @@ import {
 import { useRootContentState } from "../../react/useContentStateOutput";
 import { Loading } from "../../ui/Loading";
 import { CanvasPending } from "./Pending";
+import { useHostControls } from "./useHostControls";
 import { useIsomorphicLayoutEffect } from "../../hooks/useIsomorphicLayoutEffect";
 import { FloatToggles } from "../Split/FloatToggles";
 import { useFloatsChain } from "../Split/useFloats";
@@ -38,6 +40,9 @@ const ConnectedTimeline = lazy(() => import("../Timeline/Connected"));
 /** Each Root's Bodies in sight, by its `body` channel, the last told as its box. */
 const boxesOf = new WeakMap<object, HTMLElement[]>();
 const ConnectedScene = lazy(() => import("../Scene/Connected"));
+/** What a control is called: its name, else its words. */
+const nameOf = (control: Element) =>
+  control.getAttribute("aria-label") ?? control.textContent;
 
 export type BodyProps = Omit<
   CloverCanvasProps,
@@ -54,7 +59,8 @@ export type BodyProps = Omit<
  * video), `Timeline` (sound) or `Scene` (3D), as Presentation 4 names them; or by a
  * renderer of your own that claims the view (by Canvas id, painting format or a test,
  * from `renderers` here or on the `Root`), which goes first. Children become controls in
- * the cluster, or are handed to the renderer.
+ * the cluster. A renderer is handed them to place, and those it does not, the Body shows
+ * over its view, where a Canvas's are.
  *
  * The Body needs a height to draw into. It is set inline, so it holds without the
  * stylesheet, through `--clover-body-height` (default `60vh`): set that property to
@@ -128,7 +134,7 @@ export function Body({
    */
   const view = failed ?? canvases;
   const shown = useRef(view);
-  const refocus = useRef(false);
+  const refocus = useRef<Element | boolean | null>(false);
   if (shown.current !== view) {
     shown.current = view;
     const own = box.current;
@@ -138,8 +144,25 @@ export function Body({
       ),
     );
   }
+  /*
+   * Over a view that a renderer of the page's shows, the controls it does not place are the
+   * Body's to show. Focus on one goes with it, from one place to the other: which had it is
+   * read as they change (`moving`), and its twin found, by its name or its words. One the
+   * host gives no more has none, and is the host's to follow (a template's toggle, to its
+   * Panel's edge).
+   */
+  const moving = useCallback(() => {
+    const own = box.current;
+    const active = own?.ownerDocument.activeElement ?? null;
+    if (active !== own && own?.contains(active)) refocus.current ||= active;
+  }, []);
+  const { given, placed, unplaced } = useHostControls(
+    Renderer && children,
+    moving,
+  );
   useEffect(() => {
-    if (!refocus.current) return;
+    const was = refocus.current;
+    if (!was) return;
     refocus.current = false;
     const own = box.current;
     const { activeElement, body } = own?.ownerDocument ?? document;
@@ -151,12 +174,16 @@ export function Body({
       activeElement.isConnected
     )
       return;
-    (
-      own?.querySelector<HTMLElement>(
-        ".clover-body-alert, .clover-canvas-viewport",
-      ) ?? own
-    )?.focus({ preventScroll: true });
-  }, [view]);
+    const next =
+      was === true
+        ? (own?.querySelector<HTMLElement>(
+            ".clover-body-alert, .clover-canvas-viewport",
+          ) ?? own)
+        : Array.from(
+            own?.querySelectorAll<HTMLElement>("a, button") ?? [],
+          ).find((control) => nameOf(control) === nameOf(was));
+    next?.focus({ preventScroll: true });
+  }, [view, placed]);
   useEffect(() => {
     const own = box.current;
     if (!own) return;
@@ -178,7 +205,8 @@ export function Body({
    * Split in a pane of a Split: each Split it is in, out to the first that floats the
    * pane it is in, the Body with it. Not where it draws no controls of its host's
    * (`controls={false}`, a resource that failed), nor where a renderer of the page's
-   * draws the view, which may not: the Split then draws them itself, along its top.
+   * draws the view, which is given its host's own to place and no more: the Split then
+   * draws them itself, along its top.
    */
   const chain = useFloatsChain(box);
   const [self] = useState(() => ({}));
@@ -228,6 +256,14 @@ export function Body({
           ...own,
         ]
       : undefined;
+  /*
+   * Those a renderer leaves out show where a Canvas has its own, but for a Body told to show
+   * none (`controls={false}`), as over a Canvas. A view may raise what it shows (a map
+   * library's layers), so they are raised over all of it, and the Body is a layer of its own
+   * while they are there, so they rise over nothing else. Inline, so it holds without the
+   * stylesheet.
+   */
+  const over = canvas.controls !== false && unplaced.length > 0;
 
   return (
     <div
@@ -239,6 +275,7 @@ export function Body({
       style={{
         position: "relative",
         height: "var(--clover-body-height, 60vh)",
+        isolation: over ? "isolate" : undefined,
         ...style,
       }}
     >
@@ -248,9 +285,16 @@ export function Body({
         </CanvasPending>
       ) : Renderer ? (
         <>
-          {/* A renderer of the page's has the page's controls as they were given. */}
+          {over && (
+            <div
+              className="clover-canvas-controls"
+              style={{ position: "absolute", zIndex: 2147483647 }}
+            >
+              {unplaced}
+            </div>
+          )}
           <Renderer canvases={canvases} bodies={bodies}>
-            {children}
+            {given}
           </Renderer>
           {name.node}
         </>

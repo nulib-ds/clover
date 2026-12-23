@@ -7,6 +7,7 @@ import { CommentGlyph as Comment } from "../../ui/glyphs/Comment";
 import { InformationGlyph as Information } from "../../ui/glyphs/Information";
 import { PlaceGlyph as Place } from "../../ui/glyphs/Place";
 import type { TransportChapter } from "./media/Transport";
+import type { AnnotationNumbers } from "../../core/annotation-numbers";
 import type { CloverRequest } from "../../core/request";
 import Button from "../../ui/Button";
 import type { ChoiceGroup, ChoiceSelections } from "./layout";
@@ -120,6 +121,8 @@ interface CanvasControlsProps {
   request?: CloverRequest;
   /** The Canvas's annotations, on its picture and its time. With any, a control lists them. */
   annotations: ListedAnnotation[];
+  /** The annotations' numbers, where the page numbers them, for that list. */
+  annotationNumbers?: AnnotationNumbers | null;
   /** The Canvases in view, by which the annotations menu groups and pictures its entries. */
   canvases?: ReadonlyArray<
     { id: string; label?: unknown } & Record<string, any>
@@ -192,6 +195,7 @@ const Controls: React.FC<CanvasControlsProps> = ({
   selections,
   onSelect,
   annotations,
+  annotationNumbers,
   chapters = [],
   mediaElement,
   onChapter,
@@ -649,6 +653,7 @@ const Controls: React.FC<CanvasControlsProps> = ({
           label={annotationsLabel}
           labelLang={annotationsLang}
           annotations={annotations}
+          numbers={annotationNumbers}
           canvases={canvases}
           language={language}
           request={request}

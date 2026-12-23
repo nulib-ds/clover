@@ -356,6 +356,7 @@ const ConnectedCanvas: React.FC<CanvasViewProps> = ({
   return (
     <CanvasView
       {...rest}
+      rooted
       manifestId={manifestId}
       navPlace={(manifest as { navPlace?: unknown } | null)?.navPlace}
       services={(manifest as { services?: unknown } | null)?.services}
