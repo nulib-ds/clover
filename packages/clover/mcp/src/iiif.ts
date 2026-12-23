@@ -83,6 +83,8 @@ export type WorkSummary = {
  */
 const MAX_METADATA_ENTRIES = 24;
 const MAX_VALUE_LENGTH = 400;
+/** The longest credit given whole. */
+const CREDIT_MOST = 2_000;
 
 /**
  * The most a Collection's members come to as text, in characters, a line each. A bound
@@ -140,6 +142,10 @@ const truncate = (value: string): string =>
   value.length > MAX_VALUE_LENGTH
     ? `${value.slice(0, MAX_VALUE_LENGTH - 1)}…`
     : value;
+
+/** A work's credit: Presentation 2's `attribution` too, and the Image API's version 2's. */
+const creditOf = (resource: IIIFResource): string =>
+  readText(asRecord(resource.requiredStatement)?.value ?? resource.attribution);
 
 /** A resource's id: `id`, or `@id` as Presentation 2 and the Image API's version 2 write it. */
 export const resourceId = (resource: unknown): string | null => {
@@ -209,6 +215,25 @@ export const resourceType = (resource: unknown): string => {
   if (named && /^(oa:)?Annotation/.test(named)) return named;
   return imageServiceType(record) ?? named ?? "Unknown";
 };
+
+/**
+ * What Clover opens, by IIIF's names for them (`resourceType`): what the Viewer may be
+ * given, in any version. An address that answers with anything else has
+ * nothing for it to show.
+ */
+export const OPENS = new Set([
+  "Manifest",
+  "Collection",
+  "Canvas",
+  "Timeline",
+  "Scene",
+  "AnnotationPage",
+  "AnnotationCollection",
+  "Annotation",
+  "ImageService1",
+  "ImageService2",
+  "ImageService3",
+]);
 
 /**
  * What a resource lists as its own: its `items`, or by Presentation 2's names a
@@ -403,10 +428,7 @@ export const projectWork = (
   const summary = readText(resource.summary ?? resource.description);
   if (summary) work.summary = truncate(summary);
 
-  // Presentation 2's `attribution`, and the Image API's version 2's.
-  const attribution = readText(
-    asRecord(resource.requiredStatement)?.value ?? resource.attribution,
-  );
+  const attribution = creditOf(resource);
   if (attribution) work.attribution = truncate(attribution);
 
   const homepage = resource.homepage
@@ -418,6 +440,21 @@ export const projectWork = (
   if (count !== undefined) work.itemCount = count;
 
   return { ...work, ...membersOf(resource) };
+};
+
+/**
+ * A summary with its credit as long as it is, up to `CREDIT_MOST`. IIIF has it shown
+ * wherever the work is, so a model that writes a page's words needs all of it: cut as any
+ * value is, a credit of 450 characters became a page's first six words (2026-12-22).
+ */
+export const withWholeCredit = (
+  work: WorkSummary,
+  resource: IIIFResource,
+): WorkSummary => {
+  const credit = creditOf(resource);
+  return credit && credit.length <= CREDIT_MOST
+    ? { ...work, attribution: credit }
+    : work;
 };
 
 /**

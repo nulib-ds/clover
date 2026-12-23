@@ -23,6 +23,7 @@ import {
   noPlaces,
   noStart,
   pageOf,
+  placeAt,
   placeOf,
   placesOf,
   sizedOf,
@@ -255,6 +256,41 @@ describe("a place, checked against the resource", () => {
     expect(placed({ canvas: 2 }, one).issues[0].says).toBe(
       "The resource has one Canvas: leave `canvas` out, or give 1.",
     );
+  });
+
+  it("reads one as a passage's target writes it, and says at the target what is wrong", () => {
+    const told = (target: string) => {
+      const issues: Issue[] = [];
+      const place = placeAt(target, "parts[2].props.target", PLACES, issues);
+      return { place, issues };
+    };
+    expect(told("#xywh=120,80,200,180")).toEqual({
+      place: { container: PLACES.containers[0], region: [120, 80, 200, 180] },
+      issues: [],
+    });
+    expect(told(` ${PAGE}#xywh=pixel:0,0,800,1000 `).place).toEqual({
+      container: PLACES.containers[1],
+      region: [0, 0, 800, 1000],
+    });
+    expect(told(PAGE).place).toEqual({ container: PLACES.containers[1] });
+    expect(told("#t=10,20&xywh=1,2,3,4").place).toMatchObject({
+      region: [1, 2, 3, 4],
+      time: [10, 20],
+    });
+    for (const [target, says] of [
+      [
+        "#xywh=400,80,200,180",
+        "Canvas 1 is 480 by 360, and this region reaches past it.",
+      ],
+      [
+        `${ADDRESS}/canvas/9#xywh=1,2,3,4`,
+        `The resource has no Canvas whose \`id\` is ${ADDRESS}/canvas/9: begin the target with one of its Canvases' own, or with # for the first. A Canvas of another work's is found by that work's address, the passage's \`manifestId\`.`,
+      ],
+    ])
+      expect(told(target)).toEqual({
+        place: undefined,
+        issues: [{ level: "error", at: "parts[2].props.target", says }],
+      });
   });
 
   it("takes a region within the Canvas, as a list or as a fragment writes one", () => {

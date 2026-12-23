@@ -1,3 +1,4 @@
+import { markdownToHtml } from "./markdown";
 import { markdownToPlainText } from "./markdown-text";
 import { readAs, textLines, toPlainText } from "./text";
 
@@ -37,6 +38,24 @@ describe("markdownToPlainText", () => {
       "#tag, 3 < 4 * 2, and &amp;",
     );
     expect(markdownToPlainText("One\\\nTwo")).toBe("One\nTwo");
+    for (const text of [
+      "scan_0282_final.tif, and a__b__c",
+      "*1760 in Edo; Hiroshige *1797",
+    ])
+      expect(markdownToPlainText(text)).toBe(text);
+  });
+
+  it("takes off the emphasis Markdown shows, and no more, so a name says the words shown", () => {
+    for (const text of [
+      "The _Great Wave_, (_twice_), “*thrice*”",
+      "***Both***, and ___both___",
+      "_One_ _two_ __three__ *four **five** six*",
+      "semi*tone*s, scan_0282_final.tif",
+      "(*1760) and (*1797), 北斎の*神奈川沖浪裏*は",
+    ])
+      expect(markdownToPlainText(text)).toBe(
+        markdownToHtml(text).replace(/<[^>]+>/g, ""),
+      );
   });
 });
 

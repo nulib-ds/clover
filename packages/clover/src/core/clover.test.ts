@@ -775,6 +775,25 @@ describe("createClover: Collections", () => {
     expect(onManifestChange).toHaveBeenCalledTimes(1);
   });
 
+  it("goes back to the Manifest it was given in hand, whose id answers nothing", async () => {
+    const MADE = "https://example.org/made-in-the-page";
+    const fetch = mockFetch({ [LETTER]: letter });
+    const clover = createClover({ request: { fetch } });
+    await clover.load({ ...bookJson, id: MADE });
+    await clover.goToManifest(LETTER);
+    await clover.goToManifest(MADE);
+    const { status, manifest, canvasId } = clover.store.get();
+    expect(status).toBe("ready");
+    expect(manifest?.id).toBe(MADE);
+    expect(canvasId).toBe(canvasIds[0]);
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([LETTER]);
+
+    // Its own no longer, once the content is another.
+    await clover.load(LETTER);
+    await clover.goToManifest(MADE);
+    expect(clover.store.get().status).toBe("error");
+  });
+
   // Mat, 2026-11-06: "flush the old … the first thing. even before the load of the new resource".
   it("puts the last member away the moment another is asked for, keeping the Collection", async () => {
     let answer!: () => void;

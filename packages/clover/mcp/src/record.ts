@@ -388,7 +388,10 @@ export const wordsOf = (need: string): string | undefined => {
   return plain.slice(0, MOST_WORDS).trim();
 };
 
-/** A meaning, in Clover's words: a capability, a part, a template, the Viewer, the Root or a group. */
+/**
+ * A meaning, in Clover's words: a capability, a part, a template, the Viewer, the Root, a
+ * skill or a group.
+ */
 const wordOf = (meaning: Meaning): string =>
   "capability" in meaning
     ? meaning.capability
@@ -400,7 +403,9 @@ const wordOf = (meaning: Meaning): string =>
           ? "Viewer"
           : "root" in meaning
             ? "Root"
-            : meaning.group;
+            : "skill" in meaning
+              ? meaning.skill
+              : meaning.group;
 
 /** What needs asked for, in Clover's words, and the words of those it had nothing for. */
 const askedOf = (needs: unknown): Partial<CallRecord> => {

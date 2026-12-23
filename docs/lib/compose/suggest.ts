@@ -2,8 +2,12 @@ import {
   PART_SIDES,
   SIDES,
   besideBody,
+  inRecord,
   paneIdOf,
+  recordIn,
+  recordOf,
   sideOf,
+  storyToTell,
   toggleFor,
   underBody,
 } from "docs/lib/compose/arrange";
@@ -25,17 +29,32 @@ import {
   findPart,
   findTemplate,
 } from "docs/lib/compose/catalog";
-import { type Fitted, fit } from "docs/lib/compose/fit";
+import { type Fitted, fit, isReading, textSide } from "docs/lib/compose/fit";
 import {
   type Layout,
   type LayoutNode,
   type Props,
   closest,
+  entitled,
   isViewer,
   withRoot,
 } from "docs/lib/compose/layout";
-import { spaced } from "docs/lib/compose/space";
-import { type Structure, isImageAlone } from "docs/lib/compose/structure";
+import {
+  COMPOSING,
+  TELLING,
+  HEX,
+  SKILLS,
+  SKILL_WORDS,
+  type SkillName,
+  type SkillTexts,
+  passedOn,
+} from "docs/lib/compose/skills";
+import {
+  type Structure,
+  isImageAlone,
+  isStill,
+  languageNames,
+} from "docs/lib/compose/structure";
 import { USE_CASES } from "docs/lib/compose/use-cases";
 import { pageAddress, publishedAddress } from "docs/lib/live-code";
 import { type PartDemoResource, RESOURCES } from "docs/lib/part-demo-resources";
@@ -79,6 +98,10 @@ export interface Handled {
   root?: true;
   /** Or a group of capabilities ("research"), each to ask for by its name (`covers`). */
   group?: CapabilityGroup;
+  /** Or a skill, how a thing is done well: whole in `skills`, where the caller has them. */
+  skill?: SkillName;
+  /** The docs page that says it too: a skill's. */
+  docs?: string;
   says: string;
   /** What the page itself does, which Clover takes from it (`capabilities.ts`' `page`). */
   page?: string;
@@ -213,6 +236,11 @@ export type Suggested =
        * where a need named it or one of its templates.
        */
       layout?: Layout;
+      /**
+       * How to do well what was asked, whole: how to arrange a page with a layout of
+       * parts, and any skill a need asks for, where the caller has them.
+       */
+      skills?: { name: SkillName; text: string }[];
       /** The Root, whole, where a need named it. */
       root?: RootSummary;
       /** Or the Viewer in a template: `{ "viewer": { "template": … } }` to `compose`. */
@@ -342,7 +370,7 @@ function languagesNamed() {
     "(?:both|original|ancient|classical|old|middle|modern|simplified|traditional) ";
   // What may follow the language asked for: nothing, or a word that goes on from it.
   const after =
-    "(?= (?:and|or|too|also|please|for|as|with|if|when|so|to|on|at|by|but|not|first|instead|beside|below|side|under|version|translation|text|captions|subtitles)\\b|$)";
+    "(?= (?:and|or|too|also|please|for|as|with|if|when|so|to|on|at|by|but|not|first|instead|beside|below|side|under|next|alongside|opposite|facing|while|version|translation|text|captions|subtitles)\\b|$)";
   const asked = new RegExp(
     [
       `\\b(?:en|em|auf|pa) ${own}\\b`,
@@ -372,14 +400,18 @@ function nameIn(language: string) {
 const spelled = (name: string) =>
   plainly(name.replace(/([a-z])([A-Z])/g, "$1 $2"));
 
-/** What a need means: a capability, a part, a template, the Viewer, the Root or a group. */
+/**
+ * What a need means: a capability, a part, a template, the Viewer, the Root, a group or a
+ * skill.
+ */
 export type Meaning =
   | { capability: string }
   | { part: string }
   | { template: string }
   | { viewer: true }
   | { root: true }
-  | { group: CapabilityGroup };
+  | { group: CapabilityGroup }
+  | { skill: SkillName };
 
 /** The same, and what Clover has nothing for, though a word of its own is in it. */
 type Sense = Meaning | { beyond: keyof typeof BEYOND };
@@ -431,6 +463,7 @@ const ALONE = new Set([
   "partof",
   "position",
   "previous",
+  "record",
   "scene",
   "status",
   "tip",
@@ -544,6 +577,15 @@ function vocabularyOf(): Vocabulary {
     { words: readonly string[] },
   ][])
     for (const word of [group, ...said]) add(word, { group });
+  // A skill last, so that no word of Clover's own is taken for one.
+  for (const [skill, entry] of Object.entries(SKILLS) as [
+    SkillName,
+    Asked & { alone?: readonly string[] },
+  ][]) {
+    add(skill, { skill });
+    for (const word of entry.alone ?? []) add(word, { skill }, { alone: true });
+    asked(entry, { skill }, false);
+  }
   for (const [one, said] of singulars)
     if (!words.has(one) && !whole.has(one)) whole.set(one, said);
   vocabulary = { words, whole, stems, together };
@@ -631,6 +673,7 @@ function meaningsOf(need: string): Said[] {
   });
   for (const { means } of rules) note(means, false);
   if (asksLanguage(need)) note([{ capability: "languages" }], false);
+  if (HEX.test(need)) note([{ skill: "styling-clover-layouts" }], false);
   const every = [...asked];
   const onlyPassing = every.every(([, passing]) => passing);
   // Each meaning once, by the first phrase that has it.
@@ -796,6 +839,26 @@ export function readNeeds(needs: readonly string[], has?: HasNames) {
   };
 }
 
+/** What asks for the words of a work's pages, and for which its annotations may be read. */
+const WORDED = new Set(["transcripts", "text", "languages"]);
+
+/**
+ * Whether some of a call's needs ask for what a work's pages say, its transcript, its text
+ * or a language of it: a caller then reads some of the pages of annotations it names,
+ * where it says no words itself (`structureRead`).
+ */
+export const asksForWords = (needs: unknown): boolean =>
+  Array.isArray(needs) &&
+  readNeeds(
+    needs.filter((need): need is string => typeof need === "string"),
+  ).meant.some(({ meanings }) =>
+    meanings.some(
+      (meaning) =>
+        ("capability" in meaning && WORDED.has(meaning.capability)) ||
+        ("part" in meaning && meaning.part === "Transcript"),
+    ),
+  );
+
 /**
  * The part a need names outright, as it is written: `Annotations`, `Clover.Items`,
  * `clover-required-statement`, in any case. Not plain words that happen to be a part's
@@ -806,6 +869,10 @@ const partNamed = (need: string) =>
   catalog().parts.find(
     (part) => part.name.toLowerCase() === need.trim().toLowerCase(),
   )?.name;
+
+/** Whether needs name parts, and nothing else: their props are what is asked for. */
+const asksByName = (needs: readonly string[]) =>
+  needs.length > 0 && needs.every((need) => Boolean(partNamed(need)));
 
 /** A prop's type, as TypeScript writes it. */
 function typeOf(info: PropInfo) {
@@ -932,7 +999,7 @@ export function overview(): Overview {
  * Words a need may be, as the tools' schema gives them for examples (`tools.ts`), so an
  * agent that has read only the schema knows what Clover handles: each capability by its
  * name, the formats first, then what is for research, then the rest; the IIIF properties;
- * and the Viewer, its templates and the Root.
+ * the Viewer, its templates and the Root; and how to compose, style and export one.
  */
 export function needWords(): string[] {
   const { modalities, research, more, properties } = overview();
@@ -942,6 +1009,7 @@ export function needWords(): string[] {
     "Viewer",
     ...catalog().templates.map((template) => template.name),
     "Root",
+    ...SKILL_WORDS,
   ];
 }
 
@@ -1054,6 +1122,19 @@ export function hasOf(structure: Structure) {
     found.push({ capability, evidence });
   const { containers, painting, services, annotations } = structure;
   const views = containers.Canvas + containers.Timeline + containers.Scene;
+  /*
+   * The languages its words are in, said of the one kind of text it has: of two, a film
+   * with captions and a script, a structure does not say which is in which.
+   */
+  const named = languageNames(structure.languages ?? []);
+  const inWords =
+    named.length &&
+    !(
+      structure.texts &&
+      (structure.captions || structure.transcripts || structure.ocr)
+    )
+      ? `, in ${named.length > 6 ? counted(named.length, "language") : listedAs(named)}`
+      : "";
   const image = services.filter((kind) => /^image-(\d|level-\d)$/.test(kind));
   if (painting.image)
     add(
@@ -1072,7 +1153,8 @@ export function hasOf(structure: Structure) {
       "3d",
       `${counted(containers.Scene, "Scene")}${painting.model ? `, ${counted(painting.model, "view")} painted with models` : ""}`,
     );
-  const paged = structure.behavior.filter(
+  // Each once: a Manifest and its Range, or its Canvases, may say the same.
+  const paged = [...new Set(structure.behavior)].filter(
     (word) => word === "paged" || word === "facing-pages",
   );
   if (
@@ -1113,7 +1195,16 @@ export function hasOf(structure: Structure) {
           : []),
       ].join(", "),
     );
-  if (structure.captions || structure.transcripts)
+  // Its words where they are printed, which the page has to select, and the Transcript to read.
+  const sampled = structure.sampled
+    ? `, in the ${counted(structure.sampled, "page")} of annotations read of ${annotations.referenced}`
+    : "";
+  const printed = structure.ocr
+    ? [
+        `${counted(structure.ocr, "supplementing annotation")} of the words on a page, where they are printed (OCR)${sampled}`,
+      ]
+    : [];
+  if (structure.captions || structure.transcripts || structure.ocr)
     add(
       "transcripts",
       [
@@ -1123,19 +1214,23 @@ export function hasOf(structure: Structure) {
         ...(structure.transcripts
           ? [`${counted(structure.transcripts, "plain-text rendering")}`]
           : []),
-      ].join(", "),
+        ...printed,
+      ].join(", ") + inWords,
     );
   const search = services.filter((kind) => kind.startsWith("search-"));
   if (search.length)
     add("search", `a Content Search service (${search.join(", ")})`);
   // A page's words: annotations of text that are no captions, and painted text.
-  if (structure.texts || painting.text)
+  if (structure.texts || structure.ocr || painting.text)
     add(
       "text",
       [
         ...(structure.texts
-          ? [`${counted(structure.texts, "supplementing annotation")} of text`]
+          ? [
+              `${counted(structure.texts, "supplementing annotation")} of text, each on a whole page${sampled}${inWords}`,
+            ]
           : []),
+        ...printed,
         ...(painting.text
           ? [`${counted(painting.text, "view")} painted with text`]
           : []),
@@ -1218,11 +1313,15 @@ export const rootFor = (meanings: readonly Meaning[]): Props =>
 const SPLIT = new Set(["Split", "SplitPane", "SplitHandle"]);
 
 /**
- * Needs, and what a resource read has, as Clover's parts, and a layout to start from.
+ * Needs, and what a resource read has, as Clover's parts, and a layout to start from, its
+ * title a heading at `level`; and, where the caller has skills to hand on (`skills`), each
+ * a need asks for, whole.
  */
 export function suggest(
   input: unknown,
   read?: { address?: string; structure: Structure },
+  level = 2,
+  skills?: SkillTexts,
 ): Suggested {
   const asked =
     input && typeof input === "object" && "needs" in input
@@ -1254,6 +1353,9 @@ export function suggest(
   // Set as each need is read (`meant`, below), so held as booleans, not as `false`.
   let viewer = false as boolean;
   let root = false as boolean;
+  const taught = new Set<SkillName>();
+  // Whether a need is a story that moves its picture, which has a layout of its own.
+  let story = false as boolean;
   // Two samples to compare, where a need is two resources at once (`beside`).
   let pair: [PartDemoResource, PartDemoResource] | undefined;
   // What the Root is given for what was asked.
@@ -1268,13 +1370,21 @@ export function suggest(
   const place = (
     lead: string,
     parts: readonly string[],
-    ownContent: boolean,
+    own: Capability | undefined,
     viewed: boolean,
   ) => {
-    if (ownContent) {
-      notes.push(
-        `${parts.join(" and ")} take${parts.length > 1 ? "" : "s"} your page's own content: add ${parts.length > 1 ? "them" : "it"} to the code by hand, as ${parts.length > 1 ? "their" : "its"} docs show.`,
-      );
+    if (own && own === all.story) {
+      story = true;
+      return;
+    }
+    if (own) {
+      const several = parts.length > 1;
+      const note = `${parts.join(" and ")} take${several ? "" : "s"} your page's own content: ${
+        own.given
+          ? `a layout gives it so, ${own.given}.`
+          : `add ${several ? "them" : "it"} to the code by hand, as ${several ? "their" : "its"} docs show.`
+      }`;
+      if (!notes.includes(note)) notes.push(note);
       return;
     }
     const part = findPart(lead)!;
@@ -1290,12 +1400,26 @@ export function suggest(
 
   // What browsing is, of the resource read: what it holds, where it holds what is browsed.
   const browsed = read && browsedIn(read.structure);
+  /*
+   * What a page's words are shown by, where they are asked for: its text file by the
+   * Transcript, its transcription or translation by Annotations, else as they come. A
+   * page's transcript is its words, however the resource gives them.
+   */
+  const worded = read && textSide(read.structure);
+  const transcribed =
+    read && isStill(read.structure) && read.structure.texts > 0 && worded;
   for (const need of given as string[]) {
     const { phrases, unknown: nothing } = readNeed(need, has && hasNames(has));
     unknown.push(...nothing);
     if (!phrases.length) continue;
     const outright = partNamed(need);
     if (outright) named.add(outright);
+    // "A blog post about this map": what a story is of is its subject, and no part of it.
+    const telling = phrases.some(({ meanings }) =>
+      meanings.some(
+        (each) => "capability" in each && each.capability === "story",
+      ),
+    );
     const seen: Meaning[] = [];
     for (const { meanings, passing } of phrases) {
       // "The photograph with its title": said in passing, it is still what Body shows.
@@ -1311,11 +1435,15 @@ export function suggest(
         .map((meaning) =>
           browsed && "capability" in meaning && meaning.capability === BROWSING
             ? { capability: browsed }
-            : meaning,
+            : transcribed === "annotations" &&
+                "capability" in meaning &&
+                meaning.capability === "transcripts"
+              ? { capability: "text" }
+              : meaning,
         )
         .filter((meaning) => !seen.some(same(meaning)));
       seen.push(...fresh);
-      if (fresh.length) meant(need, fresh);
+      if (fresh.length) meant(need, fresh, telling);
     }
   }
 
@@ -1323,10 +1451,11 @@ export function suggest(
    * What one phrase of a need means, handled and placed. A phrase that is several
    * capabilities is a kind of material (a newspaper: its pages, their text, a search, its
    * articles): what a Panel shows as its own sections goes in one, which shows a section
-   * for each the resource has, where there are two or more.
+   * for each the resource has, where there are two or more. Of a need that asks for a
+   * story, what else it is said to be about is named and not placed (`telling`).
    */
-  function meant(need: string, meanings: Meaning[]) {
-    Object.assign(rootProps, rootFor(meanings));
+  function meant(need: string, meanings: Meaning[], telling: boolean) {
+    if (!telling) Object.assign(rootProps, rootFor(meanings));
     const material =
       meanings.filter((meaning) => "capability" in meaning).length > 1;
     const sections: string[] = [];
@@ -1345,13 +1474,24 @@ export function suggest(
         for (const part of capability.parts) listed.add(part);
         if (capability.beside)
           pair ??= [capability.resource!, capability.beside];
-        const lead = leadOf(capability);
+        if (telling && capability !== all.story) continue;
+        const lead =
+          meaning.capability === "text" && worded
+            ? SIDES[worded].part
+            : leadOf(capability);
         const viewed = capability.parts.some(
           (name) => name === "Body" || BODY_DRAWS.includes(name),
         );
         const sectioned = material && PANEL_SECTIONS.includes(lead);
         if (!sectioned) {
-          place(lead, capability.parts, !capability.resource, viewed);
+          // What a record says of a work is one text: all of it is placed, not its first part.
+          for (const part of recordIn(capability.parts) ?? [lead])
+            place(
+              part,
+              capability.parts,
+              capability.resource ? undefined : capability,
+              viewed,
+            );
           continue;
         }
         if (viewed && !placed.includes("Body")) placed.unshift("Body");
@@ -1367,10 +1507,11 @@ export function suggest(
         listed.add(part.name);
         named.add(part.name);
         // A part named for itself takes the page's own content where all it handles does.
+        const own = part.capabilities.map((name) => all[name]);
         place(
           part.name,
           [part.name],
-          part.capabilities.every((name) => !all[name]?.resource),
+          own.every((each) => !each.resource) ? own[0] : undefined,
           false,
         );
       } else if ("template" in meaning) {
@@ -1398,6 +1539,18 @@ export function suggest(
           parts: [],
         });
         root = true;
+      } else if ("skill" in meaning) {
+        const { says, docs } = SKILLS[meaning.skill];
+        handled.push({
+          need,
+          skill: meaning.skill,
+          says,
+          docs: pageAddress(docs),
+          parts: [],
+        });
+        taught.add(meaning.skill);
+        // Asked for by its skill's name, it is a story all the same.
+        if (meaning.skill === TELLING) story = true;
       } else {
         const lists = overview();
         handled.push({
@@ -1502,7 +1655,11 @@ export function suggest(
       );
     else if (structure.annotations.referenced)
       notes.push(
-        "Annotation pages it names were not read: Clover fetches them as the view moves (the Root's annotationPages).",
+        `${
+          structure.sampled
+            ? `Of the ${counted(structure.annotations.referenced, "annotation page")} it names, ${structure.sampled} ${structure.sampled > 1 ? "were" : "was"} read, for its words`
+            : "Annotation pages it names were not read"
+        }: Clover fetches them as the view moves (the Root's annotationPages).`,
       );
     if (structure.truncated)
       notes.push(
@@ -1515,17 +1672,53 @@ export function suggest(
    * are what the suggestion places; for the Viewer, the parts placed are for a layout of
    * your own.
    */
-  const fitted = read
-    ? byWhatItIs(fit({ needs: given, structures: [read.structure] }), read)
-    : undefined;
+  /*
+   * A story starts from its own (`storyToTell`), whatever the resource is: of several works
+   * for a Collection, or annotations on several, whose first alone the Body would show; but
+   * for annotations that name no Manifest, which has no view to move.
+   */
+  const { members, targets } = read?.structure ?? {};
+  const told = story && !pair && !(targets && !targets.Manifest);
+  const several = Boolean(members || (targets && targets.Manifest > 1));
+  const fitted =
+    read && !told
+      ? byWhatItIs(
+          fit({ needs: given, structures: [read.structure], level }),
+          read,
+        )
+      : undefined;
   if (fitted && !isViewer(fitted.layout))
     placed.splice(0, placed.length, ...placedIn(fitted.layout.parts));
   const arrangedNotes: string[] = [];
-  const nodes = arranged(placed, { pair: Boolean(pair), notes: arrangedNotes });
+  if (story)
+    arrangedNotes.push(
+      told
+        ? `The layout is a story to fill in. Show the work first, with clover_preview_layout. Then write the story's words where the layout has "…", as many passages as it takes, and in each \`target\` the place they are about, in the Canvas's own pixels. With no \`target\`, a passage shows the whole.${several ? " Each `manifestId` is the address of the work its passage is about, which the picture opens there and stays on until a passage names another." : ""} Show the story too, a draft as well: it is judged by scrolling it.`
+        : `A story's words are the page's own, in a Passage each, with its place: ${all.story.given}.`,
+    );
+  const inOrder = told
+    ? storyToTell(
+        placed
+          .filter(
+            (name) =>
+              !IN_STORY.has(name) && (!BY_DEFAULT.has(name) || named.has(name)),
+          )
+          .map((name) => ({ part: name })),
+        several,
+      )
+    : arranged(placed, {
+        pair: Boolean(pair),
+        notes: arrangedNotes,
+        structure: read?.structure,
+      });
+  if (told) placed.splice(0, placed.length, ...placedIn(inOrder));
+  // Its title is a heading, as a fitted layout's is.
+  const nodes = entitled(inOrder, level) ?? inOrder;
   if (fitted)
     notes.push(
       `Fitted to what the resource is: ${fitted.says}`,
       ...fitted.notes,
+      ...(story ? arrangedNotes.slice(0, 1) : []),
     );
   else notes.push(...arrangedNotes);
   /*
@@ -1558,7 +1751,7 @@ export function suggest(
     : ready
       ? { ...resource, viewer: templates[0] ? { template: templates[0] } : {} }
       : nodes.length
-        ? spaced({ ...resource, parts: nodes })
+        ? { ...resource, parts: nodes }
         : undefined;
   // The fitter gives the Root its own, for what the resource read has.
   const layout = start && !fitted ? withRoot(start, rootProps) : start;
@@ -1566,6 +1759,19 @@ export function suggest(
     notes.push(
       "The Viewer lays out its parts itself, in its template: the parts here are for a layout of your own, given as `parts`.",
     );
+  /*
+   * A layout of parts comes with how to arrange one (2026-12-22): told to read it first, a
+   * model starts from the layout all the same. Asked for parts by their names alone, it
+   * has been composing already, and the props are what it asks for. Words of the page's own
+   * have no layout to start from, and how they go in one is the skill's to say. A story
+   * that moves its picture comes with how to tell one in its place, which says how it is
+   * laid out too.
+   */
+  const composed = layout
+    ? !isViewer(layout)
+    : handled.some(({ capability }) => capability && all[capability].given);
+  if ((composed || story) && !(asksByName(given as string[]) && !read))
+    taught.add(story ? TELLING : COMPOSING);
   // A template a layout was fitted with comes whole, as one a need names does.
   const shown =
     fitted && isViewer(fitted.layout)
@@ -1604,6 +1810,13 @@ export function suggest(
         }),
     ],
     ...(layout && { layout }),
+    ...(skills &&
+      taught.size > 0 && {
+        skills: [...taught].map((name) => ({
+          name,
+          text: passedOn(skills[name]),
+        })),
+      }),
     ...(root && { root: rootSummary() }),
     viewer: viewerSummary({ viewer, templates: whole }),
     notes,
@@ -1629,6 +1842,19 @@ function byWhatItIs(
 
 /** What arranges the parts a layout places, which a suggestion lists only where named. */
 const ARRANGING = new Set(["Split", "SplitPane", "SplitHandle", "PanelToggle"]);
+
+/** What a story to start from has, or lays out itself (`storyToTell`). */
+const IN_STORY = new Set([
+  ...ARRANGING,
+  "Label",
+  "Body",
+  "Passage",
+  "Value",
+  "RequiredStatement",
+]);
+
+/** What a resource's suggestion places unasked, which a story has only where it is named. */
+const BY_DEFAULT = new Set(["Items", "Panel"]);
 
 /** The parts a layout places, in order, as a suggestion lists them: each once. */
 function placedIn(nodes: readonly LayoutNode[]) {
@@ -1678,17 +1904,31 @@ const ARRANGED = new Set([
  */
 function arranged(
   placed: string[],
-  { pair, notes }: { pair: boolean; notes: string[] },
+  {
+    pair,
+    notes,
+    structure,
+  }: { pair: boolean; notes: string[]; structure?: Structure },
 ): LayoutNode[] {
   const plain = (name: string): LayoutNode => ({ part: name });
   const sides = placed
     .filter((name) => name in PART_SIDES)
     .map((name) => PART_SIDES[name]);
   const panel = placed.includes("Panel");
-  if (placed.includes("Body") && (pair || sides.length || panel)) {
+  const record = sides.length || panel ? [] : placed.filter(inRecord);
+  if (
+    placed.includes("Body") &&
+    (pair || sides.length || panel || record.length)
+  ) {
     const title = placed.includes("Label") ? plain("Label") : undefined;
     const others = placed
-      .filter((name) => !ARRANGED.has(name) && !(name in PART_SIDES))
+      .filter(
+        (name) =>
+          !ARRANGED.has(name) &&
+          !(name in PART_SIDES) &&
+          // The Panel's About has what its record says.
+          !(panel ? inRecord(name) : record.includes(name)),
+      )
       .map(plain);
     const names = sides.map((side) => SIDES[side].part);
     const opened = names.filter((name) => name !== SIDES.maps.part);
@@ -1700,12 +1940,22 @@ function arranged(
       notes.push(
         `${listedAs(names)} share a Panel, a section each, opened on ${names[0]}.`,
       );
-    const side = sides.length || panel ? sideOf(sides, { panel }) : [];
-    const items = placed.includes("Items");
+    const side = record.length
+      ? recordOf(record)
+      : sides.length || panel
+        ? sideOf(sides, { panel })
+        : [];
+    // Beside a record, thumbnails asked for are a strip, as a pager shows none.
+    const items =
+      placed.includes("Items") && (record.length > 0 ? "strip" : true);
     return [
       ...(pair
         ? underBody(side, { items, title })
-        : besideBody(side, { items, title })),
+        : besideBody(side, {
+            items,
+            title,
+            reading: !panel && !!structure && isReading(sides, structure),
+          })),
       ...others,
     ];
   }

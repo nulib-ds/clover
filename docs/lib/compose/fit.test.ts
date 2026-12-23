@@ -5,13 +5,21 @@ import { BOX_MOST } from "docs/lib/compose/arrange";
 import {
   MOST_GATHERED,
   READ_FROM,
+  WORDS_UNREAD,
+  YOURS,
   collectionOf,
   fit,
   gatheredOf,
 } from "docs/lib/compose/fit";
 import { FIT_QUESTIONS, sitePath } from "docs/lib/compose/fit-questions";
 import { type Layout, checkLayout, isViewer } from "docs/lib/compose/layout";
-import { type Structure, structureOf } from "docs/lib/compose/structure";
+import { MOST_SAMPLED } from "docs/lib/compose/read-resource";
+import {
+  type Structure,
+  pagesNamed,
+  structureOf,
+} from "docs/lib/compose/structure";
+import { asksForWords } from "docs/lib/compose/suggest";
 
 /** The site's own address, which its files' ids name. */
 const SITE = "https://clover.iiif.library.northwestern.edu";
@@ -21,9 +29,10 @@ const local = (path: string) =>
 
 /**
  * A resource as the docs publish it, read for its structure alone: an
- * AnnotationCollection's by its first page, as its caller reads one (`structureRead`).
+ * AnnotationCollection's by its first page, and, where its words are asked for, a work's
+ * by some of the pages of annotations it names, as its caller reads one (`structureRead`).
  */
-const read = (resource: string) => {
+const read = (resource: string, words = false) => {
   const json = local(sitePath(resource));
   const first =
     json.type === "AnnotationCollection" &&
@@ -31,7 +40,12 @@ const read = (resource: string) => {
     json.first.startsWith(SITE)
       ? local(json.first.slice(SITE.length))
       : undefined;
-  return structureOf(json, { first })!;
+  const pages = words
+    ? pagesNamed(json, MOST_SAMPLED).map((each) =>
+        local(each.slice(SITE.length)),
+      )
+    : [];
+  return structureOf(json, { first, pages })!;
 };
 
 const PAGED = read("paged/manifest.json");
@@ -63,7 +77,9 @@ const holds = (layout: Layout, several: number) =>
 
 describe("fit", () => {
   describe.each(FIT_QUESTIONS)("$key: $asked", (question) => {
-    const structures = question.resources.map(read);
+    const structures = question.resources.map((each) =>
+      read(each, asksForWords(question.needs)),
+    );
     const fitted = fit({
       needs: question.needs,
       structures,
@@ -168,6 +184,42 @@ describe("fit", () => {
     expect(JSON.stringify(fitted.layout)).toContain("Annotations");
   });
 
+  it("shows only what a record has, never an empty pane, and says where it has nothing", () => {
+    // As Cookbook 0219 is: a label and nothing else.
+    const bare = made();
+    const none = fit({ needs: ["who made it and when"], structures: [bare] });
+    expect(none).toMatchObject({
+      rule: "look",
+      unmet: [
+        {
+          need: "who made it and when",
+          says: "It has nothing for Metadata.",
+        },
+      ],
+    });
+    // One of the record's five: that one alone, in a pane of its own.
+    const some = fit({
+      needs: ["its details"],
+      structures: [made({ properties: ["label", "summary"] })],
+    });
+    expect(some).toMatchObject({ rule: "beside" });
+    expect(some).not.toHaveProperty("unmet");
+    expect((some as { says: string }).says).toContain(
+      "what its record says (Summary)",
+    );
+  });
+
+  it("keeps thumbnails asked for beside a record as a strip, where a pager would show none", () => {
+    const strip = (needs: string[]) =>
+      JSON.stringify(
+        (fit({ needs, structures: [PAGED] }) as { layout: Layout }).layout,
+      );
+    expect(strip(["thumbnails", "who made it and when"])).toContain(
+      '{"part":"Items"}',
+    );
+    expect(strip(["who made it and when"])).toContain('"layout":"pager"');
+  });
+
   it("meets a need of several meanings by any it has, and lists each it has", () => {
     // A newspaper is pages, their text, a search and its articles: this one has a search.
     const fitted = fit({
@@ -231,17 +283,127 @@ describe("fit", () => {
     expect(mixed.unmet?.[0].says).toMatch(/another way/);
   });
 
+  it("sets a page beside its transcript, half and half, however the resource gives it", () => {
+    const page = (id: string, ...words: object[]) => ({
+      id,
+      type: "Canvas",
+      annotations: [{ type: "AnnotationPage", items: words }],
+    });
+    const words = (target: unknown) => ({
+      type: "Annotation",
+      motivation: "supplementing",
+      body: { type: "TextualBody", language: "en", value: "…" },
+      target,
+    });
+    const book = (...items: object[]) =>
+      structureOf({
+        "@context": "http://iiif.io/api/presentation/3/context.json",
+        id: "https://example.org/book.json",
+        type: "Manifest",
+        items,
+      })!;
+    const CANVAS = "https://example.org/canvas/1";
+    const fitted = (structure: Structure, need = "transcript") => {
+      const answer = fit({ needs: [need], structures: [structure] });
+      if (!answer.ok) throw new Error(answer.says);
+      const text = JSON.stringify(answer.layout);
+      return {
+        part: text.match(/"(Transcript|Annotations|Search)"/)?.[1],
+        size: text.match(/"size":"([^"]+)"/)?.[1],
+        unmet: answer.unmet?.[0].says,
+      };
+    };
+    const HALF = { size: "50%", unmet: undefined };
+    // Its text as a file, the Transcript; its transcription on the page, Annotations.
+    const file = read("page-transcript/manifest.json");
+    const whole = book(page(CANVAS, words(CANVAS)));
+    for (const need of [
+      "transcript",
+      "a book with its transcript side by side",
+      "the pages next to their transcript",
+    ]) {
+      expect(fitted(file, need), need).toEqual({ part: "Transcript", ...HALF });
+      expect(fitted(whole, need), need).toEqual({
+        part: "Annotations",
+        ...HALF,
+      });
+    }
+    expect(fitted(whole, "transcription")).toEqual({
+      part: "Annotations",
+      ...HALF,
+    });
+    // A recording's captions follow it, and the picture leads.
+    expect(fitted(read("transcripts/manifest.json"))).toEqual({
+      part: "Transcript",
+      size: "38.2%",
+      unmet: undefined,
+    });
+    // OCR is read in the Transcript, where a page has no file of its own (2026-12-23),
+    // however the region each line is printed on is given.
+    for (const target of [
+      `${CANVAS}#xywh=1,2,3,4`,
+      {
+        type: "SpecificResource",
+        source: { id: CANVAS, type: "Canvas" },
+        selector: { type: "FragmentSelector", value: "xywh=1,2,3,4" },
+      },
+      {
+        type: "SpecificResource",
+        source: CANVAS,
+        selector: { type: "SvgSelector", value: "<svg/>" },
+      },
+    ]) {
+      const lines = book(page(CANVAS, words(target)));
+      expect(lines).toMatchObject({ ocr: 1, texts: 0 });
+      expect(fitted(lines), JSON.stringify(target)).toEqual({
+        part: "Transcript",
+        ...HALF,
+      });
+    }
+    // A page with both has its transcription to read, in Annotations.
+    expect(
+      fitted(
+        book(page(CANVAS, words(CANVAS), words(`${CANVAS}#xywh=1,2,3,4`))),
+      ),
+    ).toEqual({ part: "Annotations", ...HALF });
+    // Words on a region that are a comment too are a note, which Annotations lists.
+    expect(
+      book(
+        page(CANVAS, {
+          ...words(`${CANVAS}#xywh=1,2,3,4`),
+          motivation: ["supplementing", "commenting"],
+        }),
+      ),
+    ).toMatchObject({ ocr: 0, texts: 0 });
+    // Panes side by side never stand for the transcript a resource lacks.
+    expect(
+      fitted(PAGED, "a book with its transcript side by side"),
+    ).toMatchObject({ part: undefined, unmet: WORDS_UNREAD });
+    // But where some of the pages that may hold it were read, it is what they say.
+    const sampled = read("paged/manifest.json", true);
+    expect(sampled).toMatchObject({ sampled: MOST_SAMPLED, texts: 0 });
+    expect(sampled.ocr).toBeGreaterThan(0);
+    expect(fitted(sampled, "a book with its transcript side by side")).toEqual({
+      part: "Transcript",
+      ...HALF,
+    });
+    expect(
+      fitted({ ...sampled, ocr: 0 }, "a book with its transcript side by side"),
+    ).toMatchObject({
+      part: undefined,
+      unmet: `It has no captions and no text file, and none of its words are in the ${MOST_SAMPLED} pages of annotations read, of the ${PAGED.annotations.referenced} it names.`,
+    });
+    // Words at a time are a recording's.
+    expect(book(page(CANVAS, words(`${CANVAS}#t=1,2`)))).toMatchObject({
+      ocr: 0,
+      texts: 1,
+    });
+  });
+
   it("runs words to search for where the resource has a search, and says so where not", () => {
     const searched = fit({ structures: [PAGED], searchQuery: " tires " });
     if (!searched.ok || isViewer(searched.layout)) throw new Error("no parts");
-    expect(searched.layout.root).toEqual({
-      searchQuery: "tires",
-      style: {
-        display: "flex",
-        flexDirection: "column",
-        gap: "var(--clover-space-m)",
-      },
-    });
+    expect(searched.layout.root).toEqual({ searchQuery: "tires" });
     const none = fit({
       structures: [read("tagging/manifest.json")],
       searchQuery: "plate",
@@ -251,6 +413,89 @@ describe("fit", () => {
       { need: "searchQuery", says: "It has no Content Search service." },
     ]);
     expect(none.layout).toEqual({ viewer: { template: "Document" } });
+  });
+
+  it("says that a story's words, and any of the page's own, are not in a resource", () => {
+    const told = (need: string) => {
+      const fitted = fit({ needs: [need], structures: [PAGED] });
+      if (!fitted.ok) throw new Error(fitted.says);
+      return { unmet: fitted.unmet, notes: fitted.notes };
+    };
+    for (const need of [
+      "a scrolling story about this catalog",
+      "a blog post about this catalog",
+      "a visual essay with its details",
+    ])
+      expect(told(need), need).toEqual({
+        unmet: [{ need, says: YOURS.story }],
+        notes: [],
+      });
+    const introduction = "an introduction we wrote";
+    expect(told(introduction)).toEqual({
+      unmet: [{ need: introduction, says: YOURS.values }],
+      notes: [],
+    });
+    // What else is asked for is fitted all the same.
+    const both = fit({
+      needs: ["a blog post", "its details"],
+      structures: [PAGED],
+    });
+    if (!both.ok || isViewer(both.layout)) throw new Error("no parts");
+    expect(both.unmet).toEqual([{ need: "a blog post", says: YOURS.story }]);
+    expect(JSON.stringify(both.layout)).toContain('"Metadata"');
+  });
+
+  it("says it once where two needs ask for a story", () => {
+    const fitted = fit({
+      needs: ["storytelling", "story"],
+      structures: [PAGED],
+    });
+    if (!fitted.ok) throw new Error(fitted.says);
+    expect(fitted.unmet).toEqual([{ need: "storytelling", says: YOURS.story }]);
+  });
+
+  it("puts a text in the language asked for beside its page, and says which it is in", () => {
+    const words = (language: string) => ({
+      type: "Annotation",
+      motivation: ["supplementing"],
+      body: { type: "TextualBody", value: "…", language },
+      target: "https://example.org/canvas/1",
+    });
+    const book = (...languages: string[]) =>
+      structureOf({
+        "@context": "http://iiif.io/api/presentation/3/context.json",
+        id: "https://example.org/manuscript",
+        type: "Manifest",
+        items: [
+          {
+            id: "https://example.org/canvas/1",
+            type: "Canvas",
+            annotations: [
+              { type: "AnnotationPage", items: languages.map(words) },
+            ],
+          },
+        ],
+      })!;
+    const asked = (need: string, ...languages: string[]) => {
+      const fitted = fit({ needs: [need], structures: [book(...languages)] });
+      if (!fitted.ok) throw new Error(fitted.says);
+      return fitted;
+    };
+    for (const need of [
+      "translation",
+      "languages",
+      "read it in English, next to the page",
+    ]) {
+      const { says, layout, notes, unmet } = asked(need, "ar", "en");
+      expect(says, need).toContain("beside Annotations");
+      expect(says, need).toContain("in Arabic and English");
+      expect(JSON.stringify(layout), need).toContain('"part":"Annotations"');
+      expect([notes, unmet], need).toEqual([[], undefined]);
+    }
+    // One language is the one asked for, or it is no choice of languages.
+    expect(asked("read it in English", "en").says).toContain("in English");
+    expect(asked("auf Deutsch", "de").says).toContain("in German");
+    expect(asked("languages", "en").rule).toBe("look");
   });
 
   it("opens the Panel on what was asked for, where the Panel is named", () => {
@@ -302,7 +547,7 @@ describe("fit", () => {
     // No words to search for: nothing runs, so it opens on the first asked for.
     const none = fit({ needs: ["tags", "search"], structures: [PAGED] });
     if (!none.ok || isViewer(none.layout)) throw new Error("no parts");
-    expect(none.layout.root).not.toHaveProperty("searchQuery");
+    expect(none.layout.root).toBeUndefined();
     expect(JSON.stringify(none.layout)).toContain(PANEL);
     expect(none.notes).toContainEqual(
       "A Panel holds Annotations and Search, a section each, opened on Annotations.",
@@ -560,6 +805,12 @@ describe("fit, of annotations given as the resource", () => {
     expect(fitted.notes).toContain(
       'The Manifest its annotations are on is read only as it opens, so "search" is not known to be met here: Clover shows what it has as it opens.',
     );
+  });
+
+  it("shows the details of the Manifest they are on in a Panel, whose About has them", () => {
+    const fitted = fit({ needs: ["its details"], structures: [LINES] });
+    expect(JSON.stringify(fitted)).toContain('"part":"Panel"');
+    expect(fitted).not.toHaveProperty("unmet");
   });
 
   it("browses annotations on several Manifests, as a Collection is browsed", () => {

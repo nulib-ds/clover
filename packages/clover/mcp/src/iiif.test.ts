@@ -11,6 +11,7 @@ import {
   MEMBERS_MOST,
   projectWork,
   RETRIEVED,
+  withWholeCredit,
   type IIIFLabel,
   type IIIFResource,
 } from "./iiif";
@@ -868,6 +869,29 @@ describe("a Collection's members", () => {
       );
       expect(told(resource)).toEqual([]);
     }
+  });
+});
+
+describe("withWholeCredit", () => {
+  const credited = (length: number) => {
+    const resource = {
+      ...manifest,
+      requiredStatement: {
+        label: { none: ["Attribution"] },
+        value: {
+          none: ["Courtesy of a library. ".repeat(100).slice(0, length)],
+        },
+      },
+    } as unknown as IIIFResource;
+    return withWholeCredit(projectWork(resource)!, resource).attribution!;
+  };
+
+  it("gives a credit whole, where a summary cuts any value at 400 characters", () => {
+    expect(credited(450)).toHaveLength(450);
+    expect(credited(2_000)).toHaveLength(2_000);
+    // One past what any credit is, a page of terms, is cut as a value is.
+    expect(credited(2_100)).toHaveLength(400);
+    expect(credited(2_100)).toMatch(/…$/);
   });
 });
 

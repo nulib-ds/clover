@@ -27,6 +27,7 @@ import {
 import {
   CONVERSATION_COLLECTION,
   LAYOUT_SAID,
+  MOST_WORKS,
   NO_FULL_SCREEN,
   NOT_SHOWN,
   NOT_SHOWN_LINK,
@@ -34,6 +35,8 @@ import {
   REGION_SAID,
   SEARCH_GOES,
   SHOWN,
+  FIRST_VIEW_ALONE,
+  SHOWN_IN_LIGHT,
   STYLED_EACH_CALL,
   alikeSaid,
   preview,
@@ -53,6 +56,21 @@ const PAGE = `${ADDRESS}/canvas/2`;
  * A video, 480 by 360 and 572 seconds long, and a page of a book, in a Manifest whose
  * words are an instruction: they reach the model only in its summary, labeled.
  */
+/** What is painted on a Canvas, as Presentation 3 has it. */
+const painted = (canvas: string, type: "Image" | "Video") => [
+  {
+    type: "AnnotationPage",
+    items: [
+      {
+        type: "Annotation",
+        motivation: "painting",
+        body: { id: `${canvas}/painted`, type },
+        target: canvas,
+      },
+    ],
+  },
+];
+
 const MANIFEST = {
   "@context": "http://iiif.io/api/presentation/3/context.json",
   id: ADDRESS,
@@ -70,8 +88,15 @@ const MANIFEST = {
       width: 480,
       height: 360,
       duration: 572.034,
+      items: painted(VIDEO, "Video"),
     },
-    { id: PAGE, type: "Canvas", width: 800, height: 1000 },
+    {
+      id: PAGE,
+      type: "Canvas",
+      width: 800,
+      height: 1000,
+      items: painted(PAGE, "Image"),
+    },
   ],
 };
 
@@ -195,7 +220,10 @@ describe("the tool, as a server lists it", () => {
       "styling",
       "styling.theme",
       "styling.accent",
+      "styling.background",
+      "styling.text",
       "styling.font",
+      "styling.titleFont",
     ]);
     for (const [at, description] of described) {
       expect(description, at).not.toBe("");
@@ -258,6 +286,23 @@ describe("a resource, shown in the conversation", () => {
     // Nothing else the tool answers, to the model or to the app, repeats them.
     expect(JSON.stringify(previewed.answer)).not.toMatch(/MARKED|IGNORE/);
     expect(JSON.stringify(previewed.view)).not.toMatch(/MARKED|IGNORE/);
+  });
+
+  it("gives the credit whole, as a page that shows the work has to", async () => {
+    const credit =
+      `Courtesy of a library. ${"Its terms of use. ".repeat(40)}`.trim();
+    const fetch = answering({
+      [ADDRESS]: {
+        ...MANIFEST,
+        requiredStatement: {
+          label: { en: ["Attribution"] },
+          value: { en: [credit] },
+        },
+      },
+    });
+    const { described } = held(await shown({ resource: ADDRESS }, fetch));
+    expect(credit.length).toBeGreaterThan(400);
+    expect(described[0]).toContain(`Attribution: ${credit}\n`);
   });
 
   it("takes an address with space around it, and anything but text or an object as a mistake", async () => {
@@ -513,12 +558,13 @@ describe("a layout, shown in the conversation", () => {
       elements: [
         {
           tag: "clover-root",
-          attrs: { "iiif-content": ADDRESS },
-          // Its parts `m` apart, as Clover's templates space theirs.
+          // By its class, the app's sheet gives its words their look (`sheet.ts`).
+          attrs: { "iiif-content": ADDRESS, class: "clover-layout" },
+          // Its regions `l` apart, as the engine spaces every layout (`space.ts`).
           style: [
             ["display", "flex"],
             ["flex-direction", "column"],
-            ["gap", "var(--clover-space-m)"],
+            ["gap", "var(--clover-space-l)"],
           ],
           children: [
             { tag: "clover-label", attrs: { as: "h2" } },
@@ -634,7 +680,7 @@ describe("a layout, shown in the conversation", () => {
     // Side by side, a heading titles each, as the engine gives a preview's Label one.
     expect(find(grid.children, "clover-label")?.attrs).toEqual({ as: "h2" });
     expect(beside.answer.notes).toContain(
-      "Gave Label `as` h2: side by side, a heading titles each resource.",
+      "Gave Label `as` h2: a heading titles each resource, side by side.",
     );
   });
 
@@ -714,11 +760,18 @@ describe("a layout, shown in the conversation", () => {
   });
 
   it("says Full screen is left out where a layout asks for a view's controls", async () => {
+    // A work of one Canvas, so there is nothing to say of the others.
+    const one = { ...MANIFEST, items: MANIFEST.items.slice(0, 1) };
     const notesFor = async (
       parts: unknown[],
       ask: typeof shown = shown,
     ): Promise<unknown> =>
-      held(await ask({ layout: { resource: ADDRESS, parts } })).answer.notes;
+      held(
+        await ask(
+          { layout: { resource: ADDRESS, parts } },
+          answering({ [ADDRESS]: one }),
+        ),
+      ).answer.notes;
 
     // Asked for, a Body's controls or a Scene's, wherever it is in the layout.
     for (const parts of [
@@ -745,7 +798,8 @@ describe("a layout, shown in the conversation", () => {
     // A client that shows nothing is given the code, for a page that offers it.
     expect(
       await notesFor([{ part: "Body", props: { controls: true } }], written),
-    ).toBeUndefined();
+      // Nothing but the file its code loads.
+    ).toEqual([expect.stringMatching(/^Save `css` as clover-layout\.css /)]);
 
     // So too of the Viewer, in any template: its controls asked for, or not.
     const viewerNotes = async (viewer: Record<string, unknown>) =>
@@ -878,6 +932,65 @@ const everything = () =>
   });
 
 describe("a layout fitted to the question", () => {
+  it("says where a layout shows a work's first Canvas and has nothing that goes to the rest", async () => {
+    const notesOf = async (
+      layout: Record<string, unknown>,
+      asked: Record<string, unknown> = {},
+      book: Record<string, unknown> = BOOK_MANIFEST,
+    ) =>
+      held(
+        await shown(
+          { resource: BOOK, layout, ...asked },
+          answering({ [BOOK]: book }),
+        ),
+      ).answer.notes;
+    const body = { part: "Body" };
+    const beside = {
+      part: "Split",
+      children: [
+        { part: "SplitPane", children: [body] },
+        { part: "SplitHandle" },
+        {
+          part: "SplitPane",
+          props: { size: "38.2%" },
+          children: [{ part: "Summary" }, { part: "Metadata" }],
+        },
+      ],
+    };
+    expect(await notesOf({ parts: [{ part: "Label" }, beside] })).toContain(
+      FIRST_VIEW_ALONE,
+    );
+
+    // What goes on, wherever it is in the layout, or may: a list of the work's own.
+    for (const part of ["Items", "Next", "Contents", "Panel"])
+      expect(
+        await notesOf({
+          parts: [beside, { element: "footer", children: [{ part }] }],
+        }),
+        part,
+      ).not.toContain(FIRST_VIEW_ALONE);
+    // The Viewer has its own; no Body shows none; and one that names its Canvas, or opens
+    // at a place, shows what was asked for.
+    for (const [layout, asked] of [
+      [{ viewer: {} }],
+      [{ parts: [{ part: "Label" }, { part: "Metadata" }] }],
+      [{ root: { canvasId: `${BOOK}/canvas/2` }, parts: [body] }],
+      [{ parts: [body] }, { at: { canvas: 2 } }],
+    ] as [Record<string, unknown>, Record<string, unknown>?][])
+      expect(
+        await notesOf(layout, asked),
+        JSON.stringify(layout),
+      ).not.toContain(FIRST_VIEW_ALONE);
+    // Every Canvas in one view, or one Canvas: there is no more.
+    for (const book of [
+      { ...BOOK_MANIFEST, behavior: ["continuous"] },
+      { ...BOOK_MANIFEST, items: BOOK_MANIFEST.items.slice(0, 1) },
+    ])
+      expect(await notesOf({ parts: [body] }, {}, book)).not.toContain(
+        FIRST_VIEW_ALONE,
+      );
+  });
+
   it("sets what the question needs beside the Body, read once, and says why", async () => {
     const fetch = everything();
     const previewed = held(
@@ -891,7 +1004,7 @@ describe("a layout fitted to the question", () => {
     });
     const [root] = previewed.view!.elements;
     expect(root.tag).toBe("clover-root");
-    expect(root.attrs).toEqual({ "iiif-content": BOOK });
+    expect(root.attrs).toMatchObject({ "iiif-content": BOOK });
     expect(find(root.children, "clover-split")).toBeTruthy();
     expect(find(root.children, "clover-annotations")).toBeTruthy();
     expect(find(root.children, "clover-items")?.attrs).toEqual({
@@ -918,7 +1031,7 @@ describe("a layout fitted to the question", () => {
       await shown({ resource: BOOK, search: " bicycle " }, everything()),
     );
     const [root] = previewed.view!.elements;
-    expect(root.attrs).toEqual({
+    expect(root.attrs).toMatchObject({
       "iiif-content": BOOK,
       "search-query": "bicycle",
     });
@@ -965,18 +1078,34 @@ describe("a layout fitted to the question", () => {
       },
     ]);
     // Labeled apart, nothing is said of their titles; each view is numbered all the same
-    // (Mat, 2026-12-18: "Number each view"), its Root named so, never its cell.
+    // (Mat, 2026-12-18: "Number each view"): its Root named so, never its cell, over
+    // which the app shows it.
     expect(JSON.stringify(previewed.answer.notes)).not.toMatch(/same label/);
     expect(previewed.answer.notes).toContain(
       "Numbered each view by its place, 1 / 2 to 2 / 2, over it and to a screen reader, in `resources`' order.",
     );
     expect(grid.children?.map((cell) => cell.attrs)).toEqual([
-      undefined,
-      undefined,
+      { "data-number": "1 / 2" },
+      { "data-number": "2 / 2" },
     ]);
     expect(
       grid.children?.map((cell) => cell.children?.[0].attrs?.["aria-label"]),
     ).toEqual(["1 / 2", "2 / 2"]);
+    // Each view starts where the next does, however many lines the titles over them take:
+    // the title is a row of the grid around them, the number over it in the cell's room.
+    for (const cell of grid.children!) {
+      const rows = [cell, cell.children![0]].map(({ style }) =>
+        Object.fromEntries(style!),
+      );
+      expect(rows.map((each) => each["grid-template-rows"])).toEqual([
+        "subgrid",
+        "subgrid",
+      ]);
+      expect(rows.map((each) => each["grid-row"])).toEqual([
+        "span 2",
+        "span 2",
+      ]);
+    }
   });
 
   it("numbers resources side by side whose labels read alike, and says which by their places, never their words", async () => {
@@ -1057,6 +1186,67 @@ describe("a layout fitted to the question", () => {
     // Each member is told to the model, never the Collection made of them.
     expect(previewed.answer.resources).toHaveLength(MANY.length);
     expect(previewed.described).toHaveLength(MANY.length);
+  });
+
+  it("sets a scanned book beside its words, read from a few of the pages it names", async () => {
+    const book = "https://iiif.example.org/works/book/manifest.json";
+    const page = (n: number) => `${book}/lines/${n}`;
+    const works = {
+      [book]: {
+        ...MANIFEST,
+        id: book,
+        items: [1, 2, 3, 4, 5, 6].map((n) => ({
+          id: `${book}/canvas/${n}`,
+          type: "Canvas",
+          width: 800,
+          height: 1000,
+          annotations: [{ id: page(n), type: "AnnotationPage" }],
+        })),
+      },
+      ...Object.fromEntries(
+        [1, 2, 3, 4, 5, 6].map((n) => [
+          page(n),
+          {
+            id: page(n),
+            type: "AnnotationPage",
+            items: [
+              {
+                id: `${page(n)}#1`,
+                type: "Annotation",
+                motivation: "supplementing",
+                body: { type: "TextualBody", value: "MARKED", language: "en" },
+                target: `${book}/canvas/${n}#xywh=10,10,400,40`,
+              },
+            ],
+          },
+        ]),
+      ),
+    };
+    const fetch = answering(works);
+    const { answer, view } = held(
+      await shown(
+        { resource: book, needs: ["its transcript side by side"] },
+        fetch,
+      ),
+    );
+    expect(fetch.mock.calls.map(([input]) => String(input))).toEqual([
+      book,
+      page(4),
+      page(5),
+      page(6),
+    ]);
+    expect(answer).not.toHaveProperty("unmet");
+    expect(answer.fitted).toMatchObject({
+      rule: "beside",
+      says: expect.stringContaining("(OCR), in the 3 pages of annotations"),
+    });
+    expect(find(view!.elements, "clover-transcript")).toBeTruthy();
+    // A page's words are the viewer's to show, and never the model's to be told unasked.
+    expect(JSON.stringify(answer)).not.toContain("MARKED");
+    // Asked for anything else, the book is all that is read.
+    const plain = answering(works);
+    held(await shown({ resource: book, needs: ["its details"] }, plain));
+    expect(plain).toHaveBeenCalledTimes(1);
   });
 
   it("fits annotations given as the resource where Clover opens them", async () => {
@@ -1258,6 +1448,28 @@ describe("a layout fitted to the question", () => {
       ok: false,
       issues: [{ at: "search" }],
     });
+    // Several beside a layout that names none are that layout's, and it is given back so:
+    // a model gave them there, as one `resource` may be (2026-12-22).
+    const parts = [{ part: "Label" }, { part: "Body" }];
+    for (const layout of [{ parts }, { viewer: {} }]) {
+      const beside = held(
+        await shown({ resources: [ADDRESS, BOOK], layout }, everything()),
+      );
+      expect(beside.answer).toMatchObject({
+        layout: { ...layout, resources: [ADDRESS, BOOK] },
+      });
+      expect(beside.answer).not.toHaveProperty("fitted");
+    }
+    // Not beside one that has its own, nor more than a layout has.
+    for (const [resources, layout] of [
+      [[ADDRESS, BOOK], { resource: OTHER, parts }],
+      [[ADDRESS, BOOK], { resources: [ADDRESS, OTHER], parts }],
+      [MANY, { parts }],
+    ] as const)
+      expect(await shown({ resources, layout }, everything())).toMatchObject({
+        ok: false,
+        issues: [{ at: "resources" }],
+      });
     // More than four are a Collection of their addresses: one given whole has none.
     const whole = manifestAt(
       "https://iiif.example.org/works/6/manifest.json",
@@ -1279,6 +1491,253 @@ describe("a layout fitted to the question", () => {
         },
       ],
     });
+  });
+});
+
+/*
+ * A story whose picture moves as it is read (2026-12-22, Mat: "I'd like one that also does
+ * a scrolltelly (information load / blog like post)"): each passage's place is the
+ * assistant's own to say, so each is held to the resource, as a place it opens at is.
+ */
+describe("a story, shown in the conversation", () => {
+  const passage = (target?: string, value = "Its words.") => ({
+    part: "Passage",
+    ...(target && { props: { target } }),
+    children: [{ part: "Value", props: { as: "p", value } }],
+  });
+  const story = (...targets: (string | undefined)[]) => ({
+    parts: [
+      { part: "Label" },
+      { part: "Body" },
+      ...targets.map((target) => passage(target)),
+      { part: "RequiredStatement" },
+    ],
+  });
+
+  it("is set beside its picture, each passage with its place", async () => {
+    const { answer, view } = held(
+      await shown({
+        resource: ADDRESS,
+        layout: story(
+          undefined,
+          "#xywh=120,80,200,180",
+          `${PAGE}#xywh=0,0,9,9`,
+        ),
+      }),
+    );
+    const find = (
+      nodes: readonly ViewElement[],
+      is: (node: ViewElement) => boolean,
+    ): ViewElement[] =>
+      nodes.flatMap((node) => [
+        ...(is(node) ? [node] : []),
+        ...find(node.children ?? [], is),
+      ]);
+    const [told] = find(
+      view!.elements,
+      ({ attrs }) => attrs?.class === "clover-story",
+    );
+    expect(
+      told.children?.map(({ children }) => children?.map((c) => c.tag)),
+    ).toEqual([
+      ["clover-body"],
+      ["clover-passage", "clover-passage", "clover-passage"],
+    ]);
+    expect(
+      find([told], ({ tag }) => tag === "clover-passage").map(
+        ({ attrs }) => attrs?.target,
+      ),
+    ).toEqual([undefined, "#xywh=120,80,200,180", `${PAGE}#xywh=0,0,9,9`]);
+    // The model keeps the layout as it gave it, with no box of ours in it.
+    expect(JSON.stringify(answer)).not.toContain("clover-story");
+  });
+
+  it("holds each place to the work, and says which passage's is wrong", async () => {
+    const said = async (resource: unknown, ...targets: string[]) => {
+      const previewed = await shown({ resource, layout: story(...targets) });
+      expect(previewed.ok, targets.join()).toBe(false);
+      return (
+        previewed as { issues?: { at: string; says: string }[] }
+      ).issues?.map(({ at, says }) => [at, says]);
+    };
+    expect(
+      await said(ADDRESS, "#xywh=1,2,3,4", "#xywh=400,80,200,180"),
+    ).toEqual([
+      [
+        "layout.parts[3].props.target",
+        "Canvas 1 is 480 by 360, and this region reaches past it.",
+      ],
+    ]);
+    expect(await said(ADDRESS, "https://example.org/9#xywh=1,2,3,4")).toEqual([
+      [
+        "layout.parts[2].props.target",
+        expect.stringMatching(/^The resource has no Canvas whose `id` is/),
+      ],
+    ]);
+    // Given whole, as JSON, a Manifest made of several works' Canvases is held to as well.
+    expect(await said(MANIFEST, "#xywh=400,80,200,180")).toHaveLength(1);
+  });
+
+  /** Another work, whose one Canvas is larger, and has a region the first has not. */
+  const NEXT = "https://iiif.example.org/works/next/manifest.json";
+  const works = {
+    [ADDRESS]: MANIFEST,
+    [OTHER]: COLLECTION,
+    [NEXT]: {
+      ...MANIFEST,
+      id: NEXT,
+      items: [
+        { id: `${NEXT}/canvas/1`, type: "Canvas", width: 4000, height: 3000 },
+      ],
+    },
+  };
+  /** A story whose passages each name the work they are about, or none. */
+  const across = (...places: { manifestId?: string; target?: string }[]) => ({
+    parts: [
+      { part: "Label", props: { label: "Two works" } },
+      { part: "Body" },
+      { part: "RequiredStatement" },
+      ...places.map((props) => ({ ...passage(), props })),
+    ],
+  });
+  const FAR = "#xywh=3000,2000,900,900";
+
+  it("goes from work to work, each place in the one its passage is about", async () => {
+    const fetch = answering(works);
+    const { answer, view } = held(
+      await shown(
+        {
+          resource: ADDRESS,
+          layout: across(
+            {},
+            { target: "#xywh=1,2,3,4" },
+            { manifestId: NEXT, target: FAR },
+            // On the work before it, until one names another: its own here, by its address.
+            { target: `${NEXT}/canvas/1${FAR}` },
+            { manifestId: ADDRESS, target: `${PAGE}#xywh=0,0,9,9` },
+          ),
+        },
+        fetch,
+      ),
+    );
+    // Each work is read once, and its Canvas's size and id are said, as the first's are.
+    expect(fetch.mock.calls.map(([input]) => String(input))).toEqual([
+      ADDRESS,
+      NEXT,
+    ]);
+    expect(answer).toMatchObject({
+      resource: { address: ADDRESS },
+      works: [
+        {
+          address: NEXT,
+          untrusted: true,
+          canvases: [
+            { canvas: 1, id: `${NEXT}/canvas/1`, width: 4000, height: 3000 },
+          ],
+        },
+      ],
+    });
+    expect(find(view!.elements, "clover-passage")).toBeTruthy();
+    expect(JSON.stringify(view)).toContain(`"manifest-id":"${NEXT}"`);
+    // Of works in a Collection, the first is where it opens.
+    held(
+      await shown(
+        {
+          resource: OTHER,
+          layout: across({}, { manifestId: NEXT, target: FAR }),
+        },
+        answering(works),
+      ),
+    );
+  });
+
+  it("opens on the first work its passages name, where it is given none", async () => {
+    const story = across({}, { manifestId: NEXT, target: FAR });
+    const fetch = answering(works);
+    const { answer, view } = held(await shown({ layout: story }, fetch));
+    // The one it opens on and the one it goes to are one work, read once.
+    expect(fetch.mock.calls.map(([input]) => String(input))).toEqual([NEXT]);
+    expect(answer).toMatchObject({ resource: { address: NEXT } });
+    expect(answer.works).toBeUndefined();
+    expect(find(view!.elements, "clover-root")?.attrs?.["iiif-content"]).toBe(
+      NEXT,
+    );
+    // It is said, and the layout given back has it, so an export opens there too.
+    expect(JSON.stringify(answer)).toContain(
+      "It opens on the first work its passages name",
+    );
+    expect(answer.layout).toMatchObject({ resource: NEXT });
+    // The call's own `resource` is where it opens, with nothing said of another.
+    const own = held(
+      await shown({ resource: ADDRESS, layout: story }, answering(works)),
+    );
+    expect(own.answer).toMatchObject({ resource: { address: ADDRESS } });
+    expect(JSON.stringify(own.answer)).not.toContain("It opens on the first");
+  });
+
+  it("says which passage's work is not one, or which place is not in it", async () => {
+    const said = async (
+      resource: string,
+      ...places: Parameters<typeof across>
+    ) => {
+      const previewed = await shown(
+        { resource, layout: across(...places) },
+        answering(works),
+      );
+      expect(previewed.ok).toBe(false);
+      return (
+        previewed as { issues?: { at: string; says: string }[] }
+      ).issues?.map(({ at, says }) => [at, says]);
+    };
+    expect(await said(ADDRESS, {}, { target: FAR })).toEqual([
+      ["layout.parts[4].props.target", expect.stringMatching(/reaches past/)],
+    ]);
+    expect(
+      await said(
+        ADDRESS,
+        { manifestId: NEXT },
+        { target: "#xywh=3000,2000,1200,900" },
+      ),
+    ).toEqual([
+      [
+        "layout.parts[4].props.target",
+        "Canvas 1 is 4000 by 3000, and this region reaches past it.",
+      ],
+    ]);
+    expect(await said(ADDRESS, { target: `${NEXT}/canvas/1` })).toEqual([
+      [
+        "layout.parts[3].props.target",
+        expect.stringContaining("the passage's `manifestId`"),
+      ],
+    ]);
+    expect(await said(ADDRESS, { manifestId: OTHER })).toEqual([
+      [
+        "layout.parts[3].props.manifestId",
+        "A passage is about one Manifest, and this address answers with a Collection.",
+      ],
+    ]);
+    expect(await said(ADDRESS, { manifestId: `${NEXT}/nowhere` })).toEqual([
+      ["layout.parts[3].props.manifestId", expect.any(String)],
+    ]);
+    // Over a Collection, a place is in no work until one is named.
+    expect(await said(OTHER, { target: "#xywh=1,2,3,4" })).toEqual([
+      [
+        "layout.parts[3].props.target",
+        expect.stringContaining("the `resource` is a Collection: give it"),
+      ],
+    ]);
+    const many = await said(
+      ADDRESS,
+      ...Array.from({ length: MOST_WORKS + 1 }, (_, index) => ({
+        manifestId: `${NEXT}?${index}`,
+      })),
+    );
+    expect(many).toEqual([
+      [
+        `layout.parts[${3 + MOST_WORKS}].props.manifestId`,
+        expect.stringContaining(`among ${MOST_WORKS} works beside its own`),
+      ],
+    ]);
   });
 });
 
@@ -1313,10 +1772,10 @@ describe("what a call gives that goes unread", () => {
       ["viewer", LAYOUT],
       ["template", LAYOUT],
       ["parts", LAYOUT],
-      [
-        "theme",
-        ' It goes in `styling`, an argument of its own: { "theme": "dark", "accent": "#4e2a84", "font": "Georgia, serif" }.',
-      ],
+      ...["theme", "background", "titleFont", "heading_font"].map((key) => [
+        key,
+        ' It goes in `styling`: { "theme": "dark", "accent": "#4e2a84", "font": "Georgia, serif" }.',
+      ]),
       ["title", " What is shown is titled by its resource's own label."],
       ["annotation", " Did you mean `annotations`?"],
       ["query", ""],
@@ -1330,14 +1789,14 @@ describe("what a call gives that goes unread", () => {
     const parts = [{ part: "Body" }];
     const said = (layout: unknown) => refused({ resource: ADDRESS, layout });
     const A_LAYOUT =
-      "A layout takes `resource`, `resources`, `viewer`, `root` and `parts`, and nothing else.";
+      "A layout takes `resource`, `resources`, `viewer`, `root`, `styling` and `parts`, and nothing else.";
     expect(await said({ parts, columns: 2 })).toEqual([["columns", A_LAYOUT]]);
     expect(await said({ parts, annotations: [] })).toEqual([
       ["annotations", `${A_LAYOUT} It goes beside \`layout\`, not in it.`],
     ]);
-    // A look here is held to contrast, so it goes in `styling` before a layout's CSS.
+    // A look is held to contrast, so it goes in `styling` before a layout's CSS.
     expect(await said({ parts, accent: "#4e2a84" })).toEqual([
-      ["accent", expect.stringMatching(/ It goes in `styling`, an argument/)],
+      ["accent", expect.stringMatching(/ It goes in `styling`: \{/)],
     ]);
     // CSS, though, is the Root's own.
     expect(await said({ parts, style: { gap: 8 } })).toEqual([
@@ -1374,6 +1833,22 @@ describe("what a call gives that goes unread", () => {
     expect(await said({ annotations: [{ text, at: { xywh } }] })).toEqual([
       "annotations[0].at.xywh",
     ]);
+  });
+
+  it("says an annotation's Markdown shows as it is typed, once for all of them", async () => {
+    const told = async (...texts: string[]) => {
+      const { answer } = held(
+        await shown({
+          resource: ADDRESS,
+          annotations: texts.map((text) => ({ text, canvas: 1 })),
+        }),
+      );
+      return (answer.notes as string[]).filter((note) => /Markdown/.test(note));
+    };
+    expect(await told("**The mountain**, far off.", "**A boat**.")).toEqual([
+      "An annotation's `text` is plain text, so Markdown's marks show as written: `**`. Take them out, and call again.",
+    ]);
+    expect(await told("The mountain, far off.")).toEqual([]);
   });
 
   it("marks the region an annotation gives in its `at`, as one beside its text", async () => {
@@ -1700,13 +2175,13 @@ describe("an answer, drawn in the resource", () => {
       ["display", "grid"],
       [
         "grid-template-columns",
-        "repeat(auto-fit, minmax(min(100%, 20rem), 1fr))",
+        "repeat(auto-fit, minmax(min(100%, 19rem), 1fr))",
       ],
-      ["gap", "var(--clover-space-m)"],
+      ["gap", "var(--clover-space-xl)"],
     ]);
     expect(grid.children?.map(({ tag, attrs }) => ({ tag, attrs }))).toEqual([
-      { tag: "div", attrs: undefined },
-      { tag: "div", attrs: undefined },
+      { tag: "div", attrs: { "data-number": "1 / 2" } },
+      { tag: "div", attrs: { "data-number": "2 / 2" } },
     ]);
     const roots = grid.children!.map((cell) => cell.children![0]);
     expect(roots.map((root) => root.tag)).toEqual([
@@ -1762,6 +2237,9 @@ describe("an answer, drawn in the resource", () => {
       cells.map((cell) => cell.children?.[0].attrs?.["aria-label"]),
     ).toEqual(["1 / 3", "2 / 3", "3 / 3"]);
     for (const cell of cells) {
+      // Its number is set in by the Viewer's own inset, by a class: `:has()` is not in
+      // every browser Clover is.
+      expect(cell.attrs?.class).toBe("numbers-viewer");
       const [viewer] = cell.children!;
       expect(viewer.tag).toBe("clover-viewer");
       expect(viewer.attrs?.template).toBe("document");
@@ -2549,7 +3027,14 @@ describe("a resource given whole, as JSON, made or reshaped in the conversation"
             "@type": "sc:Canvas",
             width: 600,
             height: 900,
-            images: [],
+            images: [
+              {
+                "@type": "oa:Annotation",
+                motivation: "sc:painting",
+                resource: { "@id": `${id}/painted`, "@type": "dctypes:Image" },
+                on: id,
+              },
+            ],
           })),
         },
       ],
@@ -3036,7 +3521,6 @@ describe("a look, where the user asked for one", () => {
       await shown({ resource: ADDRESS, styling: { theme: "light" } }),
     );
     expect(light.styling).toEqual({ theme: "light" });
-    // An export is in Clover's light palette already: there is nothing to say of one.
     expect(light.answer.notes).toEqual([
       "Styled as asked: the light palette.",
       STYLED_EACH_CALL,
@@ -3067,15 +3551,17 @@ describe("a look, where the user asked for one", () => {
       `Styled as asked: the dark palette; the accent ${styling.accent}, filling a control with #4e2a84; the font Georgia, serif.`,
     );
     expect(notes.some((note) => note.includes("#4e2a84"))).toBe(true);
-    // How the look is kept, and where an export wears it, then what an answer ends on.
+    // A font no page can load, said, and how the look is kept, then what an answer ends on.
     expect(notes.slice(-4)).toEqual([
+      "Georgia shows where a person's computer or the page has it, and the next in its list where not.",
       STYLED_EACH_CALL,
-      expect.stringMatching(
-        /^An export wears this look where its layout says it, in the `style` of its Root or its Viewer\. In a page it is the page's CSS: :root \{ color-scheme: dark; background: #111113; .* font-family: Georgia, serif; \} And `highContrast` on the Viewer or the Root\.$/,
-      ),
       LAYOUT_SAID,
       SHOWN,
     ]);
+    // It goes with the layout, as it was asked for, so what is made of it wears it too.
+    expect(previewed.answer.layout).toMatchObject({
+      styling: { theme: "dark", accent: "#4e2a84", font: "Georgia, serif" },
+    });
     // The view is the layout's own: a look is the page's, never an element's.
     expect(previewed.view).toEqual(
       held(await shown({ resource: ADDRESS })).view,
@@ -3115,10 +3601,10 @@ describe("a look, where the user asked for one", () => {
     expect(askedHolds(looks)).toEqual(looks);
     const notes = previewed.answer.notes as string[];
     expect(notes[0]).toBe(
-      `Styled as asked, in the host's theme: the accent #4e2a84 in a light view, and ${looks.dark.accent}, filling a control with #4e2a84, in a dark one.`,
+      `Styled as asked: the accent #4e2a84 in a light view, and ${looks.dark.accent} in a dark one, where a control is filled with #4e2a84.`,
     );
     expect(notes).toContain(
-      "With no theme, the accent is worn in the host's, light or dark.",
+      "With no `theme`, a conversation's view is light or dark as the app is, and a page on the web is light.",
     );
 
     // One a light view cannot wear: Clover's own there, said so.
@@ -3127,7 +3613,7 @@ describe("a look, where the user asked for one", () => {
     );
     expect((yellow.styling as Looks).light).toEqual({ theme: "light" });
     expect((yellow.answer.notes as string[])[0]).toBe(
-      "Styled as asked, in the host's theme: Clover's own accent in a light view, and #ffdd00 in the higher-contrast mode in a dark one.",
+      "Styled as asked: Clover's own accent in a light view, and #ffdd00 in the higher-contrast mode in a dark one.",
     );
   });
 
@@ -3156,7 +3642,90 @@ describe("a look, where the user asked for one", () => {
     expect(text.issues?.map(({ at }) => at)).toEqual(["styling"]);
   });
 
-  it("is a page's CSS, in the code a client with no apps is given", async () => {
+  it("wears a site's own ground, text and fonts, held to WCAG's contrast", async () => {
+    const asked = {
+      background: "#FAF6EE",
+      text: "#2b2118",
+      accent: "#8a3b12",
+      // As a person says it: CSS reads the 4 only in quotation marks.
+      font: "Source Serif 4, serif",
+      titleFont: "Playfair Display, serif",
+    };
+    const previewed = held(await shown({ resource: ADDRESS, styling: asked }));
+    const styling = previewed.styling as Styling;
+    expect(styling).toMatchObject({
+      theme: "light",
+      palette: { primary: "#2b2118", secondary: "#faf6ee" },
+      accent: "#8a3b12",
+      font: '"Source Serif 4", serif',
+      titleFont: "Playfair Display, serif",
+    });
+    expect(stylingHolds(styling)).toEqual(styling);
+    const notes = previewed.answer.notes as string[];
+    expect(notes[0]).toBe(
+      'Styled as asked: #2b2118 on #faf6ee; the accent #8a3b12; the font "Source Serif 4", serif; titles in Playfair Display, serif.',
+    );
+    // Both are open fonts, which load: nothing to say of them.
+    expect(notes.join(" ")).not.toContain("shows where a person's computer");
+    expect(previewed.answer.layout).toMatchObject({ styling: asked });
+  });
+
+  /*
+   * A host's theme is not the server's to know, and a color a layout sets itself was chosen
+   * for a page: a cream band under a dark theme's white words could not be read (WCAG
+   * 1.4.3).
+   */
+  it("shows a layout in light, whatever the host's theme, where its own colors need it", async () => {
+    const parts = (style: object) => [
+      { element: "header", props: { style }, children: [{ part: "Label" }] },
+      { part: "Body" },
+    ];
+    const looked = async (style: object, styling?: object) => {
+      const previewed = held(
+        await shown({
+          resource: ADDRESS,
+          layout: { parts: parts(style) },
+          ...(styling && { styling }),
+        }),
+      );
+      return {
+        styling: previewed.styling,
+        said: (previewed.answer.notes as string[]).includes(SHOWN_IN_LIGHT),
+        layout: previewed.answer.layout as { styling?: unknown } | undefined,
+      };
+    };
+    const cream = { background: "#faf6ee" };
+    const lit = await looked(cream);
+    expect(lit).toMatchObject({ styling: { theme: "light" }, said: true });
+    // It is a page's as it is, so nothing of it is in the layout given back.
+    expect(lit.layout?.styling).toBeUndefined();
+    // With a font or an accent, which say no theme, each as light has it.
+    expect((await looked(cream, { font: "Lora, serif" })).styling).toEqual({
+      theme: "light",
+      font: "Lora, serif",
+    });
+    expect((await looked(cream, { accent: "#4e2a84" })).styling).toMatchObject({
+      theme: "light",
+      accent: "#4e2a84",
+    });
+    // Colors that read in either, or are Clover's, follow the host.
+    for (const style of [
+      { background: "#1b2a41", color: "#ffffff" },
+      { color: "var(--clover-color-primary-muted)" },
+      {},
+    ])
+      expect(await looked(style), JSON.stringify(style)).toMatchObject({
+        styling: undefined,
+        said: false,
+      });
+    // And a theme asked for is the person's.
+    expect(await looked(cream, { theme: "dark" })).toMatchObject({
+      styling: { theme: "dark" },
+      said: false,
+    });
+  });
+
+  it("is in the stylesheet the code comes with, for a client with no apps", async () => {
     const previewed = held(
       await written({
         resource: ADDRESS,
@@ -3166,38 +3735,42 @@ describe("a look, where the user asked for one", () => {
     expect(previewed).not.toHaveProperty("styling");
     expect(previewed).not.toHaveProperty("view");
     const notes = previewed.answer.notes as string[];
-    expect(notes[0]).toMatch(
-      /^Styled as asked: the dark palette; the font Georgia, serif\. In a page it is the page's CSS: :root \{ color-scheme: dark; /,
+    expect(notes[0]).toBe(
+      "Styled as asked: the dark palette; the font Georgia, serif.",
     );
-    expect(notes[0]).toContain("font-family: Georgia, serif; }");
     expect(notes).not.toContain(STYLED_EACH_CALL);
+    // The code loads that file, so what to save it as is said.
+    expect(notes).toContain(
+      "Save `css` as clover-layout.css beside this code, which loads it: it holds the Viewer's look, its colors and its fonts.",
+    );
+    const { code, css } = previewed.answer as { code: string; css: string };
+    expect(code).toContain('import "./clover-layout.css";');
+    expect(css).toMatch(
+      /\n\.clover-look \{\n {2}color-scheme: dark;\n {2}background: #111113;/,
+    );
+    expect(css).toContain("  font-family: Georgia, serif;\n");
+    expect(css).toContain("  --clover-color-accent: #0065c3;\n");
 
-    // The higher-contrast mode is a prop of Clover's, which the note names.
+    // The higher-contrast mode is a prop of Clover's, which the code gives.
     const orange = held(
       await written({
         resource: ADDRESS,
         styling: { theme: "light", accent: "#d96a00" },
       }),
     );
-    expect((orange.answer.notes as string[])[0]).toMatch(
-      /--clover-color-accent: #d96a00; \} And `highContrast` on the Viewer or the Root\.$/,
-    );
+    expect(orange.answer.css).toContain("  --clover-color-accent: #d96a00;\n");
+    expect(orange.answer.code).toContain("highContrast");
 
-    // An accent with no theme is a light page's CSS, then a dark one's.
+    // An accent with no theme is a light page's.
     const purple = held(
       await written({ resource: ADDRESS, styling: { accent: "#4e2a84" } }),
     );
-    expect((purple.answer.notes as string[])[0]).toMatch(
-      /^Styled as asked, in the host's theme: the accent #4e2a84 in a light view, and #[0-9a-f]{6}, filling a control with #4e2a84, in a dark one\. In a light page it is the page's CSS: :root \{ --clover-color-accent: #4e2a84; --clover-color-accent-text: #4e2a84; \}; in a dark one, :root \{ color-scheme: dark; /,
-    );
-    // A dark page has one accent to ring and fill with, and the purple rings nothing on
-    // the dark ground: there it is the lighter accent, in the higher-contrast mode.
-    expect((purple.answer.notes as string[])[0]).toMatch(
-      /And, in a dark one, `highContrast` on the Viewer or the Root\.$/,
-    );
-    expect(
-      (notes[0].match(/--clover-color-accent: (#[0-9a-f]{6})/) ?? [])[1],
-    ).toBe("#0065c3");
+    expect(purple.answer.css).toContain("  --clover-color-accent: #4e2a84;\n");
+    expect(purple.answer.css).not.toContain("color-scheme: dark");
+    // And with no look, the Viewer has no stylesheet of its own.
+    const plain = held(await written({ resource: ADDRESS }));
+    expect(plain.answer).not.toHaveProperty("css");
+    expect(String(plain.answer.notes)).not.toContain("clover-layout.css");
   });
 });
 
@@ -3310,6 +3883,16 @@ describe("a client that has not said it shows MCP Apps", () => {
     );
     expect(composed.answer).not.toHaveProperty("link");
     expect(composed.answer.says).toBe(NOT_SHOWN);
+    // Its code loads a stylesheet, which comes with it, and what to save that as is said.
+    const saved = expect.stringMatching(
+      /^Save `css` as clover-layout\.css beside this code, which loads it: it sets /,
+    );
+    expect(composed.answer.notes).toEqual([
+      "Gave Label `as` h2: a heading titles what is shown.",
+      FIRST_VIEW_ALONE,
+      saved,
+    ]);
+    expect(composed.answer.css).toContain("@layer clover {");
     expect(composed.answer.code).toMatch(
       /<Clover\.Root\s+iiifContent="https:\/\/iiif\.example\.org\/works\/abc\/manifest\.json"\s/,
     );
@@ -3323,7 +3906,7 @@ describe("a client that has not said it shows MCP Apps", () => {
     expect(beside.answer).not.toHaveProperty("link");
     expect(beside.answer.code).toContain("<Clover.Body />");
     // Numbered only where shown: the code names no view by its place.
-    expect(beside.answer).not.toHaveProperty("notes");
+    expect(beside.answer.notes).toEqual([saved]);
     expect(beside.answer.code).not.toMatch(/1 \/ 2|aria-label/);
   });
 

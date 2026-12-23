@@ -1362,7 +1362,7 @@ figure.focus:not([data-previewed]) {
 /*
  * A look the call asked for (`styling`), as Clover for MCP servers' viewer app wears it
  * (`dress`, `app.ts`): the accent, its text, and on a dark page the fill of a control
- * under the pointer, each the server's own for the page's theme (`restyle.ts`).
+ * under the pointer, each the server's own for the page's theme (`look.ts`).
  */
 .looked {
   --clover-color-accent: var(--look-light-accent);

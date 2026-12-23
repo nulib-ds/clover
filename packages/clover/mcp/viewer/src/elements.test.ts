@@ -271,6 +271,7 @@ describe("a view, built as elements", () => {
         class: "wide",
         role: "group",
         "aria-label": "1 / 2",
+        "data-number": "1 / 2",
         lang: "fr",
         tabindex: "0",
         contenteditable: "true",
@@ -285,14 +286,24 @@ describe("a view, built as elements", () => {
       id: "side",
       class: "wide",
       role: "group",
+      tabindex: "0",
       "aria-label": "1 / 2",
+      "data-number": "1 / 2",
     });
-    // A role is the one a view gives: any other could hide what the element holds.
-    for (const role of ["presentation", "none", "button", "application", ""])
-      expect(
-        built({ tag: "div", attrs: { role } }).elements[0].hasAttribute("role"),
-        role,
-      ).toBe(false);
+    // A role is the one a view gives: any other could hide what the element holds. And
+    // focus stops at it in the order it is read, or it is not given any.
+    for (const [name, values] of Object.entries({
+      role: ["presentation", "none", "button", "application", ""],
+      tabindex: ["1", "-1", "5", ""],
+    }))
+      for (const value of values)
+        expect(
+          built({
+            tag: "div",
+            attrs: { [name]: value },
+          }).elements[0].hasAttribute(name),
+          `${name}=${value}`,
+        ).toBe(false);
   });
 
   it("keeps an attribute's text as text, whatever it says", () => {

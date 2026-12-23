@@ -568,6 +568,8 @@ export const PART_SHEETS = {
     "components/Status",
     "components/Label",
     "components/Primitives",
+    // A story's words are the page's own to lay out: it has no styles, and none load for it.
+    "components/Passage",
     "components/Viewer",
   ],
   // The Collection's list is Items' (`MemberItems`), which Items' count menu draws too.

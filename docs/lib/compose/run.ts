@@ -6,7 +6,8 @@ import {
   unread,
 } from "docs/lib/compose/layout";
 import { readResource } from "docs/lib/compose/read-resource";
-import { suggest } from "docs/lib/compose/suggest";
+import type { SkillTexts } from "docs/lib/compose/skills";
+import { asksForWords, suggest } from "docs/lib/compose/suggest";
 import { compose } from "docs/lib/compose/write";
 
 /**
@@ -40,6 +41,11 @@ export interface RunOptions {
    * keeps to the addresses it may read.
    */
   fetch?: typeof globalThis.fetch;
+  /**
+   * The skills a suggestion hands on (`skills.ts`): a server's, which speak of its own
+   * preview. A page has none, and is answered with the docs that say it.
+   */
+  skills?: SkillTexts;
 }
 
 /**
@@ -127,17 +133,22 @@ const answered = (
 export async function runTool(
   name: EngineTool,
   input: unknown,
-  { signal, fetch }: RunOptions = {},
+  { signal, fetch, skills }: RunOptions = {},
 ): Promise<unknown> {
   switch (name) {
     case "clover_suggest_layout": {
       const { given, issues } = argumentsOf(name, input, TAKES[name]);
       if (issues.length)
         return { ok: false, says: "What is asked for does not hold.", issues };
-      if (given.resource === undefined) return suggest(given);
+      if (given.resource === undefined)
+        return suggest(given, undefined, undefined, skills);
       // An address, a content state, or the resource itself, given whole as JSON.
-      const read = await readResource(given.resource, { signal, fetch });
-      return read.ok ? suggest(given, read) : read;
+      const read = await readResource(given.resource, {
+        signal,
+        fetch,
+        words: asksForWords(given.needs),
+      });
+      return read.ok ? suggest(given, read, undefined, skills) : read;
     }
     case "clover_compose_layout": {
       // The title of an exported page, which its layout's file has: `checkLayout` says of it.

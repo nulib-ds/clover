@@ -10,10 +10,12 @@ import {
 } from "@playwright/test";
 
 import {
+  AS_CLAUDE,
   LOCAL,
   LOCAL_BOOK,
-  LOCAL_VIDEO,
+  LOCAL_PLACES,
   LOCAL_SECOND,
+  LOCAL_VIDEO,
   answered,
   app,
   appFrame,
@@ -25,6 +27,7 @@ import {
   sent,
   violations,
 } from "./host";
+import { webRequestOf } from "../../src/wire";
 
 /*
  * `clover_preview_layout`, from the tool to the frame: the test host asks the ready
@@ -125,6 +128,49 @@ const boxes = async (page: Page, selector: string) =>
     selector,
   );
 
+/** A page of the test host's own, as a person opens the file they saved. */
+const EXPORTED = "/exported/index.html";
+
+/**
+ * A layout as the whole page the server exports of it, opened in a window this wide: what
+ * goes wrong on it. Clover's release, which it loads from jsDelivr, is this build.
+ */
+async function exported(page: Page, layout: unknown, width: number) {
+  const title = "What was shown";
+  const result = await page.request.get("/tool.json", {
+    params: {
+      name: "clover_export_layout",
+      arguments: JSON.stringify({ layout, title, formats: ["html"] }),
+    },
+  });
+  const { files } = JSON.parse((await result.json()).content[0].text);
+  expect(files.map(({ path }: { path: string }) => path)).toEqual([
+    "index.html",
+  ]);
+  await page.route(`**${EXPORTED}`, (route) =>
+    route.fulfill({ contentType: "text/html", body: files[0].content }),
+  );
+  await page.route(/^https:\/\/cdn\.jsdelivr\.net\//, (route) => {
+    const [, path] =
+      /\/@nulib\/clover@[^/]+\/(dist\/[\w./-]+)$/.exec(route.request().url()) ??
+      [];
+    // An open font of the look's: none is needed to see how the page lies.
+    if (!path) return route.abort();
+    return route.fulfill({
+      contentType: path.endsWith(".css") ? "text/css" : "text/javascript",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: readFileSync(resolve(__dirname, "../../..", path)),
+    });
+  });
+  const errors: string[] = [];
+  page.on("pageerror", ({ message }) => errors.push(message));
+  // Tall enough not to scroll.
+  await page.setViewportSize({ width, height: 2000 });
+  await page.goto(EXPORTED);
+  await expect(page).toHaveTitle(title);
+  return errors;
+}
+
 /** How far the frame's document runs past the frame's width: nothing, where it fits. */
 const overflow = async (page: Page) =>
   (await appFrame(page)).evaluate(
@@ -212,17 +258,59 @@ test("lays out a layout's parts one under the next, and gives no room to one wit
   await expect(viewer.getByRole("listbox", { name: "Items" })).toBeVisible();
   await expect(viewer.locator("clover-metadata")).toBeHidden();
 
-  // The title, the Body and Items: a space between each, all to one edge, in the frame.
+  // The title, the Body and, past the part with nothing to show, Items, all to one edge,
+  // in the frame: each a region from the next (`l`, 26 pixels; `docs/lib/compose/space.ts`),
+  // and one space between two, the hidden part's own with it.
   const [title, body, items] = await boxes(
     page,
     "clover-label > *, clover-body, clover-items",
   );
-  expect(body.top - title.bottom).toBe(16);
-  expect(items.top - body.bottom).toBe(16);
+  expect(body.top - title.bottom).toBe(26);
+  expect(items.top - body.bottom).toBe(26);
   expect([body.left, items.left]).toEqual([title.left, title.left]);
   expect(title.left).toBeGreaterThan(0);
   expect(await overflow(page)).toBe(0);
   expect(await violations(page)).toEqual([]);
+});
+
+/*
+ * A story asked for in three paragraphs was one block (2026-12-22): the page takes off the
+ * browser's margins, and a value given as HTML had no others.
+ */
+test("sets the paragraphs of one text apart, however they are given", async ({
+  page,
+}) => {
+  const value = (value: string, format?: string) => ({
+    part: "Value",
+    props: { as: "div", value, ...(format && { format }) },
+  });
+  await open(page, {
+    preview: {
+      layout: {
+        resource: LOCAL_BOOK,
+        parts: [
+          titled,
+          { part: "Body" },
+          value(
+            "<p>Look for the boats.</p><p>Then the mountain.</p>",
+            "text/html",
+          ),
+          value("Look for the boats.\n\nThen the mountain.", "text/markdown"),
+          { part: "Value", props: { as: "p", value: "Look for the boats." } },
+          { part: "Value", props: { as: "p", value: "Then the mountain." } },
+        ],
+      },
+    },
+  });
+  await drawn(page);
+  const told = await boxes(page, "clover-value p");
+  expect(told).toHaveLength(6);
+  // As far apart in one value as from one value to the next (`s`, 10 pixels, each edge
+  // rounded).
+  for (const first of [0, 2, 4])
+    expect(
+      Math.abs(told[first + 1].top - told[first].bottom - 10),
+    ).toBeLessThanOrEqual(1);
 });
 
 /*
@@ -299,7 +387,7 @@ test.describe("a layout's own elements", () => {
     await expect(record.locator("clover-required-statement")).toContainText(
       "Wellcome Collection",
     );
-    // Its style, a property at a time, as CSS writes each.
+    // Its style, a property at a time, as CSS writes each, then what spaces it.
     expect(
       await record.evaluate((aside: HTMLElement) => ({
         written: aside.getAttribute("style"),
@@ -307,26 +395,65 @@ test.describe("a layout's own elements", () => {
         above: getComputedStyle(aside).paddingTop,
       })),
     ).toEqual({
-      written: "max-width: 480px; padding-top: 8px;",
+      written:
+        "max-width: 480px; padding-top: 8px; display: flex; flex-direction: column;",
       widest: "480px",
       above: "8px",
     });
 
-    // The header, the Body and the aside a space apart, and so the parts in the aside.
+    // The header, the Body and the aside are regions, `l` apart. The aside has a space of
+    // its own, so what is in it is as it says: a record's facts, parted as rows are.
     const [head, body, aside] = await boxes(
       page,
       "header.head, clover-body, aside#record",
     );
-    expect(body.top - head.bottom).toBe(16);
-    expect(aside.top - body.bottom).toBe(16);
+    expect(body.top - head.bottom).toBe(26);
+    expect(aside.top - body.bottom).toBe(26);
     expect(aside.right - aside.left).toBe(480);
     const [metadata, statement] = await boxes(
       page,
       "clover-metadata, clover-required-statement",
     );
-    expect(statement.top - metadata.bottom).toBe(16);
+    expect(statement.top - metadata.bottom).toBe(0);
     expect(await overflow(page)).toBe(0);
     expect(await violations(page)).toEqual([]);
+  });
+
+  test("are as wide as a layout held to a width and centered says", async ({
+    page,
+  }) => {
+    // As a museum's label is asked for: one work in the middle, its words under it. In a
+    // column, what has `auto` margins at its sides is only as wide as its words.
+    const held = { maxWidth: 480, margin: "0 auto" };
+    await open(page, {
+      preview: {
+        layout: {
+          resource: RECORD,
+          root: { style: held },
+          parts: [
+            titled,
+            { part: "Body" },
+            {
+              element: "section",
+              props: { style: { ...held, maxWidth: 320 } },
+              children: [{ part: "RequiredStatement" }],
+            },
+          ],
+        },
+      },
+    });
+    await drawn(page);
+    const [root, body, section] = await boxes(
+      page,
+      "clover-root, clover-body, clover-root > section, clover-root > div > section",
+    );
+    const width = await (
+      await appFrame(page)
+    ).evaluate(() => document.documentElement.clientWidth);
+    expect(root.right - root.left).toBe(480);
+    expect(Math.abs(root.left - (width - root.right))).toBeLessThanOrEqual(1);
+    expect([body.left, body.right]).toEqual([root.left, root.right]);
+    expect(section.right - section.left).toBe(320);
   });
 
   test("open what a ReadMore cuts short, and cut it again, by keyboard", async ({
@@ -389,6 +516,187 @@ test.describe("a layout's own elements", () => {
   });
 });
 
+test.describe("parts with no Root around them", () => {
+  test("each load what they name, where the host lets the page load nothing itself", async ({
+    page,
+  }) => {
+    // Two works, each a Canvas of its own, as a comparison written by hand has them.
+    const canvas = (iiifContent: string, label: string) => ({
+      element: "section",
+      children: [{ part: "Canvas", props: { iiifContent, label } }],
+    });
+    await open(page, {
+      preview: {
+        layout: {
+          root: false,
+          parts: [
+            canvas(LOCAL_BOOK, "The first book"),
+            canvas(LOCAL_SECOND, "The second book"),
+          ],
+        },
+      },
+      ...AS_CLAUDE,
+    });
+    const { answer } = await answered(page);
+    expect(answer).toMatchObject({ ok: true, shown: true });
+    // Each names its own, so there is no sample to say it is shown over.
+    expect(JSON.stringify(answer.notes)).not.toContain("sample");
+    const viewer = app(page);
+    const figures = viewer.locator("figure.clover-canvas");
+    await expect(figures).toHaveCount(2);
+    for (const figure of await figures.all()) {
+      await figure.scrollIntoViewIfNeeded();
+      await expect(figure).toHaveAttribute("data-status", "ready", {
+        timeout: 30_000,
+      });
+    }
+    await expect(viewer.locator("#status")).not.toContainText("could not");
+  });
+
+  test("start level in a grid of the layout's own, as a template's would, their titles in the color asked for", async ({
+    page,
+  }) => {
+    // As a model wrote two photographs for a slide (2026-12-22): a title, a Canvas and two
+    // facts each, in a grid with nothing said of its spaces.
+    const work = (iiifContent: string, label: string) => ({
+      element: "section",
+      children: [
+        { part: "Label", props: { as: "h2", label } },
+        { part: "Canvas", props: { iiifContent, label } },
+        {
+          part: "Metadata",
+          props: {
+            value: [{ label: { en: ["Date"] }, value: { en: ["1904"] } }],
+          },
+        },
+      ],
+    });
+    const long =
+      "A second book, whose title runs on to more lines than the first one's in half of the frame";
+    await open(page, {
+      preview: {
+        layout: {
+          root: false,
+          styling: { accent: "#1b5e3f" },
+          parts: [
+            {
+              element: "div",
+              props: {
+                style: { display: "grid", gridTemplateColumns: "1fr 1fr" },
+              },
+              children: [work(LOCAL_BOOK, "A book"), work(LOCAL_SECOND, long)],
+            },
+          ],
+        },
+      },
+    });
+    expect((await answered(page)).answer).toMatchObject({ ok: true });
+    const viewer = app(page);
+    await expect(viewer.locator("figure.clover-canvas")).toHaveCount(2);
+    const titles = await boxes(page, "main h2");
+    const views = await boxes(page, "figure.clover-canvas");
+    const facts = await boxes(page, "main dl");
+    const words = await viewer.locator("main h2").evaluateAll((all) =>
+      all.map((title) => {
+        const range = document.createRange();
+        range.selectNodeContents(title);
+        return range.getBoundingClientRect().height;
+      }),
+    );
+    expect(words[1]).toBeGreaterThan(words[0] * 2);
+    expect(views[1].top).toBe(views[0].top);
+    expect(facts[1].top).toBe(facts[0].top);
+    // The works are farther from each other than each is from its own words.
+    const apart = views[1].left - views[0].right;
+    expect(apart).toBe(42);
+    expect(views[1].top - titles[1].bottom).toBeLessThan(apart);
+    expect(facts[0].top - views[0].bottom).toBeLessThan(apart);
+    // A color with no ground or text of a site's own is the titles' too.
+    for (const name of ["A book", long])
+      await expect(
+        viewer.getByRole("heading", { name, exact: true }),
+      ).toHaveCSS("color", "rgb(27, 94, 63)");
+    expect(await overflow(page)).toBe(0);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("ask the server for a Map's georeferences and its basemap, there too", async ({
+    page,
+  }) => {
+    await open(page, {
+      preview: {
+        layout: {
+          resource: LOCAL_PLACES,
+          root: false,
+          parts: [{ part: "Map" }],
+        },
+      },
+      ...AS_CLAUDE,
+    });
+    await expect(app(page).locator(".clover-geomap")).toBeVisible();
+    // Each asked by the page first, which the host refuses, then of the server. What the
+    // server reads of the web for it is no test's to answer, so its map is not waited for.
+    const asked = async () =>
+      (await sent(page)).reads.map((uri) => webRequestOf(uri)?.address);
+    await expect.poll(asked).toContain(LOCAL_PLACES);
+    await expect.poll(asked).toContain(BASEMAP);
+  });
+
+  test("tell the conversation what each shows, and the page where one shows nothing", async ({
+    page,
+  }) => {
+    // A book has no time to play, which a Timeline says in its place; Items that cannot
+    // load say nothing, so the page does.
+    const GONE = `${LOCAL}/none-at-this-address.json`;
+    await open(page, {
+      preview: {
+        layout: {
+          root: false,
+          parts: [
+            { part: "Timeline", props: { iiifContent: LOCAL_BOOK } },
+            { part: "Items", props: { iiifContent: GONE } },
+          ],
+        },
+      },
+    });
+    const viewer = app(page);
+    await expect(
+      viewer.locator("clover-timeline [data-status]").first(),
+    ).toHaveAttribute("data-status", "error");
+    await expect(viewer.locator("#status")).toContainText(
+      "These items could not be loaded.",
+    );
+    await expect
+      .poll(() => toldLast(page))
+      .toContain("could not show 2 of the 2 resources");
+  });
+});
+
+test("says what it has to say over a layout where the layout starts", async ({
+  page,
+}) => {
+  await open(page, {
+    preview: {
+      layout: { resource: LOCAL_VIDEO, parts: [titled, { part: "Body" }] },
+    },
+    ...AS_CLAUDE,
+  });
+  const status = app(page).locator("#status");
+  await expect(status).toHaveText(
+    "The video was loaded through the viewer's server.",
+  );
+  const starts = await (
+    await appFrame(page)
+  ).evaluate(() =>
+    ["#status", "clover-label > *"].map((selector) => {
+      const range = document.createRange();
+      range.selectNodeContents(document.querySelector(selector)!);
+      return Math.round(range.getBoundingClientRect().left);
+    }),
+  );
+  expect(Math.abs(starts[0] - starts[1])).toBeLessThanOrEqual(1);
+});
+
 test.describe("resources side by side", () => {
   const preview = {
     layout: {
@@ -412,7 +720,16 @@ test.describe("resources side by side", () => {
     await drawn(page, 2);
     const [first, second] = await boxes(page, "clover-root");
     expect(second.top).toBe(first.top);
-    expect(second.left - first.right).toBe(16);
+    // Farther from each other than from their own words.
+    expect(second.left - first.right).toBe(42);
+    // Each view starts where the other does, however many lines the titles over them take,
+    // the space under a title the same as over any view (`subgrid`).
+    const over = await boxes(page, "clover-root h2");
+    const views = await boxes(page, "clover-root clover-body");
+    expect(views[1].top).toBe(views[0].top);
+    const under = views[0].top - Math.max(...over.map(({ bottom }) => bottom));
+    // Each edge is rounded, so the two together are a pixel off at the most.
+    expect(Math.abs(under - 26)).toBeLessThanOrEqual(1);
     expect(await overflow(page)).toBe(0);
   });
 
@@ -684,9 +1001,10 @@ test.describe("a resource made in the conversation, as JSON", () => {
     await expect
       .poll(() => displayedWork(page))
       .toMatchObject({ type: "Manifest", label: BOOK_TITLE });
-    expect(await toldLast(page)).toMatch(
-      /^The user has navigated to this Manifest/,
-    );
+    // Said last, as the press is: it is the member the Root had open behind the grid too.
+    await expect
+      .poll(() => toldLast(page))
+      .toMatch(/^The user has navigated to this Manifest/);
     expect(await violations(page)).toEqual([]);
     // Closed, the grid again: the Collection, with its member loaded behind it.
     await viewer
@@ -1169,11 +1487,11 @@ test.describe("a layout fitted to the question", () => {
     const [body, side] = await boxes(page, "clover-body, clover-annotations");
     expect(side.left).toBeGreaterThanOrEqual(body.right);
     expect(side.top).toBeLessThan(body.bottom);
-    // Spaced as Clover's templates are (`space.ts`): the title `m` over the Split, and
+    // Spaced as Clover's templates are (`space.ts`): the title `l` over the Split, and
     // the list the region's inset from the bar, clear of the area its handle takes to
     // grab, as Default's Panel is from its Body, while the Body runs to the bar.
     const [title, split] = await boxes(page, "clover-label > *, clover-split");
-    expect(split.top - title.bottom).toBe(16);
+    expect(split.top - title.bottom).toBe(26);
     const inset = await viewer
       .locator("#annotations-pane")
       .evaluate((pane) =>
@@ -1182,6 +1500,61 @@ test.describe("a layout fitted to the question", () => {
     expect(inset).toBeCloseTo(25.888, 1);
     expect(side.left - body.right).toBeGreaterThanOrEqual(Math.floor(inset));
     expect(body.left).toBe(split.left);
+    expect(await overflow(page)).toBe(0);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("sets what a work's record says beside the Body, in a box the keyboard reaches and scrolls", async ({
+    page,
+  }) => {
+    // A record longer than the view beside it is tall, as a library's often is.
+    const work = fixture("0009-book-1");
+    const facts = Array.from({ length: 24 }, (_, at) => ({
+      label: { en: [`Fact ${at + 1}`] },
+      value: { en: ["What the catalog says of it."] },
+    }));
+    await open(page, {
+      preview: {
+        resource: { ...work, metadata: facts },
+        needs: ["what the library says about it"],
+      },
+    });
+    expect((await answered(page)).answer).toMatchObject({
+      ok: true,
+      shown: true,
+      fitted: { rule: "beside" },
+    });
+    await drawn(page);
+    const viewer = app(page);
+    // Its title once, over the view, and no picture of it again beside itself.
+    await expect(viewer.getByRole("heading", { name: BOOK_TITLE })).toHaveCount(
+      1,
+    );
+    await expect(viewer.locator("clover-panel")).toHaveCount(0);
+    const record = viewer.getByRole("group", { name: "Details", exact: true });
+    await expect(record.getByText("Fact 1", { exact: true })).toBeVisible();
+    const [body, side, view] = await boxes(
+      page,
+      "clover-body, clover-metadata, clover-split-pane:has(clover-body)",
+    ).then((all) => [all[1], all[2], all[0]]);
+    expect(side.left).toBeGreaterThanOrEqual(body.right);
+    // As tall as the view, however long the record is.
+    const pane = await record.evaluate((box) => ({
+      height: Math.round(box.getBoundingClientRect().height),
+      past: box.scrollHeight - box.clientHeight,
+    }));
+    expect(
+      Math.abs(pane.height - (view.bottom - view.top)),
+    ).toBeLessThanOrEqual(1);
+    expect(pane.past).toBeGreaterThan(200);
+    // Text takes no focus, so the box does, and what is past its foot is a key away.
+    await viewer.getByRole("separator").focus();
+    await page.keyboard.press("Tab");
+    await expect(record).toBeFocused();
+    await page.keyboard.press("PageDown");
+    await expect
+      .poll(() => record.evaluate((box) => box.scrollTop))
+      .toBeGreaterThan(50);
     expect(await overflow(page)).toBe(0);
     expect(await violations(page)).toEqual([]);
   });
@@ -1378,20 +1751,21 @@ test("moves nothing by itself where the system asks for less motion", async ({
 });
 
 /**
- * The figure shown over a view numbered by its place, as its style gives it: the text,
- * then what assistive technology is given of it, which is nothing. Firefox gives the
- * style as written, `attr(aria-label)`, where Chromium and WebKit give the text it comes
- * to, so the attribute is read in its place. It shows the figure and leaves it unread
+ * The figure shown over a view numbered by its place, by the cell it is in, as its style
+ * gives it: the text, then what assistive technology is given of it, which is nothing.
+ * Firefox gives the style as written, `attr(data-number)`, where Chromium and WebKit give
+ * the text it comes to, so the attribute is read in its place. It shows the figure and leaves it unread
  * all the same (2026-12-18: a screenshot of each browser, and Firefox's own
  * accessibility tree, the figure's text empty in the group named by it).
  */
 const shownOver = (view: Locator) =>
-  view.evaluate((element) =>
-    getComputedStyle(element, "::before").content.replace(
+  view.evaluate((element) => {
+    const cell = element.closest("[data-number]")!;
+    return getComputedStyle(cell, "::before").content.replace(
       /^attr\(\s*([\w-]+)\s*\)/,
-      (_, name: string) => JSON.stringify(element.getAttribute(name) ?? ""),
-    ),
-  );
+      (_, name: string) => JSON.stringify(cell.getAttribute(name) ?? ""),
+    );
+  });
 
 test.describe("resources side by side with the same label", () => {
   const preview = {
@@ -1715,7 +2089,7 @@ test.describe("a look the conversation asked for", () => {
     expect(failed).toBe(false);
     // The model is told the accent each theme wears.
     const [, darker] =
-      /^Styled as asked, in the host's theme: the accent #4e2a84 in a light view, and (#[0-9a-f]{6}), filling a control with #4e2a84, in a dark one\.$/.exec(
+      /^Styled as asked: the accent #4e2a84 in a light view, and (#[0-9a-f]{6}) in a dark one, where a control is filled with #4e2a84\.$/.exec(
         (answer.notes as string[])[0],
       )!;
     expect(darker).not.toBe("#4e2a84");
@@ -1760,7 +2134,7 @@ test.describe("a look the conversation asked for", () => {
     await expect(viewer.locator("clover-root, clover-viewer")).toHaveCount(0);
   });
 
-  test("is the page's CSS, in the code a client that shows no MCP Apps is given", async ({
+  test("is in the stylesheet of the code a client that shows no MCP Apps is given", async ({
     page,
   }) => {
     await open(page, {
@@ -1769,10 +2143,678 @@ test.describe("a look the conversation asked for", () => {
     });
     const { answer, view } = await answered(page);
     expect(view).toBeUndefined();
-    expect((answer.notes as string[])[0]).toMatch(
-      /^Styled as asked: the dark palette\. In a page it is the page's CSS: :root \{ color-scheme: dark; /,
+    expect((answer.notes as string[])[0]).toBe(
+      "Styled as asked: the dark palette.",
+    );
+    expect(answer.css).toContain(
+      ".clover-look {\n  color-scheme: dark;\n  background: #111113;",
     );
   });
+});
+
+/*
+ * What a layout sets on a part holds in HTML as in React (2026-12-22): there the part's
+ * element has its `style`, and what the part shows is inside it, with sizes, colors and a
+ * width of Clover's own.
+ */
+test.describe("a layout's own colors, sizes and places", () => {
+  const layout = {
+    resource: RECORD,
+    styling: { background: "#faf6ee", text: "#2b2118", accent: "#8a3b12" },
+    parts: [
+      {
+        element: "header",
+        props: {
+          id: "band",
+          style: { background: "#1b2a41", color: "#ffffff", padding: "1rem" },
+        },
+        children: [
+          { part: "Label", props: { as: "h2", style: { fontSize: "1rem" } } },
+        ],
+      },
+      { part: "Body" },
+      {
+        element: "div",
+        props: { id: "welcome", style: { textAlign: "center" } },
+        // The record has no summary: these are the page's words.
+        children: [
+          {
+            part: "Summary",
+            props: {
+              value: { en: ["A few words of welcome, in the middle."] },
+            },
+          },
+        ],
+      },
+      {
+        element: "div",
+        props: {
+          id: "line",
+          style: {
+            height: 3,
+            background: "linear-gradient(to right, #8a3b12, #faf6ee)",
+          },
+        },
+      },
+      { part: "PanelToggle", props: { controls: "facts" } },
+      {
+        element: "aside",
+        props: { id: "facts", style: { display: "flex", padding: "1rem" } },
+        children: [{ part: "Metadata", props: { style: { fontSize: 20 } } }],
+      },
+    ],
+  };
+
+  for (const where of ["in the conversation", "on the page exported"] as const)
+    test(`hold ${where}`, async ({ page }) => {
+      let view: Page | Frame = page;
+      if (where === "in the conversation") {
+        await open(page, { preview: { layout } });
+        expect((await answered(page)).answer).toMatchObject({ ok: true });
+        view = await appFrame(page);
+      } else expect(await exported(page, layout, 900)).toEqual([]);
+
+      const title = view.locator("#band :is(h1, h2)");
+      await expect(title).toHaveText(RECORD_TITLE);
+      // The size it was given, and its band's color, on which the accent does not read.
+      await expect(title).toHaveCSS("font-size", "16px");
+      await expect(title).toHaveCSS("color", "rgb(255, 255, 255)");
+      const facts = view.locator("#facts");
+      await expect(facts.locator("dd").first()).toHaveCSS("font-size", "20px");
+      // The label is a part of its value's size, as `--clover-text-s` is of the page's.
+      const line = view.locator("#line");
+      await expect(line).toHaveCSS("background-image", /^linear-gradient/);
+      expect((await line.boundingBox())!.height).toBe(3);
+
+      // Centered words are in the middle of their box, whatever width they are held to.
+      const off = await view.evaluate(() => {
+        const box = document.querySelector("#welcome")!;
+        const range = document.createRange();
+        range.selectNodeContents(
+          box.querySelector(".clover-summary, clover-summary")!,
+        );
+        const middle = ({ left, right }: DOMRect) => (left + right) / 2;
+        return (
+          middle(range.getBoundingClientRect()) -
+          middle(box.getBoundingClientRect())
+        );
+      });
+      expect(Math.abs(off)).toBeLessThanOrEqual(2);
+
+      // What a toggle hides goes, however its box lays out what it holds.
+      const toggle = view.getByRole("button", { name: "More information" });
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      await toggle.click();
+      await expect(facts).toBeHidden();
+      await toggle.click();
+      await expect(facts).toBeVisible();
+      await expect(facts).toHaveCSS("display", "flex");
+      if (where === "in the conversation")
+        expect(await violations(page)).toEqual([]);
+    });
+
+  /*
+   * On a band Clover's colors do not read on, its links and the format after one take the
+   * band's, and a height a part is given is what it shows' too: each ran on over what
+   * came next, as in HTML its element alone had it (2026-12-22).
+   */
+  for (const where of ["in the conversation", "on the page exported"] as const)
+    test(`hold a band's links and a part's height ${where}`, async ({
+      page,
+    }) => {
+      const held = { style: { height: 240 } };
+      const layout = {
+        resource: LOCAL_PLACES,
+        parts: [
+          { part: "Label", props: { as: "h2" } },
+          {
+            element: "footer",
+            props: {
+              id: "band",
+              style: { background: "#4e2a84", color: "#ffffff" },
+            },
+            children: [
+              {
+                part: "SeeAlso",
+                props: {
+                  value: [
+                    {
+                      id: "https://example.org/record.json",
+                      type: "Dataset",
+                      format: "application/json",
+                      label: { en: ["Its record"] },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          { part: "Map", props: held },
+          { part: "Panel", props: { ...held, sections: ["about"] } },
+          {
+            part: "Thumbnail",
+            props: { of: "canvas", style: { height: 80 } },
+          },
+          { element: "div", props: { id: "after" }, children: [titled] },
+        ],
+      };
+      let view: Page | Frame = page;
+      if (where === "in the conversation") {
+        await open(page, { preview: { layout } });
+        expect((await answered(page)).answer).toMatchObject({ ok: true });
+        view = await appFrame(page);
+      } else await exported(page, layout, 900);
+      await expect(view.locator("#band a")).toHaveText("Its record");
+      for (const words of ["#band a", "#band .clover-link-format"])
+        await expect(view.locator(words)).toHaveCSS(
+          "color",
+          "rgb(255, 255, 255)",
+        );
+      // In from the edges of its ground, which it was given no room inside.
+      await expect(view.locator("#band")).toHaveCSS("padding-top", "25.888px");
+
+      // Reached by the keyboard, a link is ringed in its own color.
+      await view.locator("#band a").focus();
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      const link = view.locator("#band a");
+      if (await link.evaluate((each) => each === document.activeElement))
+        await expect(link).toHaveCSS("outline", "rgb(255, 255, 255) solid 2px");
+
+      await expect(view.locator(".clover-geomap")).toBeVisible();
+      await expect(view.locator(".clover-panel dt").first()).toBeAttached();
+      const at = async (selector: string) =>
+        (await view.locator(selector).first().boundingBox())!;
+      for (const shown of [".clover-geomap", ".clover-panel"])
+        expect((await at(shown)).height, shown).toBeCloseTo(240, 2);
+      const picture = await at("img.clover-thumbnail");
+      expect(picture.height).toBeCloseTo(80, 2);
+      // Nothing of it lies over what follows it.
+      const foot = async (selector: string) => {
+        const { y, height } = await at(selector);
+        return y + height;
+      };
+      expect(await foot(".clover-geomap")).toBeLessThanOrEqual(
+        (await at(".clover-panel")).y,
+      );
+      expect(await foot("img.clover-thumbnail")).toBeLessThanOrEqual(
+        (await at("#after")).y,
+      );
+      // The Panel's section is in it, and scrolls there where it is longer.
+      const section = await at(".clover-sections-panel:not([hidden])");
+      expect(section.y + section.height).toBeLessThanOrEqual(
+        (await foot(".clover-panel")) + 1,
+      );
+      if (where === "in the conversation")
+        expect(await violations(page)).toEqual([]);
+    });
+
+  // A view by itself is as tall as the Body where nothing says how tall it is, and ran past
+  // the edge of a box that did (2026-12-23).
+  for (const where of ["in the conversation", "on the page exported"] as const)
+    test(`fill the box a view is given ${where}, and no more`, async ({
+      page,
+    }) => {
+      const layout = {
+        resource: LOCAL_BOOK,
+        parts: [
+          {
+            element: "div",
+            props: { style: { height: 320 } },
+            children: [{ part: "Canvas" }],
+          },
+          {
+            element: "div",
+            props: { style: { height: "15rem", maxWidth: "30rem" } },
+            children: [{ part: "Body" }],
+          },
+          { element: "div", props: { id: "after" }, children: [titled] },
+        ],
+      };
+      let view: Page | Frame = page;
+      if (where === "in the conversation") {
+        await open(page, { preview: { layout } });
+        expect((await answered(page)).answer).toMatchObject({ ok: true });
+        view = await appFrame(page);
+      } else expect(await exported(page, layout, 900)).toEqual([]);
+      const at = async (selector: string) =>
+        (await view.locator(selector).boundingBox())!;
+      await expect(view.locator("clover-body canvas").first()).toBeVisible();
+      const canvas = await at("clover-canvas");
+      const body = await at("clover-body");
+      expect(canvas.height).toBeCloseTo(320, 1);
+      expect(body.height).toBeCloseTo(240, 1);
+      expect(canvas.y + canvas.height).toBeLessThanOrEqual(body.y);
+      expect(body.y + body.height).toBeLessThanOrEqual((await at("#after")).y);
+    });
+
+  test("leave an annotation's edges and its words to be read over any picture", async ({
+    page,
+  }) => {
+    // A yellow like the picture's own, under an annotation's edges and its popover.
+    await open(page, {
+      preview: {
+        resource: LOCAL_BOOK,
+        styling: { background: "#ffe600", text: "#1a1d1e" },
+        annotations: [{ text: "The frontispiece.", canvas: 2, region: REGION }],
+      },
+    });
+    const frame = await appFrame(page);
+    const mark = frame
+      .locator(".clover-canvas-annotation, .clover-canvas-annotation-shape")
+      .first();
+    await expect(mark).toBeAttached();
+    expect(
+      await mark.evaluate((element) => {
+        const styles = getComputedStyle(element);
+        return ["primary", "secondary"].map((name) =>
+          styles.getPropertyValue(`--clover-color-${name}`).trim(),
+        );
+      }),
+    ).toEqual(["#1a1d1e", "#fff"]);
+  });
+});
+
+/*
+ * A story whose picture goes to each place as its words are read (`Passage`), given as a
+ * plain list: in a conversation it scrolls in a window of its own, as its frame is as tall
+ * as what it holds and never scrolls; on a page of its own, the page does.
+ */
+test.describe("a story that follows the scroll", () => {
+  const told = (says: string, target?: string, manifestId?: string) => ({
+    part: "Passage",
+    ...((target || manifestId) && {
+      props: { ...(manifestId && { manifestId }), ...(target && { target }) },
+    }),
+    children: [{ part: "Value", props: { as: "p", value: says } }],
+  });
+  const STORY = {
+    resource: RECORD,
+    parts: [
+      titled,
+      { part: "Body" },
+      told("John Dee stands before the Queen, his robe open."),
+      told("The Queen watches from her chair.", "#xywh=300,350,520,620"),
+      told("Two lions lie at her courtiers' feet.", "#xywh=900,300,500,700"),
+      told("The whole of it was painted long after both had died."),
+      { part: "RequiredStatement" },
+    ],
+  };
+
+  /** Waits until a box's scroll has come to rest: where it is for a fifth of a second. */
+  const atRest = (box: Locator) =>
+    box.evaluate(
+      (element) =>
+        new Promise<void>((done) => {
+          let at = element.scrollTop;
+          let since = performance.now();
+          const look = () => {
+            if (element.scrollTop !== at) {
+              at = element.scrollTop;
+              since = performance.now();
+            }
+            if (performance.now() - since > 200) done();
+            else requestAnimationFrame(look);
+          };
+          look();
+        }),
+    );
+
+  /** What is read, by its number among the passages, and where the picture has gone. */
+  const now = (view: Page | Frame) =>
+    view.evaluate(() => {
+      const passages = [...document.querySelectorAll(".clover-passage")];
+      // None for a moment, as another work of the story's loads.
+      const picture = document
+        .querySelector("figure.clover-canvas")
+        ?.getBoundingClientRect();
+      const scroller =
+        document.querySelector("main[data-window]") ??
+        document.scrollingElement!;
+      const within =
+        scroller === document.scrollingElement
+          ? { top: 0, bottom: innerHeight }
+          : scroller.getBoundingClientRect();
+      return {
+        read: passages.findIndex((each) => each.hasAttribute("data-current")),
+        // Whether all of the picture is in what scrolls.
+        inSight:
+          !!picture &&
+          picture.top >= within.top - 1 &&
+          picture.bottom <= within.bottom + 1,
+      };
+    });
+
+  for (const width of [900, 320])
+    test(`scrolls in its own window in a frame ${width} pixels wide, its picture in sight`, async ({
+      page,
+    }) => {
+      await open(page, { preview: { layout: STORY }, width });
+      expect((await answered(page)).answer).toMatchObject({
+        ok: true,
+        shown: true,
+      });
+      await drawn(page);
+      const view = await appFrame(page);
+      const story = view.getByRole("main", { name: "Story" });
+      // Its frame is as tall as its window, and nothing of it runs past that.
+      const { frame, past } = await view.evaluate(() => ({
+        frame: innerHeight,
+        past: document.documentElement.scrollHeight - innerHeight,
+      }));
+      expect(frame).toBeLessThan(900);
+      expect(past).toBeLessThanOrEqual(0);
+      expect(await overflow(page)).toBe(0);
+      await expect.poll(() => now(view)).toEqual({ read: 0, inSight: true });
+
+      /*
+       * By the keyboard, to its end and back: the picture stays, and what is read moves. A
+       * key's scroll glides, and what it goes to is read before it ends. The browser drops
+       * a key pressed as it ends, on any page (Chromium: 52 of 56), and in WebKit a scroll
+       * by script is taken back, so each waits for the one before to come to rest.
+       */
+      await story.focus();
+      for (const [key, read] of [
+        ["End", 3],
+        ["Home", 0],
+      ] as const) {
+        await page.keyboard.press(key);
+        await expect.poll(() => now(view)).toEqual({ read, inSight: true });
+        await expect
+          .poll(() =>
+            story.evaluate(
+              (box, key) =>
+                Math.round(
+                  key === "Home"
+                    ? box.scrollTop
+                    : box.scrollHeight - box.clientHeight - box.scrollTop,
+                ),
+              key,
+            ),
+          )
+          .toBeLessThanOrEqual(1);
+        await atRest(story);
+      }
+
+      // Each passage read is where its words can be: never under the picture.
+      for (const at of [1, 2]) {
+        await view.evaluate((at) => {
+          document
+            .querySelectorAll(".clover-passage")
+            [at].scrollIntoView({ block: "start" });
+        }, at);
+        await expect.poll(() => now(view)).toEqual({ read: at, inSight: true });
+        const covered = await view.evaluate((at) => {
+          const words = document
+            .querySelectorAll(".clover-passage p")
+            [at].getBoundingClientRect();
+          const over = document.elementFromPoint(words.left + 4, words.top + 4);
+          return !over?.closest(".clover-passage");
+        }, at);
+        expect(covered).toBe(false);
+      }
+      expect(await violations(page)).toEqual([]);
+    });
+
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+  ])
+    test(`scrolls with the page it is exported to, ${width} pixels wide`, async ({
+      page,
+    }) => {
+      expect(await exported(page, STORY, width)).toEqual([]);
+      await page.setViewportSize({ width, height });
+      await expect(page.locator("figure.clover-canvas")).toHaveAttribute(
+        "data-status",
+        "ready",
+      );
+      // At its top the title is over the picture, whose foot may be past the window's.
+      await expect.poll(() => now(page)).toMatchObject({ read: 0 });
+      for (const at of [1, 2, 3]) {
+        await page.evaluate((at) => {
+          document
+            .querySelectorAll(".clover-passage")
+            [at].scrollIntoView({ block: "start" });
+        }, at);
+        await expect.poll(() => now(page)).toEqual({ read: at, inSight: true });
+      }
+      // What comes after it is reached, and the credit is not under the picture.
+      await page.keyboard.press("End");
+      await expect(page.locator("clover-required-statement")).toBeInViewport();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - innerWidth,
+        ),
+      ).toBe(0);
+    });
+
+  /*
+   * A story of two works: each opens as its passages are come to, and its credit, under the
+   * picture, stays in sight with it and is always the one shown.
+   */
+  const PHOTOGRAPH = `${LOCAL}/0007-string-formats.json`;
+  const WORKS = {
+    resource: RECORD,
+    parts: [
+      { part: "Body" },
+      { part: "RequiredStatement" },
+      told("John Dee stands before the Queen, his robe open."),
+      told("The Queen watches from her chair.", "#xywh=300,350,520,620"),
+      told("In Göttingen, a square.", undefined, PHOTOGRAPH),
+      told("People cross it.", "#xywh=1000,1200,1400,1000"),
+      told("And back to the Queen.", "#xywh=300,350,520,620", RECORD),
+    ],
+  };
+  const DEE = "Wellcome Collection";
+  const GOTTINGEN = "Glen Robson";
+  /** What is read, whether the picture and its credit are in sight, and whose credit it is. */
+  const credited = async (view: Page | Frame) => ({
+    ...(await now(view)),
+    ...(await view.evaluate(
+      (names) => {
+        const credit = document.querySelector("clover-required-statement")!;
+        const { top, bottom, height } = credit.getBoundingClientRect();
+        const within = document
+          .querySelector("main[data-window]")
+          ?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight };
+        const says = credit.textContent!;
+        return {
+          credits: names.find((name) => says.includes(name)) ?? says,
+          creditInSight:
+            height > 0 && top >= within.top - 1 && bottom <= within.bottom + 1,
+        };
+      },
+      [DEE, GOTTINGEN],
+    )),
+  });
+  const reads = (read: number, credits: string) => ({
+    read,
+    inSight: true,
+    credits,
+    creditInSight: true,
+  });
+  const goTo = (view: Page | Frame, at: number) =>
+    view.evaluate((at) => {
+      document
+        .querySelectorAll(".clover-passage")
+        [at].scrollIntoView({ block: "center" });
+    }, at);
+
+  for (const width of [900, 320])
+    test(`goes from work to work in a frame ${width} pixels wide, each with its credit in sight`, async ({
+      page,
+    }) => {
+      await open(page, { preview: { layout: WORKS }, width });
+      expect((await answered(page)).answer).toMatchObject({
+        ok: true,
+        shown: true,
+        works: [
+          {
+            address: PHOTOGRAPH,
+            untrusted: true,
+            canvases: [{ canvas: 1, width: 4032, height: 3024 }],
+          },
+        ],
+      });
+      await drawn(page);
+      const view = await appFrame(page);
+      for (const [at, credit] of [
+        [0, DEE],
+        [1, DEE],
+        [2, GOTTINGEN],
+        [3, GOTTINGEN],
+        [4, DEE],
+        [2, GOTTINGEN],
+        [0, DEE],
+      ] as const) {
+        await goTo(view, at);
+        await expect
+          .poll(() => credited(view), { timeout: 15_000 })
+          .toEqual(reads(at, credit));
+      }
+      expect(await overflow(page)).toBe(0);
+      expect(await violations(page)).toEqual([]);
+    });
+
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+  ])
+    test(`goes from work to work on the page it is exported to, ${width} pixels wide`, async ({
+      page,
+    }) => {
+      expect(await exported(page, WORKS, width)).toEqual([]);
+      await page.setViewportSize({ width, height });
+      await expect(page.locator("figure.clover-canvas")).toHaveAttribute(
+        "data-status",
+        "ready",
+      );
+      for (const [at, credit] of [
+        [1, DEE],
+        [3, GOTTINGEN],
+        [4, DEE],
+        [2, GOTTINGEN],
+      ] as const) {
+        await goTo(page, at);
+        await expect
+          .poll(() => credited(page), { timeout: 15_000 })
+          .toEqual(reads(at, credit));
+      }
+    });
+
+  test("goes to each place at once where the system asks for less motion", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, { preview: { layout: STORY }, width: 900 });
+    await drawn(page);
+    const view = await appFrame(page);
+    await expect.poll(() => now(view)).toEqual({ read: 0, inSight: true });
+    // The first the view is seen to move, it is at the passage's place: no glide.
+    const { x, y, w, h } = await view.evaluate(async () => {
+      const passage = document.querySelectorAll(".clover-passage")[1];
+      const frame = () => new Promise((then) => requestAnimationFrame(then));
+      const root = document.querySelector("clover-root") as unknown as {
+        clover: {
+          viewport: {
+            get: () => {
+              region: { x: number; y: number; w: number; h: number };
+            };
+          };
+        };
+      };
+      const at = () => root.clover.viewport.get().region;
+      const before = JSON.stringify(at());
+      passage.scrollIntoView({ block: "start" });
+      while (JSON.stringify(at()) === before) await frame();
+      return at();
+    });
+    // All of the place is in it, as large as the view holds it, and never past the picture.
+    expect(x).toBeLessThanOrEqual(300);
+    expect(x + w).toBeGreaterThanOrEqual(300 + 520);
+    expect(y).toBeLessThanOrEqual(350);
+    expect(y + h).toBeGreaterThanOrEqual(350 + 620);
+    expect(Math.max(520 / w, 620 / h)).toBeGreaterThan(0.97);
+  });
+});
+
+/*
+ * A height in shares of the window (`80vh`), as a page has them: a conversation's frame is
+ * as tall as what it holds, so such a box grew with its frame, without end.
+ */
+/*
+ * Written as pages are every day, a view had no picture in it, or a sliver of one
+ * (2026-12-23): bare in a row, told to be all of a height nothing gives, or to grow into
+ * one. Each is as large as a view needs, 16rem or more (`docs/lib/compose/room.ts`).
+ */
+test("gives a view room wherever a layout puts it", async ({ page }) => {
+  const row = { display: "flex" };
+  const column = { display: "flex", flexDirection: "column" };
+  const words = { part: "Metadata" };
+  for (const [name, parts] of Object.entries({
+    "bare in a row": [
+      {
+        element: "div",
+        props: { style: row },
+        children: [{ part: "Body" }, words],
+      },
+    ],
+    "all of a height nothing gives": [
+      { part: "Body", props: { style: { height: "100%" } } },
+      words,
+    ],
+    "growing into one": [
+      {
+        element: "div",
+        props: { style: column },
+        children: [{ part: "Body", props: { style: { flex: 1 } } }, words],
+      },
+    ],
+  }))
+    for (const width of [900, 360]) {
+      await open(page, {
+        preview: { layout: { resource: RECORD, parts: [titled, ...parts] } },
+        width,
+      });
+      await drawn(page);
+      const [body] = await boxes(page, "clover-body");
+      const said = `${name}, ${width} pixels wide`;
+      expect(body.bottom - body.top, said).toBeGreaterThanOrEqual(255);
+      expect(body.right - body.left, said).toBeGreaterThanOrEqual(255);
+      expect(await overflow(page), said).toBe(0);
+    }
+});
+
+test("keeps a layout with a height in shares of the window to a window of its own", async ({
+  page,
+}) => {
+  await open(page, {
+    preview: {
+      layout: {
+        resource: RECORD,
+        parts: [
+          titled,
+          { part: "Body", props: { style: { height: "80vh" } } },
+          { part: "Metadata" },
+        ],
+      },
+    },
+    width: 900,
+  });
+  await drawn(page);
+  const view = await appFrame(page);
+  const tall = () => view.evaluate(() => innerHeight);
+  await expect.poll(tall).toBeLessThan(900);
+  const settled = await tall();
+  await page.waitForTimeout(500);
+  expect(await tall()).toBe(settled);
+  // What is past its foot is a scroll away, by the keyboard too.
+  const box = view.locator("main[data-window]");
+  await box.focus();
+  await page.keyboard.press("End");
+  await expect(view.locator("clover-metadata")).toBeInViewport();
+  expect(await violations(page)).toEqual([]);
 });
 
 /*
@@ -1781,13 +2823,11 @@ test.describe("a look the conversation asked for", () => {
  * 2026-12-21). Clover's release, which a page loads from jsDelivr, is this build.
  */
 test.describe("the layout on screen, exported as the answer gives it", () => {
-  /** A page of the test host's own, as a person opens the file they saved. */
-  const EXPORTED = "/exported/index.html";
-
   /**
    * What the view is to a reader: its parts in order, each with what it says. Views side
    * by side are numbered by a conversation, each a group so named, its landmarks after it
-   * ("Items 1 / 2"), and named by a page as it likes: here as they read without.
+   * ("Items 1 / 2"), and named by a page as it likes: here as they read without. The
+   * title is a page's own `h1`, where a conversation's frame has it as an `h2`.
    */
   const read = async (view: Locator) => {
     const lines: string[] = [];
@@ -1801,17 +2841,19 @@ test.describe("the layout on screen, exported as the answer gives it", () => {
       // Full screen is a page's to give, never a conversation's (`NO_FULL_SCREEN`).
       if (/^\s*- button "Full screen"/.test(line)) continue;
       lines.push(
-        (group ? line.slice(2) : line).replace(/ \d \/ \d"(?=:?$)/, '"'),
+        (group ? line.slice(2) : line)
+          .replace(/ \d \/ \d"(?=:?$)/, '"')
+          .replace(/ \[level=1\]$/, " [level=2]"),
       );
     }
     return lines;
   };
 
   /**
-   * And how it lies on the page: the edges of each title and each Body, across it; the
-   * space between the two, which the layout gives (`space.ts`), down it; and the margins
-   * of each heading and paragraph, Clover's own. A Body's height is the frame's to give,
-   * or the window's.
+   * And how it lies on the page: the edges of each title and each Body, across the room
+   * the page gives it; the space between the two, which the layout gives (`space.ts`),
+   * down it; and the margins of each heading and paragraph, Clover's own. A Body's height
+   * is the frame's to give, or the window's.
    */
   const lies = (page: Frame | Page) =>
     page.evaluate(() => {
@@ -1819,12 +2861,16 @@ test.describe("the layout on screen, exported as the answer gives it", () => {
         [...document.querySelectorAll(`main ${selector}`)].map((element) =>
           element.getBoundingClientRect(),
         );
-      const titles = boxes("h2");
+      const titles = boxes(":is(h1, h2)");
       const bodies = boxes("figure.clover-canvas");
+      const main = document.querySelector("main")!;
+      const from =
+        main.getBoundingClientRect().left +
+        parseFloat(getComputedStyle(main).paddingLeft);
       return {
         across: [...titles, ...bodies].map(({ left, right }) => [
-          Math.round(left),
-          Math.round(right),
+          Math.round(left - from),
+          Math.round(right - from),
         ]),
         between: bodies.map(({ top }, at) =>
           Math.round(top - titles[at].bottom),
@@ -1872,42 +2918,22 @@ test.describe("the layout on screen, exported as the answer gives it", () => {
       const frame = await appFrame(page);
       const lay = await lies(frame);
       expect(lay.across).toHaveLength(2 * count);
-      const width = await frame.evaluate(() => innerWidth);
-
-      const result = await page.request.get("/tool.json", {
-        params: {
-          name: "clover_export_layout",
-          arguments: JSON.stringify({
-            // A layout shown as the call gave it is not given back: the model has it.
-            layout: answer.layout ?? ("layout" in preview && preview.layout),
-            title: "What was shown",
-            formats: ["html"],
-          }),
-        },
-      });
-      const { files } = JSON.parse((await result.json()).content[0].text);
-      expect(files.map(({ path }: { path: string }) => path)).toEqual([
-        "index.html",
+      // The window that gives the layout as much room as the frame did: a page has more of
+      // it around a layout of parts, a twentieth of its width on each side, here.
+      const [width, room] = await frame.evaluate(() => [
+        innerWidth,
+        parseFloat(
+          getComputedStyle(document.querySelector("main")!).paddingLeft,
+        ),
       ]);
-      await page.route(`**${EXPORTED}`, (route) =>
-        route.fulfill({ contentType: "text/html", body: files[0].content }),
+      const wide = room ? Math.round((width - 2 * room) / 0.9) : width;
+
+      // A layout shown as the call gave it is not given back: the model has it.
+      const errors = await exported(
+        page,
+        answer.layout ?? ("layout" in preview && preview.layout),
+        wide,
       );
-      await page.route(/^https:\/\/cdn\.jsdelivr\.net\//, (route) => {
-        const [, path] = /\/@nulib\/clover@[^/]+\/(dist\/[\w./-]+)$/.exec(
-          route.request().url(),
-        )!;
-        return route.fulfill({
-          contentType: path.endsWith(".css") ? "text/css" : "text/javascript",
-          headers: { "Access-Control-Allow-Origin": "*" },
-          body: readFileSync(resolve(__dirname, "../../..", path)),
-        });
-      });
-      const errors: string[] = [];
-      page.on("pageerror", ({ message }) => errors.push(message));
-      // A window as wide as the conversation's frame, and tall enough not to scroll.
-      await page.setViewportSize({ width, height: 2000 });
-      await page.goto(EXPORTED);
-      await expect(page).toHaveTitle("What was shown");
       const main = page.locator("main > *");
       await expect(main.locator("figure.clover-canvas")).toHaveCount(count);
       await expect.poll(() => read(main)).toEqual(shown);

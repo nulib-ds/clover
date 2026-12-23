@@ -17,6 +17,8 @@ export interface Target {
   time?: number;
   /** Start playback on arrival (auto-advance from the previous Canvas). */
   autoplay?: boolean;
+  /** Glide to the region, where the reader does not ask for less motion, not cut to it. */
+  glide?: boolean;
 }
 
 export interface ResolvedContentState {

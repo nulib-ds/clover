@@ -2,7 +2,11 @@
 
 import React, { useEffect, useRef, useState } from "react";
 
-import { DrawnLayout, useClover } from "docs/components/Clover4/DrawnLayout";
+import {
+  Beside,
+  DrawnLayout,
+  useClover,
+} from "docs/components/Clover4/DrawnLayout";
 import { ExampleSwitch } from "docs/components/Clover4/ExampleSwitch";
 import {
   FRAME_HEIGHTS,
@@ -25,7 +29,7 @@ import {
 import { type Layout, isViewer } from "docs/lib/compose/layout";
 import { structureRead } from "docs/lib/compose/read-resource";
 import type { Structure } from "docs/lib/compose/structure";
-import { BESIDE } from "docs/lib/compose/write";
+import { asksForWords } from "docs/lib/compose/suggest";
 import { EXAMPLE, example } from "docs/lib/example";
 import { useRouter } from "docs/lib/router";
 import styles from "./FitQuestions.module.css";
@@ -86,7 +90,9 @@ function useFitted(question: FitQuestion) {
     )
       .then(async (answers) => {
         const structures = await Promise.all(
-          answers.map((json) => structureRead(json)),
+          answers.map((json) =>
+            structureRead(json, { words: asksForWords(question.needs) }),
+          ),
         );
         if (!live) return;
         const read = urls.map((url, at) => ({ url, json: answers[at] }));
@@ -250,17 +256,16 @@ function Drawn({ layout }: { layout: Layout }) {
       />
     );
   return (
-    <div style={BESIDE}>
+    <Beside layout={layout}>
       {layout.resources.map((url) => (
-        <div key={url}>
-          <DrawnLayout
-            layout={layout}
-            loaded={loaded}
-            url={url}
-            viewerStyle={FRAME_HEIGHTS}
-          />
-        </div>
+        <DrawnLayout
+          key={url}
+          layout={layout}
+          loaded={loaded}
+          url={url}
+          viewerStyle={FRAME_HEIGHTS}
+        />
       ))}
-    </div>
+    </Beside>
   );
 }

@@ -167,6 +167,7 @@ export const BODY_DRAWS: readonly string[] = ["Canvas", "Timeline", "Scene"];
 const HOLDS: Record<string, "anything" | "one element" | readonly string[]> = {
   Body: ["PanelToggle"],
   Inset: "anything",
+  Passage: "anything",
   Provider: ["Logo"],
   ReadMore: "one element",
   SplitPane: "anything",
@@ -184,6 +185,7 @@ const DOCUMENTED_ON: Record<string, string> = {
   Language: "/docs/i18n#placing-the-toggle",
   Next: "/docs/items#one-at-a-time",
   PanelToggle: "/docs/panel#showing-and-hiding-it",
+  Passage: "/docs/composing/customizing#a-story-that-follows-the-scroll",
   Position: "/docs/items#one-at-a-time",
   Previous: "/docs/items#one-at-a-time",
   ReadMore: "/docs/composing/customizing#long-values",
@@ -222,6 +224,21 @@ const OPENS_AT: Record<string, readonly string[]> = {
   "clover-panel": ["value"],
   "clover-root": ["canvasId", "manifestId"],
 };
+
+/**
+ * The parts that fill what they are in, with no size of their own in React: a view by
+ * itself, which its page puts in a box (`content/docs/canvas.mdx`). In HTML its element is
+ * that box, as tall as the Body where it is given no height (`VIEW_HEIGHT`). From the
+ * elements' own styles, which `catalog.test.ts` reads.
+ */
+export const FILLS: ReadonlySet<string> = new Set([
+  "Canvas",
+  "Timeline",
+  "Scene",
+]);
+
+/** How tall that is. */
+export const VIEW_HEIGHT = "var(--clover-body-height, 60vh)";
 
 /** An element's part: `clover-required-statement` is `RequiredStatement`. */
 export const partName = (tag: string) =>

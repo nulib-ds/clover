@@ -119,6 +119,25 @@ const LAYOUTS: [name: string, layout: unknown][] = [
     "parts with no Root",
     { resource: ADDRESS, root: false, parts: [{ part: "Canvas" }] },
   ],
+  [
+    "two works in a grid of the layout's own, with no Root",
+    {
+      root: false,
+      parts: [
+        {
+          element: "div",
+          props: { style: { display: "grid" } },
+          children: [ADDRESS, OTHER].map((iiifContent) => ({
+            element: "section",
+            children: [
+              { part: "Label", props: { as: "h2", label: "A title" } },
+              { part: "Canvas", props: { iiifContent } },
+            ],
+          })),
+        },
+      ],
+    },
+  ],
 ];
 
 describe("a checked layout as the elements the viewer app builds", () => {
@@ -135,11 +154,15 @@ describe("a checked layout as the elements the viewer app builds", () => {
       elements: [
         {
           tag: "clover-root",
-          attrs: { "iiif-content": ADDRESS, language: "fr" },
+          attrs: {
+            "iiif-content": ADDRESS,
+            language: "fr",
+            class: "clover-layout",
+          },
           style: [
             ["display", "flex"],
             ["flex-direction", "column"],
-            ["gap", "var(--clover-space-m)"],
+            ["gap", "var(--clover-space-l)"],
           ],
           children: [
             {
@@ -148,21 +171,48 @@ describe("a checked layout as the elements the viewer app builds", () => {
               children: [{ tag: "clover-label", attrs: { as: "h2" } }],
             },
             {
-              tag: "clover-body",
-              attrs: { controls: "false", placeholder: "" },
+              // The pager and the view it moves, together (`space.ts`).
+              tag: "div",
+              attrs: { class: "clover-group" },
+              style: [
+                ["display", "flex"],
+                ["flex-direction", "column"],
+              ],
+              children: [
+                {
+                  tag: "clover-body",
+                  attrs: { controls: "false", placeholder: "" },
+                },
+                {
+                  tag: "clover-items",
+                  attrs: { layout: "pager", size: "small" },
+                },
+              ],
             },
-            { tag: "clover-items", attrs: { layout: "pager", size: "small" } },
             {
+              // Words that scroll, which the keyboard's focus reaches (`space.ts`).
               tag: "aside",
+              attrs: { tabindex: "0", "aria-label": "Details" },
               style: [
                 ["height", "300px"],
                 ["overflow", "auto"],
                 ["line-height", "1.5"],
                 ["margin", "0"],
               ],
+              // A box held to a height spaces its parts from inside.
               children: [
-                { tag: "clover-metadata" },
-                { tag: "clover-required-statement" },
+                {
+                  tag: "div",
+                  attrs: { class: "clover-group" },
+                  style: [
+                    ["display", "flex"],
+                    ["flex-direction", "column"],
+                  ],
+                  children: [
+                    { tag: "clover-metadata" },
+                    { tag: "clover-required-statement" },
+                  ],
+                },
               ],
             },
           ],

@@ -33,8 +33,9 @@
  * dark theme, its ground where Clover's colors hold on it, and its font (Mat,
  * 2026-12-11: "Follow Claude's theme", "can you follow claude font as well"). A look of
  * another kind is the person's to ask for, in their prompt: `styling` carries it (a
- * palette, an accent, a font), resolved and held to WCAG's contrast (`restyle.ts`), and
- * nothing here chooses one that was not asked for.
+ * theme, an accent, a ground, a font), resolved and held to WCAG's contrast (the engine's
+ * `look.ts`), and nothing here chooses one that was not asked for. It goes with the layout
+ * the model is given back, so its code and its export wear what was shown.
  *
  * The answer says how large each Canvas shown is, and how long (`sizesOf`, `places.ts`;
  * 2026-12-21): a region measured on a smaller copy of a picture holds, and lands on the
@@ -56,15 +57,18 @@ import {
   type ToolDefinition,
   type Fitted,
   type ReadJson,
+  type Restyled,
   CLOVER,
   CLOVER_OPENS,
   MOST_BESIDE,
   MOST_GATHERED,
   PRESENTING,
+  STYLING_SCHEMA,
   TITLE_EACH,
   addressOf,
   agentTools,
   argumentsOf,
+  asksForWords,
   checkLayout,
   collectionOf,
   decodeContentState,
@@ -74,15 +78,22 @@ import {
   hinted,
   indefinite,
   isViewer,
+  nodePlaces,
+  nodesOf,
+  staysAt,
   jsonOf,
+  marksIn,
   pageAddress,
   planPreview,
   readJson,
   resolveContentState,
   resourceText,
+  readsInLight,
+  restyle,
   structureRead,
   treeOf,
   wholeOf,
+  saveSheet,
   writeLayout,
 } from "./engine";
 import {
@@ -91,7 +102,10 @@ import {
   describeWork,
   flattenLabel,
   isAddress,
+  OPENS,
   projectWork,
+  withWholeCredit,
+  resourceId,
   resourceType,
   type IIIFLabel,
   type IIIFResource,
@@ -109,6 +123,7 @@ import {
   noPlaces,
   noStart,
   pageOf,
+  placeAt,
   placeOf,
   placesOf,
   sizedOf,
@@ -117,7 +132,6 @@ import {
   startingAt,
   stateOf,
 } from "./places";
-import { cssOf, pageLook, restyle, type Restyled } from "./restyle";
 import { viewOf } from "./view";
 import { isLooks } from "./styling";
 import {
@@ -130,25 +144,6 @@ import {
 } from "./wire";
 
 export const PREVIEW_TOOL = "clover_preview_layout";
-
-/**
- * What Clover opens, by IIIF's names for them (`resourceType`): what the Viewer may be
- * given, in any version (`iiif.ts`). An address that answers with anything else has
- * nothing for it to show.
- */
-const OPENS = new Set([
-  "Manifest",
-  "Collection",
-  "Canvas",
-  "Timeline",
-  "Scene",
-  "AnnotationPage",
-  "AnnotationCollection",
-  "Annotation",
-  "ImageService1",
-  "ImageService2",
-  "ImageService3",
-]);
 
 /** A place, as the tool's schema says one: each of its inputs that names a place takes it. */
 const PLACE = {
@@ -224,23 +219,8 @@ export const previewTool = (): ToolDefinition => {
         styling: {
           type: "object",
           description:
-            'Only where the user asks or suggests a look: { "theme": "dark", "accent": "#4e2a84", "font": "Georgia, serif" }. Left out: the host\'s theme and font.',
-          properties: {
-            theme: {
-              description:
-                '"dark" or "light". Left out, the host\'s: an `accent` is then worn as each palette needs it.',
-            },
-            accent: {
-              type: "string",
-              description:
-                "A color as a hex. Held to WCAG's contrast: worn with a step of it where it needs one, or refused with one that holds.",
-            },
-            font: {
-              type: "string",
-              description:
-                "Font families, as CSS lists them. One shows where the person's computer has it; a generic family always does.",
-            },
-          },
+            'Only where the user asks or suggests a look: { "accent": "#4e2a84", "font": "EB Garamond, serif" }. Left out: the host\'s theme and font.',
+          properties: STYLING_SCHEMA,
         },
       },
     },
@@ -265,8 +245,8 @@ const INSIDE_HINTS: Hints = [
     'It goes in `at`, an argument of its own: { "canvas": 2, "region": [x, y, width, height], "time": [from, to] }.',
   ],
   [
-    /^(theme|accent|fonts?|colou?rs?|palette|look)$/i,
-    'It goes in `styling`, an argument of its own: { "theme": "dark", "accent": "#4e2a84", "font": "Georgia, serif" }.',
+    /^(theme|accent|background|text|(title|heading)?[_-]?fonts?|colou?rs?|palette|look)$/i,
+    'It goes in `styling`: { "theme": "dark", "accent": "#4e2a84", "font": "Georgia, serif" }.',
   ],
 ];
 
@@ -402,8 +382,38 @@ const givenBack = (
   };
 };
 
+/** A layout without its look, which the page a view is on wears (`dress`, `app.ts`). */
+const unstyled = (layout: Layout): Layout => {
+  const rest = { ...layout };
+  delete rest.styling;
+  return rest;
+};
+
 /** The annotations a layout's Root or Viewer is given already, as a list. */
 const annotationsOf = (layout: Layout) => asList(propsOf(layout).annotations);
+
+/** The most works the passages of a story name beside its own: each is read, and loads. */
+export const MOST_WORKS = 12;
+
+/**
+ * Where each passage of a layout's story goes, and where the layout says so (`at`): in the
+ * work it names, else in the last one named before it, as Clover reads it, else in the
+ * layout's own.
+ */
+const passagesTold = (layout: Layout) => {
+  if (isViewer(layout)) return [];
+  const where = nodePlaces(layout.parts, "layout.parts");
+  const said = (value: unknown) =>
+    (typeof value === "string" && value.trim()) || undefined;
+  let work: string | undefined;
+  return nodesOf(layout.parts).flatMap((node, index) => {
+    if (!("part" in node) || node.part !== "Passage") return [];
+    work = said(node.props?.manifestId) ?? work;
+    return [
+      { work, target: said(node.props?.target), at: `${where[index]}.props` },
+    ];
+  });
+};
 
 /** What a client that has not said it shows MCP Apps is told, with the layout's code. */
 export const NOT_SHOWN =
@@ -420,6 +430,10 @@ export const SHOWN =
  */
 export const REGION_SAID =
   "Each region is in its Canvas's own pixels, by the size `canvases` gives: scale one measured on a copy of another size to that, and call again.";
+
+/** And where an annotation's words are written in Markdown, which shows as typed there. */
+const marksSaid = (marks: string[]) =>
+  `An annotation's \`text\` is plain text, so Markdown's marks show as written: ${marks.join(", ")}. Take them out, and call again.`;
 
 /**
  * And where the call names a place, and its layout runs a search too: results that arrive
@@ -457,71 +471,61 @@ export const LAYOUT_MOST = 24_000;
 const accentSaid = ({ accent, accentFill, highContrast }: Styling): string =>
   `the accent ${accent}${accentFill ? `, filling a control with ${accentFill}` : ""}${highContrast ? " in the higher-contrast mode" : ""}`;
 
+/** The fonts of a look, as it is said. */
+const fontsSaid = ({ font, titleFont }: Styling): string[] => [
+  ...(font ? [`the font ${font}`] : []),
+  ...(titleFont ? [`titles in ${titleFont}`] : []),
+];
+
 /** What a look that was asked for is said as, so the model knows what the page wears. */
 const lookSaid = (asked: Asked): string => {
   if (isLooks(asked)) {
     const { light, dark } = asked;
     const inDark = dark.accentFill
-      ? `${dark.accent}, filling a control with ${dark.accentFill}, in a dark one`
+      ? `${dark.accent} in a dark one, where a control is filled with ${dark.accentFill}`
       : `${dark.accent}${dark.highContrast ? " in the higher-contrast mode" : ""} in a dark one`;
     const accents = light.accent
       ? `${accentSaid(light)} in a light view, and ${inDark}`
       : `Clover's own accent in a light view, and ${inDark}`;
-    return `Styled as asked, in the host's theme: ${accents}${dark.font ? `; the font ${dark.font}` : ""}.`;
+    return `Styled as asked: ${[accents, ...fontsSaid(dark)].join("; ")}.`;
   }
-  const { theme, accent, font } = asked;
+  const { theme, accent, palette } = asked;
   const wears = [
-    ...(theme ? [`the ${theme} palette`] : []),
+    ...(palette
+      ? [`${palette.primary} on ${palette.secondary}`]
+      : theme
+        ? [`the ${theme} palette`]
+        : []),
     ...(accent ? [accentSaid(asked)] : []),
-    ...(font ? [`the font ${font}`] : []),
+    ...fontsSaid(asked),
   ];
   return `Styled as asked: ${wears.join("; ")}.`;
 };
 
-/**
- * And as a page of someone's own would write it, for the code given in the view's
- * place: its CSS, a dark page's after a light one's where it is worn in either.
- */
-const pageSaid = (asked: Asked): string => {
-  if (isLooks(asked)) {
-    const light = cssOf(asked.light);
-    const modes = [asked.light, asked.dark].map(
-      (look) => pageLook(look).highContrast === true,
-    );
-    const where = modes.every(Boolean)
-      ? "either"
-      : modes[0]
-        ? "a light one"
-        : "a dark one";
-    return `In a light page it is the page's CSS${light ? `: ${light}` : ", none, as it is Clover's own accent"}; in a dark one, ${cssOf(asked.dark)}${
-      modes.some(Boolean)
-        ? ` And, in ${where}, \`highContrast\` on the Viewer or the Root.`
-        : ""
-    }`;
-  }
-  const css = cssOf(asked);
-  return `${
-    css
-      ? `In a page it is the page's CSS: ${css}`
-      : "In a page it is Clover's own colors, which need no CSS."
-  }${pageLook(asked).highContrast ? " And `highContrast` on the Viewer or the Root." : ""}`;
-};
+/** Where a layout shows the first of several views, and nothing in it goes on (`staysAt`). */
+export const FIRST_VIEW_ALONE =
+  "The resource has more Canvases than this shows, and nothing in this layout goes to them: Items under the Body does, as a pager or a strip.";
 
 /**
- * And for an export, since a look is the page's and never in the layout given back: where
- * a layout of the model's says one, and the CSS. Nothing for Clover's own light palette,
- * which an export has already.
+ * Whether it does. A resource Clover puts in a single view by its `behavior` has no more to
+ * go to.
  */
-const exportSaid = (asked: Asked): string[] =>
-  (isLooks(asked) ? [asked.light, asked.dark] : [asked]).some(cssOf)
-    ? [
-        `An export wears this look where its layout says it, in the \`style\` of its Root or its Viewer. ${pageSaid(asked)}`,
-      ]
-    : [];
+const stopsAtFirst = (
+  layout: Layout,
+  json: unknown,
+  { containers }: Places = placesOf(json),
+) =>
+  containers.length > 1 &&
+  ![(json as { behavior?: unknown }).behavior].flat().includes("continuous") &&
+  staysAt(layout) !== undefined;
+
+/** Where a layout sets colors of its own that a dark theme's words could not be read on. */
+export const SHOWN_IN_LIGHT =
+  "Shown in Clover's light palette, whatever the host's theme: colors this layout sets do not read in a dark one. For a dark view, give `styling` a `theme` or a `background`, and Clover's variables in place of those colors.";
 
 /** And what keeps it: each call says its own look, and one that says none is the host's. */
 export const STYLED_EACH_CALL =
-  "Give `styling` again with each call to keep this look: a call without it follows the host's theme and font.";
+  "To keep this look, give `styling` with each call, or a `layout` that has it: a call with neither follows the host's theme and font.";
 
 /**
  * And where a layout asked for a view's controls: all of them are shown but Full screen,
@@ -593,6 +597,9 @@ const numberedSaid = (of: number, order: string) =>
 /** What draws a view a page may name: a Root, or the Viewer. */
 const NAMED_ROOTS = new Set(["clover-root", "clover-viewer"]);
 
+/** The class of a numbered cell with the Viewer in it, whose number its inset holds in (`viewer.css`). */
+const OVER_VIEWER = "numbers-viewer";
+
 /**
  * Views side by side numbered by their places among them, "1 / 2", every view a cell of
  * the engine's grid: places in one resource, which share a title, and resources, whose
@@ -607,15 +614,26 @@ function numbered(view: View): number {
   const [grid] = view.elements;
   const cells = grid?.children ?? [];
   if (grid)
-    grid.children = cells.map((cell, index) => {
+    grid.children = cells.map((given, index) => {
       const name = `${index + 1} / ${cells.length}`;
+      const cell = {
+        ...given,
+        attrs: { ...given.attrs, "data-number": name },
+      };
       const [root, ...more] = cell.children ?? [];
       if (root && !more.length && NAMED_ROOTS.has(root.tag)) {
         // Its number is its name: a name the layout gave it, alike in every copy, goes.
         const attrs = { ...root.attrs };
         delete attrs["aria-labelledby"];
+        const over = root.tag === "clover-viewer" && {
+          attrs: {
+            ...cell.attrs,
+            class: [given.attrs?.class, OVER_VIEWER].filter(Boolean).join(" "),
+          },
+        };
         return {
           ...cell,
+          ...over,
           children: [{ ...root, attrs: { ...attrs, "aria-label": name } }],
         };
       }
@@ -628,6 +646,23 @@ function numbered(view: View): number {
 }
 
 /**
+ * Several resources given beside a layout that names none are that layout's, as one
+ * `resource` is: a model gave them so (2026-12-22), and was told to call again. More than
+ * a layout takes, or beside one that has its own, they are for a layout to be fitted to.
+ */
+const withResources = (called: Record<string, unknown>) => {
+  const { resources, ...rest } = called;
+  const layout = asRecord(called.layout);
+  return layout &&
+    Array.isArray(resources) &&
+    resources.length <= MOST_BESIDE &&
+    !given(layout.resources) &&
+    !given(layout.resource)
+    ? { ...rest, layout: { ...layout, resources } }
+    : called;
+};
+
+/**
  * What `clover_preview_layout` answers: a view for the app with what the model is told of
  * it, or what does not hold and how to put it right.
  */
@@ -636,12 +671,13 @@ export async function preview(
   { fetch, signal, apps }: PreviewContext,
 ): Promise<Previewed> {
   // What the tool takes of what it was given, and what goes unread, said with the rest.
-  const { given: asked, issues } = argumentsOf(
+  const { given: called, issues } = argumentsOf(
     PREVIEW_TOOL,
     input,
     previewTakes(),
     hinted(HINTS),
   );
+  const asked = withResources(called);
   const wrong = (at: string, says: string) => {
     issues.push({ level: "error", at, says });
   };
@@ -693,10 +729,21 @@ export async function preview(
     typeof asked.search === "string" ? asked.search.trim() : undefined;
   if (given(asked.search) && !search)
     wrong("search", "`search` is words to search the resource for, as text.");
-  // A look the person asked for, held to WCAG's contrast: none is chosen here.
-  const restyled: Restyled = given(asked.styling)
-    ? restyle(asked.styling, wrong)
-    : { notes: [] };
+  /*
+   * A look the person asked for, held to WCAG's contrast: none is chosen here. The call's
+   * own comes before a layout's, which an earlier call may have been given.
+   */
+  const own = asRecord(asked.layout);
+  const look = given(asked.styling) ? asked.styling : own?.styling;
+  const restyled: Restyled = given(look)
+    ? restyle(look, (at, says) =>
+        wrong(given(asked.styling) ? at : `layout.${at}`, says),
+      )
+    : { notes: [], onPage: [] };
+  // As it was asked for, for the layout given back: its code and its export wear it.
+  const styled = restyled.styling
+    ? { styling: look as Layout["styling"] }
+    : undefined;
   // Nothing to show is said before what goes unread, which may be what was meant to be.
   if (!given(asked.layout) && !resource && !given(asked.resources))
     return fail(
@@ -721,17 +768,22 @@ export async function preview(
    */
   let layout: Layout = {
     viewer: answering ? {} : { template: PRESENTING },
+    ...styled,
   };
   // What the engine put right in the layout given, each said at its place. The plan's own
   // check reads the layout as it was put right, and finds none of it.
   let righted: string[] = [];
   // An exported page's title, which its layout's file has: nothing shows it here.
-  const { title } = asRecord(asked.layout) ?? {};
+  const { title } = own ?? {};
   if (given(asked.layout)) {
-    const checked = checkLayout(asked.layout, (key) =>
-      Object.keys(previewTakes()).includes(key)
-        ? "It goes beside `layout`, not in it."
-        : hinted(INSIDE_HINTS)(key),
+    // Checked in the look it is shown in, which the page wears, and the tree does not say.
+    const checked = checkLayout(
+      own ? { ...own, ...styled } : asked.layout,
+      (key) =>
+        Object.keys(previewTakes()).includes(key)
+          ? "It goes beside `layout`, not in it."
+          : hinted(INSIDE_HINTS)(key),
+      Boolean(resource),
     );
     if (!checked.ok || !checked.layout) {
       issues.push(...checked.issues);
@@ -740,7 +792,7 @@ export async function preview(
     layout = checked.layout;
     const still = checkLayout(layout).issues.map(({ says }) => says);
     righted = checked.issues
-      .filter(({ says }) => !still.includes(says))
+      .filter(({ at, says }) => at !== "styling" && !still.includes(says))
       .map(({ at, says }) => `${at}: ${says}`);
   }
 
@@ -798,9 +850,11 @@ export async function preview(
           ? "A resource could not be read."
           : "The resource could not be read.",
       );
-    // Each one's structure: an AnnotationCollection's by its first page, read here too.
+    // Each one's structure: an AnnotationCollection's by its first page, read here too, and
+    // a book's words, where they are asked for, by a few of the pages that hold them.
+    const words = asksForWords(asked.needs);
     const structures = await Promise.all(
-      read.map(({ json }) => structureRead(json, { fetch, signal })),
+      read.map(({ json }) => structureRead(json, { fetch, signal, words })),
     );
     // Every type in `OPENS` has a structure (`preview.test.ts`). A guard for one the engine
     // and `resourceType` read apart: alone, it is presented as it is.
@@ -849,6 +903,7 @@ export async function preview(
       layout = several
         ? { ...result.layout, resources: several }
         : result.layout;
+    layout = { ...layout, ...styled };
   }
 
   // The resource, said once: the tool's, or the layout's own.
@@ -982,6 +1037,58 @@ export async function preview(
     }
     if (issues.length) return fail("What to show does not hold.");
   }
+  /*
+   * And where each passage of a story goes, which the view would else pass over in
+   * silence: in the layout's own work, or one a passage names, read here as that is.
+   */
+  const told = resources.length === 1 ? passagesTold(layout) : [];
+  const works = new Map<string, Places>();
+  if (told.length) {
+    const { json, address, type } = resources[0];
+    const own = placesOf(json, address);
+    const isOwn = (work?: string) =>
+      !work || work === address || work === resourceId(json);
+    const others = told.filter(
+      ({ work }, index) =>
+        !isOwn(work) && told.findIndex((each) => each.work === work) === index,
+    );
+    if (others.length > MOST_WORKS)
+      wrong(
+        `${others[MOST_WORKS].at}.manifestId`,
+        `A story moves among ${MOST_WORKS} works beside its own at the most, as each loads: this names ${others.length}.`,
+      );
+    else {
+      const answered = await Promise.all(
+        others.map(({ work }) => readJson(work, { fetch, signal })),
+      );
+      for (const [index, each] of answered.entries()) {
+        const { work, at } = others[index];
+        const type = each.ok ? resourceType(each.json) : "Manifest";
+        if (!each.ok) wrong(`${at}.manifestId`, each.says);
+        else if (type !== "Manifest")
+          wrong(
+            `${at}.manifestId`,
+            `A passage is about one Manifest, and this address answers with ${OPENS.has(type) ? indefinite(type) : "no IIIF resource"}.`,
+          );
+        else works.set(work!, placesOf(each.json, work));
+      }
+    }
+    if (issues.length) return fail("A work the story names does not hold.");
+    for (const { work, target, at } of told) {
+      if (!target) continue;
+      const within = isOwn(work) ? own : works.get(work!)!;
+      const none = noPlaces(within);
+      if (!none) placeAt(target, `${at}.target`, within, issues);
+      else
+        wrong(
+          `${at}.target`,
+          isOwn(work) && type !== "Manifest"
+            ? `This passage names no work, and the \`resource\` is ${indefinite(type)}: give it the address of the Manifest it is about, its \`manifestId\`.`
+            : none,
+        );
+    }
+    if (issues.length) return fail("A passage's place does not hold.");
+  }
 
   /*
    * The layout to draw: the one checked, over the resource as given, or opened where the
@@ -1026,7 +1133,7 @@ export async function preview(
     given(asked.layout) || fitted
       ? layout
       : compared.length
-        ? { parts: [{ part: "Body" }] }
+        ? { parts: [{ part: "Body" }], ...styled }
         : layout;
   if (compared.length) {
     // Each place is a resource of its own: the one they are in is no longer the layout's.
@@ -1050,6 +1157,8 @@ export async function preview(
   } else if (one) {
     drawn = { ...drawn, resource: one };
   }
+  const marks = [...new Set(annotated.flatMap(({ text }) => marksIn(text)))];
+  if (marks.length) notes.push(marksSaid(marks));
   if (annotated.length && !content)
     drawn = withProps(drawn, {
       annotations: [...annotationsOf(drawn), pageOf(annotated)],
@@ -1067,7 +1176,13 @@ export async function preview(
     return fail(planned.says);
   }
   const { plan } = planned;
-  const view = viewOf(plan.tree);
+  // The page the view is on wears the look (`dress`, `app.ts`): its elements do not.
+  const view = viewOf(
+    treeOf({
+      ...unstyled(plan.layout),
+      ...(!plan.addresses && { resource: plan.address }),
+    }),
+  );
   if (plan.sample)
     notes.push(
       "No resource was given: shown over a sample from Clover's docs.",
@@ -1080,7 +1195,10 @@ export async function preview(
   notes.push(
     ...righted,
     ...plan.notes.filter(
-      (note) => !(compared.length && note.endsWith(TITLE_EACH)),
+      (note) =>
+        !(compared.length && note.endsWith(TITLE_EACH)) &&
+        // The look's own are said with it.
+        !note.startsWith("styling: "),
     ),
   );
   /*
@@ -1101,12 +1219,35 @@ export async function preview(
   const { styling } = restyled;
   if (styling && apps)
     notes.push(lookSaid(styling), ...restyled.notes, STYLED_EACH_CALL);
+  /*
+   * What the page wears where the look says neither light nor dark: the host's theme, but
+   * for a layout whose own colors read in light alone, which is shown so.
+   */
+  const lit =
+    !(styling && !isLooks(styling) && styling.theme) &&
+    readsInLight(plan.layout);
+  const shownIn: Asked | undefined = lit
+    ? {
+        ...(styling && isLooks(styling) ? styling.light : styling),
+        theme: "light",
+      }
+    : styling;
+  if (lit && apps) notes.push(SHOWN_IN_LIGHT);
+  if (
+    resources.length === 1 &&
+    !opens &&
+    !content &&
+    !compared.length &&
+    stopsAtFirst(plan.layout, resources[0].json, places)
+  )
+    notes.push(FIRST_VIEW_ALONE);
 
   // A resource given whole is the model's own: nothing of it is said back.
   const shownOf = gathered.length ? gathered : resources;
   const described = shownOf.flatMap(({ address, json }) => {
-    const work = address && projectWork(json as IIIFResource);
-    return work ? [describeWork(work)] : [];
+    const resource = json as IIIFResource;
+    const work = address && projectWork(resource);
+    return work ? [describeWork(withWholeCredit(work, resource))] : [];
   });
   const openings = [...(opens ? [opens] : []), ...compared];
   // Each with the size of its Canvases, first those shown: a place is in the one resource.
@@ -1157,6 +1298,14 @@ export async function preview(
     }),
     ...(about.length === 1 && { resource: about[0] }),
     ...(about.length > 1 && { resources: about }),
+    // The others a story moves among, each with its own Canvases' size.
+    ...(works.size > 0 && {
+      works: [...works].map(([address, own]) => ({
+        address,
+        untrusted: true,
+        ...sizesOf(own, [], { most: sizedOf(works.size), ids: true }),
+      })),
+    }),
     ...(content && { opensAt: placeSaid(annotated[0], places!) }),
     ...(opens && { opensAt: placeSaid(opens, places!) }),
     ...(compared.length > 0 && {
@@ -1173,13 +1322,17 @@ export async function preview(
    * code is the same), the model has it already.
    */
   const back = (): { layout?: Record<string, unknown>; says?: string } => {
-    const own = layout.resources
+    const shownAs = layout.resources
       ? layout
       : { ...layout, resource: one || plan.address };
     if (
       given(asked.layout) &&
+      asked === called &&
       !righted.length &&
-      JSON.stringify(treeOf(own)) === JSON.stringify(plan.tree)
+      // Its look among it, as the call gave it.
+      JSON.stringify(own?.styling) === JSON.stringify(styled?.styling) &&
+      JSON.stringify(treeOf(shownAs)) ===
+        JSON.stringify({ ...plan.tree, sheet: undefined })
     )
       return {};
     const named = whole ? [] : [...openings, ...annotated];
@@ -1224,7 +1377,6 @@ export async function preview(
         shown: true,
         notes: [
           ...notes,
-          ...(styling ? exportSaid(styling) : []),
           ...(asksControls(view.elements) ? [NO_FULL_SCREEN] : []),
           ...(says ? [says] : []),
           SHOWN,
@@ -1232,7 +1384,7 @@ export async function preview(
       },
       described,
       view,
-      ...(styling && { styling }),
+      ...(shownIn && { styling: shownIn }),
     };
   }
 
@@ -1250,9 +1402,9 @@ export async function preview(
     notes.push(
       "The link opens the resource alone: the annotations made here are in the code.",
     );
-  // A look is a page's own CSS, which Clover reads its colors and its font from.
-  if (styling)
-    notes.push(`${lookSaid(styling)} ${pageSaid(styling)}`, ...restyled.notes);
+  // A look is in the stylesheet the code comes with, which is a file of its own.
+  if (styling) notes.push(lookSaid(styling), ...restyled.onPage);
+  if (written.css) notes.push(saveSheet(complete));
   return {
     ok: true,
     answer: {
@@ -1262,6 +1414,7 @@ export async function preview(
       ...(link && { link }),
       flavor: written.flavor,
       code: written.code,
+      ...(written.css && { css: written.css }),
       install: written.install,
       ...(notes.length > 0 && { notes }),
     },

@@ -71,10 +71,15 @@ you'd like to see. Try The Great Wave off Kanagawa:
 <Say text="Open this print in Clover: https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json" />
 
 Then go on in the same conversation. Ask where something is in the print, set another beside
-it, or describe the layout you'd like. Clover tells your assistant what a Manifest says of
+it, put a book next to its transcript, or describe the layout you'd like. Clover tells your assistant what a Manifest says of
 itself, its title, its summary, and its metadata, and how large its Canvases are, but
 never what its pictures show. What your assistant says of a picture is its own reading, so
 look where it points, and judge for yourself.
+
+You can ask for a whole article too, whose picture moves as people read. Attach a copy of
+the picture when you ask, so your assistant can see where each thing is:
+
+<Say text="Write an article about this print for our library's blog, and move the picture to each part as people scroll to it." />
 
 To open a Manifest from a library or a museum you use, find its address on the work's own
 page. The link is often behind a button named IIIF, or under Share, and
@@ -109,9 +114,25 @@ time, these are Clover's:
 | Tool                         | Name                    | What it does                                                                                                |
 | ---------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Suggest a Clover layout      | `clover_suggest_layout` | Finds Clover's components for what a page needs, or for what a Manifest holds.                              |
-| Write a Clover layout's code | `clover_compose_layout` | Checks a layout and writes it as code to save, in React or as web components.                               |
+| Write a Clover layout's code | `clover_compose_layout` | Checks a layout and writes it as code to save, in React or as web components, with its stylesheet.          |
 | Export a Clover layout       | `clover_export_layout`  | Checks a layout and writes it as files to download: React, web components, HTML, CSS, JavaScript, and JSON. |
 | Preview a Clover layout      | `clover_preview_layout` | Shows a Manifest, a Collection, or a layout in the conversation, at the answer.                             |
+
+## Its skills
+
+Clover brings four skills with it, so your assistant knows how to use its tools well, and
+there is nothing more for you to add:
+
+| Skill                      | What it teaches                                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `composing-clover-layouts` | How to arrange a page: the picture first, its record beside it, works side by side, the credit in full. |
+| `storytelling-with-clover` | How to tell a story whose picture moves to each place as you read about it.                             |
+| `styling-clover-layouts`   | How to take on your site's colors and fonts, and keep every word readable.                              |
+| `exporting-clover-pages`   | Which files to give you, what each is for, and how to change a page later.                              |
+
+Your assistant reads the one it needs as it works. To have it start from one, ask:
+
+<Say text="Read Clover's skill for styling, then show this print in our library's colors." />
 
 ## Run it on your computer
 

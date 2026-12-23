@@ -66,7 +66,7 @@ export function applyTarget(
     const placed = handle.fitCanvasRect(
       target.canvasId,
       { x, y, width: w, height: h },
-      true,
+      !target.glide,
     );
     if (!placed) return false; // Not laid out yet.
   }

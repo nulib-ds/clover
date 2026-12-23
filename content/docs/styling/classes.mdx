@@ -42,6 +42,7 @@ both flavors.
 | Map                           | `.clover-geomap`                                                                                                                 |
 | Split, SplitPane, SplitHandle | `.clover-split`, `.clover-split-pane`, `.clover-split-handle`                                                                    |
 | A pane over the others        | `.clover-split-edge`, its toggles' bar; `.clover-split-close`, its close button's bar; `.clover-split-scrim`, the wash beside it |
+| Passage                       | `.clover-passage`                                                                                                                |
 | ReadMore                      | `.clover-read-more`                                                                                                              |
 | Label                         | `.clover-label`                                                                                                                  |
 | Thumbnail                     | `.clover-thumbnail`                                                                                                              |
@@ -96,6 +97,7 @@ Add a state to the class to style that state alone:
 | `.clover-content-search`                       | `data-status`        | `idle`, `loading`, `ready`, `error`                                                               |
 | `.clover-content-search`, `.clover-transcript` | `data-sticky`        | Present when its field stays in view as its list scrolls under it                                 |
 | `.clover-geomap`                               | `data-status`        | `loading`, `ready`, `error`                                                                       |
+| `.clover-passage`                              | `data-current`       | Present on the Passage being read, whose place the Body is at                                     |
 | `.clover-split`                                | `data-float`         | `shut` while a pane floats out of sight, `over` while one is open over the others                 |
 | `.clover-split`                                | `data-tight`         | Present when the panes left in the row share a width too narrow for them                          |
 | `.clover-split`                                | `data-edges`         | Present when it has a bar of toggles along its top                                                |

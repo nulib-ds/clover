@@ -87,9 +87,10 @@ describe("the colors a look is held against", () => {
               .padStart(2, "0"),
           )
           .join("")}`;
-      const placeholder = hex(
-        srgbMix(rgb(palette.primary), 0.65, rgb(palette.secondary)),
-      );
+      const into = (color: string, share: number) =>
+        hex(srgbMix(rgb(color), share, rgb(palette.secondary)));
+      const placeholder = into(palette.primary, 0.65);
+      const chosen = into(palette.accent, 0.08);
       const rows: [name: string, fg: string, bg: string, needs: number][] = [
         ["Text", palette.primary, palette.secondary, 4.5],
         ["Quieter text", palette["primary-muted"], palette.secondary, 4.5],
@@ -105,6 +106,9 @@ describe("the colors a look is held against", () => {
           palette["secondary-muted"],
           4.5,
         ],
+        ["Text on a chosen row", palette.primary, chosen, 4.5],
+        ["Text on a chosen row", palette["primary-muted"], chosen, 4.5],
+        ["Words found", palette.primary, into(palette.accent, 0.36), 4.5],
         [
           "Quieter text in a popover",
           palette["secondary-alt"],

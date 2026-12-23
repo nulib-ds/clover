@@ -29,9 +29,21 @@ export const PLAIN_ELEMENTS = [
 /** One of Clover's elements, by its name: `clover-root`, `clover-required-statement`. */
 const CLOVER_ELEMENT = /^clover-[a-z]+(?:-[a-z]+)*$/;
 
-/** What one of the page's own elements may carry, and the one role it may take. */
-const PLAIN_ATTRIBUTES = new Set(["id", "class", "role", "aria-label"]);
-const ROLES = new Set(["group"]);
+/**
+ * What one of the page's own elements may carry, `data-number` a view's place among
+ * those side by side (`numbered`, `src/preview.ts`); and the one value each of two may
+ * take: a box of words that scrolls is a group the keyboard's focus stops at, in the
+ * order it is read (`reachable`, `docs/lib/compose/space.ts`).
+ */
+const PLAIN_ATTRIBUTES = new Set([
+  "id",
+  "class",
+  "role",
+  "tabindex",
+  "aria-label",
+  "data-number",
+]);
+const ONLY: Readonly<Record<string, string>> = { role: "group", tabindex: "0" };
 
 /** An attribute's name, as HTML writes one: `iiif-content`, `heading-level`. */
 const ATTRIBUTE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
@@ -49,7 +61,7 @@ const OWN_IDS = new Set(["status"]);
 const PROPERTY = /^-{0,2}[a-z][a-z0-9-]*$/;
 
 /**
- * The functions a style's value may call: sizes, places and colors. None loads an
+ * The functions a style's value may call: sizes, places, colors and gradients. None loads an
  * address, as `url()` and `image-set()` do, and a value with any other is not set.
  */
 const FUNCTIONS = new Set([
@@ -63,6 +75,12 @@ const FUNCTIONS = new Set([
   "minmax",
   "repeat",
   "fit-content",
+  "linear-gradient",
+  "radial-gradient",
+  "conic-gradient",
+  "repeating-linear-gradient",
+  "repeating-radial-gradient",
+  "repeating-conic-gradient",
   "rgb",
   "rgba",
   "hsl",
@@ -85,6 +103,33 @@ const MOST_STYLE = 300;
 
 /** Clover's elements that load a resource and say what they show: a Root, the Viewer. */
 const ROOTS = new Set(["clover-root", "clover-viewer"]);
+
+/**
+ * Clover's parts that load what they are given themselves, with no Root to load it for
+ * them, and the property each takes its request in: a Map of georeferences, which the
+ * fitter shows by itself (`fit.ts`), and the Canvases of a layout with no Root. In a
+ * Root, a part's view and its request are the Root's.
+ */
+export const LOADS_ALONE: Readonly<Record<string, "options" | "request">> = {
+  "clover-canvas": "options",
+  "clover-timeline": "options",
+  "clover-scene": "options",
+  "clover-map": "request",
+  "clover-items": "request",
+};
+const ALONE = Object.keys(LOADS_ALONE).join(", ");
+
+/** Each part of a view that loads by itself: one with no Root around it, or its own content. */
+const aloneIn = (elements: HTMLElement[]) =>
+  elements
+    .flatMap((element) => [
+      ...(element.matches(ALONE) ? [element] : []),
+      ...element.querySelectorAll<HTMLElement>(ALONE),
+    ])
+    .filter(
+      (element) =>
+        element.hasAttribute("iiif-content") || !element.closest("clover-root"),
+    );
 
 /**
  * Whether a style's value is one to set: no escape, which could spell a function's name
@@ -117,6 +162,8 @@ export interface Built {
   elements: HTMLElement[];
   /** Each Root and Viewer among them, wherever it is. */
   roots: HTMLElement[];
+  /** Each part among them that loads by itself, with no Root (`LOADS_ALONE`). */
+  alone: HTMLElement[];
   /** Each of the page's own elements among them: what a layout laid out itself. */
   plain: HTMLElement[];
 }
@@ -146,7 +193,7 @@ export const buildView = (view: unknown, doc: Document): Built | null => {
       if (!ATTRIBUTE.test(name) || name.startsWith("on") || NEVER.has(name))
         continue;
       if (own && !PLAIN_ATTRIBUTES.has(name)) continue;
-      if (own && name === "role" && !ROLES.has(value)) continue;
+      if (own && value !== (ONLY[name] ?? value)) continue;
       if (name === "id" && OWN_IDS.has(value)) continue;
       element.setAttribute(name, value);
     }
@@ -173,5 +220,7 @@ export const buildView = (view: unknown, doc: Document): Built | null => {
     if (!built) return null;
     elements.push(built);
   }
-  return elements.length ? { elements, roots, plain } : null;
+  return elements.length
+    ? { elements, roots, alone: aloneIn(elements), plain }
+    : null;
 };

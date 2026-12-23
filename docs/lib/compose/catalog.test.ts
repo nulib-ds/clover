@@ -14,7 +14,9 @@ import {
   PROPERTY_WORDS,
 } from "./capabilities";
 import {
+  FILLS,
   type PartInfo,
+  VIEW_HEIGHT,
   attributeFor,
   capabilities,
   catalog,
@@ -27,6 +29,7 @@ import {
   templatesOf,
 } from "./catalog";
 import { PANEL_SECTIONS } from "./suggest";
+import { SIZED } from "../live-code";
 import { SPECS } from "../../../packages/clover/src/web-components/specs";
 
 /*
@@ -134,13 +137,22 @@ describe("catalog", () => {
    */
   it("says which parts show what a layout puts in them, as their elements read it", () => {
     const at = path.join(root, "packages/clover/src/web-components/elements");
+    // One that is its part's own box, and shows nothing of its own, leaves what is in it.
+    const boxes = new Set(
+      SPECS.filter(({ native }) => native).map(({ tag }) =>
+        tag.replace(/^clover-/, ""),
+      ),
+    );
     const reads = readdirSync(at)
       .filter((file) => /^[a-z-]+\.tsx$/.test(file) && file !== "nodes.tsx")
-      .filter((file) =>
-        /\.children\b|<Placed\b|\btextIn\(/.test(
-          readFileSync(path.join(at, file), "utf8"),
-        ),
-      )
+      .filter((file) => {
+        const source = readFileSync(path.join(at, file), "utf8");
+        return (
+          /\.children\b|<Placed\b|\btextIn\(/.test(source) ||
+          (boxes.has(file.replace(/\.tsx$/, "")) &&
+            /^  return null;$/m.test(source))
+        );
+      })
       .map((file) => file.replace(/\.tsx$/, ""));
     // A Tab is read by its Panel's element, and a Split's panes and handles by its own.
     const file = (part: PartInfo) => {
@@ -647,5 +659,20 @@ describe("capabilities", () => {
         .map((word) => `${word[0].toUpperCase()}${word.slice(1)}`)
         .filter((name) => findPart(name)),
     );
+  });
+
+  it("knows the views that fill what they are in, from their elements' own styles", () => {
+    const base = source("web-components/base.ts");
+    const [, names, height] =
+      /:is\(([^)]*clover-canvas[^)]*)\):not\(\[hidden\]\)\{display:block;height:([^}]+)\}/.exec(
+        base,
+      )!;
+    // The Body has that height in React too: it is a box of its own.
+    expect(names.split(",").map(partName).sort()).toEqual(
+      ["Body", ...FILLS].sort(),
+    );
+    // As the code writer has them, which loads none of this on a docs page.
+    expect([...SIZED].map(partName).sort()).toEqual([...FILLS].sort());
+    expect(height.replace(",", ", ")).toBe(VIEW_HEIGHT);
   });
 });

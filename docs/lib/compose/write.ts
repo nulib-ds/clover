@@ -1,23 +1,40 @@
 import {
+  FILLS,
   type PartInfo,
+  VIEW_HEIGHT,
   attributeFor,
   findPart,
   findTemplate,
   reactProp,
 } from "docs/lib/compose/catalog";
 import {
+  type Checked,
   type ComposedLayout,
   type Issue,
   type Layout,
   type LayoutNode,
   type Props,
+  TITLE_EACH,
   type ViewerLayout,
   checkLayout,
+  entitled,
   isViewer,
+  nodesOf,
+  passagesTitled,
+  placesOf,
   toggledIds,
+  wayOnNotes,
 } from "docs/lib/compose/layout";
 import { jsonOf } from "docs/lib/compose/read-resource";
-import { SPACES, spaced } from "docs/lib/compose/space";
+import { needsHeight } from "docs/lib/compose/nodes";
+import {
+  BESIDE_GAP,
+  ROWS,
+  hasBox,
+  inRows,
+  spaced,
+} from "docs/lib/compose/space";
+import { STYLESHEET, lookOf, stylesheetOf } from "docs/lib/compose/stylesheet";
 import {
   type CodeAttr,
   type CodeNode,
@@ -27,6 +44,14 @@ import {
   pageAddress,
   textOf,
 } from "docs/lib/live-code";
+
+import {
+  GROUP_CLASS,
+  LAYOUTS_CLASS,
+  LAYOUT_CLASS,
+  LINKS_CLASS,
+  LOOK_CLASS,
+} from "../../../packages/clover/mcp/src/sheet";
 
 /**
  * A checked layout's code, in React or as HTML (AGENTS.md, "Agent tools (WebMCP)"),
@@ -49,7 +74,16 @@ export const DEFAULT_RESOURCE =
   "https://iiif.io/api/cookbook/recipe/0009-book-1/manifest.json";
 
 /** React's names for HTML's own attributes. */
-const HTML_NAMES: Record<string, string> = { className: "class" };
+const HTML_NAMES: Record<string, string> = {
+  id: "id",
+  className: "class",
+  // What a box of words that scrolls has, to take focus (`reachable`, `space.ts`).
+  tabIndex: "tabindex",
+  role: "role",
+  "aria-label": "aria-label",
+  // What the box of parts with no Root has, where their look needs it (`moded`).
+  "data-high-contrast": "data-high-contrast",
+};
 
 /**
  * A node's props as its code writes them, each under the attribute its element reads, and
@@ -63,8 +97,7 @@ function attrsOf(tag: string, props: Props = {}): CodeAttr[] {
   const attrs: CodeAttr[] = [];
   for (const [prop, value] of Object.entries(props)) {
     if (prop === "style") continue;
-    const attribute =
-      HTML_NAMES[prop] ?? (prop === "id" ? "id" : attributeFor(tag, prop));
+    const attribute = HTML_NAMES[prop] ?? attributeFor(tag, prop);
     // A checked layout names no prop its element lacks; one that did would be left out.
     if (attribute) attrs.push({ prop: reactProp(tag, prop), attribute, value });
   }
@@ -81,14 +114,14 @@ function attrsOf(tag: string, props: Props = {}): CodeAttr[] {
 
 /**
  * How resources side by side are laid out, in the code and in a preview: columns as wide
- * as they fit, none narrower than 20rem, and one under another where there is no room
- * for two, so nothing scrolls sideways on a narrow page (WCAG 1.4.10), `m` apart, as a
- * region's components are (`space.ts`).
+ * as they fit, none narrower than 19rem, which has two of them in a conversation, and one
+ * under another where there is no room for two, so nothing scrolls sideways on a narrow
+ * page (WCAG 1.4.10): `xl` apart either way, each a work of its own (`space.ts`).
  */
 export const BESIDE = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 20rem), 1fr))",
-  gap: SPACES.between,
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 19rem), 1fr))",
+  gap: BESIDE_GAP,
 } as const;
 
 /**
@@ -113,6 +146,21 @@ const url = (tag: string, { written, constant }: Read = {}): CodeAttr => ({
       : { url: true }),
 });
 
+/** What a lone part is given to show: a resource of its own, or an image by its address. */
+const OWN_CONTENT = ["iiifContent", "src"];
+
+/**
+ * Whether a part with no Root around it reads the layout's resource: one that loads what
+ * it is given, and names nothing of its own. Two Canvases side by side may each name
+ * theirs, and an element given both would show the first.
+ */
+export const readsLayouts = (node: LayoutNode) =>
+  "part" in node &&
+  Boolean(
+    findPart(node.part)?.props.some((prop) => prop.prop === "iiifContent"),
+  ) &&
+  !OWN_CONTENT.some((name) => node.props?.[name] !== undefined);
+
 function nodeOf(
   node: LayoutNode,
   inRoot: boolean,
@@ -131,9 +179,7 @@ function nodeOf(
     };
   const part = findPart(node.part)!;
   used.add(part);
-  // Alone, a part that reads a resource reads the layout's.
-  const reads =
-    !inRoot && part.props.some((prop) => prop.prop === "iiifContent");
+  const reads = !inRoot && readsLayouts(node);
   return {
     jsx: part.jsx,
     html: part.tag,
@@ -141,6 +187,9 @@ function nodeOf(
       ...(reads ? [url(part.tag, read)] : []),
       ...attrsOf(part.tag, node.props),
     ],
+    ...(FILLS.has(part.name) && {
+      boxed: needsHeight(node.props) ? { height: VIEW_HEIGHT } : {},
+    }),
     ...(children.length && { children }),
   };
 }
@@ -338,12 +387,49 @@ function viewerTree(
                 },
               ]
             : []),
-          ...attrsOf("clover-viewer", layout.viewer.props),
+          ...attrsOf(
+            "clover-viewer",
+            layout.styling
+              ? worn(layout.viewer.props, layout)
+              : layout.viewer.props,
+          ),
         ],
       },
     ],
   };
 }
+
+/**
+ * The Root's props, or the Viewer's in a look of its own, with the class the layout's
+ * stylesheet finds it by (`stylesheet.ts`), and Clover's higher-contrast mode where the
+ * look needs it, unless the layout says.
+ */
+export const worn = (
+  props: Props | false | undefined,
+  layout: Layout,
+): Props => {
+  const { className, ...own } = props || {};
+  return {
+    ...(lookOf(layout)?.highContrast && { highContrast: true }),
+    ...own,
+    className: [isViewer(layout) ? LOOK_CLASS : LAYOUT_CLASS, className]
+      .filter(Boolean)
+      .join(" "),
+  };
+};
+
+/**
+ * A layout's nodes: with no Root to give Clover's higher-contrast mode where their look
+ * needs it, the box around them says it, as every Clover in an element with the attribute
+ * is in the mode.
+ */
+const moded = (layout: ComposedLayout): LayoutNode[] =>
+  layout.root === false && lookOf(layout)?.highContrast && !layout.resources
+    ? layout.parts.map((node) => ({
+        ...node,
+        props: { "data-high-contrast": true, ...node.props },
+      }))
+    : layout.parts;
 
 function composedTree(
   layout: ComposedLayout,
@@ -353,7 +439,7 @@ function composedTree(
   copy?: number,
 ): CodeTree {
   const alone = layout.root === false;
-  const nodes = layout.parts.map((node) => nodeOf(node, !alone, used, read));
+  const nodes = moded(layout).map((node) => nodeOf(node, !alone, used, read));
   const state = [
     ...wireToggles(nodes, toggledIds(layout.parts), copy),
     ...wireClosers(nodes, copy),
@@ -384,7 +470,7 @@ function composedTree(
             html: "clover-root",
             attrs: [
               url("clover-root", read),
-              ...attrsOf("clover-root", layout.root || undefined),
+              ...attrsOf("clover-root", worn(layout.root, layout)),
             ],
             children: nodes,
           },
@@ -404,10 +490,40 @@ export interface Written {
   flavor: Flavor;
   code: string;
   install: string;
+  /** `clover-layout.css`, which the code loads: how its words look, and its look. */
+  css?: string;
   /** The Viewer's template, with what a page with it loads. */
   template?: { name: string; use?: string; docs: string; loads?: string };
   parts: UsedPart[];
 }
+
+/**
+ * A tree's code in one flavor, a component in React (`CloverLayout`) to save as a file and
+ * render, with the stylesheet it loads from beside it, where it has one.
+ */
+export const codeOf = (tree: CodeTree, flavor: Flavor, styled: boolean) =>
+  textOf(
+    codeLines(
+      { ...tree, component: COMPONENT, ...(styled && { sheet: STYLESHEET }) },
+      [],
+      {},
+      flavor,
+    ),
+  );
+
+/**
+ * What to do with a layout's stylesheet, which its code loads. Its rules for words are in
+ * Clover's layer, so any of the page's comes before them; a look's are the page's own.
+ */
+export const saveSheet = (layout: Layout) => {
+  const look = lookOf(layout);
+  const sets = isViewer(layout)
+    ? "it holds the Viewer's look, its colors and its fonts."
+    : !hasBox(layout)
+      ? "it holds the part to the height, or the color, the layout gives it."
+      : `it sets the layout's titles, its facts as rows, and the length of its lines, which any rule of the page's own comes before${look ? ", and its look, which a class of the page's on the layout does, in a stylesheet loaded after it" : ""}.`;
+  return `Save \`css\` as ${STYLESHEET} beside this code, which loads it: ${sets}`;
+};
 
 /**
  * A checked layout's code, as the docs' writer takes it (`live-code.ts`): what a live
@@ -460,11 +576,18 @@ export function treeOf(asked: Layout, used = new Set<PartInfo>()): CodeTree {
       {
         jsx: "div",
         html: "div",
-        attrs: attrsOf("div", { style: BESIDE }),
+        attrs: attrsOf("div", {
+          ...(lookOf(layout) && { className: LAYOUTS_CLASS }),
+          // With no Root in each to give it, the mode is said around them (`moded`).
+          ...(!isViewer(layout) &&
+            layout.root === false &&
+            lookOf(layout)?.highContrast && { "data-high-contrast": true }),
+          style: BESIDE,
+        }),
         children: copies.map((copy) => ({
           jsx: "div",
           html: "div",
-          attrs: [],
+          attrs: inRows(layout) ? attrsOf("div", { style: ROWS }) : [],
           children: copy.nodes,
         })),
       },
@@ -472,17 +595,45 @@ export function treeOf(asked: Layout, used = new Set<PartInfo>()): CodeTree {
   };
 }
 
+/** The classes a layout's stylesheet finds it by. */
+const FOUND_BY = new Set<unknown>([
+  LAYOUTS_CLASS,
+  LAYOUT_CLASS,
+  LOOK_CLASS,
+  GROUP_CLASS,
+  `${GROUP_CLASS} ${LINKS_CLASS}`,
+]);
+
+const unclassed = (nodes: CodeNode[]): CodeNode[] =>
+  nodes.map((node) => ({
+    ...node,
+    attrs: node.attrs.filter(
+      ({ prop, value }) => !(prop === "className" && FOUND_BY.has(value)),
+    ),
+    ...(node.children && { children: unclassed(node.children) }),
+  }));
+
+/**
+ * A checked layout's code with no stylesheet, nor the classes one finds it by: for a
+ * guide, which shows how a layout nests and is spaced (`docs/lib/agents.ts`).
+ */
+export function codeAlone(layout: Layout, flavor: Flavor): string {
+  const tree = treeOf(layout);
+  return codeOf({ ...tree, nodes: unclassed(tree.nodes) }, flavor, false);
+}
+
 /** A checked layout's code in one flavor, with what it uses. */
 export function writeLayout(layout: Layout, flavor: Flavor = "react"): Written {
   const used = new Set<PartInfo>();
   const tree = treeOf(layout, used);
+  const css = stylesheetOf(layout, flavor === "html" ? tree : undefined);
   const template = isViewer(layout)
     ? findTemplate(layout.viewer.template ?? "Default")!
     : undefined;
   return {
     flavor,
-    // React's, a component to save as a file and render (`<CloverLayout />`).
-    code: textOf(codeLines({ ...tree, component: COMPONENT }, [], {}, flavor)),
+    code: codeOf(tree, flavor, Boolean(css)),
+    ...(css && { css }),
     install: "npm install @nulib/clover",
     ...(template && {
       template: {
@@ -503,6 +654,81 @@ export function writeLayout(layout: Layout, flavor: Flavor = "react"): Written {
   };
 }
 
+/** What is said where a layout's title is made a heading. */
+const TITLE_GIVEN =
+  "Gave this Label `as` h2, so the layout's title is a heading. Where it titles the whole page, give it `as` h1.";
+const TITLES_GIVEN =
+  "Gave these Labels `as` h2, so each work's title is a heading.";
+/** And of one written for each of several works side by side: none of them is the page's. */
+const TITLE_OF_EACH =
+  "Gave this Label `as` h2, so each work's title is a heading.";
+
+const PASSAGES_TITLED =
+  "Gave each Passage's Label a heading's element, one level under the layout's title.";
+
+/** Whether an issue says a title was made a heading. */
+export const saysTitled = ({ says }: Issue) =>
+  [TITLE_GIVEN, TITLES_GIVEN, TITLE_OF_EACH, PASSAGES_TITLED].includes(says);
+
+/**
+ * A layout as an agent gives it, checked, and ready to write: its title a heading
+ * (`entitled`), unless the layout chose its element.
+ */
+export function readied(input: unknown): Checked {
+  const checked = checkLayout(input);
+  const { layout } = checked;
+  if (!layout || isViewer(layout)) return checked;
+  const titles = entitled(layout.parts, 2, layout.root !== false);
+  const parts = passagesTitled(titles ?? layout.parts) ?? titles;
+  if (!parts) return checked;
+  // Which Labels one of the two gave an element, as an issue says where each is.
+  const given = (before: LayoutNode[], after: LayoutNode[]) => {
+    const [was, is] = [before, after].map(nodesOf);
+    return placesOf(after).filter(
+      (_, at) => was[at].props?.as !== is[at].props?.as,
+    );
+  };
+  const places = titles ? given(layout.parts, titles) : [];
+  const told = given(titles ?? layout.parts, parts);
+  return {
+    ...checked,
+    layout: { ...layout, parts },
+    issues: [
+      ...checked.issues.filter(({ says }) => !titles || says !== TITLE_EACH),
+      ...(places.length
+        ? [
+            {
+              level: "note" as const,
+              at: places.join(", "),
+              says:
+                places.length > 1
+                  ? TITLES_GIVEN
+                  : layout.resources
+                    ? TITLE_OF_EACH
+                    : TITLE_GIVEN,
+            },
+          ]
+        : []),
+      ...(told.length
+        ? [
+            {
+              level: "note" as const,
+              at: told.join(", "),
+              says: PASSAGES_TITLED,
+            },
+          ]
+        : []),
+    ],
+  };
+}
+
+/**
+ * What is said with HTML's code (2026-12-22: a model with no bundler in its project could
+ * not tell the code needs one until a browser refused its import).
+ */
+export const BUNDLED =
+  "The script names Clover by its package, which a bundler finds (Vite, say). For a page with no build, clover_export_layout writes one that works by itself: `html` in its `formats`.";
+
 export type Composed =
   | ({ ok: true; notes: Issue[] } & Written)
   | { ok: false; issues: Issue[] };
@@ -513,12 +739,28 @@ export type Composed =
  * to put it right.
  */
 export function compose(input: unknown, flavor: Flavor = "react"): Composed {
-  const checked = checkLayout(input);
+  const checked = readied(input);
   if (!checked.ok || !checked.layout)
     return { ok: false, issues: checked.issues };
+  const written = writeLayout(checked.layout, flavor);
   return {
     ok: true,
-    ...writeLayout(checked.layout, flavor),
-    notes: checked.issues,
+    ...written,
+    notes: [
+      ...checked.issues,
+      ...wayOnNotes(checked.layout),
+      ...(written.css
+        ? [
+            {
+              level: "note",
+              at: "css",
+              says: saveSheet(checked.layout),
+            } as const,
+          ]
+        : []),
+      ...(flavor === "html"
+        ? [{ level: "note", at: "code", says: BUNDLED } as const]
+        : []),
+    ],
   };
 }

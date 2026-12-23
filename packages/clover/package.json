@@ -146,6 +146,7 @@
     "build:web-components": "vite build --config build/web-components.config.mjs && cp build/web-components-loader.js dist/web-components/index.umd.js && vite build --config build/web-components-viewer.config.mjs && node build/dedupe-viewer.mjs && cp build/web-components-loader.js dist/web-components/viewer/index.umd.js && node build/custom-elements.mjs",
     "build:sizes": "node build/sizes.mjs",
     "build:mcp": "node mcp/build/build.mjs && dts-bundle-generator --project mcp/tsconfig.json --out-file dist/mcp/index.d.mts mcp/src/index.ts --no-check --external-imports @modelcontextprotocol/server",
+    "build:skills": "node mcp/build/skills.mjs",
     "build:guide": "node ../../scripts/build-package-guide.mjs",
     "check:first-view": "node build/first-view.mjs",
     "budgets": "node build/budgets.mjs",

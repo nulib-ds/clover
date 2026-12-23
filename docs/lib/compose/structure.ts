@@ -3,7 +3,7 @@
  * kind of resource it is, its containers and what paints them, its formats and services,
  * its annotations by motivation, its Ranges, and which properties it has. Counts, and
  * tokens checked against what IIIF defines (a media type's shape, a motivation, a
- * behavior, a service's kind), so nothing the resource wrote (a label, a summary, a
+ * behavior, a service's kind, a language there is), so nothing the resource wrote (a label, a summary, a
  * value, a URL) comes through, however it is written. Any Presentation version: 2's
  * `sequences`,
  * `images`, `@type` and `viewingHint`, 3's and 4's `items`, `type` and `behavior`.
@@ -11,7 +11,9 @@
  * Annotations made apart from any Manifest are read too, as Clover opens them (`targets`):
  * an Annotation, an AnnotationPage, or an AnnotationCollection, by the page it holds or
  * is given (`first`), as its caller reads one (`structureRead`, `read-resource.ts`).
- * Presentation 2's AnnotationList and Layer are read as those.
+ * Presentation 2's AnnotationList and Layer are read as those. A work whose words may be
+ * in pages of annotations it only names is told by a few of them, where its caller has
+ * read those (`pages`, `pagesNamed`).
  *
  * Bounded: so many containers, annotations and Ranges are read, and the rest counted, or
  * said to be past the limit (`truncated`).
@@ -84,17 +86,39 @@ export interface Structure {
   /** Captions: supplementing annotations in WebVTT. */
   captions: number;
   /**
-   * Supplementing annotations of text, other than captions: a page's words, as OCR, a
-   * transcription or a translation gives them.
+   * Supplementing annotations of text, other than captions, on a view as a whole: its
+   * transcription or translation, which Annotations shows to read.
    */
   texts: number;
+  /**
+   * The same on a region of a view, and no other motivation: its words where they are
+   * printed, by line or by word, as OCR gives them. They are on the page, to select and to
+   * search, and in the Transcript, to read, where a page has no file of its own; never in
+   * Annotations (`isRegionText`, `core/annotations.ts`).
+   */
+  ocr: number;
   /** Containers with a plain-text rendering: a transcript. */
   transcripts: number;
+  /**
+   * How many of the pages of annotations its views name were read for its words, a few of
+   * them: what is counted of its words is in those alone (`wordsUnread`).
+   */
+  sampled?: number;
+  /**
+   * The languages those are in, its captions, texts, OCR and transcripts, where it says: so
+   * a page beside its words can be said to have them in English before it is shown.
+   */
+  languages?: string[];
   /** Containers with a rendering of their own: a download for the page. */
   renderings: number;
   ranges: number;
   behavior: string[];
   viewingDirection?: string;
+  /**
+   * Canvases with nothing painted on them, where there are any: each shows empty. One
+   * named by its `id` alone in a resource made for a page is such a one.
+   */
+  unpainted?: number;
   /** Containers with a placeholder, or an accompanying, container. */
   placeholder: number;
   accompanying: number;
@@ -112,6 +136,9 @@ export const LIMITS = {
   annotations: 20000,
   ranges: 5000,
   formats: 12,
+  languages: 24,
+  // Of all it writes, how many languages' tags are looked up.
+  tags: 500,
 };
 
 type Json = Record<string, unknown>;
@@ -213,6 +240,47 @@ export function mediaType(value: unknown) {
   if (typeof value !== "string") return undefined;
   const type = value.split(";")[0].trim().toLowerCase();
   return /^[a-z]+\/[a-z0-9][a-z0-9.+-]{0,62}$/.test(type) ? type : undefined;
+}
+
+type TagPart = "language" | "script" | "region";
+
+/** What the platform calls each part of a tag, made once: it takes longer than reading one. */
+const NAMES: Partial<Record<TagPart, Intl.DisplayNames>> = {};
+const nameOf = (type: TagPart, code: string) =>
+  (NAMES[type] ??= new Intl.DisplayNames(["en"], {
+    type,
+    fallback: "none",
+  })).of(code);
+
+/**
+ * A language's tag, of a language there is, with its script and its region where it has
+ * them, each one there is, as the platform knows them; else nothing: a tag's further
+ * parts could spell words of the publisher's.
+ */
+export function languageTag(value: unknown) {
+  // The longest there is, `zh-Hant-419`; a word of the publisher's is not read to its end.
+  if (typeof value !== "string" || value.length > 40) return undefined;
+  const [tag, language, script, region] =
+    /^([a-z]{2,3})(?:-([a-z]{4}))?(?:-([a-z]{2}|\d{3}))?$/i.exec(
+      value.trim(),
+    ) ?? [];
+  if (!tag) return undefined;
+  const known = (type: TagPart, code?: string) =>
+    !code || nameOf(type, code) !== undefined;
+  return known("language", language) &&
+    known("script", script) &&
+    known("region", region?.toUpperCase())
+    ? tag
+    : undefined;
+}
+
+/**
+ * What languages are called in English, "Arabic", from tags `languageTag` let through, each
+ * once: the platform's own words for each, so none is the publisher's.
+ */
+export function languageNames(tags: readonly string[]) {
+  const names = new Intl.DisplayNames(["en"], { type: "language" });
+  return [...new Set(tags.map((tag) => names.of(tag)!))];
 }
 
 /** A value that says something: not empty, not null. */
@@ -365,13 +433,93 @@ const idOf = (value: unknown) => {
 };
 
 /**
+ * Whether a target is a region of its view, at no time, as Clover tells the words printed
+ * on a page from those that transcribe it whole (`isRegionText`, `core/annotations.ts`):
+ * `xywh` in its address or a selector, or a selector of a shape.
+ */
+const onRegion = (target: unknown): boolean => {
+  const named = isObject(target)
+    ? [target, target.source, target.full]
+    : [target];
+  // Presentation 2 may give a Choice of selectors, its `default` first.
+  const selectors = isObject(target)
+    ? list(target.selector).flatMap((each) =>
+        isObject(each) ? [each, ...list(each.default), ...list(each.item)] : [],
+      )
+    : [];
+  const said = [
+    ...named.map(idOf),
+    ...selectors.map((each) => (isObject(each) ? each.value : undefined)),
+  ].map((each) => (typeof each === "string" ? each.split("#").pop() : ""));
+  return (
+    !said.some((each) => /(^|&)t=/.test(each!)) &&
+    (said.some((each) => /(^|&)xywh=/.test(each!)) ||
+      selectors.some((each) => /(Svg|Point)Selector$/.test(typeOf(each) ?? "")))
+  );
+};
+
+/** Whether a resource is read, and not heard: pages, and nothing that plays. */
+export const isStill = ({ containers, painting }: Structure) =>
+  containers.Canvas > 0 && !painting.video && !painting.audio;
+
+/**
+ * Whether a work may have words that nothing read of it says: in the pages of annotations
+ * its views name, where a book's OCR most often is.
+ */
+export const wordsUnread = (structure: Structure) =>
+  isStill(structure) &&
+  !structure.captions &&
+  !structure.transcripts &&
+  !structure.texts &&
+  !structure.ocr &&
+  structure.annotations.referenced > 0;
+
+/** A Manifest's containers, in its order: 3's and 4's `items`, and 2's canvases. */
+const containersIn = (json: Json) => [
+  ...list(json.items),
+  ...list(json.sequences).flatMap((sequence) =>
+    isObject(sequence) ? list(sequence.canvases) : [],
+  ),
+];
+
+/** The annotations a page holds: 3's and 4's `items`; 2's AnnotationList, `resources`. */
+const heldBy = (page: Json) =>
+  Array.isArray(page.items)
+    ? page.items
+    : Array.isArray(page.resources)
+      ? page.resources
+      : undefined;
+
+/**
+ * The addresses of some of the pages of annotations a work's views name, `most` of them,
+ * for a caller to read (`structureOf`'s `pages`): from its middle view on, as a book opens
+ * and closes with its covers.
+ */
+export function pagesNamed(json: unknown, most: number): string[] {
+  if (!isObject(json)) return [];
+  const views = typeOf(json) === "Manifest" ? containersIn(json) : [json];
+  const middle = Math.floor(views.length / 2);
+  return [...views.slice(middle), ...views.slice(0, middle)]
+    .flatMap((view) =>
+      isObject(view)
+        ? [...list(view.annotations), ...list(view.otherContent)]
+        : [],
+    )
+    .flatMap((page) =>
+      isObject(page) && heldBy(page) ? [] : (idOf(page) ?? []),
+    )
+    .slice(0, most);
+}
+
+/**
  * The structure of IIIF JSON; nothing for JSON that is not a resource Clover shows. An
- * AnnotationCollection that only names its first page is read by that page, where its
- * caller has read it (`first`): the reader fetches nothing.
+ * AnnotationCollection that only names its first page is read by that page, and a work
+ * whose words are in pages it only names by some of them, where its caller has read those
+ * (`first`, `pages`): the reader fetches nothing.
  */
 export function structureOf(
   json: unknown,
-  { first }: { first?: unknown } = {},
+  { first, pages = [] }: { first?: unknown; pages?: readonly unknown[] } = {},
 ): Structure | undefined {
   if (!isObject(json)) return undefined;
   const given = typeOf(json);
@@ -399,6 +547,7 @@ export function structureOf(
     annotations: { embedded: 0, referenced: 0, motivations: [] },
     captions: 0,
     texts: 0,
+    ocr: 0,
     transcripts: 0,
     renderings: 0,
     ranges: 0,
@@ -411,6 +560,20 @@ export function structureOf(
   const formats = new Set<string>();
   const services = new Set<string>();
   const motivations = new Set<string>();
+  const languages = new Set<string>();
+  /** The languages of some of its text, a body's or a file's, each looked up once. */
+  const tried = new Set<unknown>();
+  const readLanguages = (texts: readonly Json[]) => {
+    for (const { language } of texts)
+      for (const each of list(language)) {
+        if (languages.size >= LIMITS.languages || tried.size >= LIMITS.tags)
+          return;
+        if (tried.has(each)) continue;
+        tried.add(each);
+        const tag = languageTag(each);
+        if (tag) languages.add(tag);
+      }
+  };
   let annotationsRead = 0;
   const past = () => {
     structure.truncated = true;
@@ -442,12 +605,7 @@ export function structureOf(
   const readPages = (pages: unknown) => {
     for (const page of list(pages)) {
       if (!isObject(page)) continue;
-      // 3's and 4's AnnotationPage holds `items`; 2's AnnotationList, `resources`.
-      const held = Array.isArray(page.items)
-        ? page.items
-        : Array.isArray(page.resources)
-          ? page.resources
-          : undefined;
+      const held = heldBy(page);
       if (!held) {
         structure.annotations.referenced++;
         continue;
@@ -464,9 +622,17 @@ export function structureOf(
     for (const motivation of said) motivations.add(motivation);
     if (!said.includes("supplementing")) return;
     const bodies = resourcesOf(annotation.body ?? annotation.resource);
-    if (bodies.some((body) => mediaType(body.format) === "text/vtt"))
+    if (bodies.some((body) => mediaType(body.format) === "text/vtt")) {
       structure.captions++;
-    else if (bodies.some((body) => kindOf(body) === "text")) structure.texts++;
+      readLanguages(bodies);
+    } else if (bodies.some((body) => kindOf(body) === "text")) {
+      if (!list(annotation.target ?? annotation.on).some(onRegion))
+        structure.texts++;
+      // With a motivation besides, words on a region are a note, which Annotations lists.
+      else if (list(annotation.motivation).length === 1) structure.ocr++;
+      else return;
+      readLanguages(bodies);
+    }
   };
 
   /** A container: what paints it, its annotations, its renderings. */
@@ -496,12 +662,17 @@ export function structureOf(
       }
     }
     for (const each of painted) structure.painting[each]++;
+    if (!painted.size && kind === "Canvas")
+      structure.unpainted = (structure.unpainted ?? 0) + 1;
     readPages(container.annotations);
     readPages(container.otherContent);
     const renderings = list(container.rendering).filter(isObject);
     if (renderings.length) structure.renderings++;
-    if (renderings.some((each) => mediaType(each.format) === "text/plain"))
-      structure.transcripts++;
+    const files = renderings.filter(
+      (each) => mediaType(each.format) === "text/plain",
+    );
+    if (files.length) structure.transcripts++;
+    readLanguages(files);
     if (present(container.navPlace)) structure.navPlace = true;
     if (present(container.placeholderCanvas)) structure.placeholder++;
     if (present(container.accompanyingCanvas)) structure.accompanying++;
@@ -570,13 +741,7 @@ export function structureOf(
     };
     /** A page: the annotations it holds, else its address, named and unread. */
     const readPage = (page: unknown) => {
-      const held = isObject(page)
-        ? Array.isArray(page.items)
-          ? page.items
-          : Array.isArray(page.resources)
-            ? page.resources
-            : undefined
-        : undefined;
+      const held = isObject(page) ? heldBy(page) : undefined;
       const id = idOf(page);
       if (!held) {
         if (id) named.add(id);
@@ -639,14 +804,8 @@ export function structureOf(
     }
     structure.members = members;
   } else if (type === "Manifest") {
-    const containers = [
-      ...list(json.items),
-      ...list(json.sequences).flatMap((sequence) =>
-        isObject(sequence) ? list(sequence.canvases) : [],
-      ),
-    ];
     let read = 0;
-    for (const container of containers) {
+    for (const container of containersIn(json)) {
       const kind = containerType(container);
       if (!kind || !isObject(container)) continue;
       if (++read > LIMITS.containers) {
@@ -679,7 +838,14 @@ export function structureOf(
     readGiven(json, type, first);
   else readContainer(json, type);
 
+  const sample = pages.filter((page) => isObject(page) && heldBy(page));
+  if (sample.length) {
+    readPages(sample);
+    structure.sampled = sample.length;
+  }
+
   structure.formats = [...formats];
+  if (languages.size) structure.languages = [...languages];
   structure.services = [...services].sort();
   structure.annotations.motivations = [...motivations];
   return structure;

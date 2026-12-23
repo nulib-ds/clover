@@ -426,6 +426,11 @@ export function createClover({
   let contentTargets: ContentTargets | null = null;
   /** A target's place, to go to once a host that holds the Manifest moves to it. */
   let pendingPlace: Target | null = null;
+  /**
+   * The content's own Manifest, as it came: gone back to, it is shown from here, with no
+   * request, as its `id` may be no address that answers (one made in the page has none).
+   */
+  let own: Manifest | null = null;
   /** The id the Manifest loaded from `address` gives itself, kept on its targets. */
   const shownAs = (address: string, id: string) => {
     if (!contentTargets || address === id) return;
@@ -659,6 +664,7 @@ export function createClover({
     if (!within) {
       stateSets = [];
       contentTargets = null;
+      own = null;
     }
     staying = false;
     // The last Manifest's place, asked for from its list, goes with it.
@@ -727,6 +733,7 @@ export function createClover({
       sought = loaded.sought ?? null;
       const pick = pending ?? entries[0]?.id ?? loaded.pick;
       pending = null;
+      own = loaded.manifest;
       store.set({ throughCollection: Boolean(loaded.collection) });
       contentTargets = loaded.targets ?? null;
       if (contentTargets)
@@ -757,9 +764,11 @@ export function createClover({
     );
   };
   const memberOf = (id: string): Record<string, any> =>
-    ((store.get().collection?.items ?? []) as Array<Record<string, any>>).find(
-      (item) => item.id === id,
-    ) ?? { id, type: "Manifest" };
+    own?.id === id
+      ? own
+      : ((
+          (store.get().collection?.items ?? []) as Array<Record<string, any>>
+        ).find((item) => item.id === id) ?? { id, type: "Manifest" });
 
   /**
    * Open another Manifest, to pick one of the content's own annotations there (`show`
@@ -855,7 +864,9 @@ export function createClover({
         return;
       }
       if (await show(member, canvasId)) {
-        onManifestChange(store.get().manifest!.id);
+        // None where another has been asked for since, by what hears of this one.
+        const shown = store.get().manifest;
+        if (shown) onManifestChange(shown.id);
       }
     },
     goToTarget(index) {

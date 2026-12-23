@@ -206,6 +206,40 @@ const PAIRS: {
     needs: 4.5,
   },
   {
+    name: "Text on a chosen row",
+    tokens: (
+      <>
+        <C>primary</C> or <C>primary-muted</C> on <C>accent</C> 8% into{" "}
+        <C>secondary</C>
+      </>
+    ),
+    where: "The entry, the cue or the result in view",
+    sample: "text",
+    colors: (p) => {
+      const bg = srgbMix(rgb(p.accent), 0.08, rgb(p.secondary));
+      const [fg] = [rgb(p.primary), rgb(p["primary-muted"])].sort(
+        (a, b) => ratio(a, bg) - ratio(b, bg),
+      );
+      return { fg, bg };
+    },
+    needs: 4.5,
+  },
+  {
+    name: "Words found",
+    tokens: (
+      <>
+        <C>primary</C> on <C>accent</C> 36% into <C>secondary</C>
+      </>
+    ),
+    where: "Search in a Transcript, its current match",
+    sample: "text",
+    colors: (p) => ({
+      fg: rgb(p.primary),
+      bg: srgbMix(rgb(p.accent), 0.36, rgb(p.secondary)),
+    }),
+    needs: 4.5,
+  },
+  {
     name: "Quieter text in a popover",
     tokens: (
       <>

@@ -12,6 +12,32 @@ describe("markdownToHtml", () => {
     );
   });
 
+  it("reads emphasis where CommonMark does: never inside a word's underscores, nor from a star before a year", () => {
+    for (const [text, html] of [
+      [
+        "The _Great Wave_, (_twice_).",
+        "The <i>Great Wave</i>, (<i>twice</i>).",
+      ],
+      ["_One_ _two_ __three__", "<i>One</i> <i>two</i> <b>three</b>"],
+      ["***Both***", "<i><b>Both</b></i>"],
+      ["___Both___", "<i><b>Both</b></i>"],
+      ["semi*tone*s", "semi<i>tone</i>s"],
+      ["北斎の*神奈川沖浪裏*は", "北斎の<i>神奈川沖浪裏</i>は"],
+      [
+        "_[The page](https://example.org/a_b_c)_",
+        '<i><a href="https://example.org/a_b_c">The page</a></i>',
+      ],
+    ])
+      expect(markdownToHtml(text)).toBe(`<p>${html}</p>`);
+    for (const text of [
+      "scan_0282_final.tif, and a__b__c",
+      "*1760 in Edo; Hiroshige *1797",
+      "Hokusai (*1760) and Hiroshige (*1797)",
+      "5 * 7 inches, * see note",
+    ])
+      expect(markdownToHtml(text)).toBe(`<p>${text}</p>`);
+  });
+
   it("numbers footnotes and lists them at the end", () => {
     expect(markdownToHtml("Text[^1].\n\n[^1]: The note.")).toBe(
       "<p>Text<sup>1</sup>.</p><p><small><sup>1</sup> The note.</small></p>",

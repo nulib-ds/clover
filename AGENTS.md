@@ -804,7 +804,7 @@ deadline.
     Hinz, which opens on him with the conversation's annotation; and Compose asks for him
     at the Bursar's Office in 1968 beside him lecturing in 1973, two Manifests each in a
     Root of its own under its title, side by side where the frame has room for two views
-    of 20rem (a card some 760px wide) and one over the other where it has not, as Clover's
+    of 19rem (a card some 755px wide) and one over the other where it has not, as Clover's
     words say, and is refined by a third set between them, each numbered by its place as
     the server numbers it, "1 / 2" over it and as its name (`names`, `agents-shown.ts`;
     `Frame.module.css`). Each example's words on what
@@ -2347,7 +2347,12 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   a person's words but a need Clover had nothing for, cut short, kept a year and read on
   a dashboard (Mat, 2026-12-18: "A log line per call", "1 year";
   `packages/clover/mcp/AGENTS.md`, "What it records"); the server a person runs records
-  nothing. The docs, `llms.txt`, the READMEs and the changelog
+  nothing. It comes with four skills for the model that uses it, how to compose a layout, tell
+  a story with one, give it a site's look and hand it over as files, which reach an assistant with nothing to
+  install (Mat, 2026-12-22: "the findings should be rules and developed skills.", "for
+  styling", then "this skills should plugin automatically when someone uses clover mcp";
+  `packages/clover/mcp/plugin/skills`, and that package's `AGENTS.md`, "The skills it comes
+  with"). The docs, `llms.txt`, the READMEs and the changelog
   name that address once Mat has tried the server there, in a docs update of his own
   (Mat, 2026-12-14: "still keep ai + mcp out of the menus. I will handle a docs update
   after testing the server. we can commit everything else."), which began on 2026-12-18
@@ -2801,7 +2806,8 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   a whole module (in React a component, its default export, `CloverLayout`, a file to
   save as it is, 2026-12-07, where it had been a bare statement of markup; in HTML the
   script that loads the elements, then their markup; a preview's code under its frame
-  stays a statement, as every docs example's is), with its install and each part's docs
+  stays a statement, as every docs example's is), with the stylesheet it loads (`css`,
+  2026-12-22: how the layout's words look, and its look), its install and each part's docs
   and size, one flavor a call, React
   unless the call asks for `html`; a layout that does not hold gets what is wrong at each
   place and how to put it right, and no code. `clover_export_layout` (Mat, 2026-12-21:
@@ -2812,16 +2818,18 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   React component (`CloverLayout.jsx`) and web components for a page built with a
   bundler (`clover-layout.html`), each compose's code; a whole page that works by itself
   (`index.html`), loading Clover by its exact release from jsDelivr, titled by `title`
-  (else "Clover", with a note), with the room around a layout of parts and the ground a
-  conversation shows it with (`pageOf`, `groundOf`; 2026-12-21: until then a dark layout
-  was a box on a white page), and as there, no margins of the browser's on its titles and
-  text, whose room is the layout's (`space.ts`), and no space beside a part with nothing
+  (else "Clover", with a note), with the room around a layout of parts, more of it where
+  the window has more, and the ground a conversation shows it with (`pageOf`, `groundOf`;
+  2026-12-21: until then a dark layout was a box on a white page), and as there, how its
+  titles and words look and its look ("Layouts look as Clover's templates do", below), and
+  no space beside a part with nothing
   to show (`emptyRule`, which the stylesheet has too: an element of Clover's with nothing
   in it still takes a gap on each side, where React's part leaves nothing); the layout's
-  own styles by class (`clover-layout.css`), where it has any, which the React, web
-  components and JavaScript files then load in place of their inline styles, so a page
-  whose policy refuses inline styles takes them (else a note says why there is none); a
-  module whose `mountCloverLayout(element)` builds
+  stylesheet (`clover-layout.css`), how its words look, its look and its own styles by
+  class, which comes with the React, web components and JavaScript files, as each loads
+  it, and holds their styles in place of inline ones, so a page whose policy refuses
+  inline styles takes them (the Viewer in Clover's own look has none, and a note says so
+  where one is asked for); a module whose `mountCloverLayout(element)` builds
   the layout in script (`clover-layout.mjs`, never `.js`, which Claude refuses to save);
   and the layout as JSON (`clover-layout.json`), its page's `title` with it, which the
   tools take again as it is, so that file alone exports the same page (2026-12-21; a page
@@ -2855,7 +2863,10 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   - Clover's names that are everyday words (Next, Position) are found only as the whole
     need (`ALONE`, `suggest.ts`), and a plural never by a singular that is another word
     ("right there" is no Rights, `PLURAL`). A language is known by its name, in English
-    and as it calls itself, both the platform's (`Intl`), with no list kept.
+    and as it calls itself, both the platform's (`Intl`), with no list kept. A translation
+    is of the work's own text, unless the interface or the site is said with it, or its
+    captions (2026-12-23): it was the site's languages until then, so a manuscript shown
+    beside its English was said to have no place for one.
   - What Clover has nothing for, though one of its own words is in the need, is said to
     be so, with what the page does in its place (`BEYOND`, `capabilities.ts`): a timeline
     of events, what visitors write or send, and captions made by machine. It is an
@@ -2883,6 +2894,38 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   resource too. With nothing in it, it is refused. The docs draw a lone child by itself, as
   the code gives it, never in a list of one, at which React's throws too
   (`DrawnLayout.tsx`).
+- A story that moves its picture is a list (2026-12-22, Mat: "I'd like one that also does a
+  scrolltelly (information load / blog like post)"): a Body, then its Passages, each some
+  words of the page's own and the place they are about (`Passage`, `target`), which the
+  Body goes to as they are read. The engine sets the two together as the layout is written
+  (`told`, `space.ts`): what is from the view to the first Passage in one box, which the
+  sheet holds in sight, and the Passages in the next (`STORY_CLASS`, `sheet.ts`), over
+  their words in a window under 60rem wide and beside them in a wider one. So a layout
+  given back stays the list it was given. A target that is no place as IIIF writes one is
+  an error (`PLACE`, `layout.ts`), the server's preview holds each to the resource, its
+  Canvas and its size (`placeAt`, `packages/clover/mcp/src/places.ts`), and a note says
+  where the Passages are apart from the view, in a Split's pane or before it
+  (`storyNotes`). A passage's title is a heading one level under the work's own, and never
+  taken for it (`passagesTitled`, `inPassages`). Asked for a story, `clover_suggest_layout`
+  starts from one to fill in (`storyToTell`, `arrange.ts`): "…" where its words go, a place
+  to change, and the credit. What a need says a story is about is its subject and no part of
+  it ("a blog post about this map" brings no Map). A story may move among several works
+  (2026-12-23, when one asked for across three prints had no way to be told): a Passage
+  names the Manifest it is about (`manifestId`), and those after it keep to that one until
+  another is named. So a story asked for over a Collection, or over annotations on several
+  works, starts from one that names a work for each passage, with the credit under the
+  view, where it is always the work's in sight. One given no resource of its own opens on
+  the first work its passages name, and a note says so (`firstWork`, `layout.ts`). What is under the view in a story shares its
+  room and stays in sight with it (`HELD_CLASS`, `sheet.ts`). The server's preview reads
+  each work a story names, twelve at the most (`MOST_WORKS`), and holds each place to its
+  own.
+- A resource given whole is held to having something to show (2026-12-23): a Canvas in it
+  with nothing painted on it, as one a model names by its `id` alone, as if Clover read it
+  from where it was published, is a note at the resource (`unpaintedNotes`, `layout.ts`),
+  never an error, as a page may be blank on purpose. A layout whose view is its first
+  Canvas, with nothing that goes to another (`staysAt`), is a note at that view with its
+  code and its files (`wayOnNotes`), said of a work with more than one Canvas, as neither
+  reads the work; the server's preview, which does, says it outright.
 - Nothing a call gives goes unread in silence (2026-12-21): a key a tool, a layout, a node,
   a place or an annotation does not take is an error at its place, naming what is taken
   there and, where it belongs elsewhere, where it goes (`unread`, `hinted`, `layout.ts`;
@@ -2892,6 +2935,16 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   `style`, or a part's own prop, beside `part` or `element` is read as one of its `props`,
   with a note, as it can mean nothing else; and what a host adds to every call of its own
   (n8n's `sessionId`, a name that starts with `_`) is passed over.
+- A layout's own words are read as Clover reads them (`words.ts`; 2026-12-23): Markdown only
+  in a `Value` whose `format` says so. A model writes Markdown by habit and leaves the
+  `format` out, so a `Value` with marks nobody types for anything else (`**`, a work's title
+  in `*`, a link, a heading, a list) is given it, with a note. What would still show as
+  typed, or be dropped, is a note with what to write instead: Markdown in a part that reads
+  none or in an annotation, a tag among plain words, a link with no whole address
+  (`fuji.html`, which Clover follows no more than IIIF allows it), what Clover's Markdown has
+  not (`NOT_IN_MARKDOWN`) and what IIIF does not allow of HTML (`KEPT_TAGS`), both held by
+  `words.test.ts` to the package's own Markdown and sanitizer, each said once however many
+  words it is so of.
 - Comparing is resources side by side (2026-12-06): a layout takes `resources`, two to
   four addresses (`MOST_BESIDE`: each loads apart, and a browser keeps only so many WebGL
   contexts), in place of `resource`, and is written once for each, in a Root or a Viewer
@@ -2920,8 +2973,16 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   question in `fit-questions.ts`, held by `fit.test.ts` and drawn on `/test/fit`: the
   Body beside Annotations, Search (its words filled in), the Transcript, the Map or
   Contents where it is asked for and the resource has it, two or more of them in a
-  Panel; two to four resources a Root each, side by side, the Body over what was asked
-  for in a box that scrolls; a Collection, or more than four (one Collection made of
+  Panel; a page beside its own words, half the width each (`READ_SHARE`, `arrange.ts`;
+  Mat, 2026-12-22: "we need one for a book/document with transcript side by side"), the
+  words where the resource has them: the Transcript for a text file, Annotations for a
+  transcription or a translation of whole pages, and the Transcript for text on regions of
+  a page, as OCR is, which it shows since 2026-12-23 (`textSide`);
+  its record beside it, as text of its own, where it is asked for (2026-12-22:
+  whole, the capability `record`, for "its details" or "what the library says about it",
+  or its facts alone, `metadata`, for "who made it and when" or "the catalog record"),
+  with its credit always, or in that Panel's About; two to four resources a Root each,
+  side by side, the Body over what was asked for in a box that scrolls; a Collection, or more than four (one Collection made of
   them, `gatheredOf`, `collectionOf`), in the Gallery; a long paged document in
   Document; else the Viewer, in Document where it presents a resource, which gives what
   it shows a wider view, and in Default where it opens at an answer (a place, annotations
@@ -2937,7 +2998,9 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   whatever is asked of it. A need a resource cannot meet is said, never drawn as an
   empty box, and one that what Clover reads only as it opens may meet (a Collection's
   members, the Manifests annotations are on) is said not to be known, never to be
-  missing. Clover for MCP servers' preview fits with it (`needs`, `search`,
+  missing. One for words of the asker's own, a story's or an introduction's, is said to be
+  theirs to write, with the part it goes in (`YOURS`; 2026-12-22), as no resource has them.
+  Clover for MCP servers' preview fits with it (`needs`, `search`,
   `resources`, or a resource by itself), and `clover_suggest_layout` gives the fitter's
   layout where a resource's kind decides it (a Collection, annotations, a book to read;
   2026-12-18) and arranges what it places the same way (`arrange.ts`): the title over a
@@ -2950,9 +3013,10 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   naming the pane by its `id` (`toggleFor`), whose state React's code holds (`open`,
   `hidden`, `write.ts`; `toggledIds`, `layout.ts`) and HTML's element keeps itself,
   named Clover's "More information", in Clover's interface language (Mat, 2026-12-12:
-  "Keep it"). A box that scrolls holds only Clover's lists and the Panel, whose radios
-  and tab panel take focus (WCAG 2.1.1); a part that is text alone goes under it, in
-  none.
+  "Keep it"). A box that scrolls holds Clover's lists and the Panel, whose radios and tab
+  panel take focus, or a work's record, whose words take none, so the box itself does,
+  named "Details" (`reachable`, `space.ts`; 2026-12-22: Safari never gives a box that
+  scrolls focus, nor did Chrome before 130; WCAG 2.1.1).
   A Panel of sections opens on the first asked for (`value`, `sideOf`), which its element
   takes as where it opens, and which React's `Panel` holds as given until its page
   changes it. A layout has no callbacks, so React's code writes
@@ -2992,28 +3056,126 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   the code holds as state held there, a toggle's pane, a Panel closed and an Inset
   expanded (`useHeld`). What the writer gives React's code next, give it there too; the
   docs' e2e suite presses each (`agent-tools.spec.ts`).
-- Layouts are spaced as Clover's templates are (Mat, 2026-12-18: "we need to respect
-  the golden ratio spacing using in document and default templates unless explictly
-  told not to. this should just be a skill that clover mcp utlizes by default when
-  composing."): every layout of parts the engine fits, suggests, writes or previews
-  (`fit.ts`, `suggest.ts`, `write.ts`, `preview.ts`) goes through one pass, `spaced`
-  (`docs/lib/compose/space.ts`, held by `space.test.ts`), so a conversation,
-  `/test/fit`, a docs preview and the code an agent saves are spaced alike, each space
-  Clover's own property, never a figure. The Root's parts are `--clover-space-m` apart,
-  in a column, as Default's regions are, the page around it giving the region's inset
-  (as a conversation's frame does); what sits in a pane beside the Body is
-  `--clover-inset` from it, on its side (`paddingInlineStart` after it,
-  `paddingInlineEnd` before it, so a page read right to left turns it), clear of the
-  area the bar's handle takes to grab (`Split.css`, WCAG 2.5.8), while the Body runs to
-  the bar; a Panel keeps its own inset, and what sits with it in its pane takes the same
-  at its sides (`marginInline`); the page's elements with two or more parts are spaced
-  as the Root, but a box that scrolls or is held to a height (a column would shrink its
-  parts to fit it), the Root so held too, and one a `PanelToggle` shows and hides (a
-  `display` of its own would keep it shown); resources side by side are `m` apart
-  (`BESIDE`). Told otherwise, it holds: a node whose `style` sets a gap, a margin or a
-  padding keeps it, one whose `display` is neither flex nor grid keeps it, and a flex or
-  grid one takes the gap alone. The Viewer spaces its own, in its template. `llms.txt`
-  and the package's guide say so (`composeRules`, `rules.ts`).
+- Layouts look as Clover's templates do, by themselves (Mat, 2026-12-22: "I'd like to
+  improve clover mcp's ability to style. this should follow some of our basic rules from
+  the default, document, and gallery components. it should be grounded, legible, white
+  space focused. use splits/panes when necessary. should adopt color, should adopt fonts.
+  there should be obvious hierarchy and relationships between components. use spacing to
+  suggest this as golden ratio spacing in clover does."; and 2026-12-18: "we need to
+  respect the golden ratio spacing using in document and default templates unless
+  explictly told not to. this should just be a skill that clover mcp utlizes by default
+  when composing."). The engine does it as a layout is written (`treeOf`, `write.ts`) or
+  drawn (`DrawnLayout.tsx`), so a conversation, `/test/fit`, a docs preview, the code an
+  agent saves and an export look alike, and a layout given back stays as short as it was
+  given. `llms.txt` and the package's guide say so (`composeRules`, `rules.ts`). Four
+  parts:
+  - Its spaces (`spaced`, `docs/lib/compose/space.ts`, held by `space.test.ts`), each
+    Clover's own property, never a figure, in the layout's own styles. How far apart two
+    neighbors are is what they are to each other (`between`; `packages/clover/DESIGN.md`
+    §3: the closer two things are related, the smaller the space): `xs` one of a record's
+    links and the next; none a pager and the view it moves, which keeps room of its own,
+    and a record's facts, which are rows; `s` a title and its summary, the page's own words
+    and those beside them, a picture and its title, or a layout's own Previous, Position and
+    Next, in one row under the view; `m` the view and its strip or its caption, the page's
+    own words under it among them, and a title or a summary and the facts under it; `l` one region and the next; `xl` one work and the next, side by side (`BESIDE`)
+    or one under another, farther than anything of one is from the rest of it. Side by
+    side, in a grid of the layout's own too, each view starts where the next does, however
+    long the titles over them (`inTwoRows`, two rows of the grid around them, `subgrid`).
+    Neighbors nearer than their region is to the next go in a `div` of their own
+    (`GROUP_CLASS`), so the code says what belongs together too. The view leads: what sits
+    in a pane beside it takes the golden share of the width where no pane says its size
+    (`golden`), never the half a Split gives each. What sits in a pane beside the Body is
+    `--clover-inset` from it, on its side (`paddingInlineStart` after it,
+    `paddingInlineEnd` before it, so a page read right to left turns it), clear of the
+    area the bar's handle takes to grab (`Split.css`, WCAG 2.5.8), while the Body runs to
+    the bar; a Panel keeps its own inset, and what sits with it in its pane takes the same
+    at its sides. A box of words with a ground of its own, a pane or the Root too, keeps
+    that inset inside its edges where it is given no padding (`grounded`). A pane of lists,
+    of a work's record or of a story the page tells (`STORY`) scrolls in itself, as tall as
+    the view beside it, and a description in a box that scrolls is given whole, where
+    Clover's Summary shows five lines. A box that scrolls, is
+    held to a height or is shown and hidden by a `PanelToggle` is spaced in a `div` inside
+    it, as a column would shrink its parts, or keep it shown. Told otherwise, it holds: a
+    box whose `style` sets a gap is left as it is, and so is one whose `display` is neither
+    flex nor grid; a flex or grid one takes the gap alone; and a margin or a padding is
+    kept, and says where a box sits, never how far apart its parts are. What is held in
+    sight as the page scrolls, or is as tall as a share of its box, is never put in another
+    box (`keepsPlace`). A style's name may be React's or CSS's (`marginTop`, `margin-top`),
+    and is read, and written, as either (`reactProperty`, `live-code.ts`). Parts with no
+    Root have a box that stands for it (`boxed`), their column, which the stylesheet finds
+    their words and their look by (2026-12-22: until then such a layout's code wore
+    neither), and each work's title is the Label over its view (`titlesAlone`,
+    `layout.ts`). The Viewer spaces its own, in its template.
+  - Its words (`packages/clover/mcp/src/sheet.ts`, plain text the engine, the server, the
+    viewer app and the docs share): titles of regular weight, a golden step a level; text
+    held to a measure, about 75 characters; a record's facts as rows on hairlines, the
+    label small, its value beside it on one baseline where there is room; credits and links
+    smaller, a row of their own in line with the values over them; no frame, fill or
+    shadow. Type is the page's and never a part's (Mat, 2026-11-01: "leave size to the
+    page"), so it is a stylesheet in Clover's layer, which any rule of a page's comes
+    before, held to the layout by its class (`LAYOUT_CLASS`): `clover-layout.css`, which
+    `clover_compose_layout` gives as `css` and its code loads (`CodeTree.sheet`), a page of
+    its own having the same rules for its titles (`PAGE_RULES`). A size, a color or a width
+    a layout gives a part holds in HTML as in React: there the part's element has it, so
+    what the part shows takes its element's (`sized`, `HEADING_IN`). A height is the same:
+    a Panel, a Map and a Thumbnail given one have what they show held to it, the Panel
+    scrolling inside (`fitting`, `space.ts`; `FITTED_CLASS`), and a view by itself, which
+    fills what it is in and in React has no size of its own, goes in a box in React's code
+    as in the docs' pages, with the height its element has in HTML (`FILLS`, `catalog.ts`;
+    `boxed`, `live-code.ts`): until 2026-12-22 a Canvas in that code was 0px tall. A view
+    alone in a box that has a height, the Root too, fills that box, with no other around it
+    (`fitting`; 2026-12-23). And none is left with no room (`room.ts`, the rules in its
+    header; 2026-12-23, when 34 of 84 everyday ways of placing a view showed no picture, or
+    a sliver of one): a view keeps a height where its box gives it none (`VIEW_HEIGHT`), and
+    a least one where others leave it little (`VIEW_LEAST`); in a row it leads by the golden
+    ratio, and goes over what is beside it where the two do not fit; and a list or words
+    beside it in a box held to a height scroll there. A height that came to nothing is a
+    note (`roomNotes`), and a view whose class is the page's is marked for the stylesheet
+    (`VIEW_CLASS`). What a node is, for both, is `nodes.ts`, where what is asked of a node
+    again and again is told once (`once`), as a layout deep enough was asked about so often
+    it held a server for minutes: a new question of a node and all in it goes through it. What a
+    layout centers is centered whole, though its lines are held to the measure
+    (`CENTERED_CLASS`), and what a toggle hides stays hidden, whatever `display` its box
+    has. A link the keyboard is on is ringed in its own color (`ringRule`), as a browser's
+    own ring may not show on a site's ground (WCAG 1.4.11). What only some layouts need is
+    in a file only where its layout has it, by the class the engine marks it with
+    (`MARKED_RULES`, `marksIn`). The work's title is a
+    heading, `h2` on a page of someone else's and the `h1` of one Clover writes, where the
+    layout chose no element for it (`entitled`, `layout.ts`; `titling`, `export.ts`), and a
+    page exported with none is said to have none (`UNHEADED`). An
+    export's own styles by class leave a Body's, a Split's and a pane's in React's
+    `style`, as those parts write their own there and a class would lose to it
+    (`STYLED_INLINE`, `export.ts`).
+  - A look, only where the person asks for one (Mat, 2026-12-10: "only switch clover
+    colors/fonts/stylings if requested suggested as part of prompts."): a layout's
+    `styling`, `theme`, `accent`, `background`, `text`, `font` and `titleFont`, resolved
+    and held to WCAG's contrast (`look.ts`), and worn by its stylesheet
+    (`stylesheet.ts`), one ground around several side by side (`LAYOUTS_CLASS`), and a
+    Viewer by a class of its own (`LOOK_CLASS`), so no rule for a layout's words reaches
+    into a template. A color asked for by itself, with no ground and no text of its own,
+    shows on the work's title (`isAccented`, `stylesheet.ts`; `TITLE_COLOR`, `sheet.ts`;
+    2026-12-22, when a library's green colored only its links, and a view with none showed
+    no green at all): where a site gives its ground or its text, its titles are in that
+    text. On a ground of a layout's own that Clover's colors do not read on, a band of a
+    library's purple, its titles, its links and the format after one are in the color of
+    the words around them (`coloring`, `space.ts`; `ONE_COLOR_CLASS`), and a part in it
+    with a ground of its own, a view, keeps Clover's. A text color from the wrong side of its
+    ground, white on yellow, gives way to Clover's own text at its clearest, never to a
+    gray that barely reads. What Clover mixes from its palette by a share it checked on its
+    own colors alone, a row that is chosen, the words a search found, an annotation's
+    edges, takes a color a site's own palette is held to (`paletteRules`). It goes with the
+    layout, so what is shown, saved and exported wears it, and the open fonts it names load
+    (`packages/clover/mcp/src/fonts.ts`), before the browser's own where one cannot.
+  - What it says, and leaves as it is: a color of a layout's own that its words cannot be
+    read on, with the parts that keep Clover's colors whatever is around them named
+    (`colorNotes`, `contrast.ts`), a color read however CSS writes it (`color.ts`, whose
+    test holds it to what Chromium, Firefox and WebKit make of each) and one that cannot be
+    told, a picture or a variable of the page's, said not to have been checked; and a list under the view or in a row beside it, which
+    takes the view out of sight as it is read, with the Split to write (`listNote`,
+    `layout.ts`); and a title only in a pane beside the view, which a phone shuts until its
+    toggle is pressed (`TITLE_IN_PANE`). Each is a note with the code. Such colors were chosen for a page, which
+    is light: where they read there and not on a dark one, a conversation and the docs
+    show the layout in light, whatever their theme (`readsInLight`).
 - What a page builds with Clover is answered with Clover, and with what is the page's
   (Mat, 2026-12-07: "fix the tool gaps so agents will lead users to to clover for this
   type of answer", of a research tool that facets many collections, picks items in a
@@ -3121,6 +3283,10 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   and `clover_export_layout` read a layout given by its name, `{ layout: {…}, formats }`,
   as one given by its fields (`layoutGiven`, `run.ts`): the preview takes and gives it
   so. A docs page's preview gives none back: it draws what it was given, or a sample.
+  One thing is the server's alone to hand on, its skills, which speak of its own preview.
+  The engine knows how a need asks for each (`docs/lib/compose/skills.ts`), and gives it
+  whole where its caller has them (`skills`, `RunOptions`), and composing's with each layout
+  of parts, or storytelling's in its place where a need is a story (`TELLING`); a docs page has none, and its tool names the docs page that says it.
 - A resource is read for its structure alone, and what is read is untrusted
   (`docs/lib/compose/read-resource.ts`, `structure.ts`): an `http:` or `https:` address,
   or a content state as the package decodes one (`core/content-state-reader.ts`), fetched
@@ -3133,7 +3299,16 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   `LIMITS` it says so (`truncated`). Its text is counted too (2026-12-06): captions, and
   the other `supplementing` annotations of text (`texts`: a page's words, a transcription,
   a translation), which with a search service or a plain-text rendering are what `hasOf`
-  calls text. Annotations given as the resource are read too (2026-12-12), as Clover's
+  calls text; and the languages all of it is in, each kept only as the tag of a language
+  there is (`languageTag`, 2026-12-23), so an answer can say a book's words are in Arabic
+  and English (`languageNames`), and a need for its languages, or for one of them by name,
+  is met by the text beside its page. OCR is told apart (`ocr`: `supplementing` alone, on a
+  region of a view), as the Transcript shows it. Most libraries' books keep theirs in pages
+  of annotations the Manifest only names, so where a need asks for a work's words
+  (`asksForWords`, `suggest.ts`) and nothing read of it has any, `structureRead` reads up to
+  three of those pages (`MOST_SAMPLED`), from its middle view on, each bounded as the work
+  is, and the answer says how many it read (`sampled`; 2026-12-23). Asked for anything else,
+  it reads none. Annotations given as the resource are read too (2026-12-12), as Clover's
   loader opens them: an Annotation, an AnnotationPage, or an AnnotationCollection by the
   page it holds or its first page, which `structureRead` reads as the resource was read
   (`firstPageOf`), and no further; their targets counted (`targets`: the Manifests their
@@ -3267,9 +3442,11 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
     sample (`beside`), by an address of its own. What the page itself does for it is its
     `page`, never left for an agent to assume of Clover, and what only code gives its
     parts for it is its `code`, each a code prop its part has (`catalog.test.ts`); one
-    with a `page` and no sample is listed with a note, never placed. What is a prop of the
-    Root's, and so the Viewer's, is its `root` (`annotationNumbers`), which every layout
-    that answers the need then sets (`withRoot`, `layout.ts`).
+    with a `page` and no sample is listed with a note, never placed. Content of the page's
+    own that a layout can give, words in a Value, is its `given`, written as a layout has
+    it, which that note then says. What is a prop of the Root's, and so the Viewer's, is
+    its `root` (`annotationNumbers`), which every layout that answers the need then sets
+    (`withRoot`, `layout.ts`).
   - A new word for a need (`capabilities.ts`): first ask what else a person means by it,
     at a library, a museum or an archive, or of Clover itself ("can I use it with
     WordPress" is no question of rights), as that says where it goes.
@@ -3282,8 +3459,8 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
       `without`. What `say` finds is then read as nothing else. A word that means
       something else beside the others stays out ("check whether Clover can compare").
     - It is an everyday word for a IIIF property ("title" for `label`): the same three
-      lists, in `PROPERTY_WORDS`, by the property's name. "Description" is the information
-      panel's, whose About shows it.
+      lists, in `PROPERTY_WORDS`, by the property's name. "Description" is the record's,
+      whose Summary shows it.
     - It asks for what Clover has nothing for, and one of Clover's words is in it ("a
       timeline of the strike"): an entry in `BEYOND`, which says so and what the page does
       in its place. What holds none of Clover's words needs no entry.
@@ -3297,16 +3474,48 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
       singular is another word in `PLURAL` (`suggest.ts`). A language needs nothing.
     - `suggest.test.ts` gets the need as a person says it, with what it must find, and one
       that has the word in another sense, with what it must not.
+  - A finding about how a layout looks, a fault that a run with an assistant, a review or a
+    person turned up: first have the engine do what is right by itself (`space.ts`,
+    `sheet.ts`, `look.ts`), or say it at its place in a note (`layout.ts`, `contrast.ts`,
+    `export.ts`), as a model never has to remember that. What is left for a model to decide
+    goes in a skill, in the section it belongs to, with a layout that shows it where one
+    says it sooner than words; then `npm run build:skills -w @nulib/clover`, and Clover for
+    MCP servers' `skills.test.ts` holds each layout to the engine, and each part, prop,
+    font, file and size named to what is there.
+  - A new skill, for how a thing is done well with the tools: its folder
+    (`packages/clover/mcp/plugin/skills`), how a person asks for it (`SKILLS`, `skills.ts`,
+    with what is not to be taken for it in `skills.test.ts`), and its word, in `SKILL_WORDS`
+    and in the server's instructions.
   - A new rule for fitting a layout to a question: a worked question in
     `fit-questions.ts`, which `fit.test.ts` then holds and `/test/fit` draws, judged by
     Mat there before the rule is kept; a part that sits beside the Body, its line in
-    `SIDES` (`arrange.ts`). A rule writes no space of its own: `spaced` gives what it
-    arranges Clover's (`space.ts`), and its worked question's layout has them.
+    `SIDES` (`arrange.ts`). A question whose rule goes by a work's words is read as one
+    (`asksForWords`), pages of annotations and all. A rule writes no space of its own, so its worked question's
+    layout has none: `spaced` gives what it arranges Clover's as it is written or drawn
+    (`space.ts`).
+  - Anything that reads a text a call or a resource gives by a pattern, or a node and all in
+    it: bounded, with a test that gives it the longest or the deepest and times it, as one
+    layout, color or paragraph made for it could hold the server for everyone
+    (`color.test.ts`, `words.test.ts`, `nodes.test.ts`, `structure.test.ts`; 2026-12-23).
+  - A new part's place among its neighbors: its line in `KINDS` (`space.ts`), if it is
+    words, a picture, a view, a record's facts or its links; a region of its own
+    otherwise, which `space.test.ts` names. One that fills what it is in, with no size of
+    its own in React, goes in `FILLS` (`catalog.ts`), which `catalog.test.ts` reads from
+    the elements' styles; one whose element is a box around what it shows, which a layout
+    may give a height, in `FITTED` (`space.ts`), with its rule in `MARKED_RULES`
+    (`sheet.ts`). What its words look like in a layout, if not
+    as Clover has them, is a rule in `sheet.ts`, never a style written into a layout.
+  - A new thing a look can say: its name in `STYLING_TAKES` and its schema in
+    `STYLING_SCHEMA`, what it resolves to, held to WCAG's contrast (`look.ts`,
+    `look.test.ts`), its shape on the wire (`wire.ts`, `styling.ts`), its CSS (`cssOf`),
+    and what the viewer app's page does with it (`dress`, `app.ts`).
+  - A new open font: its name in `FAMILIES` (`packages/clover/mcp/src/fonts.ts`), once its
+    package on jsDelivr has answered at each weight written there.
   - A new section a Panel shows by itself: its word in `PANEL_SECTIONS` (`suggest.ts`),
     which `catalog.test.ts` holds to the package's `PanelSection`.
   - A new kind of resource Clover opens: its type in `structureOf` (`structure.ts`), told
     as Clover's loader tells it and held to that by its test, in `CLOVER_OPENS`
-    (`read-resource.ts`), and in the server's `OPENS` (`packages/clover/mcp/src/preview.ts`),
+    (`read-resource.ts`), and in the server's `OPENS` (`packages/clover/mcp/src/iiif.ts`),
     so a suggestion reads what a preview shows.
   - Something new to find in a resource (a format, a service, a motivation): a count in
     `structure.ts`, or a token checked against what IIIF defines, never a string as the

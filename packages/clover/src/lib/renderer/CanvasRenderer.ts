@@ -275,6 +275,8 @@ export class CanvasRenderer implements GestureTarget {
   private opened = false;
   /** True until the reader moves the camera; a resize then refits rather than crops. */
   private atHome = true;
+  /** What was framed to stay whole: a resize frames it again, until the camera is moved. */
+  private framed: Rect | null = null;
   /** A pointer is down. Without `constrainDuringPan`, the center may leave the world. */
   private interacting = false;
   private lastEmitted: CameraState | null = null;
@@ -690,14 +692,29 @@ export class CanvasRenderer implements GestureTarget {
     return true;
   }
 
-  /** Frame `bounds` (world units) in the viewport, or in the part of it `inset` leaves. */
-  fitBounds(bounds: Rect, immediate = false, inset = NO_INSET): void {
+  /**
+   * Frame `bounds` (world units) in the viewport, or in the part of it `inset` leaves. What
+   * `stays` is framed again as the viewport changes size, until the camera is moved.
+   */
+  fitBounds(
+    bounds: Rect,
+    immediate = false,
+    inset = NO_INSET,
+    stays = false,
+  ): void {
     const target = this.fit(bounds, this.camera.destination.rotation, inset);
-    this.atHome = false;
+    this.moved();
+    if (stays) this.framed = bounds;
     this.animateTo(
       this.constrain(target, { allowBeyondLimits: true }),
       immediate,
     );
+  }
+
+  /** The camera moved: it is no longer at home, nor on what it was framed to. */
+  private moved(): void {
+    this.atHome = false;
+    this.framed = null;
   }
 
   /**
@@ -797,6 +814,7 @@ export class CanvasRenderer implements GestureTarget {
     const home = this.homeCamera();
     if (!home) return;
     const was = this.atHome;
+    this.moved();
     this.atHome = true;
     this.animateTo(home, immediate);
     // Already framed as home by hand, the camera doesn't move, so no frame says so.
@@ -852,7 +870,7 @@ export class CanvasRenderer implements GestureTarget {
       this.viewport,
     );
     const target = this.constrain({ ...base, ...center, zoom });
-    this.atHome = false;
+    this.moved();
     if (animate) {
       this.camera.animateTo(
         { state: target, anchor: { world, screen } },
@@ -876,7 +894,7 @@ export class CanvasRenderer implements GestureTarget {
       x: base.x - shift.x,
       y: base.y - shift.y,
     });
-    this.atHome = false;
+    this.moved();
     if (animate) this.camera.animateTo({ state: target }, this.viewport);
     else this.camera.set(target);
     this.invalidate();
@@ -885,7 +903,7 @@ export class CanvasRenderer implements GestureTarget {
   /** Center the view on a world point. */
   panTo(point: Point, immediate = false): void {
     const base = immediate ? this.camera.current : this.camera.destination;
-    this.atHome = false;
+    this.moved();
     this.animateTo(this.constrain({ ...base, ...point }), immediate);
   }
 
@@ -1488,6 +1506,8 @@ export class CanvasRenderer implements GestureTarget {
     if (this.opened) {
       if (this.atHome) {
         this.home(true);
+      } else if (this.framed) {
+        this.fitBounds(this.framed, true, NO_INSET, true);
       } else {
         // Keep the same world width in view as the Body resizes.
         const current = this.camera.current;

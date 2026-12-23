@@ -130,7 +130,7 @@ export const handleMethodDocs: MethodDocs = {
     parameters: [["canvasId", "string"], ["rect", RECT], LATER],
     returns: "boolean",
     description:
-      "Frame a region of a Canvas shown, in its own coordinates (an xywh): false before it is laid out.",
+      "Frame a region of a Canvas shown, in its own coordinates (an xywh), kept whole as the view changes size, until it is moved; all of one shown alone is home. False before it is laid out.",
   },
   zoomToAnnotation: {
     parameters: [["id", "string"]],

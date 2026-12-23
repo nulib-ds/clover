@@ -2,19 +2,27 @@ import { describe, expect, it } from "vitest";
 
 import {
   CONTROLS_NOTE,
+  type ComposedLayout,
   LAYOUT_TAKES,
+  type Layout,
   type LayoutNode,
   MOST_BESIDE,
   TITLE_EACH,
+  TITLE_IN_PANE,
   TITLE_NOTE,
   checkLayout,
   closest,
   layoutSchema,
+  nodesOf,
+  entitled,
+  passagesTitled,
   titled,
   toggledIds,
   unread,
 } from "./layout";
 import { catalog } from "./catalog";
+
+const URL = "https://example.org/manifest.json";
 
 const errors = (input: unknown) =>
   checkLayout(input).issues.filter((issue) => issue.level === "error");
@@ -61,6 +69,27 @@ describe("checkLayout", () => {
         at: "parts[0].props.heading-level",
       }),
     ]);
+  });
+
+  it("reads a style's names as CSS writes them, and React's, as the same", () => {
+    const styled = (style: object) =>
+      checkLayout({
+        resource: URL,
+        parts: [{ part: "Body", props: { style } }],
+      });
+    const { layout, ...more } = styled({
+      "margin-top": "1rem",
+      "-webkit-line-clamp": 3,
+      "--clover-body-height": "60vh",
+    }) as { layout: Layout; ok: boolean; issues: unknown[] };
+    expect(more).toEqual({ ok: true, issues: [] });
+    expect((layout as ComposedLayout).parts[0].props).toEqual({
+      style: {
+        marginTop: "1rem",
+        WebkitLineClamp: 3,
+        "--clover-body-height": "60vh",
+      },
+    });
   });
 
   it("reads React's name for where a part opens with no note, and another defaultX with one", () => {
@@ -204,6 +233,63 @@ describe("checkLayout", () => {
       });
   });
 
+  it("says which of a made resource's Canvases have nothing painted on them", () => {
+    const named = (n: number) => ({
+      id: `https://example.org/canvas/${n}`,
+      type: "Canvas",
+    });
+    const painted = (n: number) => ({
+      ...named(n),
+      height: 10,
+      width: 10,
+      items: [
+        {
+          type: "AnnotationPage",
+          items: [
+            {
+              type: "Annotation",
+              motivation: "painting",
+              body: { id: "https://example.org/a.jpg", type: "Image" },
+              target: named(n).id,
+            },
+          ],
+        },
+      ],
+    });
+    const made = (...items: object[]) => ({
+      id: "https://example.org/made",
+      type: "Manifest",
+      items,
+    });
+    const said = (layout: object) =>
+      checkLayout({ viewer: {}, ...layout }).issues.map(({ at, says }) => [
+        at,
+        says.split(". ")[0],
+      ]);
+    expect(said({ resource: made(painted(1), painted(2)) })).toEqual([]);
+    expect(said({ resource: made(painted(1), named(2), named(3)) })).toEqual([
+      [
+        "resource",
+        "2 of its 3 Canvases have nothing painted on them, so each shows empty",
+      ],
+    ]);
+    expect(said({ resource: made(named(1)) })).toEqual([
+      ["resource", "Its Canvas has nothing painted on it, so it shows empty"],
+    ]);
+    expect(
+      said({ resources: [made(painted(1)), made(named(1), named(2))] }),
+    ).toEqual([
+      [
+        "resources[1]",
+        "None of its 2 Canvases has anything painted on it, so each shows empty",
+      ],
+    ]);
+    // It holds all the same: a page may be blank on purpose. And one given by its
+    // address is its publisher's, which nothing is read of here.
+    expect(checkLayout({ viewer: {}, resource: made(named(1)) }).ok).toBe(true);
+    expect(said({ resource: "https://example.org/m.json" })).toEqual([]);
+  });
+
   it("takes the Viewer in a template, its props the template's and the Viewer's", () => {
     expect(
       checkLayout({
@@ -261,6 +347,463 @@ describe("checkLayout", () => {
         parts: [{ part: "Body" }],
       }).layout,
     ).toMatchObject({ resources: [a, b], root: { language: "fr" } });
+  });
+
+  /*
+   * A title is a heading, which is how it looks like one and how a screen reader finds it
+   * (WCAG 1.3.1): the engine makes it one where a layout leaves its element unsaid.
+   */
+  it("makes the first Label of the work's a heading, where nothing titles the layout", () => {
+    const [label, body] = [{ part: "Label" }, { part: "Body" }];
+    const titled = { part: "Label", props: { as: "h2" } };
+    expect(entitled([label, body], 2)).toEqual([titled, body]);
+    // Wherever it is, at the level asked for, and one alone.
+    expect(
+      entitled(
+        [body, { element: "header", children: [label, label] }, label],
+        3,
+      ),
+    ).toEqual([
+      body,
+      {
+        element: "header",
+        children: [{ part: "Label", props: { as: "h3" } }, label],
+      },
+      label,
+    ]);
+    const alone: LayoutNode[][] = [
+      // One with a heading, or whose Label has an element chosen for it, is as it is.
+      [titled, body],
+      [{ part: "Label", props: { as: "p" } }, body],
+      // A Canvas's Label is a caption, no title of the work's.
+      [{ part: "Label", props: { of: "canvas" } }, body],
+      // And a Label that is all there is titles nothing.
+      [label],
+      [{ element: "div", children: [label] }],
+      [body],
+    ];
+    for (const parts of alone)
+      expect(entitled(parts, 2), JSON.stringify(parts)).toBeUndefined();
+  });
+
+  it("titles each passage of a story under the work's own, and takes none of theirs for it", () => {
+    const words = { part: "Value", props: { as: "p", value: "Its crest." } };
+    const label = (label?: string, as?: string): LayoutNode => ({
+      part: "Label",
+      ...((label || as) && {
+        props: { ...(label && { label }), ...(as && { as }) },
+      }),
+    });
+    const story = (title: LayoutNode, ...passages: LayoutNode[]) => [
+      title,
+      { part: "Body" },
+      ...passages.map((each) => ({
+        part: "Passage",
+        children: [each, words],
+      })),
+    ];
+    const parts = story(label(), label("The crest"), label("The boats", "h2"));
+    // A passage's heading titles no work: the work's own Label is made one all the same.
+    expect(titled(parts)).toBe(false);
+    const headed = entitled(parts, 1)!;
+    expect(headed).toEqual(
+      story(
+        label(undefined, "h1"),
+        label("The crest"),
+        label("The boats", "h2"),
+      ),
+    );
+    expect(passagesTitled(headed)).toEqual(
+      story(
+        label(undefined, "h1"),
+        label("The crest", "h2"),
+        label("The boats", "h2"),
+      ),
+    );
+    // One level under it, wherever it is; and nothing where each is as it is given.
+    expect(passagesTitled(story(label("Waves", "h3"), label("A")))).toEqual(
+      story(label("Waves", "h3"), label("A", "h4")),
+    );
+    expect(
+      passagesTitled(story(label("Waves", "h1"), label("A", "p"))),
+    ).toBeUndefined();
+    // A Canvas's name in a passage is a caption, and no title.
+    expect(
+      passagesTitled(
+        story(label("Waves", "h1"), {
+          part: "Label",
+          props: { of: "canvas" },
+        }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("reads a passage's target as Clover does, and says how one is written", () => {
+    const checked = (target: unknown) =>
+      checkLayout({
+        parts: [
+          { part: "Body" },
+          { part: "Passage", props: { target }, children: [{ part: "Label" }] },
+        ],
+      }).issues;
+    for (const target of [
+      "",
+      "#xywh=1200,800,900,600",
+      "#xywh=pixel:10,20.5,30,40",
+      "#t=85",
+      "#t=85,90.5",
+      "#xywh=1,2,3,4&t=10,20",
+      "#t=10&xywh=1,2,3,4",
+      "https://example.org/canvas/2",
+      "https://example.org/canvas/2#xywh=100,200,900,600",
+      "urn:uuid:3f1c",
+    ])
+      expect(checked(target), String(target)).toEqual([]);
+    for (const target of [
+      "xywh=1200,800,900,600",
+      "#1200,800,900,600",
+      "#xywh=1200,800,900",
+      "#xywh=percent:10,10,20,20",
+      "#xywh=1200,800,900,600,",
+      "#t=1:25",
+      "the crest of the wave",
+      { canvas: 2, region: [100, 200, 900, 600] },
+      85,
+    ])
+      expect(checked(target), JSON.stringify(target)).toEqual([
+        {
+          level: "error",
+          at: "parts[1].props.target",
+          says: expect.stringMatching(/^A Passage's `target` is a region/),
+        },
+      ]);
+  });
+
+  it("says where a passage's place and words go, given by another name", () => {
+    const said = (node: object) =>
+      checkLayout({ parts: [{ part: "Body" }, node] }).issues.map(
+        ({ level, at, says }) => [level, at, says],
+      );
+    const words = { part: "Value", props: { as: "p", value: "Its crest." } };
+    // Its place, as a preview's annotations are given theirs.
+    for (const name of ["region", "xywh", "canvas", "t"])
+      expect(
+        said({ part: "Passage", props: { [name]: "1" }, children: [words] }),
+      ).toEqual([
+        [
+          "error",
+          `parts[1].props.${name}`,
+          expect.stringMatching(/A Passage's `target` is a region/),
+        ],
+      ]);
+    // Its words, in `props` or beside `part`, and none at all: each once.
+    for (const node of [
+      { part: "Passage", props: { value: "Its crest." } },
+      { part: "Passage", props: { title: "The crest" }, children: [words] },
+      { part: "Passage", text: "Its crest." },
+      { part: "Passage", children: ["Its crest."] },
+      { part: "Passage", props: { target: "#xywh=1,2,3,4" } },
+      { part: "Passage", children: [] },
+    ])
+      expect(said(node), JSON.stringify(node)).toEqual([
+        [
+          "error",
+          expect.stringMatching(/^parts\[1\]/),
+          expect.stringMatching(/a sentence in a Value/),
+        ],
+      ]);
+    // A Label's own words are its `label`, where every other part's are its `value`.
+    expect(said({ part: "Label", props: { value: "The crest" } })).toEqual([
+      [
+        "error",
+        "parts[1].props.value",
+        expect.stringContaining("Words of the page's own are its `label`."),
+      ],
+    ]);
+    for (const part of ["Value", "Summary"])
+      expect(said({ part, props: { text: "Its crest." } })).toEqual([
+        [
+          "error",
+          "parts[1].props.text",
+          expect.stringContaining("Words of the page's own are its `value`."),
+        ],
+      ]);
+    // What a suggestion left to write is said, and holds.
+    expect(said({ part: "Value", props: { value: "…" } })).toEqual([
+      ["note", "parts[1].props.value", expect.stringMatching(/still to write/)],
+    ]);
+  });
+
+  it("takes the Manifest a passage is about by its web address", () => {
+    const about = (props: Record<string, unknown>) =>
+      checkLayout({
+        resource: URL,
+        parts: [
+          { part: "Body" },
+          {
+            part: "Passage",
+            props,
+            children: [{ part: "Value", props: { value: "Its crest." } }],
+          },
+        ],
+      });
+    const manifestId = "https://example.org/great-wave/manifest.json";
+    const named = about({ manifestId, target: "#xywh=1,2,3,4" });
+    expect(named).toMatchObject({ ok: true, issues: [] });
+    expect(named.layout).toMatchObject({
+      parts: [{}, { props: { manifestId, target: "#xywh=1,2,3,4" } }],
+    });
+    for (const [prop, value] of [
+      ["manifestId", "the great wave"],
+      ["manifestId", '{"type":"Manifest"}'],
+      ["manifest", manifestId],
+      ["resource", manifestId],
+      ["iiifContent", manifestId],
+    ])
+      expect(about({ [prop]: value }).issues, prop).toEqual([
+        {
+          level: "error",
+          at: `parts[1].props.${prop}`,
+          says: expect.stringContaining(
+            "is the web address of the Manifest it is about",
+          ),
+        },
+      ]);
+  });
+
+  it("opens a story on the first work its passages name, where it is given none", () => {
+    const at = (work: string) => `https://example.org/${work}/manifest.json`;
+    const story = (...works: (string | undefined)[]) => ({
+      parts: [
+        { part: "Body" },
+        ...works.map((work) => ({
+          part: "Passage",
+          ...(work && { props: { manifestId: work } }),
+          children: [{ part: "Value", props: { value: "Its crest." } }],
+        })),
+      ],
+    });
+    // The sample's words were on every page of it, over pictures of another's.
+    const told = checkLayout(story(undefined, at("one"), at("two")));
+    expect(told.layout?.resource).toBe(at("one"));
+    expect(told.issues).toEqual([
+      {
+        level: "note",
+        at: "resource",
+        says: `It opens on the first work its passages name, ${at("one")}. Give a \`resource\` to open it on another.`,
+      },
+    ]);
+    // Given one, in the layout or beside it, that is where it opens, and nothing is said.
+    expect(
+      checkLayout({ ...story(at("one")), resource: at("own") }),
+    ).toMatchObject({ layout: { resource: at("own") }, issues: [] });
+    const beside = checkLayout(story(at("one")), undefined, true);
+    expect(beside.issues).toEqual([]);
+    expect(beside.layout?.resource).toBeUndefined();
+    // And a story that names none has none.
+    expect(checkLayout(story(undefined)).layout?.resource).toBeUndefined();
+  });
+
+  it("says where a story's passages are away from the picture they move", () => {
+    const passage = { part: "Passage", children: [{ part: "Label" }] };
+    const body = { part: "Body" };
+    const notes = (parts: unknown[]) =>
+      checkLayout({ parts })
+        .issues.filter(({ says }) => /Passage/.test(says))
+        .map(({ at, says }) => [at, says.slice(0, 24)]);
+    for (const parts of [
+      [{ part: "Label" }, body, passage, passage, { part: "Rights" }],
+      [{ element: "section", children: [body, passage] }],
+      [{ part: "Label" }, body],
+    ])
+      expect(notes(parts)).toEqual([]);
+    const apart = "A story's picture stays ";
+    expect(
+      notes([
+        {
+          part: "Split",
+          children: [
+            { part: "SplitPane", children: [body] },
+            { part: "SplitHandle" },
+            { part: "SplitPane", children: [passage, passage] },
+          ],
+        },
+      ]),
+    ).toEqual([["parts[0].children[2].children[0]", apart]]);
+    expect(notes([passage, body])).toEqual([["parts[0]", apart]]);
+    expect(notes([passage, passage])).toEqual([
+      ["parts[0]", "A Passage moves the Body"],
+    ]);
+  });
+
+  it("refuses a part with nothing to show with no Root, and takes one given its value", () => {
+    const said = (node: object) =>
+      checkLayout({ root: false, parts: [node, { part: "Canvas" }] })
+        .issues.filter(({ level }) => level === "error")
+        .map(({ says }) => says);
+    for (const [part, value] of [
+      ["Label", "label"],
+      ["Metadata", "value"],
+      ["Thumbnail", "value"],
+      ["Provider", "value"],
+    ]) {
+      expect(said({ part })).toEqual([
+        `${part} has nothing to show with no Root to read it from: give it \`${value}\`, or leave out \`root: false\`.`,
+      ]);
+      const given = [{ label: { en: ["Date"] }, value: { en: ["1896"] } }];
+      expect(said({ part, props: { [value]: given } })).toEqual([]);
+      // Beside `part`, it is read as one of its props.
+      expect(said({ part, [value]: given })).toEqual([]);
+    }
+    // In a Root each reads the Manifest's.
+    expect(checkLayout({ parts: [{ part: "Metadata" }] }).ok).toBe(true);
+  });
+
+  it("titles each work with no Root by the Label over it, or under it, and leaves a caption", () => {
+    const named = (label: string, as?: string): LayoutNode => ({
+      part: "Label",
+      props: { label, ...(as && { as }) },
+    });
+    const view: LayoutNode = { part: "Canvas" };
+    const work = (...children: LayoutNode[]): LayoutNode => ({
+      element: "section",
+      children,
+    });
+    const asH2 = (nodes: LayoutNode[]) =>
+      nodesOf(entitled(nodes, 2, false) ?? [])
+        .filter(({ props }) => props?.as === "h2")
+        .map(({ props }) => props?.label);
+    // One is the title, wherever it is.
+    expect(asH2([view, named("One")])).toEqual(["One"]);
+    // Several: each over its view, in a box of its own or not.
+    expect(asH2([named("One"), view, named("Two"), view])).toEqual([
+      "One",
+      "Two",
+    ]);
+    expect(
+      asH2([
+        work(work(named("One"), { part: "Summary" }), view, named("Caption")),
+        work(work(named("Two"), { part: "Summary" }), view),
+      ]),
+    ).toEqual(["One", "Two"]);
+    // Or under it, where the layout opens on a view.
+    expect(asH2([view, named("One"), view, named("Two")])).toEqual([
+      "One",
+      "Two",
+    ]);
+    // A Label with none of its own says nothing there, and one with a heading is enough.
+    expect(entitled([{ part: "Label" }, view], 2, false)).toBeUndefined();
+    expect(
+      entitled([named("One", "h3"), view, named("Two"), view], 2, false),
+    ).toBeUndefined();
+  });
+
+  /*
+   * A list beside the view keeps it in sight as an entry far down is picked, and only a
+   * Split's pane scrolls in itself, so a list elsewhere is said, never moved.
+   */
+  it("says where a list of Clover's would push the view out of sight, with the Split that keeps it", () => {
+    const [body, list] = [{ part: "Body" }, { part: "Annotations" }];
+    const notes = (parts: unknown[], root?: object) =>
+      checkLayout({ resource: URL, parts, ...(root && { root }) })
+        .issues.filter(({ says }) => says.includes("A Split sets the two"))
+        .map(({ at, says }) => [at, says]);
+    const [[at, says], ...more] = notes([body, list]);
+    expect(more).toEqual([]);
+    expect(at).toBe("parts");
+    expect(says).toMatch(/^Annotations is under Body, so where the list is/);
+    // What it says to write is a layout that holds, and says nothing more.
+    const written = JSON.parse(/(\{ "part": "Split".*\})\.$/.exec(says)![1]);
+    expect(checkLayout({ resource: URL, parts: [written] })).toMatchObject({
+      ok: true,
+      issues: [],
+    });
+    // In a row of the layout's own, which grows as tall as the list.
+    const row = { display: "flex" };
+    expect(notes([body, list], { style: row })[0][1]).toMatch(
+      /^Annotations is in a row beside Body/,
+    );
+    expect(
+      notes([
+        { element: "div", props: { style: row }, children: [body, list] },
+      ]).map(([where]) => where),
+    ).toEqual(["parts[0].children"]);
+    for (const parts of [
+      [written],
+      // One held to a height scrolls where it is, and text alone is no list.
+      [
+        body,
+        {
+          element: "div",
+          props: { style: { maxHeight: 320, overflowY: "auto" } },
+          children: [list],
+        },
+      ],
+      [body, { part: "Metadata" }],
+      [list],
+      // Over the view, a list is as the page has it; a view that sticks stays in sight.
+      [list, body],
+      [
+        {
+          element: "div",
+          props: {
+            style: { display: "grid", gridTemplateColumns: "2fr 1fr" },
+          },
+          children: [
+            {
+              element: "div",
+              props: { style: { position: "sticky", top: 0 } },
+              children: [body],
+            },
+            list,
+          ],
+        },
+      ],
+      // Held to a height a box further in, and in two tabs of one Panel, never together.
+      [
+        body,
+        {
+          element: "aside",
+          children: [
+            {
+              element: "div",
+              props: { style: { maxHeight: "60vh", overflowY: "auto" } },
+              children: [list],
+            },
+          ],
+        },
+      ],
+      [
+        {
+          part: "Panel",
+          children: [
+            {
+              part: "Tab",
+              props: { value: "a", label: "A" },
+              children: [body],
+            },
+            {
+              part: "Tab",
+              props: { value: "b", label: "B" },
+              children: [list],
+            },
+          ],
+        },
+      ],
+    ])
+      expect(notes(parts), JSON.stringify(parts)).toEqual([]);
+    // A grid is a row where it has columns, and a height of the view's own is no help.
+    const grid = (columns?: string) =>
+      notes([{ part: "Body", props: { style: { height: "60vh" } } }, list], {
+        style: {
+          display: "grid",
+          ...(columns && { gridTemplateColumns: columns }),
+        },
+      })[0][1];
+    expect(grid()).toMatch(/^Annotations is under Body/);
+    expect(grid("minmax(0, 1fr)")).toMatch(/^Annotations is under Body/);
+    expect(grid("minmax(0, 2fr) 1fr")).toMatch(/^Annotations is in a row/);
+    expect(grid("repeat(2, 1fr)")).toMatch(/^Annotations is in a row/);
   });
 
   it("asks that each of several resources be titled, by a Label as a heading", () => {
@@ -616,7 +1159,7 @@ describe("checkLayout", () => {
         writesOne(says, "ReadMore");
       }
       expect(said({ children: "Written in ink." })).toEqual([
-        [at, "Children are a list of nodes."],
+        [at, expect.stringMatching(/^Children are a list of nodes\. Words of/)],
       ]);
       expect(said({ children: [{ part: "Note" }] })).toEqual([
         [`${at}[0].part`, expect.stringMatching(/^Clover has no part `Note`/)],
@@ -635,7 +1178,7 @@ describe("checkLayout", () => {
       children: [{ part: "Metadata" }],
     };
     const panel = (...children: unknown[]) => ({
-      parts: [{ part: "Body" }, { part: "Panel", children }],
+      parts: [{ part: "Panel", children }],
     });
     for (const children of [
       [{ part: "Metadata" }],
@@ -643,7 +1186,7 @@ describe("checkLayout", () => {
     ]) {
       const [issue, ...more] = checkLayout(panel(...children)).issues;
       expect(more).toEqual([]);
-      expect(issue).toMatchObject({ level: "error", at: "parts[1].children" });
+      expect(issue).toMatchObject({ level: "error", at: "parts[0].children" });
       expect(issue.says).toMatch(
         /^A Panel shows only its Tabs: put `(Metadata|div)` in one/,
       );
@@ -658,7 +1201,7 @@ describe("checkLayout", () => {
     expect(lifted.issues).toEqual([
       {
         level: "note",
-        at: "parts[1].children",
+        at: "parts[0].children",
         says: "Left out `div`: a Panel reads its Tabs only directly in it, in no element.",
       },
     ]);
@@ -675,7 +1218,7 @@ describe("checkLayout", () => {
     const AN_ELEMENT =
       "An element takes `element`, `props` (`id`, `className` and `style`) and `children`, and nothing else.";
     const A_LAYOUT =
-      "A layout takes `resource`, `resources`, `viewer`, `root` and `parts`, and nothing else.";
+      "A layout takes `resource`, `resources`, `viewer`, `root`, `styling` and `parts`, and nothing else.";
     const BODY = { part: "Body" };
 
     it("reads a prop beside `props` as one of them, a style most of all, and says where it goes", () => {
@@ -796,7 +1339,7 @@ describe("checkLayout", () => {
       ]);
       // An empty element was all a page showed of its words.
       const VALUE =
-        'Words of the page\'s own are a Value: { "part": "Value", "props": { "value": "…" } }.';
+        'Words of the page\'s own go in a part: a title in a Label, { "part": "Label", "props": { "label": "…", "as": "h1" } }, and a sentence in a Value, { "part": "Value", "props": { "value": "…" } }.';
       expect(said({ element: "div", text: "My words" })).toEqual([
         [at("text"), `${AN_ELEMENT} ${VALUE}`],
       ]);
@@ -897,7 +1440,7 @@ describe("checkLayout", () => {
       expect(said({ theme: "dark" })).toEqual([
         [
           "theme",
-          `${A_LAYOUT} A look is CSS, in the \`style\` of the Root (\`root\`) or of the Viewer (its \`props\`): { "--clover-color-accent": "#4e2a84", "fontFamily": "Georgia, serif" }.`,
+          `${A_LAYOUT} A look goes in \`styling\`: { "accent": "#4e2a84", "font": "Georgia, serif" }.`,
         ],
       ]);
       expect(said({ manifest: "https://example.org/manifest.json" })).toEqual([
@@ -977,6 +1520,36 @@ describe("checkLayout", () => {
         issues: [{ level: "note", at: "title", says: TITLE_NOTE }],
       });
     });
+  });
+
+  it("says where the page's own words go, however they are given", () => {
+    const saying = (parts: unknown) =>
+      errors({ parts }).map(({ says }) => says);
+    const own = /a title in a Label, .* and a sentence in a Value, /;
+    for (const parts of [
+      ["Two prints from one series.", { part: "Body" }],
+      [{ element: "p", children: ["Two prints."] }, { part: "Body" }],
+      [{ element: "h1", text: "Waves and calm" }, { part: "Body" }],
+      [{ element: "header", children: "Waves and calm" }, { part: "Body" }],
+      [{ element: "div", children: ["Waves and calm"] }, { part: "Body" }],
+      [{ element: "div", text: "Waves and calm" }, { part: "Body" }],
+    ])
+      expect([parts, saying(parts)]).toEqual([
+        parts,
+        [expect.stringMatching(own)],
+      ]);
+    // What a page does not write words in is told of the elements there are.
+    expect(saying([{ element: "main" }])[0]).not.toMatch(own);
+    // And written so, they hold.
+    expect(
+      errors({
+        parts: [
+          { part: "Label", props: { label: "Waves and calm", as: "h1" } },
+          { part: "Value", props: { value: "Two prints from one series." } },
+          { part: "Body" },
+        ],
+      }),
+    ).toEqual([]);
   });
 
   it("says what a layout is when it is not one", () => {
@@ -1070,5 +1643,84 @@ describe("layoutSchema", () => {
       items: { type: ["string", "object"] },
       description: expect.stringMatching(/two to four/),
     });
+  });
+
+  it("says a title is only where a phone shuts it away, and where to put it", () => {
+    // Asked for the title and the details beside the pages, a model put both in the pane
+    // (2026-12-22), and the page it exported had no title in sight on a phone.
+    const said = (parts: unknown[]) =>
+      checkLayout({ resource: URL, parts })
+        .issues.filter(({ says }) => says === TITLE_IN_PANE)
+        .map(({ at }) => at);
+    const split = (
+      pane: object,
+      inPane: unknown[],
+      inView: unknown[] = [],
+    ) => ({
+      part: "Split",
+      children: [
+        { part: "SplitPane", children: [...inView, { part: "Body" }] },
+        { part: "SplitHandle" },
+        { part: "SplitPane", props: pane, children: inPane },
+      ],
+    });
+    const TITLE = { part: "Label", props: { as: "h2" } };
+    const SIDE = { size: "38.2%" };
+    const at = "parts[0].children[2].children[0]";
+    expect(said([split(SIDE, [TITLE, { part: "Metadata" }])])).toEqual([at]);
+    // The Label that would be made the heading, and one in a box of the page's own.
+    expect(said([split(SIDE, [{ part: "Label" }])])).toEqual([at]);
+    expect(
+      said([split(SIDE, [{ element: "header", children: [TITLE] }])]),
+    ).toEqual([`${at}.children[0]`]);
+    // A pane with a Panel floats too, and one told to at every width.
+    expect(
+      said([split({}, [TITLE, { part: "Panel", props: { layout: "tabs" } }])]),
+    ).toEqual([at]);
+    expect(said([split({ float: "always" }, [TITLE])])).toEqual([at]);
+
+    // Over the Split, or over the view in its own pane, it is always in sight.
+    expect(said([TITLE, split(SIDE, [{ part: "Metadata" }])])).toEqual([]);
+    expect(said([split(SIDE, [{ part: "Metadata" }], [TITLE])])).toEqual([]);
+    // Another beside it is a title of what the pane holds.
+    expect(said([TITLE, split(SIDE, [TITLE])])).toEqual([]);
+    // A pane that stays in the row shuts nothing.
+    expect(said([split({ ...SIDE, float: "never" }, [TITLE])])).toEqual([]);
+    expect(said([split({}, [TITLE])])).toEqual([]);
+    // A caption is no title.
+    expect(
+      said([split(SIDE, [{ part: "Label", props: { of: "canvas" } }])]),
+    ).toEqual([]);
+  });
+
+  it("says the even space earlier versions gave every layout, and how to have Clover's", () => {
+    const EVEN = {
+      display: "flex",
+      flexDirection: "column",
+      gap: "var(--clover-space-m)",
+    };
+    const said = (style: object) =>
+      checkLayout({
+        resource: URL,
+        root: { style },
+        parts: [{ part: "Label" }, { part: "Body" }],
+      });
+    // As a `clover-layout.json` kept since then has it: it holds, as any space given does.
+    const kept = said(EVEN);
+    expect(kept.layout).toMatchObject({ root: { style: EVEN } });
+    expect(kept.issues).toEqual([
+      {
+        level: "note",
+        at: "root.style",
+        says: expect.stringContaining("Leave `root.style` out"),
+      },
+    ]);
+    // One of the page's own is no one's leftover.
+    for (const style of [
+      { ...EVEN, gap: "2rem" },
+      { ...EVEN, padding: "1rem" },
+      { display: "flex", gap: EVEN.gap },
+    ])
+      expect(said(style).issues, JSON.stringify(style)).toEqual([]);
   });
 });

@@ -1,0 +1,41 @@
+/*
+ * Customizing's story, as the CSS under it gives it (`content/docs/composing/customizing.mdx`,
+ * "A story that follows the scroll"): change the two together. The picture is over the words
+ * where the window is narrow, on a ground of its own, and beside them where it is not.
+ */
+.story {
+  height: 34rem;
+  overflow-y: auto;
+}
+
+.picture {
+  --clover-body-height: 16rem;
+  background: var(--clover-color-secondary, #fff);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.words > * {
+  min-height: 12rem;
+  padding-top: var(--clover-space-l);
+  scroll-margin-top: 16rem;
+}
+
+@media (min-width: 60rem) {
+  .story {
+    align-items: start;
+    display: grid;
+    gap: var(--clover-space-xl);
+    grid-template-columns: 1.618fr 1fr;
+  }
+
+  .picture {
+    --clover-body-height: 34rem;
+  }
+
+  .words > * {
+    min-height: 20rem;
+    scroll-margin-top: 0;
+  }
+}

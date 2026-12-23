@@ -127,6 +127,8 @@ const LOADERS: Record<string, LoadPart> = {
     import("./elements/read-more").then((module) => module.ReadMoreElement),
   "clover-inset": () =>
     import("./elements/inset").then((module) => module.InsetElement),
+  "clover-passage": () =>
+    import("./elements/passage").then((module) => module.PassageElement),
   // `<clover-tab>` loads nothing: its panel reads it (a `config` element).
 };
 

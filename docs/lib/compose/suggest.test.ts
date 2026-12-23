@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import { type Asked, BEYOND, CAPABILITIES, GROUPS } from "./capabilities";
 import { capabilities, catalog } from "./catalog";
 import { checkLayout, isViewer } from "./layout";
-import { structureOf } from "./structure";
+import { SKILL_WORDS } from "./skills";
+import { pagesNamed, structureOf } from "./structure";
 import {
   MOST_NEEDS,
   NAMES_NO_MANIFEST,
   type Suggested,
+  asksForWords,
   needWords,
   overview,
   suggest,
@@ -30,20 +32,27 @@ const read = (name: string, file = "manifest.json") => ({
 });
 
 /** The two samples a comparison is started from, by their addresses. */
+type Read = ReturnType<typeof read>;
+
+/** What a need, of a resource or of none, is answered with. */
+const answer = (needs: string[], given?: Read) => {
+  const result = suggest({ needs }, given);
+  if (!result.ok || !("handled" in result)) throw new Error("no answer");
+  return result;
+};
+
 const PAIR = [RESOURCES.wave, RESOURCES.fuji].map(publishedAddress);
 
 /**
  * A Split with the Body, and Items as a pager, in its first pane, as a fitted layout has
  * it: the pane beside it named for what it holds first, its toggle among the Body's
- * controls, and what it holds the region's inset from the Body, but a Panel, which keeps
- * its own, and what sits with one takes the same at its sides (`space.ts`).
+ * controls. Its spaces are given where it is written or shown (`space.ts`).
  */
 const split = (
   side: { part: string; props?: Record<string, unknown> }[],
   items = false,
 ) => {
   const id = `${side[0].part.toLowerCase()}-pane`;
-  const panel = side.some(({ part }) => part === "Panel");
   return {
     part: "Split",
     children: [
@@ -66,38 +75,16 @@ const split = (
           size: "38.2%",
           min: "14rem",
           max: "24rem",
-          style: {
-            contain: "size",
-            overflowY: "auto",
-            ...(!panel && { paddingInlineStart: "var(--clover-inset)" }),
-          },
+          style: { contain: "size", overflowY: "auto" },
         },
-        children: panel
-          ? side.map((node) =>
-              node.part === "Panel"
-                ? node
-                : {
-                    ...node,
-                    props: {
-                      ...node.props,
-                      style: { marginInline: "var(--clover-inset)" },
-                    },
-                  },
-            )
-          : side,
+        children: side,
       },
     ],
   };
 };
 
-/** The Root's parts `m` apart, in a column (`space.ts`). */
-const SPACED = {
-  style: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "var(--clover-space-m)",
-  },
-};
+/** The work's title, a heading, over what else a layout shows. */
+const TITLE = { part: "Label", props: { as: "h2" } };
 
 /** A suggestion that matched, which must hold. */
 function suggested(needs: string[]) {
@@ -168,19 +155,45 @@ describe("suggest", () => {
     expect(unknown).toBeUndefined();
     expect(handled.map((each) => each.capability)).toEqual([
       "label",
-      "information-panel",
+      "record",
       "requiredStatement",
       "rights",
     ]);
-    // The title first, then the Panel, whose About has the description.
-    expect(layout).toMatchObject({
+    // The title over the view, and all its record says of it beside it, in its own order.
+    expect(layout).toEqual({
       parts: [
-        { part: "Label" },
-        { part: "Panel" },
-        { part: "RequiredStatement" },
-        { part: "Rights" },
+        { part: "Label", props: { as: "h2" } },
+        split([
+          { part: "Summary" },
+          { part: "Metadata" },
+          { part: "RequiredStatement" },
+          { part: "Rights" },
+          { part: "Homepage" },
+        ]),
       ],
     });
+  });
+
+  it("knows what a library says of a work from what the work says", () => {
+    const meant = (need: string) =>
+      suggested([need]).handled.map((each) => each.capability);
+    for (const need of [
+      "what the library says about it",
+      "what the museum says about this print",
+      "the archive's description",
+      "its details",
+      "more about it",
+      "the catalog record",
+      "the record beside it",
+    ])
+      expect(meant(need)).toContain(
+        need === "the catalog record" ? "metadata" : "record",
+      );
+    for (const need of ["what the letter says", "what the diary says"])
+      expect(meant(need)).toEqual(["text"]);
+    // The record's own description is what it has of a work's story.
+    expect(meant("its story beside it")).toEqual(["summary"]);
+    expect(meant("what is said in the interview")).not.toContain("record");
   });
 
   it("starts a layout that holds: the Body beside what follows the view", () => {
@@ -188,7 +201,6 @@ describe("suggest", () => {
     // Two parts beside the Body share a Panel; the rest is under them, in no box that
     // scrolls, as text alone there would be out of the keyboard's reach.
     expect(layout).toEqual({
-      root: SPACED,
       parts: [
         split([
           {
@@ -223,11 +235,7 @@ describe("suggest", () => {
             { part: "SplitHandle" },
             {
               part: "SplitPane",
-              props: {
-                size: "24rem",
-                min: "14rem",
-                style: { paddingInlineStart: "var(--clover-inset)" },
-              },
+              props: { size: "24rem", min: "14rem" },
               children: [{ part: "Metadata" }],
             },
           ],
@@ -242,6 +250,166 @@ describe("suggest", () => {
     expect(tooltip.layout).toBeUndefined();
     expect(tooltip.parts.map((part) => part.name)).toEqual(["Tip", "ReadMore"]);
     expect(tooltip.notes[0]).toMatch(/your page's own content/);
+  });
+
+  it("takes a request for the page's own words as one, and says how a layout gives them", () => {
+    // A finding (2026-12-22): asked for "a story in three paragraphs beside the print", it
+    // knew of nothing, and of a Value it said to add it to the code by hand.
+    for (const need of [
+      "a story in three paragraphs beside the print",
+      "my own text beside the image",
+      "an introduction we wrote for visitors",
+      "a welcome message",
+      "wall text",
+    ]) {
+      const { handled, notes, unknown } = suggested([need]);
+      expect(unknown, need).toBeUndefined();
+      expect(
+        handled.map(({ capability }) => capability),
+        need,
+      ).toContain("values");
+      expect(notes, need).toContain(
+        `Value takes your page's own content: a layout gives it so, ${CAPABILITIES.values.given}.`,
+      );
+    }
+    // A story of another kind is what it is.
+    for (const [need, capability] of [
+      ["newspaper stories", "search"],
+      ["story map", "maps"],
+      ["oral history story", "transcripts"],
+      ["the text of the page", "text"],
+      ["the introduction to the book, from its table of contents", "contents"],
+    ])
+      expect(
+        suggested([need]).handled.map((each) => each.capability),
+        need,
+      ).toContain(capability);
+  });
+
+  it("takes a request for a story as one that moves its picture, and says how a layout tells it", () => {
+    // 2026-12-22, Mat: "I'd like one that also does a scrolltelly (information load / blog
+    // like post)".
+    for (const need of [
+      "scrollytelling",
+      "a scrolling story about the strike",
+      "a blog post about this map",
+      "a story about this map",
+      "the story behind the strike",
+      "a visual essay",
+      "tell the story of this print",
+      "a long read on the Great Wave",
+      "the picture moves as I scroll through the article",
+      "an article that zooms in on each detail as people scroll",
+      "a guided tour of the painting that scrolls",
+    ]) {
+      const { handled, notes, unknown } = suggested([need]);
+      expect(unknown, need).toBeUndefined();
+      expect(
+        handled.map(({ capability }) => capability),
+        need,
+      ).toContain("story");
+      expect(notes.join("\n"), need).toContain("a story to fill in");
+    }
+    // A scroll that is no story's, and a story that is a newspaper's.
+    for (const need of [
+      "pages that scroll in one column",
+      "scroll through the thumbnails",
+      "newspaper stories",
+      "zoom with the scroll wheel",
+      "search the articles",
+      "a postcard",
+    ])
+      expect(
+        suggested([need]).handled.map((each) => each.capability),
+        need,
+      ).not.toContain("story");
+  });
+
+  it("starts a story from one, its words and its places to write, and never from panes", () => {
+    const words = { part: "Value", props: { as: "p", value: "…" } };
+    const passages = [
+      { part: "Passage", children: [words] },
+      {
+        part: "Passage",
+        props: { target: "#xywh=0,0,600,400" },
+        children: [{ part: "Label", props: { label: "…" } }, words],
+      },
+      { part: "Passage", children: [words] },
+    ];
+    const story = (needs: string[], given?: Read, after: string[] = []) => {
+      const { layout, parts } = answer(needs, given);
+      if (!layout || isViewer(layout)) throw new Error("no parts");
+      expect(layout.parts).toEqual([
+        { part: "Label", props: { as: "h2" } },
+        { part: "Body" },
+        ...passages,
+        ...after.map((part) => ({ part })),
+        { part: "RequiredStatement" },
+      ]);
+      // It holds as it is, and each part it has comes whole, with its props.
+      expect(checkLayout(layout)).toMatchObject({ ok: true });
+      expect(
+        parts.filter((part) => "props" in part).map(({ name }) => name),
+      ).toEqual(
+        expect.arrayContaining(["Label", "Body", "Passage", "Value", ...after]),
+      );
+    };
+    story(["a blog post about this map"]);
+    story(["scrollytelling"], read("paged"));
+    // What else is asked for comes after it, and what a resource brings unasked does not.
+    story(["a visual essay", "who made it and when"], read("paged"), [
+      "Metadata",
+    ]);
+    story(["a visual essay", "Items"], read("paged"), ["Items"]);
+    // By the name of its skill, as an assistant asks for that.
+    story(["storytelling"]);
+    story(["storytelling"], read("paged"));
+  });
+
+  it("starts a story of several works from passages that each name theirs", () => {
+    const { layout, notes } = answer(
+      ["a blog post"],
+      read("cookbook", "collection.json"),
+    );
+    if (!layout || isViewer(layout)) throw new Error("no parts");
+    const work = {
+      part: "Passage",
+      props: { manifestId: "…", target: "#xywh=0,0,600,400" },
+    };
+    expect(layout?.parts).toMatchObject([
+      { part: "Label", props: { label: "…" } },
+      { part: "Body" },
+      // Held under the picture, so it is always the credit of the work in view.
+      { part: "RequiredStatement" },
+      { part: "Passage" },
+      work,
+      work,
+    ]);
+    expect(notes.join("\n")).toContain(
+      "Each `manifestId` is the address of the work its passage is about",
+    );
+    // It holds as it is, with what is still to write said at its place.
+    const { ok, issues } = checkLayout(layout);
+    expect(ok).toBe(true);
+    expect(issues).toContainEqual({
+      level: "note",
+      at: "parts[4].props.manifestId",
+      says: expect.stringContaining("Manifest's address is still to write"),
+    });
+  });
+
+  it("says how a layout gives a part the page's own content, where one can", () => {
+    for (const [name, { given }] of Object.entries(capabilities())) {
+      if (!given) continue;
+      const { issues } = checkLayout({
+        resource: publishedAddress(RESOURCES.tagging),
+        parts: [
+          { part: "Body" },
+          JSON.parse(given.replaceAll("…", "The Great Wave")),
+        ],
+      });
+      expect(issues, name).toEqual([]);
+    }
   });
 
   it("lists each part's props as TypeScript writes their types", () => {
@@ -488,8 +656,7 @@ describe("suggest", () => {
       // In the shape comparing takes: two samples, for the addresses chosen to replace.
       expect(layout, need).toEqual({
         resources: PAIR,
-        root: SPACED,
-        parts: [{ part: "Label" }, { part: "Body" }],
+        parts: [TITLE, { part: "Body" }],
       });
       expect(checkLayout(layout).ok, need).toBe(true);
       expect(notes, need).toContainEqual(
@@ -612,8 +779,7 @@ describe("suggest", () => {
     expect(handled.every((each) => each.capability)).toBe(true);
     expect(layout).toEqual({
       resources: PAIR,
-      root: SPACED,
-      parts: [{ part: "Label" }, { part: "Body" }],
+      parts: [TITLE, { part: "Body" }],
     });
     expect(checkLayout(layout).ok).toBe(true);
   });
@@ -783,8 +949,12 @@ describe("suggest", () => {
       viewer: { template: "Document", props: { annotationNumbers: true } },
     });
     expect(suggested(["title", "numbered notes"]).layout).toMatchObject({
-      root: { annotationNumbers: true, ...SPACED },
+      root: { annotationNumbers: true },
     });
+    // A story's subject is not the page's own: "about" what is numbered sets nothing.
+    expect(
+      suggested(["a story about the numbered annotations on this map"]).layout,
+    ).not.toHaveProperty("root");
     // Over a resource, where it has annotations to number.
     const plate = suggest({ needs: ["numbered annotations"] }, read("tagging"));
     expect(plate).toMatchObject({
@@ -817,8 +987,18 @@ describe("suggest", () => {
       ["a IIIF Scene", "3d"],
       // "Pages", "versions" and "details" are words of Clover's, and "this page" is not.
       ["a stable link to this page", "content-state"],
-      ["the translation beside the page", "languages"],
+      // A page's translation is read beside it, and a site's is its interface's.
+      ["the translation beside the page", "text"],
       ["a French version", "languages"],
+      ["translate the interface", "languages"],
+      ["a translation of the interface", "languages"],
+      ["can they read it in English, next to the page", "languages"],
+      ["translation", "text"],
+      ["an English translation", "text"],
+      ["its translation, beside the page", "text"],
+      ["a translation of the captions", "transcripts"],
+      ["its buttons translated into Finnish", "languages"],
+      ["translate the letter", "text"],
       // An object is turned to see its other sides, and a page is set upright.
       ["rotate the scanned bullhorn", "3d"],
       ["rotate the scanned letter", "controls"],
@@ -832,7 +1012,6 @@ describe("suggest", () => {
     for (const need of [
       "a seat right there in the front row",
       "for my lecture on Tuesday",
-      "the story behind the strike",
       "make it feel like old parchment",
       // A scene is what a painting shows, and a button is the page's own.
       "the market scene in the corner of the painting",
@@ -864,8 +1043,7 @@ describe("suggest", () => {
     // What it says in passing is still shown: the photograph, in a Body.
     const layout = (need: string) => suggested([need]).layout;
     expect(layout("the title over the photograph")).toEqual({
-      root: SPACED,
-      parts: [{ part: "Label" }, { part: "Body" }],
+      parts: [TITLE, { part: "Body" }],
     });
     expect(layout("the title")).toEqual({ parts: [{ part: "Label" }] });
   });
@@ -995,9 +1173,8 @@ describe("suggest", () => {
     // its annotations, under its Body, in a box that scrolls, so the two stay level.
     expect(layout).toEqual({
       resources: PAIR,
-      root: SPACED,
       parts: [
-        { part: "Label" },
+        TITLE,
         { part: "Body" },
         {
           element: "div",
@@ -1190,6 +1367,7 @@ describe("suggest", () => {
         "Viewer",
         "Document",
         "Root",
+        ...SKILL_WORDS,
       ]),
     );
     expect(new Set(words).size).toBe(words.length);
@@ -1225,8 +1403,7 @@ describe("suggest", () => {
     ]);
     expect(result.layout).toEqual({
       resource: "https://example.org/rudolf-hess-nuremberg/manifest.json",
-      root: SPACED,
-      parts: [{ part: "Label" }, split([{ part: "Panel" }])],
+      parts: [TITLE, split([{ part: "Panel" }])],
     });
     expect(checkLayout(result.layout).ok).toBe(true);
   });
@@ -1262,7 +1439,8 @@ describe("suggest", () => {
     if (!result.ok || !("handled" in result)) throw new Error("no suggestion");
     expect(result.has).toContainEqual({
       capability: "text",
-      evidence: "2 supplementing annotations of text",
+      evidence:
+        "2 supplementing annotations of text, each on a whole page, in Arabic and English",
     });
     // A film's captions are its transcript, not its text.
     const film = suggest({}, read("rudolf-hess-nuremberg"));
@@ -1276,7 +1454,7 @@ describe("suggest", () => {
     if (!result.layout || isViewer(result.layout)) throw new Error("no parts");
     // The Map apart from the Panel, which shows one only where its `sections` name it.
     expect(result.layout.parts).toEqual([
-      { part: "Label" },
+      TITLE,
       split([{ part: "Panel" }, { part: "Map" }], true),
     ]);
   });
@@ -1286,7 +1464,7 @@ describe("suggest", () => {
     if (!result.ok || !("handled" in result)) throw new Error("no suggestion");
     if (!result.layout || isViewer(result.layout)) throw new Error("no parts");
     expect(result.layout.parts).toEqual([
-      { part: "Label" },
+      TITLE,
       split([{ part: "Panel", props: { value: "annotations" } }], true),
     ]);
     expect(result.notes).toContain(
@@ -1538,6 +1716,49 @@ describe("suggest", () => {
     );
   });
 
+  it("gives a scanned book's machine-read words by the Transcript, and says where it read them", () => {
+    const site = "https://clover.iiif.library.northwestern.edu";
+    const local = (file: string) =>
+      JSON.parse(
+        readFileSync(path.resolve(__dirname, "../../../public", file), "utf8"),
+      );
+    const json = local("mocks/paged/manifest.json");
+    const pages = pagesNamed(json, 3).map((each) =>
+      local(each.slice(site.length + 1)),
+    );
+    for (const need of [
+      "a book with its transcript side by side",
+      "its text beside it",
+      "Transcript",
+    ]) {
+      expect(asksForWords([need]), need).toBe(true);
+      const answer = suggest(
+        { needs: [need] },
+        {
+          address: `${site}/mocks/paged/manifest.json`,
+          structure: structureOf(json, { pages })!,
+        },
+      );
+      if (!answer.ok || !("handled" in answer)) throw new Error(need);
+      expect(JSON.stringify(answer.layout), need).toContain('"transcript"');
+      expect(
+        answer.has?.find(({ capability }) => capability === "transcripts")
+          ?.evidence,
+        need,
+      ).toMatch(
+        /^\d+ supplementing annotations of the words on a page, where they are printed \(OCR\), in the 3 pages of annotations read of 29, in English$/,
+      );
+      expect(answer.notes, need).toContain(
+        "Of the 29 annotation pages it names, 3 were read, for its words: Clover fetches them as the view moves (the Root's annotationPages).",
+      );
+    }
+    // Nothing else a need asks for has any of them read.
+    for (const need of ["its table of contents", "compare", "3d", "Items"])
+      expect(asksForWords([need]), need).toBe(false);
+    for (const needs of [undefined, "transcript", [7], []])
+      expect(asksForWords(needs)).toBe(false);
+  });
+
   it("lays annotations on one Manifest out beside the Body, and georeferences by the Map alone", () => {
     // As its caller reads it: an AnnotationCollection by its first page (`structureRead`).
     const site = "https://clover.iiif.library.northwestern.edu";
@@ -1562,11 +1783,7 @@ describe("suggest", () => {
     expect(lines.layout).toEqual({
       resource:
         "https://example.org/mocks/annotation-collection/collection.json",
-      root: SPACED,
-      parts: [
-        { part: "Label", props: { as: "h2" } },
-        split([{ part: "Annotations" }], true),
-      ],
+      parts: [TITLE, split([{ part: "Annotations" }], true)],
     });
     expect(checkLayout(lines.layout).ok).toBe(true);
     // Each part it places, whole.

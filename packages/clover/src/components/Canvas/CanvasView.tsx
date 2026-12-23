@@ -1796,6 +1796,16 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
   );
 };
 
+/** Whether a rectangle in a Canvas's own coordinates is all of it. */
+const isAllOf = (
+  { width = 0, height = 0 }: { width?: number; height?: number },
+  rect: Rect,
+) =>
+  rect.x <= 0 &&
+  rect.y <= 0 &&
+  rect.x + rect.width >= width &&
+  rect.y + rect.height >= height;
+
 /**
  * The handle `onReady` hands a host: the renderer's camera and coordinate methods, plus
  * what only the component knows, such as which annotation has which hotspot. Delegates
@@ -1814,9 +1824,18 @@ function canvasHandle(
       const scene = drawn();
       const index = scene?.canvases.findIndex((c) => c.id === canvasId) ?? -1;
       if (!scene || index === -1) return false;
+      const canvas = scene.canvases[index];
+      // All of one shown alone is home, with none of a region's room around it.
+      if (scene.canvases.length === 1 && isAllOf(canvas, rect)) {
+        renderer.home(immediate);
+        return true;
+      }
+      // Whole as the view changes size, until it is moved: a phone turned, or full screen.
       renderer.fitBounds(
-        canvasRectToWorld(scene.canvases[index], scene.placements[index], rect),
+        canvasRectToWorld(canvas, scene.placements[index], rect),
         immediate,
+        undefined,
+        true,
       );
       return true;
     },

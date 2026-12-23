@@ -50,6 +50,7 @@ import {
   thrownOf,
   unreadOf,
 } from "./record";
+import { SKILLS, skills } from "./skills";
 import { readWeb, WEB_FOR_APPS, webResult } from "./web";
 import { APP_MIME_TYPE, WEB_TEMPLATE, WEB_TOOL } from "./wire";
 
@@ -149,7 +150,10 @@ export const appResources = (allow: readonly string[] = []): string[] => [
  * Clover is, the order the tools go in, and which Clover they describe, since `npx`
  * brings the newest server while a project may have an older Clover, whose own guide is
  * then the one to go by, where that version has one (a release carries it from
- * 4.13.2). And that what it shows follows the host's theme and font (Mat, 2026-12-11:
+ * 4.13.2). And its skills by name, with how to read one where the app has not (Mat,
+ * 2026-12-22: "this skills should plugin automatically when someone uses clover mcp"), and
+ * the heart of them in a sentence, for a model that reads none before it shows something.
+ * And that what it shows follows the host's theme and font (Mat, 2026-12-11:
  * "Follow Claude's theme", "can you follow claude font as well"), and another look only
  * the user's word (Mat, 2026-12-10: "only switch clover colors/fonts/stylings if
  * requested suggested as part of prompts. do be suggestable to this but don't make the
@@ -170,8 +174,10 @@ export const instructions = (
       ? [`For files to download or commit, call ${exports.name}.`]
       : []),
     `To show IIIF content in the conversation, call ${shows.name}: a resource, published or one you make or reshape as JSON, in the Viewer, opened where an answer is, or in a layout.`,
-    "The view follows the host's theme and font: give `styling`, or a color or font, only if the user asks or suggests it.",
-    `They describe @nulib/clover ${CLOVER_VERSION}. Where a project has another version installed, go by that version's own guide, node_modules/@nulib/clover/llms.txt, if it has one.`,
+    `Clover has four skills: ${Object.keys(SKILLS).join(", ")}. Before you arrange a page, tell a story with one, give it a look or hand over its files, read the one that says how. If your app has not given them to you, ask ${builds[0].name} for "composing", "storytelling", "styling" or "exporting" in \`needs\`.`,
+    "In brief: the title once and first, the picture largest, a record or a list (Annotations, Contents, Search, Transcript) beside it in a Split, Items where there is more than one Canvas, and the whole credit, RequiredStatement, always. Leave spaces, sizes and heights to Clover.",
+    "The view follows the host's theme and font: give `styling`, a site's colors and fonts, only if the user asks for a look or suggests one. Its code and its export wear it too.",
+    `The tools describe @nulib/clover ${CLOVER_VERSION}. Where a project has another version installed, go by that version's own guide, node_modules/@nulib/clover/llms.txt, if it has one.`,
   ].join(" ");
 };
 
@@ -184,6 +190,29 @@ const APPS_EXTENSION = "io.modelcontextprotocol/ui";
  */
 export const APPS_CAPABILITIES = {
   extensions: { [APPS_EXTENSION]: { mimeTypes: [APP_MIME_TYPE] } },
+};
+
+/**
+ * What an export's answer says first where the client shows its files (2026-12-22: told
+ * nothing of the list, a model pasted 14 kB of them into its reply, under the files
+ * themselves). A client that shows no app, a coding agent's, is told nothing: there the
+ * model writes the files.
+ */
+export const FILES_LISTED =
+  "The person has these files in a list with this answer, each to open and copy, and to save where their app saves files. Say which to keep and what each is for, and leave the files' text out of your reply.";
+
+/** An export's answer, as it is said to a client that lists its files. */
+const listed = (answer: unknown) => {
+  const given = asRecord(answer);
+  return given?.ok === true
+    ? {
+        ...given,
+        notes: [
+          { level: "note", at: "files", says: FILES_LISTED },
+          ...(Array.isArray(given.notes) ? given.notes : []),
+        ],
+      }
+    : answer;
 };
 
 /** Whether a client's capabilities say it shows MCP Apps, as the extension has one say it. */
@@ -450,6 +479,9 @@ export const createCloverServer = ({
   });
   app.registerResource(server);
 
+  // The skills it comes with, for an app that reads a server's (`skills.ts`).
+  skills.attach(server);
+
   /*
    * The docs' own, in the order they go in, each answered by the engine: the export's
    * through the viewer app, which lists its files with a way to save each, and the rest
@@ -466,13 +498,24 @@ export const createCloverServer = ({
       annotations: annotationsOf(tool),
     };
     const answer = (input: unknown, context: Called) =>
-      runTool(tool.name, input, { fetch, signal: context.mcpReq.signal });
+      runTool(tool.name, input, {
+        fetch,
+        signal: context.mcpReq.signal,
+        skills: SKILLS,
+      });
     if (tool.name === EXPORT_TOOL)
       app.registerTool(
         server,
         tool.name,
         config,
-        recorded(tool.name, answer, exportResult),
+        recorded(
+          tool.name,
+          async (input, context: Called) => {
+            const files = await answer(input, context);
+            return showsApps(clientOf(context)) ? listed(files) : files;
+          },
+          exportResult,
+        ),
       );
     else
       server.registerTool(

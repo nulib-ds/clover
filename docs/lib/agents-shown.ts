@@ -6,16 +6,16 @@ import {
   checkLayout,
   isViewer,
 } from "docs/lib/compose/layout";
+import { restyle } from "docs/lib/compose/look";
 import { addressOf, structureRead } from "docs/lib/compose/read-resource";
-import { spaced } from "docs/lib/compose/space";
 import type { Structure } from "docs/lib/compose/structure";
+import { asksForWords } from "docs/lib/compose/suggest";
 
 import {
   annotationOf,
   pageOf,
   placesOf,
 } from "../../packages/clover/mcp/src/places";
-import { restyle } from "../../packages/clover/mcp/src/restyle";
 import type { Asked } from "../../packages/clover/mcp/src/wire";
 import { type Call, type Making, type Telling, here } from "./agents-calls";
 
@@ -25,7 +25,7 @@ import { type Call, type Making, type Telling, here } from "./agents-calls";
  * draws for the call where the host shows MCP Apps (`preview` in
  * `packages/clover/mcp/src/preview.ts`), made by the engine the server makes it with,
  * step for step, and the look a call asks for, as the server holds it to WCAG's contrast
- * (`restyle.ts`). It is spaced as the server's is (`spaced`), and several side by side are
+ * (`look.ts`). `DrawnLayout` spaces it as the server's is, and several side by side are
  * each named by their places (`names`), as the server numbers them (`numbered`). Its
  * titles are at `level`, one below the heading the result sits under (WCAG 1.3.1), as the
  * fitter levels a layout (`fit`'s `level`); at 2 it is the server's own, which
@@ -230,7 +230,7 @@ export async function shownOf(
     const { resources } = layout;
     return {
       ok: true,
-      layout: spaced(layout),
+      layout,
       ...(resources && {
         names: resources.map((_, at) => `${at + 1} / ${resources.length}`),
       }),
@@ -263,7 +263,12 @@ export async function shownOf(
       list.map((each) => (made && each === resource ? made : read(each))),
     );
     const structures = await Promise.all(
-      jsons.map((json) => structureRead(json, { fetch: fetchHere })),
+      jsons.map((json) =>
+        structureRead(json, {
+          fetch: fetchHere,
+          words: asksForWords(call.needs),
+        }),
+      ),
     );
     if (structures.some((structure) => !structure))
       return { ok: false, says: "A resource has no structure to fit." };

@@ -237,17 +237,31 @@ describe("runTool", () => {
     ).toEqual([["depth", SUGGEST]]);
 
     const EXPORT =
-      "`clover_export_layout` takes `resource`, `resources`, `viewer`, `root`, `parts`, `formats` and `title`, and nothing else.";
+      "`clover_export_layout` takes `resource`, `resources`, `viewer`, `root`, `styling`, `parts`, `formats` and `title`, and nothing else.";
     expect(
       await said("clover_export_layout", { parts, format: "react" }),
     ).toEqual([["format", `${EXPORT} Did you mean \`formats\`?`]]);
-    const LOOK = /A look is CSS, in the `style` of the Root/;
+    // A look goes in `styling`, which says what is wrong in it at its place.
+    expect(
+      await said("clover_export_layout", { parts, theme: "dark" }),
+    ).toEqual([
+      [
+        "theme",
+        expect.stringMatching(/nothing else\. A look goes in `styling`: /),
+      ],
+    ]);
     expect(
       await said("clover_export_layout", {
         parts,
-        styling: { theme: "dark" },
+        styling: { accent: "red", colors: ["#4e2a84"] },
       }),
-    ).toEqual([["styling", expect.stringMatching(LOOK)]]);
+    ).toEqual([
+      ["styling.colors", expect.stringMatching(/^`styling` takes `theme`, /)],
+      [
+        "styling.accent",
+        expect.stringMatching(/^`accent` is a color as a hex/),
+      ],
+    ]);
     // In a layout given by its name, as beside it; with what else is wrong in one answer.
     expect(
       await said("clover_compose_layout", {

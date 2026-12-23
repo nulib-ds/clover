@@ -202,6 +202,41 @@ const PREVIEWS: State[] = [
       await shown(page);
     },
   },
+  ...[900, 320].map((width) => ({
+    name: `a story that follows the scroll, in a frame ${width} pixels wide`,
+    asked: {
+      preview: {
+        layout: {
+          resource: LOCAL_BOOK,
+          parts: [
+            PARTS[0],
+            { part: "Body" },
+            ...[undefined, "#xywh=200,300,600,400", undefined].map(
+              (target, index) => ({
+                part: "Passage",
+                ...(target && { props: { target } }),
+                children: [
+                  ...(target
+                    ? [{ part: "Label", props: { label: "Its title page" } }]
+                    : []),
+                  {
+                    part: "Value",
+                    props: { as: "p", value: `The book, part ${index + 1}.` },
+                  },
+                ],
+              }),
+            ),
+            { part: "RequiredStatement" },
+          ],
+        },
+      },
+      width,
+    },
+    ready: async (page: Page) => {
+      await titled(BOOK_TITLE)(page);
+      await shown(page);
+    },
+  })),
   {
     name: "a layout with the page's own elements around its parts",
     asked: {
@@ -227,6 +262,39 @@ const PREVIEWS: State[] = [
       await shown(page);
       await expect(
         app(page).locator("aside clover-required-statement"),
+      ).toContainText("Wellcome Collection");
+    },
+  },
+  /* A box of words that scrolls, which takes the keyboard's focus: named, with a role. */
+  {
+    name: "a work's record beside the Body",
+    asked: {
+      preview: {
+        resource: `${LOCAL}/0029-metadata-anywhere.json`,
+        needs: ["what the library says about it"],
+      },
+    },
+    ready: async (page) => {
+      await shown(page);
+      const record = app(page).getByRole("group", { name: "Details" });
+      await expect(record.locator("clover-required-statement")).toContainText(
+        "Wellcome Collection",
+      );
+      await record.focus();
+    },
+  },
+  {
+    name: "two works' records, each under its own, side by side",
+    asked: {
+      preview: {
+        resources: [`${LOCAL}/0029-metadata-anywhere.json`, LOCAL_SECOND],
+        needs: ["compare", "dates and who made them"],
+      },
+    },
+    ready: async (page) => {
+      await allShown(page, 2);
+      await expect(
+        app(page).locator("clover-required-statement").first(),
       ).toContainText("Wellcome Collection");
     },
   },
@@ -296,13 +364,17 @@ const PREVIEWS: State[] = [
       },
     },
     ready: async (page) => {
-      for (const name of PLACES)
-        await expect(
-          app(page)
-            .getByRole("group", { name })
-            .getByRole("complementary", { name: `Information panel ${name}` }),
-        ).toBeAttached();
       await allShown(page, 2);
+      // In half of the frame each one's panel is a press away, over its Body.
+      for (const name of PLACES) {
+        const view = app(page).getByRole("group", { name });
+        await view.getByRole("button", { name: "More information" }).click();
+        await expect(
+          view.getByRole("complementary", {
+            name: `Information panel ${name}`,
+          }),
+        ).toBeAttached();
+      }
     },
   },
   {
@@ -868,6 +940,29 @@ const ASKED_LOOKS = [
       font: HOST_FONT,
     },
   },
+  // A site's own ground and text (2026-12-22), every other color worked out from the two:
+  // one light, with fonts of its own, and one dark, with an accent that rings alone.
+  {
+    look: "a site's own cream, its text, its accent and its fonts",
+    styling: {
+      background: "#faf6ee",
+      text: "#3b2f26",
+      accent: "#8b1e1e",
+      font: "Georgia, serif",
+      titleFont: "Palatino, serif",
+    },
+    wears: {
+      theme: "light",
+      highContrast: false,
+      accent: "#8b1e1e",
+      font: "Georgia, serif, system-ui, sans-serif",
+    },
+  },
+  {
+    look: "a site's own navy and gold, in a light host",
+    styling: { background: "#0b1f3a", accent: "#e8b84a" },
+    wears: { theme: "dark", highContrast: true, font: HOST_FONT },
+  },
   {
     look: "that purple in a dark host, worn lighter",
     theme: "dark",
@@ -882,6 +977,7 @@ const IN_THE_ACCENT = [
   "an annotation made in the conversation, picked",
   "a video opened at an annotation's time, paused",
   "places side by side",
+  "a story that follows the scroll, in a frame 900 pixels wide",
 ];
 
 for (const entry of ASKED_LOOKS) {

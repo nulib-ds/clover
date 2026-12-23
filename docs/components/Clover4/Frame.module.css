@@ -1,34 +1,61 @@
 /*
  * A conversation's frame, as Clover for MCP servers' viewer app is one
  * (`packages/clover/mcp/viewer/src/viewer.css`, where the window is the frame): the
- * heights it gives a layout by its width (`useFrameHeights`), a region's room around a
- * layout of parts, and its parts a space apart. A layout is drawn so on `/test/fit`
- * (`FitQuestions.tsx`) and in AI + MCP's conversations (`docs/components/Agents/Result.tsx`).
+ * heights it gives a layout by its width (`useFrameHeights`), and a region's room around
+ * a layout of parts, whose spaces are its own (`docs/lib/compose/space.ts`). A layout is
+ * drawn so on `/test/fit` (`FitQuestions.tsx`) and in AI + MCP's conversations
+ * (`docs/components/Agents/Result.tsx`).
  */
 .frame[data-room] {
   padding: var(--clover-inset, 1.618rem);
 }
 
-/* A layout of parts' Root, never a template's own root, which lays itself out. */
-.frame[data-room] :global(.clover-root) {
+/*
+ * One of several side by side, numbered as a conversation numbers each: its name, "1 / 2",
+ * shown in its cell over it, near to it as a label is, small, semibold and muted, and not
+ * read again; in room the cell keeps for it, as there (`viewer.css`).
+ */
+.frame [data-number] {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: var(--clover-space-m, 1rem);
+  padding-block-start: calc(
+    var(--clover-text-xs, 0.75rem) + var(--clover-space-xs, 0.382rem)
+  );
 }
 
-/*
- * One of several side by side, numbered as a conversation numbers each: its name, "1 / 2",
- * shown over it, small, semibold and muted, and not read again.
- */
-.frame[data-room] :global(.clover-root[aria-label])::before {
-  content: attr(aria-label);
-  content: attr(aria-label) / "";
+.frame [data-number]::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  content: attr(data-number);
+  content: attr(data-number) / "";
   font-size: var(--clover-text-xs, 0.75rem);
   font-weight: 600;
   line-height: 1;
   color: var(--clover-color-primary-muted, #26292b);
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * A story, whose picture stays in sight as its passages scroll by, scrolls in a window of
+ * its own, as in a conversation (`windowed.ts` there): the docs' own bar is held at the top
+ * of theirs. Focused by the keyboard, it is ringed inside its edge.
+ */
+.window {
+  position: relative;
+  block-size: var(--frame-tall, 36rem);
+  overflow-y: auto;
+}
+
+.window:focus-visible {
+  outline: 2px solid var(--clover-color-accent-text, var(--accent-text));
+  outline-offset: -2px;
+}
+
+.window :global(.clover-story) {
+  --story-window: var(--frame-tall, 36rem);
 }
 
 /* The Default template's Body takes the frame's height, as in a conversation. */

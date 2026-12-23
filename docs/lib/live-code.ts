@@ -210,12 +210,20 @@ export interface CodeNode {
   when?: Record<string, Plain[]>;
   /** Written except while the part's knobs hold one of these values. */
   unless?: Record<string, Plain[]>;
+  /**
+   * A part with no size of its own in React, a view by itself, which fills what it is in:
+   * there it goes in a `div` that has its style, its class and its id, as tall as
+   * `height` where its style says nothing of that. HTML's element is that box itself.
+   */
+  boxed?: { height?: string };
 }
 
 export interface CodeTree {
   nodes: CodeNode[];
   /** React's imports, where the code is a whole module; the HTML then imports the elements. */
   imports?: string[];
+  /** A stylesheet the code loads from beside it: React's last import, and HTML's link. */
+  sheet?: string;
   /**
    * The page has loaded the elements already (Get started's install steps do), so the
    * HTML is the markup alone, without the script that imports them.
@@ -364,20 +372,32 @@ const jsxText = (text: string): Token[] =>
     ? [punct("{"), str(JSON.stringify(text)), punct("}")]
     : [str(inQuotes(text.replace(/&(?=#?\w+;)/g, "&amp;")))];
 
-/** CSS properties React writes without a unit. */
-const UNITLESS = new Set([
-  "flex",
-  "fontWeight",
-  "lineHeight",
-  "opacity",
-  "order",
-  "zIndex",
-]);
+/**
+ * CSS properties whose numbers React writes bare, where it gives another's in pixels:
+ * React's own list, but for what no browser Clover is built for reads
+ * (`live-code.test.ts` holds the two alike).
+ */
+const UNITLESS = new Set(
+  (
+    "animationIterationCount aspectRatio borderImageOutset borderImageSlice " +
+    "borderImageWidth columnCount columns flex flexGrow flexShrink gridArea gridRow " +
+    "gridRowEnd gridRowStart gridColumn gridColumnEnd gridColumnStart fontWeight " +
+    "lineClamp lineHeight opacity order orphans scale tabSize widows zIndex zoom " +
+    "fillOpacity floodOpacity stopOpacity strokeDasharray strokeDashoffset " +
+    "strokeMiterlimit strokeOpacity strokeWidth WebkitLineClamp"
+  ).split(" "),
+);
 
 const kebab = (name: string) =>
   name.startsWith("--")
     ? name
     : name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+
+/** A CSS property's name as React writes it: `marginTop` for `margin-top`. */
+export const reactProperty = (name: string) =>
+  name.startsWith("--")
+    ? name
+    : name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
 
 /**
  * A style's property as CSS writes it, from React's: its name in kebab case, and a number
@@ -834,11 +854,33 @@ function width(tokens: Token[], context: Context) {
  * The elements with a height of their own (`packages/clover/src/web-components/base.ts`):
  * `--clover-body-height`, 60vh, or their style's. In React each part fills what holds it.
  */
-const SIZED = new Set(["clover-canvas", "clover-timeline", "clover-scene"]);
+export const SIZED: ReadonlySet<string> = new Set([
+  "clover-canvas",
+  "clover-timeline",
+  "clover-scene",
+]);
+
+/**
+ * Whether a value is a length of its own: a number, which React and the code write in
+ * pixels, one with a unit, or a sum of them, with no part of a box's (`%`) in it.
+ */
+export const isLength = (value: unknown): boolean =>
+  typeof value === "number" ||
+  /^((\d+\.?\d*|\.\d+)[a-z]+|0|(calc|min|max|clamp|var)\([^%]*)$/i.test(
+    String(value).trim(),
+  );
+
+/** Whether a style says no more than that a part fills what it is in. */
+const onlyFills = ({ style }: CodeAttr) =>
+  style?.length === 1 &&
+  style[0].name === "height" &&
+  style[0].value === "100%";
 
 /**
  * A box that gives the one part in it a height and nothing else, as HTML writes it: where
- * the part's element has a height of its own, that element with the box's, and no box.
+ * the part's element has a height of its own, that element with the box's, and no box. A
+ * part of a height, or a word for one, would leave the element with none in place of its
+ * own, so such a box stays; an example's own height, which a control moves, is a length.
  */
 function withoutBox(box: CodeNode): CodeNode {
   const [part, ...others] = box.children ?? [];
@@ -851,15 +893,52 @@ function withoutBox(box: CodeNode): CodeNode {
     SIZED.has(part.html) &&
     !part.when &&
     !part.unless &&
-    !part.attrs.some((each) => each.style) &&
+    !part.attrs.some((each) => each.style && !onlyFills(each)) &&
     !attrs.length &&
     style?.style?.length === 1 &&
-    style.style[0].name === "height";
+    style.style[0].name === "height" &&
+    (style.style[0].knob !== undefined || isLength(style.style[0].value));
   if (!held) return box;
   return {
     ...part,
     mark: part.mark || box.mark,
-    attrs: [...part.attrs, style],
+    attrs: [...part.attrs.filter((each) => !each.style), style],
+  };
+}
+
+/** What a box has of the part in it (`CodeNode.boxed`). */
+const OF_ITS_BOX = new Set(["style", "className", "id", "hidden"]);
+
+/** A part in the box React's needs, but where what it is in is that already. */
+function inItsBox({ boxed, ...node }: CodeNode): CodeNode {
+  const { attrs, mark, key, when, unless, ...part } = node;
+  const outer = attrs.filter(({ prop }) => OF_ITS_BOX.has(prop));
+  const style = outer.find((each) => each.style);
+  if (style && outer.length === 1 && onlyFills(style))
+    return { ...node, attrs: attrs.filter((each) => each !== style) };
+  const height = boxed?.height ? [{ name: "height", value: boxed.height }] : [];
+  return {
+    jsx: "div",
+    html: "div",
+    attrs: [
+      ...outer.filter((each) => each !== style),
+      ...(style || height.length
+        ? [
+            {
+              prop: "style",
+              attribute: "style",
+              style: [...(style?.style ?? []), ...height],
+            },
+          ]
+        : []),
+    ],
+    children: [
+      { ...part, attrs: attrs.filter(({ prop }) => !OF_ITS_BOX.has(prop)) },
+    ],
+    ...(mark && { mark }),
+    ...(key && { key }),
+    ...(when && { when }),
+    ...(unless && { unless }),
   };
 }
 
@@ -873,7 +952,7 @@ function nodeLines(
   around: string[] = [],
 ) {
   const html = flavor === "html";
-  const node = html ? withoutBox(given) : given;
+  const node = html ? withoutBox(given) : given.boxed ? inItsBox(given) : given;
   const marked = mark || node.mark;
   const parts = node.key ? [...around, node.key] : around;
   const own = parts.at(-1);
@@ -988,11 +1067,33 @@ export function codeLines(
     whole: Boolean(tree.imports?.length),
   };
   const lines: Line[] = [];
+  if (tree.sheet && flavor === "html")
+    lines.push(
+      {
+        depth: 0,
+        tokens: [
+          punct("<"),
+          tag("link"),
+          plain(" "),
+          attr("rel"),
+          punct("="),
+          str('"stylesheet"'),
+          plain(" "),
+          attr("href"),
+          punct("="),
+          str(`"${tree.sheet}"`),
+          plain(" "),
+          punct("/>"),
+        ],
+      },
+      { depth: 0, tokens: [] },
+    );
   if (context.whole) {
     if (flavor === "react")
-      tree.imports!.forEach((line) =>
-        lines.push({ depth: 0, tokens: importTokens(line) }),
-      );
+      [
+        ...tree.imports!,
+        ...(tree.sheet ? [`import "./${tree.sheet}";`] : []),
+      ].forEach((line) => lines.push({ depth: 0, tokens: importTokens(line) }));
     else if (!tree.loaded)
       lines.push(
         {

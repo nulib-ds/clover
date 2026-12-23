@@ -16,15 +16,6 @@ function planned(input: unknown, route = "/docs/composing") {
 const code = (plan: ReturnType<typeof planned>) =>
   textOf(codeLines(plan.tree, [], {}, "react"));
 
-/** The Root's parts `m` apart, in a column, as a layout is spaced (`space.ts`). */
-const SPACED = {
-  style: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "var(--clover-space-m)",
-  },
-};
-
 /** Code without its spaces and breaks, and without the semicolon ending a statement. */
 const packed = (text: string) => text.replace(/\s+/g, "").replace(/;$/, "");
 
@@ -99,11 +90,7 @@ describe("planPreview", () => {
                 size: "38.2%",
                 min: "14rem",
                 max: "24rem",
-                style: {
-                  contain: "size",
-                  overflowY: "auto",
-                  paddingInlineStart: "var(--clover-inset)",
-                },
+                style: { contain: "size", overflowY: "auto" },
               },
               children: [{ part: "Annotations", props: { headingLevel: 2 } }],
             },
@@ -148,11 +135,7 @@ describe("planPreview", () => {
                 size: "38.2%",
                 min: "14rem",
                 max: "24rem",
-                style: {
-                  contain: "size",
-                  overflowY: "auto",
-                  paddingInlineStart: "var(--clover-inset)",
-                },
+                style: { contain: "size", overflowY: "auto" },
               },
               children: [{ part: "Annotations", props: { headingLevel: 3 } }],
             },
@@ -229,9 +212,15 @@ describe("planPreview", () => {
       addresses: pair,
       shows: "Label and Body, for 2 resources side by side",
     });
-    expect(plan.notes).toContain(
-      "Gave Label `as` h2: side by side, a heading titles each resource, under the page's title.",
-    );
+    // Under a heading of the page's, a level below it.
+    const under = planPreview({ capability: "compare" }, "/docs/composing", 4);
+    expect(under).toMatchObject({
+      plan: {
+        layout: {
+          parts: [{ part: "Label", props: { as: "h4" } }, { part: "Body" }],
+        },
+      },
+    });
     // No one sample: it is the pair's.
     expect(plan).not.toHaveProperty("sample");
     expect(plan.layout).not.toHaveProperty("resource");
@@ -280,17 +269,17 @@ describe("planPreview", () => {
   it("leaves a layout's titles as given in a frame of its own", () => {
     const layout = {
       resource: "https://example.org/a.json",
-      parts: [{ part: "Body" }, { part: "Panel" }],
+      parts: [{ part: "Panel" }],
     };
     const page = planPreview({ layout }, "/docs/composing", 3);
     const own = planPreview({ layout }, "", 3, "own");
     if (!page.ok || !own.ok) throw new Error("The layout holds.");
     // On a page, under a heading, its titles take the level below.
     expect(page.plan.layout).toMatchObject({
-      parts: [{ part: "Body" }, { part: "Panel", props: { headingLevel: 3 } }],
+      parts: [{ part: "Panel", props: { headingLevel: 3 } }],
     });
-    // In a frame of its own there is no heading over it to keep to: it is spaced alone.
-    expect(own.plan.layout).toEqual({ ...layout, root: SPACED });
+    // In a frame of its own there is no heading over it to keep to.
+    expect(own.plan.layout).toEqual(layout);
     expect(own.plan.notes).toEqual([]);
     const viewer = planPreview(
       { layout: { resource: layout.resource, viewer: {} } },
@@ -338,7 +327,7 @@ describe("planPreview", () => {
     });
     // The check's own note gives way to what was done.
     expect(result.plan.notes).toEqual([
-      "Gave Label `as` h3: side by side, a heading titles each resource, under the level 2 heading before its frame.",
+      "Gave Label `as` h3: a heading titles each resource, side by side, under the level 2 heading before its frame.",
     ]);
     expect(code(result.plan)).toContain('<Clover.Label as="h3" />');
     // In a frame of its own, a conversation's, the same, with no heading to sit under.
@@ -353,9 +342,9 @@ describe("planPreview", () => {
       parts: [{ part: "Label", props: { as: "h2" } }, { part: "Body" }],
     });
     expect(own.plan.notes).toEqual([
-      "Gave Label `as` h2: side by side, a heading titles each resource.",
+      "Gave Label `as` h2: a heading titles each resource, side by side.",
     ]);
-    // An element the layout chose stands, and one resource is left as given.
+    // An element the layout chose stands.
     const chosen = planned({
       layout: {
         resources,
@@ -366,6 +355,7 @@ describe("planPreview", () => {
       parts: [{ part: "Label", props: { as: "p" } }, { part: "Body" }],
     });
     expect(chosen.notes).toEqual([`resources: ${TITLE_EACH}`]);
+    // One resource is titled too, so a layout says what it shows.
     const one = planned({
       layout: {
         resource: resources[0],
@@ -374,9 +364,11 @@ describe("planPreview", () => {
     });
     expect(one.layout).toEqual({
       resource: resources[0],
-      root: SPACED,
-      parts: [{ part: "Label" }, { part: "Body" }],
+      parts: [{ part: "Label", props: { as: "h2" } }, { part: "Body" }],
     });
+    expect(one.notes).toEqual([
+      "Gave Label `as` h2: a heading titles what is shown, under the page's title.",
+    ]);
   });
 
   it("shows the Viewer, a template or the Root's parts by name, over the book", () => {
@@ -404,6 +396,34 @@ describe("planPreview", () => {
     const map = planned({ layout: { parts: [{ part: "Map" }] } });
     expect(map.sample).toBe("navplace");
     expect(code(map)).toContain(publishedAddress(RESOURCES.navplace));
+  });
+
+  it("draws parts with no Root over what each names, and no sample", () => {
+    const [ONE, OTHER] = [1, 2].map((n) => `https://example.org/${n}.json`);
+    const canvas = (iiifContent: string) => ({
+      part: "Canvas",
+      props: { iiifContent },
+    });
+    const both = planned({
+      layout: {
+        root: false,
+        parts: [
+          {
+            element: "div",
+            children: [{ part: "Label", props: { label: "One" } }, canvas(ONE)],
+          },
+          canvas(OTHER),
+        ],
+      },
+    });
+    expect(both.sample).toBeUndefined();
+    expect(both.address).toBe(ONE);
+    // One that names none is shown over a sample, as a part by itself is.
+    const some = planned({
+      layout: { root: false, parts: [canvas(ONE), { part: "Map" }] },
+    });
+    expect(some.sample).toBe("navplace");
+    expect(code(some)).toContain(publishedAddress(RESOURCES.navplace));
   });
 
   it("shows views in step as the comparison, and says what only code adds", () => {

@@ -32,7 +32,11 @@ The Great Wave off Kanagawa, you could ask:
 
 <Say text="Show this print in Clover, with its title over the print and its description beside it: https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json" />
 
-Clover shows the layout in your conversation. Ask for changes until it's right.
+Clover shows the layout in your conversation. Ask for changes until it's right. It can
+look like your own site too, if you say its colors and its fonts, and the page you export
+keeps them:
+
+<Say text="Put it on our library's cream, #faf6ee, with our dark red, #8b1e1e, and its titles in EB Garamond." />
 
 ### Download its files
 
@@ -104,7 +108,7 @@ components, or as JavaScript, or ask for every file at once:
 | `CloverLayout.jsx`   | A React component, `CloverLayout`, its default export.                                                                  |
 | `clover-layout.html` | Clover's web components, for a page made with a bundler.                                                                |
 | `clover-layout.mjs`  | A JavaScript module. Its `mountCloverLayout(element)` builds the layout in an element of your page.                     |
-| `clover-layout.css`  | The layout's own styles, where it has any, which the three above load.                                                  |
+| `clover-layout.css`  | How the layout's words, colors, and fonts look, which the three above load.                                             |
 | `manifest.json`      | A Manifest you gave as JSON rather than by its address. A Collection or another resource has a file named for its type. |
 
 A coding agent writes them straight into your project. A resource given as JSON is written

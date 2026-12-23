@@ -15,7 +15,13 @@
  * contrast guide that name the accent (`docs/components/ContrastGuide.tsx`, `PAIRS`). It
  * imports only the wire's types, so the app carries none of the server.
  */
-import type { Asked, Looks, Styling } from "./wire";
+import {
+  type Asked,
+  type Looks,
+  PALETTE_KEYS,
+  type Palette,
+  type Styling,
+} from "./wire";
 
 /**
  * The dark palette, as the page's stylesheet has it (`viewer/src/viewer.css`, which
@@ -83,6 +89,22 @@ export const GROUNDS = {
   },
 } as const;
 
+/** What an accent is held to: a palette's ground, a row pointed at, and the glyph. */
+export interface Grounds {
+  ground: string;
+  hover: string;
+  glyph: string;
+}
+
+/** A look's grounds: its own palette's, else its theme's. */
+export const groundsOf = ({ theme, palette }: Styling): Grounds => ({
+  ...GROUNDS[theme ?? "light"],
+  ...(palette && {
+    ground: palette.secondary,
+    hover: palette["secondary-muted"],
+  }),
+});
+
 /** What a ring, or what marks a choice, needs against its ground (WCAG 1.4.11). */
 export const RING = 3;
 
@@ -92,7 +114,7 @@ export const WORDS = 4.5;
 /** A color as the wire carries one: six hex digits, in lowercase. */
 export const HEX = /^#[0-9a-f]{6}$/;
 
-const luminance = (hex: string): number =>
+export const luminance = (hex: string): number =>
   [1, 3, 5]
     .map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)
     .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
@@ -108,15 +130,16 @@ export const ratio = (a: string, b: string): number => {
 export const said = (value: number): string =>
   `${Math.floor(value * 100) / 100}:1`;
 
-/** The longest a font's families run to. */
-export const MOST_FONT = 120;
+/** The longest a font's families run to: a site's own list of the systems' fonts fits. */
+export const MOST_FONT = 240;
 
 /**
  * A family as CSS names one: words of letters, digits, hyphens and underscores, in
- * quotes or not. Nothing in it can call a function or end the declaration.
+ * quotes or not, the first perhaps after a hyphen (`-apple-system`). Nothing in it can
+ * call a function or end the declaration.
  */
 const FAMILY =
-  /^(?:"[\p{L}\p{N} _-]+"|'[\p{L}\p{N} _-]+'|[\p{L}_][\p{L}\p{N}_-]*(?: [\p{L}_][\p{L}\p{N}_-]*)*)$/u;
+  /^(?:"[\p{L}\p{N} _-]+"|'[\p{L}\p{N} _-]+'|-?[\p{L}_][\p{L}\p{N}_-]*(?: [\p{L}_][\p{L}\p{N}_-]*)*)$/u;
 
 /** The words CSS keeps for itself, which name no family. */
 const KEPT = new Set([
@@ -141,6 +164,38 @@ const isHex = (color: unknown): color is string =>
   typeof color === "string" && HEX.test(color);
 
 /**
+ * Whether a palette keeps WCAG's contrast for text (1.4.3) in each pair Clover shows, as
+ * the docs' contrast guide lists them (`/docs/styling/colors`): text and quieter text, on
+ * the ground and on a row pointed at, and quieter text in a popover, which is the text's
+ * color. What Clover makes of the text, a field's placeholder at 65% of it, and of the
+ * accent, a tint under words found or a row chosen, takes a color of the palette's own on
+ * such a palette (`PALETTE_RULES`, `sheet.ts`), so a site's own text color is worn as it
+ * is given wherever it reads.
+ */
+export const paletteHolds = (palette: Palette): boolean => {
+  const {
+    primary,
+    "primary-muted": quieter,
+    secondary: ground,
+    "secondary-muted": hover,
+    "secondary-alt": alt,
+  } = palette;
+  return [
+    [primary, ground],
+    [quieter, ground],
+    [primary, hover],
+    [quieter, hover],
+    [alt, primary],
+  ].every(([a, b]) => ratio(a, b) >= WORDS);
+};
+
+const isPalette = (given: unknown): given is Palette =>
+  Boolean(given) &&
+  typeof given === "object" &&
+  Object.keys(given as object).length === PALETTE_KEYS.length &&
+  PALETTE_KEYS.every((key) => isHex((given as Palette)[key]));
+
+/**
  * A look as the page may wear it, or null where it is not one: a key it does not know, a
  * color that is not six hex digits, a font that is not families, or a pair of colors
  * under what WCAG asks of it. The accent keeps 3:1 against the ground as a ring; what
@@ -151,12 +206,24 @@ const isHex = (color: unknown): color is string =>
  */
 export const stylingHolds = (given: unknown): Styling | null => {
   if (!given || typeof given !== "object" || Array.isArray(given)) return null;
-  const { theme, accent, accentText, accentFill, highContrast, font, ...rest } =
-    given as Record<string, unknown>;
+  const {
+    theme,
+    accent,
+    accentText,
+    accentFill,
+    highContrast,
+    font,
+    titleFont,
+    palette,
+    ...rest
+  } = given as Record<string, unknown>;
   if (Object.keys(rest).length) return null;
   if (theme !== undefined && theme !== "dark" && theme !== "light") return null;
   if (highContrast !== undefined && highContrast !== true) return null;
   if (font !== undefined && !fontHolds(font)) return null;
+  if (titleFont !== undefined && !fontHolds(titleFont)) return null;
+  if (palette !== undefined && !(isPalette(palette) && paletteHolds(palette)))
+    return null;
   if (accent !== undefined && !isHex(accent)) return null;
   if (accentText !== undefined && !isHex(accentText)) return null;
   if (accentFill !== undefined && !isHex(accentFill)) return null;
@@ -168,8 +235,13 @@ export const stylingHolds = (given: unknown): Styling | null => {
   // A fill of its own is the dark palette's, and the higher-contrast mode fills nothing.
   if (accentFill !== undefined && (theme !== "dark" || highContrast))
     return null;
+  // On a ground of a site's own, the look says which theme it is and its accent.
+  if (palette !== undefined && (!theme || accent === undefined)) return null;
 
-  const { ground, hover, glyph } = GROUNDS[theme ?? "light"];
+  const { ground, hover, glyph } = groundsOf({
+    theme,
+    palette,
+  } as Styling);
   if (accent !== undefined) {
     if (ratio(accent, ground) < RING) return null;
     if (!highContrast && ratio(glyph, accentFill ?? accent) < WORDS)
@@ -188,6 +260,8 @@ export const stylingHolds = (given: unknown): Styling | null => {
     ...(accentFill !== undefined && { accentFill }),
     ...(highContrast === true && { highContrast }),
     ...(font !== undefined && { font }),
+    ...(titleFont !== undefined && { titleFont }),
+    ...(palette !== undefined && { palette }),
   };
 };
 

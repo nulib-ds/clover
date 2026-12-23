@@ -487,6 +487,11 @@ html:not(.dark) .nextra-callout :not(pre) > code {
   margin-top: 0;
 }
 
+/* The first in a flavor's box follows what is over the box (`ApiReference.tsx`). */
+[data-code-flavor] > .docs-table:first-child {
+  margin-top: 1.25em;
+}
+
 /*
  * A name the first column gives alone, in code (a custom property, a class, a prop), whole
  * on its line where there is room for it (Mat, 2026-11-08: "make tables show whole variable

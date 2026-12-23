@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { JsxEmit, transpileModule } from "typescript";
 import { describe, expect, it } from "vitest";
 
@@ -9,6 +10,7 @@ import {
   cssProperty,
   htmlValue,
   initialValues,
+  isLength,
   knobId,
   knobProps,
   remountKey,
@@ -323,6 +325,30 @@ describe("codeLines", () => {
     expect(remountKey(knobs, values)).toBe("true");
   });
 
+  it("loads a stylesheet from beside it, after React's other imports and before HTML's script", () => {
+    const tree = {
+      url: URL,
+      nodes: [{ jsx: "Clover.Label", html: "clover-label", attrs: [] }],
+      sheet: "clover-layout.css",
+    };
+    const imports = ['import * as Clover from "@nulib/clover";'];
+    expect(
+      textOf(codeLines({ ...tree, imports }, [], {}, "react")).split("\n"),
+    ).toEqual([
+      ...imports,
+      'import "./clover-layout.css";',
+      "",
+      "<Clover.Label />;",
+    ]);
+    const link = '<link rel="stylesheet" href="clover-layout.css" />';
+    const html = textOf(codeLines({ ...tree, imports }, [], {}, "html"));
+    expect(html.startsWith(`${link}\n\n<script type="module">\n`)).toBe(true);
+    // On a page that has the elements already, the markup follows it.
+    expect(
+      textOf(codeLines({ ...tree, imports, loaded: true }, [], {}, "html")),
+    ).toBe(`${link}\n\n<clover-label></clover-label>`);
+  });
+
   it("writes a template picked in the code as each flavor names it", () => {
     const knobs: Knob[] = [
       {
@@ -509,6 +535,49 @@ describe("codeLines", () => {
         ),
       ).toBe('<div style="height: 420px; overflow-y: auto">');
     });
+
+    it("stays where its height is a part of another, which would be all the element had", () => {
+      const start = (value: string | number) =>
+        code(
+          boxed("clover-canvas", [{ name: "height", value }]),
+          knobs,
+        ).html.split("\n")[0];
+      for (const value of ["100%", "calc(100% - 2rem)", "auto", "fit-content"])
+        expect(start(value)).toBe(`<div style="height: ${value}">`);
+      for (const value of [
+        420,
+        "24rem",
+        "60vh",
+        "var(--clover-body-height, 60vh)",
+      ])
+        expect(start(value)).toBe("<clover-canvas");
+    });
+  });
+
+  it("knows a length from a part of one, and from a word", () => {
+    for (const value of [
+      0,
+      480,
+      "0",
+      "24rem",
+      ".5em",
+      "80dvh",
+      "calc(100vh - 4rem)",
+      "min(60vh, 40rem)",
+      "var(--clover-body-height, 60vh)",
+    ])
+      expect(isLength(value)).toBe(true);
+    for (const value of [
+      undefined,
+      "",
+      "auto",
+      "50%",
+      "calc(100% - 4rem)",
+      "min(100%, 40rem)",
+      "fit-content",
+      "inherit",
+    ])
+      expect(isLength(value)).toBe(false);
   });
 
   it("writes data and text as each flavor says them", () => {
@@ -852,6 +921,26 @@ describe("htmlValue and cssProperty", () => {
           : `${attribute.attribute}=${value!.includes('"') ? `'${value}'` : `"${value}"`}`,
       );
     }
+  });
+
+  it("writes a number bare wherever React does, so both flavors lay out alike", () => {
+    const [, list] = /unitlessNumbers = new Set\(\s*"([^"]+)"/.exec(
+      readFileSync(
+        "node_modules/react-dom/cjs/react-dom-client.development.js",
+        "utf8",
+      ),
+    )!;
+    // What no browser Clover is built for reads: prefixes, and flexbox before its standard.
+    const old =
+      /^(Moz|ms|Web[kK]it(?!LineClamp))|^box|^flex(Positive|Negative|Order)$|^grid(Row|Column)Span$/;
+    const bare = list.split(" ").filter((name) => !old.test(name));
+    expect(bare.length).toBeGreaterThan(30);
+    expect(
+      bare.filter((name) => cssProperty(name, 2)[1] !== "2"),
+      "Add to `UNITLESS`, in `docs/lib/live-code.ts`.",
+    ).toEqual([]);
+    for (const name of ["height", "gap", "marginTop"])
+      expect(cssProperty(name, 2)[1]).toBe("2px");
   });
 
   it("writes a style's property as CSS does", () => {
