@@ -71,9 +71,9 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Gallery 35,300; to first view, Default 106,800, Document 115,150, the Gallery 57,200, a
   Canvas 54,000, a recording 57,900, a Scene 31,500 and a Map 53,350; before what they
   load on demand, a Canvas 46,850, a recording 30,550, a Scene 21,050 and a Map 28,000;
-  `templates.css` 5,900 and `base.css` 17,800; `<clover-viewer>` 142,700, 163,650 in
-  Document and 146,300 in the Gallery, its own entry 118,050; the composed and layout
-  pages 115,650 and 140,600; and a `<clover-canvas>` alone 98,950.
+  `templates.css` 5,900 and `base.css` 17,800; `<clover-viewer>` 142,800, 163,800 in
+  Document and 146,400 in the Gallery, its own entry 118,050; the composed and layout
+  pages 115,700 and 140,700; and a `<clover-canvas>` alone 98,950.
 
 - **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
   Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved
@@ -152,6 +152,15 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   player, and under `base.css`. Nothing to change.
 
   With the rings above, it adds next to nothing to what a page loads.
+
+- **Only the one chosen has a line in a contrast theme.** In Windows' contrast themes
+  (forced colors), every row of a recording's Chapters menu and of a menu of languages had
+  a line at its start, where only the one playing or in use should. Every tab of a Panel
+  had one under it, so the color of its line alone told the open tab from the rest (WCAG
+  1.4.1). Now the one chosen has its line, in the theme's highlight color, and the others
+  have none. Nothing to change.
+
+  It adds next to nothing to what a page loads.
 
 - **Focus is kept as full screen is left by its labeled button.** "Exit full screen", at
   the top left of a Canvas or a Scene in full screen, goes as full screen does, and
