@@ -1,6 +1,6 @@
 ---
 title: Transcript
-description: "Transcript shows the words of a recording or page, from its captions or a plain-text transcript. Use it for interviews, lectures, and other recordings."
+description: "Transcript shows the words of a recording or a book's pages, from captions, plain text, or OCR. Use it for interviews, lectures, and other recordings."
 ---
 
 import { PartDemo } from "docs/components/Clover4/PartDemo";
@@ -18,9 +18,9 @@ import { LivePart } from "docs/components/Clover4/LiveExample";
 </div>
 
 <div className="docs-lede">
-  Shows the words of the recording or page in view, from its captions or a
-  plain-text transcript. The cue being spoken is marked, and a field finds words
-  in the text. Use it for interviews, lectures, and other recordings worth
+  Shows the words of the recording or pages in view, from captions, a plain-text
+  transcript, or OCR. The cue being spoken is marked, and a field finds words in
+  the captions. Use it for interviews, lectures, and other recordings worth
   reading along with.
 </div>
 
@@ -39,35 +39,46 @@ import { LivePart } from "docs/components/Clover4/LiveExample";
 
 ## API reference
 
-Inside a `Root`, it reads the view's WebVTT files and any transcript as plain text,
-with a choice where there are several, and renders nothing where there is neither. A
-WebVTT file is what its annotation `provides` (Presentation 4): captions or subtitles,
+Inside a `Root`, it reads the words of every Canvas in view, and renders nothing where
+none has any. Where several have some, as the pages of a book's spread do, each page's
+are under its Canvas's label, in the order the pages are read.
+
+A Canvas's words are those of its files, where it has any: its WebVTT files, and any
+transcript as plain text, with a choice where there are several. A page with no file has
+the words of its OCR, the `supplementing` annotations on regions of it, by paragraph, by
+line or by word, whichever is largest, in the order the annotations are in and the
+language each says; the pages of annotations it is in load as the pages turn, each once.
+A transcription of a whole page is [Annotations](/docs/annotations)' to list.
+
+A WebVTT file is what its annotation `provides` (Presentation 4): captions or subtitles,
 which the Canvas shows too, or a transcript alone, which the Transcript reads and the
-Canvas never offers as captions. It reads the file in the Root's language where there is one, the Canvas's captions with it,
-and where About's language toggle offers each of its files' languages, it offers none of
-its own: the page has one choice of language. Else it offers its caption files the same
-way, after the A 文 glyph; where a plain-text transcript is among its files, it always offers
-its own choice of files, without the glyph ([i18n](/docs/i18n)). Over
-the captions, a field finds words as they are typed: the cues with them marked and
-counted, the first current, and Previous, Next or Enter going through them, each seeking
-the recording there. The cues are one group of radio buttons, as the chapters in
-[Contents](/docs/contents) are, and the cue playing is the one checked: Tab reaches the
-list once, the arrow keys go from one cue to the next, each seeking the recording there
-without starting it, and Space, Enter or a press plays from the cue. A long transcript is
-drawn a chunk of cues at a time, more as the end nears.
-`Default` and `Document` show it in their [Panel](/docs/panel). Its other props, and its
-`ref`, go to its element.
+Canvas never offers as captions. It reads the file in the Root's language where there is
+one, the Canvas's captions with it, and where About's language toggle offers each of its
+files' languages, it offers none of its own: the page has one choice of language. Else
+it offers its caption files the same way, after the A 文 glyph; where a plain-text
+transcript is among its files, it always offers its own choice of files, without the
+glyph ([i18n](/docs/i18n)). Over the captions, a field finds words as they are typed:
+the cues with them marked and counted, the first current, and Previous, Next or Enter
+going through them, each seeking the recording there. The cues are one group of radio
+buttons, as the chapters in [Contents](/docs/contents) are, and the cue playing is the
+one checked: Tab reaches the list once, the arrow keys go from one cue to the next, each
+seeking the recording there without starting it, and Space, Enter or a press plays from
+the cue. A long transcript is drawn a chunk of cues at a time, more as the end nears.
+
+`Default` and `Document` show it in their [Panel](/docs/panel) while the view has words.
+Its other props, and its `ref`, go to its element.
 
 <ApiReference elements="clover-transcript">
 
-| Prop        | Type                 | Default   | Description                                                                                  |
-| ----------- | -------------------- | --------- | -------------------------------------------------------------------------------------------- |
-| `follow`    | `boolean`            | `true`    | Keep the cue playing in view while the media plays, and open at it as its section opens.     |
-| `find`      | `boolean`            | `true`    | A field over the captions to find words in them, with steps through the cues that have them. |
-| `sticky`    | `boolean`            | `false`   | The find field held in view as the cues scroll in a box under it.                            |
-| `size`      | `"large" \| "small"` | `"large"` | The find field's size, as Search's: a tad smaller for a narrow column.                       |
-| `as`        | element type         | `"div"`   | The element to render, such as a `section`.                                                  |
-| `className` | `string`             | —         | Added to `clover-transcript`.                                                                |
+| Prop           | Type                 | Default   | Description                                                                                      |
+| -------------- | -------------------- | --------- | ------------------------------------------------------------------------------------------------ |
+| `follow`       | `boolean`            | `true`    | Keep the cue playing in view while the media plays, and open at it as its section opens.         |
+| `find`         | `boolean`            | `true`    | A field over the captions to find words in them, with steps through the cues that have them.     |
+| `sticky`       | `boolean`            | `false`   | The find field held in view as the cues scroll in a box under it.                                |
+| `size`         | `"large" \| "small"` | `"large"` | The find field's size, as Search's: a tad smaller for a narrow column.                           |
+| `headingLevel` | `number`             | `3`       | The level of each page's label, where several in view have words: one below the heading over it. |
+| `as`           | element type         | `"div"`   | The element to render, such as a `section`.                                                      |
+| `className`    | `string`             | —         | Added to `clover-transcript`.                                                                    |
 
 </ApiReference>
 
@@ -113,9 +124,45 @@ keyboard can reach, as here (WCAG 2.1.1).
 
 </Example>
 
+### A book's pages
+
+Of a book open at two pages, it shows the words of both, each under its page's label. Here
+they are the pages' OCR, which has its lines as annotations.
+
+<Example>
+<PartDemo
+  part="Transcript"
+  resource="paged"
+  body
+  rootProps={{
+    defaultCanvasId:
+      "https://clover.iiif.library.northwestern.edu/mocks/paged/canvas/23",
+  }}
+  props={{
+    headingLevel: 4,
+    as: "section",
+    "aria-label": "Transcript",
+    tabIndex: 0,
+    style: { maxHeight: "20rem", overflowY: "auto" },
+  }}
+/>
+
+```jsx {6}
+<Clover.Root
+  iiifContent="https://clover.iiif.library.northwestern.edu/mocks/paged/manifest.json"
+  defaultCanvasId="https://clover.iiif.library.northwestern.edu/mocks/paged/canvas/23"
+>
+  <Clover.Body />
+  <Clover.Transcript headingLevel={4} />
+</Clover.Root>
+```
+
+</Example>
+
 ### The text of a page
 
-Of an image, it shows what is written on it: here, a newspaper page's OCR, in German.
+A page with a plain-text file shows that in place of its OCR: here, a newspaper's, in
+German.
 
 <Example>
 <PartDemo

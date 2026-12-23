@@ -95,7 +95,9 @@ export default function SectionContent({
         </div>
       );
     case "transcript":
-      return <Clover.Transcript sticky size="small" />;
+      return (
+        <Clover.Transcript headingLevel={headingLevel} sticky size="small" />
+      );
     case "annotations":
       // Its georeferenced images are the Map section's, where Document offers one.
       return <Clover.Annotations headingLevel={headingLevel} places={places} />;

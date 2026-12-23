@@ -175,6 +175,11 @@ const KEPT = [
     ".clover-transcript-text",
   ],
   [
+    "each Canvas's heading in a Transcript of several",
+    "components/Transcript/Transcript.css",
+    ".clover-transcript-canvas-label",
+  ],
+  [
     "a transcript as plain text",
     "components/Transcript/Transcript.css",
     ".clover-transcript-body > p",

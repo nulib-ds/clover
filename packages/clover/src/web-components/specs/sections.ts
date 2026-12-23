@@ -191,6 +191,7 @@ export const transcript: ElementSpec = {
   attributes: {
     follow: { prop: "follow", type: "boolean" },
     find: { prop: "find", type: "boolean" },
+    ...headingLevel,
     sticky: { prop: "sticky", type: "boolean" },
     size: { prop: "size", type: ["large", "small"] },
   },
@@ -198,7 +199,7 @@ export const transcript: ElementSpec = {
 export const transcriptDocs: ElementDocs = {
   name: "CloverTranscriptElement",
   description:
-    "The recording's captions as a transcript (or its WebVTT transcript, as its annotation provides one), following where it plays, and any plain-text transcript after them. Each cue goes to its time; a field over the captions finds words in them, with steps through the cues that have them.",
+    "The words of the recording or pages in view. A recording's are its captions as a transcript (or its WebVTT transcript, as its annotation provides one), following where it plays: each cue goes to its time, and a field over them finds words in them, with steps through the cues that have them. Then come any plain-text transcripts. A page with no such file shows its OCR, the supplementing text on its regions, by paragraph, line or word. Where several pages in view have words, each page's are under its Canvas's label.",
   attributes: {
     follow: {
       description:
@@ -210,9 +211,10 @@ export const transcriptDocs: ElementDocs = {
         '"false" leaves out the field that finds words in the captions, and its steps.',
       default: "true",
     },
+    ...headingLevelDocs("each page's label, where several in view have words"),
     sticky: {
       description:
-        "The find field held in view as the cues scroll in a box of their own under it, inside whatever holds the element to a height (a panel's open section, a box of the page's own); where nothing does, they run on with the page. A plain-text transcript scrolls with what holds it.",
+        "The find field held in view as the cues scroll in a box of their own under it, inside whatever holds the element to a height (a panel's open section, a box of the page's own); where nothing does, they run on with the page. A plain-text transcript, a page's OCR and several pages' words scroll with what holds them.",
     },
     size: {
       description:

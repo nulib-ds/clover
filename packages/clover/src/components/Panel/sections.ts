@@ -1,16 +1,12 @@
-import {
-  canvasTimedText,
-  canvasTextTranscripts,
-  type IIIFCanvas,
-} from "../Canvas/layout";
 import { hasGeoreferences, hasMapData } from "../../core/geo-detect";
 import { isImageServiceManifest } from "../../core/load";
 import { searchServiceOf } from "../../core/search-service";
 import { hasContents } from "../../core/ranges";
-import { partOfCollection, selectVisibleCanvases } from "../../core/selectors";
+import { partOfCollection } from "../../core/selectors";
 import { selectListedSets } from "../../core/annotation-sets";
 import type { CloverState } from "../../core/clover";
 import { useCloverSelector } from "../../react/context";
+import { selectTranscribed } from "../Transcript/pages";
 
 /**
  * A section `Panel` draws by itself, from what the Root's resource holds. `sections`
@@ -73,17 +69,8 @@ const HAS: Record<
   contents: (state) => hasContents(state.manifest),
   search: (state) => Boolean(searchServiceOf(state.manifest)),
   map: (state) => hasMapData(state.manifest, state.collection),
-  transcript: (state) =>
-    (
-      selectVisibleCanvases(
-        state.manifest,
-        state.canvasId,
-      ) as unknown as IIIFCanvas[]
-    ).some(
-      (canvas) =>
-        canvasTimedText(canvas).length > 0 ||
-        canvasTextTranscripts(canvas).length > 0,
-    ),
+  // A file of the view's words, or a page's OCR.
+  transcript: (state) => selectTranscribed(state).length > 0,
   // Its annotations, else its georeferences, which Annotations lists where no Map does.
   annotations: (state) =>
     selectListedSets(state.manifest, state.addedSets).length > 0,

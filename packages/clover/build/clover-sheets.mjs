@@ -142,10 +142,12 @@ const OWNERS = {
     "components/Annotations/Annotations.tsx",
     "components/Canvas/AnnotationMenu.tsx",
   ],
-  // An annotation's bodies, in the Annotations list and in a Canvas's information.
+  // An annotation's bodies, in the Annotations list, in a Canvas's information, and as
+  // plain words in its annotations menu, whose pictures have the list's corners.
   "components/Annotations/EntryBodies": [
     "components/Annotations/EntryBodies.tsx",
     "components/Body/CaptionDetails.tsx",
+    "ui/AnnotationEntry.tsx",
   ],
   // An entry's picture, whichever draws it: an annotation's, a chapter's, a Choice's
   // item's, or its own.
@@ -258,7 +260,8 @@ const LAZY_PARTS = new Set([
  * Sheets that parts of several part sheets draw with, all of which load as they draw:
  * each a part sheet of its own, which loads with whichever of its owners' code comes
  * first (Mat, 2026-11-20: "Shared sheets"), never in styles.css. The language codes of
- * About, a Transcript and an annotation set, and the sections' rows. Not a sheet a first
+ * About, a Transcript and an annotation set, the sections' rows, and an annotation's
+ * bodies, in a list and in a Canvas's information. Not a sheet a first
  * view draws, or a module that draws it from its first paint: `ui/Steps.css` (the Panel's
  * tab row and the Canvas's tray step with its buttons), a menu's own rules and a cue's
  * (a recording's transport writes them, and every Timeline would carry them from its
@@ -269,6 +272,7 @@ const LAZY_PARTS = new Set([
 export const SHARED = {
   codes: ["ui/Codes"],
   rows: ["components/Panel/Rows"],
+  bodies: ["components/Annotations/EntryBodies"],
 };
 /** The keys of the lazy part sheets' sheets, and MapLibre's (`LAZY_PARTS`, `SHARED`). */
 let lazyKeys;

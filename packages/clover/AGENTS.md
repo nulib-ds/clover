@@ -147,7 +147,9 @@ every rule below.
   `Pager.css`, and its room's with them.
   A sheet several such parts draw with is a part sheet of its own (`SHARED`; Mat,
   2026-11-20: "Shared sheets"), adopted by each of its owners, so it comes with whichever
-  is first: the sections' rows (`Panel/Rows.css`) and the language codes (`ui/Codes.css`).
+  is first: the sections' rows (`Panel/Rows.css`), the language codes (`ui/Codes.css`) and
+  an annotation's bodies (`Annotations/EntryBodies.css`), in a list and in a Canvas's
+  information.
   Never one a first view draws, or a module that draws it from its first paint: the steps
   (`ui/Steps.css`, the Panel's tab row and the Canvas's tray step with its buttons), a
   menu's and a cue's rules (the transport writes them, and every Timeline would carry
@@ -2303,7 +2305,9 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
     untouched (it was 4 to 43 bytes over eight budgets). It goes to the caption too
     (`wholeCanvasComments`, in the hotspot chunk, so the `i` it brings shows once that
     loads), rendered in `CaptionDetails` by `EntryBodies` (shared with the list, in
-    `components/Annotations/EntryBodies.tsx`) over `readBodies` (`core/annotation-bodies.ts`,
+    `components/Annotations/EntryBodies.tsx`, its look in `EntryBodies.css` for both: a
+    body from the next, and a text's paragraphs, headings and lists from one another, `xs`
+    apart, 2026-12-23) over `readBodies` (`core/annotation-bodies.ts`,
     light, so the caption's chunk does not pull in the selectors). `readLink` is read
     where a link is used (the hotspots, the list's `FollowLink`), never in `readPage`,
     and `showLink` is apart in `core/show-link.ts`: either eager put 0.25 kB on the
@@ -2447,7 +2451,9 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   a format with a loose regex (`/html/` matched `application/xhtml+xml`). Plain text in
   `Markup` keeps its line breaks as `<br>` and never loads the sanitizer. The Markdown
   converter (`core/markdown.ts`, footnotes included, 1.7 kB gzip, loaded with the
-  sanitizer) is Clover's own; no GFM library (Mat: package size).
+  sanitizer) is Clover's own; no GFM library (Mat: package size). A list goes on past a
+  blank line to its next item, as CommonMark's does: until 2026-12-23 each item of one
+  spaced out so, as Maktaba's translations are, was a list of its own, un-nested.
   Plain text keeps its own line breaks wherever Clover shows it (Mat, 2026-12-17:
   "respect newlines in plain text"), as `Markup` keeps a plain value's with a `<br>`. A
   label is plain text (IIIF); an annotation's words are `plainTextOf`'s
@@ -2523,6 +2529,7 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   timed text (`canvasTimedText`), the Transcript's; what its annotation `provides` makes it
   a caption track or not (`canvasCaptions`, above): a `transcript` alone is read in the
   Transcript and never shown or offered as captions (`isCaptionTrack` in `Transcript.tsx`).
+  A page with neither has its OCR there ("A book's words in the Transcript", below).
   `Transcript` follows the media element from the `media` channel (`timeupdate`, `seeked`)
   in component state, never the store. Chapters come from `core/ranges.ts`.
 - **Caption languages** (Mat, 2026-10-19). Several caption files are offered by their
@@ -2839,6 +2846,30 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   aside asking for it (Mat: "go absolute as well like we do for content search"). A
   plain-text transcript, which has no field and no rows to take focus, is never held:
   it scrolls with what holds it, an open section's box being a tab stop.
+- **A book's words in the Transcript** (2026-12-22, for the layout Mat asked for that day,
+  "a book/document with transcript side by side"; until then it showed the text of a
+  spread's first page alone, with no sign of the second's, and nothing for OCR). It shows
+  every Canvas in view that has words, in the order the pages are read (`selectTranscribed`,
+  `Transcript/pages.ts`, which the Panel's Transcript section asks too, so the two never
+  differ): each a page's own files, with its own choice of them, else its OCR. Where
+  several have some, each page's are a group under its Canvas's label (`headingLevel`), as
+  Annotations names a Canvas's; one page's alone have no name, in the markup they always
+  had. Of several recordings in view only the first's cues show, as only one plays.
+  - Its OCR is the sets neither drawn nor listed to start (`selectRegionText`,
+    `core/annotation-sets.ts`, made from `selectListedSets`), so no words are both in
+    Annotations and in the Transcript: a whole page's transcription, and lines given with
+    comments, are Annotations'. It is reading text, never rows (`regionWords.ts`), in the
+    order the annotations are in: the coarsest granularity a Canvas gives and no other
+    (where a selection takes the finest, "Selectable text"), a paragraph of its own by
+    paragraph, a line of its own by line (`pre-line`), and by word, or where nothing says,
+    joined with a space while their boxes share a line. Each language is marked (3.1.2).
+  - A page of annotations still to load counts as words once the Manifest is known to have
+    OCR (`referencedPages`), so the part and the Panel's section stay as pages turn, while
+    a page known to have none has no section. The store loads each page of annotations
+    once, and a file's text is kept (`loadVtt`), so turning back asks for nothing.
+  - As pages turn, the words start at their first line in the box that scrolls them, never
+    the page itself (`scrollerOf`), and where they turned while its section was closed, as
+    it opens. A recording's follow where it plays.
 - **A still Canvas's OCR starts hidden** (Mat, 2026-10-26: "at the ready and are only
   shown if search responds with a highlighting"). A set whose annotations all are
   `supplementing` alone, each on a region and no time (`isRegionText`, `core/annotations.ts`:
@@ -2847,7 +2878,8 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   is it listed (`selectListedSets`: Annotations, and the Panel's Annotations section,
   "don't show supplementing annotations in this"), nor offered by the Canvas's menu
   (`selectUnlistedSets`, `unlistedPages`: those, and the search's hits, which Search
-  lists; no menu control with nothing left, "applies up here as well"). A whole page's transcription
+  lists; no menu control with nothing left, "applies up here as well"). The Transcript has
+  its words to read (above). A whole page's transcription
   (Maktaba's, on the Canvas itself) is there to read: drawn and listed as ever.
   What is drawn and listed as hidden is `selectHiddenSets`: `hiddenSets`, plus those
   that start hidden and are not in `shownSets` (`setSetVisible` keeps both). A Canvas

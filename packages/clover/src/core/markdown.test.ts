@@ -59,6 +59,27 @@ describe("markdownToHtml", () => {
     );
   });
 
+  // Until 2026-12-23 each item was a list of its own, one of one, and none was nested.
+  it("keeps one list where blank lines space its items out, nested as they are (WCAG 1.3.1)", () => {
+    expect(markdownToHtml("- a\n\n  - b\n\n- c\n\n  - d")).toBe(
+      "<ul><li>a<ul><li>b</li></ul></li><li>c<ul><li>d</li></ul></li></ul>",
+    );
+    expect(markdownToHtml("1. a\n\n2. b\n \n\n3. c")).toBe(
+      "<ol><li>a</li><li>b</li><li>c</li></ol>",
+    );
+    // A note's definition between two items is no part of the text.
+    expect(markdownToHtml("- a[^1]\n\n[^1]: A note.\n\n- b")).toBe(
+      "<ul><li>a<sup>1</sup></li><li>b</li></ul><p><small><sup>1</sup> A note.</small></p>",
+    );
+    // What stands between two lists still parts them.
+    expect(markdownToHtml("- a\n\nText\n\n- b\n\n# Head\n\n- c")).toBe(
+      '<ul><li>a</li></ul><p>Text</p><ul><li>b</li></ul><p role="heading" aria-level="3"><b>Head</b></p><ul><li>c</li></ul>',
+    );
+    expect(markdownToHtml("- a\n\n1. b")).toBe(
+      "<ul><li>a</li></ul><ol><li>b</li></ol>",
+    );
+  });
+
   it("writes headings from the level it is given, each under the nearest shallower one, none skipped", () => {
     // The source skips a level; the output does not.
     expect(markdownToHtml("## Notes\n\n#### Sources\n\nText.")).toBe(

@@ -238,7 +238,8 @@ page's toggle to show every line on the image. With a service, the menu leaves O
 and search results show it.
 
 OCR starts hidden either way, and the Annotations list leaves it out, since one page can
-hold hundreds of lines.
+hold hundreds of lines. The [Transcript](/docs/transcript) has its words to read beside the
+page.
 
 Clover treats an annotation as OCR when:
 
@@ -261,7 +262,8 @@ OCR in a separate file isn't read line by line:
   other file given as a Canvas's or the Manifest's `rendering`: offered in Download, as
   Cookbook 0068 offers each page's ALTO.
 - `text/plain` (or a `.txt` address), as a Canvas's `rendering` or the body of a
-  `supplementing` annotation: shown in full in the Panel's Transcript section.
+  `supplementing` annotation: shown in full in the Panel's Transcript section, in place
+  of any OCR given as annotations.
 - `text/vtt`: captions and subtitles of a Canvas that plays, never OCR.
 
 </div>

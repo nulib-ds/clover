@@ -1,10 +1,47 @@
 /*
+ * What an annotation says (`EntryBodies`), alike in the Annotations list and in a Canvas's
+ * information (`Body/CaptionDetails.tsx`), so this is a sheet of its own, which loads with
+ * whichever is first (`build/clover-sheets.mjs`, `SHARED`). The Canvas's annotations menu
+ * and a Tip say it as plain words, in their own lines, with no blocks to set apart.
+ *
+ * On the scale (DESIGN.md §3): `xs` between a body and the next, and between a text's own
+ * blocks, a transcription's paragraphs, headings and lists, as the parts of one item are.
+ */
+:is(.clover-annotations-text, .clover-annotations-image)
+  + :is(.clover-annotations-text, .clover-annotations-image),
+:is(.clover-annotations-text, .clover-annotations-text div)
+  > *
+  + :is(p, ul, ol, div) {
+  margin-block-start: var(--clover-space-xs);
+}
+
+/*
  * An image an annotation gives (Cookbook 0377): sized as every picture over an
  * annotation's words is (`ui/Tip.css`), no taller than Items' pictures, with the list's
- * corners. Its bodies are drawn in the Annotations list and in a Canvas's information
- * (`Body/CaptionDetails.tsx`), so this loads with `EntryBodies` itself, as every entry's
- * parts do (`build/clover-sheets.mjs`, `SHARED`).
+ * corners.
  */
 .clover-annotations-image {
   border-radius: var(--clover-radius, 3px);
+}
+
+/*
+ * A Markdown text's lists: flush with its paragraphs, their markers in `l`. Each entry is
+ * itself a list item, so a text's bullets are set as a list's own, not a nested one's; so
+ * are those a page's `renderEntry` gives the list.
+ */
+:is(.clover-annotations-body, .clover-annotations-text) :is(ul, ol) {
+  margin: 0;
+  padding-inline-start: var(--clover-space-l);
+}
+
+:is(.clover-annotations-body, .clover-annotations-text) ul {
+  list-style-type: disc;
+}
+
+:is(.clover-annotations-body, .clover-annotations-text) :is(ul, ol) ul {
+  list-style-type: circle;
+}
+
+:is(.clover-annotations-body, .clover-annotations-text) ol {
+  list-style-type: decimal;
 }

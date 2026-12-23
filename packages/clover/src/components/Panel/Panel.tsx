@@ -203,8 +203,8 @@ export interface PanelProps
    * Without any, the panel has the tabs Clover has data for: About,
    * Contents when the Manifest has Ranges, Search when it has a Content Search service, a
    * Map when it (or a Canvas or annotation) has navPlace or a georeference,
-   * a Transcript when the view's media has captions or a plain-text transcript, and
-   * Annotations when there are any.
+   * a Transcript while the view has words (captions, a plain-text transcript, or a page's
+   * OCR), and Annotations when there are any.
    */
   children?: React.ReactNode;
 }
@@ -360,7 +360,7 @@ export const Panel = forwardRef<HTMLElement, PanelProps>(function Panel(
                 <RootMap />
               ) : section === "transcript" ? (
                 // Its find field small and held as the cues scroll, as Search's.
-                <Transcript sticky size="small" />
+                <Transcript headingLevel={inner} sticky size="small" />
               ) : (
                 /*
                  * Every Canvas's, by Canvas, those in view kept in sight; and first, what

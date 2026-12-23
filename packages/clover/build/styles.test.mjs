@@ -248,6 +248,7 @@ test("each part sheet loaded with its code is its file's, adopted where it draws
   assert.deepEqual(LAZY.sort(), [
     "access",
     "annotations",
+    "bodies",
     "codes",
     "collection-select",
     "contents",
@@ -361,7 +362,7 @@ test("every part sheet's animations have their keyframes there or in core", () =
  * picture's text is there to select, never to see, and the rows are drawn inside a
  * section that arrives itself. What a first view draws, core's, shows at once.
  */
-const ARRIVES_INSIDE = ["items-vertical", "rows", "text"];
+const ARRIVES_INSIDE = ["items-vertical", "rows", "bodies", "text"];
 test("what a sheet loaded with its code styles fades up as it arrives", () => {
   const core = read("styles/core.css");
   const arrives = ({ declarations }) =>
