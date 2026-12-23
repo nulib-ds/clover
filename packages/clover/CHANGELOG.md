@@ -30,6 +30,12 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   arrow keys choose as they do in Clover's own menus, and the focus shows in Safari too. A
   copy of the Document template takes it from `@nulib/clover` with the rest.
 
+- **`clover.stay()`**, for a layout of your own (`useClover()`, or `root.clover` on a
+  `<clover-root>`): the view stays where it is. It no longer goes to a region or an
+  annotation it was waiting for, on a page that has not drawn yet, say, and the annotation
+  stays picked. Document calls it as its full viewer is closed, and a copy of that template
+  should too.
+
 ### Fixed
 
 - **No stray Tab stops in Firefox.** Firefox makes a Tab stop of any box that scrolls, and
@@ -67,13 +73,13 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   0.3 kB to Document in React, and next to nothing elsewhere.
 
   With the other changes here, budgets raised to the next 50 B over what is measured
-  (`build/size-budget.json`): the Default template 90,700 B gzip, Document 94,700 and the
-  Gallery 35,300; to first view, Default 106,800, Document 115,150, the Gallery 57,200, a
-  Canvas 54,000, a recording 57,900, a Scene 31,500 and a Map 53,350; before what they
+  (`build/size-budget.json`): the Default template 90,800 B gzip, Document 94,850 and the
+  Gallery 35,400; to first view, Default 106,900, Document 115,250, the Gallery 57,250, a
+  Canvas 54,050, a recording 57,900, a Scene 31,500 and a Map 53,400; before what they
   load on demand, a Canvas 46,850, a recording 30,550, a Scene 21,050 and a Map 28,000;
-  `templates.css` 5,900 and `base.css` 17,800; `<clover-viewer>` 142,700, 163,650 in
-  Document and 146,300 in the Gallery, its own entry 118,050; the composed and layout
-  pages 115,650 and 140,600; and a `<clover-canvas>` alone 98,950.
+  `templates.css` 5,900 and `base.css` 17,800; `<clover-viewer>` 142,850, 163,850 in
+  Document and 146,450 in the Gallery, its own entry 118,200; labels alone 39,150; the
+  composed and layout pages 115,800 and 140,750; and a `<clover-canvas>` alone 99,050.
 
 - **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
   Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved
@@ -126,6 +132,23 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   With the change above, it adds 0.5 kB gzip to the Document template to first view, 0.2 kB
   to Default's, and at most 0.6 kB to a page of elements.
+
+- **Document's full viewer no longer opens by itself.** With an annotation picked there,
+  and the button pressed to go back to the pages, the annotation stays picked. As its page
+  was left and came back into view, by the arrow keys, the thumbnails or a scroll, the full
+  viewer opened over the pages, wherever a page with no annotations, or a recording, had
+  been shown between (WCAG 3.2.1). It opened again too if it was closed before its page had
+  drawn. It opens now only as someone opens it: by a press, a key or a zoom, or by picking
+  an annotation in the list.
+
+  In every template and layout, the view goes to an annotation once, as it is picked. A
+  page come back to shows whole, the annotation still marked as the one picked, where it
+  sometimes zoomed to it again. A recording opened by picking an annotation no longer starts
+  by itself as its page comes back. Picked again in the list, an annotation is gone to
+  again. Nothing to change, but in a copy of the Document template (`clover.stay()`, above).
+
+  It adds 0.1 to 0.2 kB gzip to a page of web components, and at most 0.1 kB to one in
+  React.
 
 - **Document offers Download only where there is a file to download.** The Document
   template's toolbar showed its Download button for a `rendering` at any address, where

@@ -29,6 +29,7 @@ import { clearInfoCache } from "../../lib/renderer/sources/imageService";
 import { Root } from "../Root/Root";
 import { Body } from "../Body/Body";
 import { Annotations } from "../Annotations/Annotations";
+import { useClover } from "../../react/context";
 import { decodeContentState } from "../../core/content-state-reader";
 import { stubViewport } from "./testing/viewport";
 
@@ -2257,6 +2258,190 @@ describe("Canvas", () => {
       await loaded();
       expect(hotspot("A note")).toBeInTheDocument();
       expect(renderer.fitAnnotation).toHaveBeenCalledTimes(1);
+    });
+
+    /*
+     * An annotation picked is gone to once. Its page left and come back to, it is marked
+     * still, and the page shows whole. A page between with no annotations, or drawn by
+     * another part, had it taken for a new pick (found on 4.16.6, December 22, 2026).
+     */
+    describe("an annotation picked, its page left and come back to", () => {
+      const [video] = placeholderVideo.items as any[];
+      const noteOn = (canvas: any) => ({
+        targetIndex: 0,
+        annotation: {
+          id: `${canvas.id}/note`,
+          type: "Annotation",
+          motivation: "commenting",
+          body: { type: "TextualBody", value: "A note" },
+          target: `${canvas.id}#xywh=10,20,30,40`,
+        } as any,
+      });
+      const onPage = [noteOn(pages[0])];
+      const onVideo = [noteOn(video)];
+      const NOTE = `${pages[0].id}/note`;
+      const VIDEO_NOTE = `${video.id}/note`;
+      /** The view a move leads to is drawn, and what it loads arrives. */
+      const drawn = async () => {
+        act(() => listeners.change());
+        await loaded();
+      };
+
+      it("is gone to once, and marked from then on, past a page with no annotations", async () => {
+        const at = (index: number, selected: string | null) => (
+          <Canvas
+            canvases={[pages[index]]}
+            annotations={index === 0 ? onPage : undefined}
+            selectedAnnotation={selected}
+          />
+        );
+        const { rerender } = render(at(0, NOTE));
+        await open();
+        expect(renderer.fitAnnotation).toHaveBeenCalledTimes(1);
+        renderer.isOpen = true;
+        rerender(at(1, NOTE));
+        await drawn();
+        expect(noHotspot("A note")).toBeNull();
+        rerender(at(0, NOTE));
+        await drawn();
+        expect(hotspot("A note")).toBeChecked();
+        expect(renderer.fitAnnotation).toHaveBeenCalledTimes(1);
+        // Let go, and picked again, it is gone to again.
+        rerender(at(0, null));
+        rerender(at(0, NOTE));
+        expect(renderer.fitAnnotation).toHaveBeenCalledTimes(2);
+      });
+
+      it("holds the Canvas's own pick so too, and nothing it had pointed at", async () => {
+        const at = (index: number) => (
+          <Canvas
+            canvases={[pages[index]]}
+            annotations={index === 0 ? onPage : undefined}
+          />
+        );
+        const { rerender } = render(at(0));
+        await open();
+        renderer.isOpen = true;
+        const away = async () => {
+          rerender(at(1));
+          await drawn();
+          rerender(at(0));
+          await drawn();
+        };
+        // A page turned by a key, say, the pointer where it was.
+        fireEvent.mouseOver(boxOf(hotspot("A note")));
+        expect(boxOf(hotspot("A note"))).toHaveAttribute("data-active", "true");
+        await away();
+        expect(boxOf(hotspot("A note"))).toHaveAttribute(
+          "data-active",
+          "false",
+        );
+        fireEvent.click(hotspot("A note"));
+        expect(renderer.fitAnnotation).toHaveBeenCalledTimes(1);
+        await away();
+        expect(hotspot("A note")).toBeChecked();
+        expect(renderer.fitAnnotation).toHaveBeenCalledTimes(1);
+      });
+
+      it("is only marked, in a Root, by a Canvas that mounts as its page comes back, and gone to by one that mounts on it", async () => {
+        const notes = {
+          id: "https://example.org/notes",
+          type: "AnnotationPage",
+          items: [onPage[0].annotation],
+        };
+        let clover: ReturnType<typeof useClover>["clover"];
+        const Spy = () => {
+          clover = useClover().clover;
+          return null;
+        };
+        // Its Canvas goes for a page of another kind, as a Body's does for a recording.
+        const view = (body: boolean) => (
+          <Root iiifContent={bookJson as never} annotations={notes as never}>
+            <Spy />
+            {body && <Body />}
+          </Root>
+        );
+        const { rerender } = render(view(false));
+        await waitFor(() =>
+          expect(clover.store.get().addedSets).toHaveLength(1),
+        );
+        act(() => clover.selectAnnotation(NOTE));
+        rerender(view(true));
+        await open();
+        await waitFor(() => expect(hotspot("A note")).toBeChecked());
+        expect(renderer.fitAnnotation).toHaveBeenCalledTimes(1);
+
+        act(() => clover.next());
+        rerender(view(false));
+        act(() => clover.previous());
+        renderer.setImages.mockClear();
+        rerender(view(true));
+        await open();
+        await waitFor(() => expect(hotspot("A note")).toBeChecked());
+        expect(renderer.fitAnnotation).toHaveBeenCalledTimes(1);
+        act(() => clover.selectAnnotation(NOTE));
+        await waitFor(() =>
+          expect(renderer.fitAnnotation).toHaveBeenCalledTimes(2),
+        );
+      });
+
+      it("does not play a recording that was opened for it, not to play", async () => {
+        const play = vi
+          .spyOn(HTMLMediaElement.prototype, "play")
+          .mockResolvedValue(undefined);
+        const at = (canvas: any, selected: string | null) => (
+          <Canvas
+            canvases={[canvas]}
+            annotations={canvas === video ? onVideo : undefined}
+            selectedAnnotation={selected}
+          />
+        );
+        const media = () =>
+          screen.findByTestId("clover-canvas-media", {}, { timeout: 5000 });
+        const { rerender } = render(at(video, null));
+        await loaded();
+        expect(screen.queryByTestId("clover-canvas-media")).toBeNull();
+        rerender(at(video, VIDEO_NOTE));
+        await media();
+        rerender(at(pages[1], VIDEO_NOTE));
+        await loaded();
+        expect(screen.queryByTestId("clover-canvas-media")).toBeNull();
+        rerender(at(video, VIDEO_NOTE));
+        await media();
+        await loaded();
+        expect(play).not.toHaveBeenCalled();
+        play.mockRestore();
+      });
+
+      it("leaves a recording at its still, another played since", async () => {
+        const play = vi
+          .spyOn(HTMLMediaElement.prototype, "play")
+          .mockResolvedValue(undefined);
+        const other = { ...video, id: `${video.id}/other` };
+        const at = (canvas: any) => (
+          <Canvas
+            canvases={[canvas]}
+            annotations={canvas === video ? onVideo : undefined}
+            selectedAnnotation={VIDEO_NOTE}
+          />
+        );
+        const canvas = () => screen.getByTestId("clover-canvas");
+        const { rerender } = render(at(video));
+        // Opened for the pick; the next, with none, at its still until it is played.
+        await waitFor(() =>
+          expect(canvas()).not.toHaveAttribute("data-placeholder", "true"),
+        );
+        rerender(at(other));
+        expect(canvas()).toHaveAttribute("data-placeholder", "true");
+        fireEvent.click(screen.getByRole("button", { name: "Play" }));
+        await waitFor(() =>
+          expect(canvas()).not.toHaveAttribute("data-placeholder", "true"),
+        );
+        rerender(at(video));
+        await loaded();
+        expect(canvas()).toHaveAttribute("data-placeholder", "true");
+        play.mockRestore();
+      });
     });
 
     // Mat, 2026-11-06: "the same should happen between canvases too".

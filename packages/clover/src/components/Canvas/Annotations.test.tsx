@@ -125,6 +125,7 @@ describe("a shape's hotspot", () => {
         sceneVersion={1}
         active={null}
         selected={null}
+        toGoTo={null}
         onActivate={() => undefined}
         onSelect={() => undefined}
       />,
@@ -185,6 +186,7 @@ async function renderHotspots(
   props: Partial<{
     active: string | null;
     selected: string | null;
+    toGoTo: string | null;
     onActivate: (id: string | null) => void;
     onSelect: (annotation: unknown) => void;
     onFollow: (annotation: unknown) => void;
@@ -211,6 +213,7 @@ async function renderHotspots(
       sceneVersion={1}
       active={props.active ?? null}
       selected={props.selected ?? null}
+      toGoTo={props.toGoTo ?? null}
       onActivate={props.onActivate ?? (() => undefined)}
       onSelect={props.onSelect ?? (() => undefined)}
       onFollow={props.onFollow}
@@ -1172,6 +1175,25 @@ describe("a hotspot that follows a recording", () => {
     // Back on the recording, it is the one picked still.
     seek(media, 21);
     expect(hess).toBeChecked();
+  });
+
+  it("takes the recording to where a pick starts while it is still to be gone to, and only marks one that is not", async () => {
+    const media = recording();
+    await renderHotspots(tracked(), {
+      media,
+      selected: "hess",
+      toGoTo: "hess",
+    });
+    expect(media.currentTime).toBe(10);
+    // Its page left and come back to, the recording is where it was left.
+    const back = recording();
+    const { radios } = await renderHotspots(tracked(), {
+      media: back,
+      selected: "hess",
+    });
+    expect(back.currentTime).toBe(0);
+    seek(back, 11);
+    expect(radios()[0]).toBeChecked();
   });
 
   it("moves with each frame of the recording shown while it plays", async () => {

@@ -110,6 +110,7 @@ export function Sheets({
   canvasOptions,
   expanded = false,
   onExpandedChange,
+  onClose,
   onHandle,
   labelledBy,
   children,
@@ -125,8 +126,10 @@ export function Sheets({
    * magnifier).
    */
   expanded?: boolean;
-  /** Asked to open (a press on a sheet, a zoom) or close (Escape, a new document). */
+  /** Asked to open (a press on a sheet, a zoom), or to close for a new document. */
   onExpandedChange?: (expanded: boolean) => void;
+  /** Closed by someone, by Escape. */
+  onClose?: () => void;
   /**
    * The live Canvas's handle, as it is ready, for the template's own controls over the
    * page, which steer it (zoom, the turns, home).
@@ -1059,7 +1062,7 @@ export function Sheets({
          * a recording's player is put away (WCAG 2.4.3).
          */
         if (event.key === "Escape" && open.current) {
-          onExpandedChange?.(false);
+          onClose?.();
           requestAnimationFrame(() =>
             pageStop()?.focus({ preventScroll: true }),
           );

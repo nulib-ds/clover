@@ -223,6 +223,12 @@ export type CanvasViewProps = CloverCanvasProps & {
   /** What it draws on: Canvas's renderer, or a Timeline's surface (`surface.ts`). */
   surface: MakeSurface;
   /**
+   * The annotation selected, while it is still to be gone to (the Root's `asked`): null
+   * once its page has been left, when it is only marked. Without it (a Canvas alone), the
+   * Canvas goes to each annotation selected once.
+   */
+  askedAnnotation?: string | null;
+  /**
    * Counts the asks for the annotation selected already (its entry in the Annotations
    * list picked again, the Root's `found`): each one frames it again (`AnnotationState`).
    */
@@ -447,6 +453,9 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
   // The hotspots, and the reading of annotations, loaded for a Canvas with any, hidden too.
   const hasAnnotations = Boolean(allAnnotations?.length);
   const hotspots = useLoaded(loadHotspots, hasAnnotations);
+  // Their state lasts from the first the Canvas has, a page with none between or not.
+  const annotated = useRef(false);
+  if (hasAnnotations) annotated.current = true;
   /*
    * The annotations' state, from its controller once loaded (`AnnotationState`), read
    * through a ref by what outlives a render: the surface's dismiss, the handle.
@@ -1675,7 +1684,7 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
             </Suspense>
           )}
         {/* The annotations' state, and the hotspots it draws (`AnnotationState`). */}
-        {hotspots && hasAnnotations && allAnnotations && (
+        {hotspots && annotated.current && (
           <hotspots.AnnotationState
             given={props}
             selections={selections}
@@ -1691,6 +1700,7 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
             openMedia={setMediaOpenedFor}
             host={hostRef}
             onModel={setAnnotationModel}
+            asked={props.askedAnnotation}
             refind={props.refind ?? 0}
           />
         )}

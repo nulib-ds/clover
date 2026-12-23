@@ -699,6 +699,16 @@ function DocumentLayout({
       }),
     [clover],
   );
+  /*
+   * Closed by someone (the Back button, Escape), the view stays among the pages: what it
+   * was still to go to, its page not drawn yet, would open the full viewer again as it
+   * arrived. An annotation picked stays picked. A new document closes it too, whose own
+   * place is still to be gone to.
+   */
+  const close = () => {
+    clover.stay();
+    setExpanded(false);
+  };
   // The active page's Canvas, once it is there: the magnifier waits for it.
   const [handle, setHandle] = useState<Clover.CanvasHandle | null>(null);
 
@@ -826,7 +836,7 @@ function DocumentLayout({
     <ViewControls
       id={`${id}-view`}
       open={expanded}
-      onOpenChange={setExpanded}
+      onClose={close}
       pages={several}
       view={() =>
         panes.current?.querySelector<HTMLElement>(
@@ -1060,6 +1070,7 @@ function DocumentLayout({
             canvasOptions={canvasOptions}
             expanded={full}
             onExpandedChange={setExpanded}
+            onClose={close}
             onHandle={setHandle}
             labelledBy={titleId}
           >

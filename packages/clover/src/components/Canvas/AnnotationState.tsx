@@ -32,6 +32,7 @@ import { isRegionText, parseAnnotationTarget } from "../../core/annotations";
 import type { CanvasRenderer } from "../../lib/renderer";
 import { playFrom } from "../../lib/time";
 
+const NONE: CanvasAnnotation[] = [];
 const NO_PAGES: string[] = [];
 const NO_UNITS: TextUnit[] = [];
 
@@ -88,6 +89,8 @@ export interface AnnotationStateProps {
   /** The viewport, which a followed link gives focus to. */
   host: React.RefObject<HTMLDivElement | null>;
   onModel: (model: AnnotationModel | null) => void;
+  /** The one selected while it is still to be gone to, where the Root says (`asked`). */
+  asked?: string | null;
   /** Counts the asks for the selected annotation again: each frames it again. */
   refind?: number;
 }
@@ -98,7 +101,9 @@ export interface AnnotationStateProps {
  * show, the hotspots' placing, the hovered and the picked annotation, framing a pick
  * once its view is drawn, going to one on a recording's time, and opening the Canvas
  * past its placeholder for a pick. It draws the hotspots, and hands the Canvas the
- * rest (`onModel`): the menu, the cues, the caption's comments, and what to call.
+ * rest (`onModel`): the menu, the cues, the caption's comments, and what to call. It
+ * stays while the Canvas shows one with none, so what is picked, what was gone to and
+ * which pages are hidden hold as the view comes back.
  */
 export function AnnotationState({
   given,
@@ -115,6 +120,7 @@ export function AnnotationState({
   openMedia,
   host,
   onModel,
+  asked,
   refind = 0,
 }: AnnotationStateProps) {
   const {
@@ -136,7 +142,7 @@ export function AnnotationState({
    */
   const allAnnotations = useMemo(
     () =>
-      given.annotations!.filter(
+      (given.annotations ?? NONE).filter(
         (each) =>
           !each.layer || (selections[each.layer.key] ?? 0) === each.layer.item,
       ),
@@ -351,6 +357,8 @@ export function AnnotationState({
   const [hoveredAnnotation, setHoveredAnnotation] = useState<string | null>(
     null,
   );
+  // A hotspot goes with its page, and no pointer is said to leave it: none in the next.
+  useEffect(() => setHoveredAnnotation(null), [canvasKey]);
   /*
    * The picked annotation: the Canvas's own, or a host's (`selectedAnnotation`), which a
    * list beside the Canvas can change. A host's pick is framed once its hotspot is placed,
@@ -361,6 +369,13 @@ export function AnnotationState({
   const selectedAnnotation = controlledSelection
     ? selectedAnnotationProp
     : ownSelected;
+  /*
+   * The one the Canvas goes to, once: each as it is picked, and never again for its page
+   * coming back to view, where it is only marked (Document took that for someone opening
+   * the page; 2026-12-22). In a Root, the Root says which is still to be gone to (`asked`):
+   * a Canvas put away for a page of another kind, a recording's, remembers none.
+   */
+  const toGoTo = asked === undefined ? selectedAnnotation : asked;
   const framed = useRef<string | null>(null);
   const onAnnotationActiveRef = useRef(onAnnotationActive);
   onAnnotationActiveRef.current = onAnnotationActive;
@@ -484,7 +499,7 @@ export function AnnotationState({
   // Asked for again, the selected one is framed again (Cookbook 0021: once the view moved).
   const lastRefind = useRef(refind);
   useEffect(() => {
-    if (!selectedAnnotation) {
+    if (!toGoTo) {
       framed.current = null;
       return;
     }
@@ -492,9 +507,9 @@ export function AnnotationState({
       lastRefind.current = refind;
       framed.current = null;
     }
-    if (framed.current === selectedAnnotation) return;
+    if (framed.current === toGoTo) return;
     const find = (list: PlacedAnnotation[]) =>
-      list.find((annotation) => annotation.id === selectedAnnotation);
+      list.find((annotation) => annotation.id === toGoTo);
     const drawnOne = find(placedAnnotations);
     const placed = drawnOne ?? find(allPlaced);
     if (!placed) {
@@ -505,9 +520,9 @@ export function AnnotationState({
        * controls, which would hold a page as tall as its spread at the farthest zoom, cut
        * at its foot. A Canvas shown alone, home, which is that.
        */
-      const whole = wholePlaced?.get(selectedAnnotation);
+      const whole = wholePlaced?.get(toGoTo);
       if (!whole || !renderer) return; // Not placed yet; the next layout tries again.
-      framed.current = selectedAnnotation;
+      framed.current = toGoTo;
       if ((canvases?.length ?? 0) < 2) {
         renderer.home(!glide.current);
         return;
@@ -531,7 +546,7 @@ export function AnnotationState({
     }
     renderer?.fitAnnotation(placed.world, !glide.current);
   }, [
-    selectedAnnotation,
+    toGoTo,
     placedAnnotations,
     allPlaced,
     wholePlaced,
@@ -565,18 +580,18 @@ export function AnnotationState({
    * go to themselves.)
    */
   useEffect(() => {
-    if (!selectedAnnotation) {
+    if (!toGoTo) {
       sought.current = null;
       return;
     }
-    if (sought.current === selectedAnnotation || !mediaElement) return;
+    if (sought.current === toGoTo || !mediaElement) return;
     const timed = timedAnnotations.find(
-      (annotation) => annotation.id === selectedAnnotation,
+      (annotation) => annotation.id === toGoTo,
     );
     if (!timed) return;
     sought.current = timed.id;
     mediaElement.currentTime = timed.start;
-  }, [selectedAnnotation, timedAnnotations, mediaElement]);
+  }, [toGoTo, timedAnnotations, mediaElement]);
   /*
    * A pick (from a list beside the Canvas, a link, or its own menu over the placeholder)
    * opens it past its placeholder once the annotation is in this view: the reader asked
@@ -585,8 +600,8 @@ export function AnnotationState({
   const pendingPick = useRef<string | null>(null);
   const [quietlyOpened, setQuietlyOpened] = useState<string | null>(null);
   useEffect(() => {
-    pendingPick.current = selectedAnnotation ?? null;
-  }, [selectedAnnotation]);
+    pendingPick.current = toGoTo ?? null;
+  }, [toGoTo]);
   useEffect(() => {
     const id = pendingPick.current;
     if (!id || !allAnnotations.some((each) => each.annotation?.id === id))
@@ -600,7 +615,7 @@ export function AnnotationState({
     openMedia(canvasKey);
     setQuietlyOpened(canvasKey);
   }, [
-    selectedAnnotation,
+    toGoTo,
     allAnnotations,
     showPlaceholder,
     media,
@@ -683,6 +698,7 @@ export function AnnotationState({
         sceneVersion={sceneVersion}
         active={active}
         selected={selectedAnnotation}
+        toGoTo={toGoTo}
         whole={(active && wholePlaced?.get(active)) || null}
         onActivate={activateAnnotation}
         onSelect={selectAnnotation}

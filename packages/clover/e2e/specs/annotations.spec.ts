@@ -158,6 +158,58 @@ test("the Canvas's own annotations menu works over its placeholder, opening it t
 });
 
 /*
+ * An annotation is gone to as it is picked, once, in every template: its page left and
+ * come back to shows whole, the annotation marked as the one picked still. A page between
+ * with no annotations had it gone to again (2026-12-22). Document's, where a zoom opens
+ * the full viewer, are in its own spec.
+ */
+for (const template of ["Default", "Gallery"])
+  test(`a page come back to shows whole, its annotation still the one picked: ${template}`, async ({
+    page,
+  }) => {
+    await serveIIIF(page);
+    const scene = template === "Gallery" ? "scene=gallery&" : "";
+    await page.goto(
+      `/?${scene}content=https://fixtures.test/generated/12-commented-3.json`,
+    );
+    await page.getByRole("option").nth(2).click();
+    const canvas = page.locator("figure.clover-canvas");
+    const annotation = canvas.locator(".clover-canvas-annotation");
+    /** How wide it is with the view at rest, which the zoom sets. */
+    const width = async () => {
+      let last = 0;
+      await expect
+        .poll(
+          async () => {
+            const now = (await annotation.boundingBox())?.width ?? 0;
+            const rests = now > 0 && now === last;
+            last = now;
+            return rests;
+          },
+          { intervals: [250] },
+        )
+        .toBe(true);
+      return last;
+    };
+    const step = (name: "Next" | "Previous") =>
+      page.getByRole("button", { name, exact: true }).last().click();
+    await expect(annotation).toBeVisible();
+    await expect(canvas).toHaveAttribute("data-status", "ready");
+    const whole = await width();
+    await annotation.click();
+    await expect(annotation.getByRole("radio")).toBeChecked();
+    expect(await width()).toBeGreaterThan(whole * 1.2);
+
+    await step("Next");
+    await expect(annotation).toHaveCount(0);
+    await expect(canvas).toHaveAttribute("data-status", "ready");
+    await step("Previous");
+    await expect(annotation.getByRole("radio")).toBeChecked();
+    await expect(canvas).toHaveAttribute("data-status", "ready");
+    expect(Math.abs((await width()) - whole)).toBeLessThan(2);
+  });
+
+/*
  * Annotations as the content (an AnnotationPage made apart from any Manifest, as 3.x
  * took one), across two of the fixtures' Manifests: the first's opens, that annotation
  * picked; the other's is named in the list once fetched, and a press opens it there.
