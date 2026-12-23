@@ -449,6 +449,38 @@ export function selectListedSets(
   return listed;
 }
 
+const regionTextOf = new WeakMap<
+  AnnotationSet[],
+  Map<string, AnnotationEntry[]>
+>();
+
+/**
+ * Still Canvases' OCR, by Canvas, in its pages' order: the annotations of the sets the
+ * list above leaves out, which the Transcript shows as reading text. By that one test an
+ * annotation is Annotations' to show or the Transcript's, never both's. The same map comes
+ * back while nothing changes.
+ */
+export function selectRegionText(
+  manifest: Manifest | null,
+  added: AnnotationSet[],
+): ReadonlyMap<string, AnnotationEntry[]> {
+  const sets = selectAnnotationSets(manifest, added);
+  let text = regionTextOf.get(sets);
+  if (!text) {
+    regionTextOf.set(sets, (text = new Map()));
+    const listed = new Set(selectListedSets(manifest, added));
+    for (const set of sets) {
+      if (listed.has(set)) continue;
+      for (const entry of set.entries) {
+        const on = text.get(entry.canvasId);
+        if (on) on.push(entry);
+        else text.set(entry.canvasId, [entry]);
+      }
+    }
+  }
+  return text;
+}
+
 /**
  * Whether a set starts hidden where a Root's `defaultAnnotationsShown` is `false`: every
  * set but a search's results and a content state's own annotation, which are what was

@@ -70,6 +70,31 @@
 }
 
 /*
+ * Several pages' words (a book's spread): each page's under its Canvas's label, `xs` from
+ * it, the pages `m` apart (the transcript's own `s`, and `xs`), each named as Annotations
+ * names a Canvas (`Annotations.css`): in the muted text, at the smaller size.
+ */
+.clover-transcript-canvas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clover-space-xs);
+}
+
+.clover-transcript-canvas + .clover-transcript-canvas {
+  margin-top: var(--clover-space-xs);
+}
+
+.clover-transcript-canvas-label {
+  margin: 0;
+  color: var(--clover-color-primary-muted, #26292b);
+  font-size: var(--clover-text-s);
+  font-weight: 600;
+  /* Its Canvas's label in its own lines, as plain text keeps them. */
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/*
  * Its languages, where it has several caption files: a row of their codes (`ui/Codes.css`),
  * one chosen, beside the Transcript's heading in an accordion (`useSectionActions`), else
  * over the cues, as tall as a heading's label line; each file's label is its code's

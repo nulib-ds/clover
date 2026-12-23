@@ -1,5 +1,6 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -13,10 +14,12 @@ import captionsJson from "../../fixtures/iiif-cookbook/0219-using-caption-file.j
 import renderingJson from "../../fixtures/iiif-cookbook/0017-transcription-av.json";
 import bothJson from "../../fixtures/mocks/transcripts/manifest.json";
 import pagesJson from "../../fixtures/mocks/page-transcript/manifest.json";
+import { readPage, selectRegionText } from "../../core/annotation-sets";
 import { clearVttCache } from "../../core/vtt";
 import { initCloverI18n } from "../../i18n";
 import * as Clover from "../../index";
 import { useClover } from "../../react/context";
+import { SectionShownContext } from "../../ui/sectionContext";
 import { loadedVideo } from "../../ui/testing/media";
 import { arrowTo } from "../../ui/testing/radios";
 
@@ -695,5 +698,616 @@ describe("A long transcript", () => {
     await waitFor(() => expect(drawn()).toBe(80));
     fireEvent.focus(screen.getByRole("radio", { name: /Line 77/ }));
     await waitFor(() => expect(drawn()).toBe(100));
+  });
+});
+
+/** The transcript's headings, one for each page named, as they come. */
+const pageNames = () =>
+  screen.queryAllByRole("heading").map((heading) => heading.textContent);
+
+/** The words of each page in view, as they come. */
+const pageWords = () =>
+  [...document.querySelectorAll(".clover-transcript-body")].map(
+    (body) => body.textContent,
+  );
+
+describe("A book's pages, each with a text of its own", () => {
+  /*
+   * Four pages, from the docs' `page-transcript` mock's two: `paged`, so the first is
+   * alone, a cover, and the second and third are a spread.
+   */
+  const book = (change: (manifest: any) => void = () => {}) => {
+    const manifest = structuredClone(pagesJson) as any;
+    manifest.behavior = ["paged"];
+    manifest.items = [1, 2, 3, 4].map((page) => {
+      const canvas = structuredClone(pagesJson.items[(page + 1) % 2]) as any;
+      const at = (id: string) => id.replace(/p\d/, `p${page}`);
+      canvas.id = at(canvas.id);
+      canvas.label = { none: [`p. ${page}`] };
+      canvas.rendering[0].id = at(canvas.rendering[0].id);
+      return canvas;
+    });
+    change(manifest);
+    return manifest;
+  };
+  const texts = () =>
+    vi.fn(
+      async (url: string) =>
+        new Response(`Seite ${/p(\d)\.\w+$/.exec(String(url))?.[1]}`),
+    );
+
+  /** Opened at a page of it. */
+  const open = (
+    manifest: any,
+    {
+      page = 2,
+      fetch = texts(),
+      ...props
+    }: { page?: number; fetch?: any } & Partial<Clover.TranscriptProps> = {},
+  ) => {
+    render(
+      <Clover.Root
+        iiifContent={manifest}
+        defaultCanvasId={manifest.items[page - 1].id}
+        request={{ fetch }}
+      >
+        <Spy />
+        <Clover.Transcript data-testid="transcript" {...props} />
+      </Clover.Root>,
+    );
+    return fetch;
+  };
+
+  it("shows the text of every page in view, each under its Canvas's label", async () => {
+    open(book());
+    const second = await screen.findByRole("group", { name: "p. 2" });
+    const third = await screen.findByRole("group", { name: "p. 3" });
+    await waitFor(() => expect(second).toHaveTextContent("Seite 2"));
+    await waitFor(() => expect(third).toHaveTextContent("Seite 3"));
+    expect(
+      screen.getByRole("heading", { level: 3, name: "p. 2" }),
+    ).toBeInTheDocument();
+    // In the order they are read, each in its file's language (WCAG 1.3.2, 3.1.2).
+    expect(pageNames()).toEqual(["p. 2", "p. 3"]);
+    expect(pageWords()).toEqual(["Seite 2", "Seite 3"]);
+    for (const body of document.querySelectorAll(".clover-transcript-body"))
+      expect(body).toHaveAttribute("lang", "de");
+  });
+
+  it("keeps the order they are read in where pages turn from right to left", async () => {
+    open(book((manifest) => (manifest.viewingDirection = "right-to-left")));
+    await waitFor(() => expect(pageWords()).toEqual(["Seite 2", "Seite 3"]));
+    expect(pageNames()).toEqual(["p. 2", "p. 3"]);
+  });
+
+  it("names no page where one alone in view has a text", async () => {
+    // A cover, by itself, in the markup a single page's text has always had.
+    open(book(), { page: 1 });
+    await waitFor(() => expect(pageWords()).toEqual(["Seite 1"]));
+    expect(screen.queryByRole("group")).toBeNull();
+    expect(pageNames()).toEqual([]);
+    expect(
+      document.querySelector(
+        ".clover-transcript > .clover-transcript-scroll > .clover-transcript-body",
+      ),
+    ).not.toBeNull();
+  });
+
+  it("names no page where the other of a spread has none", async () => {
+    open(book((manifest) => delete manifest.items[1].rendering));
+    await waitFor(() => expect(pageWords()).toEqual(["Seite 3"]));
+    expect(screen.queryByRole("group")).toBeNull();
+  });
+
+  it("is the same element from a cover to a spread and back, and fetches each text once", async () => {
+    const fetch = open(book(), { page: 1 });
+    await waitFor(() => expect(pageWords()).toEqual(["Seite 1"]));
+    const root = screen.getByTestId("transcript");
+    act(() => clover.next());
+    await waitFor(() => expect(pageWords()).toEqual(["Seite 2", "Seite 3"]));
+    act(() => clover.previous());
+    await waitFor(() => expect(pageWords()).toEqual(["Seite 1"]));
+    act(() => clover.next());
+    await waitFor(() => expect(pageWords()).toEqual(["Seite 2", "Seite 3"]));
+    expect(screen.getByTestId("transcript")).toBe(root);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("starts a page's words at their first line as pages turn, in what scrolls them", async () => {
+    const manifest = book();
+    // How far above its box's top the part's is, as someone reads down it.
+    let above = 0;
+    const scrollBy = vi.fn();
+    const at = (shown: boolean) => (
+      <Clover.Root
+        iiifContent={manifest}
+        defaultCanvasId={manifest.items[0].id}
+        request={{ fetch: texts() }}
+      >
+        <Spy />
+        <div
+          ref={(box) => {
+            if (!box) return;
+            box.scrollBy = scrollBy;
+            Object.defineProperties(box, {
+              clientHeight: { configurable: true, value: 100 },
+              scrollHeight: { configurable: true, value: 900 },
+            });
+          }}
+          style={{ overflowY: "auto" }}
+        >
+          <SectionShownContext.Provider value={shown}>
+            <Clover.Transcript
+              ref={(part) => {
+                if (part)
+                  part.getBoundingClientRect = () =>
+                    ({ top: -above, bottom: 900 - above }) as DOMRect;
+              }}
+            />
+          </SectionShownContext.Provider>
+        </div>
+      </Clover.Root>
+    );
+    const { rerender } = render(at(true));
+    await waitFor(() => expect(pageWords()).toEqual(["Seite 1"]));
+    // Its first line in sight: nothing to move.
+    act(() => clover.next());
+    await waitFor(() => expect(pageWords()).toEqual(["Seite 2", "Seite 3"]));
+    expect(scrollBy).not.toHaveBeenCalled();
+    above = 300;
+    act(() => clover.next());
+    expect(scrollBy.mock.calls).toEqual([[{ top: -300, behavior: "auto" }]]);
+    await waitFor(() => expect(pageWords()).toEqual(["Seite 4"]));
+    // Turned while its section is closed: as it opens again.
+    rerender(at(false));
+    act(() => clover.previous());
+    await waitFor(() => expect(pageWords()).toEqual(["Seite 2", "Seite 3"]));
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    rerender(at(true));
+    expect(scrollBy).toHaveBeenCalledTimes(2);
+    // And never on the same pages.
+    rerender(at(false));
+    rerender(at(true));
+    expect(scrollBy).toHaveBeenCalledTimes(2);
+  });
+
+  it("starts them there in its own box too, where its style scrolls it", async () => {
+    open(book(), { style: { maxHeight: 100, overflowY: "auto" } });
+    await waitFor(() => expect(pageNames()).toEqual(["p. 2", "p. 3"]));
+    const part = screen.getByTestId("transcript");
+    part.scrollTop = 40;
+    act(() => clover.next());
+    expect(part.scrollTop).toBe(0);
+    await waitFor(() => expect(pageWords()).toEqual(["Seite 4"]));
+  });
+
+  it("gives a page's name the level it is told, and past 6 no heading", async () => {
+    const manifest = book();
+    open(manifest, { headingLevel: 5 });
+    expect(
+      await screen.findByRole("heading", { level: 5, name: "p. 3" }),
+    ).toBeInTheDocument();
+    cleanup();
+    open(manifest, { headingLevel: 7 });
+    expect(
+      await screen.findByRole("group", { name: "p. 3" }),
+    ).toBeInTheDocument();
+    expect(pageNames()).toEqual([]);
+  });
+
+  it("marks a page's name and its words with their own languages, Arabic from right to left", async () => {
+    open(
+      book((manifest) => {
+        manifest.items[1].label = { ar: ["صفحة ٢"] };
+        manifest.items[1].rendering[0].language = "ar";
+        manifest.items[2].label = { fr: ["Page 3"] };
+      }),
+    );
+    const arabic = await screen.findByRole("heading", { name: "صفحة ٢" });
+    expect(arabic).toHaveAttribute("lang", "ar");
+    expect(arabic).toHaveAttribute("dir", "rtl");
+    const [first, second] = document.querySelectorAll(
+      ".clover-transcript-body",
+    );
+    expect(first).toHaveAttribute("lang", "ar");
+    expect(first).toHaveAttribute("dir", "rtl");
+    expect(screen.getByRole("heading", { name: "Page 3" })).toHaveAttribute(
+      "lang",
+      "fr",
+    );
+    expect(second).toHaveAttribute("lang", "de");
+    expect(second).not.toHaveAttribute("dir");
+  });
+
+  it("says a page's text it could not read under that page's name, and shows the other's", async () => {
+    open(book(), {
+      fetch: vi.fn(async (url: string) => {
+        if (String(url).endsWith("p2.txt")) throw new Error("No such page.");
+        return new Response("Seite 3");
+      }),
+    });
+    const second = await screen.findByRole("group", { name: "p. 2" });
+    expect(await within(second).findByRole("alert")).toHaveTextContent(
+      "Error loading resource.No such page.",
+    );
+    const third = screen.getByRole("group", { name: "p. 3" });
+    await waitFor(() => expect(third).toHaveTextContent("Seite 3"));
+    expect(within(third).queryByRole("alert")).toBeNull();
+  });
+
+  it("offers a page's own files under its name, each page's choice its own", async () => {
+    const second = {
+      type: "Text",
+      format: "text/plain",
+      language: "de",
+      label: { en: ["Corrected text"] },
+    };
+    open(
+      book((manifest) => {
+        for (const [index, canvas] of manifest.items.entries())
+          canvas.rendering.push({
+            ...second,
+            id: `https://example.org/corrected-p${index + 5}.txt`,
+          });
+      }),
+      { sticky: true },
+    );
+    await waitFor(() => expect(pageWords()).toEqual(["Seite 2", "Seite 3"]));
+    const third = screen.getByRole("group", { name: "p. 3" });
+    const files = within(third).getByRole("group", { name: "Transcript" });
+    fireEvent.click(
+      within(files).getByRole("radio", { name: "Corrected text" }),
+    );
+    await waitFor(() => expect(pageWords()).toEqual(["Seite 2", "Seite 7"]));
+    // Several pages' words are never held: they scroll in what holds them.
+    expect(screen.getByTestId("transcript")).not.toHaveAttribute("data-sticky");
+  });
+});
+
+describe("A page's words from its OCR", () => {
+  const ORIGIN = "https://example.org/book";
+  type Line = {
+    text: string;
+    at?: string;
+    motivation?: string;
+    language?: string;
+  };
+  /** An annotation page of a Canvas's lines. */
+  const linesOf = (canvas: string, name: string, lines: Line[]) => ({
+    id: `${canvas}/${name}`,
+    type: "AnnotationPage",
+    items: lines.map(
+      ({ text, at = "#xywh=0,0,90,10", motivation, language }, index) => ({
+        id: `${canvas}/${name}/${index}`,
+        type: "Annotation",
+        motivation: motivation ?? "supplementing",
+        textGranularity: "line",
+        body: {
+          type: "TextualBody",
+          value: text,
+          format: "text/plain",
+          language: language ?? "en",
+        },
+        target: `${canvas}${at}`,
+      }),
+    ),
+  });
+  /**
+   * A book, its cover alone and then spreads: each page's annotation pages, given in the
+   * Canvas or, `referenced`, by address.
+   */
+  const book = (
+    pages: Array<ReturnType<typeof linesOf>[]>,
+    referenced = false,
+    canvas: object = {},
+  ) => ({
+    "@context": "http://iiif.io/api/presentation/3/context.json",
+    id: `${ORIGIN}/manifest`,
+    type: "Manifest",
+    label: { en: ["A book"] },
+    behavior: ["paged"],
+    items: pages.map((annotations, index) => ({
+      id: `${ORIGIN}/${index + 1}`,
+      type: "Canvas",
+      label: { en: [`Page ${index + 1}`] },
+      width: 100,
+      height: 140,
+      items: [],
+      annotations: referenced
+        ? annotations.map(({ id, type }) => ({ id, type }))
+        : annotations,
+      ...canvas,
+    })),
+  });
+  const at = (page: number) => `${ORIGIN}/${page}`;
+  const lines = (page: number, ...words: string[]) =>
+    linesOf(
+      at(page),
+      "ocr",
+      words.map((text) => ({ text })),
+    );
+
+  const open = (
+    manifest: any,
+    { page = 1, fetch = vi.fn(), children = <Clover.Transcript /> }: any = {},
+  ) => {
+    render(
+      <Clover.Root
+        iiifContent={manifest}
+        defaultCanvasId={at(page)}
+        request={{ fetch }}
+      >
+        <Spy />
+        {children}
+      </Clover.Root>,
+    );
+    return waitFor(() => expect(clover.store.get().manifest).not.toBeNull());
+  };
+
+  it("shows them as reading text, a line each, in the language they say", async () => {
+    await open(book([[lines(1, "Portfolio of", "Illustrations")]]));
+    expect(pageWords()).toEqual(["Portfolio of\nIllustrations"]);
+    expect(
+      document.querySelector(".clover-transcript-body > p"),
+    ).toHaveAttribute("lang", "en");
+    // Nothing to press, and one page alone unnamed.
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByRole("group")).toBeNull();
+  });
+
+  it("marks a line in another language within its paragraph", async () => {
+    await open(
+      book([
+        [
+          linesOf(at(1), "ocr", [
+            { text: "The caption reads" },
+            { text: "سلام", language: "ar" },
+          ]),
+        ],
+      ]),
+    );
+    const runs = document.querySelectorAll(".clover-transcript-body > p > *");
+    expect(runs).toHaveLength(2);
+    expect(runs[0]).toHaveAttribute("lang", "en");
+    expect(runs[1]).toHaveAttribute("lang", "ar");
+    expect(runs[1]).toHaveAttribute("dir", "rtl");
+  });
+
+  it("shows both pages of a spread, each under its Canvas's label", async () => {
+    await open(book([[], [lines(2, "Left")], [lines(3, "Right")]]), {
+      page: 2,
+    });
+    expect(pageNames()).toEqual(["Page 2", "Page 3"]);
+    expect(screen.getByRole("group", { name: "Page 3" })).toHaveTextContent(
+      "Right",
+    );
+    expect(pageWords()).toEqual(["Left", "Right"]);
+  });
+
+  it("reads a page's file where it has one, never both", async () => {
+    const manifest = book([[], [lines(2, "OCR")], [lines(3, "OCR of 3")]]);
+    (manifest.items[1] as any).rendering = [
+      {
+        id: "https://example.org/2.txt",
+        type: "Text",
+        format: "text/plain",
+        label: { en: ["Transcription"] },
+      },
+    ];
+    await open(manifest, {
+      page: 2,
+      fetch: vi.fn(async () => new Response("As corrected")),
+    });
+    await waitFor(() =>
+      expect(pageWords()).toEqual(["As corrected", "OCR of 3"]),
+    );
+  });
+
+  it("shows nothing Annotations lists: a whole page's transcription, OCR given with comments, a recording's", async () => {
+    const nothing = async (manifest: any) => {
+      await open(manifest, {
+        children: (
+          <>
+            <Clover.Transcript data-testid="transcript" />
+            <Clover.Annotations data-testid="annotations" />
+          </>
+        ),
+      });
+      // Listed there once, so read once.
+      expect(screen.getByTestId("annotations")).toHaveTextContent("Words");
+      expect(screen.queryByTestId("transcript")).toBeNull();
+      cleanup();
+    };
+    await nothing(
+      book([[linesOf(at(1), "whole", [{ text: "Words", at: "" }])]]),
+    );
+    await nothing(
+      book([
+        [
+          linesOf(at(1), "mixed", [
+            { text: "Words" },
+            { text: "A comment", motivation: "commenting" },
+          ]),
+        ],
+      ]),
+    );
+    await nothing(book([[lines(1, "Words")]], false, { duration: 12 }));
+  });
+
+  it("shows nothing where a page's OCR is blank, nor a section for it", async () => {
+    const blank = [{ text: " " }, { text: "<p> </p>" }];
+    await open(
+      book([
+        [linesOf(at(1), "ocr", blank)],
+        [linesOf(at(2), "ocr", [...blank, { text: "Words" }])],
+      ]),
+      {
+        children: (
+          <>
+            <Clover.Transcript data-testid="transcript" />
+            <Clover.Panel />
+          </>
+        ),
+      },
+    );
+    expect(screen.queryByTestId("transcript")).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Transcript" })).toBeNull();
+    act(() => clover.next());
+    expect(screen.getByRole("tab", { name: "Transcript" })).toBeInTheDocument();
+    expect(screen.getByTestId("transcript")).toHaveTextContent("Words");
+  });
+
+  it("shows what a host adds, as the Manifest's own", async () => {
+    await open(book([[]]));
+    expect(pageWords()).toEqual([]);
+    act(() =>
+      clover.store.set({
+        addedSets: [
+          {
+            id: "https://example.org/added",
+            source: "added",
+            entries: readPage(
+              lines(1, "Added words"),
+              "https://example.org/added",
+              at(1),
+            ),
+          },
+        ],
+      }),
+    );
+    expect(pageWords()).toEqual(["Added words"]);
+  });
+
+  describe("in annotation pages loaded as the pages turn", () => {
+    // A cover, a spread, a spread whose second page has none, and a last page with none.
+    const pages = [
+      [lines(1, "Cover")],
+      [lines(2, "Two")],
+      [lines(3, "Three")],
+      [lines(4, "Four")],
+      [lines(5)],
+      [],
+    ];
+    /** Its annotation pages, each answered when the test says. */
+    const served = () => {
+      const waiting = new Map<string, () => void>();
+      const fetch = vi.fn(
+        (url: string) =>
+          new Promise<Response>((resolve) => {
+            const page = pages.flat().find((each) => each.id === url);
+            waiting.set(String(url), () =>
+              resolve(new Response(JSON.stringify(page))),
+            );
+          }),
+      );
+      const answer = async (page: number) => {
+        await waitFor(() =>
+          expect([...waiting.keys()]).toContain(`${at(page)}/ocr`),
+        );
+        await act(async () => waiting.get(`${at(page)}/ocr`)!());
+      };
+      return { fetch, answer };
+    };
+
+    it("shows each page's as they come, asking for each page once", async () => {
+      const { fetch, answer } = served();
+      await open(book(pages, true), {
+        fetch,
+        children: <Clover.Transcript data-testid="transcript" />,
+      });
+      expect(screen.queryByTestId("transcript")).toBeNull();
+      await answer(1);
+      await waitFor(() => expect(pageWords()).toEqual(["Cover"]));
+      const root = screen.getByTestId("transcript");
+
+      act(() => clover.next());
+      // On their way: the part stays, empty, with no name over nothing.
+      expect(screen.getByTestId("transcript")).toBe(root);
+      expect(root).toBeEmptyDOMElement();
+      await answer(3);
+      await waitFor(() => expect(pageWords()).toEqual(["Three"]));
+      await answer(2);
+      await waitFor(() => expect(pageWords()).toEqual(["Two", "Three"]));
+      expect(pageNames()).toEqual(["Page 2", "Page 3"]);
+
+      act(() => clover.next());
+      await answer(4);
+      await answer(5);
+      // Page 5's has no words: one page alone, unnamed.
+      await waitFor(() => expect(pageWords()).toEqual(["Four"]));
+      expect(pageNames()).toEqual([]);
+
+      act(() => clover.previous());
+      await waitFor(() => expect(pageWords()).toEqual(["Two", "Three"]));
+      expect(screen.getByTestId("transcript")).toBe(root);
+      expect(fetch).toHaveBeenCalledTimes(5);
+    });
+
+    it("keeps the information panel's section, open, as they turn, and only while there are words", async () => {
+      const { fetch, answer } = served();
+      await open(book(pages, true), {
+        fetch,
+        children: <Clover.Panel />,
+      });
+      expect(screen.queryByRole("tab", { name: "Transcript" })).toBeNull();
+      await answer(1);
+      fireEvent.click(await screen.findByRole("tab", { name: "Transcript" }));
+      await waitFor(() => expect(pageWords()).toEqual(["Cover"]));
+
+      act(() => clover.next());
+      const tab = screen.getByRole("tab", { name: "Transcript" });
+      expect(tab).toHaveAttribute("aria-selected", "true");
+      await answer(2);
+      await answer(3);
+      await waitFor(() => expect(pageWords()).toEqual(["Two", "Three"]));
+      // Under the panel's own heading level: a tab is no heading, so its level is theirs.
+      expect(
+        screen.getByRole("heading", { level: 3, name: "Page 2" }),
+      ).toBeInTheDocument();
+
+      act(() => clover.next());
+      await answer(4);
+      await answer(5);
+      act(() => clover.next());
+      // The last page has none: the section goes, and is back where it was with the words.
+      await waitFor(() =>
+        expect(screen.queryByRole("tab", { name: "Transcript" })).toBeNull(),
+      );
+      act(() => clover.previous());
+      await waitFor(() => expect(pageWords()).toEqual(["Four"]));
+      expect(screen.getByRole("tab", { name: "Transcript" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+    });
+
+    it("keeps a page's text as its annotations come after it, asked for once", async () => {
+      const { fetch, answer } = served();
+      const manifest = book(pages, true);
+      (manifest.items[0] as any).rendering = [
+        {
+          id: "https://example.org/1.txt",
+          type: "Text",
+          format: "text/plain",
+          label: { en: ["Transcription"] },
+        },
+      ];
+      const asked = vi.fn((url: string) =>
+        String(url).endsWith(".txt")
+          ? Promise.resolve(new Response("As corrected"))
+          : fetch(url),
+      );
+      await open(manifest, { fetch: asked });
+      await waitFor(() => expect(pageWords()).toEqual(["As corrected"]));
+      const words = document.querySelector(".clover-transcript-body > p");
+      await answer(1);
+      await waitFor(() =>
+        expect(
+          selectRegionText(clover.store.get().manifest, []).size,
+        ).toBeGreaterThan(0),
+      );
+      expect(document.querySelector(".clover-transcript-body > p")).toBe(words);
+      expect(pageWords()).toEqual(["As corrected"]);
+    });
   });
 });

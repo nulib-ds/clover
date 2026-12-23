@@ -177,6 +177,7 @@ describe("annotationName", () => {
       "One paragraph\nwrapped.\n\n\nAnother.",
       "Steps:\n- one\n  carried on\n- two\n3. three\n\nBuilt in\n1896. It rode",
       "1. first\n2. second\n   carried on\n- another list",
+      "- a couplet\n\n  - its second line\n\n- the next,\n  carried on\n\nAfter.",
     ])("are the lines Clover's Markdown shows: %j", async (value) => {
       const { markdownToHtml } = await import("./markdown");
       const shown = markdownToHtml(value)

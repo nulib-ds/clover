@@ -18,6 +18,7 @@ import {
   selectHiddenSets,
   selectListedSets,
   selectManifestSets,
+  selectRegionText,
   selectUnlistedSets,
 } from "./annotation-sets";
 import { createClover } from "./clover";
@@ -169,6 +170,59 @@ describe("annotation sets", () => {
         "https://example.org/note/ocr",
         "https://example.org/recording/ocr",
       ]);
+    });
+
+    it("is the Transcript's to show, by Canvas, where the list has a recording's and comments", () => {
+      const text = selectRegionText(manifest, []);
+      expect([...text.keys()]).toEqual(["https://example.org/page"]);
+      expect(
+        text.get("https://example.org/page")!.map((entry) => entry.id),
+      ).toEqual(["https://example.org/page/ocr#line-0"]);
+      // The same map while nothing changes.
+      expect(selectRegionText(manifest, [])).toBe(text);
+      expect(selectRegionText(null, []).size).toBe(0);
+    });
+
+    it("is never the Transcript's where its set is listed", () => {
+      const page = (annotations: object[]) =>
+        p4({
+          "@context": "http://iiif.io/api/presentation/3/context.json",
+          id: "https://example.org/one",
+          type: "Manifest",
+          label: { none: ["One"] },
+          items: [
+            {
+              id: "https://example.org/page",
+              type: "Canvas",
+              width: 1000,
+              height: 1400,
+              items: [],
+              annotations,
+            },
+          ],
+        } as never);
+      const [line] = ocr("https://example.org/page").items;
+      const set = (id: string, ...items: object[]) => ({
+        id: `https://example.org/${id}`,
+        type: "AnnotationPage",
+        items,
+      });
+      const sizeOf = (...annotations: object[]) =>
+        selectRegionText(page(annotations), []).size;
+      expect(sizeOf(set("words", line))).toBe(1);
+      // A transcription of the whole page (Maktaba's), and OCR published with comments.
+      expect(
+        sizeOf(set("whole", { ...line, target: "https://example.org/page" })),
+      ).toBe(0);
+      expect(
+        sizeOf(
+          set("mixed", line, {
+            ...line,
+            id: "comment",
+            motivation: "commenting",
+          }),
+        ),
+      ).toBe(0);
     });
 
     it("is never offered by the Canvas's menu where a search reaches it, nor are a search's hits or the Ranges' regions, unless shown", () => {

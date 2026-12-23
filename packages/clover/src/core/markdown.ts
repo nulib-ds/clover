@@ -6,7 +6,8 @@
  *
  * As in CommonMark, a heading needs no blank line around it, a list may follow a line of
  * text directly (a numbered one only from 1, so a line that opens with a year stays
- * text), and a line of text after a list item carries the item on.
+ * text), a line of text after a list item carries the item on, and a blank line between
+ * two items keeps them in one list.
  *
  * A heading is a bold paragraph with `role="heading"` and an `aria-level`, not an `h1`
  * to `h6`, so the page's own heading styles never reach annotation text. Its level is
@@ -86,7 +87,11 @@ type Block =
   | { kind: "heading"; depth: number; text: string }
   | { kind: "list" | "paragraph"; lines: string[] };
 
-/** The blocks of the text, split at blank lines, headings, and lists' first lines. */
+/**
+ * The blocks of the text, split at blank lines, headings, and lists' first lines: but a
+ * list goes on past a blank line to an item after it, as one with its items spaced out is
+ * one list, its items nested as they were (WCAG 1.3.1).
+ */
 function blocksOf(body: string): Block[] {
   const blocks: Block[] = [];
   for (const chunk of body.split(/\n(?:[ \t]*\n)+/)) {
@@ -99,6 +104,8 @@ function blocksOf(body: string): Block[] {
       const item =
         BULLET.test(line) ||
         (number && (last?.kind !== "paragraph" || Number(number[1]) === 1));
+      // The first line after a blank one, an item: the list before it, if any, goes on.
+      if (item && !last && blocks.at(-1)?.kind === "list") last = blocks.at(-1);
       if (heading) {
         last = { kind: "heading", depth: heading[1].length, text: heading[2] };
         blocks.push(last);

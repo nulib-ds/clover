@@ -13,6 +13,34 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **A page's OCR in the Transcript.** A page with no transcript file shows its OCR in
+  `Transcript` as text to read: the `supplementing` annotations on its regions, by
+  paragraph, by line or by word, whichever is largest, in the order and the language they
+  give. They are read from the Manifest, or from the pages of annotations it names, which
+  load as the pages turn, each once. A transcription of a whole page stays in
+  `Annotations`, as before.
+
+  So the Default and Document templates, and a `Panel` with no `Tab`s, have a Transcript
+  section for a book with OCR, which they had not. To leave it out, name the sections to
+  show:
+
+  ```jsx
+  <Viewer
+    iiifContent={url}
+    panelSections={["about", "contents", "search", "annotations"]}
+  />
+  ```
+
+  With the changes to annotations below, it adds 0.3 kB gzip to the Default and the
+  Document templates to first view, 0.4 kB to `<clover-viewer>`, and 1.6 kB to the
+  Transcript, 3.1 kB as a web component, which loads as it is shown. The page a host shows
+  for Clover's MCP server is 1.4 kB larger, 1,071.4 kB, and its budget is raised
+  (`mcp/build/size-budget.json`): 1,072,000 B.
+
+- **`headingLevel` on `Transcript`** (`heading-level` on `<clover-transcript>`), 3 by
+  default: the level of each page's label, where several in view have words. Give it the
+  level below the heading over it.
+
 - **Numbered annotations.** With `annotationNumbers`, each annotation has its number beside
   it on the picture and before it in the Annotations list, as in the key to a group
   portrait. Give it to a `Viewer` in any template, to a `Root`, or to a `Canvas` by itself.
@@ -81,6 +109,24 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A spread's second page in the Transcript.** With two pages of a book in view, each with
+  a text file, `Transcript` showed the first page's and gave no sign of the second's. It
+  shows every page's now, each under its page's label, in the order they are read. As
+  pages turn, their words start at the first line. Nothing to change.
+
+- **An annotation's paragraphs stand apart.** The paragraphs, headings and lists of one
+  annotation, a whole page's transcription, say, ran together as one block in the
+  Annotations list, and in the information a Canvas shows about itself. They stand a
+  little apart now (`--clover-space-xs`), as a picture and the words beside it do, and a
+  list is set in alike in both. The Canvas's annotations menu and an annotation's popover,
+  which show its words alone, are as they were. Nothing to change: the styles for it load
+  with it (`styles/bodies.css`, a part sheet of its own).
+
+- **A Markdown list with blank lines between its items is one list.** In an annotation, or
+  a `Value`, written in Markdown, each item was a list of its own: a screen reader met as
+  many lists of one, and an item under another lost its place (WCAG 1.3.1). It is one list
+  now, each item under the one it was written under. Nothing to change.
+
 - **Annotations leave the picture clear in a contrast theme.** In Windows' contrast themes
   (forced colors), the space between an annotation on the picture and its popover was
   painted solid, a band as wide as the popover, and an annotation on an SVG shape had a
@@ -122,14 +168,14 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   0.3 kB to Document in React, and next to nothing elsewhere.
 
   With the other changes here, budgets raised to the next 50 B over what is measured
-  (`build/size-budget.json`): the Default template 91,300 B gzip, Document 95,350 and
-  the Gallery 35,450; to first view, Default 107,500, Document 115,850, the Gallery
-  57,400, a Canvas 54,350, a recording 58,200, a Scene 31,500 and a Map 53,450; before
-  what they load on demand, a Canvas 46,950, a recording 30,650, a Scene 21,050 and a
-  Map 28,000; `styles.css` 13,400, `styles/core.css` 8,500, `templates.css` 5,900,
-  `base.css` 19,300 and `spacing.css` 4,700; `<clover-viewer>` 143,850, 164,850 in
-  Document and 147,400 in the Gallery, its own entry 118,800; the label, composed and
-  layout pages 39,250, 116,750 and 141,750; and a `<clover-canvas>` alone 99,300.
+  (`build/size-budget.json`): the Default template 91,650 B gzip, Document 95,750 and the
+  Gallery 35,650; to first view, Default 107,900, Document 116,250, the Gallery 57,600, a
+  Canvas 54,550, a recording 58,350, a Scene 31,500 and a Map 53,600; before what they
+  load on demand, a Canvas 46,950, a recording 30,650, a Scene 21,050 and a Map 28,050;
+  `styles.css` 13,400, `styles/core.css` 8,500, `templates.css` 5,900, `base.css` 19,300
+  and `spacing.css` 4,800; `<clover-viewer>` 144,350, 165,400 in Document and 147,950 in
+  the Gallery, its own entry 119,200; the label, composed and layout pages 39,450, 116,900
+  and 142,250; and a `<clover-canvas>` alone 99,550.
 
 - **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
   Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved
