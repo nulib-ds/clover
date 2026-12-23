@@ -210,6 +210,12 @@ export interface Capability {
    * each a code prop the part has (`catalog.test.ts`), answered whole with the need.
    */
   code?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * What the Root is given for it, or the Viewer, which takes the Root's props: `{
+   * annotationNumbers: true }`. A layout that answers the need has it set (`withRoot`), as
+   * its parts by themselves would not do what was asked.
+   */
+  root?: Readonly<Record<string, string | number | boolean>>;
 }
 
 export const CAPABILITIES = {
@@ -472,6 +478,61 @@ export const CAPABILITIES = {
     parts: ["Annotations", "Body"],
     resource: "tagging",
     group: "research",
+  },
+  annotationNumbers: {
+    says: "Numbered annotations, as in the key to a group portrait: with the Root's `annotationNumbers`, or the Viewer's, each has its number on the picture and in the Annotations list, counted from 1 in each view.",
+    words: [
+      "numbered annotations",
+      "numbered notes",
+      "numbered comments",
+      "numbered hotspots",
+      "numbered callouts",
+      "numbered markers",
+      "numbered labels",
+      "numbered key",
+      "numbered parts",
+      "numbered details",
+      "numbered figures",
+    ],
+    together: [
+      // To number what a picture shows: never how many there are, nor a number it has.
+      {
+        say: ["number"],
+        with: [
+          ...PEOPLE,
+          "annotation",
+          "note",
+          "comment",
+          "hotspot",
+          "callout",
+          "part",
+          "detail",
+          "feature",
+          "building",
+          "object",
+        ],
+        without: [
+          "number of",
+          "page number",
+          "call number",
+          "accession number",
+          "catalog number",
+          "inventory number",
+          "object number",
+          "item number",
+          "part number",
+          "plate number",
+          "figure number",
+          "negative number",
+          "building number",
+          "box number",
+          "folder number",
+        ],
+      },
+    ],
+    root: { annotationNumbers: true },
+    parts: ["Annotations", "Body"],
+    resource: "tagging",
   },
   annotationCollections: {
     says: "AnnotationCollections: annotation pages across Canvases read as one named layer, their annotations stepped and listed as a Collection's members are.",

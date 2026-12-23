@@ -29,8 +29,10 @@ import { type Fitted, fit } from "docs/lib/compose/fit";
 import {
   type Layout,
   type LayoutNode,
+  type Props,
   closest,
   isViewer,
+  withRoot,
 } from "docs/lib/compose/layout";
 import { spaced } from "docs/lib/compose/space";
 import { type Structure, isImageAlone } from "docs/lib/compose/structure";
@@ -1201,6 +1203,17 @@ const codeFor = (capability: Capability) =>
     ).map((each) => ({ part: name, ...each })),
   );
 
+/** What the Root is given for what a need means (`capabilities.ts`' `root`). */
+export const rootFor = (meanings: readonly Meaning[]): Props =>
+  Object.assign(
+    {},
+    ...meanings.map((meaning) =>
+      "capability" in meaning
+        ? capabilities()[meaning.capability].root
+        : undefined,
+    ),
+  );
+
 /** The parts a Split lays out, the panes of one Root. */
 const SPLIT = new Set(["Split", "SplitPane", "SplitHandle"]);
 
@@ -1243,6 +1256,8 @@ export function suggest(
   let root = false as boolean;
   // Two samples to compare, where a need is two resources at once (`beside`).
   let pair: [PartDemoResource, PartDemoResource] | undefined;
+  // What the Root is given for what was asked.
+  const rootProps: Props = {};
 
   /*
    * A part into the layout: Body first, where it follows or moves what Body draws. What
@@ -1311,6 +1326,7 @@ export function suggest(
    * for each the resource has, where there are two or more.
    */
   function meant(need: string, meanings: Meaning[]) {
+    Object.assign(rootProps, rootFor(meanings));
     const material =
       meanings.filter((meaning) => "capability" in meaning).length > 1;
     const sections: string[] = [];
@@ -1537,13 +1553,15 @@ export function suggest(
     notes.push(
       "The layout leaves out the resource given as JSON: give it as the layout's `resource`, as it is or reshaped.",
     );
-  const layout: Layout | undefined = fitted
+  const start: Layout | undefined = fitted
     ? { ...resource, ...fitted.layout }
     : ready
       ? { ...resource, viewer: templates[0] ? { template: templates[0] } : {} }
       : nodes.length
         ? spaced({ ...resource, parts: nodes })
         : undefined;
+  // The fitter gives the Root its own, for what the resource read has.
+  const layout = start && !fitted ? withRoot(start, rootProps) : start;
   if (layout && isViewer(layout) && nodes.length)
     notes.push(
       "The Viewer lays out its parts itself, in its template: the parts here are for a layout of your own, given as `parts`.",
