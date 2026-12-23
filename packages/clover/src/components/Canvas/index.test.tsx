@@ -422,6 +422,34 @@ describe("Canvas", () => {
     await waitFor(() => expect(hotspot("A tag")).toBeInTheDocument());
   });
 
+  it("draws an annotation once where the Canvas names its page twice", async () => {
+    const page = {
+      id: "https://example.org/tags",
+      type: "AnnotationPage",
+      items: [
+        {
+          id: "https://example.org/tags/1",
+          type: "Annotation",
+          motivation: "tagging",
+          body: { type: "TextualBody", value: "A tag", format: "text/plain" },
+          target: `${bookJson.items[1].id}#xywh=10,20,30,40`,
+        },
+      ],
+    };
+    const canvas = { ...bookJson.items[1], annotations: [page, page] };
+    render(<Canvas iiifContent={canvas as any} />);
+    await waitFor(
+      () =>
+        expect(
+          screen.getByTestId("clover-canvas-viewport"),
+        ).toBeInTheDocument(),
+      { timeout: 3000 },
+    );
+    await open();
+    // `getBy…` finds one, or throws.
+    await waitFor(() => expect(hotspot("A tag")).toBeInTheDocument());
+  });
+
   it("shows its box, busy, with the loading mark until what it loads arrives, and says why it failed", async () => {
     let answer!: (response: Response) => void;
     const fetch = vi.fn(

@@ -1,10 +1,12 @@
 /*
  * The types the elements' API is written in, for a page without React: `root.clover`, a
- * renderer of the page's, its control buttons, and the geometry a Canvas's handle uses.
+ * renderer of the page's, its control buttons, a Canvas's options, and the geometry its
+ * handle uses.
  * `build/custom-elements.mjs` puts them at the head of `index.d.mts`, beside the handle it
  * writes from the methods' docs. Structural, and in no way React's: a page of elements
  * needs no React types. Keep them in step with what they describe (`src/core/clover.ts`,
- * `src/web-components/elements/api.ts`, `renderers.tsx`, `controls.tsx`).
+ * `src/web-components/elements/api.ts`, `renderers.tsx`, `controls.tsx`,
+ * `src/components/Canvas/Canvas.types.ts`).
  */
 
 export interface CloverRect {
@@ -310,6 +312,57 @@ export interface CloverControl {
   label: string;
   /** Clover's icon for it, to put in your button, kept current. */
   icon: HTMLElement;
+}
+
+/** A Canvas's options (`canvasOptions`), each of which can be left out. */
+export interface CloverCanvasOptions {
+  /** How images are painted: `auto`, the default, tries WebGL2, then Canvas2D. */
+  backend?: "auto" | "webgl2" | "canvas2d" | "none";
+  /** What a mouse, a pen, a finger and a wheel do. */
+  gestures?: {
+    /** A click zooms in; with Shift, out. On by default. */
+    clickToZoom?: boolean;
+    /** A double click zooms in, while `clickToZoom` is off. On by default. */
+    dblClickToZoom?: boolean;
+    /** Two fingers zoom. On by default. */
+    pinchToZoom?: boolean;
+    /** A plain wheel zooms, in place of scrolling the page. Off by default. */
+    scrollToZoom?: boolean;
+    /** One finger's drag scrolls the page, and two move the view. On by default. */
+    cooperative?: boolean;
+    /** The view can be moved at all. On by default. */
+    navigable?: boolean;
+    /** A drag glides on after a fast release. On by default. */
+    flickEnabled?: boolean;
+    /** The slowest release that glides, in pixels a second: 200 by default. */
+    flickMinSpeed?: number;
+    /** How far it glides, in seconds of its speed: 0.25 by default. */
+    flickMomentum?: number;
+  };
+  /** Largest zoom, in CSS pixels per image pixel: 1.1 by default. */
+  maxZoomPixelRatio?: number;
+  /** Smallest zoom, as a fraction of the whole image's: 0.9 by default. */
+  minZoomImageRatio?: number;
+  /** Whether the whole image may be enlarged past `maxZoomPixelRatio` to fill the box. */
+  upscale?: boolean;
+  /** Seconds for a move to close most of its distance; 0 for none. */
+  animationTime?: number;
+  /** Seconds each move takes, in place of `animationTime`. */
+  animationDuration?: number;
+  /** With `animationDuration`, how much of the move comes early: 6.5 by default. */
+  springStiffness?: number;
+  /** Hold the image inside its edges while it is dragged. On by default. */
+  constrainDuringPan?: boolean;
+  /** Milliseconds a recording's controls stay after a mouse stops: 3000 by default. */
+  hideDelay?: number;
+  /** A Canvas of frames painted at times: played as it opens, and played again. */
+  animation?: { autoplay?: boolean; loop?: boolean };
+  /** Credentials, headers and a fetch of your own, for every request the Canvas makes. */
+  request?: {
+    credentials?: RequestCredentials;
+    headers?: Record<string, string>;
+    fetch?: typeof fetch;
+  };
 }
 
 /** The Body's controls and Items' arrows, each replaced by a button you make. */

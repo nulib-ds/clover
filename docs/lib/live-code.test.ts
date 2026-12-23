@@ -2,6 +2,7 @@ import { JsxEmit, transpileModule } from "typescript";
 import { describe, expect, it } from "vitest";
 
 import {
+  type CodeAttr,
   type CodeTree,
   type Knob,
   codeLines,
@@ -432,6 +433,82 @@ describe("codeLines", () => {
         "</Clover.Root>",
       ].join("\n"),
     );
+  });
+
+  describe("a box that gives a part its height", () => {
+    const knobs: Knob[] = [
+      { prop: "style.height", on: "box", value: 420, min: 240, max: 640 },
+      { prop: "placeholder", value: true },
+    ];
+    const boxed = (
+      html: string,
+      style: NonNullable<CodeAttr["style"]> = [
+        { name: "height", knob: "box:style.height" },
+      ],
+    ): CodeTree => ({
+      url: URL,
+      nodes: [
+        {
+          jsx: "div",
+          html: "div",
+          attrs: [{ prop: "style", attribute: "style", style }],
+          children: [
+            {
+              jsx: "Clover.Part",
+              html,
+              attrs: [
+                { prop: "iiifContent", attribute: "iiif-content", url: true },
+                {
+                  prop: "placeholder",
+                  attribute: "placeholder",
+                  knob: "part:placeholder",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    it.each(["clover-canvas", "clover-timeline", "clover-scene"])(
+      "is <%s>'s own in HTML, as the element has a height already",
+      (html) => {
+        expect(code(boxed(html), knobs)).toEqual({
+          react: [
+            "<div style={{ height: 420 }}>",
+            "  <Clover.Part iiifContent={url} placeholder={true} />",
+            "</div>",
+          ].join("\n"),
+          html: [
+            `<${html}`,
+            `  iiif-content="${URL}"`,
+            '  placeholder="true"',
+            '  style="height: 420px">',
+            `</${html}>`,
+          ].join("\n"),
+        });
+      },
+    );
+
+    it("follows its knob there", () => {
+      const values = { ...initialValues(knobs), "box:style.height": 300 };
+      expect(code(boxed("clover-canvas"), knobs, values).html).toContain(
+        '  style="height: 300px">',
+      );
+    });
+
+    it("stays a box round any other element, or where it does more", () => {
+      const start = (tree: CodeTree) => code(tree, knobs).html.split("\n")[0];
+      expect(start(boxed("clover-panel"))).toBe('<div style="height: 420px">');
+      expect(
+        start(
+          boxed("clover-canvas", [
+            { name: "height", value: 420 },
+            { name: "overflowY", value: "auto" },
+          ]),
+        ),
+      ).toBe('<div style="height: 420px; overflow-y: auto">');
+    });
   });
 
   it("writes data and text as each flavor says them", () => {

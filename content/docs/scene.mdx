@@ -35,7 +35,7 @@ import { Measured } from "docs/components/Clover4/Measured";
       value: 420,
       min: 240,
       max: 640,
-      label: "Height of the box round Scene, in pixels",
+      label: "Scene height, in pixels",
     },
     { prop: "controls", value: true },
   ]}
@@ -46,7 +46,20 @@ import { Measured } from "docs/components/Clover4/Measured";
 Draws the Presentation 4 Scene you hand it, or loads one itself (`iiifContent`: a Manifest
 gives its first Scene). Inside a `Root`, given nothing, it draws the Root's view when that
 is a Scene; [`Body`](/docs/body) draws a Scene view with it, unless a renderer of yours
-claims it. It fills its parent, so give the parent a height.
+claims it.
+
+<div data-code-flavor="react">
+
+It fills its parent, so give the parent a height.
+
+</div>
+
+<div data-code-flavor="web-components">
+
+It is as tall as `--clover-body-height`, `60vh` by default. Its `style` can give it another
+height.
+
+</div>
 
 What draws the models, Clover's own renderer (or three.js, `engine="three"`, which a page
 opts into), loads the first time a Scene comes near the window.

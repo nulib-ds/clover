@@ -267,8 +267,16 @@ async function annotationsOf(
   request: CloverRequest | undefined,
 ): Promise<CanvasAnnotation[]> {
   const pages = (canvas.annotations ?? []) as Array<Record<string, any>>;
-  const embedded = pages.filter((page) => Array.isArray(page?.items));
-  const referenced = pages.filter((page) => !Array.isArray(page?.items));
+  // A page the Canvas names twice is read once, embedded where either is.
+  const ids = new Set<string>();
+  const once = (page: Record<string, any>) =>
+    !page?.id || (!ids.has(page.id) && Boolean(ids.add(page.id)));
+  const embedded = pages
+    .filter((page) => Array.isArray(page?.items))
+    .filter(once);
+  const referenced = pages
+    .filter((page) => !Array.isArray(page?.items))
+    .filter(once);
   // Each with its page's label, which the menu and a recording's cues show, and its id,
   // by which the menu hides it.
   const sets: Array<Pick<AnnotationSet, "id" | "label" | "entries">> = [

@@ -168,14 +168,14 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   0.3 kB to Document in React, and next to nothing elsewhere.
 
   With the other changes here, budgets raised to the next 50 B over what is measured
-  (`build/size-budget.json`): the Default template 91,550 B gzip, Document 95,650 and the
-  Gallery 35,500; to first view, Default 107,800, Document 116,100, the Gallery 57,450, a
-  Canvas 54,350, a recording 58,200, a Scene 31,500 and a Map 53,450; before what they
-  load on demand, a Canvas 46,950, a recording 30,650, a Scene 21,050 and a Map 28,000;
+  (`build/size-budget.json`): the Default template 91,650 B gzip, Document 95,750 and the
+  Gallery 35,650; to first view, Default 107,900, Document 116,250, the Gallery 57,600, a
+  Canvas 54,550, a recording 58,350, a Scene 31,500 and a Map 53,600; before what they
+  load on demand, a Canvas 46,950, a recording 30,650, a Scene 21,050 and a Map 28,050;
   `styles.css` 13,400, `styles/core.css` 8,500, `templates.css` 5,900, `base.css` 19,300
-  and `spacing.css` 4,800; `<clover-viewer>` 144,250, 165,250 in Document and 147,850 in
-  the Gallery, its own entry 119,050; the label, composed and layout pages 39,300, 116,800
-  and 142,150; and a `<clover-canvas>` alone 99,350.
+  and `spacing.css` 4,800; `<clover-viewer>` 144,350, 165,400 in Document and 147,950 in
+  the Gallery, its own entry 119,200; the label, composed and layout pages 39,450, 116,900
+  and 142,250; and a `<clover-canvas>` alone 99,550.
 
 - **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
   Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved
@@ -320,6 +320,26 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   anywhere else in full screen stays where it is, as it did. Nothing to change.
 
   It adds at most 0.1 kB gzip to what a page first loads.
+
+- **An annotation is listed once, and drawn once, where two Canvases name its page.** Where
+  both pages of a spread named one AnnotationPage, or a Canvas named one twice, each of its
+  annotations was in the list twice and on the picture twice. An entry pressed, or reached
+  with an arrow key, then marked its double as the one chosen, so assistive technology said
+  the entry in focus was not (WCAG 4.1.2). Each is there once now, on the Canvas it points
+  at, or on the first that names its page where its target names none. A Canvas's own copy
+  of a page still adds what it has of its own. Nothing to change.
+
+  It adds about 0.1 kB gzip to what a page first loads.
+
+- **Clover's MCP server says a Gallery's item was chosen, however soon it is pressed.**
+  The first item, pressed as the grid appeared, was told to the conversation as opened by
+  default, "the user has not selected an item". It is told as chosen now. Nothing to change.
+
+- **`CloverCanvasOptions` is declared for web components.** `@nulib/clover/web-components`'
+  types named it, as what `<clover-viewer>`'s `canvasOptions` takes, and declared it
+  nowhere, so a project with `skipLibCheck: false` failed to compile, and any other read it
+  as `any`. It is declared and exported now, and is React's, key for key. An option written
+  under a name Clover does not have is now reported.
 
 ## [4.16.6] - 2026-12-22
 

@@ -2312,6 +2312,12 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   Never upgrade a page that came out of an upgraded resource again: nested pages carry
   no `@context`, so `upgradePage` would take them for Presentation 3 (`LoadedCanvas`
   reads embedded pages with `readPage` for that reason).
+- **An annotation is in its set once** (2026-12-23), however many Canvases name its page,
+  or one twice: entries read from more than one naming of a page go in through
+  `addEntries` (`core/annotation-sets.ts`), never a push, or the list and the picture have
+  the annotation twice, one `id` between them, and its double is the radio checked (WCAG
+  4.1.2). One whose target names no Canvas is the first's that names its page. An `id` used
+  again for another target is another annotation, and stays.
 - **The `i` and the annotations control never fade** (Mat, 2026-10-19), as the panel
   toggle and a placeholder's toggle do (`[data-button="information"]`,
   `[data-button="annotations"]`, `[data-button="placeholder"]`, in `Canvas.css`), over a
@@ -4867,6 +4873,11 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
     test passing, where a module the last test left loading keeps the file's worker
     there to report it, as `standalone.test.tsx`'s last test does.
     `setupPreact.test.tsx` holds the wait to Preact's timer.
+    Each element loads its code as the first of its kind connects, over a second for a
+    Body's on a busy machine, which is longer than a test's `findBy…` waits: a test file
+    of elements awaits `loadCode()` (`src/web-components/testing/loadCode.ts`,
+    2026-12-23) in its `beforeAll`, and what it draws that loads code of its own goes
+    there. `viewer.test.tsx`, which holds what loads with what, does without.
     `e2e/elements` is a page of them (two roots, a layout of the containers, the
     standalone elements and templates, and parts of your own), served over the source as the element build makes
     them, by `e2e/vite.elements.config.mjs` (port 4323; `?many=N` adds N roots and

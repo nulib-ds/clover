@@ -18,15 +18,19 @@ import { ENTRIES as PACKAGE_ENTRIES } from "./entries.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(resolve(root, "package.json"));
-const ENTRIES = Object.keys(PACKAGE_ENTRIES).map((entry) =>
+// The web components' own are written from their specs (`custom-elements.mjs`).
+const ELEMENTS = ["web-components/index", "web-components/viewer/index"];
+const ENTRIES = [...Object.keys(PACKAGE_ENTRIES), ...ELEMENTS].map((entry) =>
   resolve(root, `dist/${entry}.d.mts`),
 );
 
-test("every entry's declarations compile with skipLibCheck off", () => {
-  for (const file of ENTRIES) assert.ok(existsSync(file), `${file} is missing`);
+/** What TypeScript says of `files`, and of a module of `text` beside them. */
+function compile(files, text) {
   const dir = mkdtempSync(join(tmpdir(), "clover-types-"));
   try {
     const config = join(dir, "tsconfig.json");
+    const module = join(dir, "check.mts");
+    if (text) writeFileSync(module, text);
     writeFileSync(
       config,
       JSON.stringify({
@@ -41,7 +45,7 @@ test("every entry's declarations compile with skipLibCheck off", () => {
           lib: ["ES2022", "DOM", "DOM.Iterable"],
           types: [],
         },
-        files: ENTRIES,
+        files: text ? [...files, module] : files,
       }),
     );
     const tsc = require.resolve("typescript/bin/tsc");
@@ -49,13 +53,50 @@ test("every entry's declarations compile with skipLibCheck off", () => {
       cwd: root,
       encoding: "utf8",
     });
-    // Only Clover's own: a dependency's declarations (Node's, which `@iiif/presentation-3`
-    // references) may disagree with this TypeScript, and are not ours to fix here.
-    const ours = run.stdout
-      .split("\n")
-      .filter((line) => line.includes("/dist/") || line.startsWith("dist/"));
-    assert.deepEqual(ours, [], ours.join("\n"));
+    return run.stdout.split("\n").filter(Boolean);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+test("every entry's declarations compile with skipLibCheck off", () => {
+  for (const file of ENTRIES) assert.ok(existsSync(file), `${file} is missing`);
+  // Only Clover's own: a dependency's declarations (Node's, which `@iiif/presentation-3`
+  // references) may disagree with this TypeScript, and are not ours to fix here.
+  const ours = compile(ENTRIES).filter(
+    (line) => line.includes("/dist/") || line.startsWith("dist/"),
+  );
+  assert.deepEqual(ours, [], ours.join("\n"));
+});
+
+/*
+ * The elements' types are written by hand, with none of React's (`web-components-api.d.ts`):
+ * a Canvas's options, the same for both, are held to React's here, key by key and value by
+ * value, those of its `gestures`, `animation` and `request` too.
+ */
+test("the elements' CloverCanvasOptions is React's", () => {
+  const from = (entry) => JSON.stringify(resolve(root, `dist/${entry}.mjs`));
+  const wrong = compile(
+    [],
+    `import type { CloverCanvasOptions as React } from ${from("canvas/index")};
+import type { CloverCanvasOptions as Elements } from ${from("web-components/index")};
+type Deep<T> = T extends (...given: never[]) => unknown
+  ? T
+  : { [Key in keyof T]-?: Deep<NonNullable<T[Key]>> };
+type Same<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+type Differing<A, B> = {
+  [Key in keyof A | keyof B]: Key extends keyof A & keyof B
+    ? Same<Deep<A>[Key], Deep<B>[Key]> extends true ? never : Key
+    : Key;
+}[keyof A | keyof B];
+declare const differing: { [Key in Differing<React, Elements>]: Key };
+export const none: Record<string, never> = differing;
+`,
+  ).filter((line) => line.includes("check.mts"));
+  assert.deepEqual(
+    wrong,
+    [],
+    `CloverCanvasOptions in build/web-components-api.d.ts is not React's (src/components/Canvas/Canvas.types.ts): the keys that differ are named here.\n${wrong.join("\n")}`,
+  );
 });

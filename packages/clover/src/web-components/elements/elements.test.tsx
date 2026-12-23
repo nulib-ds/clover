@@ -15,6 +15,7 @@ import tocJson from "../../fixtures/iiif-cookbook/0024-book-4-toc.json";
 import { SEARCH_V2, manifest } from "../../fixtures/search";
 import { stubViewport } from "../../components/Canvas/testing/viewport";
 import { initCloverI18n } from "../../i18n";
+import { LOADING, loadCode } from "../testing/loadCode";
 
 vi.mock("../../lib/renderer", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/renderer")>()),
@@ -52,7 +53,7 @@ const loadLazy = vi.fn(
 );
 /** The event a picking part hands its callback, as a part hands its own event. */
 const picked = { preventDefault: vi.fn() };
-beforeAll(() => {
+beforeAll(async () => {
   defineCloverElements(ASSETS);
   // A part that counts its draws, to show the host re-renders only what changed.
   defineElement(
@@ -110,7 +111,8 @@ beforeAll(() => {
         throw new Error("Broken on purpose");
       },
   );
-});
+  await loadCode();
+}, LOADING);
 beforeEach(() => {
   initCloverI18n({ lng: "en" });
   viewport = stubViewport();

@@ -115,6 +115,30 @@ describe("Annotations", () => {
     ).not.toBeChecked();
   });
 
+  it("lists an annotation once, and draws it once, where two Canvases name its page", async () => {
+    const [first] = imageJson.items;
+    const second = { ...first, id: `${first.id}-again` };
+    render(
+      <Clover.Root
+        iiifContent={{ ...imageJson, items: [first, second] } as never}
+      >
+        <Clover.Body />
+        <Clover.Annotations scope="all" />
+      </Clover.Root>,
+    );
+    await waitFor(() => expect(renderer.setImages).toHaveBeenCalled());
+    emit("open");
+    // One in the list and one on the picture, each the one annotation there is.
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("radio", { name: /^Night picture/ }),
+      ).toHaveLength(2),
+    );
+    expect(within(screen.getByRole("list")).getAllByRole("radio")).toHaveLength(
+      1,
+    );
+  });
+
   // Cookbook 0022: where a linking annotation leads, followed from the list too.
   it("follows a linking annotation to its Canvas, focus going to the Canvas", async () => {
     let clover: Clover.Clover | undefined;

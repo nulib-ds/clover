@@ -12,6 +12,7 @@ import {
   CONTENTS_SET_ID,
   paintsLayers,
   readPage,
+  selectAnnotationCollection,
   selectAnnotationSets,
   selectDrawnSets,
   selectHiddenSets,
@@ -22,6 +23,7 @@ import {
 } from "./annotation-sets";
 import { createClover } from "./clover";
 import { imageLayers } from "./image-layers";
+import type { Manifest } from "./presentation";
 import { contentsSet } from "./range-regions";
 import { SEARCH_SET_ID } from "./search-service";
 import { buildContentState } from "./content-state";
@@ -430,6 +432,110 @@ describe("annotation sets", () => {
     const sets = selectAnnotationSets(manifest, [again]);
     expect(sets.filter((set) => set.id === own[0].id)).toHaveLength(1);
     expect(sets.find((set) => set.id === own[0].id)?.source).toBe("manifest");
+  });
+
+  describe("a page more than one Canvas names", () => {
+    const at = (n: number) => `https://example.org/canvas/${n}`;
+    const note = (id: string, target?: unknown) => ({
+      id: `https://example.org/${id}`,
+      type: "Annotation",
+      motivation: ["commenting"],
+      body: { type: "TextualBody", value: id, format: "text/plain" },
+      ...(target ? { target } : {}),
+    });
+    const page = (items: unknown[], more = {}) => ({
+      id: "https://example.org/page",
+      type: "AnnotationPage",
+      items,
+      ...more,
+    });
+    /** A Manifest whose Canvases, in order, each carry the pages given. */
+    const holding = (...canvases: unknown[][]) =>
+      ({
+        id: "https://example.org/manifest",
+        type: "Manifest",
+        items: canvases.map((annotations, index) => ({
+          id: at(index + 1),
+          type: "Canvas",
+          width: 100,
+          height: 100,
+          annotations,
+        })),
+      }) as unknown as Manifest;
+    const listed = (manifest: Manifest) =>
+      selectManifestSets(manifest).map((set) =>
+        set.entries.map((entry) => [
+          entry.id.split("/").pop(),
+          entry.canvasId.split("/").pop(),
+        ]),
+      );
+    const shared = page([
+      note("one", at(1)),
+      note("two", `${at(2)}#xywh=1,1,5,5`),
+    ]);
+
+    it("is one set, with each annotation once, on the Canvas its target names", () => {
+      expect(listed(holding([shared], [shared]))).toEqual([
+        [
+          ["one", "1"],
+          ["two", "2"],
+        ],
+      ]);
+    });
+
+    it("is read once where one Canvas names it twice", () => {
+      expect(listed(holding([shared, shared], []))).toEqual([
+        [
+          ["one", "1"],
+          ["two", "2"],
+        ],
+      ]);
+    });
+
+    it("gives an annotation that names no Canvas to the first that names the page", () => {
+      const loose = page([note("one")]);
+      expect(listed(holding([loose], [loose]))).toEqual([[["one", "1"]]]);
+    });
+
+    it("keeps what each Canvas's own copy of the page adds, though ids repeat", () => {
+      expect(
+        listed(
+          holding(
+            [page([note("one", at(1))])],
+            [page([note("one", at(2)), note("two", at(2))])],
+          ),
+        ),
+      ).toEqual([
+        [
+          ["one", "1"],
+          ["one", "2"],
+          ["two", "2"],
+        ],
+      ]);
+    });
+
+    it("is walked once in the AnnotationCollection it is part of", () => {
+      const partOf = {
+        id: "https://example.org/collection",
+        type: "AnnotationCollection",
+      };
+      const part = page(shared.items, { partOf });
+      expect(
+        selectAnnotationCollection(holding([part], [part]))?.entries,
+      ).toHaveLength(2);
+    });
+
+    it("is one set where it is given twice", async () => {
+      expect(await loadAnnotationSets([shared, shared])).toHaveLength(1);
+    });
+
+    it("is read once where an image names it twice", () => {
+      const manifest = structuredClone(layersJson) as any;
+      const image = manifest.items[0].items[0].items[0].body.items[1];
+      image.annotations = [image.annotations[0], image.annotations[0]];
+      const [set] = imageLayers(p4(manifest));
+      expect(set.entries).toHaveLength(1);
+    });
   });
 
   it("returns the same arrays while nothing changes", () => {
