@@ -142,6 +142,11 @@ const OWNERS = {
     "components/Annotations/Annotations.tsx",
     "components/Canvas/AnnotationMenu.tsx",
   ],
+  // The annotations' numbers on the picture, and those that would overlap, joined.
+  "components/Canvas/numbers/Numbers": [
+    "components/Canvas/numbers/Numbers.tsx",
+    "components/Canvas/numbers/JoinedNumbers.tsx",
+  ],
   // An annotation's bodies, in the Annotations list and in a Canvas's information.
   "components/Annotations/EntryBodies": [
     "components/Annotations/EntryBodies.tsx",
@@ -224,8 +229,8 @@ const APART = new Set([
 /**
  * The part sheets (`PART_SHEETS`) that load with their code, as only code that loads as it
  * draws draws what they style: a recording's and its chapters menu's, a Scene's, a
- * picture's text and hotspots, a placeholder's still, a map's, a vertical slider's, the
- * pager's and the Panel's sections', which no template's first view draws, and
+ * picture's text, hotspots and their numbers, a placeholder's still, a map's, a vertical
+ * slider's, the pager's and the Panel's sections', which no template's first view draws, and
  * `CollectionSelect`'s, which no template draws. So each is in the page before its code's
  * first paint and restyles nothing drawn before it (Mat, 2026-11-20: no layout shifts):
  * nothing else draws what it styles, and a server's HTML, which holds no content (the Root
@@ -248,6 +253,7 @@ const LAZY_PARTS = new Set([
   "scene",
   "text",
   "hotspots",
+  "numbers",
   "placeholder",
   // What waits for access (IIIF Authorization Flow 2.0), drawn for a resource under a probe.
   "access",
@@ -458,8 +464,9 @@ export function cloverSheets(options = {}) {
 /**
  * The part sheets that load with their part's code, and are left out of styles.css
  * (`build/styles.mjs`): `LAZY_PARTS`, a recording's, a Scene's, a map's, a vertical
- * slider's, the pager's, the Panel's sections', a Canvas's hotspots and the others only
- * code loaded as it draws draws, and the sheets several of them share (`SHARED`).
+ * slider's, the pager's, the Panel's sections', a Canvas's hotspots, their numbers and
+ * the others only code loaded as it draws draws, and the sheets several of them share
+ * (`SHARED`).
  */
 export function lazyParts(groups = partSheets()) {
   return Object.keys(groups).filter(
@@ -593,6 +600,8 @@ export const PART_SHEETS = {
   text: ["components/Canvas/text"],
   // A Canvas's annotations on its picture, which it loads where it has any.
   hotspots: ["components/Canvas/Annotations"],
+  // Their numbers, which they load where the page numbers them (`annotationNumbers`).
+  numbers: ["components/Canvas/numbers"],
   // A Canvas's placeholder still and its toggle, which it loads where it has one.
   placeholder: ["components/Canvas/Placeholder"],
   // What waits for access to a resource under a probe, which the Canvas loads for one.
@@ -645,8 +654,9 @@ function importersOf() {
  * draws inside it, where it draws them: a Canvas's recordings and their chapters,
  * animations, hotspots, placeholder, what waits for access, map of a place and
  * annotations menu, and a Body's Scene; the Panel's sections, its Views section's items
- * and its Map section; a Transcript's find field, Search's; and a Map's list of places,
- * drawn by Items. Styling's table says the same. `build/styles.test.mjs` fails on a part
+ * and its Map section; a Transcript's find field, Search's; a Map's list of places, drawn
+ * by Items; and what joined numbers open, listed as the annotations menu lists them.
+ * Styling's table says the same. `build/styles.test.mjs` fails on a part
  * that draws what another part's sheet styles unnamed here, and on a name here it never
  * needs.
  */
@@ -673,18 +683,25 @@ export const DRAWN_INSIDE = {
   transcript: ["search"],
   // Its list of places and images, drawn by Items (`MapItems`).
   map: ["items"],
+  // What joined numbers open, listed as the annotations menu lists them (`NumberMenu`).
+  numbers: ["annotations"],
 };
 
 /**
  * A part sheet for a way another part draws that is seldom wanted, which that part's code
  * loads apart, after its sheet, before it draws that way: a vertical slider's, which
- * Items loads (`ItemsView`), and the pager's, which Items loads as it draws one
- * (`PagerLayout`). It reads what that sheet sets, styles only what that part draws, and
- * wins where the two tie, as it did in styles.css's order, where it came after. A part
- * drawing that part inside it never needs it: it comes with that part. A sheet that both
- * draw with is that part's (`partSheets`).
+ * Items loads (`ItemsView`), the pager's, which Items loads as it draws one
+ * (`PagerLayout`), and the annotations' numbers, which the hotspots load where the page
+ * numbers them (`AnnotationState`). It reads what that sheet sets, styles only what that
+ * part draws, and wins where the two tie, as it did in styles.css's order, where it came
+ * after. A part drawing that part inside it never needs it: it comes with that part. A
+ * sheet that both draw with is that part's (`partSheets`).
  */
-export const EXTENDING = { "items-vertical": "items", pager: "items" };
+export const EXTENDING = {
+  "items-vertical": "items",
+  pager: "items",
+  numbers: "hotspots",
+};
 
 /**
  * The parts that draw what a module draws: its own part (`PART_SHEETS`), or, for a module

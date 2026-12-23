@@ -76,6 +76,7 @@
   "readingLanguage": "言語",
   "annotationsHide": "注釈を非表示",
   "annotationsHideTip": "非表示",
+  "annotationsHideNumbers": "番号を非表示",
   "readMore": "続きを読む",
   "readLess": "折りたたむ",
   "annotationsShowPlace": "地図上で探す",

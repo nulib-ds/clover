@@ -136,9 +136,36 @@ describe("a shape's hotspot", () => {
     expect(hotspot.querySelector("input")).toHaveAccessibleName("About shape");
     const svg = hotspot.querySelector("svg")!;
     expect(svg.getAttribute("viewBox")).toBe("10 10 50 70");
-    const path = svg.querySelector("path")!;
-    expect(path.getAttribute("d")).toBe("M10 10 L 60 10 L 35 80 Z");
-    expect(path.hasAttribute("onclick")).toBe(false);
+    const edge = svg.querySelector('[data-line="edge"]')!;
+    expect(edge.getAttribute("d")).toBe("M0 0M10 10 L 60 10 L 35 80 Z");
+    expect(hotspot.querySelector("[onclick]")).toBeNull();
+    /*
+     * Outlined as a rectangle is (Mat, 2026-12-22: "treat this more like rectangles"): each
+     * line to its side of the edge, its border and the light one inside, and what is around
+     * it dimmed.
+     */
+    const clip = (id?: string) =>
+      [...svg.querySelectorAll("clipPath")].find((each) => each.id === id);
+    const lines = [...svg.querySelectorAll("[data-line]")].map((line) => {
+      const side = line.parentElement!.getAttribute("clip-path");
+      const id = side?.slice("url(#".length, -1);
+      return [
+        line.getAttribute("data-line"),
+        clip(id)?.id.match(/[a-z]+$/)![0],
+      ];
+    });
+    expect(lines).toEqual([
+      ["dark", "outside"],
+      ["accent", "outside"],
+      ["edge", undefined],
+      ["light", "inside"],
+      ["border", "inside"],
+    ]);
+    const around = hotspot.querySelector<HTMLElement>(
+      ".clover-canvas-annotation-around",
+    )!;
+    const [, dimmed] = around.style.clipPath.match(/#(.+?)"?\)/)!;
+    expect(clip(dimmed)).toHaveAttribute("clipPathUnits", "objectBoundingBox");
   });
 });
 

@@ -55,6 +55,10 @@ const LAZY_MODULES = [
   "/components/Canvas/Annotations.tsx",
   "/components/Canvas/AnnotationState.tsx",
   "/components/Canvas/AnnotationMenu.tsx",
+  // Their numbers, only where the page numbers them (`annotationNumbers`), and the list
+  // that those joined open.
+  "/components/Canvas/numbers/Numbers.tsx",
+  "/components/Canvas/numbers/NumberMenu.tsx",
   "/components/Canvas/ChoiceMenu.tsx",
   // The image controls' tray, only where the row cannot hold the view's controls.
   "/components/Canvas/ImageControls.tsx",
@@ -385,7 +389,10 @@ test("a Gallery loads its lightbox's Body, and Document its sections, only on de
   const chunks = await emitted();
   for (const [entry, part] of [
     ["templates/gallery/Gallery.mjs", "components/Body/Body.mjs"],
-    ["templates/document/Document.mjs", "templates/document/SectionContent.mjs"],
+    [
+      "templates/document/Document.mjs",
+      "templates/document/SectionContent.mjs",
+    ],
   ]) {
     assert.ok(chunks.has(entry), `${entry} must be emitted`);
     assert.ok(

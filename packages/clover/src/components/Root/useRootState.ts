@@ -48,6 +48,7 @@ export interface RootStateOptions {
   gestures?: Partial<GestureOptions>;
   annotations?: AnnotationsInput;
   annotationPages?: "view" | "all";
+  annotationNumbers?: boolean;
   defaultAnnotationsShown?: boolean;
   onContentStateChange?: (state: ContentStateOutput) => void;
 }
@@ -78,6 +79,7 @@ export function useRootState<Props extends RootStateOptions>({
   gestures,
   annotations,
   annotationPages = "view",
+  annotationNumbers,
   defaultAnnotationsShown = true,
   onContentStateChange,
   ...rest
@@ -285,6 +287,7 @@ export function useRootState<Props extends RootStateOptions>({
       language: reading,
       renderers: stableRenderers,
       gestures: stableGestures,
+      annotationNumbers,
       chooseLanguage,
       toggleDrawn,
       drawsToggle,
@@ -294,6 +297,7 @@ export function useRootState<Props extends RootStateOptions>({
       reading,
       stableRenderers,
       stableGestures,
+      annotationNumbers,
       chooseLanguage,
       toggleDrawn,
       drawsToggle,

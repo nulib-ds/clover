@@ -23,10 +23,11 @@ describe("OverlayLayer", () => {
     const value = (element: HTMLElement, name: string) =>
       element.style.getPropertyValue(`--clover-overlay-${name}`);
 
-    it("is its center across, its edges, and the side with more room", () => {
+    it("is its left edge and its center across, its edges down, and the side with more room", () => {
       const { layer, element } = setup();
       // The camera's center on the Body's: world (400, 300) at screen (400, 300).
       layer.position({ x: 400, y: 300, zoom: 1, rotation: 0 }, viewport);
+      expect(value(element, "left")).toBe("100px");
       expect(value(element, "x")).toBe("125px");
       expect(value(element, "top")).toBe("400px");
       expect(value(element, "bottom")).toBe("420px");
@@ -44,7 +45,7 @@ describe("OverlayLayer", () => {
         { x: 400, y: 300, zoom: 1, rotation: Math.PI / 2 },
         viewport,
       );
-      for (const name of ["x", "top", "bottom"])
+      for (const name of ["left", "x", "top", "bottom"])
         expect(value(element, name)).toBe("");
       expect(element.dataset.overlayRoom).toBeUndefined();
 

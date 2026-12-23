@@ -49,6 +49,7 @@ export const canvas: ElementSpec = {
       ],
     },
     "animate-annotations": { prop: "animateAnnotations", type: "boolean" },
+    "annotation-numbers": { prop: "annotationNumbers", type: "boolean" },
   },
   properties: [
     "iiifContent",
@@ -268,6 +269,11 @@ export const canvasDocs: ElementDocs = {
     "animate-annotations": {
       description:
         "Glide to a picked annotation, rather than frame it in one cut. Where reduced motion is asked for, it cuts.",
+      default: "false",
+    },
+    "annotation-numbers": {
+      description:
+        "Number the annotations: each has its number by its hotspot and in the annotations menu, counted from 1, the Canvases shown together. Numbers that would overlap are one control, which opens them as a list. The menu shows and hides them all. Inside a root, the root's, as clover-annotations counts them.",
       default: "false",
     },
   },

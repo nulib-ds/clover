@@ -12,7 +12,11 @@ const MANIFEST = "https://fixtures.test/hotspots.json";
 const CANVAS = "https://fixtures.test/hotspots/canvas/1";
 const SERVICE = "https://images.test/iiif/hotspots/1";
 
-type Note = [text: string, fragment: string];
+/**
+ * An annotation: its text, the fragment of its Canvas it is on, or a selector of its own,
+ * and the web page it links to, if any.
+ */
+type Note = [text: string, on: string | Record<string, string>, link?: string];
 
 /** The annotations, in the order given: what Tab and a screen reader follow. */
 const NOTES: Note[] = [
@@ -69,12 +73,25 @@ const manifestOf = (notes: Note[], more: Record<string, unknown> = {}) => ({
         {
           id: `${CANVAS}/notes`,
           type: "AnnotationPage",
-          items: notes.map(([value, fragment], index) => ({
+          items: notes.map(([value, on, link], index) => ({
             id: `${CANVAS}/notes/${index + 1}`,
             type: "Annotation",
-            motivation: "commenting",
-            body: { type: "TextualBody", value, language: "en" },
-            target: `${CANVAS}#${fragment}`,
+            motivation: link ? "linking" : "commenting",
+            body: [
+              { type: "TextualBody", value, language: "en" },
+              ...(link
+                ? [
+                    {
+                      type: "SpecificResource",
+                      source: { id: link, type: "Text" },
+                    },
+                  ]
+                : []),
+            ],
+            target:
+              typeof on === "string"
+                ? `${CANVAS}#${on}`
+                : { type: "SpecificResource", source: CANVAS, selector: on },
           })),
         },
       ],
@@ -924,6 +941,157 @@ test.describe("Hotspots", () => {
     await page.mouse.move(box.x + box.width - 10, box.y + box.height / 2);
     await expect(line).toHaveAttribute("data-active", "true");
     expect((await edge()).outline).toEqual(["solid", "2px"]);
+  });
+
+  /*
+   * Mat, 2026-12-22: "treat this more like rectangles. they should be styled the same, both
+   * the outline and the hover/focus effects". A square shape beside a rectangle as large:
+   * the same picture of each but at the corners, which only a rectangle's look rounds.
+   */
+  for (const forcedColors of [null, "active"] as const)
+    test(`draw a shape as they draw a rectangle${forcedColors ? ", in forced colors too" : ""}`, async ({
+      page,
+      isMobile,
+      browserName,
+    }) => {
+      test.skip(isMobile, "lie at fractions of a pixel there, each its own");
+      test.skip(
+        browserName === "webkit" && forcedColors !== null,
+        "has no forced colors: it would drop none of a rectangle's shadows",
+      );
+      await page.emulateMedia({ forcedColors });
+      await open(page, [
+        ["A rectangle", "xywh=300,300,250,200"],
+        [
+          "A shape",
+          {
+            type: "SvgSelector",
+            value: "<svg><path d='M1300 300h250v200h-250z'/></svg>",
+          },
+        ],
+      ]);
+      // On the Body's own ground, no picture under them, and no popover over them.
+      await page.addStyleTag({
+        content:
+          ".clover-canvas canvas, .clover-canvas-annotation > .clover-tip " +
+          "{ visibility: hidden !important; }",
+      });
+      /** Room for every line around it. */
+      const around = 12;
+      const picture = async (name: string) => {
+        const box = (await hotspot(page, name).boundingBox())!;
+        const clip = {
+          x: box.x - around,
+          y: box.y - around,
+          width: box.width + 2 * around,
+          height: box.height + 2 * around,
+        };
+        // Once they have faded in.
+        const animations = "disabled" as const;
+        return (await page.screenshot({ clip, animations })).toString("base64");
+      };
+      /** How many of their pixels differ, by more than a rounding, but at the corners. */
+      const differ = (pictures: string[]) =>
+        page.evaluate(
+          async ({ pictures, around }) => {
+            const [one, other] = await Promise.all(
+              pictures.map(async (data) => {
+                const image = new Image();
+                image.src = `data:image/png;base64,${data}`;
+                await image.decode();
+                const canvas = document.createElement("canvas");
+                canvas.width = image.width;
+                canvas.height = image.height;
+                const context = canvas.getContext("2d")!;
+                context.drawImage(image, 0, 0);
+                return context.getImageData(0, 0, image.width, image.height);
+              }),
+            );
+            const { width, height } = one;
+            if (width !== other.width || height !== other.height)
+              return `${[width, height]} and ${[other.width, other.height]}`;
+            /** Whether it is within 6px of the box's edge at either end. */
+            const atEnd = (at: number, length: number) =>
+              Math.abs(
+                Math.min(at, length - 1 - at) / devicePixelRatio - around,
+              ) < 6;
+            let count = 0;
+            for (let y = 0; y < height; y += 1)
+              for (let x = 0; x < width; x += 1) {
+                const at = 4 * (y * width + x);
+                const apart = [0, 1, 2].some(
+                  (channel) =>
+                    Math.abs(
+                      one.data[at + channel] - other.data[at + channel],
+                    ) > 8,
+                );
+                if (apart && !(atEnd(x, width) && atEnd(y, height))) count += 1;
+              }
+            return count;
+          },
+          { pictures, around },
+        );
+      const both = async (put?: (name: string) => Promise<unknown>) => {
+        const pictures: string[] = [];
+        for (const name of ["A rectangle", "A shape"]) {
+          await put?.(name);
+          if (put)
+            await expect(hotspot(page, name)).toHaveAttribute(
+              "data-active",
+              "true",
+            );
+          pictures.push(await picture(name));
+        }
+        return pictures;
+      };
+      const rest = await both();
+      expect(await differ(rest)).toBe(0);
+      const hovered = await both((name) => hotspot(page, name).hover());
+      expect(await differ(hovered)).toBe(0);
+      // Which is not how it looks at rest.
+      expect(await differ([rest[1], hovered[1]])).toBeGreaterThan(200);
+      await page.mouse.move(1, 1);
+      const focused = await both((name) => radio(page, name).focus());
+      expect(await differ(focused)).toBe(0);
+    });
+
+  // A transparent border is painted solid there, and a popover's is the gap to its hotspot.
+  test("keep the gap to their popover clear in forced colors, its words in the system's colors", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "needs a pointer that can rest");
+    await page.emulateMedia({ forcedColors: "active" });
+    const hotspots = await open(page, [
+      ["A note", "xywh=300,300,800,60"],
+      ["A web page", "xywh=300,600,800,60", "https://example.org/"],
+    ]);
+    for (const [index, color] of ["CanvasText", "LinkText"].entries()) {
+      const box = (await hotspots.nth(index).boundingBox())!;
+      await page.mouse.move(box.x + box.width - 10, box.y + box.height / 2);
+      const popover = tipOf(hotspots.nth(index));
+      await expect(popover).toBeVisible();
+      const { gap, words, system } = await popover.evaluate(
+        (element, color) => {
+          const style = getComputedStyle(element);
+          const probe = document.createElement("span");
+          probe.style.cssText = `forced-color-adjust: none; color: ${color}`;
+          document.body.append(probe);
+          return {
+            gap: [
+              [style.borderTopWidth, style.borderTopColor],
+              [style.borderBottomWidth, style.borderBottomColor],
+            ].filter(([width]) => width !== "0px"),
+            words: style.color,
+            system: getComputedStyle(probe).color,
+          };
+        },
+        color,
+      );
+      expect(gap).toHaveLength(1);
+      expect(alpha(gap[0][1])).toBe(0);
+      expect(words).toBe(system);
+    }
   });
 });
 
