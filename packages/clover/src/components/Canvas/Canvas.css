@@ -382,6 +382,10 @@
 .clover-canvas
   > .clover-canvas-controls[data-fit]:has(
     > [data-button="panel"]:not([data-side="start"])
+  ),
+.clover-body
+  > .clover-canvas-controls:has(
+    > [data-button="panel"]:not([data-side="start"])
   ) {
   padding-inline-end: calc(var(--clover-control) + var(--clover-space-xs));
 }
@@ -701,6 +705,9 @@
  * It keeps the corner at every size (Mat, 2026-10-19): out of the row, pinned to the
  * cluster's top end, with its room kept there, so however the other controls wrap onto
  * rows beside it, it stays top right; right to left, top left, the side its panel is on.
+ * So too in the Body's own row, over a view that a renderer of the page's shows
+ * (`ControlCluster.css`), but in a browser that reads no `:has()`, which keeps no room for
+ * it there: it stays in line with the rest, over none of them.
  */
 .clover-canvas
   > .clover-canvas-controls:has(
@@ -709,7 +716,9 @@
   padding-inline-end: calc(var(--clover-control) + var(--clover-space-s));
 }
 
-.clover-canvas > .clover-canvas-controls > [data-button="panel"] {
+:is(.clover-canvas, .clover-body:has(> *))
+  > .clover-canvas-controls
+  > [data-button="panel"] {
   position: absolute;
   top: 0;
   inset-inline-end: 0;
@@ -724,12 +733,12 @@
  * both; and each is the corner on its pane's side, right to left too, where the end is
  * the left.
  */
-.clover-canvas
+:is(.clover-canvas, .clover-body:has(> *))
   > .clover-canvas-controls:has(> [data-button="panel"][data-side="start"]) {
   padding-inline-start: calc(var(--clover-control) + var(--clover-space-xs));
 }
 
-.clover-canvas
+:is(.clover-canvas, .clover-body:has(> *))
   > .clover-canvas-controls
   > [data-button="panel"][data-side="start"] {
   inset-inline: 0 auto;
@@ -743,29 +752,29 @@
  * so it is next to that corner. The row is at the right in either direction, so right
  * to left it is the end's that the free room follows.
  */
-.clover-canvas
+:is(.clover-canvas, .clover-body:has(> *))
   > .clover-canvas-controls
   > [data-button="panel"]:not([data-side="start"])
   ~ [data-button="panel"]:not([data-side="start"]),
-.clover-canvas
+:is(.clover-canvas, .clover-body:has(> *))
   > .clover-canvas-controls
   > [data-button="panel"][data-side="start"]
   ~ [data-button="panel"][data-side="start"] {
   position: static;
 }
 
-.clover-canvas
+:is(.clover-canvas, .clover-body:has(> *))
   > .clover-canvas-controls
   > [data-button="panel"][data-side="start"]
   ~ [data-button="panel"][data-side="start"] {
   order: -1;
 }
 
-.clover-canvas
+:is(.clover-canvas, .clover-body:has(> *))
   > .clover-canvas-controls
   > [data-button="panel"][data-side="start"]
   ~ [data-button="panel"][data-side="start"]:dir(ltr),
-.clover-canvas
+:is(.clover-canvas, .clover-body:has(> *))
   > .clover-canvas-controls
   > [data-button="panel"]:not([data-side="start"])
   ~ [data-button="panel"]:not([data-side="start"]):dir(rtl) {

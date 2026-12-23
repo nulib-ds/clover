@@ -8,7 +8,7 @@
  * (see `Canvas.css`).
  */
 .clover-canvas-controls {
-  --top: var(--clover-canvas-controls-inset);
+  --top: var(--clover-canvas-controls-inset, var(--clover-inset));
   position: absolute;
   z-index: 1;
   top: var(--top);
@@ -16,11 +16,37 @@
    * Its end, which the popups it opens line up with (`ControlMenu.css`): the inset, unless
    * a template moves it (`Default.css`, beside the Panel's handle).
    */
-  right: var(--clover-canvas-controls-end, var(--clover-canvas-controls-inset));
+  right: var(
+    --clover-canvas-controls-end,
+    var(--clover-canvas-controls-inset, var(--clover-inset))
+  );
   display: flex;
   flex-wrap: wrap;
   align-content: flex-start;
   justify-content: flex-end;
   gap: var(--clover-space-s);
-  max-height: calc(100% - var(--top) - var(--clover-canvas-controls-inset));
+  max-height: calc(
+    100% - var(--top) - var(--clover-canvas-controls-inset, var(--clover-inset))
+  );
+}
+
+/*
+ * The Body's own, over a view that a renderer of the page's shows (`Body.tsx`): the
+ * controls it leaves out, where a Canvas has them, along the Body's top, `xs` apart, the
+ * panel's toggle in its corner (`Canvas.css`). None of them fades, and between them a
+ * press is the view's.
+ */
+.clover-body > .clover-canvas-controls {
+  left: var(--clover-canvas-controls-inset, var(--clover-inset));
+  gap: var(--clover-space-xs);
+  pointer-events: none;
+}
+
+.clover-body > .clover-canvas-controls > * {
+  pointer-events: auto;
+}
+
+/* Right to left, its row starts at the right, as a Canvas's does. */
+.clover-body > .clover-canvas-controls:dir(rtl) {
+  justify-content: flex-start;
 }

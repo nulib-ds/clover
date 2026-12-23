@@ -214,6 +214,27 @@ describe("Renderers of the page's", () => {
     expect(undo).toHaveBeenCalledTimes(1);
   });
 
+  it("leave the Body's controls to it, over what they draw", async () => {
+    const { root, ready } = rootOf(
+      `<clover-body><clover-panel-toggle></clover-panel-toggle><button type="button">Share</button></clover-body><clover-panel></clover-panel>`,
+    );
+    const render = vi.fn();
+    root.renderers = [{ match: () => true, render }];
+    document.body.append(root);
+    await ready;
+    await waitFor(() => expect(render).toHaveBeenCalled());
+    const share = within(root).getByRole("button", { name: "Share" });
+    const toggle = await within(root).findByRole("button", {
+      name: "More information",
+    });
+    const cluster = root.querySelector(
+      ".clover-body > .clover-canvas-controls",
+    );
+    expect(cluster).toContainElement(share);
+    expect(cluster).toContainElement(toggle);
+    expect(cluster!.nextElementSibling).toHaveClass("clover-body-renderer");
+  });
+
   it("leave a view they do not claim to the Canvas", async () => {
     const render = vi.fn();
     const { root, ready } = rootOf("<clover-body></clover-body>");

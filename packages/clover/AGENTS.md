@@ -2968,7 +2968,8 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
     the full viewer, in the Body (its `Inset`'s `container`: `"body"` in the full viewer,
     else the main pane; Mat, 2026-11-14: "Yes, add it"), placed by the Inset there, z 1,
     under the Canvas's popups (z 2) and controls (z 3); the Canvas's own then go under the
-    full map, and the full viewer's row (`:has()` on the map's `data-status`). Templates
+    full map, and the full viewer's row (`:has()` on the map's `data-status`): the Body's
+    whole, where a page's renderer shows the page (N78). Templates
     import only React, the parts and `shared/` (`templates.test.tsx`), so a portal is the
     Inset's, never the template's. It
     has no Close of its own over the pages: the page's picture in a box at its top end
@@ -3943,7 +3944,8 @@ Presentation 4's other containers (2026-10-23), documented on `content/docs/time
     2026-11-01: "annotations slide under the control deck. this should never happen").
     An open menu may still cover them, as it covers the picture.
   - The panel toggle is out of the row (`position: absolute` at the cluster's top end,
-    `padding-right` keeping its room), so it is top right at every size. A Timeline's cluster and a
+    `padding-right` keeping its room), so it is top right at every size, and in the Body's
+    own row too, over a view a page's renderer shows (N78). A Timeline's cluster and a
     Scene's are as they were: rows that wrap.
 - IIIF text in the Canvas (the caption's label, Choice's legend and items, the
   placeholder's alt, the viewport's name, hotspots) is read with `localize()` in the
@@ -4786,6 +4788,24 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
   viewer, and the Body itself as one view follows another. Never wait on a key pressed in
   such a view, which may be a frame: a key goes no further than its own page
   (`e2e/specs/renderers.spec.ts`).
+- **The Body's controls over such a view** (N78, 2026-12-22): its children (a template's
+  toggle for its Panel, Document's Map, a page's own) are the renderer's to place, as its
+  `children`, and the Body shows those it leaves out, so a template never depends on what
+  a page's component does with them: a Panel closed beside one that placed none could not
+  be opened again. `useHostControls` hands each on in a `Given`, which says as it comes
+  and goes whether the renderer shows it, before the page is painted: none shows twice,
+  and focus on one goes with it from one place to the other. One its host takes back is
+  its host's to follow, as a template follows its toggle to the Panel's edge: focus the
+  Body took then would never get there. Told `controls={false}`, the Body shows none, as
+  over a Canvas. They lie before the view, in a row of the Canvas's class
+  (`.clover-body > .clover-canvas-controls`), so what `ControlCluster.css` and
+  `Canvas.css` say of the Panel's toggle names both rows; where a browser reads no
+  `:has()`, which keeps its room, it is in line with the rest there. A view may raise what
+  it shows (a map library's layers), so the row is over any `z-index` of its own, an
+  Inset's box in the Body just under it, and the Body isolates while it shows a row, so
+  neither rises over the rest of the page. An element's renderer is given none:
+  `<clover-body>` shows them all. A Split's toggles are not among them: over such a view
+  they stay in the Split's own bar.
 - **Animations** (painting annotations at `#t=` times, `layout.ts` `animationFrames`):
   the scene holds every frame (`paintedImages(…, { allFrames })`), all but the selected
   one `hidden`, and `canvasScene().frames` maps each frame to its image ids. Playing is

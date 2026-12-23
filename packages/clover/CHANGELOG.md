@@ -67,13 +67,14 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   0.3 kB to Document in React, and next to nothing elsewhere.
 
   With the other changes here, budgets raised to the next 50 B over what is measured
-  (`build/size-budget.json`): the Default template 90,700 B gzip, Document 94,700 and the
-  Gallery 35,300; to first view, Default 106,800, Document 115,150, the Gallery 57,200, a
-  Canvas 54,000, a recording 57,900, a Scene 31,500 and a Map 53,350; before what they
-  load on demand, a Canvas 46,850, a recording 30,550, a Scene 21,050 and a Map 28,000;
-  `templates.css` 5,900 and `base.css` 17,800; `<clover-viewer>` 142,700, 163,650 in
-  Document and 146,300 in the Gallery, its own entry 118,050; the composed and layout
-  pages 115,650 and 140,600; and a `<clover-canvas>` alone 98,950.
+  (`build/size-budget.json`): the Default template 91,050 B gzip, Document 95,150 and
+  the Gallery 35,300; to first view, Default 107,250, Document 115,650, the Gallery
+  57,250, a Canvas 54,000, a recording 57,900, a Scene 31,500 and a Map 53,350; before
+  what they load on demand, a Canvas 46,850, a recording 30,550, a Scene 21,050 and a
+  Map 28,000; `styles.css` 13,400, `templates.css` 5,900, `base.css` 17,850 and
+  `spacing.css` 4,700; `<clover-viewer>` 143,300, 164,300 in Document and 146,900 in the
+  Gallery, its own entry 118,550; the composed and layout pages 116,200 and 141,200; and
+  a `<clover-canvas>` alone 99,000.
 
 - **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
   Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved
@@ -126,6 +127,30 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   With the change above, it adds 0.5 kB gzip to the Document template to first view, 0.2 kB
   to Default's, and at most 0.6 kB to a page of elements.
+
+- **The Panel can be opened again beside a view your own renderer shows.** A `Body` hands
+  its controls to a component of yours that shows a view (`renderers`), as its `children`,
+  and one that did not place them left them out. One is the Panel's toggle, once the Panel
+  is closed. So in the Default template, and in a picture opened from a Gallery, closing
+  the Panel over such a view left nothing to open it again, by keyboard or pointer, and
+  focus was lost. On a narrow page, where the Panel starts closed, there was no way to it
+  at all (WCAG 2.1.1, 2.4.3).
+
+  The `Body` now shows the controls your component leaves out: over the view, at its top,
+  where a Canvas has them. That holds for the Panel's toggle, for Document's Map control in
+  its full viewer, and for any control you put in a `Body` of your own. Those your
+  component places stay where it places them, and none shows twice. Nothing to change, but
+  where you left a control out on purpose: take it out of the `Body`, or give the `Body`
+  `controls={false}`.
+
+  As web components, the controls were there already. The Panel's toggle was at the wrong
+  corner, though, and under a view that raises what it shows, as a map library does. It is
+  at its own corner now, over the view. And `<clover-body controls="false">` leaves out the
+  buttons you put in it over such a view too, as it does over a Canvas.
+
+  It adds 0.5 kB gzip to the Default and Document templates to first view, 0.4 kB to a
+  layout of your own with a `Body`, 0.6 kB to each as web components, and at most 0.1 kB
+  elsewhere.
 
 - **Document offers Download only where there is a file to download.** The Document
   template's toolbar showed its Download button for a `rendering` at any address, where
