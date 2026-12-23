@@ -114,6 +114,15 @@
   box-shadow: none;
 }
 
+/* Past a shape's box the picture is dimmed as past a rectangle, and within it, below. */
+.clover-canvas-annotation[data-shape="svg"]:is(
+    [data-active="true"],
+    :focus-within
+  ) {
+  border-radius: 0;
+  box-shadow: 0 0 38vw 38vw #0002;
+}
+
 /*
  * At rest, filled as an inactive control is (`ui/Button.css`), with the controls' dark
  * fill, in a light ring with a dark edge, as a point on the map is (Mat, 2026-11-16:
@@ -161,6 +170,7 @@
  */
 .clover-canvas-annotation[data-shape="point"]:is(
     [data-active="true"],
+    [data-marked="all"],
     :focus-within
   )
   .clover-canvas-annotation-point {
@@ -171,66 +181,108 @@
 }
 
 /*
- * A shape, drawn three times (`ShapeOutline`): a dark edge, a light line on it, and an
- * accent mark on that, shown while active, over nothing inside. Only the edge takes the
- * pointer, inside and out.
+ * A shape, outlined as a rectangle is, line for line (`ShapeOutline`; Mat, 2026-12-22:
+ * "treat this more like rectangles"): just inside its edge a dark border, and in that a
+ * light line; active, from the outside in, the dark edge, the accent band, and its border
+ * light, and the picture around it dimmed. Each is a stroke down its edge, twice as wide as
+ * it shows, cut to its side. It fills its box to the outside of the clear border. Its edge
+ * takes the pointer, and all within it.
  */
-.clover-canvas-annotation-shape {
+.clover-canvas-annotation-shape,
+.clover-canvas-annotation-around {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
+  inset: -1px;
 }
 
-.clover-canvas-annotation-shape > g > * {
+.clover-canvas-annotation-shape {
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  overflow: visible;
   fill: none;
-  stroke: none;
+  stroke: transparent;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   pointer-events: none;
 }
 
-.clover-canvas-annotation-shape > g:nth-child(1) > * {
+.clover-canvas-annotation-around {
+  background-color: #0002;
+}
+
+.clover-canvas-annotation-shape [data-line="edge"] {
   fill: transparent;
-  stroke: var(--clover-color-primary, #1a1d1e);
-  stroke-width: 3;
   pointer-events: visiblePainted;
   cursor: zoom-in;
 }
 
-.clover-canvas-annotation-shape > g:nth-child(2) > * {
-  stroke: var(--clover-color-secondary, #fff);
-  stroke-width: 1;
-}
-
-.clover-canvas-annotation[data-shape="svg"]:is(
-    [data-active="true"],
-    :focus-within
-  )
-  .clover-canvas-annotation-shape
-  > g:nth-child(1)
-  > * {
+.clover-canvas-annotation-shape [data-line="dark"] {
+  stroke: var(--clover-color-primary, #1a1d1e);
   stroke-width: 6;
 }
 
-.clover-canvas-annotation[data-shape="svg"]:is(
-    [data-active="true"],
-    :focus-within
-  )
-  .clover-canvas-annotation-shape
-  > g:nth-child(2)
-  > * {
+.clover-canvas-annotation-shape [data-line="accent"] {
+  stroke: var(--clover-color-accent, #0065c3);
   stroke-width: 4;
 }
 
-.clover-canvas-annotation[data-shape="svg"]:is(
+.clover-canvas-annotation-shape [data-line="light"] {
+  stroke: var(--clover-color-secondary, #fff);
+  stroke-width: 4;
+}
+
+.clover-canvas-annotation-shape
+  :is([data-line="border"], [data-open] > [data-line="edge"]) {
+  stroke: var(--clover-color-primary, #1a1d1e);
+}
+
+/* What only an active one has: its lines outside its edge, and what is around it dimmed. */
+.clover-canvas-annotation:not(
     [data-active="true"],
+    [data-marked="all"],
+    :focus-within
+  )
+  [data-side="outside"],
+.clover-canvas-annotation:not([data-active="true"], :focus-within)
+  > .clover-canvas-annotation-around {
+  display: none;
+}
+
+.clover-canvas-annotation:is(
+    [data-active="true"],
+    [data-marked="all"],
     :focus-within
   )
   .clover-canvas-annotation-shape
-  > g:nth-child(3)
-  > * {
+  [data-line="edge"] {
   stroke: var(--clover-color-accent, #0065c3);
+}
+
+.clover-canvas-annotation:is(
+    [data-active="true"],
+    [data-marked="all"],
+    :focus-within
+  )
+  [data-line="border"] {
+  stroke: var(--clover-color-secondary, #fff);
+}
+
+.clover-canvas-annotation:is(
+    [data-active="true"],
+    [data-marked="all"],
+    :focus-within
+  )
+  [data-line="light"] {
   stroke-width: 2;
+}
+
+/* A line, or an open path, has no inside: a light one down the middle of the rest. */
+.clover-canvas-annotation-shape > [data-open] > [data-line="edge"] {
+  stroke-width: 3;
+}
+
+.clover-canvas-annotation-shape > [data-open] [data-line="light"] {
+  stroke-width: 1;
 }
 
 /*
@@ -307,13 +359,19 @@
  * Canvas or in its menu (Mat, 2026-12-02: "keyboard focusing on annotation should be
  * treated like a hover. where it highlights annotation in canvas and draws the
  * popover"), after the moment every popover waits under the pointer, so a pointer
- * passing down a list flashes none. One in focus itself, at once, in a browser without
- * `:has()` too. Under the pointer itself, one not picked is the hover rule's. Another
+ * passing down a list flashes none. Not one in the list joined numbers open, which lies
+ * beside it and says its words (`JoinedNumbers`, `data-marked`). One in focus itself, at
+ * once, in a browser without `:has()` too. Under the pointer itself, one not picked is the
+ * hover rule's. Another
  * hovered or focused takes over (then it is the active one), so it never covers a
  * hotspot in focus (WCAG 2.4.11), and a click off it or Escape lets go of the pick, and
  * the popover with it.
  */
-.clover-canvas-annotation[data-active="true"]:not(:hover, [data-tip-hidden])
+.clover-canvas-annotation[data-active="true"]:not(
+    :hover,
+    [data-tip-hidden],
+    [data-marked]
+  )
   > .clover-tip {
   opacity: 1;
   visibility: visible;
@@ -368,7 +426,7 @@
 .clover-canvas-annotation[data-active="true"]:is(
     [data-selected],
     :focus-within
-  ):not([data-tip-hidden])
+  ):not([data-tip-hidden], [data-marked])
   > .clover-tip {
   opacity: 1;
   visibility: visible;
@@ -386,6 +444,24 @@
     border-color: CanvasText;
   }
 
+  /*
+   * Its popover's border on the hotspot's side is the gap between them, which the browser
+   * would paint solid here: the system's colors set by hand keep it clear, and the edge
+   * `ui/Tip.css` gives a popover here goes round its words alone. A link's words stay in
+   * the system's color for one.
+   */
+  :is(label, a).clover-canvas-annotation > span.clover-tip {
+    forced-color-adjust: none;
+    outline: none;
+    background-color: Canvas;
+    box-shadow: inset 0 0 0 1px CanvasText;
+    color: CanvasText;
+  }
+
+  a.clover-canvas-annotation > span.clover-tip {
+    color: LinkText;
+  }
+
   .clover-canvas-annotation[data-shape="rect"] {
     outline: 1px solid Canvas;
     outline-offset: -2px;
@@ -401,26 +477,63 @@
     outline-offset: -2px;
   }
 
-  .clover-canvas-annotation-shape > g:nth-child(1) > * {
-    stroke: CanvasText;
-  }
-
-  .clover-canvas-annotation-shape > g:nth-child(2) > * {
-    stroke: Canvas;
-  }
-
+  /*
+   * A shape's the same: its box's clear border stays clear, and nothing is dimmed. The
+   * highlight may let what is under it through, so it is only ever drawn once.
+   */
+  .clover-canvas-annotation[data-shape="svg"],
   .clover-canvas-annotation[data-shape="svg"]:is(
       [data-active="true"],
       :focus-within
+    ) {
+    forced-color-adjust: none;
+    outline: none;
+    box-shadow: none;
+  }
+
+  .clover-canvas-annotation-around {
+    visibility: hidden;
+  }
+
+  .clover-canvas-annotation-shape [data-line="dark"] {
+    stroke: transparent;
+  }
+
+  .clover-canvas-annotation-shape [data-line="accent"] {
+    stroke: Highlight;
+  }
+
+  .clover-canvas-annotation-shape [data-line="light"] {
+    stroke: Canvas;
+  }
+
+  .clover-canvas-annotation-shape
+    :is([data-line="border"], [data-open] > [data-line="edge"]) {
+    stroke: CanvasText;
+  }
+
+  .clover-canvas-annotation:is(
+      [data-active="true"],
+      [data-marked="all"],
+      :focus-within
     )
     .clover-canvas-annotation-shape
-    > g:nth-child(3)
-    > * {
-    stroke: Highlight;
+    [data-line="edge"] {
+    stroke: transparent;
+  }
+
+  .clover-canvas-annotation:is(
+      [data-active="true"],
+      [data-marked="all"],
+      :focus-within
+    )
+    :is([data-line="border"], [data-line="light"]) {
+    stroke: CanvasText;
   }
 
   .clover-canvas-annotation[data-shape="point"]:is(
       [data-active="true"],
+      [data-marked="all"],
       :focus-within
     )
     .clover-canvas-annotation-point {

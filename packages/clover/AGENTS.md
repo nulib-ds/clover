@@ -1510,6 +1510,10 @@ every rule below.
 - `specs/hotspots.spec.ts` serves its own Manifest of hotspots: nested, under the
   cluster's second control, near the edges. A dismissed popover only fades, so check it
   with the spec's `seen()`, not `toBeHidden()`.
+- `specs/numbers.spec.ts` checks the annotations' numbers (`&numbers=1`) over Manifests of
+  its own: no two overlap and none covers its annotation, however far the view is zoomed,
+  and what joined ones do by pointer, touch and keyboard. In Document, wait for the page's
+  Canvas to say `data-status="ready"` before pressing a control over it.
 - `specs/language.spec.ts` runs a French browser (`locale: "fr-FR"`) on the harness's
   English page, Chromium only, and reads names from Chromium's own accessibility tree
   (CDP `Accessibility.getFullAXTree`). Clover speaks the French visitor's French there
@@ -1810,7 +1814,9 @@ every rule below.
     their pictures and titles;
     a Manifest of one Canvas gets no Canvas labels or `aria-current` (`grouped`), which
     would only repeat the item and push an annotation's headings a level deeper.
-    The Canvases in view are `aria-current`; on a move the list scrolls their group to
+    The Canvases in view are `aria-current`, and told by their label's weight, bold where
+    the rest are regular (Mat, 2026-12-22: "don't do a vertical line. make more subtle",
+    of the accent's edge they had until then); on a move the list scrolls their group to
     its start, and a picked entry to nearest, within its own scroller (`scrollerOf`,
     never the page), skipped while the pointer is over it or focus in it.
   - Each entry shows its region (`regionSource` in `core/region.ts`, Mat 2026-10-19, as
@@ -2190,6 +2196,48 @@ selector(:has(*))`, `Map.css`), as the field's pill has its query's own ring
   hotspot on top would be an unseen target. A point masks nothing; its marker is opaque.
   The active one always wins over a tracked one (Mat, 2026-10-19): none is raised over
   it, and a tracked one is never raised over the active.
+- **Annotations' numbers** (`annotationNumbers`, of a Root, so of the Viewer in every
+  template, or of a Canvas, whose own wins; off unless asked for; Mat, 2026-12-10 to
+  2026-12-22). Tried by hand at `/test/annotation-numbers`.
+  - **What has one:** what the Annotations list lists, and nothing else ("only items that
+    would be in the "Annotations" component would be numbered"): never a search's results,
+    nor the OCR they point into. `core/annotation-numbers.ts` counts them for the picture,
+    the Canvas's menu and the list alike, so the three never disagree: from 1 in each
+    view, a spread's Canvases counted on together ("each spread should have numbers in the
+    view, and also in the annotations list"). One on a whole Canvas, or on a recording's
+    time alone, is counted, and has no number on the picture, as it has no hotspot there.
+    On the picture a number goes by the annotation as it is placed, never by its id alone
+    (`numberPlaced`): a result may have the id of one listed.
+  - **"Head by spread":** where they are numbered, the list, and the menu, put a spread's
+    annotations under its Canvases' labels as the resource gives them, a dot between
+    ("Page 24 · Page 25"), never a title of Clover's making.
+  - **On the picture** (`Canvas/numbers/`): as large as Search's round buttons ("this is
+    the one we should matching to"), in the controls' colors, `2xs` from its annotation,
+    the corner by it squared, "almost like a comment", and never over it, however small
+    that is ("the NUMBER circle should never overlap the annotation bounds"). Its side is
+    chosen once, as the view opens (`placeNumbers`), so it stays by its box as the view
+    moves. A point's marker is its number, that corner on the point, turned about it where
+    the Body's edge would cut it off. Its popover opens beside it ("can we bring this
+    closer to the number?"). A hotspot reached by Tab brings its number clear of the
+    controls too (`panClearOfControls`; WCAG 2.4.11).
+  - **None overlaps another:** those that would are one control, "1–3" and a caret, that
+    works as a select does (`joinNumbers`, `JoinedNumbers.tsx`; "they should compound to a
+    select like interface"), its list the Canvas's menu's rows (`NumberMenu.tsx`), in the
+    room the Canvas's own menus have. They join at once, as the view zooms out, and part
+    once the zoom rests.
+  - **In a list** a number is quieter than the picture's (`.clover-annotations-number`;
+    "more subtle like a numbered list"): the same shape as an outline, its figure muted,
+    the accent while its entry is picked or pointed at.
+  - **A toggle beside every eye hides them**, and not the annotations (`HideToggle`'s
+    `numbers`; "it should be wherever the hide annotations are also toggleable"), one
+    choice for a Root (`numbersHidden`), kept from one Manifest to the next.
+  - **Its name has its number first,** as it is seen (WCAG 2.5.3): the radio's in the
+    list, the menu and on the picture, and a link's.
+  - **What a page without them loads:** none of `Canvas/numbers/`, a chunk and a sheet of
+    its own (`numbers`, `build/clover-sheets.mjs`), nor `NumberMenu` before a joined list
+    first opens. So keep its geometry in `numbers/marks.ts`, never in the renderer's
+    `math/rect.ts`, which every Canvas loads. Nor add a `numbers.ts` or a `numbers.css`
+    beside `Numbers.tsx`: macOS cannot tell them apart.
 - **Letting go of a pick** (Mat, 2026-10-19). A tap or click on the Body off every
   hotspot first asks the renderer's `dismiss()` (`setDismiss`, set by `CanvasView` to
   `releaseAnnotation`); if there was a pick it is let go and the tap does nothing more
@@ -4805,6 +4853,13 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
   SvgSelector shape. `core/svg-shape.ts` reads a shape's geometry and box with
   `DOMParser`, copying only geometry elements and validated numeric attributes; the
   hotspot redraws them in an `<svg viewBox=box>` and never injects the selector's markup.
+  A shape has a rectangle's lines, at rest and active, and dims what is around it as one
+  does (Mat, 2026-12-22: "treat this more like rectangles. they should be styled the same,
+  both the outline and the hover/focus effects"; `ShapeOutline`): each line is a stroke
+  down its edge, twice as wide as it shows and cut to its side of that edge, in the order
+  a rectangle's border, outline and shadow lie. What has no inside (a line, an open path;
+  `hasInside`, `core/svg-shape.ts`) has a light line down the middle of a dark one. A
+  change to a rectangle's lines is a change to a shape's (`Canvas/Annotations.css`).
   The box of a point or shape takes no pointer; only the marker or the shape does. The
   reader is lazy (`useSvgReader.ts`, listed in `bundle.test.mjs` `LAZY_MODULES`): it
   imports nothing, so its chunk shares nothing and costs no esbuild chunk overhead.

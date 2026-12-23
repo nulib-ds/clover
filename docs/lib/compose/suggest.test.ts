@@ -749,6 +749,50 @@ describe("suggest", () => {
       expect(named(need), need).toEqual(found);
   });
 
+  it("gives the Root what a need asks of it: annotations numbered, by any of its words", () => {
+    for (const need of [
+      "numbered annotations",
+      "annotationNumbers",
+      "number the people in the class photograph",
+      "a numbered key to the parts of the loom",
+      "numbering the figures in the fresco",
+      "number the notes on each page",
+    ]) {
+      const { handled, layout } = suggestedOf(need);
+      expect(
+        handled.map((each) => each.capability),
+        need,
+      ).toEqual(["annotationNumbers"]);
+      expect(handled[0].says).toContain("`annotationNumbers`");
+      expect(layout, need).toMatchObject({ root: { annotationNumbers: true } });
+      expect(checkLayout(layout).issues, need).toEqual([]);
+    }
+    // Never how many there are, nor a number a thing has.
+    for (const need of [
+      "the number of people in the photograph",
+      "the accession number and its parts",
+      "the object number and a note",
+      "numbered pages",
+      "annotations",
+    ])
+      expect(JSON.stringify(suggestedOf(need).layout), need).not.toContain(
+        "annotationNumbers",
+      );
+    // The Viewer takes it as the Root does, and a layout keeps the rest of its own.
+    expect(suggested(["Document viewer", "numbered notes"]).layout).toEqual({
+      viewer: { template: "Document", props: { annotationNumbers: true } },
+    });
+    expect(suggested(["title", "numbered notes"]).layout).toMatchObject({
+      root: { annotationNumbers: true, ...SPACED },
+    });
+    // Over a resource, where it has annotations to number.
+    const plate = suggest({ needs: ["numbered annotations"] }, read("tagging"));
+    expect(plate).toMatchObject({
+      ok: true,
+      layout: { root: { annotationNumbers: true } },
+    });
+  });
+
   it("knows each part by its name, as a person or as code writes it", () => {
     for (const { name, tag } of catalog().parts)
       for (const need of [name, `Clover.${name}`, tag]) {

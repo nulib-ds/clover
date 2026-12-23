@@ -360,8 +360,10 @@ deadline.
     width. Live examples are
     `<PartDemo part="…" />` (`docs/components/Clover4/PartDemo.tsx`): the part named, its
     props plain values, in a `Root` over a mock (`resource`), with a `Body` above it
-    (`content`) where it follows the view; several parts in the one `Root` (`parts`, on
-    a line with `row`); a tall part in a box that scrolls (`box`), as the templates
+    (`body`, or the Body's props) where it follows the view, opened on the Canvas a
+    `canvas` names by its label (a mock's ids differ in `npm run dev`); several parts in
+    the one `Root` (`parts`, on a line with `row`); a tall part in a box that scrolls
+    (`box`), as the templates
     scroll the Panel, the box in the example's code too. The example at the top is live,
     as the homepage's editor is (Mat, 2026-10-22): `<LivePart part="…" knobs={…} />`
     (`docs/components/Clover4/LiveExample.tsx`) names one to three knobs, props whose
@@ -2028,6 +2030,10 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
     corner is dragged, with what the frame gives a layout: its room, and heights by its
     width (`docs/components/FitQuestions/`). Mat judges each layout there before its
     rule is kept (the plan's fourth phase).
+    `/test/annotation-numbers` (2026-12-10) shows the annotations' numbers over a page of
+    each kind that tries them (`docs/components/AnnotationNumbers/`): rectangles, one in
+    another, lines of text, a point, a shape, a map's sheet, a spread and a page of 62
+    lines, with switches for the numbers, their size and their gap.
 - The package builds to `packages/clover/dist/`; the site's static assets are in `public/`.
 - Tests are colocated near code as `*.test.ts|tsx`: the package's, and the docs' own
   helpers in `docs/lib/` (the root `vitest.config.mjs`), run together through
@@ -2491,8 +2497,8 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   a TXT transcription along side actual language choices"). Folded, the button shows a
   caret, no edge ("if dropdown, make it obvious", "this hairline is unlike what we do
   elsewhere"), and its menu reads as the Canvas's annotations menu, the page's size, the
-  legend small and muted, the language in use marked as the Annotations list marks the
-  Canvases in view. The site's languages changing drop an interface choice they no longer
+  legend small and muted, the language in use in bold with the accent's edge, as an entry
+  picked has. The site's languages changing drop an interface choice they no longer
   name ("toggling languages off does not remove them as options"). A Root given no
   `language` follows an interface language chosen; a resource with none of it shows each
   value in its first language, not the visitor's (Mat, 2026-11-06: "let's ignore this
@@ -3261,7 +3267,9 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
     sample (`beside`), by an address of its own. What the page itself does for it is its
     `page`, never left for an agent to assume of Clover, and what only code gives its
     parts for it is its `code`, each a code prop its part has (`catalog.test.ts`); one
-    with a `page` and no sample is listed with a note, never placed.
+    with a `page` and no sample is listed with a note, never placed. What is a prop of the
+    Root's, and so the Viewer's, is its `root` (`annotationNumbers`), which every layout
+    that answers the need then sets (`withRoot`, `layout.ts`).
   - A new word for a need (`capabilities.ts`): first ask what else a person means by it,
     at a library, a museum or an archive, or of Clover itself ("can I use it with
     WordPress" is no question of rights), as that says where it goes.

@@ -240,9 +240,9 @@ test("the part sheets together, but those loaded with their code, declare what s
 
 /*
  * A recording's, a Scene's, a map's, a vertical slider's, the pager's, the Panel's
- * sections' and a Canvas's hotspots' sheets, and those several share, load with the code
- * that draws what they style (`lazySheets`): each a module of what its part sheet holds,
- * which every module that draws any of it adopts as it loads.
+ * sections', a Canvas's hotspots' and their numbers' sheets, and those several share, load
+ * with the code that draws what they style (`lazySheets`): each a module of what its part
+ * sheet holds, which every module that draws any of it adopts as it loads.
  */
 test("each part sheet loaded with its code is its file's, adopted where it draws", async () => {
   assert.deepEqual(LAZY.sort(), [
@@ -256,6 +256,7 @@ test("each part sheet loaded with its code is its file's, adopted where it draws
     "items-vertical",
     "map",
     "media",
+    "numbers",
     "pager",
     "placeholder",
     "rows",
@@ -674,6 +675,11 @@ const DRAWN_APART = [
    * draws Items too, never does.
    */
   /\[data-orientation=vertical\]/,
+  /*
+   * A hotspot has a number, or is marked from a list of joined ones, only by the numbers'
+   * own code, which brings their sheet and hands it these (`Canvas/numbers/Numbers.tsx`).
+   */
+  /\[data-(?:number|marked=all)/,
 ];
 /** The package's modules, the elements' own and tests left out. */
 const sourcesOf = (dir) =>
@@ -840,8 +846,8 @@ test("a part names the sheets of the parts it draws inside it", () => {
   const inside = writtenBy(partsDrawing({ inside: true }));
   const needed = new Set();
   for (const part of Object.keys(GROUPS)) {
-    // A sheet extending a part comes with that part's code, wherever it draws, and a
-    // shared one with each of its owners' ("every module that draws…").
+    // A sheet extending a part comes with that part's code, wherever it draws, after that
+    // part's, and a shared one with each of its owners' ("every module that draws…").
     if (part === "core" || EXTENDING[part] || part in SHARED) continue;
     for (const { selector } of rulesIn(read(`styles/${part}.css`))) {
       const classes = [...classesOf(selector)];
@@ -849,6 +855,7 @@ test("a part names the sheets of the parts it draws inside it", () => {
       for (const [other, names] of inside)
         if (
           other !== part &&
+          EXTENDING[other] !== part &&
           classes.every((name) => names.has(name)) &&
           !classes.every((name) => own.get(other)?.has(name))
         )

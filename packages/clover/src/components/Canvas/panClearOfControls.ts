@@ -88,13 +88,14 @@ export function panClearOfControls(
     );
     return [{ side, top, right, bottom, left }];
   });
-  // A point's marker is a fixed size, and may be larger than the box it is pinned to.
+  // A point's marker is a fixed size, and may be larger than the box it is pinned to; and
+  // a number, a point's marker too, stands outside its box.
   const boxes = [
     hotspot,
-    hotspot.querySelector(".clover-canvas-annotation-point"),
-  ]
-    .filter((node): node is Element => Boolean(node))
-    .map((node) => node.getBoundingClientRect());
+    ...hotspot.querySelectorAll(
+      ".clover-canvas-annotation-point, .clover-canvas-annotation-number",
+    ),
+  ].map((node) => node.getBoundingClientRect());
   const own = {
     top: Math.min(...boxes.map((box) => box.top)),
     right: Math.max(...boxes.map((box) => box.right)),

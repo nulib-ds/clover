@@ -3,11 +3,11 @@ import { cspNonce } from "./cspNonce";
 /**
  * A part sheet that loads with its part's code rather than in styles.css: a recording's,
  * a Scene's, a map's, a vertical slider's, the pager's, the Panel's sections', a Canvas's
- * hotspots' and placeholder's, and those several share, the sections' rows and the
- * language codes (`lazySheets`, `SHARED`, `build/clover-sheets.mjs`). The package's
- * build calls this from the modules that draw
- * what the sheet styles, so the sheet is in the page before anything they draw, and a
- * page that draws none of them loads none of it. Package code calls it only for
+ * hotspots', their numbers' and its placeholder's, and those several share, the sections'
+ * rows and the language codes (`lazySheets`, `SHARED`, `build/clover-sheets.mjs`). The
+ * package's build calls this from the modules that draw what the sheet styles, so the
+ * sheet is in the page before anything they draw, and a page that draws none of them loads
+ * none of it. Package code calls it only for
  * MapLibre's stylesheet (`components/Map/sheet.ts`), and imports no CSS: the docs and the
  * tests take styles.css whole.
  *

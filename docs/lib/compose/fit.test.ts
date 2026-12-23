@@ -101,6 +101,34 @@ describe("fit", () => {
     });
   });
 
+  it("numbers the annotations where that was asked for and the resource has some", () => {
+    const asked = (structure: Structure, ...needs: string[]) => {
+      const fitted = fit({ needs, structures: [structure] });
+      if (!fitted.ok) throw new Error(fitted.says);
+      return fitted;
+    };
+    const numbered = asked(PAGED, "numbered annotations");
+    const plain = asked(PAGED, "annotations");
+    if (isViewer(numbered.layout) || isViewer(plain.layout))
+      throw new Error("Annotations are asked for beside the Body.");
+    expect(numbered.layout).toEqual({
+      ...plain.layout,
+      root: { ...plain.layout.root, annotationNumbers: true },
+    });
+    expect(holds(numbered.layout, 1).issues).toEqual([]);
+    expect(
+      asked(PAGED, "Default viewer", "numbered annotations").layout,
+    ).toEqual({
+      viewer: { template: "Default", props: { annotationNumbers: true } },
+    });
+    // With none, it is said not to be met, and nothing is set for it.
+    const none = asked(made(), "numbered annotations");
+    expect(none.unmet).toEqual([
+      { need: "numbered annotations", says: "It has no annotations." },
+    ]);
+    expect(JSON.stringify(none.layout)).not.toContain("annotationNumbers");
+  });
+
   it("says what it shows in its own words, never the resource's", () => {
     const fitted = fit({ needs: ["annotations"], structures: [PAGED] });
     if (!fitted.ok) throw new Error(fitted.says);
