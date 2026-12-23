@@ -12,6 +12,7 @@ import tocJson from "../../fixtures/iiif-cookbook/0024-book-4-toc.json";
 import commentJson from "../../fixtures/iiif-cookbook/0266-full-canvas-annotation.json";
 import { stubViewport } from "../../components/Canvas/testing/viewport";
 import { initCloverI18n } from "../../i18n";
+import { LOADING, loadCode } from "../testing/loadCode";
 import { tableOfContents } from "../../core/contents";
 
 type Listener = (detail?: unknown) => void;
@@ -62,7 +63,10 @@ vi.mock("../../lib/renderer", async (importOriginal) => ({
 }));
 
 let viewport: ReturnType<typeof stubViewport>;
-beforeAll(() => defineCloverElements({}));
+beforeAll(async () => {
+  defineCloverElements({});
+  await loadCode();
+}, LOADING);
 beforeEach(() => {
   initCloverI18n({ lng: "en" });
   viewport = stubViewport();

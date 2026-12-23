@@ -35,7 +35,7 @@ import { Measured } from "docs/components/Clover4/Measured";
       value: 240,
       min: 200,
       max: 480,
-      label: "Height of the box around Timeline, in pixels",
+      label: "Timeline height, in pixels",
     },
   ]}
 />
@@ -46,7 +46,20 @@ Plays the Presentation 4 Timeline you hand it, or loads one itself (`iiifContent
 Manifest gives its first Timeline). Inside a `Root`, given nothing, it plays the Root's
 view when that is a Timeline; [`Body`](/docs/body) draws a Timeline view with it. A
 Presentation 3 Canvas of sound alone is a Timeline once upgraded, so the Viewer plays one
-with it too. It fills its parent, so give the parent a height.
+with it too.
+
+<div data-code-flavor="react">
+
+It fills its parent, so give the parent a height.
+
+</div>
+
+<div data-code-flavor="web-components">
+
+It is as tall as `--clover-body-height`, `60vh` by default. Its `style` can give it another
+height.
+
+</div>
 
 It plays through [Canvas](/docs/canvas), with its transport, captions, chapters and
 annotations on the recording's time, as a player: the Timeline's label is its title and

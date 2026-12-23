@@ -1,6 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 
-import { serveIIIF } from "./fixtures";
+import { manifestOf, serveIIIF } from "./fixtures";
 
 /*
  * The information panel's Annotations, every Canvas's (`scope="all"`), in the Default
@@ -343,4 +343,58 @@ test("a linking hotspot, and its entry's link, go to the Canvas it links to", as
   await page.getByRole("button", { name: "Open", exact: true }).click();
   await expect(second).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("clover-canvas-viewport")).toBeFocused();
+});
+
+test("an annotation is listed once, and on the picture once, where both pages of a spread name its page", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "on a phone the panel floats over the strip");
+  await serveIIIF(page);
+  const manifest = manifestOf(3);
+  const [, left, right] = manifest.items;
+  const annotations = [
+    {
+      id: "https://fixtures.test/shared/page",
+      type: "AnnotationPage",
+      items: [left, right].map(({ id }, index) => ({
+        id: `https://fixtures.test/shared/${index + 1}`,
+        type: "Annotation",
+        motivation: "commenting",
+        body: {
+          type: "TextualBody",
+          value: `Note ${index + 1}`,
+          format: "text/plain",
+        },
+        target: `${id}#xywh=300,300,400,400`,
+      })),
+    },
+  ];
+  const address = "https://fixtures.test/shared.json";
+  await page.route(address, (route) =>
+    route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: {
+        ...manifest,
+        id: address,
+        behavior: ["paged"],
+        items: [
+          manifest.items[0],
+          { ...left, annotations },
+          { ...right, annotations },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/?content=${address}`);
+  await page.getByRole("button", { name: "Annotations" }).click();
+  await page.getByRole("option", { name: /Page 2/ }).click();
+  const list = page.locator(".clover-annotations");
+  await expect(list.getByRole("radio")).toHaveCount(2);
+  const picture = page.locator(".clover-canvas-annotation");
+  await expect(picture.first()).toBeAttached();
+  for (const name of ["Note 1", "Note 2"]) {
+    await expect(list.getByRole("radio", { name })).toHaveCount(1);
+    await expect(picture.getByRole("radio", { name })).toHaveCount(1);
+  }
 });

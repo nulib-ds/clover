@@ -12,6 +12,7 @@ import shapeJson from "../../fixtures/iiif-cookbook/0261-non-rectangular-comment
 import pagedJson from "../../fixtures/mocks/paged/manifest.json";
 import { stubViewport } from "../../components/Canvas/testing/viewport";
 import { initCloverI18n } from "../../i18n";
+import { LOADING, loadCode } from "../testing/loadCode";
 
 vi.mock("../../lib/renderer", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/renderer")>()),
@@ -36,7 +37,10 @@ vi.mock("../../lib/renderer", async (importOriginal) => ({
 const ASSETS = {};
 
 let viewport: ReturnType<typeof stubViewport>;
-beforeAll(() => defineCloverElements(ASSETS));
+beforeAll(async () => {
+  defineCloverElements(ASSETS);
+  await loadCode();
+}, LOADING);
 beforeEach(() => {
   initCloverI18n({ lng: "en" });
   viewport = stubViewport();

@@ -13,6 +13,7 @@ import { SEARCH_V2, manifest, v2Pages } from "../../fixtures/search";
 import { stubViewport } from "../../components/Canvas/testing/viewport";
 import { loadShutting, toPixels } from "../../components/Split/splitting";
 import { initCloverI18n } from "../../i18n";
+import { LOADING, loadCode } from "../testing/loadCode";
 
 vi.mock("../../lib/renderer", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/renderer")>()),
@@ -37,7 +38,10 @@ vi.mock("../../lib/renderer", async (importOriginal) => ({
 const ASSETS = {};
 
 let viewport: ReturnType<typeof stubViewport>;
-beforeAll(() => defineCloverElements(ASSETS));
+beforeAll(async () => {
+  defineCloverElements(ASSETS);
+  await loadCode();
+}, LOADING);
 beforeEach(() => {
   initCloverI18n({ lng: "en" });
   viewport = stubViewport();
@@ -65,11 +69,9 @@ describe("The panel and its tabs, as elements", () => {
   it("draws the sections Clover has data for, with no tabs of the page's", async () => {
     const element = root(`<clover-panel></clover-panel>`);
     const tablist = await within(element).findByRole("tablist");
-    const names = within(tablist)
-      .getAllByRole("tab")
-      .map((tab) => tab.textContent);
-    expect(names[0]).toBe("About");
-    expect(names).toContain("Contents");
+    // About first; the others once the panel has read what the Manifest holds.
+    await within(tablist).findByRole("tab", { name: "Contents" });
+    expect(within(tablist).getAllByRole("tab")[0]).toHaveTextContent("About");
   });
 
   it("keeps to the sections its sections attribute names, and says them as labels asks", async () => {
@@ -79,11 +81,13 @@ describe("The panel and its tabs, as elements", () => {
     const tablist = await within(element).findByRole("tablist");
     // Those two, in Clover's order, with no About: this Manifest has Ranges and
     // annotations.
-    expect(
-      within(tablist)
-        .getAllByRole("tab")
-        .map((tab) => tab.textContent),
-    ).toEqual(["Chapters", "Annotations"]);
+    await waitFor(() =>
+      expect(
+        within(tablist)
+          .getAllByRole("tab")
+          .map((tab) => tab.textContent),
+      ).toEqual(["Chapters", "Annotations"]),
+    );
   });
 
   it("says a section in the language its labels give, marked with it", async () => {

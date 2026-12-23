@@ -275,6 +275,26 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   It adds at most 0.1 kB gzip to what a page first loads.
 
+- **An annotation is listed once, and drawn once, where two Canvases name its page.** Where
+  both pages of a spread named one AnnotationPage, or a Canvas named one twice, each of its
+  annotations was in the list twice and on the picture twice. An entry pressed, or reached
+  with an arrow key, then marked its double as the one chosen, so assistive technology said
+  the entry in focus was not (WCAG 4.1.2). Each is there once now, on the Canvas it points
+  at, or on the first that names its page where its target names none. A Canvas's own copy
+  of a page still adds what it has of its own. Nothing to change.
+
+  It adds about 0.1 kB gzip to what a page first loads.
+
+- **Clover's MCP server says a Gallery's item was chosen, however soon it is pressed.**
+  The first item, pressed as the grid appeared, was told to the conversation as opened by
+  default, "the user has not selected an item". It is told as chosen now. Nothing to change.
+
+- **`CloverCanvasOptions` is declared for web components.** `@nulib/clover/web-components`'
+  types named it, as what `<clover-viewer>`'s `canvasOptions` takes, and declared it
+  nowhere, so a project with `skipLibCheck: false` failed to compile, and any other read it
+  as `any`. It is declared and exported now, and is React's, key for key. An option written
+  under a name Clover does not have is now reported.
+
 ## [4.16.6] - 2026-12-22
 
 ### Fixed

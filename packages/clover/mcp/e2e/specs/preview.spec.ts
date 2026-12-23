@@ -700,6 +700,58 @@ test.describe("a resource made in the conversation, as JSON", () => {
   });
 });
 
+test("says a Gallery's item was chosen, pressed the moment the grid appears", async ({
+  page,
+}) => {
+  // Its first Manifest is held until the page is ready to press.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await open(
+    page,
+    {
+      preview: {
+        resource: {
+          "@context": "http://iiif.io/api/presentation/3/context.json",
+          id: "https://iiif.example.org/made/collection",
+          type: "Collection",
+          label: { en: ["Two books, found"] },
+          items: [
+            { id: LOCAL_BOOK, type: "Manifest", label: { en: [BOOK_TITLE] } },
+            {
+              id: LOCAL_SECOND,
+              type: "Manifest",
+              label: { en: [SECOND_TITLE] },
+            },
+          ],
+        },
+      },
+    },
+    { [LOCAL_BOOK]: (route) => held.then(() => route.fallback()) },
+  );
+  await expect(app(page).getByText("Loading…")).toBeVisible();
+  // The first cell, whose Manifest the Root has opened behind the grid: pressed as it is
+  // drawn, before the viewer has said which Manifest that is.
+  await (
+    await appFrame(page)
+  ).evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const cell = document.querySelector<HTMLElement>('[role="option"]');
+      if (!cell) return;
+      observer.disconnect();
+      cell.click();
+    });
+    observer.observe(document, { childList: true, subtree: true });
+  });
+  answer();
+  await expect(app(page).getByRole("dialog")).toBeVisible();
+  await expect
+    .poll(() => displayedWork(page))
+    .toMatchObject({ type: "Manifest", label: BOOK_TITLE });
+  expect(await toldLast(page)).toMatch(
+    /^The user has navigated to this Manifest/,
+  );
+});
+
 test("opens the Gallery's lightbox on the host's ground, nothing behind it showing through", async ({
   page,
 }) => {

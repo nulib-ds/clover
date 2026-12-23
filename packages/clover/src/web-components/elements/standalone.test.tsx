@@ -13,6 +13,7 @@ import modelJson from "../../fixtures/iiif-cookbook/0608-mvm-3d-v4.json";
 import placesJson from "../../fixtures/iiif-cookbook/0240-navPlace-on-canvases.json";
 import { stubViewport } from "../../components/Canvas/testing/viewport";
 import { initCloverI18n } from "../../i18n";
+import { LOADING, loadCode } from "../testing/loadCode";
 
 vi.mock("../../lib/renderer", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/renderer")>()),
@@ -93,7 +94,10 @@ vi.mock("maplibre-gl", () => ({
 }));
 
 let viewport: ReturnType<typeof stubViewport>;
-beforeAll(() => defineCloverElements({}));
+beforeAll(async () => {
+  defineCloverElements({});
+  await loadCode();
+}, LOADING);
 beforeEach(() => {
   initCloverI18n({ lng: "en" });
   viewport = stubViewport();

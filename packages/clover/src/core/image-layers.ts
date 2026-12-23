@@ -1,4 +1,4 @@
-import { type AnnotationSet, readPage } from "./annotation-sets";
+import { type AnnotationSet, addEntries, readPage } from "./annotation-sets";
 import { parseAnnotationTarget } from "./annotations";
 import { choiceKey } from "./choice-key";
 import { isPainting } from "./painting";
@@ -83,7 +83,7 @@ function readLayers(canvas: Json, byId: Map<string, AnnotationSet>): void {
               };
               byId.set(id, set);
             }
-            set.entries.push(...entries);
+            addEntries(set, entries);
           }
         });
       });

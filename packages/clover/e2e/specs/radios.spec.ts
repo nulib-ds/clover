@@ -725,9 +725,9 @@ test.describe("a Transcript's cues", () => {
         [(await startOf(radios.first())) + 1, 1],
         [100_000, 0],
       ]) {
-        await page.evaluate((seconds) => {
-          const film = document.querySelector("video")!;
-          film.currentTime = seconds;
+        // Waited for: it takes the still's place once its code has loaded.
+        await page.locator("video").evaluate((film, seconds) => {
+          (film as HTMLVideoElement).currentTime = seconds;
           film.dispatchEvent(new Event("timeupdate"));
         }, seconds);
         await expect(radios.and(page.locator(":checked"))).toHaveCount(checked);
