@@ -201,6 +201,16 @@ export function pointerCame(event: { clientX: number; clientY: number }) {
 }
 
 /**
+ * A press here takes away what it is on, as joined numbers' list goes once one of it is
+ * picked: what lay beneath has only come under the pointer, until that moves, and takes
+ * nothing from the one picked.
+ */
+export function pointerRests(event: { clientX: number; clientY: number }) {
+  pointerAt = `${event.clientX},${event.clientY}`;
+  keysInUse();
+}
+
+/**
  * For the row around a radio, to spread on it: `say(true)` as the pointer comes to it or
  * focus does, and `say(false)` as either goes, while the row is the one pointed at
  * (`held`). A pointer that moves within a row it had only come to lie on points at it

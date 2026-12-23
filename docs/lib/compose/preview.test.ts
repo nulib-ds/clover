@@ -204,6 +204,18 @@ describe("planPreview", () => {
     });
   });
 
+  it("shows a capability that is the Root's to set with it set, in both flavors' code", () => {
+    const plan = planned({ capability: "numbered annotations" });
+    expect(plan).toMatchObject({
+      sample: "tagging",
+      layout: { root: { annotationNumbers: true } },
+    });
+    expect(code(plan)).toMatch(/<Clover\.Root[^>]* annotationNumbers\b/);
+    expect(textOf(codeLines(plan.tree, [], {}, "html"))).toMatch(
+      /<clover-root[^>]* annotation-numbers\b/,
+    );
+  });
+
   it("shows comparing over two samples, side by side, each titled", () => {
     const pair = [RESOURCES.wave, RESOURCES.fuji].map(publishedAddress);
     const plan = planned({ capability: "compare" });

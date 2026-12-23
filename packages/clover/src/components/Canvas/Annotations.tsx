@@ -10,6 +10,7 @@ import React, {
 import { createPortal } from "react-dom";
 
 import type { IIIFCanvas } from "./layout";
+import type { HotspotsState, NumberMark, NumberMarks } from "./numbers/Numbers";
 import { type TrackKey, annotationTargets, boxAt, orderKeys } from "./track";
 import type { SvgReader } from "./useSvgReader";
 import { readBodies } from "../../core/annotation-bodies";
@@ -292,12 +293,17 @@ interface AnnotationsProps {
    * track stands at its first region.
    */
   media?: HTMLMediaElement | null;
+  /**
+   * The annotations' numbers, where the page numbers them and once their code is there
+   * (`numbers/Numbers`), which draws them after the hotspots and says what each shows.
+   */
+  numbers?: ((hotspots: HotspotsState) => React.ReactNode) | null;
 }
 
 const area = ({ world }: PlacedAnnotation) => world.width * world.height;
 
 /** Whether `inner` lies wholly within `outer`. */
-const within = (inner: Rect, outer: Rect) =>
+export const within = (inner: Rect, outer: Rect) =>
   inner.x >= outer.x &&
   inner.y >= outer.y &&
   inner.x + inner.width <= outer.x + outer.width &&
@@ -384,16 +390,21 @@ const Annotations: React.FC<AnnotationsProps> = ({
   onSelect,
   onFollow,
   media,
+  numbers: drawNumbers,
 }) => {
+  // What each hotspot shows of the numbers, which their own code says as it places them.
+  const [marked, setMarked] = useState<NumberMarks | null>(null);
+  const numbers = drawNumbers ? marked : null;
   // Each hotspot's rank by size, largest first, and of two alike the later over the
-  // earlier (the sort is stable): the order they stack in.
+  // earlier (the sort is stable): the order they stack in, but as their numbers need.
   const rank = useMemo(() => {
     const ranks = new Map<PlacedAnnotation, number>();
-    [...placed]
-      .sort((a, b) => area(b) - area(a))
-      .forEach((entry, index) => ranks.set(entry, index));
+    const bySize = [...placed].sort((a, b) => area(b) - area(a));
+    (numbers?.stack(bySize) ?? bySize).forEach((entry, index) =>
+      ranks.set(entry, index),
+    );
     return ranks;
-  }, [placed]);
+  }, [numbers, placed]);
   const current = placed.find((entry) => entry.id === active);
   // The view's hotspots are one group of radios: one tab stop, the arrows between them.
   const group = useUniqueId();
@@ -443,26 +454,28 @@ const Annotations: React.FC<AnnotationsProps> = ({
   const elements = useRef(new Map<string, HTMLElement>());
   const now = useRef(new Map<string, Rect | null>());
   const written = useRef(new WeakMap<HTMLElement, string>());
-  const latest = useRef({ placed, current, depthOf });
-  latest.current = { placed, current, depthOf };
+  const latest = useRef({ placed, current, depthOf, numbers });
+  latest.current = { placed, current, depthOf, numbers };
   const remask = useCallback((only?: PlacedAnnotation) => {
-    const { placed, current, depthOf } = latest.current;
+    const { placed, current, depthOf, numbers } = latest.current;
     const at = (entry: PlacedAnnotation) => now.current.get(entry.id);
     const over = current && at(current) !== null ? current : undefined;
     const apply = (entry: PlacedAnnotation) => {
       const element = elements.current.get(entry.id);
       if (!element) return;
       const world = at(entry);
-      const mask =
+      const under =
         over &&
         entry !== over &&
         world !== null &&
         depthOf(entry) < placed.length
-          ? maskUnder(
+          ? ([
               { ...entry, world: world ?? entry.world },
               { ...over, world: at(over) ?? over.world },
-            )
+            ] as const)
           : null;
+      const cut = under && maskUnder(...under);
+      const mask = numbers ? numbers.beneath(element, cut, under) : cut;
       if ((written.current.get(element) ?? "") === (mask ?? "")) return;
       written.current.set(element, mask ?? "");
       if (mask) element.style.setProperty("--clover-annotation-mask", mask);
@@ -480,6 +493,7 @@ const Annotations: React.FC<AnnotationsProps> = ({
   const moved = useCallback(
     (entry: PlacedAnnotation, world: Rect | null) => {
       now.current.set(entry.id, world);
+      latest.current.numbers?.follow(entry, world);
       remask(entry);
     },
     [remask],
@@ -487,26 +501,43 @@ const Annotations: React.FC<AnnotationsProps> = ({
 
   return createPortal(
     <>
-      {placed.map((entry, index) => (
-        <AnnotationButton
-          key={`${entry.id}|${sceneVersion}`}
-          entry={entry}
-          // Without text of its own, named by its number, as the menu lists it.
-          name={entry.label ?? String(index + 1)}
-          lang={entry.label ? entry.lang : undefined}
-          depth={depthOf(entry)}
-          group={group}
-          register={register}
-          onMove={moved}
-          renderer={renderer}
-          active={active === entry.id}
-          selected={selected === entry.id}
-          onActivate={onActivate}
-          onSelect={onSelect}
-          onFollow={onFollow}
-          media={media}
-        />
-      ))}
+      {placed.map((entry, index) => {
+        const mark = numbers?.of(entry);
+        return (
+          <AnnotationButton
+            key={`${entry.id}|${sceneVersion}`}
+            entry={entry}
+            // Without text of its own, named by its number, as the menu lists it.
+            name={entry.label ?? String(mark?.number ?? index + 1)}
+            lang={entry.label ? entry.lang : undefined}
+            mark={mark}
+            depth={depthOf(entry)}
+            group={group}
+            register={register}
+            onMove={moved}
+            renderer={renderer}
+            active={active === entry.id}
+            selected={selected === entry.id}
+            onActivate={onActivate}
+            onSelect={onSelect}
+            onFollow={onFollow}
+            media={media}
+          />
+        );
+      })}
+      {drawNumbers?.({
+        id: group,
+        renderer,
+        placed,
+        media,
+        active,
+        selected,
+        hotspots: elements.current,
+        positions: now.current,
+        onActivate,
+        onSelect,
+        onMarks: setMarked,
+      })}
       {whole && (
         <WholeOutline
           key={sceneVersion}
@@ -556,12 +587,22 @@ const WholeOutline: React.FC<{
 let panning: Promise<typeof import("./panClearOfControls")> | undefined;
 const loadPanning = () => (panning ??= import("./panClearOfControls"));
 
+/** Brings what a key reached clear of them, unless focus has moved on meanwhile. */
+export function bringClear(renderer: CanvasRenderer, reached: HTMLElement) {
+  void loadPanning().then(({ panClearOfControls }) => {
+    if (reached.contains(document.activeElement))
+      panClearOfControls(renderer, reached);
+  });
+}
+
 const AnnotationButton: React.FC<{
   entry: PlacedAnnotation;
   /** Its accessible name, which its popover shows: its text, or its number. */
   name: string;
   /** The language of its text, for its name and its popover alike (WCAG 3.1.2). */
   lang?: string;
+  /** What it shows of the numbers, where the page numbers them. */
+  mark?: NumberMark;
   /** Where it stacks among the hotspots, higher over lower. */
   depth: number;
   /** Its radio's `name`, the view's hotspots' alike: one group, and one tab stop. */
@@ -581,6 +622,7 @@ const AnnotationButton: React.FC<{
   entry,
   name,
   lang,
+  mark,
   depth,
   group,
   register,
@@ -631,7 +673,12 @@ const AnnotationButton: React.FC<{
   const web = link && !link.canvasId && !link.manifestId ? link.id : undefined;
   const follow = link && !web && onFollow ? () => onFollow(entry) : undefined;
   // A Range's region's place too, as its popover shows it, in no language (WCAG 2.5.3).
-  const named = shownPlace ? `${name} ${shownPlace}` : name;
+  const placeNamed = shownPlace ? `${name} ${shownPlace}` : name;
+  // Its number first where it has one, as it is seen, unless that is its name.
+  const named =
+    mark && name !== String(mark.number)
+      ? `${mark.number} ${placeNamed}`
+      : placeNamed;
   const radio = radioPick({
     // Not there (one that follows a recording, away from its moment), it is not the one
     // checked: Tab passes over a group whose checked radio can take no focus (WebKit),
@@ -667,9 +714,11 @@ const AnnotationButton: React.FC<{
       data-track={entry.track ? "" : undefined}
       data-link={web || follow ? "true" : undefined}
       {...languageProps(lang)}
+      {...mark?.props}
       style={
         {
           "--clover-annotation-depth": depth,
+          ...mark?.props.style,
         } as React.CSSProperties
       }
       // Enter and leave, not over and out: the pointer crossing onto its own marker or
@@ -687,12 +736,7 @@ const AnnotationButton: React.FC<{
       // to the hotspot it focused), unless focus has moved on meanwhile. A pick or
       // `zoomToAnnotation` frames it anyway, as an arrow key's move does.
       onKeyUp={(event) => {
-        if (event.key !== "Tab") return;
-        const hotspot = event.currentTarget;
-        void loadPanning().then(({ panClearOfControls }) => {
-          if (hotspot.contains(document.activeElement))
-            panClearOfControls(renderer, hotspot);
-        });
+        if (event.key === "Tab") bringClear(renderer, event.currentTarget);
       }}
       onBlur={() => onActivate(null)}
       // A Tip longer than the Body scrolls, by the keys that scroll a box (WCAG 1.4.10):
@@ -730,10 +774,12 @@ const AnnotationButton: React.FC<{
           }}
         />
       )}
-      {entry.shape?.kind === "point" && (
+      {/* Its number marks a point in its place. */}
+      {entry.shape?.kind === "point" && !mark?.shown && (
         <span className="clover-canvas-annotation-point" aria-hidden="true" />
       )}
       {entry.shape?.kind === "svg" && <ShapeOutline svg={entry.shape.svg} />}
+      {mark?.shown}
       <Tip label={name} scrolls image={entry.image} after={shownPlace} />
     </Hotspot>
   );
@@ -857,30 +903,80 @@ function useFollow(
  * An SvgSelector's shapes, drawn to fill the hotspot: the viewBox is their box, so they
  * scale with the pinned element. Rebuilt from their read geometry, never the markup.
  *
- * Drawn three times over, for an outline in tones that reads over any picture: a dark
- * edge, a light line on it, and the accent mark the active hotspot shows on that.
+ * Outlined as a rectangle is, at rest and active (Mat, 2026-12-22: "treat this more like
+ * rectangles. they should be styled the same, both the outline and the hover/focus
+ * effects"): each of its lines a stroke down its edge, those on one side of it clipped to
+ * that side together, once for them all, as every shape is drawn again on each frame of a
+ * zoom; and one between them that is not, so the picture never shows through where they
+ * meet; and the picture around it dimmed, past its box by its hotspot, as a rectangle's
+ * is, and within that by a box of its own less the shape, which meets the other's edge with
+ * no seam. One with no inside, a line or an open path, has them all around it.
+ * `Annotations.css` says when each shows.
  */
 const ShapeOutline: React.FC<{ svg: SvgShape }> = ({ svg }) => {
-  const { x, y, width, height } = svg.box;
-  const shapes = svg.shapes.map(({ tag, attributes }, index) =>
-    React.createElement(tag, {
-      key: index,
-      ...attributes,
-      vectorEffect: "non-scaling-stroke",
-    }),
-  );
+  const id = useUniqueId();
+  const { x, y } = svg.box;
+  const width = Math.max(svg.box.width, 1);
+  const height = Math.max(svg.box.height, 1);
+  const { areas, lines } = svg;
+  const inside = `${id}-inside`;
+  const outside = `${id}-outside`;
+  const around = `${id}-around`;
+  // What is outside the shape, a few of its boxes around it: past every line's width.
+  const more = 9 * Math.max(width, height);
+  const beyond =
+    `M${x - more} ${y - more}h${width + 2 * more}v${height + 2 * more}` +
+    `h${-width - 2 * more}Z${areas}`;
+  const outline = (d: string, closed: boolean) => {
+    const line = (name: string) => (
+      <path data-line={name} d={d} vectorEffect="non-scaling-stroke" />
+    );
+    const within = (side: string) => (closed ? `url(#${side})` : undefined);
+    return (
+      <g data-open={closed ? undefined : ""}>
+        <g data-side="outside" clipPath={within(outside)}>
+          {line("dark")}
+          {line("accent")}
+        </g>
+        {line("edge")}
+        <g data-side="inside" clipPath={within(inside)}>
+          {line("light")}
+          {closed && line("border")}
+        </g>
+      </g>
+    );
+  };
   return (
-    <svg
-      className="clover-canvas-annotation-shape"
-      viewBox={`${x} ${y} ${Math.max(width, 1)} ${Math.max(height, 1)}`}
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <g>{shapes}</g>
-      <g>{shapes}</g>
-      <g>{shapes}</g>
-    </svg>
+    <>
+      <span
+        className="clover-canvas-annotation-around"
+        style={{ clipPath: `url(#${around})` }}
+      />
+      <svg
+        className="clover-canvas-annotation-shape"
+        viewBox={`${x} ${y} ${width} ${height}`}
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <clipPath id={inside}>
+          <path clipRule="evenodd" d={areas} />
+        </clipPath>
+        <clipPath id={outside}>
+          <path clipRule="evenodd" d={beyond} />
+        </clipPath>
+        {/* The same for a box of the page's, in parts of its width and height. */}
+        <clipPath id={around} clipPathUnits="objectBoundingBox">
+          <path
+            transform={`scale(${1 / width} ${1 / height}) translate(${-x} ${-y})`}
+            clipRule="evenodd"
+            d={beyond}
+          />
+        </clipPath>
+        {areas && outline(areas, true)}
+        {lines && outline(lines, false)}
+      </svg>
+    </>
   );
 };
 

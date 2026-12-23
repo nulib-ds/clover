@@ -16,12 +16,19 @@ import { languageProps } from "../i18n/direction";
  * Over several pages some of which are hidden, `mixed`: neither checked nor not, as a
  * native checkbox's `indeterminate` says to assistive technology (WCAG 4.1.2), its eye
  * struck halfway; a press hides them all, as it does from unchecked.
+ *
+ * Beside the eye, where the page numbers its annotations, one for their numbers alone
+ * (`numbers`; Mat, 2026-12-22: "add a control to toggle numbers on/off . it should be
+ * wherever the hide annotations are also toggleable"), drawn as a number is on the
+ * picture, filled, its figure cut from it ("I like D"); its outline, struck through, while
+ * they are hidden.
  */
 export function HideToggle({
   hidden,
   mixed = false,
   onChange,
   of,
+  numbers = false,
 }: {
   hidden: boolean;
   /** Some of what it hides is hidden, and some not. */
@@ -29,17 +36,25 @@ export function HideToggle({
   onChange: (hidden: boolean) => void;
   /** The id of what holds the label of the page it hides, where the page has one. */
   of?: string;
+  /** Hides the annotations' numbers, and not the annotations. */
+  numbers?: boolean;
 }) {
   const { t, langOf } = useCloverTranslation();
   const id = useUniqueId();
-  const key = of ? "annotationsHideTip" : "annotationsHide";
+  const key = numbers
+    ? "annotationsHideNumbers"
+    : of
+      ? "annotationsHideTip"
+      : "annotationsHide";
+  // The numbers' popover says which it hides, as the eye beside it says "Hide".
+  const tip = numbers ? key : "annotationsHideTip";
   // A property alone, never an attribute: set as it draws, and again after a press.
   const box = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
     if (box.current) box.current.indeterminate = mixed && !hidden;
   });
   return (
-    <label className="clover-hide">
+    <label className="clover-hide" data-hides={numbers ? "numbers" : undefined}>
       <input
         ref={box}
         type="checkbox"
@@ -62,8 +77,21 @@ export function HideToggle({
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        <path d="M32 256s80-144 224-144 224 144 224 144-80 144-224 144S32 256 32 256z" />
-        <circle cx={256} cy={256} r={68} />
+        {!numbers ? (
+          <>
+            <path d="M32 256s80-144 224-144 224 144 224 144-80 144-224 144S32 256 32 256z" />
+            <circle cx={256} cy={256} r={68} />
+          </>
+        ) : hidden ? (
+          <path d="M56 256a200 200 0 1 1 200 200H56zM212 216l48-36v152" />
+        ) : (
+          <path
+            fill="currentColor"
+            fillRule="evenodd"
+            stroke="none"
+            d="M32 256a224 224 0 1 1 224 224H72a40 40 0 0 1-40-40zM290 140h-34l-66 48 28 40 22-16v160h50z"
+          />
+        )}
         {hidden ? (
           <path d="M80 80l352 352" />
         ) : (
@@ -73,10 +101,7 @@ export function HideToggle({
       <span id={id} hidden {...languageProps(langOf(key))}>
         {t(key)}
       </span>
-      <Tip
-        label={t("annotationsHideTip")}
-        lang={langOf("annotationsHideTip")}
-      />
+      <Tip label={t(tip)} lang={langOf(tip)} />
     </label>
   );
 }

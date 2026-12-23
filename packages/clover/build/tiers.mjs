@@ -163,6 +163,8 @@ export const SURFACES = [
   "clover-template-document-step-preview",
   // How to move a view whose page keeps its gestures, over its Body.
   "clover-gesture-hint-text",
+  // An annotation's number, over the picture (`Canvas/numbers`).
+  "clover-canvas-annotation-number",
 ];
 
 /**
@@ -187,6 +189,8 @@ export const UNDERLAID = [
   // Split's, and the name a layout's own had before the Split drew it.
   "clover-split-scrim",
   "clover-template-scrim",
+  // The picture around an active shape, dimmed, the same way.
+  "clover-canvas-annotation-around",
   // The play button over a video's or a sound's still in Document: a mark with no words.
   "clover-template-document-play",
   // The dot on a section's button in Document's toolbar, for the page in view: a mark.
