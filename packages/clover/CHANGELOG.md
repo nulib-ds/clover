@@ -232,6 +232,13 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   With `useHasDownloads`, it adds next to nothing to what a page loads.
 
+- **`rotateUp` and `rotateDown` are typed for web components.** `<clover-body>` takes a
+  button of yours for a Scene's Rotate up and Rotate down (`controlButtons`), as React's
+  `Body` does, but `@nulib/clover/web-components`' types left both out of
+  `CloverControlButtons`, so a typed page that gave either failed to compile. Both are
+  declared now. A page that gives them has nothing to change, but for a
+  `// @ts-expect-error` over one, which TypeScript now reports as unused: take it out.
+
 - **Focus shows on Document's pages, and on an item of your own, in browsers without
   `:has()`.** Chrome and Edge before 105 and Firefox before 121 do not read that selector,
   and two controls had their focus ring by it alone: the page in view among Document's

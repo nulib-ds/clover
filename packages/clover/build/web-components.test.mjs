@@ -11,6 +11,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import ts from "typescript";
 
 import { SHEETS } from "./clover-sheets.mjs";
 import { manifestOf, readSpecs, typesOf } from "./custom-elements.mjs";
@@ -267,6 +268,44 @@ test("every method root.clover adds is in CloverRootApi", () => {
       `root.clover.${name} is not in CloverRootApi (build/web-components-api.d.ts): add its type`,
     );
   }
+});
+
+/*
+ * The page's own buttons in place of Clover's (`controlButtons`) are typed by hand there
+ * too, while the elements use every one they are given (`toControlButtons`): a key left
+ * out is a button that works and that a typed page cannot write (a Scene's `rotateUp` and
+ * `rotateDown` were, until 2026-12-22).
+ */
+test("CloverControlButtons names each control React's ControlButtons does, and no other", () => {
+  const REACT = "src/ui/controlButtons.ts";
+  const ELEMENTS = "build/web-components-api.d.ts";
+  const keysOf = (file, type) => {
+    const { statements } = ts.createSourceFile(
+      file,
+      readFileSync(join(root, file), "utf8"),
+      ts.ScriptTarget.Latest,
+    );
+    const declared = statements.find(({ name }) => name?.text === type);
+    const members = (declared?.type ?? declared)?.members;
+    assert.ok(members?.length, `${file} must declare ${type}, key by key`);
+    return members.map(({ name }) => name.text);
+  };
+  const react = keysOf(REACT, "ControlButtons");
+  const elements = keysOf(ELEMENTS, "CloverControlButtons");
+  const missing = react.filter((key) => !elements.includes(key));
+  assert.deepEqual(
+    missing,
+    [],
+    `CloverControlButtons (${ELEMENTS}) leaves out what ControlButtons (${REACT}) has: add ${missing
+      .map((key) => `\`${key}?: (control: CloverControl) => Element;\``)
+      .join(" and ")}`,
+  );
+  const unknown = elements.filter((key) => !react.includes(key));
+  assert.deepEqual(
+    unknown,
+    [],
+    `CloverControlButtons (${ELEMENTS}) has ${unknown.join(" and ")}, which ControlButtons (${REACT}) has not: add it there too, or take it out`,
+  );
 });
 
 test("the types and the manifest are the specs', every element, attribute and event", async () => {

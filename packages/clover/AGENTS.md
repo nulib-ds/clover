@@ -4616,10 +4616,11 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
     `CloverControlButtons`, the handle's geometry), structurally, importing nothing of
     React's, so a page of elements needs no React types; `custom-elements.mjs` puts it at
     the head of `index.d.mts`, beside `CloverCanvasHandle`, which it writes from the
-    handle's methods' docs. It is kept by hand (`web-components.test.mjs` checks only that
-    the interfaces are there): each hook `parts.ts` exports for parts of your own has its
-    `root.clover` method (`elements/api.ts`), and a method added there gets its line in
-    this file in the same change.
+    handle's methods' docs. It is kept by hand: each hook `parts.ts` exports for parts of
+    your own has its `root.clover` method (`elements/api.ts`), and a method added there, or
+    a key added to React's `ControlButtons` (`ui/controlButtons.ts`), gets its line in this
+    file in the same change. `web-components.test.mjs` fails until it does (a Scene's
+    `rotateUp` and `rotateDown` were left out until 2026-12-22).
   - **React's helpers on the elements.** `<clover-read-more>` (`elements/read-more.tsx`)
     is `ReadMore`'s box, and one hook works both (`useReadMore`, `ui/ReadMore.tsx`): it
     finds the text in the box, the first element that is not its button, marks it there,
