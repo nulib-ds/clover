@@ -99,16 +99,19 @@ test("a Markdown note's headings nest under the panel's, its lists are lists", a
   await expect(body.locator("ol")).toHaveAttribute("start", "3");
   await expect(body.locator("ol > li")).toHaveCount(2);
 
-  // Flush with the note's paragraphs; markers in the scale's `l`.
+  // `xs` from the heading over it and the next, and flush with them; markers in the
+  // scale's `l`.
   const list = await body.locator("ul").evaluate((ul) => {
     const style = getComputedStyle(ul);
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     return {
-      margin: parseFloat(style.marginTop) + parseFloat(style.marginBottom),
+      over: parseFloat(style.marginTop) / rem,
+      under: parseFloat(style.marginBottom),
       indent: parseFloat(style.paddingInlineStart) / rem,
     };
   });
-  expect(list.margin).toBe(0);
+  expect(list.over).toBeCloseTo(0.382, 2);
+  expect(list.under).toBe(0);
   expect(list.indent).toBeCloseTo(1.618, 2);
   // Their markers are drawn, the bullets a list's own though each entry is an item.
   await expect(body.locator("ul")).toHaveCSS("list-style-type", "disc");
