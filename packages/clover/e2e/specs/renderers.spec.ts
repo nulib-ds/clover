@@ -417,3 +417,290 @@ test("in Default, Tab goes through a renderer's frame and on", async ({
     /First in the frame → Last in the frame → .+ → After the Viewer$/,
   );
 });
+
+/*
+ * What its Body is given, the information panel's toggle while the panel is closed, shows
+ * over a view that a renderer of the page's shows, whatever the renderer does with it (N78,
+ * 2026-12-22; WCAG 2.1.1, 2.4.3). One that left it out, as the documented renderer does,
+ * left a panel once closed with nothing to open it, and focus on the page.
+ */
+test.describe("the information panel's toggle over a view a renderer shows", () => {
+  const toggle = (page: Page) =>
+    page.getByRole("button", { name: "More information" });
+  const panel = (page: Page) => page.locator(".clover-template-panel");
+
+  /** Whether it is open: beside the view, on the bar between; else over the view. */
+  const isOpen = async (page: Page, open: boolean) => {
+    await expect(toggle(page)).toHaveCount(1);
+    await expect(toggle(page)).toHaveAttribute("aria-expanded", String(open));
+    await expect(panel(page)).toBeVisible({ visible: open });
+  };
+
+  /** How far in it is from the Body's top end, and whether a press there is its own. */
+  const place = (page: Page) =>
+    toggle(page).evaluate((button) => {
+      const body = button.closest(".clover-body")!;
+      const box = body.getBoundingClientRect();
+      const { left, right, top, width, height } =
+        button.getBoundingClientRect();
+      return {
+        in: Math.round(
+          getComputedStyle(body).direction === "rtl"
+            ? left - box.left
+            : box.right - right,
+        ),
+        down: Math.round(top - box.top),
+        pressed: button.contains(
+          document.elementFromPoint(left + width / 2, top + height / 2),
+        ),
+      };
+    });
+  // Clover's inset (`l`, 1.618rem), where a Canvas's controls are.
+  const CORNER = { in: 26, down: 26, pressed: true };
+
+  for (const [scene, where] of [
+    ["viewer", "Default"],
+    ["gallery", "the Gallery's lightbox"],
+  ])
+    for (const renders of ["still", "frame", "box"])
+      test(`the panel closed, it has focus at the view's top end, and opens the panel again (${where}, ${renders})`, async ({
+        page,
+        isMobile,
+      }) => {
+        test.skip(isMobile, "a keyboard's keys, the panel beside the view");
+        await serveIIIF(page);
+        await page.goto(`/?scene=${scene}&renders=${renders}&content=${ONE}`);
+        if (scene === "gallery") await page.getByRole("option").first().click();
+        await isOpen(page, true);
+        await toggle(page).press("Enter");
+        await isOpen(page, false);
+        await expect(toggle(page)).toBeFocused();
+        expect(await place(page)).toEqual(CORNER);
+        await page.keyboard.press("Enter");
+        await isOpen(page, true);
+        await expect(toggle(page)).toBeFocused();
+      });
+
+  test("on a narrow page, where the panel starts closed, it opens over the view and closes again", async ({
+    page,
+  }) => {
+    await serveIIIF(page);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto(`/?scene=viewer&renders=still&content=${ONE}`);
+    await isOpen(page, false);
+    await toggle(page).click();
+    await isOpen(page, true);
+    await expect.poll(() => holds(page, ".clover-template-panel")).toBe(true);
+    // The panel lies over the view and what is over the view, and its close button too.
+    await page.getByRole("button", { name: "Close information panel" }).click();
+    await isOpen(page, false);
+    await expect(toggle(page)).toBeFocused();
+  });
+
+  test("it keeps its place from a view of Clover's to one a renderer shows, and back", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "the panel beside the view");
+    await serveIIIF(page);
+    await page.goto(`/?scene=viewer&renders=still&canvas=2&content=${PAGES}`);
+    await isOpen(page, true);
+    await toggle(page).click();
+    await isOpen(page, false);
+    const before = await place(page);
+    expect(before).toEqual(CORNER);
+    const body = page.locator(".clover-body");
+    for (const [name, renderer] of [
+      ["Page 2", "custom"],
+      ["Page 3", "canvas"],
+    ]) {
+      await page.getByRole("option", { name, exact: true }).click();
+      await expect(body).toHaveAttribute("data-renderer", renderer);
+      await isOpen(page, false);
+      expect(await place(page), name).toEqual(before);
+    }
+  });
+
+  for (const css of ["styles.css", "base.css"])
+    for (const dir of ["ltr", "rtl"])
+      test(`it is in the corner on the panel's side, over whatever the view raises (${css}, ${dir})`, async ({
+        page,
+        isMobile,
+      }) => {
+        test.skip(isMobile, "the panel beside the view");
+        await page.addInitScript((given) => {
+          addEventListener("DOMContentLoaded", () => {
+            document.documentElement.dir = given;
+          });
+        }, dir);
+        await serveIIIF(page);
+        await page.goto(
+          `/?scene=viewer&renders=still${css === "base.css" ? "&css=base" : ""}&content=${ONE}`,
+        );
+        await isOpen(page, true);
+        await toggle(page).click();
+        await isOpen(page, false);
+        expect(await place(page)).toEqual(CORNER);
+        // Between the view's top corners, a press is the view's own.
+        const box = (await page.locator(".clover-body").boundingBox())!;
+        expect(
+          await page.evaluate(
+            ([x, y]) => document.elementFromPoint(x, y)?.textContent,
+            [box.x + box.width / 2, box.y + 40],
+          ),
+        ).toBe("Nothing here takes focus.");
+      });
+
+  test("without the stylesheet, it lies over the view, and takes its press", async ({
+    page,
+  }) => {
+    await serveIIIF(page);
+    await page.goto(`/?scene=viewer&renders=still&css=0&content=${ONE}`);
+    await expect(toggle(page)).toHaveCount(1);
+    if ((await toggle(page).getAttribute("aria-expanded")) === "true")
+      await toggle(page).click();
+    await isOpen(page, false);
+    expect((await place(page)).pressed).toBe(true);
+    await toggle(page).click();
+    await isOpen(page, true);
+  });
+
+  test("a renderer that places it in a bar of its own shows the one, with focus", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "a keyboard's keys, the panel beside the view");
+    await serveIIIF(page);
+    await page.goto(`/?scene=viewer&renders=placed&content=${ONE}`);
+    await isOpen(page, true);
+    await toggle(page).press("Enter");
+    await isOpen(page, false);
+    await expect(page.locator(".bar").getByRole("button")).toBeFocused();
+    await expect(page.locator(".clover-canvas-controls")).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    await isOpen(page, true);
+    await expect(toggle(page)).toBeFocused();
+  });
+
+  test("as a renderer comes to place it, or places it no more, there is still one, and focus stays on it", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "a keyboard's keys, the panel beside the view");
+    await serveIIIF(page);
+    await page.goto(`/?scene=viewer&renders=late&content=${ONE}`);
+    await isOpen(page, true);
+    await toggle(page).press("Enter");
+    await isOpen(page, false);
+    await expect(toggle(page)).toBeFocused();
+    const bar = page.locator(".bar").getByRole("button");
+    for (const placed of [1, 0, 1]) {
+      await page.evaluate(() => dispatchEvent(new Event("bar")));
+      await expect(bar).toHaveCount(placed);
+      await isOpen(page, false);
+      await expect(toggle(page)).toBeFocused();
+    }
+    // Focus elsewhere is left where it is.
+    await after(page).focus();
+    await page.evaluate(() => dispatchEvent(new Event("bar")));
+    await expect(bar).toHaveCount(0);
+    await isOpen(page, false);
+    await expect(after(page)).toBeFocused();
+  });
+
+  /*
+   * Document's full viewer gives its Body a control too, its Map, whose map lies in the
+   * Body: in its box under the control, then expanded, over it.
+   */
+  test("Document's Map control opens its map over a page a renderer shows, expands it and puts it away", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "a keyboard's keys");
+    await serveIIIF(page);
+    await page.route("https://tiles.openfreemap.org/**", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "Access-Control-Allow-Origin": "*" },
+        body: JSON.stringify({ version: 8, sources: {}, layers: [] }),
+      }),
+    );
+    await page.goto(
+      "/?scene=document&renders=still&canvas=2&content=https://fixtures.test/0240-navPlace-on-canvases.json",
+    );
+    const column = page.locator(".clover-template-document-column");
+    const opens = page.locator(".clover-template-document-live-open");
+    await page.getByRole("option", { name: "Painting" }).click();
+    await expect(opens).toBeVisible();
+    await expect(column).not.toHaveAttribute("data-scrolling");
+    await opens.press("Enter");
+    await expect(column).toHaveAttribute("data-expanded");
+    const map = page.getByRole("button", { name: "Map", exact: true });
+    await map.press("Enter");
+    await expect(map).toHaveAttribute("aria-expanded", "true");
+    // A press on it is its own, whatever the view under it raises.
+    await page.getByRole("button", { name: "Expand map" }).click();
+    await expect(page.locator(".clover-geomap")).toHaveAttribute(
+      "data-status",
+      "ready",
+      { timeout: 30_000 },
+    );
+    // Expanded, its own controls are where the Body's was, which goes under it.
+    await expect(map).toHaveCount(0);
+    await page
+      .getByRole("button", { name: "Image", exact: true })
+      .click({ trial: true });
+    await page.getByRole("button", { name: "Collapse map" }).press("Enter");
+    await expect(map).toBeVisible();
+    const close = page.getByRole("button", { name: "Close", exact: true });
+    await close.click({ trial: true });
+    await close.press("Enter");
+    await expect(map).toHaveAttribute("aria-expanded", "false");
+    await expect(map).toBeFocused();
+  });
+
+  // The same code under Preact; its renderers' box had the toggle in the other corner, and
+  // under a view that raises.
+  for (const dir of ["ltr", "rtl"])
+    test(`a <clover-viewer>'s is there alike (${dir})`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, "a keyboard's keys, the panel beside the view");
+      await serveIIIF(page);
+      await page.addInitScript(
+        ([content, given]) =>
+          addEventListener("DOMContentLoaded", () => {
+            document.documentElement.dir = given;
+            const viewer = document.createElement("clover-viewer");
+            viewer.setAttribute("iiif-content", content);
+            Object.assign(viewer, {
+              renderers: [
+                {
+                  match: () => true,
+                  render: (container: HTMLElement) => {
+                    const view = document.createElement("p");
+                    view.textContent = "Nothing here takes focus.";
+                    view.style.cssText =
+                      "position: absolute; inset: 0; z-index: 400; margin: 0; background: #888";
+                    container.append(view);
+                  },
+                },
+              ],
+            });
+            document.querySelector("main")!.replaceChildren(viewer);
+          }),
+        [ONE, dir],
+      );
+      await page.goto(ELEMENTS_URL);
+      await isOpen(page, true);
+      await toggle(page).press("Enter");
+      await isOpen(page, false);
+      await expect(toggle(page)).toBeFocused();
+      expect(await place(page)).toEqual(CORNER);
+      await page.keyboard.press("Enter");
+      await isOpen(page, true);
+      await expect(toggle(page)).toBeFocused();
+    });
+});
