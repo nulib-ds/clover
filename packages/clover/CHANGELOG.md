@@ -161,7 +161,7 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   With the other changes here, budgets raised to the next 50 B over what is measured
   (`build/size-budget.json`): the Default template 91,050 B gzip, Document 95,050 and the
-  Gallery 35,450; to first view, Default 107,100, Document 115,450, the Gallery 57,300, a
+  Gallery 35,450; to first view, Default 107,150, Document 115,450, the Gallery 57,300, a
   Canvas 54,350, a recording 58,200, a Scene 31,500 and a Map 53,400; before what they
   load on demand, a Canvas 46,950, a recording 30,600, a Scene 21,050 and a Map 28,000;
   `templates.css` 5,900, `base.css` 19,200 and `spacing.css` 4,750; `<clover-viewer>`
@@ -246,6 +246,15 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   player, and under `base.css`. Nothing to change.
 
   With the rings above, it adds next to nothing to what a page loads.
+
+- **Only the one chosen has a line in a contrast theme.** In Windows' contrast themes
+  (forced colors), every row of a recording's Chapters menu and of a menu of languages had
+  a line at its start, where only the one playing or in use should. Every tab of a Panel
+  had one under it, so the color of its line alone told the open tab from the rest (WCAG
+  1.4.1). Now the one chosen has its line, in the theme's highlight color, and the others
+  have none. Nothing to change.
+
+  It adds next to nothing to what a page loads.
 
 - **Focus is kept as full screen is left by its labeled button.** "Exit full screen", at
   the top left of a Canvas or a Scene in full screen, goes as full screen does, and

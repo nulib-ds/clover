@@ -433,7 +433,15 @@ button.clover-sections-scroll-next {
     background-color: Highlight;
   }
 
-  /* The chosen tab's line too: forced, every tab's transparent line is CanvasText. */
+  /*
+   * The tabs' lines too: forced, a transparent one is drawn solid, so the others' are the
+   * ground's, and the chosen tab is told by its line, not by the line's color alone (WCAG
+   * 1.4.1).
+   */
+  .clover-sections[data-layout="tabs"] button.clover-sections-button {
+    border-bottom-color: Canvas;
+  }
+
   .clover-sections[data-layout="tabs"]
     button.clover-sections-button[aria-selected="true"] {
     border-bottom-color: Highlight;

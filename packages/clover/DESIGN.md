@@ -411,7 +411,10 @@ The stylesheet's size is part of the design.
 
   In forced colors a row's tint is dropped, and every edge would be drawn in the text
   color, so the other rows' edges are set to `Canvas` and the current row's to
-  `Highlight`. The current row stays distinct with no color of Clover's own.
+  `Highlight`. The current row stays distinct with no color of Clover's own. A browser
+  does so to any see-through border kept for its room, so a menu's rows (Chapters,
+  languages) and the line under a Panel's tabs are set the same way
+  (`e2e/specs/forced-colors.spec.ts`).
 
 - **A state many parts share is decided once**, as custom properties on the part that
   owns it, and each reads them. The Canvas's controls are shown by a few rules in
