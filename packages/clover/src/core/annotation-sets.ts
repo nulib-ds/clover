@@ -143,6 +143,31 @@ export function readPage(
   return entries;
 }
 
+/** What each set filled from more than one page holds, by `keyOf`. */
+const held = new WeakMap<AnnotationSet, Set<string>>();
+
+/** An annotation as it is told from another: its id, and where it points. */
+const keyOf = ({ id, annotation, layer }: AnnotationEntry): string =>
+  JSON.stringify([id, annotation.target, layer?.key, layer?.item]);
+
+/**
+ * Adds a page's entries to its set, each annotation once, where it first comes. A page
+ * that several Canvases name, or one names twice, is met again at each, and an annotation
+ * whose target names no Canvas belongs to the first of them. A Canvas's own copy of the
+ * page may still add to it, an id used again for another target included.
+ */
+export function addEntries(set: AnnotationSet, entries: AnnotationEntry[]) {
+  let added = entries;
+  if (set.entries.length) {
+    let keys = held.get(set);
+    if (!keys) held.set(set, (keys = new Set(set.entries.map(keyOf))));
+    const before = keys;
+    added = entries.filter((entry) => !before.has(keyOf(entry)));
+    added.forEach((entry) => before.add(keyOf(entry)));
+  }
+  for (const entry of added) set.entries.push(entry);
+}
+
 /**
  * Whether an image a Canvas paints, or an item of a `Choice` it paints, carries
  * annotations of its own (Cookbook 0326), which the Root then reads (`image-layers.ts`).
@@ -214,7 +239,7 @@ export function selectManifestSets(manifest: Manifest | null): AnnotationSet[] {
           };
           byId.set(id, set);
         }
-        set.entries.push(...readPage(page, id, canvas.id));
+        addEntries(set, readPage(page, id, canvas.id));
       }
     }
     sets = [...byId.values()].filter((set) => set.entries.length);
@@ -299,9 +324,9 @@ function manifestCollection(
             canvasId: String(canvas.id),
             fetched: Array.isArray(page.items),
           })),
-          // In the pages' order: a page's set is listed where its Canvas first names it.
-          entries: own.flatMap(
-            ({ page }) => sets.find((set) => set.id === page.id)?.entries ?? [],
+          // In the pages' order: a page's set is listed where a Canvas first names it.
+          entries: [...new Set(own.map(({ page }) => page.id))].flatMap(
+            (pageId) => sets.find((set) => set.id === pageId)?.entries ?? [],
           ),
         };
       })()

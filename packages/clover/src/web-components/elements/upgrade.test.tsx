@@ -9,6 +9,7 @@ import { defineCloverElements } from "../define";
 import bookJson from "../../fixtures/iiif-cookbook/0009-book-1.json";
 import tocJson from "../../fixtures/iiif-cookbook/0024-book-4-toc.json";
 import { initCloverI18n } from "../../i18n";
+import { LOADING, loadCode } from "../testing/loadCode";
 
 const ASSETS = {};
 const BOOK = "Simple Manifest - Book";
@@ -19,6 +20,7 @@ type WithContent = HTMLElement & { iiifContent: unknown };
 /** A turn of the event loop: Preact renders in a microtask, effects after. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
+beforeAll(async () => void (await loadCode()), LOADING);
 beforeEach(() => {
   initCloverI18n({ lng: "en" });
 });

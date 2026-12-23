@@ -97,11 +97,14 @@ export async function loadAnnotationPages(
   return pages;
 }
 
-/** The pages as sets, one a page with something to list. */
+/** The pages as sets, one a page with something to list, and one for a page given twice. */
 export function setsOf(pages: LoadedPage[]): AnnotationSet[] {
   const sets: AnnotationSet[] = [];
+  const seen = new Set<string>();
   for (const { page, label } of pages) {
     const id = page.id ?? `added-${sets.length}`;
+    if (page.id && seen.has(id)) continue;
+    seen.add(id);
     const entries = readPage(page, id);
     if (entries.length) sets.push({ id, label, source: "added", entries });
   }

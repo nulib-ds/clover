@@ -34,7 +34,7 @@ import { LivePart, LiveRecipe } from "docs/components/Clover4/LiveExample";
       value: 420,
       min: 240,
       max: 640,
-      label: "Height of the box round Canvas, in pixels",
+      label: "Canvas height, in pixels",
     },
     { prop: "placeholder", value: true },
     { prop: "controls", value: true },
@@ -46,7 +46,20 @@ import { LivePart, LiveRecipe } from "docs/components/Clover4/LiveExample";
 
 Draws the Canvases you hand it, or loads one itself (`iiifContent`), with
 WebGL2, else Canvas2D. Inside a `Root`, given nothing to draw, it shows the Root's current
-view. It fills its parent, so give the parent a height.
+view.
+
+<div data-code-flavor="react">
+
+It fills its parent, so give the parent a height.
+
+</div>
+
+<div data-code-flavor="web-components">
+
+It is as tall as `--clover-body-height`, `60vh` by default. Its `style` can give it another
+height.
+
+</div>
 
 It is experimental: its API may change in any release. A plain wheel scrolls the page,
 unless `options.gestures.scrollToZoom` is on.
@@ -487,14 +500,13 @@ export default function MapControls() {
 ```
 
 ```html twin
-<div style="height: 450px">
-  <clover-canvas
-    id="map"
-    src="https://iiif.dc.library.northwestern.edu/iiif/3/2fb1e81a-9e24-420c-b224-0bfd6a279baf"
-    tiled
-    label="Map of the Township of Evanston, Cook County, Illinois"
-  ></clover-canvas>
-</div>
+<clover-canvas
+  id="map"
+  src="https://iiif.dc.library.northwestern.edu/iiif/3/2fb1e81a-9e24-420c-b224-0bfd6a279baf"
+  tiled
+  label="Map of the Township of Evanston, Cook County, Illinois"
+  style="height: 450px"
+></clover-canvas>
 <div id="controls">
   <button type="button" data-zoom="2">Zoom in</button>
   <button type="button" data-zoom="0.5">Zoom out</button>

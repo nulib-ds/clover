@@ -316,6 +316,84 @@ describe("trackDisplayed", () => {
     });
   });
 
+  it("says a Gallery's cell was chosen, though pressed before the one behind it was said", async () => {
+    const { displayed, last } = tracker({
+      [COLLECTION]: () => json(collection),
+      [SECOND]: () => json(manifest(SECOND, "Second")),
+    });
+    displayed.grid(true);
+    await displayed.fetch(COLLECTION);
+
+    displayed.grid(false);
+    await displayed.fetch(SECOND);
+    displayed.shows(SECOND);
+    expect(last()).toMatchObject({
+      source: "collection-selection",
+      work: { id: SECOND, label: "Second" },
+    });
+  });
+
+  it("says the same of a cell whose Manifest is on its way", async () => {
+    let answer: (response: Response) => void = () => {};
+    const said: Array<DisplayedWork | null> = [];
+    const displayed = trackDisplayed((next) => said.push(next), (async (
+      input: RequestInfo | URL,
+    ) =>
+      String(input) === COLLECTION
+        ? json(collection)
+        : new Promise<Response>((resolve) => {
+            answer = resolve;
+          })) as typeof fetch);
+    displayed.grid(true);
+    await displayed.fetch(COLLECTION);
+    const first = displayed.fetch(FIRST);
+
+    // Its own cell: nothing more is asked for, and what was on its way is what opens.
+    displayed.grid(false);
+    answer(json(manifest(FIRST, "First")));
+    await first;
+    displayed.shows(FIRST);
+    expect(said[said.length - 1]).toMatchObject({
+      source: "collection-selection",
+      work: { id: FIRST, label: "First" },
+    });
+  });
+
+  it("knows a Collection entered by a cell pressed before a Manifest was said", async () => {
+    const TOP = "https://api.example.org/collections?as=iiif";
+    const { displayed, last } = tracker({
+      [TOP]: () =>
+        json({
+          id: TOP,
+          type: "Collection",
+          label: { none: ["Every collection"] },
+          items: [
+            { id: COLLECTION, type: "Collection", label: collection.label },
+          ],
+        }),
+      [COLLECTION]: () => json(collection),
+      [FIRST]: () => json(manifest(FIRST, "First")),
+    });
+    displayed.grid(true);
+    await displayed.fetch(TOP);
+
+    displayed.grid(false);
+    await displayed.fetch(COLLECTION);
+    await displayed.fetch(FIRST);
+    displayed.shows(FIRST);
+    // The Collection was chosen. Its first Manifest opened by itself.
+    expect(last()).toMatchObject({
+      source: "collection-default",
+      work: { id: FIRST },
+    });
+
+    displayed.grid(true);
+    expect(last()).toMatchObject({
+      source: "collection-selection",
+      work: { id: COLLECTION },
+    });
+  });
+
   it("says the Gallery's grid shows a Collection entered from its lightbox, once it closes", async () => {
     const TOP = "https://api.example.org/collections?as=iiif";
     const { displayed, last } = tracker({

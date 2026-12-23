@@ -12,6 +12,7 @@ import bookJson from "../../fixtures/iiif-cookbook/0009-book-1.json";
 import { stubViewport } from "../../components/Canvas/testing/viewport";
 import { floatsOf } from "../../components/Split/floats";
 import { initCloverI18n } from "../../i18n";
+import { LOADING, loadCode } from "../testing/loadCode";
 
 vi.mock("../../lib/renderer", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/renderer")>()),
@@ -41,7 +42,10 @@ let width = 320;
 let viewport: ReturnType<typeof stubViewport>;
 // Restored by itself: restoring every mock would undo the renderer's too.
 let measured: { mockRestore(): void };
-beforeAll(() => defineCloverElements({}));
+beforeAll(async () => {
+  defineCloverElements({});
+  await loadCode();
+}, LOADING);
 beforeEach(() => {
   initCloverI18n({ lng: "en" });
   width = 320;
@@ -476,9 +480,11 @@ describe("a floating clover-split-pane with a clover-panel-toggle of the page's 
     const told = hears();
     await floated();
     expect(side().hidden).toBe(true);
-    await new Promise((done) => setTimeout(done, 50));
-    expect(document.querySelector(".clover-split-edge")).toBeNull();
-    expect(split()).not.toHaveAttribute("data-edges");
+    // The split draws one until the page's is there to stand in for it.
+    await waitFor(() => {
+      expect(document.querySelector(".clover-split-edge")).toBeNull();
+      expect(split()).not.toHaveAttribute("data-edges");
+    });
     expect(
       within(document.body).getAllByRole("button", { name: "Notes" }),
     ).toHaveLength(1);
@@ -500,6 +506,7 @@ describe("a floating clover-split-pane with a clover-panel-toggle of the page's 
     expect(told).toHaveBeenCalledTimes(2);
     expect(told).toHaveBeenLastCalledWith(false);
     await shut();
+    expect(document.querySelector(".clover-split-edge")).toBeNull();
   });
 
   it("tells its page once of a press made the moment it stands in for the split's own toggle", async () => {
@@ -653,10 +660,16 @@ describe("a clover-split with Clover's parts in its panes", () => {
       <clover-split-handle></clover-split-handle>
       <clover-split-pane id="side"><clover-panel></clover-panel></clover-split-pane>
     </clover-split>`);
+    // On the split's edge until the Body's controls are there to hold it.
+    await waitFor(() => {
+      expect(
+        document.querySelector(".clover-body button[aria-controls~=side]"),
+      ).not.toBeNull();
+      expect(document.querySelector(".clover-split-edge")).toBeNull();
+      expect(split()).not.toHaveAttribute("data-edges");
+    });
     const toggle = await canvasToggle("More information");
     expect(toggle.closest(".clover-body")).not.toBeNull();
-    expect(document.querySelector(".clover-split-edge")).toBeNull();
-    expect(split()).not.toHaveAttribute("data-edges");
     expect(side()).toHaveAttribute("data-float", "over");
     expect(toggle).toHaveAttribute("aria-controls", "side");
     // The pane that holds the Body stays, whatever else is in the row.

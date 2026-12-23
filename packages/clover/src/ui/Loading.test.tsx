@@ -1,9 +1,15 @@
 import React from "react";
-import { render } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 
 import { Loading } from "./Loading";
 
+/** Into the test, in milliseconds. */
 let now = 0;
+/**
+ * When the test began: long after the last, whose pass, ended as its Body left the page,
+ * would else be this one's to go on with (`lastEnded`, `loadingPass.ts`).
+ */
+let began = 0;
 const elapsedOf = (mark: Element | null) =>
   (mark as HTMLElement | null)?.style.getPropertyValue(
     "--clover-loading-elapsed",
@@ -26,11 +32,14 @@ const lines = (container: HTMLElement) =>
 
 beforeEach(() => {
   now = 0;
-  vi.spyOn(performance, "now").mockImplementation(() => now);
+  began += 3_600_000;
+  vi.spyOn(performance, "now").mockImplementation(() => began + now);
   vi.useFakeTimers();
 });
 
 afterEach(() => {
+  // On the test's own clock, before the page's is back.
+  cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });

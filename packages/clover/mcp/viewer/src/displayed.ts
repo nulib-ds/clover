@@ -307,10 +307,15 @@ export const trackDisplayed = (
       /*
        * A cell opened: what the lightbox shows is someone's choice. That includes the
        * Manifest the Root opened by default, which the first cell opens with nothing
-       * more to load, and so with nothing more said of it.
+       * more to load, and so with nothing more said of it. Pressed as the grid appears,
+       * before that Manifest is said, it is as much a choice: the Collection behind it no
+       * longer has a default to open. One entered by the press has its own, as it loads.
        */
-      if (next === "open" && current?.source === "collection-default")
-        current = { ...current, source: "collection-selection" };
+      if (next === "open") {
+        entered = false;
+        if (current?.source === "collection-default")
+          current = { ...current, source: "collection-selection" };
+      }
       gallery = next;
       report();
     },

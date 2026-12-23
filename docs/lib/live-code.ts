@@ -830,8 +830,41 @@ function width(tokens: Token[], context: Context) {
   }, 0);
 }
 
+/**
+ * The elements with a height of their own (`packages/clover/src/web-components/base.ts`):
+ * `--clover-body-height`, 60vh, or their style's. In React each part fills what holds it.
+ */
+const SIZED = new Set(["clover-canvas", "clover-timeline", "clover-scene"]);
+
+/**
+ * A box that gives the one part in it a height and nothing else, as HTML writes it: where
+ * the part's element has a height of its own, that element with the box's, and no box.
+ */
+function withoutBox(box: CodeNode): CodeNode {
+  const [part, ...others] = box.children ?? [];
+  const [style, ...attrs] = box.attrs;
+  const held =
+    box.html === "div" &&
+    !box.key &&
+    part &&
+    !others.length &&
+    SIZED.has(part.html) &&
+    !part.when &&
+    !part.unless &&
+    !part.attrs.some((each) => each.style) &&
+    !attrs.length &&
+    style?.style?.length === 1 &&
+    style.style[0].name === "height";
+  if (!held) return box;
+  return {
+    ...part,
+    mark: part.mark || box.mark,
+    attrs: [...part.attrs, style],
+  };
+}
+
 function nodeLines(
-  node: CodeNode,
+  given: CodeNode,
   depth: number,
   context: Context,
   flavor: Flavor,
@@ -840,6 +873,7 @@ function nodeLines(
   around: string[] = [],
 ) {
   const html = flavor === "html";
+  const node = html ? withoutBox(given) : given;
   const marked = mark || node.mark;
   const parts = node.key ? [...around, node.key] : around;
   const own = parts.at(-1);
