@@ -13,6 +13,37 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Numbered annotations.** With `annotationNumbers`, each annotation has its number beside
+  it on the picture and before it in the Annotations list, as in the key to a group
+  portrait. Give it to a `Viewer` in any template, to a `Root`, or to a `Canvas` by itself.
+  As web components, it is `annotation-numbers`. It is off unless you ask for it.
+
+  ```jsx
+  <Viewer iiifContent={url} annotationNumbers />
+  ```
+
+  Numbers count from 1 in each view. In a spread they run on from one page to the next,
+  and the list puts both pages under one label. A number never covers its annotation.
+  Where numbers would overlap, one control stands for them, "1–3", and opens a list of
+  their annotations. A search's results have none. A toggle beside the eye hides the
+  numbers and leaves the annotations, and so does `clover.setNumbersHidden(true)` in a
+  control of your own.
+
+  `--clover-annotation-number-size` sets a number's size, and
+  `--clover-annotation-number-gap` its space from its annotation. A server's page that
+  imports Clover's sheets one at a time takes `styles/numbers.css` after
+  `styles/hotspots.css`.
+
+  The agent tools give it where a need asks for it: "number the people in this group
+  portrait". Their budgets are raised (`mcp/build/size-budget.json`): the command
+  259,000 B, the service 252,000 B.
+
+  Its code is 10.3 kB gzip, and loads only where a page asks for the numbers. With the
+  changes below, a page without them loads next to nothing more for a template in React,
+  0.3 kB for a Canvas or a recording by itself, 0.4 kB for `<clover-viewer>`, and 1.2 kB
+  for the Annotations list, or 1.3 kB as a web component. `base.css`, which holds the
+  structure of every part, is 1.4 kB larger.
+
 - **`useHasDownloads`.** Whether `Download` has a file to list: a `rendering` of the
   Manifest, or of a Canvas in view, at an address Clover follows. A layout of your own can
   ask it first, and leave out the button or heading that would hold an empty list. Asking
@@ -30,7 +61,25 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   arrow keys choose as they do in Clover's own menus, and the focus shows in Safari too. A
   copy of the Document template takes it from `@nulib/clover` with the rest.
 
+### Changed
+
+- **An annotation on an SVG shape looks as one on a rectangle does.** Its shape (an
+  `SvgSelector`) has a rectangle's lines now, at rest and as it is pointed at, focused or
+  picked, and the picture around it dims with it. Nothing to change, unless a stylesheet
+  of yours sets the strokes in `.clover-canvas-annotation-shape`: they are paths now, each
+  named by its `data-line`.
+
+- **The Annotations list shows the Canvases in view by weight.** Their label is bold, and
+  the others regular and gray, where a line in the accent stood at its start. Nothing to
+  change.
+
 ### Fixed
+
+- **Annotations leave the picture clear in a contrast theme.** In Windows' contrast themes
+  (forced colors), the space between an annotation on the picture and its popover was
+  painted solid, a band as wide as the popover, and an annotation on an SVG shape had a
+  box around it. Both are clear now, and the popover's edge goes round its words alone.
+  Nothing to change.
 
 - **No stray Tab stops in Firefox.** Firefox makes a Tab stop of any box that scrolls, and
   so of Document's column of pages and its thumbnails, a strip of items, a menu longer
@@ -67,14 +116,14 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   0.3 kB to Document in React, and next to nothing elsewhere.
 
   With the other changes here, budgets raised to the next 50 B over what is measured
-  (`build/size-budget.json`): the Default template 91,050 B gzip, Document 95,150 and
-  the Gallery 35,300; to first view, Default 107,250, Document 115,650, the Gallery
-  57,250, a Canvas 54,000, a recording 57,900, a Scene 31,500 and a Map 53,350; before
-  what they load on demand, a Canvas 46,850, a recording 30,550, a Scene 21,050 and a
-  Map 28,000; `styles.css` 13,400, `templates.css` 5,900, `base.css` 17,850 and
-  `spacing.css` 4,700; `<clover-viewer>` 143,300, 164,300 in Document and 146,900 in the
-  Gallery, its own entry 118,550; the composed and layout pages 116,200 and 141,200; and
-  a `<clover-canvas>` alone 99,000.
+  (`build/size-budget.json`): the Default template 91,150 B gzip, Document 95,250 and
+  the Gallery 35,350; to first view, Default 107,350, Document 115,750, the Gallery
+  57,350, a Canvas 54,350, a recording 58,200, a Scene 31,500 and a Map 53,400; before
+  what they load on demand, a Canvas 46,950, a recording 30,600, a Scene 21,050 and a
+  Map 28,000; `styles.css` 13,400, `styles/core.css` 8,500, `templates.css` 5,900,
+  `base.css` 19,300 and `spacing.css` 4,700; `<clover-viewer>` 143,700, 164,700 in
+  Document and 147,300 in the Gallery, its own entry 118,700; the label, composed and
+  layout pages 39,150, 116,600 and 141,600; and a `<clover-canvas>` alone 99,150.
 
 - **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
   Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved
@@ -177,6 +226,15 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   player, and under `base.css`. Nothing to change.
 
   With the rings above, it adds next to nothing to what a page loads.
+
+- **Only the one chosen has a line in a contrast theme.** In Windows' contrast themes
+  (forced colors), every row of a recording's Chapters menu and of a menu of languages had
+  a line at its start, where only the one playing or in use should. Every tab of a Panel
+  had one under it, so the color of its line alone told the open tab from the rest (WCAG
+  1.4.1). Now the one chosen has its line, in the theme's highlight color, and the others
+  have none. Nothing to change.
+
+  It adds next to nothing to what a page loads.
 
 - **Focus is kept as full screen is left by its labeled button.** "Exit full screen", at
   the top left of a Canvas or a Scene in full screen, goes as full screen does, and

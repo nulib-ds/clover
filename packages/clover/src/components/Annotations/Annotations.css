@@ -41,9 +41,13 @@
   margin-inline-end: calc(-1 * var(--clover-space-xs));
 }
 
-/* After the languages, which take the room before them. */
-.clover-annotations-languages + .clover-hide {
+/* After the languages, which take the room before them, or after the numbers' toggle. */
+:is(.clover-annotations-languages, .clover-hide) + .clover-hide {
   margin-inline-start: 0;
+}
+
+.clover-annotations-set-header > .clover-hide:not(:last-child) {
+  margin-inline-end: 0;
 }
 
 /*
@@ -54,11 +58,13 @@
  * toggle leaves.
  */
 .clover-annotations-set:has(
-    > .clover-annotations-set-header > .clover-hide:hover
+    > .clover-annotations-set-header > .clover-hide:not([data-hides]):hover
   )
   .clover-annotations-entry:not(.clover-annotations-place),
 .clover-annotations-set:has(
-    > .clover-annotations-set-header > .clover-hide input:focus-visible
+    > .clover-annotations-set-header
+      > .clover-hide:not([data-hides])
+      input:focus-visible
   )
   .clover-annotations-entry:not(.clover-annotations-place) {
   background-color: var(--clover-color-secondary-muted, #e6e8eb);
@@ -204,9 +210,10 @@ a.clover-annotations-link svg {
 /*
  * Every annotation (`scope="all"`): within a layer, each Canvas's annotations under its
  * label, `xs` over them, the Canvases `m` apart. A label is in the muted text at the
- * smaller size; the Canvases in view (`aria-current`) are marked by the accent's 3px
- * edge at their label's start, as a row is, and the text's color, so by more than
- * color (WCAG 1.4.1).
+ * smaller size. The Canvases in view (`aria-current`) are told by their label's weight,
+ * bold where the rest are not, and the text's color, so by more than color (WCAG 1.4.1),
+ * with no line of its own (Mat, 2026-12-22: "don't do a vertical line. make more subtle"),
+ * which a picked entry's edge under it met.
  */
 .clover-annotations-canvas {
   display: flex;
@@ -230,16 +237,13 @@ a.clover-annotations-link svg {
 
 .clover-annotations-canvas[aria-current="true"]
   > .clover-annotations-canvas-label {
-  padding-inline-start: var(--clover-space-s);
-  border-inline-start: 3px solid var(--clover-color-accent, #0065c3);
   color: var(--clover-color-primary, #1a1d1e);
 }
 
-@media (forced-colors: active) {
-  .clover-annotations-canvas[aria-current="true"]
-    > .clover-annotations-canvas-label {
-    border-inline-start-color: Highlight;
-  }
+.clover-annotations[data-scope="all"]
+  .clover-annotations-canvas:not([aria-current="true"])
+  > .clover-annotations-canvas-label {
+  font-weight: 400;
 }
 
 /*
@@ -276,4 +280,74 @@ a.clover-annotations-link svg {
     background-color: Canvas;
     color: CanvasText;
   }
+}
+
+/*
+ * Where the page numbers its annotations, a spread's are under one heading (Mat,
+ * 2026-12-10: "Head by spread"): between its pages' labels, the dot the Default template's
+ * header sets between a view's titles, muted as that one is.
+ */
+.clover-annotations-canvas-dot {
+  color: var(--clover-color-primary-muted, #26292b);
+}
+
+/*
+ * An entry's number, where the page numbers them (Mat, 2026-12-10), in the Annotations
+ * list and the Canvas's annotations menu alike, and never styled as the picture's (Mat:
+ * "right side menu items and items from annotations popover should not be styled the same.
+ * make it more subtle"; 2026-12-22: "style this a bit more. keep it subtle"): that one's
+ * shape, a comment's (`Canvas/numbers/Numbers.css`), as an outline alone, a little smaller,
+ * its figure muted, before the entry's picture and centered on it. As wide for one figure
+ * as for two, so what follows lines up down the list. It takes the accent while its entry
+ * is picked or pointed at, as the picture's does, and all of them do while the toggle that
+ * hides them is, as the entries light up for the eye beside it.
+ */
+.clover-annotations-number {
+  --clover-number-size: calc(var(--clover-text-xs) + var(--clover-space-s));
+  --clover-number-round: calc(var(--clover-number-size) / 2);
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: calc(2ch + 2 * var(--clover-space-2xs) + 2px);
+  height: var(--clover-number-size);
+  margin-block-start: calc(
+    (var(--clover-space-l) - var(--clover-number-size)) / 2
+  );
+  padding-inline: var(--clover-space-2xs);
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  border-radius: var(--clover-number-round) var(--clover-number-round)
+    var(--clover-number-round) var(--clover-radius, 3px);
+  color: var(--clover-color-primary-muted, #26292b);
+  font-size: var(--clover-text-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.clover-annotations-entry:is(
+    :hover,
+    [data-highlighted="true"],
+    [data-selected="true"]
+  )
+  > .clover-annotations-number {
+  border-color: var(--clover-color-accent, #0065c3);
+  color: var(
+    --clover-color-accent-text,
+    var(--clover-accent-text-fallback, var(--clover-color-accent, #0065c3))
+  );
+}
+
+/* Apart from the rule before it, which a browser without `:has()` keeps. */
+.clover-annotations-set:has(
+    > .clover-annotations-set-header > [data-hides]:hover,
+    > .clover-annotations-set-header > [data-hides] > input:focus-visible
+  )
+  .clover-annotations-number {
+  border-color: var(--clover-color-accent, #0065c3);
+  color: var(
+    --clover-color-accent-text,
+    var(--clover-accent-text-fallback, var(--clover-color-accent, #0065c3))
+  );
 }

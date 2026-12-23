@@ -13,6 +13,10 @@ import {
   selectHiddenSets,
 } from "../../core/annotation-sets";
 import { selectAnnotationPages } from "../../core/annotation-pages";
+import {
+  selectAnnotationNumbers,
+  viewKeys,
+} from "../../core/annotation-numbers";
 import { usePagesReached } from "../../react/usePagesReached";
 import { ListEnd } from "../../ui/ListEnd";
 import { annotationName } from "../../core/annotation-name";
@@ -280,6 +284,15 @@ interface Sheet {
 }
 
 /**
+ * Sheets listed under one heading: one alone, or a view's where numbers count by view
+ * (`view`, its place in the sequence, by which it is named).
+ */
+interface SheetGroup {
+  sheets: Sheet[];
+  view?: number;
+}
+
+/**
  * Every annotation by the Canvas it is on, in reading order, whatever page it was
  * published on and whatever it is for (Mat, 2026-11-16: "don't organize by motivation.
  * always just organize by sheet"; by layer, the pages sharing a label, from 2026-10-19):
@@ -487,13 +500,6 @@ const AnnotationSheets = forwardRef<
     [manifestLabel, language],
   );
   /*
-   * By Canvas only where there are Canvases to tell apart: every Canvas's, where the
-   * Manifest has several or some are another's; the view's, where it shows several.
-   */
-  const grouped = all
-    ? canvases.length > 1 || elsewhere.named
-    : sheets.length > 1;
-  /*
    * The sets its one toggle hides from the Canvas: none where it lists georeferenced
    * images alone, which the Canvas never draws (the map lays them).
    */
@@ -521,6 +527,54 @@ const AnnotationSheets = forwardRef<
     : startingLanguage(languages, offered?.chosen ?? language, picked);
   const choice = Boolean(chosen && !follows);
   const root = useRef<HTMLElement | null>(null);
+  /*
+   * Where the page numbers its annotations (the Root's `annotationNumbers`), each entry's
+   * number beside it, the one its hotspot shows (`core/annotation-numbers.ts`; Mat,
+   * 2026-12-10: "each spread should have numbers in the view, and also in the annotations
+   * list"), and at the list's head a toggle for them all.
+   */
+  const { clover, annotationNumbers } = useClover("Annotations");
+  const numbers = useCloverSelector((state) =>
+    annotationNumbers
+      ? selectAnnotationNumbers(state.manifest, state.addedSets)
+      : null,
+  );
+  const numbersHidden = useCloverSelector((state) => state.numbersHidden);
+  /*
+   * Numbers count by view, so the sheets of one view, a spread's pages, are one group
+   * under one heading (`viewKeys`; Mat, 2026-12-10: "Head by spread"); without them each
+   * sheet is a group of its own.
+   */
+  const views = useCloverSelector(
+    (state) => selectSequence(state.manifest).views,
+  );
+  const groups = useMemo((): SheetGroup[] => {
+    if (!annotationNumbers) return sheets.map((sheet) => ({ sheets: [sheet] }));
+    const viewIn = viewKeys({ canvases, views });
+    const each: SheetGroup[] = [];
+    let last: number | string | undefined;
+    for (const sheet of sheets) {
+      const view = viewIn(sheet.canvasId);
+      if (each.length && view === last)
+        each[each.length - 1].sheets.push(sheet);
+      else
+        each.push({
+          sheets: [sheet],
+          view: typeof view === "number" ? view : undefined,
+        });
+      last = view;
+    }
+    return each;
+  }, [annotationNumbers, sheets, canvases, views]);
+  /*
+   * By Canvas only where there are Canvases to tell apart: every Canvas's, where the
+   * Manifest has several or some are another's; the view's, where it shows several.
+   * Where the groups are views, the same by view: a Manifest of one view (`continuous`
+   * Canvases) has no labels, as a Manifest of one Canvas has none, nor the view's list.
+   */
+  const grouped = all
+    ? (annotationNumbers ? views : canvases).length > 1 || elsewhere.named
+    : groups.length > 1;
   /*
    * Whether to leave the list where it is: it is not shown (a closed section's measures
    * as nothing, and scrolling to it would throw its pane about), or the reader is in the
@@ -601,6 +655,13 @@ const AnnotationSheets = forwardRef<
                 part="clover-annotations"
               />
             )}
+            {hideable && numbers && (
+              <HideToggle
+                numbers
+                hidden={numbersHidden}
+                onChange={clover.setNumbersHidden}
+              />
+            )}
             {hideable && (
               <HideToggle
                 hidden={hidden}
@@ -610,26 +671,52 @@ const AnnotationSheets = forwardRef<
             )}
           </div>
         )}
-        {sheets.map((sheet, index) => {
-          const entries = sheet.entries.filter((entry) =>
-            inLanguage(entry, chosen),
-          );
-          if (!entries.length && !sheet.places.length) return null;
+        {groups.map((group, index) => {
+          // Its sheets with something to list, each entry's place among the group's.
+          let before = 0;
+          const listed = group.sheets.flatMap((sheet) => {
+            const entries = sheet.entries.filter((entry) =>
+              inLanguage(entry, chosen),
+            );
+            if (!entries.length && !sheet.places.length) return [];
+            const from = before;
+            before += entries.length;
+            return [{ sheet, entries, from }];
+          });
+          if (!listed.length) return null;
+          const { canvasId } = listed[0].sheet;
           /*
            * On a Canvas of another Manifest the annotations name: named by that
            * Manifest's label, and its Canvas's where it has several.
            */
-          const there = elsewhere.of.get(sheet.canvasId);
+          const there = elsewhere.of.get(canvasId);
           // Beside other Manifests', this one's are named by its Manifest's label too.
-          const label = there
+          const lead = there
             ? there.label
             : elsewhere.named && title.text
-              ? canvases.length > 1 && sheet.label.text
-                ? [title, sheet.label]
-                : [title]
-              : [sheet.label];
+              ? [title]
+              : [];
+          /*
+           * Its sheet's label; where it is a view, its Canvases' labels, a spread's
+           * both, a page with nothing listed too, a dot between them, as the Default
+           * template's header names the view: each as the resource gives it.
+           */
+          const pages = (
+            group.view === undefined
+              ? listed.map(({ sheet }) => sheet.label)
+              : views[group.view].map((at) =>
+                  localize(canvases[at]?.label as LanguageMapLike, language),
+                )
+          ).filter((page) => page.text);
+          const label =
+            there || (lead.length && canvases.length < 2)
+              ? lead
+              : [...lead, ...pages];
           const labeled = grouped && Boolean(label[0]?.text);
-          const current = all && grouped && shown.includes(sheet.canvasId);
+          const current =
+            all &&
+            grouped &&
+            listed.some(({ sheet }) => shown.includes(sheet.canvasId));
           const labelId = `${id}-${index}`;
           /*
            * Each Canvas's annotations, a group named by its Canvas: never a region, which
@@ -639,9 +726,9 @@ const AnnotationSheets = forwardRef<
            */
           return (
             <div
-              key={sheet.canvasId}
+              key={canvasId}
               className="clover-annotations-canvas"
-              data-canvas={sheet.canvasId}
+              data-canvas={canvasId}
               role={labeled ? "group" : undefined}
               aria-labelledby={labeled ? labelId : undefined}
               aria-current={current ? "true" : undefined}
@@ -658,31 +745,55 @@ const AnnotationSheets = forwardRef<
                     ? label[0].text
                     : label.map((part, at) => (
                         <React.Fragment key={at}>
-                          {at > 0 && ", "}
+                          {at > lead.length ? (
+                            <>
+                              {" "}
+                              <span
+                                className="clover-annotations-canvas-dot"
+                                aria-hidden="true"
+                              >
+                                ·
+                              </span>{" "}
+                            </>
+                          ) : (
+                            at > 0 && ", "
+                          )}
                           <span {...languageProps(part.lang)}>{part.text}</span>
                         </React.Fragment>
                       ))}
                 </Label>
               )}
               <ol className="clover-annotations-list">
-                {sheet.places.map((place) => renderPlace(place, id, onMapId))}
-                {entries.map((entry, at) => (
-                  <AnnotationItem
-                    key={entry.id}
-                    entry={entry}
-                    canvas={canvasById.get(sheet.canvasId) ?? there?.canvas}
-                    index={at}
-                    // One group for the whole list: the arrow keys go on past a Canvas.
-                    name={id}
-                    // Headings in an entry's Markdown sit under its Canvas's label.
-                    headingLevel={labeled ? headingLevel + 1 : headingLevel}
-                    language={language}
-                    selected={entry.id === selected}
-                    highlighted={entry.id === highlighted}
-                    renderEntry={renderEntry}
-                    onSelect={onSelect}
-                    onHighlight={onHighlight}
-                  />
+                {listed.map(({ sheet, entries, from }) => (
+                  <React.Fragment key={sheet.canvasId}>
+                    {sheet.places.map((place) =>
+                      renderPlace(place, id, onMapId),
+                    )}
+                    {entries.map((entry, at) => (
+                      <AnnotationItem
+                        key={entry.id}
+                        entry={entry}
+                        canvas={
+                          canvasById.get(sheet.canvasId) ??
+                          elsewhere.of.get(sheet.canvasId)?.canvas
+                        }
+                        index={from + at}
+                        number={
+                          numbersHidden ? undefined : numbers?.get(entry.id)
+                        }
+                        // One group for the whole list: the arrow keys go on past a Canvas.
+                        name={id}
+                        // Headings in an entry's Markdown sit under its Canvas's label.
+                        headingLevel={labeled ? headingLevel + 1 : headingLevel}
+                        language={language}
+                        selected={entry.id === selected}
+                        highlighted={entry.id === highlighted}
+                        renderEntry={renderEntry}
+                        onSelect={onSelect}
+                        onHighlight={onHighlight}
+                      />
+                    ))}
+                  </React.Fragment>
                 ))}
               </ol>
             </div>
@@ -707,6 +818,7 @@ function AnnotationItem({
   entry,
   canvas,
   index,
+  number,
   name,
   headingLevel,
   language,
@@ -721,6 +833,8 @@ function AnnotationItem({
   canvas?: Record<string, any>;
   /** Its place in its list, which names it where it has no text. */
   index: number;
+  /** Its number, as its hotspot shows it, where the page numbers them. */
+  number?: number;
   /** The list's radio group. */
   name: string;
   /** The level of a Markdown body's first heading. */
@@ -733,7 +847,7 @@ function AnnotationItem({
   onHighlight: (id: string | null) => void;
 }) {
   const own = entryText(entry, language);
-  const text = own.text ? own : { text: String(index + 1) };
+  const text = own.text ? own : { text: String(number ?? index + 1) };
   // One on a recording's time (Cookbook 0103), or following it there (`xywh=…&t=…`), is
   // found there, from where it starts.
   const time = parseTime(entry.target.t);
@@ -741,8 +855,11 @@ function AnnotationItem({
   const picture = useRegionSource(entry, canvas);
   // Its radio's name: in another language than the page's, a hidden element's, which
   // carries it (WCAG 3.1.2).
+  const said = time ? `${formatTime(time.start)} ${text.text}` : text.text;
+  // Its number first where it shows, as it is seen (2.5.3), as its hotspot's and the
+  // Canvas's menu's.
   const named = useContainerName(
-    time ? `${formatTime(time.start)} ${text.text}` : text.text,
+    number && text.text !== String(number) ? `${number} ${said}` : said,
     text.lang,
   );
   return (
@@ -751,6 +868,7 @@ function AnnotationItem({
       data-entry={entry.id}
       data-selected={selected}
       data-highlighted={highlighted}
+      data-number={number}
       // Pointed at, or in focus: the Root's, so the Canvas marks it and names it.
       {...pointedAt(highlighted, (on) => onHighlight(on ? entry.id : null))}
       // A press anywhere on it but its links, which lead elsewhere, picks it.
@@ -771,6 +889,12 @@ function AnnotationItem({
           onPick: () => onSelect(entry.id),
         })}
       />
+      {/* Heard in its name, not twice. */}
+      {number !== undefined && (
+        <span className="clover-annotations-number" aria-hidden="true">
+          {number}
+        </span>
+      )}
       {/* What it marks, beside what it says, as the Canvas's menu shows it. */}
       <EntryContent
         start={time?.start}

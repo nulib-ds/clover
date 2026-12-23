@@ -341,7 +341,12 @@ button.clover-languages-button > .clover-languages-caret {
   font-weight: 600;
 }
 
+/* Forced, every row's edge would be drawn: the others' in the ground (`Panel/Rows.css`). */
 @media (forced-colors: active) {
+  .clover-languages-menu .clover-languages-option {
+    border-inline-start-color: Canvas;
+  }
+
   .clover-languages-menu .clover-languages-option[data-selected] {
     border-inline-start-color: Highlight;
   }

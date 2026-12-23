@@ -3,7 +3,9 @@ import {
   type Layout,
   type LayoutNode,
   MOST_BESIDE,
+  type Props,
   isViewer,
+  withRoot,
 } from "docs/lib/compose/layout";
 import {
   PART_SIDES,
@@ -22,6 +24,7 @@ import {
   needsWrong,
   hasNames,
   readNeeds,
+  rootFor,
 } from "docs/lib/compose/suggest";
 
 /**
@@ -375,6 +378,8 @@ export function fit({
   const unmet: NeedSaid[] = [];
   // Needs what the resource opens may meet, which this does not read (`unread`).
   const unknownHere: string[] = [];
+  // What the Root is given for the needs that are met, or that what it opens may meet.
+  const rootProps: Props = {};
   for (const { need, meanings } of meant) {
     let met = false;
     let maybe = false;
@@ -406,7 +411,7 @@ export function fit({
               ? texts.every((each) => each === texts[0])
                 ? texts[0]
                 : undefined
-              : name === "annotationCollections"
+              : name === "annotationCollections" || name === "annotationNumbers"
                 ? "annotations"
                 : isSide(name)
                   ? name
@@ -445,6 +450,7 @@ export function fit({
         else met = true;
       } else met = true;
     }
+    if (met || maybe) Object.assign(rootProps, rootFor(meanings));
     if (!met && maybe) unknownHere.push(need);
     else if (!met && why.length) unmet.push({ need, says: why[0] });
   }
@@ -524,7 +530,7 @@ export function fit({
       ok: true,
       rule,
       says: sentence(says),
-      layout: spaced(leveled(layout, level)),
+      layout: spaced(leveled(withRoot(layout, rootProps), level)),
       ...more,
       ...(unmet.length > 0 && { unmet }),
       ...(unknown.length > 0 && { unknown }),

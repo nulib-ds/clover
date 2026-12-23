@@ -105,6 +105,7 @@ unless `options.gestures.scrollToZoom` is on.
 | `highlightedAnnotation`  | `string \| null`                                     | —                                  | One to highlight, as pointing at it or focusing it in a list does: marked, its popover showing. It comes before the hotspot under the pointer.                          |
 | `onAnnotationActive`     | `(id: string \| null) => void`                       | —                                  | The hotspot hovered or focused, or `null`.                                                                                                                              |
 | `onAnnotationLink`       | `(link: { id, canvasId?, manifestId? }) => void`     | —                                  | A linking hotspot was pressed; in a `Root` or with `iiifContent`, followed for you.                                                                                     |
+| `annotationNumbers`      | `boolean`                                            | `false`, or the Root's             | Whether each has a number, beside its hotspot and in the annotations menu: [Numbered annotations](/docs/annotations#numbered-annotations).                              |
 | `animateAnnotations`     | `boolean`                                            | `false`                            | Glide to a picked annotation, rather than cut to it.                                                                                                                    |
 
 ### Video

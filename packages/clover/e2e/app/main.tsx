@@ -100,6 +100,8 @@ const host = params.get("host");
 if (host === "grid" || host === "flex")
   document.getElementById("app")!.dataset.host = host;
 const perView = Number(params.get("perView")) || undefined;
+/** Whether a Root, a Viewer or a Canvas alone numbers its annotations (`&numbers=1`). */
+const numbered = params.get("numbers") === "1";
 const headerParam = params.get("header");
 const header =
   headerParam === "false"
@@ -386,7 +388,11 @@ function Scene() {
       );
     case "composed":
       return (
-        <Clover.Root iiifContent={content} request={request}>
+        <Clover.Root
+          iiifContent={content}
+          request={request}
+          annotationNumbers={numbered}
+        >
           <Clover.Label as="h1" />
           <Clover.Body
             style={{ height: "60vh" }}
@@ -486,7 +492,11 @@ function Scene() {
     case "canvas":
       return (
         <div style={{ height: "60vh" }}>
-          <Clover.Canvas iiifContent={content} options={{ request }} />
+          <Clover.Canvas
+            iiifContent={content}
+            options={{ request }}
+            annotationNumbers={numbered}
+          />
         </div>
       );
     case "timeline":
@@ -516,6 +526,7 @@ function Scene() {
           request={request}
           renderers={renderers}
           template={Templates.Gallery}
+          annotationNumbers={numbered}
           panel={params.get("panel") !== "none"}
         />
       );
@@ -526,6 +537,7 @@ function Scene() {
           request={request}
           renderers={renderers}
           template={Templates.Document}
+          annotationNumbers={numbered}
           panelLayout={panelLayout}
           // Annotations among the pages too, not only in the full viewer (`&annotations=1`).
           defaultAnnotationsShown={
@@ -540,6 +552,7 @@ function Scene() {
           request={request}
           renderers={renderers}
           panelLayout={panelLayout}
+          annotationNumbers={numbered}
           header={header}
           panelSections={panelSections}
         />
