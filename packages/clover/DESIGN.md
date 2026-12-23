@@ -342,8 +342,8 @@ Worked examples, from the top of the Viewer down:
   2026-11-15: "we should be consistent"): at rest a dark edge and a light line, 3px in
   all; pointed at (on the map, its row, or its annotation beside it) 7px, the accent's
   3px between light lines at half strength; the place of a Canvas in view, the accent
-  whole, as its images are outlined and the Annotations list marks the Canvases in view;
-  chosen, whole and its area tinted with the accent (8%), as a row chosen in a panel is.
+  whole, as its images are outlined; chosen, whole and its area tinted with the accent
+  (8%), as a row chosen in a panel is.
   A point at rest is filled as an inactive control is, with the controls' dark fill
   (`--clover-color-control`) in a light ring and a dark edge, and so is a point on an
   image or on the seek bar (Mat, 2026-11-16: "inactive ones should be more of the dark
@@ -364,7 +364,18 @@ Worked examples, from the top of the Viewer down:
   around it dims a little. An annotation on a whole Canvas has the same line round that
   Canvas, one page of a spread, only while pointed at or picked, drawn within the
   Canvas's edge so the view's edge never cuts it, wherever a Body shows that Canvas, in
-  any template or layout (Mat, 2026-11-16).
+  any template or layout (Mat, 2026-11-16). A shape has a rectangle's lines, at rest and
+  active, and the picture around it dims as it does round a rectangle (Mat, 2026-12-22:
+  "treat this more like rectangles").
+- **An annotation's number**, where a page asks for them (`annotationNumbers`): on the
+  picture, a control's fill and glyph, `l` across, as Search's round buttons are, round
+  but for the corner by its annotation, which is squared, "almost like a comment" (Mat,
+  2026-12-22). It is `2xs` from its annotation and never over it, and as far from its
+  popover. A point has no box: its number is its marker, that corner on the point, turned
+  about it where the Body's edge would cut it off. In a list, the same shape an outline, `s` over its figure, muted, before the
+  entry's picture. Both take the accent as their annotation does. The list tells the
+  Canvases in view by their label's weight, bold where the rest are regular, with no line
+  of its own (Mat, 2026-12-22: "make more subtle").
 
 When a new part does not fit a row of the table, place it by asking what it belongs to,
 not by eye.
@@ -440,7 +451,8 @@ The stylesheet's size is part of the design.
   search's hits are not in the menu, which Search lists instead (N33). A layout that
   turns the menu off (`controls={{ annotations: false }}`) keeps the exception only with
   an `Annotations` list on the page. axe-core's `target-size` rule reports such
-  hotspots, as expected.
+  hotspots, as expected. Numbered (`annotationNumbers`), each has a target of 24px or more
+  whatever its region: its number, or the control that joins it to others.
 - **A toggle that is on** (a transport button's `aria-pressed`; none sets it since Repeat
   went in 4.6.0) shows a mark that hover and focus never draw: a 2px bar under the glyph,
   inset `s` from the sides and `2xs` from the bottom. It is a border, not a fill, because
@@ -575,11 +587,13 @@ does it faster.
   `xs` clear: it wraps to the room there is and moves in from the edge, so text spacing,
   zoom or a longer language never cut a name off (WCAG 1.4.10, 1.4.12).
 - **A hotspot's popover** wraps, no wider than the Body, and sits on the side of the
-  hotspot with more room. It is kept inside the Body, `xs` from its sides, and down clear
-  of the controls over it (Mat, 2026-11-01): `s` under the cluster or a navigator, `m`
-  over a recording's transport, else `xs` from the Body's top and foot. On a Body too
-  short for that, it may run under the controls, still `xs` inside the Body. Where
-  neither side has room, it moves over the hotspot. It shows for the active hotspot
+  hotspot with more room, or, where it is numbered, beside its number (Mat, 2026-12-22:
+  "can we bring this closer to the number?"). It is kept inside the Body, `xs` from its
+  sides, and down clear of the controls over it (Mat, 2026-11-01): `s` under the cluster
+  or a navigator, `m` over a recording's transport, else `xs` from the Body's top and
+  foot. On a Body too short for that, it may run under the controls, still `xs` inside the
+  Body. Where neither side has room, it moves over the hotspot.
+  It shows for the active hotspot
   without the pointer on it: the one picked, at once, and one whose entry is pointed at
   or holds the keyboard's focus in a list beside the Canvas or in its menu, after the
   moment a popover waits under the pointer (Mat, 2026-12-02: "keyboard focusing on

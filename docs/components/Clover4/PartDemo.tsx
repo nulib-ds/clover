@@ -6,6 +6,7 @@ import React from "react";
 import { type PartDemoResource, RESOURCES } from "docs/lib/part-demo-resources";
 import { useMapWorker } from "docs/lib/map-worker";
 import { MOCK_SEARCH } from "docs/lib/mock-search";
+import { useCanvasId } from "docs/lib/useCanvasId";
 import { useMock } from "docs/lib/useMock";
 
 /**
@@ -86,14 +87,19 @@ interface PartDemoProps {
   box?: string;
   /** The mock it reads. Default `paged`. */
   resource?: PartDemoResource;
-  /** A `Body` above it, for a part that follows the view (`of="canvas"`, a pager). */
-  body?: boolean;
+  /**
+   * A `Body` above it, for a part that follows the view (`of="canvas"`, a pager), or its
+   * props, plain values.
+   */
+  body?: boolean | Record<string, unknown>;
   /** The parts in a column this wide at the Body's start, rather than under it. */
   side?: string;
   /** The Body's height, in px. Default 320. */
   height?: number;
   /** The Root's own props, plain values: a `searchQuery` to run as it opens. */
   rootProps?: Record<string, unknown>;
+  /** The Canvas it opens on, by its label: the Root's `defaultCanvasId` in the code. */
+  canvas?: string;
 }
 
 const Live = dynamic(
@@ -115,7 +121,7 @@ const Live = dynamic(
         box?: string;
         iiifContent: string;
         request?: { fetch: typeof fetch };
-        body: boolean;
+        body: boolean | Record<string, unknown>;
         side?: string;
         height: number;
         rootProps?: Record<string, unknown>;
@@ -161,7 +167,12 @@ const Live = dynamic(
             }
           >
             {side && <div style={{ minHeight: 0 }}>{parts}</div>}
-            {body && <clover.Body style={{ height }} />}
+            {body && (
+              <clover.Body
+                {...(typeof body === "object" && body)}
+                style={{ height }}
+              />
+            )}
             {side ? null : box ? (
               <div style={{ height: box, overflowY: "auto" }}>{parts}</div>
             ) : (
@@ -187,17 +198,22 @@ export function PartDemo({
   side,
   height = 320,
   rootProps,
+  canvas,
 }: PartDemoProps) {
   const address = RESOURCES[resource];
   const remote = address.startsWith("https://");
   const mock = useMock(remote ? "" : address);
   const url = remote ? address : mock;
+  const canvasId = useCanvasId(url, canvas);
   // The mocks' searches are answered here, as the static site cannot read `?q=`.
   const request = MOCK_SEARCH;
   // A map draws its places only once the docs' MapLibre worker is set (`map-worker.ts`).
   const shown = parts ?? (part ? [{ part }] : []);
   const mapReady = useMapWorker(shown.some((each) => each.part === "Map"));
-  const ready = url && (mapReady || !shown.some((each) => each.part === "Map"));
+  const ready =
+    url &&
+    (!canvas || canvasId !== undefined) &&
+    (mapReady || !shown.some((each) => each.part === "Map"));
   return (
     // Its own box (`layout.css`), given up inside an example's frame.
     <div className="docs-part-demo">
@@ -211,7 +227,9 @@ export function PartDemo({
           body={body}
           side={side}
           height={height}
-          rootProps={rootProps}
+          rootProps={
+            canvasId ? { ...rootProps, defaultCanvasId: canvasId } : rootProps
+          }
         />
       )}
     </div>

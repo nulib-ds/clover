@@ -1,0 +1,722 @@
+/*
+ * The annotations' numbers on the picture, where the page numbers them
+ * (`annotationNumbers`; Mat, 2026-12-10). Loaded with their code (`Numbers.tsx`), after the
+ * hotspots' own (`Annotations.css`), which it goes on from.
+ *
+ * A number's size is Search's round buttons' in the Panel, its Previous, Next and search
+ * (`ui/Steps.css`, `ui/FieldPill.css`; Mat, 2026-12-10: "this is the one we should matching
+ * to"), `l`, never under 24px, and its gap to its box `2xs` (Mat, 2026-12-11: "2xs should
+ * be default"), but where a page sets its own, `--clover-annotation-number-size` and
+ * `--clover-annotation-number-gap`.
+ */
+.clover-canvas-annotation:is([data-number], [data-number-at]),
+.clover-canvas-annotation-joined {
+  --clover-number-size: var(
+    --clover-annotation-number-size,
+    max(24px, var(--clover-space-l))
+  );
+  --clover-number-gap: var(
+    --clover-annotation-number-gap,
+    var(--clover-space-2xs)
+  );
+}
+
+/*
+ * A numbered hotspot's popover is beside its number (Mat, 2026-12-22: "can we bring this
+ * closer to the number?"), as far from it as the number is from its box, and level with it,
+ * so the two read as one, over the box or under it; and beside a number at the box's own
+ * side, over the box from the end by the number. So wherever the Body's edge holds it, it
+ * never covers the number it names.
+ *
+ * It is after the number, or before one at its box's right, and on the other side where
+ * there is too little room for it on that one and more on the other (`-turn`, all or
+ * nothing). Where the number is across the Body is `-x`, and how wide, `--clover-number-width`
+ * where it is longer than round, or joined to others.
+ */
+.clover-canvas-annotation:is([data-number], [data-number-at]) {
+  --clover-number-wide: var(--clover-number-width, var(--clover-number-size));
+  --clover-number-box: calc(
+    var(--clover-overlay-bottom, 50cqh) - var(--clover-overlay-top, 50cqh)
+  );
+  --clover-number-x: calc(
+    var(--clover-overlay-left, 0px) + 2 *
+      (var(--clover-overlay-x, 0px) - var(--clover-overlay-left, 0px)) *
+      var(--clover-number-from, 0)
+  );
+}
+
+.clover-canvas-annotation[data-number-at="left"] {
+  --clover-number-x: calc(
+    var(--clover-overlay-left, 0px) - var(--clover-number-gap) -
+      var(--clover-number-wide)
+  );
+}
+
+.clover-canvas-annotation[data-number-at="right"] {
+  --clover-number-x: calc(
+    2 * var(--clover-overlay-x, 0px) - var(--clover-overlay-left, 0px) +
+      var(--clover-number-gap)
+  );
+}
+
+/*
+ * A point's own is pinned to the point, with the band it has while active (below) at each
+ * side: from it, or up to it where it is turned about it, at the Body's edge
+ * (`placeNumbers`).
+ */
+.clover-canvas-annotation[data-shape="point"][data-number] {
+  --clover-number-from: 0.5;
+  --clover-number-wide: calc(
+    var(--clover-number-width, var(--clover-number-size)) + 6px
+  );
+  --clover-number-x: calc(var(--clover-overlay-x, 0px) - 3px);
+}
+
+.clover-canvas-annotation[data-shape="point"][data-number-pin$="right"] {
+  --clover-number-x: calc(
+    var(--clover-overlay-x, 0px) + 3px - var(--clover-number-wide)
+  );
+}
+
+/*
+ * Its border is the gap, all round it, so the pointer crosses to it from the number and from
+ * the box (WCAG 1.4.13). Across, it is no wider than the room on its side of the number, and
+ * inside the Body where the number is out of it. Down, it comes over its box where the
+ * controls or the Body's edge leave too little room over it, but where that would hide too
+ * much of the box, or any of one no taller than a number, a line of text say, it goes under
+ * it instead (`-over`, how much of it it may cover); one of a number under its box
+ * likewise, the other way up.
+ */
+:is(label, a).clover-canvas-annotation:is([data-number], [data-number-at])
+  > span.clover-tip {
+  --clover-tip-edge: calc(var(--clover-space-xs) - var(--clover-number-gap));
+  --clover-tip-after: calc(
+    100cqw - var(--clover-tip-edge) - var(--clover-number-x) -
+      var(--clover-number-wide)
+  );
+  --clover-tip-before: calc(var(--clover-number-x) - var(--clover-tip-edge));
+  --clover-tip-turn: calc(
+    (min(12rem, var(--clover-tip-before)) - var(--clover-tip-after)) * 9999
+  );
+  --clover-tip-level: -1px;
+  --clover-tip-over: calc(
+    max(0px, (var(--clover-number-box) - var(--clover-number-size)) / 2) +
+      var(--clover-number-gap)
+  );
+  --clover-tip-least: calc(
+    100% + var(--clover-tip-top) - var(--clover-number-gap) - 1px -
+      var(--clover-overlay-top, 50cqh)
+  );
+  --clover-tip-most: calc(
+    100cqh + var(--clover-number-gap) - 1px - var(--clover-overlay-top, 50cqh)
+  );
+  --clover-tip-down: min(
+    clamp(
+      var(--clover-tip-least),
+      max(var(--clover-tip-level), var(--clover-tip-least)) +
+        clamp(
+          0px,
+          (
+              var(--clover-tip-least) - var(--clover-tip-level) -
+                var(--clover-tip-over)
+            ) *
+            9999,
+          100% + var(--clover-number-box) - 1px - var(--clover-tip-least)
+        ),
+      var(--clover-tip-most) - var(--clover-tip-bottom)
+    ),
+    var(--clover-tip-most) - var(--clover-space-xs)
+  );
+  top: auto;
+  bottom: 100%;
+  left: calc(
+    100% * var(--clover-number-from, 0) - 1px + var(--clover-number-wide)
+  );
+  max-width: min(
+    18rem + 2 * var(--clover-number-gap),
+    100cqw - 2 * var(--clover-tip-edge),
+    var(--clover-tip-after) +
+      clamp(
+        0px,
+        var(--clover-tip-turn),
+        var(--clover-tip-before) - var(--clover-tip-after)
+      )
+  );
+  border-width: var(--clover-number-gap);
+  translate: clamp(
+      var(--clover-tip-after) + 2 * var(--clover-tip-edge) - 100cqw,
+      -1 * clamp(0px, var(--clover-tip-turn), 100% + var(--clover-number-wide)),
+      var(--clover-tip-after) - 100%
+    )
+    var(--clover-tip-down);
+}
+
+:is(label, a).clover-canvas-annotation[data-number-at="left"]
+  > span.clover-tip {
+  left: calc(-1px - var(--clover-number-gap));
+}
+
+/* Before its number, whose room and sides are the other way round. */
+:is(label, a).clover-canvas-annotation[data-number-at="right"]
+  > span.clover-tip {
+  --clover-tip-turn: calc(
+    (min(12rem, var(--clover-tip-after)) - var(--clover-tip-before)) * 9999
+  );
+  right: calc(-1px - var(--clover-number-gap));
+  left: auto;
+  max-width: min(
+    18rem + 2 * var(--clover-number-gap),
+    100cqw - 2 * var(--clover-tip-edge),
+    var(--clover-tip-before) +
+      clamp(
+        0px,
+        var(--clover-tip-turn),
+        var(--clover-tip-after) - var(--clover-tip-before)
+      )
+  );
+  translate: clamp(
+      100% - var(--clover-tip-before),
+      clamp(0px, var(--clover-tip-turn), 100% + var(--clover-number-wide)),
+      var(--clover-tip-after) + var(--clover-number-wide)
+    )
+    var(--clover-tip-down);
+}
+
+:is(label, a).clover-canvas-annotation[data-number-at="under"]
+  > span.clover-tip {
+  --clover-tip-level: 1px;
+  --clover-tip-least: calc(
+    var(--clover-tip-top) - var(--clover-number-gap) + 1px -
+      var(--clover-overlay-bottom, 50cqh)
+  );
+  --clover-tip-most: calc(
+    100cqh + var(--clover-number-gap) + 1px - 100% -
+      var(--clover-overlay-bottom, 50cqh)
+  );
+  --clover-tip-foot: calc(var(--clover-tip-most) - var(--clover-tip-bottom));
+  --clover-tip-down: min(
+    clamp(
+      var(--clover-tip-least),
+      min(var(--clover-tip-level), var(--clover-tip-foot)) -
+        clamp(
+          0px,
+          (
+              var(--clover-tip-level) - var(--clover-tip-foot) -
+                var(--clover-tip-over)
+            ) *
+            9999,
+          100% + var(--clover-number-box) - 1px + var(--clover-tip-foot)
+        ),
+      var(--clover-tip-foot)
+    ),
+    var(--clover-tip-most) - var(--clover-space-xs)
+  );
+  top: 100%;
+  bottom: auto;
+}
+
+/*
+ * A point's own is level with it, over the point, and may come down beside it as far as it
+ * must, as it covers neither. Joined to others, clear of its round mark, it is level with
+ * those.
+ */
+:is(label, a).clover-canvas-annotation[data-shape="point"][data-number]
+  > span.clover-tip {
+  --clover-tip-level: calc(
+    var(--clover-number-box) / 2 + var(--clover-number-gap) - 1px
+  );
+  --clover-tip-over: 100cqh;
+  left: calc(50% - 3px + var(--clover-number-wide));
+}
+
+:is(
+    label,
+    a
+  ).clover-canvas-annotation[data-shape="point"][data-number-pin^="top"]
+  > span.clover-tip {
+  --clover-tip-level: calc(
+    var(--clover-number-box) / 2 + var(--clover-number-gap) - 1px +
+      var(--clover-number-size)
+  );
+}
+
+:is(
+    label,
+    a
+  ).clover-canvas-annotation[data-shape="point"][data-number-pin$="right"]
+  > span.clover-tip {
+  left: calc(50% + 3px);
+}
+
+:is(
+    label,
+    a
+  ).clover-canvas-annotation[data-shape="point"][data-number-at="over"]
+  > span.clover-tip {
+  --clover-tip-level: calc(
+    (var(--clover-number-box) - var(--clover-number-size)) / 2 - 1px
+  );
+}
+
+:is(
+    label,
+    a
+  ).clover-canvas-annotation[data-shape="point"][data-number-at="under"]
+  > span.clover-tip {
+  --clover-tip-level: calc(
+    (var(--clover-number-size) - var(--clover-number-box)) / 2 + 1px
+  );
+}
+
+/*
+ * Masked beneath the active one, a hotspot keeps its number, which stands outside all its
+ * own mask covers: a second layer, over the strip its number is in (`beneath`,
+ * `Numbers.tsx`), or for a point, whose number is its marker, over that.
+ */
+.clover-canvas-annotation[data-number] {
+  mask-size:
+    120% 120%,
+    calc(3 * var(--clover-number-size))
+      calc(100% + 2 * var(--clover-number-size));
+  mask-position:
+    center,
+    calc(-3 * var(--clover-number-size) - var(--clover-number-gap)) center;
+}
+
+.clover-canvas-annotation[data-number-at="right"] {
+  mask-position:
+    center,
+    calc(100% + 3 * var(--clover-number-size) + var(--clover-number-gap)) center;
+}
+
+.clover-canvas-annotation:is(
+  [data-number-at="over"],
+  [data-number-at="under"]
+) {
+  mask-size:
+    120% 120%,
+    calc(100% + 3 * var(--clover-number-size)) var(--clover-number-size);
+  mask-position:
+    center,
+    center calc(-1 * var(--clover-number-size) - var(--clover-number-gap));
+}
+
+.clover-canvas-annotation[data-number-at="under"] {
+  mask-position:
+    center,
+    center calc(100% + var(--clover-number-size) + var(--clover-number-gap));
+}
+
+.clover-canvas-annotation[data-shape="point"][data-number] {
+  mask-size:
+    120% 120%,
+    calc(6 * var(--clover-number-size)) calc(2 * var(--clover-number-size));
+  mask-position: center;
+}
+
+/*
+ * The number, in the controls' dark fill and white, a light rim round it so it reads over
+ * any picture, both the controls' own colors, as a point's are (N62): a page swaps
+ * `primary` and `secondary` for its dark mode. It stands outside its box, `gap` clear of
+ * it, however small the box (Mat, 2026-12-21: "the NUMBER circle should never overlap the
+ * annotation bounds"), on the side found for it (`placeNumbers`): over it or under it, from
+ * its left; or at its left or its right, level with its top, or halfway down a box less
+ * tall; and by a shape, from where the shape reaches that side. It is round but for the
+ * corner by its box, squared as the box's own are, so it reads as a comment pinned there
+ * (Mat, 2026-12-22: "give this a box bottom left corner, almost like a comment"). `-start`
+ * is where along the side it starts, and `-edge` how far past the other side of the box it
+ * is, both from inside the box's 1px edge. Its figures as the font sets them, not all one
+ * width: a number stands alone, and "33" keeps to the circle (Mat, 2026-12-10: "see if you
+ * can fit the number 33 in there"). Wider past two figures.
+ */
+.clover-canvas-annotation-number {
+  --clover-number-start: calc(100% * var(--clover-number-from, 0) - 1px);
+  --clover-number-edge: calc(100% + 1px + var(--clover-number-gap));
+  position: absolute;
+  top: calc(
+    100% * var(--clover-number-from, 0) +
+      min(
+        50% * var(--clover-number-side, 1),
+        var(--clover-number-size) / 2 - 1px
+      ) -
+      var(--clover-number-size) / 2
+  );
+  right: var(--clover-number-edge);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: var(--clover-number-size);
+  height: var(--clover-number-size);
+  margin: 0;
+  padding: 0 2px;
+  border: 1px solid var(--clover-color-control-glyph, #fff);
+  --clover-number-round: calc(var(--clover-number-size) / 2);
+  --clover-number-corner: var(--clover-radius, 3px);
+  border-radius: var(--clover-number-round) var(--clover-number-round)
+    var(--clover-number-round) var(--clover-number-corner);
+  background-color: var(--clover-color-control, #1a1d1e);
+  color: var(--clover-color-control-glyph, #fff);
+  /* The page's type, where it is a button too (`JoinedNumbers`): its size is below. */
+  font: inherit;
+  pointer-events: auto;
+}
+
+/* Its figures, and those of the one laid out unseen, which says how wide they are. */
+:is(.clover-canvas-annotation-number, .clover-canvas-annotation-measure) {
+  font-size: var(--clover-text-xs);
+  font-weight: 600;
+  line-height: 1;
+}
+
+:is([data-number-at="left"], [data-number-pin="top right"])
+  > .clover-canvas-annotation-number {
+  border-radius: var(--clover-number-round) var(--clover-number-corner)
+    var(--clover-number-round) var(--clover-number-round);
+}
+
+[data-number-at="right"] > .clover-canvas-annotation-number {
+  right: auto;
+  left: var(--clover-number-edge);
+}
+
+:is(
+    [data-number-at="right"],
+    [data-number-at="under"],
+    [data-number-pin="top left"]
+  )
+  > .clover-canvas-annotation-number {
+  border-radius: var(--clover-number-corner) var(--clover-number-round)
+    var(--clover-number-round) var(--clover-number-round);
+}
+
+[data-number-pin="bottom right"] > .clover-canvas-annotation-number {
+  border-radius: var(--clover-number-round) var(--clover-number-round)
+    var(--clover-number-corner) var(--clover-number-round);
+}
+
+:is([data-number-at="over"], [data-number-at="under"])
+  > .clover-canvas-annotation-number {
+  top: auto;
+  right: auto;
+  bottom: var(--clover-number-edge);
+  left: var(--clover-number-start);
+}
+
+[data-number-at="under"] > .clover-canvas-annotation-number {
+  top: var(--clover-number-edge);
+  bottom: auto;
+}
+
+/*
+ * A point's, which has no box: its marker, the squared corner on the point; turned about it
+ * where the Body's edge would cut it off (`placeNumbers`).
+ */
+[data-shape="point"]:not([data-number-at]) > .clover-canvas-annotation-number {
+  top: auto;
+  right: auto;
+  bottom: 50%;
+  left: 50%;
+}
+
+[data-shape="point"][data-number-pin^="top"]
+  > .clover-canvas-annotation-number {
+  top: 50%;
+  bottom: auto;
+}
+
+[data-shape="point"][data-number-pin$="right"]
+  > .clover-canvas-annotation-number {
+  right: 50%;
+  left: auto;
+}
+
+/* What a press finds it by: 24px or more, however small a page sets it (WCAG 2.5.8). */
+.clover-canvas-annotation-number::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 24px);
+  height: max(100%, 24px);
+  translate: -50% -50%;
+  content: "";
+}
+
+/* And the room to its box, so a pointer going from one to the other never leaves them. */
+.clover-canvas-annotation > .clover-canvas-annotation-number::after {
+  position: absolute;
+  inset: 0 calc(-1 * var(--clover-number-gap) - 2px) 0 100%;
+  content: "";
+}
+
+.clover-canvas-annotation[data-number-at="right"]
+  > .clover-canvas-annotation-number::after {
+  inset: 0 100% 0 calc(-1 * var(--clover-number-gap) - 2px);
+}
+
+.clover-canvas-annotation[data-number-at="over"]
+  > .clover-canvas-annotation-number::after {
+  inset: 100% 0 calc(-1 * var(--clover-number-gap) - 2px);
+}
+
+.clover-canvas-annotation[data-number-at="under"]
+  > .clover-canvas-annotation-number::after {
+  inset: calc(-1 * var(--clover-number-gap) - 2px) 0 100%;
+}
+
+/* Active, the accent's fill, beside its box's band; a point's is banded itself. */
+.clover-canvas-annotation:is([data-active="true"], :focus-within)
+  > .clover-canvas-annotation-number {
+  background-color: var(
+    --clover-accent-fill,
+    var(--clover-color-accent, #0065c3)
+  );
+}
+
+.clover-canvas-annotation[data-shape="point"]:is(
+    [data-active="true"],
+    :focus-within
+  )
+  > .clover-canvas-annotation-number {
+  box-shadow:
+    0 0 0 2px var(--clover-color-accent, #0065c3),
+    0 0 0 3px var(--clover-color-control, #1a1d1e);
+}
+
+/*
+ * Numbers that would overlap, as one control (`JoinedNumbers.tsx`; Mat, 2026-12-21: "they
+ * should compound to a select like interface"). Each is pinned by one of its annotations,
+ * in a box the same as that one's hotspot, so it stands by it as a number does. Their own
+ * box has no size, and no place in the stacking: each stacks among the hotspots.
+ */
+.clover-canvas-annotation-joined {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.clover-canvas-annotation-joined-place {
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  animation: var(--clover-arrive);
+}
+
+/* By a point, clear of the round mark it has in place of its number. */
+.clover-canvas-annotation-joined-place[data-shape="point"]
+  > .clover-canvas-annotation-number {
+  --clover-number-edge: calc(
+    50% + var(--clover-number-size) / 2 + var(--clover-number-gap)
+  );
+}
+
+/*
+ * A number laid out unseen, ten figures long, by which how much room each needs is read
+ * (`useNumberMarks`): as tall as one is, and the gap down from the top. An offset, which
+ * base.css keeps, as the numbers stand by the gap there too, and never spacing.
+ */
+.clover-canvas-annotation-measure {
+  position: absolute;
+  top: var(--clover-number-gap);
+  height: var(--clover-number-size);
+  visibility: hidden;
+}
+
+/*
+ * It is drawn as a number is, and works as the button that folds a choice of languages
+ * does (`ui/Codes.css`): under the pointer, focused or open, and while one of its
+ * annotations is active, the accent's fill. What it shows changes in the middle of it,
+ * the caret staying where it is. Focused, the band a point has.
+ */
+button.clover-canvas-annotation-joined-number {
+  gap: var(--clover-space-3xs);
+  padding: 0 var(--clover-space-2xs) 0 var(--clover-space-xs);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.clover-canvas-annotation-joined-number > span {
+  flex: 1;
+  text-align: center;
+}
+
+.clover-canvas-annotation-joined-number > svg {
+  flex: none;
+  width: 0.875em;
+  height: 0.875em;
+}
+
+button.clover-canvas-annotation-joined-number:is(
+    :hover,
+    :focus-visible,
+    [aria-expanded="true"],
+    [data-active]
+  ) {
+  background-color: var(
+    --clover-accent-fill,
+    var(--clover-color-accent, #0065c3)
+  );
+}
+
+button.clover-canvas-annotation-joined-number:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--clover-color-accent, #0065c3),
+    0 0 0 3px var(--clover-color-control, #1a1d1e);
+}
+
+:where([data-high-contrast])
+  button.clover-canvas-annotation-joined-number:is(:hover, [data-active]):not(
+    :focus-visible,
+    [aria-expanded="true"]
+  ) {
+  outline: var(--clover-accent-ring-hover);
+  outline-offset: 1px;
+}
+
+:where([data-high-contrast])
+  button.clover-canvas-annotation-joined-number[aria-expanded="true"]:not(
+    :focus-visible
+  ) {
+  outline: var(--clover-accent-ring);
+  outline-offset: 1px;
+}
+
+/*
+ * The hotspots of joined numbers, while those are pointed at, focused or open: each in the
+ * accent, as an active one is, but none dims the picture around it, as they are several.
+ * A point and a shape are marked with their own active ones (`Annotations.css`).
+ */
+.clover-canvas-annotation[data-shape="rect"][data-marked="all"]:not(
+    :focus-within
+  ) {
+  border-color: var(--clover-color-secondary, #fff);
+  outline: 2px solid var(--clover-color-accent, #0065c3);
+  outline-offset: 0;
+  box-shadow: 0 0 0 3px var(--clover-color-primary, #1a1d1e);
+}
+
+/*
+ * What of the Body its controls leave clear, `xs` in from its sides, which a list opened
+ * from joined numbers keeps to (`ControlMenu`'s `inside`), over the picture and under the
+ * controls, as the Canvas's menus are. A Body too short to leave one worth reading, a
+ * recording's on a phone held sideways say, has it as those menus are there: over the
+ * playback controls, and beside the others rather than under them (`ControlMenu.css`;
+ * WCAG 1.4.10).
+ */
+.clover-canvas-annotation-joined-room {
+  --clover-joined-top: var(--clover-canvas-clear-top);
+  position: absolute;
+  inset: var(--clover-joined-top) var(--clover-space-xs)
+    min(
+      var(--clover-canvas-clear-bottom),
+      max(
+        var(--clover-canvas-controls-inset),
+        100% - var(--clover-joined-top) - 2 * var(--clover-space-2xl)
+      )
+    );
+  z-index: 2;
+  overflow: clip;
+  overflow-clip-margin: var(--clover-space-m);
+  container-type: size;
+  pointer-events: none;
+}
+
+.clover-canvas[data-popups="beside"] > .clover-canvas-annotation-joined-room {
+  --clover-joined-top: var(--clover-canvas-controls-inset);
+  right: calc(
+    var(--clover-canvas-controls-end, var(--clover-canvas-controls-inset)) +
+      var(--clover-canvas-controls-width, var(--clover-control)) +
+      var(--clover-space-s)
+  );
+}
+
+.clover-canvas[data-popups="beside"][data-exit]
+  > .clover-canvas-annotation-joined-room {
+  --clover-joined-top: calc(
+    var(--clover-canvas-controls-inset) + var(--clover-control) +
+      var(--clover-space-s)
+  );
+}
+
+/*
+ * Where those numbers are in it, their list `xs` under them, or over them where there is
+ * more room, and lined up with the edge of theirs that is the nearer to their annotation,
+ * so it covers as little of that as it can. Held to the room, where they stand under the
+ * controls.
+ */
+.clover-canvas-annotation-joined-list {
+  position: absolute;
+  top: clamp(
+    -1 * (var(--clover-joined-height) + var(--clover-space-xs)),
+    var(--clover-joined-y) - var(--clover-joined-top),
+    100% + var(--clover-space-xs)
+  );
+  left: calc(var(--clover-joined-x) - var(--clover-space-xs));
+  height: var(--clover-joined-height);
+}
+
+.clover-canvas-annotation-joined-list > .clover-canvas-menu {
+  top: calc(100% + var(--clover-space-xs));
+  left: 0;
+  width: max-content;
+  min-width: min(12rem, 100cqw);
+  max-width: min(18rem, 100cqw);
+  pointer-events: auto;
+}
+
+.clover-canvas-annotation-joined-list[data-end] > .clover-canvas-menu {
+  right: 0;
+  left: auto;
+}
+
+.clover-canvas-annotation-joined-list > .clover-canvas-menu[data-opens="up"] {
+  top: auto;
+  bottom: calc(100% + var(--clover-space-xs));
+}
+
+/*
+ * The system's colors set here, so the browser lays no backplate behind the figures: a
+ * box as tall as their line, whose corners would stand past a small circle's rim.
+ */
+@media (forced-colors: active) {
+  .clover-canvas-annotation-number {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background-color: Canvas;
+    color: CanvasText;
+  }
+
+  .clover-canvas-annotation:is([data-active="true"], :focus-within)
+    > .clover-canvas-annotation-number,
+  button.clover-canvas-annotation-joined-number:is(
+      :hover,
+      :focus-visible,
+      [aria-expanded="true"],
+      [data-active]
+    ) {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+
+  .clover-canvas-annotation[data-shape="point"]:is(
+      [data-active="true"],
+      :focus-within
+    )
+    > .clover-canvas-annotation-number,
+  button.clover-canvas-annotation-joined-number:focus-visible {
+    box-shadow:
+      0 0 0 2px Highlight,
+      0 0 0 3px CanvasText;
+  }
+
+  /* Its box's edge is only room, which the browser would draw. */
+  .clover-canvas-annotation-joined-place {
+    forced-color-adjust: none;
+  }
+
+  .clover-canvas-annotation[data-shape="rect"][data-marked="all"]:not(
+      :focus-within
+    ) {
+    outline-color: Highlight;
+  }
+}

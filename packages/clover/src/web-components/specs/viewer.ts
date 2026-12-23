@@ -15,6 +15,7 @@ export const viewer: ElementSpec = {
     "high-contrast": { prop: "highContrast", type: "boolean" },
     "search-query": { prop: "searchQuery", type: "string" },
     annotations: { prop: "annotations", type: "data" },
+    "annotation-numbers": { prop: "annotationNumbers", type: "boolean" },
     "annotations-shown": { prop: "defaultAnnotationsShown", type: "boolean" },
     // Past 6 the titles name what they head instead (`ui/heading.ts`).
     "heading-level": { prop: "headingLevel", type: "number", min: 2 },
@@ -113,6 +114,11 @@ export const viewerDocs: ElementDocs = {
     annotations: {
       description:
         "Annotations to show beside the Manifest's own: a URL, or JSON (a list of URLs, or an AnnotationPage).",
+    },
+    "annotation-numbers": {
+      description:
+        "Number the annotations: each has its number on the picture and in the Annotations list, counted from 1 in each view, a spread's Canvases together. Numbers that would overlap on the picture are one control, which opens them as a list. The list and the Canvas's annotations menu show and hide them all.",
+      default: "false",
     },
     "annotations-shown": {
       description:

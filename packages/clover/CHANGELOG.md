@@ -31,12 +31,44 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   />
   ```
 
-  It adds 0.2 kB gzip to the Default and Document templates to first view and 0.5 kB to
-  `<clover-viewer>`, and 1.6 kB to the Transcript, which loads as it is shown.
+  With the changes to annotations below, it adds 0.3 kB gzip to the Default template to
+  first view, 0.2 kB to Document and 0.6 kB to `<clover-viewer>`, and 1.6 kB to the
+  Transcript, which loads as it is shown.
 
 - **`headingLevel` on `Transcript`** (`heading-level` on `<clover-transcript>`), 3 by
   default: the level of each page's label, where several in view have words. Give it the
   level below the heading over it.
+
+- **Numbered annotations.** With `annotationNumbers`, each annotation has its number beside
+  it on the picture and before it in the Annotations list, as in the key to a group
+  portrait. Give it to a `Viewer` in any template, to a `Root`, or to a `Canvas` by itself.
+  As web components, it is `annotation-numbers`. It is off unless you ask for it.
+
+  ```jsx
+  <Viewer iiifContent={url} annotationNumbers />
+  ```
+
+  Numbers count from 1 in each view. In a spread they run on from one page to the next,
+  and the list puts both pages under one label. A number never covers its annotation.
+  Where numbers would overlap, one control stands for them, "1–3", and opens a list of
+  their annotations. A search's results have none. A toggle beside the eye hides the
+  numbers and leaves the annotations, and so does `clover.setNumbersHidden(true)` in a
+  control of your own.
+
+  `--clover-annotation-number-size` sets a number's size, and
+  `--clover-annotation-number-gap` its space from its annotation. A server's page that
+  imports Clover's sheets one at a time takes `styles/numbers.css` after
+  `styles/hotspots.css`.
+
+  The agent tools give it where a need asks for it: "number the people in this group
+  portrait". Their budgets are raised (`mcp/build/size-budget.json`): the command
+  259,000 B, the service 252,000 B.
+
+  Its code is 10.3 kB gzip, and loads only where a page asks for the numbers. With the
+  changes below, a page without them loads next to nothing more for a template in React,
+  0.3 kB for a Canvas or a recording by itself, 0.4 kB for `<clover-viewer>`, and 1.2 kB
+  for the Annotations list, or 1.3 kB as a web component. `base.css`, which holds the
+  structure of every part, is 1.4 kB larger.
 
 - **`useHasDownloads`.** Whether `Download` has a file to list: a `rendering` of the
   Manifest, or of a Canvas in view, at an address Clover follows. A layout of your own can
@@ -54,6 +86,18 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`chooseByArrow`**, for radio buttons of your own in React: as their `onKeyDown`, the
   arrow keys choose as they do in Clover's own menus, and the focus shows in Safari too. A
   copy of the Document template takes it from `@nulib/clover` with the rest.
+
+### Changed
+
+- **An annotation on an SVG shape looks as one on a rectangle does.** Its shape (an
+  `SvgSelector`) has a rectangle's lines now, at rest and as it is pointed at, focused or
+  picked, and the picture around it dims with it. Nothing to change, unless a stylesheet
+  of yours sets the strokes in `.clover-canvas-annotation-shape`: they are paths now, each
+  named by its `data-line`.
+
+- **The Annotations list shows the Canvases in view by weight.** Their label is bold, and
+  the others regular and gray, where a line in the accent stood at its start. Nothing to
+  change.
 
 ### Fixed
 
@@ -74,6 +118,12 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   a `Value`, written in Markdown, each item was a list of its own: a screen reader met as
   many lists of one, and an item under another lost its place (WCAG 1.3.1). It is one list
   now, each item under the one it was written under. Nothing to change.
+
+- **Annotations leave the picture clear in a contrast theme.** In Windows' contrast themes
+  (forced colors), the space between an annotation on the picture and its popover was
+  painted solid, a band as wide as the popover, and an annotation on an SVG shape had a
+  box around it. Both are clear now, and the popover's edge goes round its words alone.
+  Nothing to change.
 
 - **No stray Tab stops in Firefox.** Firefox makes a Tab stop of any box that scrolls, and
   so of Document's column of pages and its thumbnails, a strip of items, a menu longer
@@ -110,14 +160,14 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   0.3 kB to Document in React, and next to nothing elsewhere.
 
   With the other changes here, budgets raised to the next 50 B over what is measured
-  (`build/size-budget.json`): the Default template 90,950 B gzip, Document 95,000 and the
-  Gallery 35,400; to first view, Default 107,050, Document 115,350, the Gallery 57,250, a
-  Canvas 54,050, a recording 57,900, a Scene 31,500 and a Map 53,350; before what they
-  load on demand, a Canvas 46,850, a recording 30,550, a Scene 21,050 and a Map 28,000;
-  `templates.css` 5,900, `base.css` 17,800 and `spacing.css` 4,700; `<clover-viewer>`
-  143,200, 164,200 in Document and 146,800 in the Gallery, its own entry 118,300; the
-  composed and layout pages 115,750 and 141,100, and a page of labels 39,150; and a
-  `<clover-canvas>` alone 99,000.
+  (`build/size-budget.json`): the Default template 91,050 B gzip, Document 95,050 and the
+  Gallery 35,450; to first view, Default 107,100, Document 115,450, the Gallery 57,300, a
+  Canvas 54,350, a recording 58,200, a Scene 31,500 and a Map 53,400; before what they
+  load on demand, a Canvas 46,950, a recording 30,600, a Scene 21,050 and a Map 28,000;
+  `templates.css` 5,900, `base.css` 19,200 and `spacing.css` 4,750; `<clover-viewer>`
+  143,600, 164,600 in Document and 147,200 in the Gallery, its own entry 118,400; the
+  label, composed and layout pages 39,250, 116,150 and 141,500; and a `<clover-canvas>`
+  alone 99,150.
 
 - **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
   Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved

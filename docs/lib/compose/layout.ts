@@ -81,6 +81,22 @@ export const isViewer = (layout: Layout): layout is ViewerLayout =>
   "viewer" in layout;
 
 /**
+ * A layout with these props on its Root, or on its Viewer, which takes the Root's, those
+ * it has already kept. Parts alone have neither.
+ */
+export function withRoot(layout: Layout, props: Props): Layout {
+  if (!Object.keys(props).length) return layout;
+  if (isViewer(layout))
+    return {
+      ...layout,
+      viewer: { ...layout.viewer, props: { ...props, ...layout.viewer.props } },
+    };
+  return layout.root === false
+    ? layout
+    : { ...layout, root: { ...props, ...layout.root } };
+}
+
+/**
  * Something a check found: an error stops the code; a note says what was changed, or
  * what the layout would do well to add.
  */

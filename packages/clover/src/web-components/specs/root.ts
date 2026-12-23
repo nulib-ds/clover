@@ -13,6 +13,7 @@ export const root: ElementSpec = {
     "search-query": { prop: "searchQuery", type: "string" },
     annotations: { prop: "annotations", type: "data" },
     "annotation-pages": { prop: "annotationPages", type: ["view", "all"] },
+    "annotation-numbers": { prop: "annotationNumbers", type: "boolean" },
     "annotations-shown": { prop: "defaultAnnotationsShown", type: "boolean" },
     lang: { prop: "lang", type: "string" },
     "aria-label": { prop: "aria-label", type: "string" },
@@ -82,6 +83,11 @@ export const rootDocs: ElementDocs = {
       description:
         "Whose referenced annotation pages to fetch: the current view's as it changes, or every Canvas's at once.",
       default: "view",
+    },
+    "annotation-numbers": {
+      description:
+        "Number the annotations: each has its number on the picture and in the Annotations list, counted from 1 in each view, a spread's Canvases together. Numbers that would overlap on the picture are one control, which opens them as a list. A search's results and a still Canvas's OCR have none. The list and the Canvas's annotations menu show and hide them all.",
+      default: "false",
     },
     "annotations-shown": {
       description:

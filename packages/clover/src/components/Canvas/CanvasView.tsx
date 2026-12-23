@@ -223,6 +223,11 @@ export type CanvasViewProps = CloverCanvasProps & {
   /** What it draws on: Canvas's renderer, or a Timeline's surface (`surface.ts`). */
   surface: MakeSurface;
   /**
+   * It shows its Root's view (`Connected.tsx`): its annotations' numbers are the Root's
+   * Annotations list's, with one toggle for both (`AnnotationState`).
+   */
+  rooted?: boolean;
+  /**
    * Counts the asks for the annotation selected already (its entry in the Annotations
    * list picked again, the Root's `found`): each one frames it again (`AnnotationState`).
    */
@@ -1481,6 +1486,7 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
             selections={selections}
             onSelect={selectChoice}
             annotations={model.menu}
+            annotationNumbers={model.numbers}
             hiddenPages={model.hiddenPages}
             onPageVisibilityChange={model.setPagesVisible}
             selectedAnnotation={model.selected}

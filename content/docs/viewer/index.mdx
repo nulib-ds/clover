@@ -74,6 +74,7 @@ every template is built on.
 | `annotations`             | `string \| object \| array`          | —                                   | Annotation pages or collections to show beside the Manifest's own.                                                                                               |
 | `annotationPages`         | `"view" \| "all"`                    | `"view"`                            | Whose referenced annotation pages to fetch: the view's, or every Canvas's at once.                                                                               |
 | `defaultAnnotationsShown` | `boolean`                            | `true`; Document's, its full viewer | Whether annotations start shown on the Body; `false` starts each set hidden until its toggle in Annotations or the Canvas's annotations menu shows it.           |
+| `annotationNumbers`       | `boolean`                            | `false`                             | Whether each annotation has a number, on the picture and in the Annotations list: [Numbered annotations](/docs/annotations#numbered-annotations).                |
 | `onContentStateChange`    | `(state: { json, encoded }) => void` | —                                   | The current view, as a content state, as it changes.                                                                                                             |
 | `onStatusChange`          | `(status, error) => void`            | —                                   | The resource is `"loading"`, `"ready"`, or met an `"error"`.                                                                                                     |
 | `request`                 | `{ credentials, headers, fetch }`    | —                                   | Credentials, headers and a `fetch` of your own, for every request.                                                                                               |
@@ -407,7 +408,9 @@ Canvas first. This catalog has each plate's "Then" and "Now" tagged where they a
 
 </ViewerExample>
 
-Use `annotations` to show pages of your own beside the Manifest's.
+Use `annotationNumbers` to number them, on the picture and in the list
+([Numbered annotations](/docs/annotations#numbered-annotations)), and `annotations` to show
+pages of your own beside the Manifest's.
 
 ```jsx
 <Viewer iiifContent={url} annotations={annotationPageUrl} />
