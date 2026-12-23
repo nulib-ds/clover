@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 
 import * as Clover from "../../parts";
 import type { PanelSection } from "../../parts";
@@ -14,6 +14,8 @@ type Json = Record<string, any>;
  * Panel component. they should be their own custom aside with content").
  */
 export default function SectionContent({
+  box,
+  titleId,
   section,
   headingLevel,
   pages = [],
@@ -21,6 +23,9 @@ export default function SectionContent({
   onExpandMap,
   places = false,
 }: {
+  /** The aside's box around it, which scrolls, and the id of its title, which names it. */
+  box: React.RefObject<HTMLElement | null>;
+  titleId: string;
   section: PanelSection;
   /**
    * The pages in view that describe themselves, for About (`marks.ts`): handed down, so
@@ -39,6 +44,7 @@ export default function SectionContent({
    */
   places?: boolean;
 }) {
+  useScrollStop(box, titleId);
   switch (section) {
     case "about":
       /*
@@ -96,6 +102,55 @@ export default function SectionContent({
     default:
       return null;
   }
+}
+
+/**
+ * The aside's box is a Tab stop while it scrolls, as a Panel's open section is, so the
+ * keyboard can scroll it where nothing in it takes focus (WCAG 2.1.1): named by the
+ * aside's title, ringed in `Document.css`. None while all of it shows, nor where the part
+ * in it scrolls a list of its own (a Transcript's cues): -1 then, as Firefox makes a stop
+ * of a box that scrolls and has none, by however little. Written to the element, so
+ * measuring it renders nothing.
+ */
+function useScrollStop(
+  ref: React.RefObject<HTMLElement | null>,
+  titleId: string,
+) {
+  useEffect(() => {
+    const box = ref.current;
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const mark = () => {
+      const scrolls = box.scrollHeight > box.clientHeight + 1;
+      box.tabIndex = scrolls ? 0 : -1;
+      for (const [name, value] of [
+        ["role", "group"],
+        ["aria-labelledby", titleId],
+      ])
+        if (scrolls) box.setAttribute(name, value);
+        else box.removeAttribute(name);
+    };
+    // As it changes size, and as what is in it does, or arrives.
+    const sizes = new ResizeObserver(mark);
+    const watch = () => {
+      for (const child of box.children) sizes.observe(child);
+      mark();
+    };
+    const arrivals = new MutationObserver(watch);
+    arrivals.observe(box, { childList: true });
+    sizes.observe(box);
+    watch();
+    // A press passes by it, as by a box that is no stop (`noTabStop`).
+    const press = () => {
+      box.removeAttribute("tabindex");
+      setTimeout(mark);
+    };
+    box.addEventListener("pointerdown", press, true);
+    return () => {
+      sizes.disconnect();
+      arrivals.disconnect();
+      box.removeEventListener("pointerdown", press, true);
+    };
+  }, [ref, titleId]);
 }
 
 /**

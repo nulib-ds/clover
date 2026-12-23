@@ -41,6 +41,13 @@ function sharedChunk() {
     if (/\/src\/ui\/(glyphs\/(?!Speaker|External)[^/]+|Caret)\.tsx$/.test(id))
       return "glyphs";
     /*
+     * What keeps a box that scrolls from being a Tab stop (`ui/noTabStop.ts`), a few lines
+     * for a dozen parts, rides with their controls' popover, which each page with one of
+     * them loads: alone, it was a chunk of its own on all of those, 168 B more in a
+     * `<clover-viewer>` (2026-12-22).
+     */
+    if (/\/src\/ui\/(Tip\.tsx|noTabStop\.ts)$/.test(id)) return "Tip";
+    /*
      * The one rule for what Clover links (`core/followable.ts`), a module of its own so
      * React's pages with no link load none of it, rides with what every element loads,
      * some 60 B (2026-12-19): alone, it was a chunk of its own that nine chunks imported,

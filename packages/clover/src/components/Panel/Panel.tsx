@@ -10,6 +10,7 @@ import React, {
 import { About } from "./About";
 import { AboutActions } from "./AboutActions";
 import { InPanelContext } from "./ReadingLanguages";
+import { noTabStop } from "../../ui/noTabStop";
 import { Tip } from "../../ui/Tip";
 import { CloseGlyph as Close } from "../../ui/glyphs/Close";
 import { SEARCH_SET_ID } from "../../core/search-service";
@@ -490,6 +491,8 @@ export const Panel = forwardRef<HTMLElement, PanelProps>(function Panel(
           close();
         }
       }}
+      // Floating, it may scroll itself (`Panel.css`), its close and its sections the stops.
+      {...(escapes && noTabStop)}
       {...rest}
     >
       {name.node}

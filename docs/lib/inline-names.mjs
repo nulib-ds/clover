@@ -27,9 +27,10 @@ const HOOKS = {
   useOneOpen: "root.clover.oneOpen()",
 };
 
-/** React's helpers that `root.clover` has a method for. */
+/** React's helpers, and what web components have for each. */
 const HELPERS = {
   tableOfContents: "root.clover.contents()",
+  noTabStop: 'tabindex="-1"',
 };
 
 /** The elements' words, read once from their specs. */

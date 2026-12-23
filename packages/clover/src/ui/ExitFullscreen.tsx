@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { ExitFullScreenGlyph } from "./glyphs/ExitFullScreen";
-import { toggleFullscreen } from "../lib/fullscreen";
+import { takeTabStop } from "./noTabStop";
+import { getFullscreenElement, toggleFullscreen } from "../lib/fullscreen";
 import { useCloverTranslation } from "../i18n/useCloverTranslation";
 import { languageProps } from "../i18n/direction";
 
@@ -36,6 +37,15 @@ const ExitFullscreen: React.FC<{ hidden?: boolean }> = ({ hidden }) => {
       host.style.removeProperty("--clover-canvas-exit-width");
     };
   }, []);
+
+  /*
+   * A Root in full screen scrolls where the screen is too short for what it holds
+   * (`ExitFullscreen.css`): no Tab stop of its own for that, as this is one in it.
+   */
+  useEffect(() => {
+    const shown = hidden ? null : getFullscreenElement();
+    return shown ? takeTabStop(shown as HTMLElement) : undefined;
+  }, [hidden]);
 
   return (
     <button

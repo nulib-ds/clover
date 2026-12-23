@@ -309,6 +309,8 @@ export function Lightbox({
           aria-labelledby={named}
           className="clover-template-lightbox-content"
           style={ground ? { backgroundColor: ground } : undefined}
+          // In a short window it scrolls (`Lightbox.css`), its Close a stop in it.
+          {...Clover.noTabStop}
         >
           {guard(true)}
           <header className="clover-template-lightbox-header">

@@ -493,6 +493,30 @@ function Reading({ text, onChange }) {
 }
 ```
 
+Firefox makes a Tab stop of any box that scrolls, one more on the way to what it holds.
+Give a box of your own `noTabStop` where what it holds always takes the focus:
+
+```jsx {5}
+import * as Clover from "@nulib/clover";
+
+function Shelf() {
+  return (
+    <div className="shelf" {...Clover.noTabStop}>
+      <Clover.Items layout="list" />
+    </div>
+  );
+}
+```
+
+```html twin {1}
+<div class="shelf" tabindex="-1">
+  <clover-items layout="list"></clover-items>
+</div>
+```
+
+A box that may hold words alone has to be a stop, so that the keyboard can scroll it. Give
+that one a `tabindex` of 0, a role and a name.
+
 ### Icons
 
 Give a control over the Body an icon of your own with `controlButtons`, on `Body` or

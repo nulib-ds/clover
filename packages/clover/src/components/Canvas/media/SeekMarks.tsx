@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { formatTime } from "./useMediaController";
 import { alongBar } from "./seekGaps";
+import { noTabStop } from "../../../ui/noTabStop";
 import { Steps } from "../../../ui/Steps";
 import { hideUntilBack } from "../../../ui/Tip";
 import { useCloverTranslation } from "../../../i18n/useCloverTranslation";
@@ -309,12 +310,14 @@ export function SeekMarks({
               {/*
                * Its popover, drawn as a control's is (`ui/Tip.css`), beside the button
                * rather than in it, since it may hold the steps. Its words are the
-               * button's name already, so only the steps are in the tree.
+               * button's name already, so only the steps are in the tree, and the
+               * button's keys scroll them (`scrollWords`): no stop of their own.
                */}
               <span className="clover-tip clover-canvas-transport-mark-tip">
                 <span
                   className="clover-canvas-transport-mark-words"
                   aria-hidden="true"
+                  {...noTabStop}
                   {...languageProps(mark.lang)}
                 >
                   <span className="clover-tip-lead">{time}</span>

@@ -41,6 +41,7 @@ import {
 } from "../../ui/bringIntoView";
 import { CueTime } from "../../ui/Cue";
 import { FieldPill } from "../../ui/FieldPill";
+import { noTabStop } from "../../ui/noTabStop";
 import { chooseByArrow } from "../../ui/radioKeys";
 import { radioPick } from "../../ui/radioPick";
 import { languageCode } from "../../i18n/languageCode";
@@ -498,6 +499,12 @@ export const Transcript = forwardRef<HTMLElement, TranscriptProps>(
         : count === 1
           ? "contentSearchResult"
           : "contentSearchResults";
+    /*
+     * Held only over cues, whose rows take focus, so the keyboard reaches and scrolls all
+     * of them, in a box that is no stop itself: words alone scroll in the box around the
+     * part, which takes focus where it must (a Panel's open section, `ui/Sections.tsx`).
+     */
+    const held = sticky && track.read === "cues";
     const finding = find && track.read === "cues" && cues.length > 0 && (
       <div className="clover-transcript-find">
         {/* The same field as Search's (Mat, 2026-10-26). */}
@@ -535,12 +542,7 @@ export const Transcript = forwardRef<HTMLElement, TranscriptProps>(
       <Tag
         ref={ref}
         className={join("clover-transcript", className)}
-        /*
-         * Held only over cues, whose rows take focus, so the keyboard reaches and scrolls
-         * all of them: words alone scroll in the box around the part, which takes focus
-         * itself where it must (a Panel's open section, `ui/Sections.tsx`).
-         */
-        data-sticky={(sticky && track.read === "cues") || undefined}
+        data-sticky={held || undefined}
         {...rest}
       >
         {languages && (actions ? createPortal(languages, actions) : languages)}
@@ -562,7 +564,7 @@ export const Transcript = forwardRef<HTMLElement, TranscriptProps>(
            * The cues, or the words, in a box of their own: held (`sticky`), it scrolls
            * under the find field, which stays where it is, as Search's results do.
            */
-          <div className="clover-transcript-scroll">
+          <div className="clover-transcript-scroll" {...(held && noTabStop)}>
             {track.read === "text" ? (
               // Untimed: the words alone, a paragraph each, nothing to press.
               <div className="clover-transcript-body" {...languageProps(lang)}>

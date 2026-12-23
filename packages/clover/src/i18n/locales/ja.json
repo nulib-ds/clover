@@ -36,6 +36,7 @@
   "canvasKeysText": "Ctrl+A または Command+A で画像内のテキストを選択します。",
   "canvasTextCopy": "コピー",
   "canvasTextCopied": "コピーしました",
+  "canvasTextSelected": "選択したテキスト",
   "sceneModel": "3D モデル",
   "sceneRoleDescription": "回転できる 3D モデル",
   "sceneKeys": "矢印キーでモデルを回転（Shift で大きく回転）、プラスとマイナスでズーム、0 で表示をリセット、R または Shift+R で右または左に回転します。",

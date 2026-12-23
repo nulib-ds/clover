@@ -12,6 +12,7 @@ import React, {
 
 import { languageProps } from "../../i18n/direction";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
+import { noTabStop } from "../../ui/noTabStop";
 import { Tip } from "../../ui/Tip";
 import { useUniqueId } from "../../ui/useUniqueId";
 import { FloatToggles } from "./FloatToggles";
@@ -595,6 +596,8 @@ export const SplitPane = forwardRef<HTMLElement, SplitPaneProps>(
             ownFloating()?.keepClearOfBar(self.current, event.target);
           onFocus?.(event);
         }}
+        // Over the others it scrolls (`Split.css`), with a close button in it at least.
+        {...(over && noTabStop)}
         {...rest}
         {...(over && {
           "data-float": "over",

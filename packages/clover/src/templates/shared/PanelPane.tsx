@@ -228,6 +228,8 @@ export function PanelPane({
         min={over ? undefined : PANEL_MIN}
         data-open={pane.opened}
         hidden={!pane.shown}
+        // Beside the Body it scrolls (`Default.css`), its Panel's sections the stops.
+        {...Clover.noTabStop}
       >
         {Part && (
           <Part

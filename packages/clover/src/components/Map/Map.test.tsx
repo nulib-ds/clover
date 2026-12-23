@@ -92,7 +92,9 @@ class FakeMap {
     const label = options.locale["AttributionControl.ToggleAttribution"];
     credits.title = label;
     credits.setAttribute("aria-label", label);
-    attrib.append(credits);
+    const words = document.createElement("div");
+    words.className = "maplibregl-ctrl-attrib-inner";
+    attrib.append(credits, words);
     options.container?.append?.(this.canvas, attrib);
     if (holdNext) holdNext = false;
     else queueMicrotask(() => this.fire("load", {}));
@@ -302,6 +304,54 @@ describe("Map", () => {
     expect(
       await screen.findByRole("option", { name: "Place 1" }),
     ).toBeInTheDocument();
+  });
+
+  // WCAG 2.1.1, 2.4.7: words alone take no focus, so the box they scroll in does.
+  it("makes its credits a stop while they scroll, where they hold no link", async () => {
+    // jsdom has no ResizeObserver, and lays nothing out: these report when told.
+    let holds = 40;
+    const measured = new Map<Element, () => void>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private report: () => void) {}
+        observe(node: Element) {
+          measured.set(node, this.report);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    try {
+      const { container } = render(
+        <CloverMap navPlace={{ type: "Point", coordinates: [0, 0] }} />,
+      );
+      await waitFor(() => expect(maps).toHaveLength(1));
+      const words = container.querySelector<HTMLElement>(
+        ".maplibregl-ctrl-attrib-inner",
+      )!;
+      Object.defineProperties(words, {
+        scrollHeight: { get: () => holds },
+        clientHeight: { value: 60 },
+      });
+      // All of them show.
+      await waitFor(() => expect(words).toHaveAttribute("tabindex", "-1"));
+      expect(words).not.toHaveAttribute("role");
+
+      // A long line of words, on a short map.
+      holds = 200;
+      act(() => measured.get(words)!());
+      expect(words).toHaveAttribute("tabindex", "0");
+      expect(screen.getByRole("group", { name: "Map credits" })).toBe(words);
+
+      // As MapLibre fills them once a source has loaded: its links are the stops.
+      words.innerHTML =
+        '<a href="https://example.org">The makers of the map</a>';
+      await waitFor(() => expect(words).toHaveAttribute("tabindex", "-1"));
+      expect(screen.queryByRole("group", { name: "Map credits" })).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("keeps north up: no two-finger twist or Shift+arrow turns it (WCAG 2.5.1)", async () => {
@@ -2221,14 +2271,15 @@ describe("Map", () => {
 
   // Mat, 2026-11-13: Expand map and Collapse map keep what the map showed, never every sheet.
   it("fits what it showed to its new size as it is asked to frame again", async () => {
-    // jsdom has no ResizeObserver: one that reports when told.
+    // jsdom has no ResizeObserver: one that reports when told, of the map, not its credits.
     const reports: Array<() => void> = [];
     const Observer = globalThis.ResizeObserver;
     globalThis.ResizeObserver = class {
-      constructor(report: () => void) {
-        reports.push(report);
+      constructor(private report: () => void) {}
+      observe(box: Element) {
+        if (!box.matches(".maplibregl-ctrl-attrib-inner"))
+          reports.push(this.report);
       }
-      observe() {}
       unobserve() {}
       disconnect() {}
     } as never;

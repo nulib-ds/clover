@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useRef, useState } from "react";
 import { Caret } from "../../ui/Caret";
 
+import { noTabStop } from "../../ui/noTabStop";
 import { useUniqueId } from "../../ui/useUniqueId";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
 import { languageProps } from "../../i18n/direction";
@@ -92,7 +93,7 @@ export function CountMenu({
             className="clover-pager-menu"
           >
             {/* Drawn as the Collection's list is (`Collection.css`). */}
-            <div className="clover-collection clover-pager-list">
+            <div className="clover-collection clover-pager-list" {...noTabStop}>
               {list(() => close(true))}
             </div>
           </ControlMenu>

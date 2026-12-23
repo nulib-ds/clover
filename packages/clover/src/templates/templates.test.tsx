@@ -761,6 +761,8 @@ describe("templates", () => {
       });
       const body = container.querySelector(".clover-canvas")!;
       expect(body).toHaveAttribute("data-exit");
+      // It scrolls on a short screen, and is no Tab stop for that (WCAG 2.4.7).
+      expect(viewer).toHaveAttribute("tabindex", "-1");
       expect(
         within(body as HTMLElement).getByText("Exit full screen", {
           selector: ".clover-canvas-exit-full-screen",
@@ -775,6 +777,7 @@ describe("templates", () => {
         document.dispatchEvent(new Event("fullscreenchange"));
       });
     }
+    expect(viewer).not.toHaveAttribute("tabindex");
     rerender(<Templates.Document iiifContent={bookJson} />);
     await waitFor(() =>
       expect(container.querySelector(".clover-canvas")).not.toBeNull(),
@@ -1233,6 +1236,64 @@ describe("templates", () => {
         expect(screen.getByRole("button", { name: "About" })).toHaveFocus(),
       );
     });
+  });
+
+  // WCAG 2.1.1, 2.4.7: the keyboard scrolls it where nothing in it takes focus.
+  it("Document: what scrolls in its aside is a stop while it does, named by its title, and only then", async () => {
+    // jsdom lays nothing out: the box holds what the test says it does.
+    let holds = 200;
+    const measured = new Map<Element, () => void>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private callback: () => void) {}
+        observe(node: Element) {
+          measured.set(node, this.callback);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const width = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockReturnValue(1280);
+    try {
+      render(<Templates.Document iiifContent={bookJson} defaultPanelOpen />);
+      const aside = await screen.findByRole("complementary", { name: "About" });
+      await within(aside).findByText("IIIF");
+      const box = aside.querySelector<HTMLElement>(
+        ".clover-template-document-aside-scroll",
+      )!;
+      Object.defineProperties(box, {
+        scrollHeight: { get: () => holds },
+        clientHeight: { value: 300 },
+      });
+      expect(box).toHaveAttribute("tabindex", "-1");
+      expect(within(aside).queryByRole("group", { name: "About" })).toBeNull();
+
+      // What is in it grows past it.
+      holds = 900;
+      act(() => measured.get(box.lastElementChild!)!());
+      expect(box).toHaveAttribute("tabindex", "0");
+      expect(within(aside).getByRole("group", { name: "About" })).toBe(box);
+
+      // A press passes by it, as by a box that is none.
+      fireEvent.pointerDown(within(aside).getByText("IIIF"));
+      expect(box).not.toHaveAttribute("tabindex");
+      await waitFor(() => expect(box).toHaveAttribute("tabindex", "0"));
+
+      // All of it shows again: no stop, and the focus it held is not dropped to the page.
+      box.focus();
+      holds = 300;
+      act(() => measured.get(box)!());
+      expect(box).toHaveAttribute("tabindex", "-1");
+      expect(box).not.toHaveAttribute("role");
+      expect(box).not.toHaveAttribute("aria-labelledby");
+      expect(box).toHaveFocus();
+    } finally {
+      width.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("Document: narrowing under the aside and thumbnails closes them, focus to its section's button; widening brings them back", async () => {
@@ -2057,6 +2118,12 @@ describe("templates", () => {
     )!;
     const sheets = column.querySelectorAll(".clover-template-document-sheet");
     expect(sheets).toHaveLength(3);
+    // The boxes the two scroll in are no Tab stops for it (WCAG 2.4.7).
+    for (const box of [
+      column,
+      sidebar.querySelector(".clover-template-document-thumbnails"),
+    ])
+      expect(box).toHaveAttribute("tabindex", "-1");
     expect(sheets[1]).toHaveAttribute("aria-hidden", "true");
     expect(
       sheets[1].querySelectorAll(".clover-template-document-frame > *"),

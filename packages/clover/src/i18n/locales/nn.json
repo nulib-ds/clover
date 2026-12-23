@@ -36,6 +36,7 @@
   "canvasKeysText": "Trykk Ctrl+A eller Kommando+A for å merkje teksten i biletet.",
   "canvasTextCopy": "Kopier",
   "canvasTextCopied": "Kopiert",
+  "canvasTextSelected": "Merkt tekst",
   "sceneModel": "3D-modell",
   "sceneRoleDescription": "roterbar 3D-modell",
   "sceneKeys": "Bruk piltastane for å rotere modellen, med Shift for lengre steg, pluss og minus for å zoome, 0 for å tilbakestille visinga, og R eller Shift+R for å rotere han mot høgre eller venstre.",

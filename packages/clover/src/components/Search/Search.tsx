@@ -21,6 +21,7 @@ import {
 import { titleTag } from "../../ui/heading";
 import { useSectionOpened } from "../../ui/sectionContext";
 import { FieldPill } from "../../ui/FieldPill";
+import { noTabStop } from "../../ui/noTabStop";
 import { pointedAt, radioPick } from "../../ui/radioPick";
 import type { StepsModel } from "../../ui/Steps";
 import { languageProps } from "../../i18n/direction";
@@ -267,7 +268,10 @@ export const Search = forwardRef<HTMLElement, SearchProps>(function Search(
        * which stays where it is.
        */}
       {groups.length > 0 && (
-        <div className="clover-content-search-results">
+        <div
+          className="clover-content-search-results"
+          {...(sticky && noTabStop)}
+        >
           {groups.map(({ canvasId, hits }, index) => {
             const canvas = canvases.find((item) => item.id === canvasId);
             const label = localize(canvas?.label as never, language);

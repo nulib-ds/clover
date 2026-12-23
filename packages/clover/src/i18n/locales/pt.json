@@ -36,6 +36,7 @@
   "canvasKeysText": "Prima Ctrl+A ou Comando+A para selecionar o texto da imagem.",
   "canvasTextCopy": "Copiar",
   "canvasTextCopied": "Copiado",
+  "canvasTextSelected": "Texto selecionado",
   "sceneModel": "Modelo 3D",
   "sceneRoleDescription": "modelo 3D rotativo",
   "sceneKeys": "Use as teclas de seta para rodar o modelo, com Shift para ir mais longe, mais e menos para ampliar e reduzir, 0 para repor a vista, e R ou Shift+R para o rodar para a direita ou para a esquerda.",

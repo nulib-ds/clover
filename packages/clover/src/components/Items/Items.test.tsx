@@ -318,6 +318,21 @@ describe("Items in a Root", () => {
     expect(options[1].querySelector("figcaption")).not.toHaveAttribute("style");
   });
 
+  // WCAG 2.4.7: Firefox makes a stop of a box that scrolls and has no `tabindex`.
+  it("keeps the box its slider scrolls in out of the Tab order", async () => {
+    const { container, unmount } = renderInRoot({ layout: "slider" });
+    await screen.findAllByRole("option");
+    const viewport = () => container.querySelector(".clover-items-viewport");
+    expect(viewport()).toHaveAttribute("tabindex", "-1");
+    unmount();
+    // A grid scrolls nothing itself: a page's own box around it does.
+    const grid = renderInRoot({ layout: "grid" });
+    await screen.findAllByRole("option");
+    expect(
+      grid.container.querySelector(".clover-items-viewport"),
+    ).not.toHaveAttribute("tabindex");
+  });
+
   it("runs a slider down a column with orientation vertical, its arrows Up and Down", async () => {
     const { container } = renderInRoot({ orientation: "vertical" });
     const options = await screen.findAllByRole("option");

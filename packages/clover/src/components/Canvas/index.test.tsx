@@ -1972,6 +1972,7 @@ describe("Canvas", () => {
        */
       it("can be selected and copied where it says its granularity", async () => {
         document.body.appendChild(renderer.host);
+        renderer.host.tabIndex = 0;
         render(
           <Canvas
             src="a.jpg"
@@ -2030,6 +2031,18 @@ describe("Canvas", () => {
         );
         // In the language its runs are in, not the page's (WCAG 3.1.2).
         expect(status.querySelector("span")).toHaveAttribute("lang", "de");
+        // What scrolls says what it is: long, it is a Tab stop (WCAG 4.1.2).
+        expect(
+          within(popover).getByRole("group", { name: "Selected text" }),
+        ).toContainElement(status);
+        // Firefox makes the selection a caret at what takes the focus, as jsdom does, and
+        // Safari lets it go: focus in the popover puts it back (WCAG 2.1.1).
+        await act(async () =>
+          within(popover).getByRole("button", { name: "Copy" }).focus(),
+        );
+        expect(document.getSelection()?.toString()).toContain(
+          "Berliner Tageblatt",
+        );
         const writeText = vi.fn().mockResolvedValue(undefined);
         Object.defineProperty(navigator, "clipboard", {
           value: { writeText },
@@ -2047,11 +2060,22 @@ describe("Canvas", () => {
         expect(document.getSelection()?.isCollapsed).toBe(true);
         await waitFor(() => expect(status.textContent).toBe(""));
         expect(within(popover).queryByRole("button")).toBeNull();
+        expect(within(popover).queryByRole("group")).toBeNull();
         // Escape does the same.
         fireEvent.keyDown(renderer.host, { key: "a", ctrlKey: true });
         await waitFor(() => expect(status.textContent).not.toBe(""));
         fireEvent.keyDown(renderer.host, { key: "Escape" });
         await waitFor(() => expect(status.textContent).toBe(""));
+        // Put away from under the focus, that goes to the view, never the page (2.4.3).
+        fireEvent.keyDown(renderer.host, { key: "a", ctrlKey: true });
+        const again = await within(popover).findByRole("button", {
+          name: "Copy",
+        });
+        await act(async () => again.focus());
+        expect(again).toHaveFocus();
+        document.getSelection()?.removeAllRanges();
+        await waitFor(() => expect(renderer.host).toHaveFocus());
+        expect(within(popover).queryByRole("button")).toBeNull();
         delete (navigator as { clipboard?: unknown }).clipboard;
         renderer.host.remove();
       });

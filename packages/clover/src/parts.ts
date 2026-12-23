@@ -148,6 +148,8 @@ export { useProvider } from "./components/Primitives/resource";
 export { useHasDownloads } from "./components/Download/hasDownloads";
 /** Inline styles that hide text from sight but not from assistive technology. */
 export { visuallyHidden } from "./ui/visuallyHidden";
+/** For a box of your own that scrolls and holds stops of its own: never one itself. */
+export { noTabStop } from "./ui/noTabStop";
 /** The popover Clover's own controls show: a name, and a key when there is one. */
 export { Tip } from "./ui/Tip";
 export type { Shortcut } from "./ui/Tip";

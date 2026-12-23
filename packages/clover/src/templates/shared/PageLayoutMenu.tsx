@@ -145,6 +145,7 @@ export function PageLayoutMenu({ className }: { className?: string }) {
           ref={menu}
           id={`${button}-menu`}
           className="clover-template-page-layout-menu clover-canvas-menu"
+          {...Clover.noTabStop}
         >
           <fieldset>
             <legend lang={nameLang}>{name}</legend>

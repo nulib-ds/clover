@@ -43,6 +43,7 @@ import { preloadDrag } from "../../components/Split/useDragToClose";
 import { useDrawer } from "../../components/Split/useDrawer";
 import { following } from "../../components/Split/useFollowFocus";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
+import { takeTabStop } from "../../ui/noTabStop";
 import { Tip } from "../../ui/Tip";
 import { useUniqueId } from "../../ui/useUniqueId";
 import type { HostedProps } from "../host";
@@ -438,6 +439,12 @@ export function SplitPaneElement({ hosted, props }: HostedProps) {
       floats?.report(element, null);
     },
     [floats, element],
+  );
+
+  // Over them it scrolls (`Split.css`), with a close button in it at least.
+  useLayoutEffect(
+    () => (over ? takeTabStop(element) : undefined),
+    [element, over],
   );
 
   /*

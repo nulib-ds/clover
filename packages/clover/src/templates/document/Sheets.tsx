@@ -1008,6 +1008,7 @@ export function Sheets({
     <div
       ref={column}
       className="clover-template-document-column"
+      {...Clover.noTabStop}
       role="region"
       aria-labelledby={
         labelledBy && rootName ? `${labelledBy} ${rootName}` : labelledBy

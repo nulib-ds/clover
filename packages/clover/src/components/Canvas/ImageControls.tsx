@@ -4,6 +4,7 @@ import { Caret } from "../../ui/Caret";
 import Button from "../../ui/Button";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
 import { useContainerName } from "../../i18n/useContainerName";
+import { noTabStop } from "../../ui/noTabStop";
 import { useOneOpen } from "../../ui/useOneOpen";
 import { CloseViewer, OpenViewer } from "../Body/placeholderGlyphs";
 import { languageProps } from "../../i18n/direction";
@@ -278,6 +279,7 @@ export function ImageControls({
       ref={listRef}
       role="group"
       {...name.props}
+      {...noTabStop}
     >
       {children}
     </div>
