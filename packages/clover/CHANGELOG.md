@@ -203,6 +203,15 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   With the rings above, it adds next to nothing to what a page loads.
 
+- **Only the one chosen has a line in a contrast theme.** In Windows' contrast themes
+  (forced colors), every row of a recording's Chapters menu and of a menu of languages had
+  a line at its start, where only the one playing or in use should. Every tab of a Panel
+  had one under it, so the color of its line alone told the open tab from the rest (WCAG
+  1.4.1). Now the one chosen has its line, in the theme's highlight color, and the others
+  have none. Nothing to change.
+
+  It adds next to nothing to what a page loads.
+
 - **Focus is kept as full screen is left by its labeled button.** "Exit full screen", at
   the top left of a Canvas or a Scene in full screen, goes as full screen does, and
   keyboard focus went with it, showing nowhere until the next Tab: by Enter or Space on it,

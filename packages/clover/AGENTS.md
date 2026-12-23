@@ -1493,6 +1493,8 @@ every rule below.
   - Synthetic touch pointers cannot be captured, so the pinch spec stubs
     `setPointerCapture`.
   - Timings are checked in Chromium only.
+  - WebKit answers `forced-colors: active` and forces no color, so a contrast theme's
+    colors are read in Chromium and Firefox.
   - On macOS every engine opens a select's own list on an arrow key, which the page does
     not see, so `collection.spec.ts`'s arrow-key specs run on Linux and Windows only.
 - A spec that acts on code Clover loads as it goes waits for that code to take hold,

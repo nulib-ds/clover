@@ -52,8 +52,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Forced colors drop the tint: the one playing has Contents' edge, in the highlight. */
+/*
+ * Forced colors drop the tint and draw every row's edge in the text's color: the others'
+ * in the ground, so only the one playing shows Contents' edge, in the highlight.
+ */
 @media (forced-colors: active) {
+  .clover-canvas-menu .clover-canvas-chapters-item {
+    border-inline-start-color: Canvas;
+  }
+
   .clover-canvas-chapters-item[data-selected] {
     border-inline-start-color: Highlight;
   }
