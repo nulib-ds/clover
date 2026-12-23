@@ -1045,7 +1045,7 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   some 13 kB of that with Clover's own player for DASH streams, and 1.6 kB with the list
   of an export's files (`files.ts`). Its budget is `build/size-budget.json` (`pageGzip`:
   1,050,000 B from the first of these, 1,070,000 B with the last, and 1,072,000 B on
-  2026-12-23, at 1,071.3 kB, with a book's words in the Transcript), held by
+  2026-12-23, at 1,071.4 kB, with a book's words in the Transcript), held by
   `npm run test:build`, with room for Clover's own growth: it is there to catch a second
   copy of something, or a new dependency. `node build/sizes.mjs` lists what the page is
   made of.

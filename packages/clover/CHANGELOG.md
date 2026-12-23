@@ -34,7 +34,7 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   With the changes to annotations below, it adds 0.3 kB gzip to the Default and the
   Document templates to first view, 0.4 kB to `<clover-viewer>`, and 1.6 kB to the
   Transcript, 3.1 kB as a web component, which loads as it is shown. The page a host shows
-  for Clover's MCP server is 1.4 kB larger, 1,071.3 kB, and its budget is raised
+  for Clover's MCP server is 1.4 kB larger, 1,071.4 kB, and its budget is raised
   (`mcp/build/size-budget.json`): 1,072,000 B.
 
 - **`headingLevel` on `Transcript`** (`heading-level` on `<clover-transcript>`), 3 by
