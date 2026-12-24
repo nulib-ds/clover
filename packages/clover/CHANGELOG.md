@@ -11,6 +11,21 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **A press just after a pane's button is not taken back.** For half a second after a
+  button opened or shut a pane, focus could go back to that button from a press made
+  elsewhere, and the page scrolled to it. In Document, an annotation pressed as soon as its
+  list opened could move from under the pointer, and was then not chosen. A press made
+  meanwhile is left alone now, and the page where it is. By keyboard, focus follows the
+  button to its new place as before (WCAG 2.4.3). It is so in the Default and Document
+  templates, the Gallery's Lightbox and a `Split`, and in a template of your own that uses
+  `useFollowFocus`. Nothing to change.
+
+  Budgets raised to the next 50 B over what is measured (`build/size-budget.json`): the
+  Default template 91,850 B gzip; `<clover-viewer>` 144,850, 165,900 in Document and
+  148,450 in the Gallery, its own entry 119,350; and the layout page 142,800.
+
 ## [4.17.0] - 2026-12-24
 
 ### Added
