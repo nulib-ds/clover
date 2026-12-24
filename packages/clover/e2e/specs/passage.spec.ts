@@ -236,15 +236,25 @@ test("a work the story passes by is not opened, and one chosen beside it stays",
   page.on("request", (request) => {
     if (/generated\/\d+\.json$/.test(request.url())) asked.push(request.url());
   });
-  await open(page, "elements", "page", true);
-  await shows(page, 0, WORKS);
-  // Past the next work, to the first again.
-  await page.evaluate(async () => {
-    for (const passage of document.querySelectorAll(".clover-passage")) {
-      passage.scrollIntoView({ block: "center" });
-      await new Promise(requestAnimationFrame);
-    }
-  });
+  // Past the next work, to the first again: each gone by sooner than a story waits for one
+  // to settle (`SETTLE_MS`), which a machine too busy to is given another go at.
+  await expect(async () => {
+    asked.length = 0;
+    await open(page, "elements", "page", true);
+    await shows(page, 0, WORKS);
+    const slowest = await page.evaluate(async () => {
+      let longest = 0;
+      let last = performance.now();
+      for (const passage of document.querySelectorAll(".clover-passage")) {
+        passage.scrollIntoView({ block: "center" });
+        await new Promise(requestAnimationFrame);
+        longest = Math.max(longest, performance.now() - last);
+        last = performance.now();
+      }
+      return longest;
+    });
+    expect(slowest).toBeLessThan(50);
+  }).toPass();
   await shows(page, 4, WORKS);
   expect(asked).toEqual([CONTENT]);
 
