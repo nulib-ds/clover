@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.17.1] - 2026-12-24
+
 ### Fixed
 
 - **A press just after a pane's button is not taken back.** For half a second after a
