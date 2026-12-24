@@ -1,11 +1,5 @@
 import { resourceByKey } from "docs/components/Playground/playground-config";
-import {
-  type CallKey,
-  CALLS,
-  FOOTAGE,
-  TURNER,
-  WORKS,
-} from "docs/lib/agents-calls";
+import { type CallKey, CALLS, FOOTAGE, TURNER } from "docs/lib/agents-calls";
 
 /**
  * What AI + MCP's first three stories show, one for each thing Clover does with an AI
@@ -19,8 +13,8 @@ import {
  * around fuji."), so the three stories show a Collection of prints, a film, and
  * annotations across photographs:
  *
- * - Hokusai's Thirty-six Views of Mount Fuji presented as a gallery, The Great Wave
- *   opened at Mount Fuji, and a narrative layout asked for by its parts, a story that
+ * - Hokusai's Thirty-six Views of Mount Fuji presented as a gallery, then one of
+ *   them opened as a person remembers it; The Great Wave opened at Mount Fuji; and a narrative layout asked for by its parts, a story that
  *   walks through four of the prints, from the sea to the summit ("make it more of a
  *   narrative story telling item. use fuji again.", then "do this across multiple
  *   manifests. be more specific in your composition suggestion for layouts. ask to build
@@ -35,11 +29,13 @@ import {
  * - The Nuremberg trials, the judgment's film: its Manifest presented in the Viewer; the
  *   film opened at the moment Rudolf Hess is led out of the dock; and a layout for
  *   reading the judgment as it is read, the film beside its transcript, refined by what
- *   is added to it, its chapters and its annotations.
+ *   is added to it, its chapters.
  * - James Turner, an AnnotationPage that tags him in photographs of Northwestern's
- *   University Archives: the page presented as a gallery of its annotations; one
- *   photograph opened on him; and two of them side by side, five years apart, refined by
- *   a third set between them.
+ *   University Archives: the page presented as a gallery of its annotations; a contact
+ *   sheet of May 3, 1968, opened on what the students' signs say; and his story as an
+ *   article whose picture moves as it is read, refined by a look asked for, a library's
+ *   colors (Mat, 2026-12-24: "refining them to fit new styling standards. the james
+ *   turner one especially need a little more touch.").
  *
  * Each is asked, and answered, in IIIF's own words, a Collection, a Manifest, a Canvas
  * and its annotations, as a person studying it would (Mat, 2026-12-19: "use IIIF language
@@ -108,13 +104,22 @@ export const EXAMPLES: readonly Example[] = [
         given: "with the Collection's address",
         reply:
           "The Collection opens as a gallery of its 46 prints, with a cell for each Manifest. Choose one, and it opens in a lightbox, where you can zoom in.",
+        then: [
+          {
+            asked: "I remember one where the mountain is red. Can you open it?",
+            call: "red",
+            given: "with that print's Manifest, from the Collection's list",
+            reply:
+              "This is Fine Wind, Clear Morning, often called Red Fuji. Your assistant has the title of every print in the Collection, and it knew this one by its other name.",
+          },
+        ],
       },
       answer: {
         asked: "Where's Mount Fuji in The Great Wave?",
         call: "fuji",
         given: "with the print's Manifest and an annotation on its Canvas",
         reply:
-          "The Great Wave opens on Mount Fuji, small in the trough of the wave, with your assistant's annotation on the Canvas.",
+          "There it is, in the trough of the wave, small enough to miss. The annotation is your assistant’s, on the Canvas for this conversation alone.",
       },
       compose: {
         asked:
@@ -132,7 +137,7 @@ export const EXAMPLES: readonly Example[] = [
             given:
               "with the story as one AnnotationPage across the four prints' own Manifests, in a layout of its titles, a pager, and the Body",
             reply:
-              "The pager now steps through the story's eight annotations, and opens each in its own print's Manifest, on its region.",
+              "The pager now steps through the story’s eight annotations, and opens each in its own print’s Manifest, on its region.",
           },
           {
             asked:
@@ -141,7 +146,7 @@ export const EXAMPLES: readonly Example[] = [
             given:
               "with the same AnnotationPage and layout, the Body set to animate",
             reply:
-              "Each Next now glides to the next annotation, and across to the next print when the story moves on. If you've asked your system for reduced motion, it goes straight to each.",
+              "Each Next now glides to the next annotation, and across to the next print when the story moves on. If you’ve asked your system for reduced motion, it goes straight to each.",
           },
         ],
       },
@@ -166,7 +171,7 @@ export const EXAMPLES: readonly Example[] = [
         given:
           "with the film's Manifest and an annotation at a time and a region of its Canvas",
         reply:
-          "The film opens at 1:25, where Hess stands and is led out of the dock. Your assistant's annotation marks that region of the Canvas for the fifteen seconds it takes.",
+          "The film opens at 1:25, where Hess stands and is led out of the dock. Your assistant’s annotation marks that region of the Canvas for the fifteen seconds it takes.",
       },
       compose: {
         asked:
@@ -178,13 +183,12 @@ export const EXAMPLES: readonly Example[] = [
           "The film sits beside its transcript, which keeps the line being read in view as it plays. Press a line, and the film plays from there.",
         then: [
           {
-            asked:
-              "Add the film's chapters and the annotations that follow Hess to that pane.",
+            asked: "Add the film's chapters to that pane.",
             call: "studied",
             given:
-              "with the same Manifest, and chapters and annotations added to what the layout needs",
+              "with the same Manifest, and chapters added to what the layout needs",
             reply:
-              "The pane is now a Panel of three sections: Contents, Transcript, and Annotations. Choose a chapter or an annotation, and the film goes to it.",
+              "The pane is now a Panel with two tabs, Contents and Transcript. Choose a chapter, and the film goes to it.",
           },
         ],
       },
@@ -194,38 +198,42 @@ export const EXAMPLES: readonly Example[] = [
     key: "turner",
     name: "James Turner",
     holds: "AnnotationPage across 12 Manifests",
-    // The first photograph it tags him in, by the thumbnail its Manifest gives.
-    thumbnail: `${WORKS}a0d034ea-828b-455c-8958-8e2c90164815/thumbnail`,
+    // Him in front of the Bursar's Office, in a photograph the page tags him in: a square
+    // of the photograph, without the mount it was scanned on.
+    thumbnail:
+      "https://iiif.dc.library.northwestern.edu/iiif/3/fd9e70a3-6195-4836-ac51-df1fa94bb8c6/900,420,1500,1125/480,/0/default.jpg",
     focuses: {
       present: {
-        asked: `Show me where James Turner is tagged in these photographs: ${TURNER}`,
+        asked: `Show me where James Turner, a lead negotiator in the 1968 takeover of Northwestern's Bursar's Office, is tagged in these photographs: ${TURNER}`,
         call: "tagged",
         given: "with the AnnotationPage's address",
         reply:
-          "The AnnotationPage opens as a gallery, with a cell for each of its 15 annotations. Choose one, and its photograph's Manifest opens in a lightbox, on the region that tags him.",
+          "The AnnotationPage opens as a gallery, with a cell for each of its 15 annotations. Choose one, and its photograph’s Manifest opens in a lightbox, on the region that tags him.",
       },
       answer: {
         asked:
-          "Which one is James Turner in the photograph of him with Dean Hinz?",
-        call: "turner",
-        given: "with the photograph's Manifest and an annotation on its Canvas",
+          "What do the students' signs say in this contact sheet of May 3, 1968?",
+        call: "signs",
+        given: "with the sheet's Manifest and two annotations on its Canvas",
         reply:
-          "The photograph opens on James Turner, at the center above the crowd, with your assistant's annotation on the Canvas.",
+          "The sheet opens on the first sign, with its words beside it, and the next is one press away. The archive’s record quotes the first one too, so you can check your assistant’s reading against it.",
       },
       compose: {
         asked:
-          "Set James Turner at the Bursar's Office in 1968 beside him lecturing in 1973.",
-        call: "years",
-        given: "with the two photographs' Manifests",
+          "Write James Turner's story as an article. Begin with that contact sheet, end with his 1973 lecture, and move the picture to each part as I read.",
+        call: "article",
+        given:
+          "with the sheet's Manifest, and a layout of the Body and six Passages",
         reply:
-          "Each photograph has a view of its own under its title, side by side where the conversation has room, and one over the other where it doesn't. Zoom into one, and the other stays as it is.",
+          "Scroll the article, and the picture goes with you: from frame to frame of the contact sheet, and then to another Manifest for the lecture. Its facts come from the photographs’ records, or link to their source.",
         then: [
           {
-            asked: "Add the photograph of him with Dean Hinz between them.",
-            call: "between",
-            given: "with the three Manifests, in that order",
+            asked:
+              "Now set it in our library's colors: white on our purple, #4e2a84.",
+            call: "dressed",
+            given: "with the same layout, and the two colors as its styling",
             reply:
-              "Now there are three views, in the order you asked for: two from May 3, 1968, and then February 1973, nearly five years later.",
+              "It’s the same article, in your library’s colors. Clover checks that every word stays readable on them, and the page keeps them when you export it.",
           },
         ],
       },

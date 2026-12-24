@@ -64,17 +64,17 @@ export const WAYS: readonly Way[] = [
     job: "For research",
     title: "Add Clover to Claude or ChatGPT.",
     words:
-      "Give your assistant Clover's address once. From then on, any Manifest or Collection on the web opens in your conversation, on the region that answers you.",
+      "You study prints, letters, maps, or film. Add Clover once, with no code, and your assistant opens what you’re studying, points to what you ask about, and helps you tell its story.",
     go: "Add it to Claude or ChatGPT",
     mark: "Add",
     scene: { place: "conversation", tools: [titled("clover_preview_layout")] },
   },
   {
-    href: "/docs/agents/connect#claude-code",
+    href: "/docs/agents/connect#claude-code-and-codex",
     job: "For building a site",
     title: "Give Clover to Claude Code or Codex.",
     words:
-      "One command adds the same server to your coding agent. Ask it for a page, and it reads your Manifest, chooses Clover's components, and writes code you can save as it is.",
+      "Describe the page you want. Your coding agent reads your Manifest, chooses Clover’s components, and writes React or web components you can save as they are.",
     go: "Add it to Claude Code or Codex",
     mark: "Give",
     scene: { place: "page", tools: [titled("clover_compose_layout")] },
@@ -84,7 +84,7 @@ export const WAYS: readonly Way[] = [
     job: "For any agent",
     title: "Let these docs guide your build.",
     words:
-      "These docs are written for agents as much as for people. Every page is also Markdown, under an index that says where to look. With WebMCP, your agent skips the reading and asks the page what suits your Manifest.",
+      "These docs are written for agents as much as for people. Every page is also Markdown, so your agent reads only the pages it needs. With WebMCP, an agent in your browser can ask a page which of Clover’s components suit your Manifest.",
     go: "See how agents use these docs",
     mark: "guide",
     scene: { place: "docs", tools: agentTools().map(({ title }) => title) },
@@ -94,7 +94,7 @@ export const WAYS: readonly Way[] = [
     job: "For your institution's tools",
     title: "Put the Viewer in your own MCP server.",
     words:
-      "Does your library run an MCP server of its own? Clover gives it a Viewer. When your catalog search answers with a Manifest's address, the Manifest opens right in the conversation.",
+      "Does your library run an MCP server of its own? Clover gives it a Viewer. When your catalog search answers with a Manifest’s address, the Manifest opens right in the conversation.",
     go: "Build it into your server",
     mark: "Put",
     scene: { place: "server", tools: [] },

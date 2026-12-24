@@ -1,7 +1,6 @@
 ---
-title: Connect Clover's MCP server
-searchable: false
-description: Add Clover to Claude, ChatGPT, Claude Code, or Codex by its one address, open your first Manifest, or run its MCP server on your own computer.
+title: Add Clover to Claude, ChatGPT, or Codex
+description: Add Clover's IIIF viewer to Claude or ChatGPT in a few steps, with no code, or to Claude Code or Codex with one command, and open your first Manifest.
 codeSwitch: false
 ---
 
@@ -13,91 +12,102 @@ import { Related, RelatedLink } from "docs/components/Related";
 # Connect
 
 <div className="docs-lede">
-  Add Clover to Claude, ChatGPT, or another AI assistant once, and ask for a
-  Manifest in any conversation. Northwestern University Libraries runs Clover's
-  MCP server for everyone, with no sign-in.
+  For research, add Clover to Claude or ChatGPT. It takes a few minutes and no
+  code. For building a site, give it to Claude Code or Codex with one command.
+  You need only the one you use.
 </div>
 
 ## The address
 
-MCP, the Model Context Protocol, is how an assistant takes on new tools. All it needs is a
-server's address, and every assistant takes the same one for Clover's:
+Every assistant takes the same address for Clover. It's free, and there's no account to
+make:
 
 <ServerAddress />
 
 ## Claude
 
-Every plan can add Clover, on the web or in Claude Desktop. On the Free plan, it's your one
-custom connector.
+Claude is the quickest way to begin. Every plan can add Clover. The free plan has room for
+one custom connector, so Clover would take that place.
 
-1. Press the button, and Claude opens its form for a custom connector, with Clover's name
-   and address filled in.
+Does your university or library give you your Claude account? Then an owner of its Team or
+Enterprise plan adds Clover first. Send yours this page: in **Organization settings**, under
+**Connectors**, they press **Add**, choose **Custom** and then **Web**, and paste
+[Clover's address](#the-address). After that, open your own connectors in Claude, press
+**Connect** beside Clover, and go on to step 3.
+
+1. Press the button. Claude opens a form with Clover's name and address filled in.
 
    <AddToClaude />
 
-2. Check them, press **Continue** if the form shows it, and leave the sign-in at **No
-   sign-in**. Press **Add**, and then **Connect** if Clover shows it.
-3. In a conversation, press **+**, choose **Connectors**, and turn Clover on.
-4. [Ask for a Manifest](#open-your-first-manifest). Claude may ask before it uses one of
-   Clover's tools: choose **Allow always**, and it won't ask for that one again.
+2. Press **Continue** if the form shows it. Check that **No sign-in** is chosen, and press
+   **Add**. If Clover then shows **Connect**, press that too.
+3. Start a conversation, and [ask for a Manifest](#open-your-first-manifest). If Claude asks
+   before it uses one of Clover's tools, choose **Always allow**.
 
-In a Team or Enterprise organization, an owner adds Clover first, in the organization's
-settings under **Connectors**, and each member then presses **Connect**. If that isn't you,
-send your owner this page.
+If Clover doesn't answer, press **+** where you type, find Clover under **Connectors** or
+**Plugins**, and turn it on.
 
 ## ChatGPT
 
-ChatGPT takes custom MCP servers in its Business, Enterprise, and Edu plans, on the web. An
-admin or an owner of your workspace adds Clover, or, in Enterprise and Edu, a member they
-allow:
+Does your university or library give you ChatGPT? Then an admin or an owner usually adds
+Clover, on the web. Send yours this page: they follow the first three steps, then publish
+Clover for everyone, under **Plugins** in the Admin Console. Once they have, begin at step 4.
+
+On a plan of your own, try step 1. If you don't see **Add custom MCP server**, use
+[Claude](#claude), whose free plan can add Clover.
 
 1. Open [Plugins](https://chatgpt.com/plugins), press the plus button, and choose **Add
    custom MCP server**.
-2. Name it Clover, and under **Connection**, paste Clover's address. Clover has no
-   sign-in, so it needs no authentication.
-3. Check **I understand and want to continue**, and press **Create as a plugin**.
-4. Look over Clover's tools, and install the plugin.
-5. Start a new conversation, type **@**, choose Clover, and
+2. Name it Clover, paste [Clover's address](#the-address) under **Connection**, and choose **No
+   authentication**.
+3. Check **I understand and want to continue**, press **Create as a plugin**, and install it.
+4. Start a new conversation, type **@**, choose Clover, and
    [ask for a Manifest](#open-your-first-manifest).
 
-Choose Clover with **@** again in each message that asks it to show something new. To talk
-about what it has shown already, you don't need to.
+Type **@** and choose Clover again whenever you ask to see something new.
 
 ## Open your first Manifest
 
-A Manifest has an address of its own on the web. Give your assistant one, and say what
-you'd like to see. Try The Great Wave off Kanagawa:
+Once you've added Clover to [Claude](#claude) or [ChatGPT](#chatgpt), give your assistant a
+Manifest's address, and say what you'd like to see. Try The Great Wave
+off Kanagawa:
 
 <Say text="Open this print in Clover: https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json" />
 
-Then go on in the same conversation. Ask where something is in the print, set another beside
-it, put a book next to its transcript, or describe the layout you'd like. Clover tells your assistant what a Manifest says of
-itself, its title, its summary, and its metadata, and how large its Canvases are, but
-never what its pictures show. What your assistant says of a picture is its own reading, so
-look where it points, and judge for yourself.
-
-You can ask for a whole article too, whose picture moves as people read. Attach a copy of
-the picture when you ask, so your assistant can see where each thing is:
+Then keep going. Set another print beside it, or ask for an article whose picture moves as
+people read:
 
 <Say text="Write an article about this print for our library's blog, and move the picture to each part as people scroll to it." />
 
-To open a Manifest from a library or a museum you use, find its address on the work's own
-page. The link is often behind a button named IIIF, or under Share, and
+You can ask where something is in the print too, but attach a copy of the picture when you
+do. Clover tells your assistant what a Manifest says in its title, its summary, and its
+metadata, but never what its pictures show, nor the words of a transcript or a book's pages.
+Clover shows those to you, so paste in a passage you'd like to ask about. An assistant can
+misread a picture, so look where it points, and judge for yourself.
+
+Clover opens what you've found, but it doesn't search libraries' catalogs. Search the
+library's own site, or ask your assistant to look on the web. Give Clover a Collection's
+address, and you can ask for its works by name. Where a library offers a search of a book's
+words, you can ask Clover to find one on its pages.
+
+When you're ready for a work of your own, look for its Manifest's address on its page at the
+library or the museum. The link is often behind a button named IIIF, or under Share, and
 [IIIF's guides](https://iiif.io/guides/finding_resources/) show where it is at dozens of
 institutions. A Manifest that isn't on the web yet can be attached to the conversation as
 its JSON file, so long as it's short and its images are on the web.
 [Privacy](/docs/agents/privacy#manifests-that-arent-public) says where it goes.
 
-## Claude Code
+## Claude Code and Codex
 
-A coding agent works in a terminal, which can't show a Manifest, so Clover answers it with
-code for your project instead. One command adds Clover to Claude Code:
+If you came for your research, you're all set, and can stop here. To put what you make
+online, go on to [Build](/docs/agents/build#export-a-layout).
+
+A coding agent answers with code for your project. One command, typed in a terminal, adds
+Clover to Claude Code, for the project you're in:
 
 ```bash
 claude mcp add --transport http clover https://clover.iiif.library.northwestern.edu/mcp
 ```
-
-## Codex
 
 And one adds it to Codex:
 
@@ -105,11 +115,17 @@ And one adds it to Codex:
 codex mcp add clover --url https://clover.iiif.library.northwestern.edu/mcp
 ```
 
+Then describe the page you want, and give your agent the Manifest or the Collection it's for:
+
+<Say text="Build a React page with Clover that shows this Collection as a gallery: https://iiif-understory.dc.library.northwestern.edu/published/presentation/collection/thirty-six-views-of-mount-fuji/collection.json" />
+
+[Build](/docs/agents/build#the-guide-in-the-package) has the guide that Clover's package
+carries for your agent.
+
 ## Its tools
 
-Your assistant picks among Clover's four tools by what you ask, so you never need their
-names. Where your agent's settings list tools by name, to allow them without asking each
-time, these are Clover's:
+You never need these names, as your assistant chooses among Clover's four tools by what you
+ask. They're here for settings that list tools by name:
 
 | Tool                         | Name                    | What it does                                                                                                |
 | ---------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -136,18 +152,12 @@ Your assistant reads the one it needs as it works. To have it start from one, as
 
 ## Run it on your computer
 
-Northwestern's server reads the public web, so it can't open a Manifest on your own computer
-or your institution's network. A server on your own computer can. Run your own, too, when
-you'd rather nothing you show went through Northwestern's, or when you're building a page
-and want Clover to read your development server.
+Most people never need this. It's for work that Northwestern's server can't reach, such as a
+Manifest on your own computer or your institution's network, and for work you'd rather not
+send through it. It takes a terminal, and Node 20 or later.
 
-This part is for someone at home in a terminal. It needs Node 20 or later, and each command
-here starts Clover's newest release.
-
-### Claude Code and Codex
-
-Add it with one command, and the agent starts it as it needs it. Claude Code keeps one
-server to a name, so if Clover is there already, run `claude mcp remove clover` first:
+One command has Claude Code start Clover on your computer, and another does the same for
+Codex. If you've added Clover to Claude Code already, run `claude mcp remove clover` first:
 
 ```bash
 claude mcp add clover -- npx -y @nulib/clover@latest mcp
@@ -157,58 +167,25 @@ claude mcp add clover -- npx -y @nulib/clover@latest mcp
 codex mcp add clover -- npx -y @nulib/clover@latest mcp
 ```
 
-### Claude Desktop
-
-In Claude Desktop's settings, open **Developer** and press **Edit Config**. List Clover in
-the file it opens, `claude_desktop_config.json`, then quit Claude Desktop and open it again:
-
-```json
-{
-  "mcpServers": {
-    "clover": {
-      "command": "npx",
-      "args": ["-y", "@nulib/clover@latest", "mcp"]
-    }
-  }
-}
-```
-
 ### A Manifest that isn't on the web
 
-Your own server reads only the public web too, until you say where else it may read. Remove
-Clover, as above, and add it again with `--allow-origin` and the first part of the
-Manifest's address, through its host and any port. Repeat the two for each other place:
+Your own server reads only the public web too, until you say where else it may. If you've
+added Clover already, run `claude mcp remove clover` first. Then add it with
+`--allow-origin` and the first part of the Manifest's address, through its host and any port:
 
 ```bash
 claude mcp add clover -- npx -y @nulib/clover@latest mcp --allow-origin http://localhost:3000
 ```
 
-In Claude Desktop's settings file, the two go at the end of `args`, as
-`"--allow-origin", "http://localhost:3000"`.
+If its images are on another private host, give `--allow-origin` again for that one. In
+Codex, the same goes at the end of its command.
 
-### Claude.ai and ChatGPT
-
-Claude.ai and ChatGPT reach servers on the web and can't start one on your computer, so
-start Clover's server yourself, over HTTP:
-
-```bash
-npx -y @nulib/clover@latest mcp --http 8787
-```
-
-It listens on your computer alone, at an address with a secret path, which it prints. A
-tunnel gives it an HTTPS address on the web, as Cloudflare's quick tunnel does with no
-account:
-
-```bash
-cloudflared tunnel --url http://127.0.0.1:8787
-```
-
-Then add it as above, with the tunnel's address and the server's path, `https://…/mcp/…`,
-in place of Clover's. The path is the key: anyone with the address can use the server while
-it runs, so keep it to yourself. It changes each time the server starts.
-
-The [server's README](https://github.com/nulib-ds/clover/tree/main/packages/clover/mcp)
-has the rest: its tools, what each takes, and Codex's settings file.
+To see a work in a conversation this way, use Claude Desktop. The server's README has [the
+lines for its settings
+file](https://github.com/nulib-ds/clover/tree/main/packages/clover/mcp#use-it-with-a-coding-agent),
+[a server of your own in Claude.ai or
+ChatGPT](https://github.com/nulib-ds/clover/tree/main/packages/clover/mcp#use-it-from-a-host-on-the-web),
+and what each tool takes.
 
 ## Next
 

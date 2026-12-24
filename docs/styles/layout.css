@@ -1370,7 +1370,7 @@ nav.nextra-toc:empty ~ article {
  * rework this area up here as an entry point to docs. I want to see Viewer Composing AI +
  * MCP as three primary items."): the link home at its start, its wordmark never fading as
  * Nextra's links do (its stroke always under it, `Logo.tsx`), and at its end the links
- * (AI + MCP to join them, `site-nav.ts`; "align menu items right"), then the search and
+ * (Viewer, Composing and AI + MCP, `site-nav.ts`; "align menu items right"), then the search and
  * the repository's link. The start, Nextra's box for a logo, takes the row's room, so the
  * links go to its end; the code
  * switch is under each docs page's description (above). The links are muted, at the

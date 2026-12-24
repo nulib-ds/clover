@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId } from "react";
+import React, { useEffect, useId, useRef } from "react";
 
 import { example } from "docs/lib/example";
 import { closePreview } from "docs/lib/webmcp/preview-store";
@@ -34,9 +34,19 @@ export function ExamplePicker() {
   const name = useId();
   const says = useId();
   const chosen = useChosen();
+  const group = useRef<HTMLDivElement>(null);
+  // One chosen before the page's scripts came is the stories' too: its radio is checked by
+  // then, so pressing it again would change nothing.
+  useEffect(() => {
+    const checked =
+      group.current?.querySelector<HTMLInputElement>("input:checked")?.value;
+    const each = EXAMPLES.find(({ key }) => key === checked);
+    if (each) choose(each.key);
+  }, []);
   return (
     <div className={styles.picker}>
       <div
+        ref={group}
         className={styles.picks}
         role="radiogroup"
         aria-label="Example"

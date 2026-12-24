@@ -1360,22 +1360,6 @@ figure.focus:not([data-previewed]) {
 }
 
 /*
- * A look the call asked for (`styling`), as Clover for MCP servers' viewer app wears it
- * (`dress`, `app.ts`): the accent, its text, and on a dark page the fill of a control
- * under the pointer, each the server's own for the page's theme (`look.ts`).
- */
-.looked {
-  --clover-color-accent: var(--look-light-accent);
-  --clover-color-accent-text: var(--look-light-accent-text);
-}
-
-:global(.dark) .looked {
-  --clover-color-accent: var(--look-dark-accent);
-  --clover-color-accent-text: var(--look-dark-accent-text);
-  --clover-accent-fill: var(--look-dark-accent-fill);
-}
-
-/*
  * A command in a question's answer (`Turn.tsx`), on the page's own ground, as the page's
  * code is (Mat, 2026-12-18: "do not use black background"): the editor's light colors on
  * a light page, its hairline inside, and Copy in its faint text, where the site's other

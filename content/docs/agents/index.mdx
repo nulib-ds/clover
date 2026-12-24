@@ -1,7 +1,6 @@
 ---
-title: AI agents and MCP
-searchable: false
-description: Clover opens IIIF Manifests and Collections in Claude and ChatGPT, on the region that answers you, and writes pages for them in Claude Code and Codex.
+title: IIIF MCP server for Claude and ChatGPT
+description: Clover's free MCP server opens IIIF Manifests from libraries, museums, and archives in a viewer inside your Claude or ChatGPT conversation. No sign-in.
 codeSwitch: false
 asIndexPage: true
 ---
@@ -18,31 +17,32 @@ import { ServerAddress, Ways } from "docs/components/Agents/Ways";
 # AI + MCP
 
 <div className="docs-lede">
-  Clover opens IIIF Manifests and Collections in your conversation with Claude,
-  ChatGPT, or another AI assistant. It turns to the region that answers you,
-  composes a layout when you need one, and exports it as files for your site.
+  Clover is a IIIF viewer your AI assistant can use. IIIF is how libraries,
+  museums, and archives share their pictures, books, and films on the web. Ask
+  Claude or ChatGPT about one, and it opens in your conversation, right where
+  the answer is. Then compare it, tell its story, and put it on your site.
 </div>
 
 <ExamplePicker />
 
 <Story id="present" label="Present" title="Open any Manifest right in your conversation." mark="your conversation">
 
-All it takes is an address. Copy it from the work's page at a library or museum and paste
-it in, and Clover opens the print, the book, or the film. A Collection brings every
-Manifest in it, and an AnnotationPage each Canvas it annotates.
+A Manifest is a work and its record, together at one web address. Copy that address from the
+work's page at a library or a museum, and Clover opens the work for you. Give it a
+Collection's address, and ask for its works by name.
 
 <FocusExample focus="present" level={3} />
 
 {/* prettier-ignore */}
-<More href="/docs/agents/connect#open-your-first-manifest">Open your first Manifest</More>
+<More href="/docs/agents/connect">Add Clover, and open your first Manifest</More>
 
 </Story>
 
 <Story id="answer" label="Answer" title="Ask a question, and see where the answer is." mark="the answer is">
 
-Ask about what you're studying the way you'd ask a colleague. Clover opens the Manifest
-at the region or the moment that answers, and your assistant's words appear there as
-annotations. Nothing is written to the Manifest.
+Ask about what you're studying the way you'd ask a colleague. Clover opens the work at the
+region or the moment that answers you, with your assistant's words beside it, so you can
+check them against the work.
 
 <FocusExample focus="answer" level={3} />
 
@@ -50,9 +50,9 @@ annotations. Nothing is written to the Manifest.
 
 <Story id="compose" label="Compose" title="Describe a layout, and Clover composes it." mark="composes it">
 
-Some questions need more than one view. Ask for a story told across several prints, a
-film beside its transcript, or two photographs side by side, and the layout comes back
-made to fit. Then refine it in plain words.
+Some questions need more than one view. Ask for a story told across four prints, a film
+beside its transcript, or an article whose picture moves as you read, and Clover lays it out
+for you. Then refine it in plain words.
 
 <FocusExample focus="compose" level={3} />
 
@@ -60,9 +60,8 @@ made to fit. Then refine it in plain words.
 
 <Story id="export" label="Export" title="Download any layout as files for your site." mark="files for your site">
 
-Ready to share a layout? Ask Clover to export it. You get a page that works by itself, its
-code for developers, and the layout's own file. Put the page online with GitHub without
-writing code, and bring the layout back later to change it.
+When you like a layout, ask for its files. One is a whole page, ready for your site with no
+code to write. Others give a developer the same layout as code.
 
 <Chat label="Exporting a page as files">
   <Exchange
@@ -83,9 +82,9 @@ writing code, and bring the layout back later to change it.
 
 <Story id="use-clover-mcp" label="Use Clover MCP" title="Use Clover where you work." mark="you work">
 
-One address lets your assistant present, answer, compose, and export with Clover. It works
-through MCP, an open standard for giving an assistant tools, and Northwestern University
-Libraries runs the server for everyone, with no sign-in.
+Clover works through MCP, an open standard that gives an assistant new tools. Northwestern
+University Libraries runs the server for everyone, free and with no sign-in, at one address.
+Start with the card that sounds like you.
 
 <ServerAddress />
 
