@@ -1111,7 +1111,11 @@ in sight.
   run a stale effect before committing the move (an effect-based version lost focus
   one time in five there), and a Canvas draws its controls a frame later. It focuses the
   control only once focus has gone (on `body`, or in something `hidden`), never taking
-  it from somewhere the reader put it.
+  it from somewhere the reader put it. A press while it waits is that too (2026-12-24):
+  one on what takes no focus (a list's entry) leaves focus on `body`, which then counts as
+  the reader's, or focus taken back scrolled the page and the entry went from under the
+  pointer before it was let go. Focus still on what is gone or `hidden` after a press is
+  followed even so, without a scroll (WCAG 2.4.3).
 - **Panes over the page** (Mat, 2026-10-27): one rule for Default's panel and Document's
   panel and thumbnails. Beside the page, each opens as the host asks (`defaultPanelOpen`,
   `defaultSidebarOpen`), then as the reader chooses. Over it, each starts closed whatever

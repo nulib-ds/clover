@@ -931,6 +931,81 @@ test("an annotation chosen in the aside opens the full viewer on it, a picture's
   await expect(column(page)).toHaveAttribute("data-expanded");
 });
 
+/*
+ * Found on 4.16.6 (2026-12-23). For half a second after a section's button is pressed,
+ * focus waited to follow it, and took a press on what takes no focus, an entry in the list
+ * it opened, for focus lost: it went back to the button, the page scrolled to it, and the
+ * entry was gone from under the pointer before it was let go.
+ */
+for (const element of [false, true])
+  test(`an annotation pressed as soon as its list opens is chosen, focus and the page left where they are${element ? ", as an element" : ""}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "a mouse's press");
+    // The aside opens in place, with no slide to wait through.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await serveIIIF(page);
+    await go(
+      page,
+      "https://fixtures.test/generated/12-commented-3,9.json",
+      element,
+    );
+    const button = page
+      .locator(".clover-template-document-toolbar")
+      .getByRole("button", { name: "Annotations" });
+    const entry = page
+      .locator(".clover-template-document-aside .clover-annotations-entry")
+      .filter({ hasText: "A comment on Page 3" });
+    // Opened once, so the list is there at the next press, and where its entry is known.
+    await button.click();
+    await expect(entry).toBeVisible();
+    // A page that scrolls, its toolbar out of sight over the window, the entry in it.
+    const top = await page.evaluate(() => {
+      document.body.style.paddingBottom = "2000px";
+      return scrollY;
+    });
+    const middle = async (of: typeof entry) => {
+      const box = (await of.boundingBox())!;
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const on = await middle(button);
+    const at = await middle(entry);
+    const down = Math.ceil((on.y + at.y) / 2);
+    await button.click();
+    await expect(entry).toBeHidden();
+
+    await page.mouse.click(on.x, on.y);
+    // Two frames on: in WebKit, where a press gives a button no focus, it has it by then.
+    await page.evaluate(
+      (y) =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              scrollTo(0, y);
+              done();
+            }),
+          ),
+        ),
+      top + down,
+    );
+    await page.mouse.move(at.x, at.y - down);
+    // The entry is under the pointer, a frame or so on.
+    await page.waitForFunction(
+      ({ x, y }) =>
+        document.elementFromPoint(x, y)?.closest(".clover-annotations-entry"),
+      { x: at.x, y: at.y - down },
+    );
+    await page.mouse.down();
+    // Held for as long as the follow would have waited.
+    await page.waitForTimeout(600);
+    await expect(button).not.toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(top + down);
+    await page.mouse.up();
+    await expect(column(page)).toHaveAttribute("data-expanded");
+    await expect.poll(() => selected(page)).toBe(2);
+  });
+
 test("an annotation on a page far down opens the full viewer there, its thumbnail chosen; closed, that page rests at the top", async ({
   page,
 }) => {

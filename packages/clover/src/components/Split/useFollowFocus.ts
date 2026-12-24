@@ -12,8 +12,11 @@ const FRAMES = 30;
  * has gone (with the element it was on, or the pane it was in), the control takes it.
  * Frame by frame, not after a render: React may commit the move a render or more later
  * (a Canvas draws its controls later still). If the reader puts focus somewhere of their
- * own meanwhile, it is left there. A layout whose panes' toggles all move gives them one,
- * so a later follow takes over from any before it: focus has one place to go.
+ * own meanwhile, it is left there, and a press is that too, even on what takes no focus
+ * (an entry of a list), which puts focus on the page itself: taken back, focus would
+ * scroll the page to the control, and what was pressed would be gone from under the
+ * pointer before it is let go. A layout whose panes' toggles all move gives them one, so a
+ * later follow takes over from any before it: focus has one place to go.
  */
 export function useFollowFocus() {
   const [follow] = useState(following);
@@ -28,29 +31,45 @@ export function useFollowFocus() {
  */
 export function following() {
   let frame = 0;
+  // A press made while it waits; the one that began it was made before.
+  let pressed = false;
+  const press = () => {
+    pressed = true;
+  };
+  const cancel = () => {
+    cancelAnimationFrame(frame);
+    window.removeEventListener("pointerdown", press, true);
+  };
   return {
     to(find: () => HTMLElement | null | undefined) {
-      cancelAnimationFrame(frame);
+      cancel();
+      pressed = false;
+      window.addEventListener("pointerdown", press, true);
       let frames = 0;
       const land = () => {
         const element = find();
-        if (element && lost()) element.focus();
-        else if (++frames < FRAMES) frame = requestAnimationFrame(land);
+        if (element && lost(pressed)) {
+          cancel();
+          // In sight, for a keyboard's next key; under a press, the page holds still.
+          element.focus({ preventScroll: pressed });
+        } else if (++frames < FRAMES) frame = requestAnimationFrame(land);
+        else cancel();
       };
       frame = requestAnimationFrame(land);
     },
-    cancel() {
-      cancelAnimationFrame(frame);
-    },
+    cancel,
   };
 }
 
-/** Focus is nowhere of the reader's own: on the page itself, or on what is gone or hidden. */
-function lost() {
+/**
+ * Focus is nowhere of the reader's own: on what is gone or hidden, or on the page itself,
+ * unless a press put it there.
+ */
+function lost(pressed: boolean) {
   const active = document.activeElement;
   return (
     !active ||
-    active === document.body ||
+    (active === document.body && !pressed) ||
     !active.isConnected ||
     active.closest("[hidden], [inert]") !== null
   );

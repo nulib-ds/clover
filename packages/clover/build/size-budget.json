@@ -7,7 +7,7 @@
   "sceneOnDemandGzip": 160000,
   "sceneCloverOnDemandGzip": 8300,
   "viewerShellGzip": 1150,
-  "defaultTemplateGzip": 91800,
+  "defaultTemplateGzip": 91850,
   "documentTemplateGzip": 95900,
   "galleryTemplateGzip": 35700,
   "defaultTemplateFirstViewGzip": 108050,
@@ -25,13 +25,13 @@
   "mapInitialGzip": 28050,
   "translatorGzip": 3950,
   "mapOnDemandGzip": 298050,
-  "webComponentsGzip": 144800,
+  "webComponentsGzip": 144850,
   "labelPageGzip": 39550,
   "elementsEntryGzip": 6600,
   "composedPageGzip": 117350,
-  "layoutPageGzip": 142700,
+  "layoutPageGzip": 142800,
   "canvasElementGzip": 99950,
-  "documentElementGzip": 165800,
-  "galleryElementGzip": 148400,
-  "viewerEntryGzip": 119300
+  "documentElementGzip": 165900,
+  "galleryElementGzip": 148450,
+  "viewerEntryGzip": 119350
 }
