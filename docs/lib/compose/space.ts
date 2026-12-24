@@ -46,6 +46,7 @@ import { boxFor, withRoom } from "docs/lib/compose/room";
 import {
   CENTERED_CLASS,
   HELD_CLASS,
+  HELD_WORDS_CLASS,
   GROUP_CLASS,
   LAYOUT_CLASS,
   LINKS_CLASS,
@@ -627,7 +628,7 @@ const reachable = (node: LayoutNode): LayoutNode => {
 const whole = (node: LayoutNode): LayoutNode => {
   const children = node.children?.map(whole);
   const box = children ? { ...node, children } : node;
-  return scrolls(node) && holds(node, "Summary")
+  return (scrolls(node) || isHeldWords(node)) && holds(node, "Summary")
     ? {
         ...box,
         props: adding(node.props, { "--clover-summary-lines": "none" }),
@@ -1049,7 +1050,10 @@ function told(nodes: LayoutNode[]): LayoutNode[] {
       props: { className: STORY_CLASS },
       children: [
         box(
-          inside.slice(view, passages),
+          [
+            inOwnBox(inside[view]),
+            ...underView(inside.slice(view + 1, passages)),
+          ],
           "part" in inside[view] ? HELD_CLASS : undefined,
         ),
         box(inside.slice(passages, to)),
@@ -1058,6 +1062,72 @@ function told(nodes: LayoutNode[]): LayoutNode[] {
     ...inside.slice(to),
   ];
 }
+
+/**
+ * What is held in sight with a story's view, each run of words under it, the work's credit
+ * say, in a box of their own, which scrolls where they are longer than the room they have
+ * there (`HELD_WORDS_CLASS`, `sheet.ts`) and takes the keyboard's focus as such a box does
+ * (`reachable`; WCAG 2.1.1). A credit some lines long took the view's height on a phone,
+ * all of it, and ran on over the passages (2026-12-24; WCAG 1.4.10). What takes focus
+ * itself, a pager, stays out of it, whole, as does what is read with it, the Position
+ * between Previous and Next. A box that scrolls already is that box, and one of the
+ * layout's own that holds more than words has its words so there.
+ */
+function underView(nodes: LayoutNode[]): LayoutNode[] {
+  const held: LayoutNode[] = [];
+  let words: LayoutNode[] | undefined;
+  for (const node of nodes) {
+    if (!isMore(node) && !scrolls(node) && words) {
+      words.push(node);
+      continue;
+    }
+    words = undefined;
+    if (isMore(node))
+      held.push(
+        "element" in node && node.children && !scrolls(node)
+          ? { ...node, children: underView(node.children) }
+          : node,
+      );
+    else if (scrolls(node))
+      held.push({ ...node, props: classed(node.props, HELD_WORDS_CLASS) });
+    else {
+      words = [node];
+      held.push({
+        element: "div",
+        props: {
+          className: HELD_WORDS_CLASS,
+          tabIndex: 0,
+          role: "group",
+          "aria-label": DETAILS,
+        },
+        children: words,
+      });
+    }
+  }
+  return held;
+}
+
+/** Whether a node held with a view is more than words: it takes focus, or says where it is. */
+const isMore = (node: LayoutNode) => focusable(node) || holds(node, "Position");
+
+/** A box of the layout's own around the view: what is over the view there is left as it is. */
+const inOwnBox = (node: LayoutNode): LayoutNode => {
+  if (!("element" in node) || !node.children) return node;
+  const at = node.children.findIndex(holdsView);
+  return at < 0
+    ? node
+    : {
+        ...node,
+        children: [
+          ...node.children.slice(0, at),
+          inOwnBox(node.children[at]),
+          ...underView(node.children.slice(at + 1)),
+        ],
+      };
+};
+
+const isHeldWords = (node: LayoutNode) =>
+  classes(node).includes(HELD_WORDS_CLASS);
 
 /**
  * A story as it is written: its first passages, where they name the work the page opens

@@ -2705,6 +2705,279 @@ test.describe("a story that follows the scroll", () => {
       }
     });
 
+  /*
+   * A credit as long as a library's may be, with the terms the work is used by: the
+   * picture has the larger share of what is held, whatever the width, and the credit
+   * scrolls in the rest, by the keyboard too. It took all of the picture's height on a
+   * phone, and ran on over the passages (2026-12-24; WCAG 1.4.10, 2.1.1).
+   */
+  const record = fixture("0029-metadata-anywhere");
+  const TERMS =
+    "Courtesy of the Libraries. The works on this web site, from material in the collections of the University Archives, are provided for use by its students, faculty and staff, and by other researchers visiting this site, for research consultation and scholarly purposes only. Further distribution or any commercial use of the images from this site is not permitted.";
+  const LONG = {
+    resource: {
+      ...record,
+      requiredStatement: {
+        label: { en: ["Attribution"] },
+        value: { en: [TERMS] },
+      },
+    },
+    parts: [
+      titled,
+      { part: "Body" },
+      { part: "RequiredStatement" },
+      {
+        part: "Passage",
+        children: [
+          {
+            part: "Value",
+            props: {
+              format: "text/markdown",
+              value: "Dee, as [his house](https://example.org/dee) had him.",
+            },
+          },
+        ],
+      },
+      told("The Queen watches from her chair.", "#xywh=300,350,520,620"),
+      told("The whole of it was painted long after both had died."),
+    ],
+  };
+  /** How the picture and the credit share what is held, and what runs out of it. */
+  const shared = (view: Page | Frame) =>
+    view.evaluate(() => {
+      const box = (selector: string) =>
+        document.querySelector(selector)!.getBoundingClientRect();
+      const [held, picture, words] = [
+        ".clover-story-view",
+        "figure.clover-canvas",
+        ".clover-story-words",
+      ].map(box);
+      const passages = box(".clover-story > :last-child");
+      return {
+        picture: picture.height,
+        larger: picture.height > words.height,
+        apart: words.top >= picture.bottom - 1,
+        within: words.bottom <= held.bottom + 1,
+        // Where the page is at its start, the first words are after what is held.
+        clear:
+          passages.left >= held.right - 1 || passages.top >= held.bottom - 1,
+      };
+    });
+  const SHARED = { larger: true, apart: true, within: true, clear: true };
+
+  /** The same, with a pager between the picture and its credit. */
+  const PAGED = {
+    ...LONG,
+    parts: LONG.parts.flatMap((part) =>
+      "part" in part && part.part === "Body"
+        ? [part, { part: "Items", props: { layout: "pager" } }]
+        : [part],
+    ),
+  };
+
+  for (const [width, layout, held] of [
+    [900, LONG, "a long credit"],
+    [768, LONG, "a long credit"],
+    [390, LONG, "a long credit"],
+    [320, LONG, "a long credit"],
+    [390, PAGED, "a pager and a long credit"],
+    [320, PAGED, "a pager and a long credit"],
+  ] as const)
+    test(`keeps its picture over ${held} in a frame ${width} pixels wide`, async ({
+      page,
+    }) => {
+      await open(page, { preview: { layout }, width });
+      await drawn(page);
+      const view = await appFrame(page);
+      await expect.poll(() => shared(view)).toMatchObject(SHARED);
+      expect((await shared(view)).picture).toBeGreaterThan(
+        layout === PAGED ? 100 : 120,
+      );
+      // All of the credit is reached by the keyboard, in its own box.
+      const credit = view.getByRole("group", { name: "Details" });
+      await credit.focus();
+      await expect(credit).toBeFocused();
+      const left = () =>
+        credit.evaluate((box) =>
+          Math.round(box.scrollHeight - box.clientHeight - box.scrollTop),
+        );
+      if (width < 400) expect(await left()).toBeGreaterThan(0);
+      await page.keyboard.press("End");
+      await expect.poll(left).toBeLessThanOrEqual(1);
+      expect(await overflow(page)).toBe(0);
+      expect(await violations(page)).toEqual([]);
+    });
+
+  for (const [width, height, layout, held] of [
+    [1280, 800, LONG, "a long credit"],
+    [390, 844, LONG, "a long credit"],
+    [320, 568, LONG, "a long credit"],
+    [320, 568, PAGED, "a pager and a long credit"],
+  ] as const)
+    test(`keeps its picture over ${held} on the page it is exported to, ${width} pixels wide`, async ({
+      page,
+    }) => {
+      expect(await exported(page, layout, width)).toEqual([]);
+      await page.setViewportSize({ width, height });
+      await expect(page.locator("figure.clover-canvas")).toHaveAttribute(
+        "data-status",
+        "ready",
+      );
+      await expect.poll(() => shared(page)).toMatchObject(SHARED);
+      expect((await shared(page)).picture).toBeGreaterThan(120);
+      // Opened zoomed in to 400%, nothing is held, and the credit is all there.
+      await page.setViewportSize({ width: 320, height: 256 });
+      await page.reload();
+      await expect(page.locator("figure.clover-canvas")).toBeVisible();
+      await expect
+        .poll(() =>
+          page
+            .getByRole("group", { name: "Details" })
+            .evaluate((box) => box.scrollHeight - box.clientHeight),
+        )
+        .toBeLessThanOrEqual(1);
+      const zoomed = await shared(page);
+      expect(zoomed).toMatchObject({ apart: true, within: true, clear: true });
+      expect(zoomed.picture).toBeGreaterThan(90);
+    });
+
+  /** The other ways a layout may hold a credit with its picture. */
+  const [, , credit, ...rest] = LONG.parts;
+  const PAGER = { part: "Items", props: { layout: "pager" } };
+  const framed = (...children: unknown[]) => ({
+    element: "section",
+    props: { style: { background: "#eee" } },
+    children,
+  });
+  for (const [says, ...held] of [
+    ["a credit and then a pager", { part: "Body" }, credit, PAGER],
+    ["a strip and a credit", { part: "Body" }, { part: "Items" }, credit],
+    ["a credit in a box with it", framed({ part: "Body" }, credit)],
+    ["a credit after its box", framed({ part: "Body" }), credit],
+    [
+      "steps and a credit",
+      { part: "Body" },
+      { part: "Previous" },
+      { part: "Position" },
+      { part: "Next" },
+      credit,
+    ],
+    [
+      "a credit beside a download",
+      { part: "Body" },
+      { element: "footer", children: [credit, { part: "Download" }] },
+    ],
+  ])
+    test(`shows its picture, all that is held and what is read, with ${says}`, async ({
+      page,
+    }) => {
+      const layout = { ...LONG, parts: [...held, ...rest] };
+      expect(await exported(page, layout, 390)).toEqual([]);
+      for (const [width, height] of [
+        [390, 844],
+        [320, 568],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await page.reload();
+        await expect(page.locator("figure.clover-canvas")).toHaveAttribute(
+          "data-status",
+          "ready",
+        );
+        const lies = () =>
+          page.evaluate(() => {
+            const held = document.querySelector(".clover-story > *")!;
+            const { bottom } = held.getBoundingClientRect();
+            const below = (selector: string) =>
+              [...held.querySelectorAll(selector)].map((each) =>
+                Math.round(each.getBoundingClientRect().bottom - bottom),
+              );
+            return {
+              picture: held.querySelector("figure")!.clientHeight,
+              past: Math.max(...below(".clover-story-words, .clover-items")),
+              words: held.querySelectorAll(".clover-story-words").length,
+            };
+          });
+        // A strip's focus ring has 4px around it.
+        await expect.poll(async () => (await lies()).past).toBeLessThan(5);
+        expect(await lies()).toMatchObject({ words: 1 });
+        expect((await lies()).picture).toBeGreaterThan(50);
+        // A passage come to is under nothing (WCAG 2.4.11).
+        await page
+          .locator(".clover-passage")
+          .nth(1)
+          .evaluate((passage) => passage.scrollIntoView({ block: "start" }));
+        await expect
+          .poll(() =>
+            page.evaluate(() => {
+              const words = document
+                .querySelectorAll(".clover-passage p")[1]
+                .getBoundingClientRect();
+              const held = document
+                .querySelector(".clover-story > *")!
+                .getBoundingClientRect();
+              return words.top >= held.bottom - 1;
+            }),
+          )
+          .toBe(true);
+      }
+    });
+
+  test("has no room and no stop for a credit the work has none of", async ({
+    page,
+  }) => {
+    const resource = { ...LONG.resource, requiredStatement: undefined };
+    expect(await exported(page, { ...LONG, resource }, 390)).toEqual([]);
+    await expect(page.locator("figure.clover-canvas")).toHaveAttribute(
+      "data-status",
+      "ready",
+    );
+    await expect(page.locator(".clover-story-words")).toHaveCount(1);
+    await expect(page.locator(".clover-story-words")).toBeHidden();
+    // A picture alone is something, as React's Thumbnail and Logo are; what is shut is not.
+    const shows = (html: string) =>
+      page.locator(".clover-story-words").evaluate((words, html) => {
+        const kept = words.innerHTML;
+        words.innerHTML = html;
+        const { display } = getComputedStyle(words);
+        words.innerHTML = kept;
+        return display !== "none";
+      }, html);
+    expect(await shows('<img alt="A lion" />')).toBe(true);
+    expect(await shows("<div><p>Words</p></div>")).toBe(true);
+    expect(await shows("<div hidden><p>Words</p><img /></div>")).toBe(false);
+    expect(await shows('<div class="clover-group"><i></i></div>')).toBe(false);
+    expect(
+      await page.evaluate(() =>
+        Math.round(
+          document.querySelector(".clover-story-view")!.clientHeight -
+            document.querySelector("figure.clover-canvas")!.clientHeight,
+        ),
+      ),
+    ).toBe(0);
+  });
+
+  test("underlines a link in its words on a page whose reset takes that away", async ({
+    page,
+  }) => {
+    expect(await exported(page, LONG, 1280)).toEqual([]);
+    // Tailwind's reset, in a layer before Clover's, as a page that has both gives them.
+    await page.evaluate(() => {
+      const reset = document.createElement("style");
+      reset.textContent =
+        "@layer base { a { color: inherit; text-decoration: inherit; } }";
+      document.head.prepend(reset);
+    });
+    const link = page.getByRole("link", { name: "his house" });
+    await expect(link).toHaveCSS("text-decoration-line", "underline");
+    expect(
+      await link.evaluate(
+        (a) =>
+          getComputedStyle(a).color !==
+          getComputedStyle(a.parentElement!).color,
+      ),
+    ).toBe(true);
+  });
+
   test("goes to each place at once where the system asks for less motion", async ({
     page,
   }) => {

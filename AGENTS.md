@@ -2916,7 +2916,10 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   works, starts from one that names a work for each passage, with the credit under the
   view, where it is always the work's in sight. One given no resource of its own opens on
   the first work its passages name, and a note says so (`firstWork`, `layout.ts`). What is under the view in a story shares its
-  room and stays in sight with it (`HELD_CLASS`, `sheet.ts`). The server's preview reads
+  room and stays in sight with it (`HELD_CLASS`, `sheet.ts`): the words under it, the
+  work's credit say, have 38.2% of it at the most, half that beside a pager or a strip, and
+  scroll in a box of their own, and the view has the rest (`underView`, `HELD_WORDS_CLASS`; 2026-12-24, when a library's credit took
+  all of the view's height on a phone). The server's preview reads
   each work a story names, twelve at the most (`MOST_WORKS`), and holds each place to its
   own.
 - A resource given whole is held to having something to show (2026-12-23): a Canvas in it
