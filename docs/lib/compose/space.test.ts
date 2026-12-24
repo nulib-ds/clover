@@ -1424,6 +1424,78 @@ describe("spaced", () => {
       element: "section",
       children: [story([body, pager], [one, words("p", "Later."), one])],
     });
+    // Its words there, the work's credit say, are in a box that scrolls and takes focus,
+    // so a long one never takes the view's room; what takes focus itself is left out of it.
+    const credited = laid({
+      parts: [body, pager, part("RequiredStatement"), part("Rights"), one],
+    }).parts;
+    expect(credited).toMatchObject([
+      {
+        children: [
+          {
+            children: [
+              // The pager is the view's, nearer it than the words are.
+              { children: [body, pager] },
+              {
+                element: "div",
+                props: {
+                  className: "clover-story-words",
+                  tabIndex: 0,
+                  role: "group",
+                  "aria-label": "Details",
+                },
+                children: [
+                  part("RequiredStatement"),
+                  { children: [part("Rights")] },
+                ],
+              },
+            ],
+          },
+          { children: [one] },
+        ],
+      },
+    ]);
+    expect(laid({ parts: credited })).toEqual({ parts: credited });
+    // Each run of them, before a pager too, in a box of the layout's own around the view,
+    // and one that scrolls already is that box, with none in it.
+    const boxed = (...children: LayoutNode[]) =>
+      expect.objectContaining({
+        props: expect.objectContaining({ className: "clover-story-words" }),
+        children,
+      });
+    const credit = part("RequiredStatement");
+    expect(laid({ parts: [body, credit, pager, one] }).parts).toMatchObject([
+      { children: [{ children: [body, boxed(credit), pager] }, {}] },
+    ]);
+    // Steps stay in their row, and words beside what takes focus are boxed in their place.
+    const steps = ["Previous", "Position", "Next"].map((name) => part(name));
+    expect(
+      JSON.stringify(laid({ parts: [body, ...steps, one] })),
+    ).not.toContain("clover-story-words");
+    const foot = (...children: LayoutNode[]): LayoutNode => ({
+      element: "footer",
+      children,
+    });
+    const download = part("Download");
+    expect(
+      laid({ parts: [body, foot(credit, download), one] }).parts,
+    ).toMatchObject([
+      { children: [{ children: [body, foot(boxed(credit), download)] }, {}] },
+    ]);
+    const section = { element: "section", props: { id: "plate" } } as const;
+    expect(
+      laid({ parts: [{ ...section, children: [body, credit] }, one] }).parts,
+    ).toMatchObject([
+      { children: [{ children: [{ children: [body, boxed(credit)] }] }, {}] },
+    ]);
+    const box: LayoutNode = {
+      element: "div",
+      props: { style: { maxHeight: "6rem", overflowY: "auto" } },
+      children: [credit],
+    };
+    expect(laid({ parts: [body, box, one] }).parts).toMatchObject([
+      { children: [{ children: [body, boxed(credit)] }, {}] },
+    ]);
     // A `div` around the view that says nothing of its own is that first box, and one with
     // a look keeps it, its Body as tall as the picture.
     const framed = (props?: LayoutNode["props"]) =>

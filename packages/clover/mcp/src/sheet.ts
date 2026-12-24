@@ -65,6 +65,9 @@ export const STORY_CLASS = "clover-story";
 /** And what its first box is, where the view is right in it: as tall as the picture, all of it. */
 export const HELD_CLASS = "clover-story-view";
 
+/** And the box of the words under the view in it, the work's credit say (`underView`, `space.ts`). */
+export const HELD_WORDS_CLASS = "clover-story-words";
+
 /** The longest a line of running text goes: about 75 characters. */
 export const MEASURE = "38.2rem";
 
@@ -188,9 +191,10 @@ ${within}${HEADING_IN} {
   line-height: inherit;
 }
 
-/* Links in running text, and the ring of one the keyboard is on, in the color it has. */
+/* Links in running text, underlined whatever a page's reset does (WCAG 1.4.1), and the ring of one the keyboard is on, in the color it has. */
 ${at("a")} {
   color: ${ACCENT_TEXT};
+  text-decoration-line: underline;
 }
 
 ${ringRule(within)}`;
@@ -499,15 +503,59 @@ img.clover-thumbnail.${FITTED_CLASS} {
   z-index: 1;
 }
 
-/* A pager or a credit under the picture has its room from it, so all that is held is in sight. */
-.${STORY_CLASS} > .${HELD_CLASS} {
-  block-size: var(--story-picture);
-  display: grid;
-  grid-template-rows: minmax(0, 1fr);
+/* None, where the work gives them nothing to show, or a toggle hides it: no room, and no stop for the Tab key. */
+.${STORY_CLASS} .${HELD_WORDS_CLASS}:not(:has(:not(:empty:not(${HOLDS}), .${GROUP_CLASS}, [hidden], [hidden] *))) {
+  display: none !important;
 }
 
-.${STORY_CLASS} > .${HELD_CLASS} > :first-child {
-  --clover-body-height: 100%;
+@media screen and (min-height: 24.01rem) {
+  /* A pager, a strip or a credit under the picture has its room from it, so all that is held is in sight. A strip is a small one there. */
+  .${STORY_CLASS} > .${HELD_CLASS} {
+    --clover-items-height: min(8rem, var(--story-picture) * 0.146);
+
+    block-size: var(--story-picture);
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .${STORY_CLASS} > .${HELD_CLASS} > :first-child {
+    --clover-body-height: 100%;
+    flex: 1 1000 auto;
+    min-block-size: 38.2%;
+  }
+
+  /* And with its pager in one group, what the pager leaves of it. */
+  .${STORY_CLASS} > .${HELD_CLASS} > .${GROUP_CLASS}:first-child {
+    min-block-size: 61.8%;
+  }
+
+  .${STORY_CLASS} > .${HELD_CLASS} > .${GROUP_CLASS}:first-child > :first-child {
+    flex: 1 1 0;
+    min-block-size: 0;
+  }
+
+  /* Words have so much of that height and scroll past it, less where there is a pager or a strip too; the picture has the rest. */
+  .${STORY_CLASS} > :first-child .${HELD_WORDS_CLASS} {
+    max-block-size: calc(var(--story-picture) * 0.382 - var(--clover-space-m));
+    overflow-y: auto;
+  }
+
+  .${STORY_CLASS} > .${HELD_CLASS}:has(> .${GROUP_CLASS}:first-child, > :nth-child(3), > * .${HELD_WORDS_CLASS}) .${HELD_WORDS_CLASS} {
+    max-block-size: calc(var(--story-picture) * 0.191);
+  }
+
+  /* A view in a box of the layout's own, which is as tall as what it holds: the two share that height, with room for the box's edges. */
+  .${STORY_CLASS} > :first-child:not(.${HELD_CLASS}):has(.${HELD_WORDS_CLASS}) {
+    --clover-body-height: calc(var(--story-picture) * 0.618);
+  }
+
+  .${STORY_CLASS} > :first-child:not(.${HELD_CLASS}):has(.${HELD_WORDS_CLASS}):has(.clover-items, clover-items) {
+    --clover-body-height: calc(var(--story-picture) * 0.5);
+  }
+
+  .${STORY_CLASS} > :first-child:not(.${HELD_CLASS}) .${HELD_WORDS_CLASS} {
+    max-block-size: calc(var(--story-picture) * 0.382 - 2 * var(--clover-space-l));
+  }
 }
 
 .${STORY_CLASS} > :last-child {

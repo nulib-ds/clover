@@ -11,6 +11,18 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **A story keeps its picture over a long credit.** In a layout Clover's MCP server
+  composes, a story's credit under its picture could be long enough to take all of the
+  picture's height on a phone, and to run on over the words after it. The credit now has
+  a share of what is held in sight and scrolls in it, by the keyboard too, and the picture
+  has the rest (WCAG 1.4.10, 2.1.1). For a page saved before, ask your assistant for its files again.
+- **Links in a composed layout keep their underline.** `clover-layout.css` now underlines a
+  link in running text, as a browser does, so one is told from the words around it where a
+  page's reset, such as Tailwind 4's, takes underlines away in a layer before Clover's
+  (WCAG 1.4.1). A rule of your page's own for links still comes first.
+
 ## [4.17.1] - 2026-12-24
 
 ### Fixed
