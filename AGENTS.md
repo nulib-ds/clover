@@ -549,33 +549,37 @@ deadline.
     Security Policy out ("I don't think we need this section"), the 3.x table out ("this
     is covered in Upgrading", whose "Replace the other components" names what only it
     did).
-    AI + MCP (`/docs/agents`, its title "AI agents and MCP"; Build with an agent from
-    2026-10-26 until Mat started it over; Mat, 2026-10-26) is hidden for now, with the
-    pages under it, until they have been walked through in Claude and ChatGPT (Mat,
-    2026-12-21, asked whether to open their pull request: "I'm not ready. we need some end
-    to end tests. lets hide ai/mcp pages for now, release as patch. then come back and run
-    extensive run throughs in real world experiments (claude/chatgpt)"): out of the menu
-    (`display: "hidden"`), the navbar, search, the sitemap, `llms.txt`, the package's
-    guide and the Markdown (`searchable: false`, which has search engines leave them out
-    too), all of it held by `docs/lib/agents.test.ts`. Each is at its address alone, where
-    an export's list in a conversation links to Build's steps (below). Their place, once
-    shown, is in the menu at Use Clover's end under Internationalization, as AI + MCP, the
-    name the navbar gives it too (Mat, 2026-12-13: "add this page at bottom of menus",
-    then "internationalization and ai + mcp should be under use clover. at the bottom";
-    "The navbar is the way into the docs", below). The page was hidden before, from
-    2026-10-26 (Mat: "let's hide this page for now"), and from 2026-12-14 until Mat had
-    tried Clover's MCP server at its address (Mat, 2026-12-14: "remove ai + mcp from menus
-    and search index until the end. that should be the final PR. keep all of other docs
-    changes.", then, as the server's pull request opened, "still keep ai + mcp out of the
-    menus. I will handle a docs update after testing the server. we can commit everything
-    else."). His docs update began on 2026-12-18 ("i want to spin back up my AI + MCP
-    page. we are going to heavily refine this both styling wise and content wise."), and
-    what else comes as the pages are shown is a word of the server in `llms.txt`, after
-    the page's tools, its address first (`docs/lib/mcp-server.ts`), the homepage's Install
-    for Claude and ChatGPT (Mat, 2026-12-14: "this should also include reverting the
-    install section at the bottom of the homepage.") and the server's address in the
-    READMEs and the changelog (Mat, the same day, choosing to "Hold them back"), each on
-    his word. Mat started the page over on 2026-12-18 ("I want to
+    AI + MCP (`/docs/agents`, its title "IIIF MCP server for Claude and ChatGPT", the words
+    a person searches with; Build with an agent from
+    2026-10-26 until Mat started it over; Mat, 2026-10-26) has its place in the menu, at
+    Use Clover's end under Internationalization, as AI + MCP, the name the navbar gives
+    it too (Mat, 2026-12-13: "add this page at bottom of menus", then
+    "internationalization and ai + mcp should be under use clover. at the bottom"). It was
+    hidden from 2026-10-26 (Mat: "let's hide this page for now") until its server had been
+    tried in real conversations (Mat, 2026-12-21: "we need some end to end tests. lets hide
+    ai/mcp pages for now"), and came back into view with this docs update (Mat, 2026-12-24:
+    "the AI MCP page comes back into view. in menus and for search engines / agents, so make
+    sure we stop blocking it. […] the main goal of this is to soft release the mcp and
+    document for agents/search engines/curious users."): in the menu and the navbar ("The navbar
+    is the way into the docs", below), and in search, the sitemap, `llms.txt`, the
+    package's guide and the Markdown, with a word of the server in `llms.txt` after the
+    page's tools (`serverNote`, `docs/lib/agents.ts`), its address first
+    (`docs/lib/mcp-server.ts`). The homepage's Install for Claude and ChatGPT is to
+    follow (Mat, 2026-12-24: "do not worry about introducing it on homepage in install yet.
+    that can come in a followup."), and the server's address in the READMEs and the
+    changelog waits on his word (2026-12-14, "Hold them back"). It is for people who build
+    with Clover and people who do not (Mat, 2026-12-24: "the docs needs to be very clear and
+    easy to read for both technical users and incoming researchers/users who are not
+    developers. setup should not have many options or technical jargon. users should be
+    funneled toward specific integrations that fit their use cases. […] in the end a user
+    should be able to clearly see the clover mcp and its ai integrations can both assist
+    them with their cultural heritage research, building of iiif web applications, learning
+    interesting insights, or just discovery of material"; "voice should be cordial and
+    conversational like the homepage. sentences structure should be white and strunk."). It
+    never says Clover is the first or the only one to do any of it, as others show a IIIF
+    viewer in a conversation too (checked 2026-12-24: the Swedish National Archives'
+    `ra-mcp`, the University of Basel's for the Rijksmuseum). Mat started the page over on
+    2026-12-18 ("I want to
     completely rethink this documentation. it can be somewhat technical but I really want
     the introduction to be a bit more brochure(y) and advertise Clover's AI capabilities.
     center around the three main focuses of webmcp/mcp tools from the plan. blank slate
@@ -585,8 +589,8 @@ deadline.
     detail (Mat, the same day: "think about how the homepage is one long scroll. I want
     this page to be like that. there will be subpages for in-depth technical docs.";
     `content/docs/agents/`, three as Styling's rule has it): Connect
-    (`/docs/agents/connect`, "Connect Clover's MCP server"), Build (`/docs/agents/build`,
-    "Build with an agent") and Privacy (`/docs/agents/privacy`, "What Clover's MCP server
+    (`/docs/agents/connect`, "Add Clover to Claude, ChatGPT, or Codex"), Build
+    (`/docs/agents/build`, "Build IIIF pages with an AI agent") and Privacy (`/docs/agents/privacy`, "What Clover's MCP server
     reads and keeps"), each with Next cards to the others. The index keeps to an outline,
     each thing said once (Mat, 2026-12-19: "build out an outline so that we do not repeat
     things. we can summarize at the end, but shouldn't go heavy there. the whole page can
@@ -658,7 +662,7 @@ deadline.
     transcript, chapters and annotations that follow Rudolf Hess; and James Turner, an
     AnnotationPage of this site's (`TURNER`, `/annotations/james-turner.json`), 15
     annotations that tag him in photographs of Northwestern's University Archives, across
-    12 Manifests of its Digital Collections, three of which the page opens
+    12 Manifests of its Digital Collections, two of which the page opens
     (`PHOTOGRAPHS`). Each call reads its own example's resources and no other, as does
     each address a person is shown asking with (`agents-page.test.ts`, which holds each
     count an example gives to its resource's own: 46 prints, 15 annotations on 12
@@ -667,7 +671,9 @@ deadline.
     homepage, and no annotations, captions, transcript or search service, and a
     photograph's is alike but for its languages, so what an assistant says of either is an
     annotation made in the conversation: a print's region read from the print itself,
-    through the Image API, and a photograph's the region the AnnotationPage tags him at;
+    through the Image API, and a photograph's a sign's, measured on it, its words as the
+    photograph's record quotes them, while who is in a photograph is a record's word or the
+    AnnotationPage's, never read from a face;
     of the film, the time, and the region over it, that its own annotations follow Hess
     out of the dock. The build reads what a publisher serves from copies kept as each
     answered (`COPIED_ADDRESSES`: the series under `docs/fixtures/thirty-six-views/`, each
@@ -691,8 +697,8 @@ deadline.
     Manifest, a Collection, a Canvas, a region, an annotation, an AnnotationPage, or by
     Clover's component, "IIIF resource" only where any of them is meant, never "content"
     or "item"; and what is asked is what a person studying it would ask (where Mount Fuji
-    is in The Great Wave, when Rudolf Hess is led out of the dock, which figure James
-    Turner is). A story's words hold for every example, and a conversation's are its
+    is in The Great Wave, when Rudolf Hess is led out of the dock, what the
+    students' signs say). A story's words hold for every example, and a conversation's are its
     example's. What is shown is
     marked as an example (`example()`), mounted near the window, its height kept when let
     go, and no agent's preview takes its place; code is never an example. Each
@@ -708,9 +714,10 @@ deadline.
     homepage's choice card is, until then): under its title, a lede that says what
     Clover does, as other docs pages' ledes do (Mat, the same day: "move the clover
     presents to a description outside the conversation. it can act like other
-    descriptions in docs."), a verb for each story (it opens a Manifest or a Collection,
-    turns to the region that answers, composes a layout, and writes it as code); under it,
-    the examples (`ExamplePicker.tsx`): three across at every width, a picture of each
+    descriptions in docs."), with IIIF in a sentence, for a person who has only heard of it (Present says what a
+    Manifest is); under it,
+    the examples (`ExamplePicker.tsx`; one chosen before the page's scripts have run is the
+    stories' too): three across at every width, a picture of each
     over its name ("Hokusai", "Nuremberg trials", "James Turner") and a few words of IIIF
     on what it is ("Collection of 46 Manifests", "Manifest with video and a transcript",
     "AnnotationPage across 12 Manifests", heard and not seen where a phone leaves them no
@@ -754,7 +761,10 @@ deadline.
     what the model calls, what the server shows for it, live (`Result`), and Clover's
     words on it. With Hokusai's, Present gives the Thirty-six Views of Mount Fuji by its
     address, and it opens in the Gallery, Clover's words saying how many prints the
-    series has, the Collection's own count; Answer asks where Mount Fuji
+    series has, the Collection's own count, and a second turn asks for one of them as a
+    person remembers it, the mountain red, which is finding a work, not only opening one
+    (Fine Wind, Clear Morning, from the list of members the server gives; 2026-12-24);
+    Answer asks where Mount Fuji
     is in The Great Wave, which opens there with the conversation's annotation; and
     Compose asks
     for a narrative layout by its parts, one print at a time, a pager between them, and
@@ -796,18 +806,28 @@ deadline.
     and the film opens at 1:25, in Default, with the conversation's annotation on its
     region while it lasts; and Compose asks for a layout for reading the judgment as it
     is read, the film beside its transcript, which the fitter gives as a Split, and is
-    refined by what is added, the film's chapters and the annotations that follow Hess,
-    the pane then a Panel of Contents, Transcript and Annotations. No film plays until it
+    refined by what is added, the film's chapters, the pane then a Panel of Contents and
+    Transcript, two tabs, as a third was cut off in a pane this wide. No film plays until it
     is pressed. With James Turner's, Present gives the AnnotationPage by its address, and
     it opens in the Gallery, a cell for each of its 15 annotations, each opening in its
-    photograph's Manifest; Answer asks which one he is in the photograph of him with Dean
-    Hinz, which opens on him with the conversation's annotation; and Compose asks for him
-    at the Bursar's Office in 1968 beside him lecturing in 1973, two Manifests each in a
-    Root of its own under its title, side by side where the frame has room for two views
-    of 19rem (a card some 755px wide) and one over the other where it has not, as Clover's
-    words say, and is refined by a third set between them, each numbered by its place as
-    the server numbers it, "1 / 2" over it and as its name (`names`, `agents-shown.ts`;
-    `Frame.module.css`). Each example's words on what
+    photograph's Manifest; Answer asks what the students' signs say on a contact sheet of
+    May 3, 1968, which opens on the first, with the conversation's annotation, the second a
+    press away; and Compose asks for his story as an article, begun with that sheet and
+    ended with his lecture of 1973, whose picture moves from frame to frame as it is read
+    and then to another Manifest (`Passage`, `TURNER_STORY`), and is refined by a look asked
+    for, white on a library's purple, which the layout's `styling` gives and the whole frame
+    wears (Mat, 2026-12-24: "refining them to fit new styling standards. the james turner
+    one especially need a little more touch."; which figure he is in a photograph with Dean
+    Hinz, and three photographs side by side, until then, each scanned on its mount with a
+    color target, and each Manifest a front and a back). What it says is in the
+    photographs' records, but for two facts, each linked to its source (the Libraries'
+    history of the takeover, and Cornell's obituary of him); a link in what is shown is
+    underlined, as in a conversation, which the docs' reset takes away (WCAG 1.4.1), the box
+    a story scrolls in is ringed in the look's own text color (`--window-ring`, 1.4.11), and
+    the credit comes last, as one so long under the picture left it no height on a phone
+    (1.4.10). His picture among the examples is a square of a
+    photograph, without its mount. A title in what is shown is of regular weight, as a
+    conversation's is (`sheet.ts`), where the docs' own are bold (`Frame.module.css`). Each example's words on what
     is shown say what the story and the question have not, never the question again, and
     only what is shown. The chosen example's Present is the frame an agent's preview takes
     the place of, the first the page shows, and choosing an example puts a preview away,
@@ -835,9 +855,9 @@ deadline.
     Build's place. Then where to use Clover, the page's close, "Use Clover MCP: Use Clover where
     you work." (`#use-clover-mcp`; Mat, 2026-12-18: "add a section header above this.",
     then "Use Clover MCP" and "Use Clover where you work."; after the three examples then,
-    and after Build since the outline), its words the page's summary, in a sentence, and
-    that Northwestern University Libraries runs the server for everyone, with no sign-in,
-    at one address, which is under them to copy (`ServerAddress`, `Ways.tsx`,
+    and after Build since the outline), its words what MCP is in a sentence, that
+    Northwestern University Libraries runs the server for everyone, free and with no
+    sign-in, and to start with the card that sounds like you, over the one address to copy (`ServerAddress`, `Ways.tsx`,
     `MCP_ADDRESS`), breaking only at its dots and slashes. Then the places Clover is used,
     a card each, as the homepage's stories near its foot are (Mat, 2026-12-19: "I think we
     need to break out the use clover mcp section a bit more. we don't need to go
@@ -921,26 +941,29 @@ deadline.
     to researchers and workflows make sense"): what happens in a conversation comes with
     the words to say there, as a person's message with Copy (`Say.tsx`, there at once,
     never played), and what an app shows is by its own words, in bold, as its maker's
-    help gives them, checked there before a page says them. Connect says what MCP is in a
-    sentence, then the address to copy (`ServerAddress`); Claude's steps, numbered, the
+    help gives them, checked there before a page says them. Connect says first who needs
+    which way in (research, Claude or ChatGPT; a site, Claude Code or Codex), and that a
+    person needs only the one they use, then the address to copy (`ServerAddress`); Claude's
+    steps, three, numbered, the
     first a solid call to action that opens
     Claude's form for a custom connector filled in (`AddToClaude.tsx`, `ADD_TO_CLAUDE`;
-    `#claude`, where the homepage's Install is to lead), with the plans that have it and
-    where it shows (the web and Claude Desktop; never phones, where Claude's help says
-    both that connectors work and that they do not); ChatGPT's steps, plans and who may
-    add it, and that Clover is chosen with @ in each message that asks for something new;
+    `#claude`, where the homepage's Install is to lead), with the plans that have it, what to
+    do where Clover doesn't answer, and an organization's own steps (never phones, which
+    nobody has tried); ChatGPT's four, the plans its help lists and who may add it there, and
+    that Clover is chosen with @ in each message that asks for something new;
     Open your first Manifest, The Great Wave off Kanagawa to paste, then what to ask next,
-    that an assistant is told a Manifest's words and never what its pictures show, so a
-    person looks where it points, and where an address is found (IIIF's own guides to its
+    that an assistant is told a Manifest's title, summary and metadata, and never what its
+    pictures show or a transcript says, so a person looks where it points, that Clover
+    searches no library's catalog, and where an address is found (IIIF's own guides to its
     institutions, as each puts it somewhere else), a short Manifest not yet on the web
     attached as its JSON file, with a link to Privacy, which says it goes to the server
-    whole; only then Claude Code's and Codex's commands, the tools by
-    title and name, and the server on one's own computer, for a Manifest Northwestern's
-    cannot open, or one a person would rather not send through it (Claude Code's and
-    Codex's one command, Claude Desktop's
-    settings file, `--allow-origin` for a Manifest that isn't on the web, without which
-    that server refuses it too, and for Claude.ai and ChatGPT the server over HTTP behind
-    a tunnel, its secret path the key), never as a way to keep what is shown from the
+    whole; only then Claude Code and Codex, a command each and what to ask
+    of it, the tools by title and name, the skills, and last, for the few who need it, the
+    server on one's own computer, for a Manifest Northwestern's cannot open, or one a person
+    would rather not send through it (Claude Code's and Codex's one command, and
+    `--allow-origin` for a Manifest that isn't on the web, without which that server refuses
+    it too; Claude Desktop's settings file and a server behind a tunnel are its README's
+    alone since 2026-12-24: "setup should not have many options or technical jargon."), never as a way to keep what is shown from the
     assistant, which is told of it either way;
     Build first Export a layout, one workflow that comes full circle, for someone who is
     not a developer, with no code, command or token (Mat, 2026-12-21: "what ever we do,
@@ -1004,7 +1027,8 @@ deadline.
     rule that the page never names them;
     `docs/lib/agents-page.test.ts` holds them to the tools, and Connect's steps for Claude
     and ChatGPT to five each with no command, its first Manifest before any).
-    `docs/lib/mcp-server.test.ts` holds them to the address.
+    `docs/lib/mcp-server.test.ts` holds them to the address, and `llms.txt`'s word of the server sends an agent to
+    Connect for each host's steps.
   - Get started (Mat, 2026-10-26) is a quick start: its title, a lede of two lines (what
     Clover is: no renderer named), then Install, in steps (`<div className="docs-steps">`,
     numbered by `layout.css`; not Nextra's `Steps`, which numbers every heading in it, an
@@ -1659,9 +1683,9 @@ deadline.
     primary items. search can tuck away a bit more and expand if someone clicks into
     it."): after the wordmark, its link home, links at the row's end ("align menu items
     right"), `l` apart (Mat, 2026-12-13: "do bring in the gap now that we don't have the
-    rectangle box."), Viewer (`/docs/viewer`) and Composing (`/docs/composing`), with
-    AI + MCP (`/docs/agents`, named so in the menu and as its heading) the third once it
-    is no longer hidden (Mat, 2026-12-21, above),
+    rectangle box."), Viewer (`/docs/viewer`), Composing (`/docs/composing`) and AI + MCP
+    (`/docs/agents`, named so in the menu and as its heading; the third since its pages came
+    back into view, 2026-12-24),
     then, `xl` after them ("more gap between search and last menu item"), the search, and `m` after
     it the repository's link (`docs/components/SiteNav.tsx`; `SITE_NAV` in
     `docs/lib/site-nav.ts`, whose test holds each link to a page). They are in Nextra's
@@ -2355,11 +2379,9 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   with"). The docs, `llms.txt`, the READMEs and the changelog
   name that address once Mat has tried the server there, in a docs update of his own
   (Mat, 2026-12-14: "still keep ai + mcp out of the menus. I will handle a docs update
-  after testing the server. we can commit everything else."), which began on 2026-12-18
-  ("i want to spin back up my AI + MCP page") and waits on run-throughs in Claude and
-  ChatGPT (Mat, 2026-12-21: "we need some end to end tests. lets hide ai/mcp pages for
-  now"): AI + MCP and the pages under it give the address, hidden, and nothing else names
-  it yet. Its rules are in
+  after testing the server. we can commit everything else."): AI + MCP and
+  `llms.txt` name it since that update (Mat, 2026-12-24: "the AI MCP page comes back into
+  view. in menus and for search engines / agents"), the READMEs and the changelog on his word. Its rules are in
   `packages/clover/mcp/AGENTS.md`, and a change a server's author or an agent's user
   could notice gets an entry under `## Unreleased` in the package's `CHANGELOG.md`, as
   any change to Clover does. It is released with Clover, at Clover's version, by
@@ -2776,10 +2798,10 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   themselves ("One engine, two places"). It was released in 4.15.0 (2026-12-13). The
   guide the package carries names its entry, `@nulib/clover/mcp`, with its types, as it
   names every entry; saying more of it there is Mat's to decide. A word of the server in
-  `llms.txt`, after the page's tools, and AI + MCP in its list come as those pages are
-  shown, once they have been walked through in Claude and ChatGPT (Mat, 2026-12-21: "we
-  need some end to end tests. lets hide ai/mcp pages for now"; before that, 2026-12-14: "I
-  will handle a docs update after testing the server").
+  `llms.txt`, after the page's tools (`serverNote`), and AI + MCP in its list
+  came with the docs update of 2026-12-24, once the server had been tried in real
+  conversations (Mat: "the AI MCP page comes back into view. in menus and for search
+  engines / agents").
 - `clover_suggest_layout` finds the parts for needs, in a reader's words or by name ("3d",
   "captions", "Items"), for a resource's address, or both: each part with its props and
   docs, and a layout to start from; it answers "does Clover handle…?" too. A need may

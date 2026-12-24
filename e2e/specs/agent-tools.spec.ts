@@ -1266,6 +1266,31 @@ test("shows the example chosen on AI + MCP in each place Clover is used", async 
   await expect(card.locator("h3 [aria-hidden='true']")).toHaveCount(1);
 });
 
+test("shows an example chosen before AI + MCP's scripts have run", async ({
+  page,
+}) => {
+  // A radio works as soon as the page is read, and its scripts may take a while to come.
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () =>
+      document
+        .querySelector<HTMLInputElement>("input[value='turner']")
+        ?.click(),
+    );
+  });
+  await open(page, "/docs/agents");
+  await expect(
+    page
+      .getByRole("radiogroup", { name: "Example" })
+      .getByRole("radio", { name: /^James Turner/ }),
+  ).toBeChecked();
+  await expect(
+    page.getByText("What do the students' signs say", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Where's Mount Fuji", { exact: false }),
+  ).toBeHidden();
+});
+
 test("previews the Viewer on its page, and refuses a page with no example", async ({
   page,
 }) => {

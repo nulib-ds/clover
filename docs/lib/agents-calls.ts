@@ -1,4 +1,4 @@
-import type { Layout } from "docs/lib/compose/layout";
+import type { Layout, LayoutNode } from "docs/lib/compose/layout";
 import { pageAddress, publishedAddress } from "docs/lib/live-code";
 import { RESOURCES } from "docs/lib/part-demo-resources";
 
@@ -88,11 +88,12 @@ const work = (id: string) => `${WORKS}${id}?as=iiif`;
  * Digital Collections that the AnnotationPage tags him in.
  */
 export const PHOTOGRAPHS = {
-  /** "James Turner and Dean Jack Hinz meet to negotiate an agreement, May 3, 1968". */
-  negotiating: work("4e70ea54-23b5-497e-9c2f-bed695a082d1"),
-  /** "James Turner (middle), May 3, 1968", in front of the Bursar's Office. */
-  bursar: work("a0d034ea-828b-455c-8958-8e2c90164815"),
-  /** "James Turner lecturing during Black History Week, Feb 1973". */
+  /**
+   * "Outside of the Bursar's Office, May 3, 1968" (6268 × 6933), a contact sheet of twelve
+   * frames, whose `summary` says who is in them and what a protester's sign says.
+   */
+  sheet: work("a6d5305a-dbdd-4659-a1a6-b78ad2a3e1b1"),
+  /** "James Turner lecturing during Black History Week, Feb 1973" (1200 × 1800). */
   lecturing: work("202da601-02ac-4a4f-b32e-b2902abb3a43"),
 } as const;
 
@@ -157,8 +158,8 @@ export interface Call {
   needs?: string[];
   search?: string;
   annotations?: Annotating[];
-  /** A look asked for, as `styling` takes one: an accent. */
-  styling?: { accent: string };
+  /** A look asked for, as `styling` takes one, where no layout has it. */
+  styling?: Layout["styling"];
 }
 
 /*
@@ -310,12 +311,86 @@ const WALKED: Layout = {
   ],
 };
 
+/*
+ * James Turner's story, an article whose picture moves as it is read (`Passage`;
+ * 2026-12-22: "I'd like one that also does a scrolltelly"), from the contact sheet of May
+ * 3, 1968 to a lecture of 1973. What each passage says is in the photographs' own records,
+ * but for how many students there were, which is the
+ * Libraries' history of the takeover (https://sites.northwestern.edu/bursars1968/), and
+ * the Africana center, which is Cornell's obituary of him
+ * (https://news.cornell.edu/stories/2022/08/james-turner-giant-africana-studies-dies-82).
+ * Each of those links to its
+ * source, as Clover's storytelling skill says to. The credit is last, and once, as both
+ * Manifests have the same one: held in sight under the picture, one this long left it no
+ * height on a phone (WCAG 1.4.10). Who is in a frame is a record's word or the AnnotationPage's, never read from a face.
+ * Each place is a frame of the sheet, measured on it.
+ */
+const passage = (
+  props: Record<string, unknown>,
+  title: string,
+  words: string,
+): LayoutNode => ({
+  part: "Passage",
+  props,
+  children: [
+    { part: "Label", props: { label: title } },
+    // Markdown, for a link to a source; a paragraph as it is.
+    { part: "Value", props: { value: words, format: "text/markdown" } },
+  ],
+});
+const at = (x: number, y: number, w: number, h: number) => ({
+  target: `#xywh=${x},${y},${w},${h}`,
+});
+const TURNER_STORY: LayoutNode[] = [
+  {
+    part: "Label",
+    props: { label: "James Turner, from the Bursar’s Office to the lectern" },
+  },
+  { part: "Body" },
+  passage(
+    {},
+    "One day in twelve frames",
+    "On May 3, 1968, [more than 100 Black students](https://sites.northwestern.edu/bursars1968/) occupied Northwestern’s Bursar’s Office. This contact sheet shows what happened outside.",
+  ),
+  passage(
+    at(2085, 550, 1360, 1370),
+    "619 Clark Street",
+    "Students, university staff, and the press gathered in front of the building.",
+  ),
+  passage(
+    at(600, 580, 1350, 1370),
+    "On the steps",
+    "Laura Murray holds a sign: “Black students occupy this building because the administration has turned a deaf ear.” The students had voted to keep athletes out of the takeover, since they could lose their scholarships. Some of those athletes are pictured here.",
+  ),
+  passage(
+    at(2060, 2040, 1400, 1345),
+    "The negotiator",
+    "James Turner, president of the Afro-American Student Union and a lead negotiator, speaks with the press.",
+  ),
+  passage(
+    at(525, 5020, 1355, 1345),
+    "The demands",
+    "The sheet also shows him holding the list of demands that the students had given the university on April 22.",
+  ),
+  passage(
+    { manifestId: PHOTOGRAPHS.lecturing },
+    "The lecturer",
+    "In 1969, he became the founding director of [Cornell’s Africana Studies and Research Center](https://news.cornell.edu/stories/2022/08/james-turner-giant-africana-studies-dies-82). Here he lectures during Black History Week, in February 1973.",
+  ),
+  { part: "RequiredStatement" },
+];
+
 export const CALLS = {
   /*
    * Present, Answer and Compose, a conversation around Mount Fuji (`focuses.ts`). First,
    * the series, a Collection, which opens as a gallery of its prints.
    */
   collection: { resource: SERIES },
+  /*
+   * Then one of them, asked for as a person remembers it: Fine Wind, Clear Morning, from
+   * the list of the Collection's members the server gives an assistant.
+   */
+  red: { resource: PRINTS.fineWind },
   /*
    * Then where Mount Fuji is in The Great Wave. Its region read from the print (9568 ×
    * 6583): the peak, small and white under its snow, in the trough of the wave, from its
@@ -379,49 +454,51 @@ export const CALLS = {
    */
   judgment: { resource: FOOTAGE, needs: ["transcript"] },
   /*
-   * Then refined, asked for by what is added: the chapters and the film's annotations,
-   * beside the transcript in a Panel.
+   * Then refined, asked for by what is added: the film's chapters, beside the transcript in
+   * a Panel.
    */
-  studied: {
-    resource: FOOTAGE,
-    needs: ["transcript", "chapters", "annotations"],
-  },
+  studied: { resource: FOOTAGE, needs: ["transcript", "chapters"] },
   /*
    * James Turner. First, the AnnotationPage, which opens as a gallery of the Canvases its
    * annotations are on.
    */
   tagged: { resource: TURNER },
   /*
-   * Then which figure he is in the photograph with Dean Hinz: the region the
-   * AnnotationPage tags him in on that Canvas (3114 × 2806), "James Turner, center,
-   * elevated above crowd".
+   * Then what the students' signs say, on the contact sheet: two of them, each read from
+   * its frame, the first as the sheet's own record quotes it whole.
    */
-  turner: {
-    resource: PHOTOGRAPHS.negotiating,
+  signs: {
+    resource: PHOTOGRAPHS.sheet,
     annotations: [
       {
         canvas: 1,
-        region: [1450, 900, 300, 400],
-        text: "James Turner, at the center, standing above the crowd.",
+        region: [1330, 1480, 340, 480],
+        text: "“Black students occupy this building because the administration has turned a deaf ear.”",
+        language: "en",
+      },
+      {
+        canvas: 1,
+        region: [2860, 5430, 300, 430],
+        text: "“Black autonomy, Black self-determination.”",
         language: "en",
       },
     ],
   },
   /*
-   * And two photographs of him side by side, five years apart: at the Bursar's Office in
-   * May 1968, and lecturing during Black History Week in February 1973.
+   * And his story, an article whose picture moves from frame to frame as it is read, and
+   * to another Manifest for its end.
    */
-  years: { resources: [PHOTOGRAPHS.bursar, PHOTOGRAPHS.lecturing] },
+  article: { resource: PHOTOGRAPHS.sheet, layout: { parts: TURNER_STORY } },
   /*
-   * Then refined, asked for by what is added: the photograph with Dean Hinz, of the same
-   * day as the first, between the two.
+   * Then the same article in a library's own colors, asked for by one of them:
+   * Northwestern's purple, and white on it.
    */
-  between: {
-    resources: [
-      PHOTOGRAPHS.bursar,
-      PHOTOGRAPHS.negotiating,
-      PHOTOGRAPHS.lecturing,
-    ],
+  dressed: {
+    resource: PHOTOGRAPHS.sheet,
+    layout: {
+      styling: { background: "#4e2a84", text: "#ffffff" },
+      parts: TURNER_STORY,
+    },
   },
 } satisfies Record<string, Call>;
 

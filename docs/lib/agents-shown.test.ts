@@ -63,11 +63,14 @@ async function asServerTakes(call: Call) {
 async function drawn(call: Call) {
   const shown = await shownOf(call, { fetch: local, base: SITE, level: 2 });
   if (!shown.ok) throw new Error(shown.says);
-  const planned = planPreview({ layout: shown.layout }, "", 2, "own");
+  // The page wears the look on the layout, where the server gives it to the app's page.
+  const layout = { ...shown.layout };
+  delete layout.styling;
+  const planned = planPreview({ layout }, "", 2, "own");
   if (!planned.ok) throw new Error(planned.says);
   // The page draws the layout as it is given, spaced as it is drawn: its title is made a
   // heading here, as the server makes it one.
-  expect(planned.plan.layout).toEqual(shown.layout);
+  expect(planned.plan.layout).toEqual(layout);
   const view = viewOf(planned.plan.tree);
   // Of several side by side, each is named and numbered as the page has it (`Beside`,
   // `DrawnLayout.tsx`).

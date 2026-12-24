@@ -1,6 +1,5 @@
 ---
 title: What Clover's MCP server reads and keeps
-searchable: false
 description: What Clover's MCP server sees of your conversation, what it reads of a IIIF Manifest, the one line it keeps for each request, and how to keep it private.
 codeSwitch: false
 ---
@@ -12,9 +11,9 @@ import { Related, RelatedLink } from "docs/components/Related";
 # Privacy
 
 <div className="docs-lede">
-  Clover's server never sees your conversation. It reads the Manifest you name
-  as anyone on the web could, and keeps one line for each request, which never
-  says who asked.
+  Your conversation stays between you and your assistant. Clover's server reads
+  the Manifest you name as anyone on the web could, and keeps one line for each
+  request, which never says who asked.
 </div>
 
 <Turn ask="Do you see our conversation?">
@@ -27,13 +26,19 @@ with Claude or ChatGPT, which keep it by their own rules.
 
 <Turn ask="What do you read?">
 
-The Manifest or Collection you name, from the public web, with no cookies and no sign-in. To
-fit a layout, Clover looks at its structure alone: its Canvases, what's on them, and its
-services. If you ask for a book's words, it also looks into up to three of the pages of
-annotations the Manifest names, to see whether they hold them. When it shows the Manifest, it tells your assistant how large its Canvases are,
-where each is on the web, and what the Manifest says of itself. When it shows a Collection, it
-also gives your assistant a list of what's in it, each by its label and address, so you can ask
-for one by name. For The Great Wave off Kanagawa, a Manifest, what it says of itself is this:
+Clover reads the Manifest or the Collection you name from the public web, with no cookies and
+no sign-in. To fit a layout, it looks only at how the work is put together: its Canvases,
+which are IIIF's word for each page, picture, film, or recording in a work, what's on them,
+and what else the library offers with it, such as a search of its words. If you ask for a
+book's words, it also opens up to three of the pages of annotations the Manifest names, to
+see whether the words are there.
+
+When Clover shows a Manifest, it tells your assistant the size and the address of its
+Canvases, and how the Manifest describes itself. A long summary or note is cut to about its
+first 400 characters, so paste in the rest when it matters. When Clover shows a Collection,
+it also lists what's in it, by label and address, so you can ask for a work by name. A very
+long list is cut short, and your assistant is told so. The Great Wave off Kanagawa describes
+itself this way:
 
 <GivenSummary call="fuji" />
 
@@ -43,7 +48,8 @@ for one by name. For The Great Wave off Kanagawa, a Manifest, what it says of it
 
 One line for each request, for a year. It says which tool was asked for, how that went,
 which assistant asked, and which site the Manifest came from, and it counts what was shown
-rather than quote it. For the same print, with one annotation, it's this:
+rather than quote it. Some apps also leave a line when they connect, with the app's name and
+version. For the same print, with one annotation, a request's line is this:
 
 <KeptLine call="fuji" />
 
@@ -70,10 +76,10 @@ keeps no line. Your assistant is told what each Manifest says of itself either w
 
 ## The tools on these pages
 
-An agent in your browser can use Clover's tools on
-[any page of these docs](/docs/agents/build#in-your-browser). They run in your browser, and
-send Clover's server nothing. They read a Manifest from its publisher, without your cookies
-or the address of the page you're on, and a preview changes only that page.
+An agent in your browser can use Clover's tools on [any page of these
+docs](/docs/agents/build#in-your-browser). They run in your browser, and send Clover's
+server nothing. They read a Manifest from its publisher, without your cookies or the address
+of the page you're on, and a preview changes only that page.
 
 ## Next
 

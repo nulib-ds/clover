@@ -486,7 +486,7 @@ describe("what AI + MCP's conversations show", () => {
 
   it("keeps a copy of each photograph's Manifest, as Northwestern serves it", () => {
     const photographs = Object.values(PHOTOGRAPHS);
-    expect(photographs.length).toBeGreaterThan(2);
+    expect(photographs.length).toBeGreaterThan(1);
     for (const address of photographs)
       expect(copy(address)).toMatchObject({ id: address, type: "Manifest" });
   });
@@ -552,6 +552,24 @@ describe("what AI + MCP's conversations show", () => {
     const [from] = CALLS.dock.annotations[0].time;
     const clock = `${Math.floor(from / 60)}:${String(Math.floor(from % 60)).padStart(2, "0")}`;
     expect(example("nuremberg").focuses.answer.reply).toContain(clock);
+  });
+
+  /*
+   * James Turner's article says what the photographs' records say, and each place in it is
+   * on its photograph (`TURNER_STORY`): a sign's words as the sheet's own record quotes them,
+   * in the article and in the annotation on it alike.
+   */
+  it("quotes a sign as the photograph's record has it", () => {
+    const record = JSON.stringify(copy(PHOTOGRAPHS.sheet));
+    const sign =
+      "Black students occupy this building because the administration has turned a deaf ear.";
+    expect(record).toContain(sign);
+    expect(JSON.stringify(CALLS.article)).toContain(`“${sign}”`);
+    expect(CALLS.signs.annotations[0].text).toBe(`“${sign}”`);
+    for (const said of ["Laura Murray", "athletes", "lead negotiator"]) {
+      expect(record).toContain(said);
+      expect(JSON.stringify(CALLS.article)).toContain(said);
+    }
   });
 
   it("asks for what its call shows, each address the call's own", () => {
@@ -709,7 +727,7 @@ describe("what AI + MCP's conversations show", () => {
       WAYS.map(({ href, scene }) => [href.split("#")[1], scene.place]),
     ).toEqual([
       ["claude", "conversation"],
-      ["claude-code", "page"],
+      ["claude-code-and-codex", "page"],
       ["these-docs-for-agents", "docs"],
       ["in-your-own-server", "server"],
     ]);

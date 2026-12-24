@@ -11,6 +11,29 @@
 }
 
 /*
+ * A work's title is of regular weight there, as the templates' are, and its size tells it
+ * from text (`sheet.ts`), where the docs set their own headings bold. Twice the class, to
+ * come before the docs' rule for a heading.
+ */
+.frame.frame
+  :global(
+    :is(h1, h2, h3, h4, h5, h6):is(.clover-title, .clover-label, .clover-value)
+  ) {
+  font-weight: 400;
+}
+
+/*
+ * A link in a text is in the accent's text color and underlined, as a browser has it in a
+ * conversation: the docs' reset takes both away, and a source linked in a story would
+ * read as plain text (WCAG 1.4.1).
+ */
+.frame :global(.clover-layout a:not([class])) {
+  color: var(--clover-color-accent-text, var(--accent-text));
+  text-decoration-line: underline;
+  text-underline-offset: 0.15em;
+}
+
+/*
  * One of several side by side, numbered as a conversation numbers each: its name, "1 / 2",
  * shown in its cell over it, near to it as a label is, small, semibold and muted, and not
  * read again; in room the cell keeps for it, as there (`viewer.css`).
@@ -41,7 +64,8 @@
 /*
  * A story, whose picture stays in sight as its passages scroll by, scrolls in a window of
  * its own, as in a conversation (`windowed.ts` there): the docs' own bar is held at the top
- * of theirs. Focused by the keyboard, it is ringed inside its edge.
+ * of theirs. Focused by the keyboard, it is ringed inside its edge, in the text's
+ * color on a ground of the layout's own (`--window-ring`).
  */
 .window {
   position: relative;
@@ -50,8 +74,14 @@
 }
 
 .window:focus-visible {
-  outline: 2px solid var(--clover-color-accent-text, var(--accent-text));
+  outline: 2px solid
+    var(--window-ring, var(--clover-color-accent-text, var(--accent-text)));
   outline-offset: -2px;
+}
+
+/* In a frame's room it is ringed outside, clear of its picture and its words. */
+.frame[data-room] > .window:focus-visible {
+  outline-offset: 4px;
 }
 
 .window :global(.clover-story) {

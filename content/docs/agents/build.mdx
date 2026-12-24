@@ -1,6 +1,5 @@
 ---
-title: Build with an agent
-searchable: false
+title: Build IIIF pages with an AI agent
 description: Put a layout from your conversation online as a page of your own, with no code, or build with a coding agent, these docs' tools, or your own MCP server.
 codeSwitch: false
 ---
@@ -11,17 +10,17 @@ import { Related, RelatedLink } from "docs/components/Related";
 # Build
 
 <div className="docs-lede">
-  Put a layout from your conversation online as a page of your own, with no code
-  to write. The parts after that are for building with a coding agent, or
-  showing Manifests from an MCP server your institution runs.
+  Begin with the first part if you'd like a page of your own and no code to
+  write. The rest is for developers: Clover's code, its guide for coding agents,
+  and the Viewer in a server your institution runs.
 </div>
 
 ## Export a layout
 
-Export turns a layout you made in a conversation into a page of your own on the web, and
-brings you back to change it whenever you like. You'll need a free GitHub account, and
-Clover in Claude or ChatGPT, as [Connect](/docs/agents/connect) shows. It goes in four
-stages, and none of them needs code.
+You made a layout in a conversation. Now put it on the web as a page of your own, and come
+back to change it whenever you like. You'll need a free GitHub account, and Clover in Claude
+or ChatGPT, as [Connect](/docs/agents/connect) shows. There are four stages, and none of them
+needs code.
 
 <div className="docs-steps">
 
@@ -44,13 +43,18 @@ Ask for the layout as a page, give the page a title, and name the two files it n
 
 <Say text="Export this layout as a page titled The Great Wave off Kanagawa. I need index.html and clover-layout.json." />
 
-- `index.html` is the whole page, and works by itself.
-- `clover-layout.json` is the layout, which brings you back to change the page.
+- `index.html` is the whole page, with nothing to install. It needs the internet, since
+  Clover comes from the web, and the pictures stay with the library or museum that holds
+  them.
+- `clover-layout.json` is the layout itself. Keep it, because you'll need it to change the
+  page.
 
 Clover lists both in your conversation. Press each one's name to download it, and agree
 where your assistant asks whether to save it. An app that saves no files shows what's in
-each one instead: copy that into a plain text file, and save it under the name Clover gives
-it.
+each one instead. Open **Contents** under its name, select all of the text, and copy it into
+a new file in TextEdit or Notepad. In TextEdit, choose **Format**, then **Make Plain Text**,
+before you paste. In Notepad, choose **All files** under **Save as type** when you save.
+Give each file the name Clover gives it.
 
 Open `index.html` in your browser before you go on. If the page isn't what you had in your
 conversation, say what's different, and export it again.
@@ -103,19 +107,23 @@ a conversation:
 For a developer, the same export writes the layout as code. Ask for it in React, as web
 components, or as JavaScript, or ask for every file at once:
 
-| File                 | What it is                                                                                                              |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `CloverLayout.jsx`   | A React component, `CloverLayout`, its default export.                                                                  |
-| `clover-layout.html` | Clover's web components, for a page made with a bundler.                                                                |
-| `clover-layout.mjs`  | A JavaScript module. Its `mountCloverLayout(element)` builds the layout in an element of your page.                     |
-| `clover-layout.css`  | How the layout's words, colors, and fonts look, which the three above load.                                             |
-| `manifest.json`      | A Manifest you gave as JSON rather than by its address. A Collection or another resource has a file named for its type. |
+| File                 | What it is                                                                                                                                           |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CloverLayout.jsx`   | A React component, `CloverLayout`, its default export.                                                                                               |
+| `clover-layout.html` | Clover's web components, for a page made with a bundler.                                                                                             |
+| `clover-layout.mjs`  | A JavaScript module. Its `mountCloverLayout(element)` builds the layout in an element of your page.                                                  |
+| `clover-layout.css`  | The layout's stylesheet: its spacing, and how its words, colors, and fonts look. The three above load it. A Viewer with no look of its own has none. |
+| `manifest.json`      | A Manifest you gave as JSON rather than by its address. A Collection or another resource has a file named for its type.                              |
 
-A coding agent writes them straight into your project. A resource given as JSON is written
-into every file, so a long one can be more than one answer holds. Clover then says how large
-each file is and which you can ask for by themselves. You can also publish the resource and
-give its address. To keep an answer short, Clover may leave out `manifest.json`, and says so:
-`clover-layout.json` holds the same Manifest, as its `resource`.
+The first three need Clover in your project: run `npm install @nulib/clover`, or see
+[Get started](/docs). To change a layout by hand, [Composing](/docs/composing) explains what
+goes where. A coding agent writes the files straight into your project.
+
+A resource given as JSON is written into every file, so a long one can be more than one
+answer holds. Clover then says how large each file is and which you can ask for by
+themselves. You can also publish the resource and give its address. To keep an answer short,
+Clover may leave out `manifest.json`, and says so: `clover-layout.json` holds the same
+Manifest, as its `resource`.
 
 ## The guide in the package
 
@@ -142,15 +150,17 @@ Markdown, at its address with `.md` added, so your agent reads only the pages it
 
 ## In your browser
 
-WebMCP is how an agent in your browser uses these docs efficiently. It's a W3C draft that
-lets a web page offer agents tools of its own, so your agent asks the page a question
-where it would otherwise read through the docs for the answer. You need an agent that works
-in your browser, and a browser that offers WebMCP, which browsers are
-[only starting to try](https://webmachinelearning.github.io/webmcp/). Without either, your
-agent can still read these pages as Markdown.
+WebMCP is how an agent in your browser uses these docs efficiently. It's [a draft from a W3C
+community group](https://webmachinelearning.github.io/webmcp/) that lets a web page offer
+agents tools of its own, so your agent asks the page a question where it would otherwise
+read through the docs for the answer. You need an agent that works in your browser, and a
+browser that offers WebMCP. Few do yet: Chrome has it as [an experiment you turn
+on](https://developer.chrome.com/docs/ai/webmcp). Without either, your agent can still read
+these pages as Markdown.
 
 Every page here offers Clover's four tools, so you can ask what would suit your Manifest,
-watch it appear on the page, and take the code or its files.
+and take the code or its files. To watch a layout appear, ask on a page with a live example,
+such as [Composing](/docs/composing). This page has none.
 
 - **Suggest a Clover layout** finds the components for what you describe ("What would
   show this print with its title in English and Japanese?"), what each is for, and its
@@ -162,13 +172,12 @@ watch it appear on the page, and take the code or its files.
   components, ready to save.
 - **Export a Clover layout** checks a layout and writes it as files: a page that works by
   itself, the layout as JSON, and its code in React, as web components, and as JavaScript.
-- **Preview a Clover layout** shows it on the page, live, over your Manifest or one of
-  these docs' examples, with its code under it ("Show me.").
+- **Preview a Clover layout** shows it live, in place of the page's first example, over your
+  Manifest or one of these docs' own, with its code under it ("Show me.").
 
-The preview takes the place of the page's first example, and "Show this page's example"
-brings the page's own back. Your place on the page and your keyboard focus stay where they
-are, and a screen reader announces the preview as it appears and as it goes. Leaving the
-page takes it with it.
+"Show this page's example" brings the page's own back. Your place on the page and your
+keyboard focus stay where they are, and a screen reader announces the preview as it appears
+and as it goes. Leaving the page takes it with it.
 
 ## In your own server
 
@@ -176,15 +185,18 @@ If your institution runs an MCP server of its own, Clover can be its Viewer. Say
 server searches your catalog: a tool of yours answers with a Manifest's address, and the
 Manifest opens in the conversation that asked, in any assistant that shows MCP Apps, as
 Claude and ChatGPT do. The assistant is told which work is on screen. All of it comes with
-Clover, as `@nulib/clover/mcp`:
+Clover, as `@nulib/clover/mcp`, for a server written in JavaScript or TypeScript with version
+2 of the MCP TypeScript SDK:
 
 ```bash
 npm install @nulib/clover @modelcontextprotocol/server
 ```
 
-The [server's README](https://github.com/nulib-ds/clover/tree/main/packages/clover/mcp#use-it-in-a-server)
-shows a server with one such tool, and what a server declares for the assistants that call
-it.
+The Viewer loads only from the sites your server names, so name each one your Manifests,
+images, and media come from. The [server's
+README](https://github.com/nulib-ds/clover/tree/main/packages/clover/mcp#use-it-in-a-server)
+shows a whole server with one such tool, and [how to name
+them](https://github.com/nulib-ds/clover/tree/main/packages/clover/mcp#the-domains-a-server-declares).
 
 ## Next
 

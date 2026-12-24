@@ -4,7 +4,9 @@ import {
   type Layout,
   type LayoutNode,
   checkLayout,
+  entitled,
   isViewer,
+  passagesTitled,
 } from "docs/lib/compose/layout";
 import { restyle } from "docs/lib/compose/look";
 import { addressOf, structureRead } from "docs/lib/compose/read-resource";
@@ -176,6 +178,18 @@ function lowered(layout: Layout, by: number): Layout {
     : { ...layout, parts: walk(layout.parts) };
 }
 
+/**
+ * A layout given, with its title a heading, and each of a story's passages' one under it,
+ * where the layout gives them no element, as the server titles it (`outlined`,
+ * `docs/lib/compose/preview.ts`).
+ */
+function headed(layout: Layout): Layout {
+  if (isViewer(layout)) return layout;
+  const parts =
+    entitled(layout.parts, 2, layout.root !== false) ?? layout.parts;
+  return { ...layout, parts: passagesTitled(parts) ?? parts };
+}
+
 /** The fitter's levels, but for the Viewer as the server lays it out when nothing is fitted. */
 const leveled = (layout: Layout, level: number): Layout =>
   level !== 2 && isViewer(layout)
@@ -223,14 +237,17 @@ export async function shownOf(
     return { ok: false, says: issues.map(({ says }) => says).join(" ") };
   const resource = made ? JSON.stringify(made) : call.resource;
   const several = call.resources;
-  const look = call.styling ? restyle(call.styling, wrong).styling : undefined;
+  // The look asked for, with the call or in its layout, held to WCAG's contrast.
+  const asked = call.styling ?? call.layout?.styling;
+  const look = asked ? restyle(asked, wrong).styling : undefined;
   if (issues.length)
     return { ok: false, says: issues.map(({ says }) => says).join(" ") };
   const show = (layout: Layout): Shown => {
     const { resources } = layout;
     return {
       ok: true,
-      layout,
+      // A look goes with the layout, which wears it as it is drawn (`DrawnLayout.tsx`).
+      layout: call.styling ? { ...layout, styling: call.styling } : layout,
       ...(resources && {
         names: resources.map((_, at) => `${at + 1} / ${resources.length}`),
       }),
@@ -243,7 +260,7 @@ export async function shownOf(
     const checked = checkLayout(call.layout);
     if (!checked.ok || !checked.layout)
       return { ok: false, says: "The layout does not hold." };
-    const given = lowered(checked.layout, level - 2);
+    const given = lowered(headed(checked.layout), level - 2);
     return show(resource ? { ...given, resource } : given);
   }
 

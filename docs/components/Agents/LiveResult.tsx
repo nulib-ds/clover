@@ -14,7 +14,6 @@ import { type Shown, shownOf } from "docs/lib/agents-shown";
 import { type Layout, isViewer } from "docs/lib/compose/layout";
 import { useRouter } from "docs/lib/router";
 
-import type { Asked, Styling } from "../../../packages/clover/mcp/src/wire";
 import styles from "./Agents.module.css";
 
 /**
@@ -49,55 +48,43 @@ export function LiveResult({ call, level }: { call: CallKey; level: number }) {
     <Drawn
       layout={shown.layout}
       names={shown.names}
-      look={shown.look}
       base={`${location.origin}${basePath}`}
     />
   );
 }
 
-/**
- * A look the call asked for, as the viewer app wears it (`dress`, `app.ts`): the accent,
- * the text in it and a dark palette's fill of a control under the pointer, each for the
- * page's light and dark themes (`Agents.module.css`'s `.looked`).
- */
-function lookOf(look: Asked | undefined) {
-  if (!look) return undefined;
-  const each = "light" in look ? look : { light: look, dark: look };
-  const vars = (styling: Styling, theme: string) => ({
-    ...(styling.accent && { [`--look-${theme}-accent`]: styling.accent }),
-    ...((styling.accentText ?? styling.accent) && {
-      [`--look-${theme}-accent-text`]: styling.accentText ?? styling.accent,
-    }),
-    ...(styling.accentFill && {
-      [`--look-${theme}-accent-fill`]: styling.accentFill,
-    }),
-  });
-  return {
-    ...vars(each.light, "light"),
-    ...vars(each.dark, "dark"),
-  } as React.CSSProperties;
-}
-
 function Drawn({
   layout,
   names,
-  look,
   base,
 }: {
   layout: Layout;
   names?: string[];
-  look?: Asked;
   base: string;
 }) {
   const loaded = useClover(layout);
   if (!loaded) return null;
   const at = (url: string) => here(url, base);
+  // A ground a layout asks for is the whole frame's, as it is a conversation's.
+  const ground = layout.styling?.background;
+  const grounded = typeof ground === "string";
+  // Its text's color rings the box a story scrolls in, as the site's accent may not show on
+  // that ground (WCAG 1.4.11).
+  const ink = layout.styling?.text;
   return (
     <div
-      className={`${frame.frame} ${look ? styles.looked : ""}`}
-      // A layout of parts has a region's room, as a frame gives it; the Viewer has its own.
-      data-room={isViewer(layout) ? undefined : ""}
-      style={lookOf(look)}
+      className={frame.frame}
+      // A layout of parts has a region's room, as a frame gives it; the Viewer has its own,
+      // and so has a layout with a ground of its own.
+      data-room={isViewer(layout) || grounded ? undefined : ""}
+      style={
+        grounded
+          ? ({
+              background: ground,
+              ...(typeof ink === "string" && { "--window-ring": ink }),
+            } as React.CSSProperties)
+          : undefined
+      }
     >
       {layout.resources ? (
         <Beside layout={layout} names={names}>

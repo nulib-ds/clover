@@ -2,13 +2,14 @@
  * The navbar's way into the docs (Mat, 2026-12-13: "I want to rework this area up here as
  * an entry point to docs. I want to see Viewer Composing AI + MCP as three primary
  * items."), after its link home (`docs/components/SiteNav.tsx`). AI + MCP
- * (`/docs/agents`) joins them once it has been walked through in Claude and ChatGPT
- * (Mat, 2026-12-21: "I'm not ready. we need some end to end tests. lets hide ai/mcp
- * pages for now").
+ * (`/docs/agents`) was held back until Clover's MCP server had been tried in real
+ * conversations, and is the third since its pages came back into view (Mat, 2026-12-24:
+ * "the AI MCP page comes back into view. in menus and for search engines / agents").
  */
 export const SITE_NAV = [
   { href: "/docs/viewer", label: "Viewer" },
   { href: "/docs/composing", label: "Composing" },
+  { href: "/docs/agents", label: "AI + MCP" },
 ] as const;
 
 /**
