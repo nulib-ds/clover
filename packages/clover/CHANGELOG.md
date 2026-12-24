@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.17.0] - 2026-12-24
+
 ### Added
 
 - **`Passage`, for a story that moves its picture as it is read.** Each holds words of your
