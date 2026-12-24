@@ -2379,6 +2379,8 @@ test.describe("a layout's own colors, sizes and places", () => {
       } else expect(await exported(page, layout, 900)).toEqual([]);
       const at = async (selector: string) =>
         (await view.locator(selector).boundingBox())!;
+      // Brought into view, as a picture out of it gives its canvas back in a moment.
+      await view.locator("clover-body").scrollIntoViewIfNeeded();
       await expect(view.locator("clover-body canvas").first()).toBeVisible();
       const canvas = await at("clover-canvas");
       const body = await at("clover-body");
