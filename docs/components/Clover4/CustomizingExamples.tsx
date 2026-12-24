@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import React from "react";
 import { useMock } from "docs/lib/useMock";
 
+import styles from "docs/components/Clover4/StoryDemo.module.css";
+
 /**
  * Customizing's examples (`content/docs/composing/customizing.mdx`; Mat, 2026-11-04:
  * "render the examples!"), each drawing what its code under it writes, over the `paged`
@@ -189,6 +191,61 @@ export const ReadMoreDemo = withMock(
     { ssr: false, loading: () => <div style={{ minHeight: "12rem" }} /> },
   ),
   "12rem",
+);
+
+/** The Great Wave off Kanagawa, as Understory publishes it. */
+const WAVE =
+  "https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json";
+
+/**
+ * A story that moves its picture as it is read (Mat, 2026-12-22: "I'd like one that also
+ * does a scrolltelly"), each passage's place found by looking at the print.
+ */
+const STORY: { target?: string; says: string }[] = [
+  { says: "A great wave is about to break over three boats." },
+  {
+    target: "#xywh=2240,680,3400,2240",
+    says: "Its crest splits into claws of foam.",
+  },
+  {
+    target: "#xywh=3920,4960,3760,1360",
+    says: "The crews crouch low in their boats and hold on.",
+  },
+  {
+    target: "#xywh=4960,3960,2200,1280",
+    says: "Far behind them is Mount Fuji, small and white with snow.",
+  },
+];
+
+export const StoryDemo = dynamic(
+  () =>
+    import("@nulib/clover").then((Clover) => {
+      function Story() {
+        return (
+          <Clover.Root iiifContent={WAVE}>
+            <div
+              className={styles.story}
+              tabIndex={0}
+              role="group"
+              aria-label="Under the wave"
+            >
+              <div className={styles.picture}>
+                <Clover.Body />
+              </div>
+              <div className={styles.words}>
+                {STORY.map(({ target, says }) => (
+                  <Clover.Passage key={says} target={target}>
+                    <p>{says}</p>
+                  </Clover.Passage>
+                ))}
+              </div>
+            </div>
+          </Clover.Root>
+        );
+      }
+      return Story;
+    }),
+  { ssr: false, loading: () => <div style={{ minHeight: "34rem" }} /> },
 );
 
 /** A layout of your own, given to the Viewer as its template. */

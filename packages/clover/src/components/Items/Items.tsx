@@ -953,6 +953,8 @@ function keepInView(element: HTMLElement, instant: boolean) {
     box = box.parentElement;
   }
   if (!box || box === document.body || !style) return;
+  // What a story is read in (`Passage`) is scrolled by its reader alone.
+  if (box.querySelector(".clover-passage")) return;
   const outer = box.getBoundingClientRect();
   const top = outer.top + (parseFloat(style.scrollPaddingTop) || 0);
   const bottom = outer.bottom - (parseFloat(style.scrollPaddingBottom) || 0);

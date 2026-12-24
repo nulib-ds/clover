@@ -165,6 +165,7 @@ test("exports a layout as files, from the page's own engine", async ({
   expect(exported.files.map(({ path }) => path)).toEqual([
     "index.html",
     "CloverLayout.jsx",
+    "clover-layout.css",
   ]);
   expect(exported.files[0].content).toContain("<title>A page</title>");
 });
@@ -428,15 +429,20 @@ test("compares resources side by side: suggested, written and previewed, each ti
     resources,
     parts: [{ part: "Label" }, { part: "Body" }],
   };
-  // Written, a Root for each, with what the layout would do well to add.
+  // Written, a Root for each, its title a heading, with the stylesheet its code loads.
   const written = await call(page, "clover_compose_layout", layout);
   expect(written).toMatchObject({
     ok: true,
     notes: [
       {
         level: "note",
-        at: "resources",
-        says: expect.stringMatching(/^Side by side, title each resource/),
+        at: "parts[0]",
+        says: "Gave this Label `as` h2, so each work's title is a heading.",
+      },
+      {
+        level: "note",
+        at: "css",
+        says: expect.stringMatching(/^Save `css` as clover-layout\.css/),
       },
     ],
   });
@@ -452,7 +458,7 @@ test("compares resources side by side: suggested, written and previewed, each ti
     over: resources,
     where: expect.stringMatching(/^In the page's first example/),
     notes: [
-      "Gave Label `as` h3: side by side, a heading titles each resource, under the level 2 heading before its frame.",
+      "Gave Label `as` h3: a heading titles each resource, side by side, under the level 2 heading before its frame.",
     ],
   });
   const preview = page.getByRole("group", { name: "Preview from your agent" });
@@ -1068,6 +1074,50 @@ test("previews a Panel its own button closes, and an Inset a press expands", asy
   await expect(preview.locator(".clover-thumbnail")).toBeVisible();
 });
 
+/* A story scrolls in a window of its own there, as the docs' bar is held over their page's. */
+test("previews a story, whose picture stays as its passages are scrolled to by keyboard", async ({
+  page,
+}) => {
+  await open(page, "/docs/composing");
+  const told = (words: string, target?: string) => ({
+    part: "Passage",
+    ...(target && { props: { target } }),
+    children: [{ part: "Value", props: { as: "p", value: words } }],
+  });
+  const answer = (await call(page, "clover_preview_layout", {
+    layout: {
+      resource: "/mocks/navplace/manifest.json",
+      parts: [
+        { part: "Label" },
+        { part: "Body" },
+        told("A bus waits at a corner in Chicago."),
+        told("Its number is on its side.", "#xywh=400,400,800,600"),
+        told("Then the whole street again."),
+      ],
+    },
+    reveal: true,
+  })) as { ok: boolean };
+  expect(answer.ok).toBe(true);
+  const preview = page.getByRole("group", { name: "Preview from your agent" });
+  const story = preview.getByRole("group", { name: "Story" });
+  const passages = story.locator(".clover-passage");
+  await expect(passages.first()).toHaveAttribute("data-current", "true");
+  await story.focus();
+  await page.keyboard.press("End");
+  await expect(passages.last()).toHaveAttribute("data-current", "true");
+  await expect(story).toBeFocused();
+  // The picture is in the window still, at its top.
+  const [window, picture] = await Promise.all([
+    story.boundingBox(),
+    story.locator(".clover-body").boundingBox(),
+  ]);
+  expect(picture!.y).toBeGreaterThanOrEqual(window!.y - 1);
+  expect(picture!.y + picture!.height).toBeLessThanOrEqual(
+    window!.y + window!.height + 1,
+  );
+  expect(await violations(page)).toEqual([]);
+});
+
 test("previews a ReadMore, whose button opens all it holds", async ({
   page,
 }) => {
@@ -1274,12 +1324,14 @@ test("previews in the example the page shows, its titles under the heading befor
   ).toMatchObject({
     ok: true,
     notes: expect.arrayContaining([
-      "Gave Panel headingLevel 3: the preview sits under the level 2 heading before its frame.",
+      "Gave Label `as` h3: a heading titles what is shown, under the level 2 heading before its frame.",
+      "Gave Panel headingLevel 4: under the layout's title.",
     ]),
   });
   const preview = page.getByRole("group", { name: "Preview from your agent" });
+  await expect(preview.getByRole("heading", { level: 3 })).toHaveCount(1);
   await expect(
-    preview.getByRole("heading", { level: 3 }).first(),
+    preview.getByRole("heading", { level: 4 }).first(),
   ).toBeVisible();
   await expect(preview.getByRole("heading", { level: 2 })).toHaveCount(0);
 

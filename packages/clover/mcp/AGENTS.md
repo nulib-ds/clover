@@ -82,8 +82,8 @@ viewer app is Clover's Viewer, so Clover's rules hold in it (`packages/clover/AG
   `src/styles/contrast.test.tsx`), apart from the accent, which stays the dark palette's
   lighter step, ringing and marking a choice on the dark ground at 7.05:1, where white
   on it would be 2.67:1. Everything else follows the host's theme: text, the Panel,
-  fields, grounds. A dark look asked for is worn so too (`accentFill`,
-  `src/restyle.ts`): the color itself fills a control where it carries the white glyph
+  fields, grounds. A dark look asked for is worn so too (`accentFill`, the engine's
+  `look.ts`): the color itself fills a control where it carries the white glyph
   at 4.5:1, else the view is in the higher-contrast mode, as on the light palette. In
   that mode, and under forced colors, the controls are as Clover has them anywhere. It
   is the app's alone: Clover's other palettes, the docs' dark grays and a page's own,
@@ -95,10 +95,18 @@ viewer app is Clover's Viewer, so Clover's rules hold in it (`packages/clover/AG
   comes before the host's, and nothing else decides one, not the app, not a host and
   not a model by itself. An accent asked for with no theme is worn in the host's theme,
   as each palette needs it (`Looks` in `src/wire.ts`): the server works it out for each,
-  and the app wears the one for the host's theme, and the other as the host turns. The input's description says
-  so to the model, and so do the server's instructions, which say it of any color or
-  font too, since a layout's own `style` can set one, and is not limited ("Showing in
-  the conversation").
+  and the app wears the one for the host's theme, and the other as the host turns. The
+  input's description says so to the model, and so do the server's instructions. An accent
+  by itself, with no ground and no text of a site's own, is worn by the titles too
+  (`data-accented`, `dress`, `app.ts`; the root's `AGENTS.md` says why), at the step its
+  text takes. A layout's own `style` can set a color or a font too, and is not limited
+  ("Showing in the conversation"); where those colors read on a light page and not on a
+  dark one, a cream band under white words, the view is shown in light whatever the host's
+  theme, and the model is told so (`readsInLight`, `SHOWN_IN_LIGHT`, `preview.ts`), since
+  the server cannot know which theme that is. A look may be a site's own since 2026-12-22
+  (Mat: "should adopt color, should adopt fonts."), its ground, its text and its titles'
+  font beside the rest, and goes with the layout it was asked for, so the code and the
+  export wear what was shown.
 - **Two palettes** (`viewer/src/viewer.css`), since Clover has no dark mode of its own:
   Clover's colors on white (`data-theme="light"`), and, in a dark host or where a look
   asks for it (`data-theme="dark"`), the docs' dark grays with the accent at its text
@@ -113,18 +121,32 @@ viewer app is Clover's Viewer, so Clover's rules hold in it (`packages/clover/AG
   holds on a host's gray ground from #e4e4e4 up, and its dark one up to #363636;
   Claude's grounds are within both (`styling.test.ts`).
 - **A look that was asked for keeps WCAG's contrast, or is not worn** (`stylingHolds`,
-  `src/styling.ts`: the guide's rows that name the accent). An accent rings at 3:1
+  `src/styling.ts`: the guide's rows that name the accent, and, on a ground of a site's
+  own, every pair of its text and its grounds, `paletteHolds`). An accent rings at 3:1
   against its palette's ground (1.4.11). Where it fills a control, the glyph on it
   keeps 4.5:1, or the view is in Clover's higher-contrast mode, where the accent rings
   a control and fills none. Text in it keeps 4.5:1 on the ground and on a row under
-  the pointer (1.4.3). The server resolves what was asked to that (`restyle`,
-  `src/restyle.ts`): a darker step of the accent for its text, mixed in oklab as the
+  the pointer (1.4.3). The engine resolves what was asked to that (`restyle`,
+  `docs/lib/compose/look.ts`, `src/restyle.ts` until 2026-12-22, when a layout came to
+  carry its look): a darker step of the accent for its text, mixed in oklab as the
   docs' site mixes its own (`docs/lib/accent-contrast.ts`, through `engine.ts`), the
   higher-contrast mode for one that cannot carry a white glyph, a lighter step on the
   dark palette, as Clover's own blue is worn there, the color itself filling a control
   under its white glyph (`accentFill`), or, where it cannot, the higher-contrast mode
-  there too. A client that shows no MCP Apps is given the CSS of a page of its own
-  (`cssOf`), in Clover's documented properties alone, where one accent rings and fills:
+  there too. A background or a text color makes a palette of the two (`paletteIn`): the
+  quieter text, a row under the pointer and what is chosen are mixed from them, by
+  Clover's own shares, then by closer ones where a ground near the middle can give less,
+  and the text moves a step only where none of those holds. A strong ground, a school's
+  yellow, starts at closer shares, as a twelfth of black in it is mustard (`strong`).
+  A text color from the wrong side of its ground, white on yellow, gives way to Clover's
+  own text in that theme (`across`): the least step of it that holds was a gray that
+  barely read. Its theme is what its ground is, dark where white reads on it better than
+  black. One no text can be read on so is
+  refused, with which way to move it: of a hundred and twenty-five grounds tried, three,
+  each under 4.75:1 at the best with white or black (2026-12-22; a university's crimson, 7.6:1
+  under white, was refused that morning for the quieter text mixed from it, never for its
+  own). A page of someone's own wears a look by its CSS (`cssOf`), in Clover's documented
+  properties alone, where one accent rings and fills:
   on a dark page that is the fill, where it rings the dark ground at 3:1, with the
   lighter step for text, else the lighter step in the mode (`pageLook`). An accent that
   cannot ring on white is refused where the light palette was asked for, with a darker
@@ -134,7 +156,24 @@ viewer app is Clover's Viewer, so Clover's rules hold in it (`packages/clover/AG
   paints its own. The app checks what it is sent again before wearing any of it,
   whichever server sent it. A ratio is said as it is, never rounded up (`said`). A font
   is families by name alone (`fontHolds`), never a `url()` or anything CSS could read
-  more into, and one the person's computer lacks falls back to the page's own.
+  more into. An open one loads (below), and any other the person's computer lacks falls
+  back to the page's own.
+- **An open font that was asked for loads** (`src/fonts.ts`; 2026-12-22): a family on
+  Fontsource, by the name a person says ("EB Garamond"), from the npm package it is in
+  (`@fontsource/eb-garamond`), at its major version, on jsDelivr, where an export's page
+  loads Clover from already. A table of its own (`FAMILIES`) names those a site or a
+  person is likely to ask for, each checked to have the weights Clover's text has, 400,
+  500 and 600, or the nearest of its own to them, and titles take the regular one alone.
+  Of a font in no table the note says where it shows. In a
+  conversation the app reads the font's files through the server's read for it, as it
+  reads anything a host keeps from it, and gives the page each as a `FontFace`, so no
+  host's policy has to name another origin; what cannot load is the page's own font, and
+  nothing waits on it. None is asked for of a host that has not said it passes a request
+  on, nor passed one yet (`passes`, `app.ts`): one that never answers is asked once and no
+  more, and a font asked for first took the work's turn. It reads two files a weight,
+  English's letters and the rest of Latin's, since an ō from another font would show in
+  "Tōkaidō"; a word in another script is in the next font whole, where a page's stylesheet
+  has every script the font does. A page and a stylesheet load it by its address.
 - **A `Sound`'s player keeps its own colors in the dark palette**, which is Clover's
   to see to: since 4.14.1 the player's ground and its words are its own in every theme
   (`--clover-player-surface`, `--clover-player-text`), and the round controls' two
@@ -287,14 +326,16 @@ dc-api-v2?").
   with), `src/preview.ts` (`clover_preview_layout`), `src/places.ts` (a place in a
   resource, checked and written as IIIF), `src/view.ts` and `src/wire.ts` (a checked
   layout as the elements the app builds, and the address the app asks the server for the
-  web by), `src/web.ts` (the web, read for the app) and `src/engine.ts`, the one module
-  of the package that imports the docs. None of them is part of the library:
+  web by), `src/web.ts` (the web, read for the app), `src/skills.ts` (the skills it comes
+  with, their text `src/skills.generated.ts`) and `src/engine.ts`, the one module of the
+  package that imports the docs. None of them is part of the library:
   `src/index.ts` exports nothing of the server, and a call that registers the tools in a
   server of someone's own, which the plan names, is an addition to the API, put to Mat
   first.
 - `plugin/`, a Claude plugin that starts the package's command
   (`.claude-plugin/plugin.json`, `icon.png`), held to the server and to `package.json`
-  by `src/plugin.test.ts` ("The name, the icon and the plugin"). It is not in the
+  by `src/plugin.test.ts` ("The name, the icon and the plugin"), and the skills, which it
+  and the server have alike (`skills/`; "The skills it comes with"). It is not in the
   package npm would publish (`files`).
 - `build/`, the build and its tests; `e2e/`, the test host and the suites that frame
   the app in it, and `e2e/consumer/`, the packed package in a server of someone's own.
@@ -314,34 +355,37 @@ dc-api-v2?").
   plain ones (`PLAIN_ELEMENTS`, held to the engine's `ELEMENTS` by `elements.test.ts`),
   which carry only `id`, `class`, `role="group"` and `aria-label`; no `style`, `is`,
   `slot` or `storage-key` attribute, no handler, no id the page uses, and no style value
-  that can load an address (`url()`, `image-set()`). A view with anything else is not
+  that can load an address (`url()`, `image-set()`), its functions those that load
+  nothing, gradients among them (`FUNCTIONS`). A view with anything else is not
   drawn at all, and the result is treated as one without a view.
 - **Each Root and Viewer of a view is followed** as the one Viewer is (`place`,
   `onPage`): its requests kept, what Clover says of it heard. `get_displayed_work` and
   the conversation's context then give the works displayed, each once
   (`structuredContent.works`, `displayedWorks`; one work as it was, `displayedWork`),
   and how many of what the page was given could not be shown.
-- **The page lays out a layout's parts** (`viewer.css`), since a Root draws no box: each
-  Root, and each plain element a layout holds (`data-plain`), is a grid of one column
-  no wider than the frame, its parts a space apart (`--clover-space-m`), wherever the
-  layout's own style does not say otherwise; a part with nothing to show for a resource
-  leaves its element empty, and takes no room (`:empty`). The page's rules reach only
-  those, never an element of Clover's: they are outside Clover's layer, so they outweigh
-  its own wherever they match. Clover keys its own layouts on `data-layout` (Items, the
-  Panel and its sections), which the page marked its plain elements with until
+- **A layout is spaced by its own styles, and its words look as an export's do**
+  (2026-12-22, "How a layout looks"). The engine writes a layout's spaces into it
+  (`space.ts`), so the view, the code and the export are spaced alike, and the page adds
+  none: the grid it laid each Root and plain element out in, `m` between its parts, which
+  spaced what the engine then left alone, is gone. The page takes the rules an exported
+  page has for its titles, its links and a composed layout's words and facts (`main.ts`:
+  `PAGE_RULES` and `layoutRules()`, `src/sheet.ts`), in Clover's own layer, with no
+  specificity (`:where()`) for a title or a paragraph, so Clover's rule wins wherever it
+  sets one. All of them are `viewRules()`, which `main.ts` puts first in the head. In a
+  layer of the page's, as the margins were until 2026-12-21, they came
+  after Clover's, whose styles the elements put first in the head, and took Clover's own
+  off too: a Canvas's label, in its information, had no space under it
+  (`preview.spec.ts`). What `viewer.css` keeps is the page's: the room around a layout of
+  parts (`data-room`), where the Viewer runs to the frame's edges; no room for a part with
+  nothing to show for a resource, whose element is empty (`:empty`), where an empty box of
+  the layout's own, a line it draws, is kept; and a view's number.
+  Its rules for a layout reach only a Root and the plain elements a layout holds
+  (`data-plain`), never an element of Clover's: they are outside Clover's layer, so they
+  outweigh its own wherever they match. Clover keys its own layouts on `data-layout`
+  (Items, the Panel and its sections), which the page marked its plain elements with until
   2026-12-17, when the Panel's sections were a grid under it, a space between each
   heading and the next, and About's label went one letter a line beside its Download
   control (`viewer.spec.ts`, "Clover's own parts, laid out as Clover lays them out").
-  And a heading or a paragraph takes no margin of the browser's: in Clover's own layer,
-  with no specificity (`:where()`), so Clover's rule wins wherever it sets one. In a
-  layer of the page's, as it was until 2026-12-21, it came after Clover's, whose styles
-  the elements put first in the head, and took Clover's own off too: a Canvas's label,
-  in its information, had no space under it (`preview.spec.ts`). A layout of parts has
-  room around it (`data-room`); the Viewer runs to the frame's edges. Since
-  2026-12-18 the engine writes the same spaces into every layout of parts itself
-  (`space.ts`, "A layout fitted to the question"), so the code a client is given is
-  spaced as the view is; these rules space what it leaves as it is (a box held to a
-  height, whose parts a grid's rows never shrink).
 - **Heights go by the frame's width** (`viewer.css`, "Heights"), since in a frame that
   grows with what it holds the window's height is the frame's own: a Body's
   (`--clover-body-height`), and a whole layout's, the Document template's and the
@@ -351,6 +395,16 @@ dc-api-v2?").
   least height then (`Gallery.css`, since 2026-12-21), a share of the window's, set here
   by the frame's width. Several side by side are each shorter (`data-beside`). All keep within the most a host lets the frame
   grow (`--frame-most`).
+- **A layout that goes by a window's height gets one** (`windowed.ts`, 2026-12-22): a story,
+  whose picture stays in sight as its passages scroll by (`STORY_CLASS`, `sheet.ts`), and
+  any layout with a share of the window's height in its own styles (`80vh`). The frame is as
+  tall as what it holds and never scrolls, so nothing could stay in sight in it, and a box
+  that is a share of the frame and the frame around it made each other taller without end:
+  two of `80vh` went past two million pixels. `main` is then `--frame-tall` high and
+  scrolls in itself (`data-window`), takes the keyboard's focus, as words alone take none
+  (WCAG 2.1.1), and is named "Story" for one. A layout that only holds a box in sight
+  (`sticky`) is given no more than that height, and no height of its own. A page exported
+  needs none of it: there the page is what scrolls.
 - **It knows which work is displayed without fetching twice** (`displayed.ts`): it gives
   Clover a `fetch` of its own (`request.fetch`) that passes every answer on as it came
   and keeps the resources the Viewer shows among them, then reads the Manifest from
@@ -444,10 +498,12 @@ dc-api-v2?").
 - **It wears a look only where a result carries one** (`stylingIn`, `wear`, `app.ts`:
   `structuredContent.cloverStyling`, `STYLING_KEY` and `Styling` in `src/wire.ts`),
   and only one that holds (`askedHolds`): a palette as `data-theme` on the document's
-  root, the accent and the text in it as Clover's custom properties there, the
+  root, the accent and the text in it as Clover's custom properties there, a site's own
+  ground and text with them, which the page paints whatever the host's ground, the
   higher-contrast mode as `data-high-contrast`, which every Clover on the page reads
   from around it, and the font as `--page-font`, which the page's stylesheet gives its
-  `body`. A look for each palette (`Looks`) is worn as the host's theme has it. Each
+  `body`, with its titles' as `--page-title-font`. A look for each palette (`Looks`) is worn
+  as the host's theme has it. Each
   result says its own look as it is drawn or shown, so one that says none puts the
   host's back; a result with nothing to show leaves the page as it is. In Claude each call's result has a frame of its own, so a look lasts as long
   as the calls carry it.
@@ -620,11 +676,12 @@ tool, `clover_preview_layout`, is the next section's.
 - **Its instructions** (`instructions()`), which a host may give its model before a tool
   is called, say what Clover is, the order the tools go in, what shows IIIF content in
   the conversation, a resource published or one the model makes or reshapes as JSON
-  (2026-12-12), that the view follows the host's theme and font, with `styling`, or
-  a color or a font, given only where the user asks or suggests it, and which
-  `@nulib/clover` they describe. They name only what the server has, in 800 characters
-  at the most (`server.test.ts`: 763 on 2026-12-12, with the version as 4.14.4, so a
-  sentence more needs one less elsewhere).
+  (2026-12-12), that Clover spaces a layout and sizes its titles, what is left for the
+  model to say of one, its parts in reading order and a list beside the view in a Split
+  (2026-12-22), that the view follows the host's theme and font, with `styling` given only
+  where the user asks for a look or suggests one, and which `@nulib/clover` they describe.
+  They name only what the server has, in 1,900 characters at the most (`server.test.ts`:
+  1,537 on 2026-12-23).
 - **It reads the public web alone** (`src/guard.ts`, the `fetch` the engine's reader is
   given): an agent hands the server an address, and the server fetches it on the
   computer and the network of whoever runs it, where a page's `fetch` is held by the
@@ -743,10 +800,12 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   `[x, y, w, h]` in its own pixels, a time in seconds or `[from, to]`), `annotations`
   (each `{ text }` with a place, and a `language` where its words say one, which the
   schema leaves out for room) and `compare` (two to `MOST_BESIDE` places). And, since
-  2026-12-10, `styling`: a look the user asked for or suggested, `theme` ("dark";
-  "light" is Clover's own and changes nothing), `accent` (a color as a hex, three
-  digits or six, so its contrast can be worked out) and `font` (families, as CSS lists
-  them). One call carries one of them or several. Since 2026-12-12, `needs`, `search`
+  2026-12-10, `styling`: a look the user asked for or suggested, `theme` ("dark" or
+  "light", Clover's own, whatever the host's), `accent` (a color as a hex, three digits
+  or six, so its contrast can be worked out) and `font` (families, as CSS lists them);
+  and since 2026-12-22, for a site's own look, `background` and `text`, hexes too, and
+  `titleFont`, its titles' alone. One call carries one of them or several, and so does a
+  `layout`, whose `styling` the call's comes before. Since 2026-12-12, `needs`, `search`
   and `resources` (below). The plan calls these names proposed, not settled: renaming
   one, or adding one, is Mat's. `styling` was added on his word
   that the tool be open to a look a prompt asks for; its name and its shape are his.
@@ -757,22 +816,27 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   and nothing shown. What holds is carried beside the view
   (`structuredContent.cloverStyling`), after it, and said to the model in the answer's
   notes: what the page wears (`lookSaid`), what was done to keep it within WCAG (a
-  step, the mode), that a font shows where the person's computer has it, and that each
-  call says its own look (`STYLED_EACH_CALL`), so the model gives it again while the
-  user wants it kept. A client with no apps is given the look as the CSS a page of its
-  own would write (`cssOf`), and `highContrast` named where the look needs it.
+  step, the mode), a font that shows only where a person's computer has it, and that a
+  call with no look of its own, nor a layout's, follows the host again
+  (`STYLED_EACH_CALL`), so the model gives it while the user wants it kept. It goes with
+  the layout given back ("The layout shown is given back"), so what is saved and
+  exported wears it. A client with no apps is given it in the stylesheet its code loads
+  (`css`), the code naming `highContrast` where the look needs it.
 - **A layout's own `style` is not limited** (Mat, 2026-12-10, asked whether to hold it
   in a conversation to sizes and spacing: "no limits"). It is the layout's CSS, as
   `clover_compose_layout` takes it and writes it: any property on any element of the
   layout, the Root's and the Viewer's too, a color, a font and Clover's own custom
   properties among them. So what a person asks for that `styling` does not name, a
-  ground, a spacing or a size of Clover's, is reached there. The app sets each property
-  as it has since the third phase, all but a value that could load an address ("The
-  viewer app"). Nothing holds it to WCAG's contrast, where `styling` is held: a color
-  set there is the layout's own to keep, as on a page of someone's own, and Clover's
-  parts take most of their colors from Clover's custom properties, not from the
-  page's `color`, so a ground set there needs those set with it. The server's instructions
-  tell a model to set a color or a font only where the user asks or suggests it. It is
+  spacing, a size or a ground for one part alone, is reached there. The app sets each
+  property as it has since the third phase, all but a value that could load an address
+  ("The viewer app"). Nothing holds it to WCAG's contrast, where `styling` is held: a
+  color set there is the layout's own to keep, as on a page of someone's own. Clover's
+  parts take most of their colors from Clover's custom properties, not from the page's
+  `color`, so a ground set there needs those set with it: since 2026-12-22 a note says
+  where words cannot be read on one, by how much, and that `styling` gives Clover's parts
+  theirs from it (`colorNotes`, `docs/lib/compose/contrast.ts`), or that a color could not
+  be told, so was not checked, and the layout is shown as it was given. The server's instructions
+  tell a model to give a look only where the user asks for one or suggests it. It is
   never limited, and limiting it is never proposed again, without his word.
 - **Everything is checked before anything is shown.** A layout by the engine
   (`checkLayout`), and a place or an annotation against what the resource has
@@ -906,6 +970,14 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   as the docs' HTML writer gives them, its style as CSS writes it. So a conversation
   shows what `clover_compose_layout`'s HTML would. The app builds it by name and holds
   it to what a checked layout can be ("The viewer app").
+- **A story's places are held to the works they are in** (`passagesTold`, `placeAt`): a
+  Canvas the work has, a region within it, a time it runs to, or the call fails, saying at
+  which passage. A passage may be about another work, by its address (`manifestId`), and
+  those after it are until one names another (2026-12-23), so each work named is read, once,
+  and has to be a Manifest: twelve at the most beside the layout's own (`MOST_WORKS`), as
+  each loads. The answer gives each one's Canvases by size and `id` (`works`), so the next
+  place can be measured, and none of its words. Over a Collection, a place is in none of its
+  members until a passage names one.
 - **A layout given no resource is shown over a sample**, the engine's own for what the
   layout places (`planPreview`), as a docs page's preview is, and the answer says so.
   The server reads nothing for it: the sample is one of the docs', by its published
@@ -919,6 +991,17 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   encoded, as a link carries one, on one line. What is given as JSON, a resource or a
   content state, is a constant the module declares (`const resource = {…}`), as the
   engine writes one, since JSX takes no escapes in an attribute.
+- **Canvases a layout cannot reach are said** (`FIRST_VIEW_ALONE`, `stopsAtFirst`,
+  `preview.ts`, by the engine's `staysAt`; 2026-12-22): where a resource has more Canvases
+  than a layout shows and no part of it goes on (`GOES_ON`), the answer names Items, which
+  does. A model laid out a two-page manuscript with a Body and its record alone, exported
+  it, and nothing told it that no one could reach the second page. The preview says it
+  outright, as the one that reads the resource. `clover_compose_layout` and
+  `clover_export_layout` read none, so they say it of a work with more than one
+  (`NO_WAY_ON`, 2026-12-23): a newspaper right in the conversation was exported with its
+  Items left out. A resource opened at a
+  place, or whose Canvas the layout names, shows what was asked for, and one whose
+  `behavior` is `continuous` has every Canvas in one view.
 - **The layout shown is given back** (`layout` in the answer; `back`, `givenBack`,
   `preview.ts`; Mat, 2026-12-21, asked whether Clover should tell the assistant the
   layout it shows, so an export matches the screen: "Yes, add it"). Until then a model
@@ -945,15 +1028,18 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
     that is no web address (`LAYOUT_UNNAMED`), or where it is over `LAYOUT_MOST`,
     24,000 characters, some 6,000 tokens, which only many long annotations reach
     (`LAYOUT_LONG`).
-  - A look is not in it, as the app's page wears that, not the layout: shown again in a
-    host of the other theme, a color made for the first could fail WCAG's contrast. A
-    note says how an export wears it (`exportSaid`), as CSS in the `style` of the Root
-    or the Viewer, tried in a browser that day; the page exported is on that ground too.
-  - Its spaces are in it, as the engine writes them into every layout (`space.ts`), and
-    given back they stay as they are. What only the conversation adds is not: the "1 / 2"
-    over views side by side, and Full screen kept from the Body. Nor is what the app's
-    page gives a layout (`viewer.css`): the room around it, its font's lines and its
-    ground, no margins of the browser's on its headings and paragraphs, and no space
+  - Its look is in it, as it was asked for (`styling`; 2026-12-22), never as it was
+    resolved: shown again in a host of the other theme, it is worked out for that one, so
+    it keeps WCAG's contrast there. An export and the code wear it so. Until then it was
+    left out, and a note gave its CSS for an export's Root (`exportSaid`), which models
+    passed over: a page came out white that had been shown dark.
+  - Its spaces are not, as the engine gives them where a layout is written or drawn
+    (`space.ts`), so what a model changes and gives back is its own layout, as short as
+    it was, and is spaced for what it then holds. Nor is what only the conversation adds:
+    the "1 / 2" over views side by side, and Full screen kept from the Body. Nor is what
+    the app's page gives a layout: how its titles and words look (`src/sheet.ts`), which
+    an exported page and the code's stylesheet have from the same source; and what
+    `viewer.css` says, the room around it, its font's lines, its ground, and no space
     beside a part with nothing to show, each of which an exported page gives it as well
     (`pageOf`, `docs/lib/compose/export.ts`), so a change to one is made to both; and a
     Body's height, by the frame's width there and by the window's height on a page.
@@ -1044,8 +1130,9 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   component. On 2026-12-21, over Clover 4.16.3, it was 3,619.1 kB, 1,050.7 kB gzipped:
   some 13 kB of that with Clover's own player for DASH streams, and 1.6 kB with the list
   of an export's files (`files.ts`). Its budget is `build/size-budget.json` (`pageGzip`:
-  1,050,000 B from the first of these, 1,070,000 B with the last, and 1,072,000 B on
-  2026-12-23, at 1,071.4 kB, with a book's words in the Transcript), held by
+  1,050,000 B from the first of these, 1,070,000 B with the last, and 1,082,000 B on
+  2026-12-23, when `Passage`, the stylesheet a layout wears and the window a story scrolls
+  in took it from `main`'s 1,071.4 kB to 1,080.0 kB), held by
   `npm run test:build`, with room for Clover's own growth: it is there to catch a second
   copy of something, or a new dependency. `node build/sizes.mjs` lists what the page is
   made of.
@@ -1087,7 +1174,7 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   and 228.0 kB on 2026-12-09 before the preview, 1,113,962 B and 238.1 kB with it;
   16 kB for the web read for the app, the preview's answer in structured content, and
   the server's title and icon, a PNG of 4.5 kB that gzip leaves as it is; 11 kB,
-  3.9 kB gzipped, for the look a conversation asks for (`restyle.ts`, `styling.ts`,
+  3.9 kB gzipped, for the look a conversation asks for (`look.ts`, `styling.ts`,
   the docs' color math, and what the tool says of each); and 1 kB, 0.3 kB gzipped,
   with Clover 4.14.4, whose authorization the engine tells of. As the file held each
   on 2026-12-09, its comments dropped: the server SDK 306 kB without Ajv, Zod 198 kB,
@@ -1170,7 +1257,18 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   and 251,000 B. What a ReadMore holds put in one element, or refused where it holds
   nothing (`oneElement`, the same file and day), added some 0.4 kB to each: 257,474 B and
   250,674 B, within both. Its case for a part by itself went the same day, as a ReadMore
-  finds one for itself since: 256,461 B and 249,604 B.
+  finds one for itself since: 256,461 B and 249,604 B. Layouts that look as Clover's
+  templates do, the skills and the stories (2026-12-22 and 23) took the command from
+  258.0 kB, `main` as it was then, to 319,094 B, and the function from 251.2 kB to 312,766
+  B: the SDK's module for skills some 16 kB (`@modelcontextprotocol/server/ext/skills`),
+  the skills themselves 8.2 kB (`skills.generated.ts`), a layout's spaces and its
+  stylesheet some 14 kB (`space.ts`, `sheet.ts`, `stylesheet.ts`, `write.ts`), a look, its
+  fonts and its contrast some 12 kB (`look.ts`, `color.ts`, `contrast.ts`, `fonts.ts`),
+  what a layout is checked for some 7 kB (`layout.ts`, `words.ts`), and what a need is
+  read as, fitted to and answered with some 12 kB, each module weighed alone, which comes
+  to a little more than they add together. Room for every view, OCR found
+  in a book's pages, and each pattern and walk bounded added some 7.5 kB more on the second
+  day: 326,881 B and 320,048 B. The budgets were raised to 329,000 B and 322,000 B.
   Measured on 2026-12-13 on Node 24, as Lambda runs it, it loads in 42 ms, and the most
   one request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB,
   which the function's 1,024 MB holds.
@@ -1223,9 +1321,10 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   builder and what it refuses (`elements.test.ts`) and a view drawn and followed
   (`app.test.ts`). A look (`styling.test.ts`: its shape, each row of contrast it is
   held to, a font, the dark palette held to the page's stylesheet, the light colors to
-  Clover's stylesheets, and its ratio to the docs' own; `restyle.test.ts`: what each
-  thing asked for resolves to, what is refused and with what, and that what it gives
-  holds as the app holds it, for 216 accents on each palette), and in the app that it
+  Clover's stylesheets, and its ratio to the docs' own; the engine's `look.test.ts`: what
+  each thing asked for resolves to, what is refused and with what, and that what it gives
+  holds as the app holds it, for 216 accents on each palette and 125 grounds of a site's
+  own; `fonts.test.ts`: which fonts load, and from where), and in the app that it
   follows a host's theme, its grounds where Clover's colors hold on them and its font,
   and none of the system's color scheme, wears a look a result carries, and wears none
   that does not hold (`app.test.ts`).
@@ -1482,7 +1581,8 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   `__APP_ICON__`), as Claude's documentation says it takes one: a PNG or a JPEG of 64 to
   128 pixels, under 10 kB, never fetched from an address, an SVG removed.
 - **The plugin** (`plugin/`) starts the package's command,
-  `npx -y @nulib/clover@latest mcp`, so it runs only once a release of Clover has it. It
+  `npx -y @nulib/clover@latest mcp`, so it runs only once a release of Clover has it, and
+  has the server's skills as files (`plugin/skills`), which Claude Code finds by itself. It
   has no `version`, which is Mat's (`claude plugin validate` warns of that alone).
   Nothing lists it and it is installed nowhere: whether a plugin is how Clover MCP is
   given out is his. Not verified: that Claude shows a server's `title` or `icons` for one
@@ -1726,8 +1826,10 @@ to search a resource for) and `resources` (several), and, with no `layout`, fits
   Collection, annotations given as the resource, a book to read) gives the fitter's
   (2026-12-18: the testing of that day found the two answering one resource apart). The
   server reads each resource once, for its structure (`structureRead`, which reads an
-  AnnotationCollection's first page too, with the server's own `fetch`), fits, and keeps
-  what it read for the view.
+  AnnotationCollection's first page too, and, where a need asks for a work's words
+  (`asksForWords`) and it says none, up to three of the pages of annotations it names,
+  `MOST_SAMPLED`, all with the server's own `fetch`), fits, and keeps what it read for the
+  view. What those pages say is counted and never told to the model.
 - **The rules are worked questions** (`docs/lib/compose/fit-questions.ts`): for each, a
   question, a resource from the docs' mocks and the layout it gives, held by
   `fit.test.ts`, and drawn live at the widths hosts give on `/test/fit`
@@ -1766,25 +1868,23 @@ to search a resource for) and `resources` (several), and, with no `layout`, fits
   number (`annotations-pane-1`), so each toggle names its own. Its name is Clover's
   "More information", in Clover's interface language (Mat, 2026-12-12: "Keep it"),
   never a `label` of the layout's, which would be in the page's language.
-- **Every layout of parts is spaced as Clover's templates are** (Mat, 2026-12-18: "we
-  need to respect the golden ratio spacing using in document and default templates
-  unless explictly told not to. this should just be a skill that clover mcp utlizes by
-  default when composing."): the engine's `spaced` (`docs/lib/compose/space.ts`) writes
-  Clover's spaces into a layout, fitted or given whole, as it is planned, so the view
-  and the code are spaced alike, each space Clover's own property: the Root's parts `m`
-  apart, what sits in a pane beside the Body the region's inset from it
-  (`--clover-inset`, clear of the area the bar's handle takes to grab), a Panel's own
-  inset kept and given to what sits with it, resources side by side `m` apart. A
-  `style` of the layout's own that sets a gap, a margin or a padding is kept, and the
-  Viewer spaces its own.
+- **Every layout of parts, fitted or given whole, looks as Clover's templates do** ("How
+  a layout looks", below): the fitter arranges, and writes no space of its own.
 - **What a resource cannot meet is said** (`fitted.unmet`), and so are needs Clover has
   nothing by (`fitted.unknown`, with what each might have meant); the answer's `fitted`
   gives the rule and a sentence of what is shown and why. What Clover reads only as it
   opens it (a Collection's members, the Manifests annotations are on) may meet a need,
   so a note says it is not known to be met, never that it is missing.
-- **A box that scrolls holds only Clover's lists and the Panel**, whose radios and tab
-  panel take focus, so the keyboard reaches all it holds (WCAG 2.1.1); a part that is
-  text alone goes under it.
+- **What its record says goes beside the Body too**, where its details are asked for
+  (the worked questions `record` and `record-panel`, 2026-12-22): its summary, its facts
+  and its rights, or the one of them asked for, and its credit always, which IIIF has
+  whoever shows a work show with it, as text of their own in a pane that scrolls
+  (`recordOf`); with a part above, the Panel, whose About says them.
+- **A box that scrolls is reached by the keyboard** (WCAG 2.1.1): Clover's lists and the
+  Panel take focus themselves, and a box of words alone takes it for them, a group named
+  "Details" (`reachable`, `docs/lib/compose/space.ts`), as Safari never gives a box that
+  scrolls focus, nor did Chrome before 130. The app gives a plain element `tabindex`
+  only as "0" and `role` only as "group" (`ONLY`, `viewer/src/elements.ts`).
 
 Waiting on Mat, each a default chosen to build it: the inputs' names (`needs`,
 `search`, `resources`); the other rules, as he judges each on `/test/fit` (he kept the
@@ -1793,6 +1893,130 @@ Default where a view opens at an answer (2026-12-18); the
 side's golden share (38.2%, 14rem to 24rem); and a CollectionSelect over the layout for
 more than four where a part is asked for, where the plan has "a select to move among
 them" and its table the Gallery.
+
+## How a layout looks
+
+Mat, 2026-12-22: "I'd like to improve clover mcp's ability to style. this should follow
+some of our basic rules from the default, document, and gallery components. it should be
+grounded, legible, white space focused. use splits/panes when necessary. should adopt
+color, should adopt fonts. there should be obvious hierarchy and relationships between
+components. use spacing to suggest this as golden ratio spacing in clover does." Until
+then a layout's parts were all `m` apart (Mat, 2026-12-18: "we need to respect the golden
+ratio spacing using in document and default templates"), its title no larger than its
+text, and a record's facts ran on as text. It is the engine's doing and never a model's to
+remember: a model gives the parts, in the order they are read, and Clover makes them look
+so, in a conversation, in the code and in an export alike. The root's `AGENTS.md` ("Layouts
+look as Clover's templates do") has it whole; what is the server's and the app's:
+
+- **Its spaces are its own** (`spaced`, `docs/lib/compose/space.ts`), written into its
+  elements' styles as it is written, so the app has nothing to add but the room around it.
+  What belongs together is nearer than what does not, in a `div` of its own. Side by
+  side, each view starts where the next one does, however many lines the titles over them
+  take: what is over the view is a row of the grid they are all in (`subgrid`). The number
+  over each is in room its cell keeps, and no row (`numbered`, `preview.ts`;
+  `viewer.css`): with a row of the cell's between the two grids, Firefox left 18 pixels
+  too many under each title. A browser without `subgrid` sets each in a column. A grid of
+  the layout's own whose boxes each have something over their view is set so too. Side by
+  side or one under another, works are farther apart than anything in either. The view's
+  pane is the larger where a layout says no size for one.
+- **Parts with no Root have a box that stands for it** (`boxed`, the same file), which the
+  sheet and a look are found by. In a conversation each loads by itself, so the app gives
+  each what it gives a Root (`LOADS_ALONE`, `viewer/src/elements.ts`), the server's `fetch`
+  among it: until 2026-12-22 a Map by itself, or a Canvas of its own, never loaded there.
+  Such a part sends no word of what it shows, but has it on the page, so the app reads it
+  there (`data-status`, `follows`, `app.ts`), never from its address, which may answer and
+  have nothing of the kind, a Timeline given a book. Items and a Map alone say nothing of
+  it: Items show nothing, and a Map the world with no place on it, drawn and ready. So what
+  either was given says it for them as it answers, where it fails or is not IIIF, and the
+  page's own line says so too (`NOT_LOADED`). A Root with such a part in it is one view
+  still, as tall as one (`data-beside`).
+- **Its words are the page's** (`src/sheet.ts`), since a part takes its size from the page
+  (Mat, 2026-11-01: "leave size to the page"). It is plain text the app's `main.ts` puts
+  first in its head, the engine in an export's page and in a layout's stylesheet, and the
+  docs around a layout they draw, so a change to it is made once. All of it is in Clover's
+  own layer, and what is a page's to say, a title's size, has no weight there, so a page's
+  own rule comes first, and a layout's own `style` before both. An element of Clover's has
+  that `style` and shows its words inside, so the sheet has them take its size and its
+  color (`sized`, `HEADING_IN`), as React's part has them. It adds nothing to the
+  templates: no frame, fill or shadow, no color but the tokens. It never reaches into a
+  Panel, nor into the Viewer, whose look is found by a class of its own (`LOOK_CLASS`).
+- **A list beside the view goes in a Split**, as the templates have it, and the pane
+  scrolls in itself. The server's instructions say so, and an answer's note says where a
+  layout has one under the view or in a row beside it, with the Split to write
+  (`listNote`, `docs/lib/compose/layout.ts`): said, never changed, as a short list may be
+  well where it is.
+- **A look is a site's own** where a person asks for one: its ground, its text, its accent
+  and its fonts (`styling`, "Showing in the conversation"), each held to WCAG's contrast.
+  An open font loads: a page asks jsDelivr for its stylesheet, and the app its files
+  through the server (`src/fonts.ts`), so the frame needs no address allowed for it. A font
+  that is not open shows where a person's computer has it, and a note says so.
+- **What to look at after changing any of it**: the same layout in a conversation, in an
+  export and beside the template it is nearest, at 1280, 720 and 390 pixels, light, dark
+  and on a site's ground. `space.test.ts`, `stylesheet.test.ts` and `look.test.ts` hold
+  what is written, `preview.spec.ts` what a browser makes of it.
+
+## The skills it comes with
+
+Mat, 2026-12-22: "I want to take all findings and document for future usage by users of
+clover mcp. build it into the deployed code base", then "the findings should be rules and
+developed skills.", "for styling", and "this skills should plugin automatically when
+someone uses clover mcp". A finding becomes a rule of the engine's wherever one can hold it
+("How a layout looks"), since a model never has to remember that. What is left for a model
+to decide is in four skills:
+
+- `composing-clover-layouts`: whether to compose at all or show the Viewer; the parts in
+  the order they are read, the title once and first, the picture largest, a record or a
+  list beside it in a Split, a way to every Canvas, the credit whole; works side by side;
+  where the page's own words go; and what to leave to Clover.
+- `storytelling-with-clover` (Mat, the same day: "I'd like one that also does a scrolltelly
+  (information load / blog like post)"): a story in passages, each its words and the place
+  in the work they are about, which the picture goes to as they are read; the list it is
+  given as; places chosen by looking and never guessed; words that hold without the
+  picture; and one story across several works.
+- `styling-clover-layouts`: what a person says and what to give for it, what stays
+  readable, a band of color, fonts by kind, keeping the look from one answer to the next,
+  and each fault with how to put it right.
+- `exporting-clover-pages`: which files to give, what to look over first, what to say of
+  them, and changing a page later.
+
+- **They come with the server, and there is nothing to install.** `src/skills.ts` gives
+  them by the MCP Skills extension (SEP-2640, `io.modelcontextprotocol/skills`, through
+  the SDK's own `SkillsExtension`), as resources, `skill://<name>/SKILL.md`, each listed
+  with what it is for, so an app that reads a server's skills finds them as it connects.
+  On 2026-12-22 the extension's own table of clients had ChatGPT in part, as it builds a
+  plugin from a server, and none of Claude's apps. So the server tells a model of them too
+  (`instructions`, `server.ts`: their names, when to read one, how to ask for one, and the
+  heart of them in a sentence, as half of the first calls Claude made in the test
+  conversations were the preview, which hands on none), and hands one over with the answer
+  it bears on (`skills` in a suggestion's answer): how to compose with each layout of
+  parts, how to tell a story in its place for one that moves its picture, and a skill whole for a need that asks for it, in a person's words ("our library's
+  colors") or by a word (`SKILL_WORDS`). How a need asks is the engine's
+  (`docs/lib/compose/skills.ts`), the text this server's (`runTool`'s `skills`), handed on
+  without its front matter and with each layout on one line (`passedOn`). The plugin has
+  the same files where Claude Code looks for a plugin's (`plugin/skills`).
+- **The files in `plugin/skills` are the source**, a folder each in the Agent Skills format,
+  `SKILL.md` with a `name`, its folder's, and a `description` that says what it is for and
+  when to use it. The server carries their text as a module, `src/skills.generated.ts`,
+  written by `npm run build:skills -w @nulib/clover` (`build/skills.mjs`) and committed:
+  never edit it by hand. It is no part of the build, so a folder changed and not written is
+  a failing test and not a silent difference.
+- **How they are written**: for a model at work with a person, in plain words, in whole
+  sentences, each rule with its reason where it has one, for any library's, museum's or
+  archive's material and for no one collection (its layouts' addresses are
+  `example.org`'s). A skill says what to give and never how Clover does it. It is read in an
+  answer, so it is short: 7,000 characters at the most as one has it, with a layout wherever one says it
+  sooner than words.
+- **`src/skills.test.ts` holds them to Clover**: the format; the module to the folders;
+  each layout checked, and exported with no note; each part, prop, font, file, size and
+  `styling` key named in them to what is there; and what a client is given, by the
+  extension's own client, its digest verified. `docs/lib/compose/skills.test.ts` holds what
+  asks for each, and what does not: the painter's palette and a baptismal font ask for no
+  look.
+- **What it records** says whether they are asked for: a need that asks for one is in
+  `asked` by the skill's name.
+- **After changing one, try it with Claude**, the same words with the skills and without,
+  and look at what each made at 1280 and 390 pixels. A model reads a rule and still leaves
+  out what it does not see a reason for, so what most needs to hold belongs in the engine.
 
 ## The service for everyone
 
@@ -2002,8 +2226,9 @@ it is given, and asks through it for a georeferenced image. The page is built ov
 the workspace's Clover, so it has both.
 
 Waiting on him from 2026-12-10 too, of the look, each a default chosen to build what he
-asked for: the input's name, `styling`, and its three things (`theme`, `accent`,
-`font`); that an accent is given as a hex; that an accent which cannot carry a white
+asked for: the input's name, `styling`, and its things (`theme`, `accent`,
+`font`, and since 2026-12-22 `background`, `text` and `titleFont`, for a site's own
+look); that a color is given as a hex; that an accent which cannot carry a white
 glyph puts the view in Clover's higher-contrast mode, where one that cannot ring on
 white is refused; that each call says its own look; `structuredContent.cloverStyling`
 and its shape, which the app takes from any server's result, held to contrast; and
@@ -2065,6 +2290,16 @@ make what `preview` shows, held to it by `docs/lib/agents-shown.test.ts`. So
 `preview.ts`, `result.ts` and `record.ts`, and what they import, read no constant the
 build defines (`__CLOVER_VERSION__`, `__APP_ICON__`) as they load, only within a call,
 as the docs' build defines none; `server.ts`, which does, stays out of the docs.
+
+Waiting on him from 2026-12-22 and 2026-12-23, of what a model is told of a resource's
+text: that a credit is told whole to 2,000 characters (`withWholeCredit`, `CREDIT_MOST`),
+where it was cut at 400, as a page's credit came out as its first six words; and whether a
+model shown a work is told its chapters and its annotations' words, each with its place.
+It is not, as the rule above has it. Of seven test conversations two came to nothing for
+want of it: one asked for a walk through a catalog's plates, whose notes say what is on
+each, and one for the story of a broadcast, whose chapters give its times. It was written
+and tried on 2026-12-23, then taken out, his to decide. The languages of a work's text are
+told, by `clover_suggest_layout`, as each is a tag and none of the words.
 
 Waiting on him from the second phase: the call that registers the tools in a server of
 someone's own (an addition to the library's API); a word of the server in the guide

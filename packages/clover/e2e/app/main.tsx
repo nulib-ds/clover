@@ -2,7 +2,7 @@
  * The end-to-end harness: one scene of @nulib/clover, chosen by the query string, over
  * the package's source.
  *
- *   ?scene=viewer|items|document|gallery|composed|collection|map|panel|canvas|timeline|scene|search|edge|split|read-more
+ *   ?scene=viewer|items|document|gallery|composed|collection|map|panel|canvas|timeline|scene|search|edge|split|read-more|passage
  *                                          what to render (default
  *                                          viewer, in its Default template; document
  *                                          and gallery are the Viewer in those
@@ -28,10 +28,14 @@
  *                                          `split` is one of the twenty layouts of a
  *                                          Split (`../split-layouts.ts`), as wide as
  *                                          the page; `read-more` is text cut short in a
- *                                          Root's ReadMore
+ *                                          Root's ReadMore; `passage` is a story of
+ *                                          Passages beside a Body held in sight
  *   &layout=<key>                          (split) which layout: `end`, `both`, `never`…
  *   &cut=<key>                             (read-more) what cuts which text short:
  *                                          `clamp`, `label`… (`CUT`)
+ *   &of=works                              (passage) a story of two works
+ *   &within=box                            (passage) the story in a box that scrolls,
+ *                                          not in the page
  *   &engine=clover|three                   (scene) what draws the Scene's models
  *   &model=<glTF url>                      (scene, compare) a Scene of this one model
  *   &navigator=1                           (composed) show the Canvas's navigator
@@ -342,6 +346,43 @@ const CUT: Record<string, React.ReactElement> = {
   own: <Note />,
 };
 
+/**
+ * A story in five passages, over a Manifest of `fixtures.ts`'s own making: the whole of its
+ * first Canvas, two places on it, one on its second, and all of its first again.
+ * `passage.spec.ts` gives the same as elements. Of several works, it goes from the Root's
+ * own to a place on the next, stays there for another, and comes back.
+ */
+const passagesOf = (
+  manifest: string,
+  works: boolean,
+): { says: string; target?: string; manifestId?: string }[] => {
+  const canvas = `${manifest.replace(/\.json$/, "")}/canvas`;
+  if (works) {
+    const next = manifest.replace(/\d+\.json$/, "3.json");
+    return [
+      { says: "The first work" },
+      { says: "A place on it", target: "#xywh=100,100,300,200" },
+      {
+        says: "The next work",
+        manifestId: next,
+        target: "#xywh=200,300,400,300",
+      },
+      {
+        says: "Its second page",
+        target: `${next.replace(/\.json$/, "")}/canvas/2#xywh=600,1100,300,200`,
+      },
+      { says: "The first again", manifestId: manifest },
+    ];
+  }
+  return [
+    { says: "The whole", target: undefined },
+    { says: "Its top", target: "#xywh=100,100,300,200" },
+    { says: "Its foot", target: `${canvas}/1#xywh=600,1100,300,200` },
+    { says: "The next page", target: `${canvas}/2#xywh=200,300,400,300` },
+    { says: "The whole again", target: `${canvas}/1` },
+  ];
+};
+
 /** A Map in an Inset: a thumb of itself, then, expanded, one to move. */
 function InsetMap() {
   const [expanded, setExpanded] = React.useState(false);
@@ -479,6 +520,29 @@ function Scene() {
         <Clover.Root iiifContent={content} request={request}>
           <Clover.ReadMore>{CUT[params.get("cut") ?? "clamp"]}</Clover.ReadMore>
           <button type="button">After the text</button>
+        </Clover.Root>
+      );
+    case "passage":
+      return (
+        <Clover.Root iiifContent={content} request={request}>
+          <ViewportProbe />
+          <div className="story" data-within={params.get("within") ?? "page"}>
+            <div>
+              <Clover.Body />
+            </div>
+            <div className="words" tabIndex={0} role="group" aria-label="Story">
+              {passagesOf(content, params.get("of") === "works").map(
+                ({ says, ...about }) => (
+                  <Clover.Passage key={says} as="section" {...about}>
+                    <h2>{says}</h2>
+                    <p>
+                      <a href="#more">{`More on ${says.toLowerCase()}`}</a>
+                    </p>
+                  </Clover.Passage>
+                ),
+              )}
+            </div>
+          </div>
         </Clover.Root>
       );
     case "search":

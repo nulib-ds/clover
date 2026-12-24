@@ -6,8 +6,9 @@
  *
  * As in CommonMark, a heading needs no blank line around it, a list may follow a line of
  * text directly (a numbered one only from 1, so a line that opens with a year stays
- * text), a line of text after a list item carries the item on, and a blank line between
- * two items keeps them in one list.
+ * text), a line of text after a list item carries the item on, a blank line between two
+ * items keeps them in one list, and an underscore inside a word is no emphasis
+ * (`scan_0282_final`), nor a star before a year (`*1760, *1797`).
  *
  * A heading is a bold paragraph with `role="heading"` and an `aria-level`, not an `h1`
  * to `h6`, so the page's own heading styles never reach annotation text. Its level is
@@ -68,10 +69,17 @@ function inline(text: string, notes: Map<string, number>): string {
       const number = notes.get(key);
       return number ? `<sup>${number}</sup>` : match;
     })
-    .replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, (_, a, b) => `<b>${a ?? b}</b>`)
+    // A star never closes after a space or an opening bracket, and an underscore does
+    // nothing inside a word. `markdown-text.ts` takes off just what these four show.
+    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
     .replace(
-      /\*([^*\s][^*]*)\*|_([^_\s][^_]*)_/g,
-      (_, a, b) => `<i>${a ?? b}</i>`,
+      /(^|[^\p{L}\p{N}])__(?!\s)([^_]*[^_\s])__(?![\p{L}\p{N}])/gu,
+      "$1<b>$2</b>",
+    )
+    .replace(/\*(?!\s)([^*]*[^*\s(])\*/g, "<i>$1</i>")
+    .replace(
+      /(^|[^\p{L}\p{N}_])_(?!\s)([^_]*[^_\s])_(?![\p{L}\p{N}_])/gu,
+      "$1<i>$2</i>",
     )
     // A hard line break: two trailing spaces or a backslash, then a newline.
     .replace(/( {2,}|\\)\n/g, "<br>")

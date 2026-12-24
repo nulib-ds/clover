@@ -25,7 +25,7 @@ export type LoadPart = () => Promise<React.ComponentType<HostedProps>>;
  */
 const ELEMENT_CSS =
   "@layer clover{:is(clover-root,clover-viewer,clover-items,clover-canvas,clover-timeline,clover-scene,clover-map){min-inline-size:0}" +
-  ":is(clover-root,clover-items,clover-viewer,clover-panel,clover-inset):not([hidden]){display:block}" +
+  ":is(clover-root,clover-items,clover-viewer,clover-panel,clover-inset,clover-passage):not([hidden]){display:block}" +
   ":is(clover-body,clover-canvas,clover-timeline,clover-scene):not([hidden]){display:block;height:var(--clover-body-height,60vh)}" +
   ":is(clover-split,clover-read-more):not([hidden]){display:flex}" +
   ":is(clover-label,clover-panel-toggle):not([hidden],clover-read-more>*){display:contents}" +

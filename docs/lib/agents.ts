@@ -33,7 +33,7 @@ import { catalog, findPart } from "docs/lib/compose/catalog";
 import { composeRules } from "docs/lib/compose/rules";
 import { type Listed, overview } from "docs/lib/compose/suggest";
 import { USE_CASES } from "docs/lib/compose/use-cases";
-import { compose } from "docs/lib/compose/write";
+import { codeAlone, readied } from "docs/lib/compose/write";
 import { publishedAddress } from "docs/lib/live-code";
 import { RESOURCES } from "docs/lib/part-demo-resources";
 import { CLOVER, agentTools } from "docs/lib/webmcp/tools";
@@ -297,7 +297,9 @@ export const glance = () => {
 /*
  * The layout `llms.txt` shows composed, over Get started's resource, Northwestern's record
  * of a street in Corozal (`StartExample.tsx`): a header of its title and summary, the Body
- * and Items, and an aside of its metadata, as Composing's first example lays them out.
+ * and Items, and an aside of its metadata, as Composing's first example lays them out. The
+ * aside says its own gap: a layout's facts are rows, with none between them, in the
+ * stylesheet `clover_compose_layout` gives with its code, which `llms.txt` leaves out.
  */
 const COMPOSED = {
   resource:
@@ -311,6 +313,13 @@ const COMPOSED = {
     { part: "Items" },
     {
       element: "aside",
+      props: {
+        style: {
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--clover-space-m)",
+        },
+      },
       children: [{ part: "Metadata" }, { part: "RequiredStatement" }],
     },
   ],
@@ -331,18 +340,18 @@ const COMPARED = {
 };
 
 /**
- * A layout's code in both flavors, as `clover_compose_layout` writes it. A layout that no
- * longer holds fails the build, saying why.
+ * A layout's code in both flavors, as `clover_compose_layout` writes it, but for the
+ * stylesheet it comes with there. A layout that no longer holds fails the build, saying
+ * why.
  */
 function written(layout: unknown) {
-  const code = (flavor: "react" | "html") => {
-    const answer = compose(layout, flavor);
-    if (!answer.ok)
-      throw new Error(
-        `llms.txt's layout no longer holds: ${answer.issues.map((issue) => `${issue.at}: ${issue.says}`).join(" ")}`,
-      );
-    return answer.code;
-  };
+  const checked = readied(layout);
+  if (!checked.ok || !checked.layout)
+    throw new Error(
+      `llms.txt's layout no longer holds: ${checked.issues.map((issue) => `${issue.at}: ${issue.says}`).join(" ")}`,
+    );
+  const held = checked.layout;
+  const code = (flavor: "react" | "html") => codeAlone(held, flavor);
   return [
     "React:",
     "",

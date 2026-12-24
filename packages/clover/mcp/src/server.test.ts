@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import { SKILLS_EXTENSION_ID } from "@modelcontextprotocol/client/ext/skills";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { agentTools, ENGINE_TOOLS, runTool } from "./engine";
 import { notPublic } from "./guard";
@@ -31,7 +32,9 @@ import {
   UI_RESOURCE_URI,
   WEB_RESOURCE,
   WEB_TOOL_CONFIG,
+  FILES_LISTED,
 } from "./server";
+import { SKILLS, skillAddress } from "./skills";
 import viewerHtml from "./viewer-html";
 import { WEB_FOR_APPS, WEB_READ } from "./web";
 import {
@@ -220,7 +223,7 @@ describe("Clover's agent tools on an MCP server", () => {
     ] as const) {
       const result = await client.callTool({ name, arguments: input });
       expect(answerOf(result), JSON.stringify(input)).toEqual(
-        sent(await runTool(name, input)),
+        sent(await runTool(name, input, { skills: SKILLS })),
       );
       expect(answerOf(result)).toMatchObject({ ok: true });
       expect(result.isError).toBeFalsy();
@@ -250,6 +253,25 @@ describe("Clover's agent tools on an MCP server", () => {
     expect(
       (answer as { files: { path: string }[] }).files.map((file) => file.path),
     ).toEqual(["index.html", "clover-layout.json", "CloverLayout.jsx"]);
+
+    // Where the client shows the list, the model is told so, and leaves the files to it.
+    const shown = await connect(undefined, SHOWS_APPS);
+    const listed = answerOf(
+      await shown.client.callTool({ name: EXPORT_TOOL, arguments: input }),
+    ) as { notes: unknown[] };
+    expect(listed).toEqual({
+      ...(answer as object),
+      notes: [
+        { level: "note", at: "files", says: FILES_LISTED },
+        ...(answer as { notes: unknown[] }).notes,
+      ],
+    });
+    const wrong = await shown.client.callTool({
+      name: EXPORT_TOOL,
+      arguments: { parts: [{ part: "Nope" }] },
+    });
+    expect(JSON.stringify(wrong)).not.toContain(FILES_LISTED);
+    await shown.close();
 
     // A layout that does not hold has nothing to list.
     const failed = await client.callTool({
@@ -353,7 +375,13 @@ describe("Clover's agent tools on an MCP server", () => {
     });
     expect(plain.isError).toBeFalsy();
     expect(answerOf(plain)).toEqual(
-      sent(await runTool("clover_suggest_layout", { needs: ["3d"] })),
+      sent(
+        await runTool(
+          "clover_suggest_layout",
+          { needs: ["3d"] },
+          { skills: SKILLS },
+        ),
+      ),
     );
     await close();
   });
@@ -370,7 +398,10 @@ describe("Clover's agent tools on an MCP server", () => {
     expect(fetch.mock.calls[0][0]).toBe(ADDRESS);
     expect(answerOf(result)).toEqual(
       sent(
-        await runTool("clover_suggest_layout", input, { fetch: answering() }),
+        await runTool("clover_suggest_layout", input, {
+          fetch: answering(),
+          skills: SKILLS,
+        }),
       ),
     );
     expect(answerOf(result)).toMatchObject({
@@ -446,11 +477,19 @@ describe("Clover's agent tools on an MCP server", () => {
     );
     // A resource need not be published: the model may make one, or reshape one.
     expect(said).toContain("published or one you make or reshape as JSON");
-    // The view follows the host, and another look is the user's to ask for: the model is
-    // told so before any tool is called, of `styling` and of a color or a font a
-    // layout's own `style` could set.
+    // Its skills, by name, and how to read one where the app has not (`skills.test.ts`);
+    // then the heart of them, for a model that reads none.
+    expect(said).toContain("Clover has four skills: ");
     expect(said).toContain(
-      "The view follows the host's theme and font: give `styling`, or a color or font, only if the user asks or suggests it.",
+      "In brief: the title once and first, the picture largest,",
+    );
+    // What a model would else do by hand, each space and each title's size, the engine
+    // does (`space.ts`, `sheet.ts`): it is told so.
+    expect(said).toContain("Leave spaces, sizes and heights to Clover.");
+    // The view follows the host, and another look is the user's to ask for: the model is
+    // told so before any tool is called.
+    expect(said).toContain(
+      "The view follows the host's theme and font: give `styling`, a site's colors and fonts, only if the user asks for a look or suggests one.",
     );
     expect(CLOVER_VERSION).toBe(versionOf("../../package.json"));
     expect(said).toContain(`@nulib/clover ${CLOVER_VERSION}.`);
@@ -460,8 +499,9 @@ describe("Clover's agent tools on an MCP server", () => {
     // keeps (Claude Code cuts a server's instructions at 4,096 characters). 700 until
     // 2026-12-11, when the look's sentence came to say the view follows the host's; 750
     // until 2026-12-12, when a resource made as JSON joined the preview's; 800 until
-    // 2026-12-21, when the export's sentence came.
-    expect(said!.length).toBeLessThanOrEqual(850);
+    // 2026-12-21, when the export's sentence came; 850 until 2026-12-22, when its skills
+    // did, and what they come to.
+    expect(said!.length).toBeLessThanOrEqual(1_900);
     // Its name for a person and its icon, where a host shows them.
     const info = client.getServerVersion();
     expect(info).toMatchObject({
@@ -481,7 +521,7 @@ describe("the preview, shown in the conversation", () => {
   it("gives the viewer app to a host, as an MCP App that may load from where the server reads", async () => {
     const { client, close } = await connect({ allow: [local] });
     const { resources } = await client.listResources();
-    expect(resources).toEqual([
+    expect(resources.filter(({ uri }) => !uri.startsWith("skill:"))).toEqual([
       {
         name: UI_RESOURCE_URI,
         uri: UI_RESOURCE_URI,
@@ -782,13 +822,19 @@ describe("the web, read for the viewer app", () => {
     const { client, close } = await connect();
     const { resourceTemplates } = await client.listResourceTemplates();
     expect(resourceTemplates).toEqual([
+      // The skills' own, by which an app that reads a server's reads them (`skills.ts`).
+      { name: SKILLS_EXTENSION_ID, uriTemplate: "skill://{+path}" },
       { uriTemplate: WEB_TEMPLATE, ...WEB_RESOURCE },
     ]);
     expect(WEB_RESOURCE.description).toMatch(/viewer app/);
     expect(WEB_RESOURCE.description).toMatch(/shows MCP Apps/);
     expect(WEB_RESOURCE.description.length).toBeLessThanOrEqual(150);
-    // And the app stays the one resource a client is listed.
-    expect((await client.listResources()).resources).toHaveLength(1);
+    // And the app and the skills stay what a client is listed.
+    expect(
+      (await client.listResources()).resources.map(({ uri }) => uri).sort(),
+    ).toEqual(
+      [UI_RESOURCE_URI, ...Object.keys(SKILLS).map(skillAddress)].sort(),
+    );
     await close();
   });
 

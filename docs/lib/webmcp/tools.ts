@@ -81,7 +81,7 @@ export function agentTools(): ToolDefinition[] {
             items: { type: "string", examples: needWords() },
             maxItems: MOST_NEEDS,
             description:
-              'What the page needs, in the user\'s own words or by name: "compare two manuscripts", "oral history", "3d", "Document", "Root", "Items".',
+              'What the page needs, in the user\'s own words or by name: "compare two manuscripts", "oral history", "3d", "Document", "Root", "Items", "styling".',
           },
           resource: {
             type: ["string", "object"],
@@ -95,7 +95,7 @@ export function agentTools(): ToolDefinition[] {
     {
       name: "clover_compose_layout",
       title: "Write a Clover layout's code",
-      description: `Checks a Clover layout and writes its code, in React or as web components, or says what to fix. A layout is the Viewer in a template, { "viewer": { "template": "Document" } }, or parts in a Root among the page's own elements, { "parts": [{ "part": "Body" }, { "element": "aside", "children": [{ "part": "Metadata" }] }] }, for one resource or several side by side. ${CLOVER}`,
+      description: `Checks a Clover layout and writes its code, in React or web components, with CSS, or says what to fix. A layout is the Viewer in a template, { "viewer": { "template": "Document" } }, or parts in a Root, { "parts": [{ "part": "Body" }, { "element": "aside", "children": [{ "part": "Metadata" }] }] }, for one resource or several. Clover spaces it and sizes its titles. ${CLOVER}`,
       inputSchema: {
         ...layout,
         properties: {
@@ -126,7 +126,7 @@ export function agentTools(): ToolDefinition[] {
           title: {
             type: "string",
             description:
-              "What the HTML file shows, as its title, which its tab and bookmarks give.",
+              "The page's title, in its tab and in bookmarks. Its heading is the layout's: its Label, or the Viewer's title.",
           },
         },
       },

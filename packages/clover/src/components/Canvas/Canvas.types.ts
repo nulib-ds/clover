@@ -137,8 +137,9 @@ export interface CanvasHandle {
    */
   zoomToAnnotation(id: string): boolean;
   /**
-   * Frame a rectangle in one shown Canvas's own coordinates (an `xywh=` region of it).
-   * False while that Canvas is not laid out yet.
+   * Frame a rectangle in one shown Canvas's own coordinates (an `xywh=` region of it), kept
+   * whole as the view changes size, until it is moved; all of a Canvas shown alone is
+   * `home()`. False while that Canvas is not laid out yet.
    */
   fitCanvasRect(canvasId: string, rect: Rect, immediate?: boolean): boolean;
   /**

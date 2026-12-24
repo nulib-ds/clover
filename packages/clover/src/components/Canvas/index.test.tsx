@@ -519,8 +519,13 @@ describe("Canvas", () => {
     expect(fetch).toHaveBeenCalledWith(BOOK, expect.anything());
     await open();
     await waitFor(() => expect(hotspot("A note")).toBeInTheDocument());
-    // Its region framed, as a Root frames a deep link's.
-    expect(renderer.fitBounds).toHaveBeenCalledWith(expect.anything(), true);
+    // Its region framed, as a Root frames a deep link's, whole as the view changes size.
+    expect(renderer.fitBounds).toHaveBeenCalledWith(
+      expect.anything(),
+      true,
+      undefined,
+      true,
+    );
   });
 
   // Cookbook 0022: its hotspot leads to the Manifest's other Canvas, which it then shows.

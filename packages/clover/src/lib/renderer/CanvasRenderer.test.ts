@@ -440,6 +440,58 @@ describe("CanvasRenderer", () => {
     renderer.dispose();
   });
 
+  it("frames a region again as the view changes size, until it is moved", async () => {
+    mockedLoad.mockResolvedValue(bitmap(1000, 1000));
+    const element = host();
+    const renderer = new CanvasRenderer(element, { animationTime: 0 });
+    await renderer.setImages([{ id: "a", url: "a.jpg" }]);
+    const sizeTo = (width: number, height: number) => {
+      element.getBoundingClientRect = () =>
+        ({ left: 0, top: 0, width, height }) as DOMRect;
+      (renderer as unknown as { measure(now: boolean): void }).measure(true);
+    };
+    const tall = { x: 400, y: 100, width: 100, height: 600 };
+    const shows = () => {
+      const { x, y, width, height } = renderer.getBounds();
+      return (
+        x <= tall.x &&
+        y <= tall.y &&
+        x + width >= tall.x + tall.width &&
+        y + height >= tall.y + tall.height
+      );
+    };
+
+    // Kept whole in a view turned from tall to wide, and back as it was.
+    sizeTo(400, 800);
+    renderer.fitBounds(tall, true, undefined, true);
+    const { zoom } = renderer.getCamera();
+    sizeTo(800, 300);
+    expect(shows()).toBe(true);
+    expect(renderer.isAtHome).toBe(false);
+    sizeTo(400, 800);
+    expect(renderer.getCamera().zoom).toBeCloseTo(zoom);
+
+    // Once moved, or framed for a moment, its width is what is kept, as before.
+    for (const move of [
+      () => renderer.zoomBy(1.1, undefined, false),
+      () => renderer.panBy(4, 4, false),
+      () => renderer.panTo({ x: 450, y: 400 }, true),
+      () => renderer.fitBounds(tall, true),
+    ]) {
+      sizeTo(400, 800);
+      renderer.fitBounds(tall, true, undefined, true);
+      move();
+      sizeTo(800, 300);
+      expect(shows()).toBe(false);
+    }
+    // At home, it stays home.
+    renderer.fitBounds(tall, true, undefined, true);
+    renderer.home(true);
+    sizeTo(400, 800);
+    expect(renderer.isAtHome).toBe(true);
+    renderer.dispose();
+  });
+
   it("comes home by the shortest way upright, never spinning a whole turn back", async () => {
     mockedLoad.mockResolvedValue(bitmap(1000, 1000));
     const renderer = new CanvasRenderer(host(), { animationTime: 0 });

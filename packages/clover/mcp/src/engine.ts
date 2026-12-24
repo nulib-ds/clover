@@ -13,11 +13,15 @@ export {
   type Issue,
   type Layout,
   MOST_BESIDE,
+  STYLING_SCHEMA,
   TITLE_EACH,
   checkLayout,
   hinted,
   isViewer,
+  nodesOf,
+  placesOf as nodePlaces,
   resourceText,
+  staysAt,
   unread,
 } from "docs/lib/compose/layout";
 export {
@@ -55,11 +59,18 @@ export {
 export {
   type Meaning,
   MOST_NEEDS,
+  asksForWords,
   needsWrong,
   readNeeds,
 } from "docs/lib/compose/suggest";
+// The skills' names, and the shape a suggestion takes their texts in (`skills.ts`).
+export {
+  SKILL_WORDS,
+  type SkillName,
+  type SkillTexts,
+} from "docs/lib/compose/skills";
 export { findPart, findTemplate } from "docs/lib/compose/catalog";
-export { treeOf, writeLayout } from "docs/lib/compose/write";
+export { saveSheet, treeOf, writeLayout } from "docs/lib/compose/write";
 // The files a layout is exported as, which the service records a call's by.
 export { EXPORT_FORMATS } from "docs/lib/compose/export";
 export {
@@ -78,10 +89,13 @@ export {
   agentTools,
 } from "docs/lib/webmcp/tools";
 /*
- * The docs' color math, as the site mixes an accent's steps (`docs/styles/tokens.css`):
- * an accent a conversation asks for is resolved with it (`restyle.ts`).
+ * A look asked for, resolved (`docs/lib/compose/look.ts`): a conversation's view wears it
+ * as a layout's code and its export do.
  */
-export { BLACK, WHITE, mix, rgb } from "docs/lib/accent-contrast";
+export { readsInLight } from "docs/lib/compose/contrast";
+export { type Restyled, restyle } from "docs/lib/compose/look";
+/* And what Markdown is in words Clover shows as they are typed, an annotation's here. */
+export { marksIn } from "docs/lib/compose/words";
 /*
  * And Clover's own writer of a content state, as a link carries one: the engine reads a
  * content state with Clover's reader, and a place an answer names is written with this.

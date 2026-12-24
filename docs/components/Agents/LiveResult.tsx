@@ -2,13 +2,16 @@
 
 import React, { useEffect, useState } from "react";
 
-import { DrawnLayout, useClover } from "docs/components/Clover4/DrawnLayout";
+import {
+  Beside,
+  DrawnLayout,
+  useClover,
+} from "docs/components/Clover4/DrawnLayout";
 import frame from "docs/components/Clover4/Frame.module.css";
 import { FRAME_HEIGHTS } from "docs/components/Clover4/useFrameHeights";
 import { CALLS, type CallKey, here } from "docs/lib/agents-calls";
 import { type Shown, shownOf } from "docs/lib/agents-shown";
 import { type Layout, isViewer } from "docs/lib/compose/layout";
-import { BESIDE } from "docs/lib/compose/write";
 import { useRouter } from "docs/lib/router";
 
 import type { Asked, Styling } from "../../../packages/clover/mcp/src/wire";
@@ -97,19 +100,18 @@ function Drawn({
       style={lookOf(look)}
     >
       {layout.resources ? (
-        <div style={BESIDE}>
+        <Beside layout={layout} names={names}>
           {layout.resources.map((url, index) => (
-            <div key={url}>
-              <DrawnLayout
-                layout={layout}
-                loaded={loaded}
-                url={at(url)}
-                name={names?.[index]}
-                viewerStyle={FRAME_HEIGHTS}
-              />
-            </div>
+            <DrawnLayout
+              key={url}
+              layout={layout}
+              loaded={loaded}
+              url={at(url)}
+              name={names?.[index]}
+              viewerStyle={FRAME_HEIGHTS}
+            />
           ))}
-        </div>
+        </Beside>
       ) : (
         <DrawnLayout
           layout={layout}

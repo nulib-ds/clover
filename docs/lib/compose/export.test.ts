@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import {
+  PAGE_RULES,
+  layered,
+  layoutRules,
+} from "../../../packages/clover/mcp/src/sheet";
 import { version } from "../../../packages/clover/package.json";
 import {
   ANSWER_ROOM,
@@ -7,12 +12,12 @@ import {
   EXPORT_FORMATS,
   type Exported,
   type ExportedFile,
-  STYLESHEET,
   UNTITLED,
   exportLayout,
 } from "./export";
-import { TITLE_NOTE } from "./layout";
-import { compose } from "./write";
+import { STYLESHEET } from "./stylesheet";
+import { NO_WAY_ON, TITLE_NOTE } from "./layout";
+import { compose, saysTitled } from "./write";
 
 const SERIES =
   "https://iiif.example.org/collection/thirty-six-views/collection.json";
@@ -144,7 +149,7 @@ describe("exportLayout", () => {
     const parts = [{ part: "Label", props: { as: "h1" } }, { part: "Body" }];
     expect(rulesOf({ resource: FILM, parts })).toBe(
       [
-        "      /* Clover's text takes the page's font: change it here. */",
+        "      /* Clover takes the page's font, and its colors from these: change them here. */",
         "      html {",
         "        font-family: system-ui, sans-serif;",
         "        line-height: 1.5;",
@@ -154,28 +159,26 @@ describe("exportLayout", () => {
         "        margin: 0;",
         "      }",
         "",
-        "      /* A title's and a paragraph's room is the layout's, not the browser's. */",
-        "      @layer clover {",
-        "        :where(h1, h2, h3, h4, h5, h6, p) {",
-        "          margin: 0;",
-        "        }",
-        "      }",
+        layered(`${PAGE_RULES}\n\n${layoutRules([])}`, "      "),
         "",
         "      /* A part with nothing to show takes no room. */",
         "      clover-label:empty {",
         "        display: none;",
         "      }",
         "",
-        "      /* The room around the layout, as Clover leaves around its own. */",
+        "      /* The room around the layout, more of it where the window has more. */",
         "      main {",
-        "        padding: var(--clover-inset, 1.618rem);",
+        "        margin-inline: auto;",
+        "        max-inline-size: 90rem;",
+        "        padding: clamp(var(--clover-inset, 1.618rem), 5vw, 4.236rem);",
         "      }",
       ].join("\n"),
     );
-    // The Viewer has its own room, to the window's edges, and lays out its own parts.
-    expect(rulesOf({ resource: FILM, viewer: {} })).not.toMatch(
-      /padding|:empty/,
-    );
+    // The Viewer has its own room, to the window's edges, and lays out its own parts: the
+    // page gives its titles their sizes, and nothing else.
+    const viewed = rulesOf({ resource: FILM, viewer: {} });
+    expect(viewed).toContain(layered(PAGE_RULES, "      "));
+    expect(viewed).not.toMatch(/padding|:empty|clover-layout/);
 
     /*
      * Each part that sits in the Root or in an element of the page's, which are spaced
@@ -207,7 +210,9 @@ describe("exportLayout", () => {
     expect(rules).toContain(
       "      clover-label:empty,\n      clover-summary:empty,\n      clover-items:empty {\n        display: none;\n      }",
     );
-    expect(rules.match(/:empty/g)).toHaveLength(3);
+    expect(rules.replaceAll(":not(:empty)", "").match(/:empty/g)).toHaveLength(
+      3,
+    );
 
     // A dark layout is on a page as dark, from its Root or its Viewer.
     const style = {
@@ -266,15 +271,53 @@ describe("exportLayout", () => {
     ]);
   });
 
+  it("notes a page with nothing on it to say what it shows, where a layout leaves its title out", () => {
+    const notesOf = (layout: object, formats = ["html"]) =>
+      exported({
+        resource: FILM,
+        title: "A film",
+        formats,
+        ...layout,
+      }).notes.map(({ says }: { says: string }) => says);
+    const said = expect.stringMatching(/^Nothing on index\.html titles what/);
+    const body = { part: "Body" };
+    const items = { part: "Items" };
+    expect(notesOf({ parts: [body, items, { part: "Summary" }] })).toEqual([
+      said,
+    ]);
+    // And one with no way to a second page.
+    expect(notesOf({ parts: [body, { part: "Summary" }] })).toEqual([
+      NO_WAY_ON,
+      said,
+    ]);
+    // The Viewer titles itself, a Label is made the page's heading, and so are words of
+    // the page's own; a component is for a page that has its own.
+    for (const layout of [
+      { viewer: {} },
+      { parts: [{ part: "Label" }, body] },
+      {
+        parts: [
+          { part: "Label", props: { label: "The film", as: "h1" } },
+          body,
+        ],
+      },
+    ])
+      expect(notesOf(layout)).not.toContainEqual(said);
+    expect(notesOf({ parts: [body] }, ["react"])).not.toContainEqual(said);
+  });
+
   it("moves a layout's styles to the stylesheet, by class, where one is asked for", () => {
     const answer = exported(STYLED);
     const css = fileOf(answer, STYLESHEET).content;
     expect(css).toContain(
-      ".clover-layout-div {\n  display: flex;\n  gap: 1rem;\n}",
+      ".clover-layout-div {\n  display: flex;\n  gap: 1rem;\n  flex-wrap: wrap;\n}",
     );
-    expect(css).toContain(".clover-layout-body {\n  flex: 1;\n}");
+    // With the width each needs before one goes under the other (`room.ts`).
     expect(css).toContain(
-      ".clover-layout-aside {\n  max-height: 480px;\n  overflow-y: auto;\n}",
+      ".clover-layout-body {\n  flex: 1;\n  min-width: min(100%, 16rem);\n}",
+    );
+    expect(css).toContain(
+      ".clover-layout-aside {\n  max-height: 480px;\n  overflow-y: auto;\n  flex: 1;\n  min-width: min(100%, 10rem);\n}",
     );
     expect(css).toContain("/docs/styling/variables");
     // Last, as the page says it: an element with nothing in it takes no space either.
@@ -286,8 +329,12 @@ describe("exportLayout", () => {
     expect(react).toContain(`import "./${STYLESHEET}";`);
     // A class the layout gave is kept beside the stylesheet's.
     expect(react).toContain('<div className="row clover-layout-div">');
-    expect(react).toContain('<Clover.Body className="clover-layout-body" />');
-    expect(react).not.toContain("style=");
+    expect(react).toContain('<aside className="clover-layout-aside">');
+    // React's Body sets its own height on its element, which no class comes before.
+    expect(react.replace(/\s+/g, " ")).toContain(
+      '<Clover.Body style={{ flex: 1, minWidth: "min(100%, 16rem)" }} />',
+    );
+    expect(react.match(/style=/g)).toHaveLength(1);
 
     const elements = fileOf(answer, "clover-layout.html").content;
     expect(
@@ -305,23 +352,219 @@ describe("exportLayout", () => {
     // The page works by itself, so it keeps the styles where the markup says them.
     const page = fileOf(answer, "index.html").content;
     expect(page).not.toContain(STYLESHEET);
-    expect(page).toContain(
-      '<aside style="max-height: 480px; overflow-y: auto">',
+    expect(page.replace(/\s+/g, " ")).toContain(
+      '<aside style="max-height: 480px; overflow-y: auto; flex: 1; min-width: min(100%, 10rem)">',
     );
   });
 
-  it("keeps the styles in the markup where no stylesheet is asked for", () => {
-    const answer = exported({ ...STYLED, formats: ["react", "js"] });
-    expect(answer.files.map((file) => file.path)).toEqual([
-      "CloverLayout.jsx",
-      "clover-layout.mjs",
+  /*
+   * A layout's titles and words are said in its stylesheet, as type is the page's to give
+   * and never a part's own style, so the code that loads it is never without it.
+   */
+  it("brings the stylesheet with any file that loads it, asked for or not", () => {
+    for (const [format, path, loads] of [
+      ["react", "CloverLayout.jsx", `import "./${STYLESHEET}";`],
+      ["js", "clover-layout.mjs", `import "./${STYLESHEET}";`],
+      [
+        "web-components",
+        "clover-layout.html",
+        `<link rel="stylesheet" href="${STYLESHEET}" />`,
+      ],
+    ] as const) {
+      const answer = exported({ ...STYLED, formats: [format] });
+      expect(answer.files.map((file) => file.path).sort()).toEqual(
+        [path, STYLESHEET].sort(),
+      );
+      const { content } = fileOf(answer, path);
+      expect(content).toContain(loads);
+      // Its styles are there too, by class, so none are in the markup.
+      expect(content).toContain("clover-layout-aside");
+      expect(content).not.toMatch(/max-?height/i);
+      expect(fileOf(answer, STYLESHEET).about).toMatch(/its titles and words/);
+    }
+    // The page and the layout's own file have no need of it.
+    expect(
+      exported({ ...STYLED, title: "A film", formats: ["html", "json"] }).files,
+    ).toHaveLength(2);
+  });
+
+  it("wears the layout's look in the page and in the stylesheet, and keeps it to give back", () => {
+    const styling = {
+      background: "#1b2a41",
+      accent: "#f2b134",
+      font: "EB Garamond, serif",
+    };
+    const layout = {
+      resource: FILM,
+      styling,
+      parts: [{ part: "Label" }, { part: "Body" }],
+    };
+    const answer = exported({ ...layout, title: "A film" });
+    const page = fileOf(answer, "index.html").content;
+    // An open font loads from where the page's script does, before the page's own rules.
+    const font = /<link rel="stylesheet" href="([^"]+eb-garamond[^"]+)" \/>/;
+    expect(page.search(font)).toBeGreaterThan(page.indexOf("</script>"));
+    expect(page.search(font)).toBeLessThan(page.indexOf("<style>"));
+    expect(page).toMatch(
+      / {6}html \{\n {8}color-scheme: dark;\n {8}background: #1b2a41;/,
+    );
+    expect(page).toContain(
+      "font-family: EB Garamond, serif, system-ui, sans-serif;",
+    );
+    const css = fileOf(answer, STYLESHEET).content;
+    expect(css).toContain(`@import url("${font.exec(page)![1]}");`);
+    expect(css).toMatch(
+      /\n\.clover-layout \{\n {2}color-scheme: dark;\n {2}background: #1b2a41;/,
+    );
+    // An import is read only before any other rule.
+    expect(css.lastIndexOf("@import")).toBeLessThan(css.indexOf("@layer"));
+    const saved = JSON.parse(fileOf(answer, "clover-layout.json").content);
+    expect(saved.styling).toEqual(styling);
+    expect(exported(saved).files).toEqual(answer.files);
+  });
+
+  it("gives the Gallery the title and the room a layout's page has, and no other template", () => {
+    const page = (template: string, more = {}) =>
+      exported({
+        resource: SERIES,
+        viewer: { template },
+        ...more,
+        formats: ["html"],
+      }).files[0].content;
+    const gallery = page("Gallery");
+    expect(gallery).toContain(".clover-template-gallery-title {");
+    expect(gallery).toContain(
+      "padding: clamp(0rem, 5vw - var(--clover-inset, 1.618rem), 2.618rem);",
+    );
+    for (const other of ["Default", "Document"]) {
+      expect(page(other)).not.toContain("template-gallery");
+      expect(page(other)).not.toContain("main {");
+    }
+    // Several side by side are each a view on the page, not the page.
+    expect(
+      page("Gallery", {
+        resource: undefined,
+        resources: [SERIES, "https://example.org/other.json"],
+      }),
+    ).not.toContain("template-gallery-title");
+  });
+
+  it("says at a stylesheet's head what is in it, and what comes before that", () => {
+    const head = (layout: object) => {
+      const { content } = fileOf(
+        exported({ resource: FILM, title: "A film", ...layout }),
+        "clover-layout.css",
+      );
+      return content.slice(0, content.indexOf("*/")).replace(/\n \* /g, " ");
+    };
+    const parts = [{ part: "Label" }, { part: "Body" }];
+    const styling = { background: "#faf6ee", accent: "#8b1e1e" };
+    expect(head({ parts })).toContain(
+      "How its words are set is in Clover's layer, so a rule of your page's comes before it. Clover's variables",
+    );
+    expect(head({ parts, styling })).toContain(
+      "Its look, its colors and its fonts, gives way to a class of your page's on the",
+    );
+    // The Viewer's holds a look and no more: no layer, and no classes of a layout's.
+    const viewer = head({ viewer: {}, styling });
+    expect(viewer).toMatch(/^\/\* The Viewer's look, its colors and its fonts/);
+    expect(viewer).not.toMatch(/layer|This layout's/);
+  });
+
+  it("titles its own page with an h1, and someone else's with an h2", () => {
+    const answer = exported({
+      resource: FILM,
+      title: "A film",
+      parts: [{ part: "Label" }, { part: "Body" }],
+    });
+    expect(fileOf(answer, "index.html").content).toContain(
+      '<clover-label as="h1">',
+    );
+    expect(fileOf(answer, "CloverLayout.jsx").content).toContain(
+      '<Clover.Label as="h2" />',
+    );
+    // The note on an `h2` is of the files for someone else's page, and not of its own.
+    const given = {
+      resource: FILM,
+      title: "A film",
+      parts: [{ part: "Label" }, { part: "Body" }],
+    };
+    const said = ({ notes }: Exported & { ok: true }) => notes.some(saysTitled);
+    expect(
+      answer.notes.filter(({ says }) => says.startsWith("Gave this Label")),
+    ).toEqual([
+      {
+        level: "note",
+        at: "parts[0]",
+        says: "Gave this Label `as` h2, so the layout's title is a heading. Where it titles the whole page, give it `as` h1. In index.html it is.",
+      },
     ]);
-    const react = fileOf(answer, "CloverLayout.jsx").content;
-    expect(react).not.toContain(STYLESHEET);
-    expect(react).toContain('style={{ maxHeight: 480, overflowY: "auto" }}');
-    const script = fileOf(answer, "clover-layout.mjs").content;
-    expect(script).not.toContain(STYLESHEET);
-    expect(script).toContain('aside.style.setProperty("max-height", "480px");');
+    expect(said(exported({ ...given, formats: ["react"] }))).toBe(true);
+    for (const formats of [["html", "json"], ["json"]])
+      expect(said(exported({ ...given, formats })), formats.join()).toBe(false);
+    // Titles side by side are each a view's, and none is the page's.
+    const beside = exported({
+      resources: [FILM, SERIES],
+      title: "Two films",
+      parts: [{ part: "Label", props: { as: "h2" } }, { part: "Body" }],
+    });
+    const [page, h1] = [
+      fileOf(beside, "index.html").content,
+      "clover-label as",
+    ];
+    expect(page).toContain(`<${h1}="h2">`);
+    expect(page).not.toContain(`<${h1}="h1">`);
+    // So are works with no Root, each given its label; one alone is the page's.
+    const alone = (...labels: string[]) =>
+      fileOf(
+        exported({
+          root: false,
+          title: "Prints",
+          parts: labels.flatMap((label) => [
+            { part: "Label", props: { label } },
+            { part: "Canvas", props: { iiifContent: FILM } },
+          ]),
+        }),
+        "index.html",
+      )
+        .content.match(/<clover-label [^>]*>/g)
+        ?.map((tag) => /as="(h\d)"/.exec(tag)?.[1]);
+    expect(alone("Wave", "Wind")).toEqual(["h2", "h2"]);
+    expect(alone("Wave")).toEqual(["h1"]);
+  });
+
+  it("titles a story's passages under its page's own title, no level passed over", () => {
+    const passage = (label: string, as?: string) => ({
+      part: "Passage",
+      children: [
+        { part: "Label", props: { label, ...(as && { as }) } },
+        { part: "Value", props: { as: "p", value: "Its words." } },
+      ],
+    });
+    const headings = (parts: unknown[], title?: string) => {
+      const answer = exported({
+        resource: FILM,
+        title: "A film",
+        formats: ["html"],
+        parts: [
+          ...(title ? [{ part: "Label", props: { as: title } }] : []),
+          ...parts,
+        ],
+      });
+      return [
+        ...fileOf(answer, "index.html").content.matchAll(
+          /<clover-label [^>]*\bas="(h\d)"/g,
+        ),
+      ].map(([, as]) => as);
+    };
+    const story = [{ part: "Body" }, passage("One"), passage("Two")];
+    expect(headings([{ part: "Label" }, ...story])).toEqual(["h1", "h2", "h2"]);
+    expect(headings(story, "h1")).toEqual(["h1", "h2", "h2"]);
+    expect(headings(story, "h2")).toEqual(["h1", "h2", "h2"]);
+    // With no title of the work's, a passage's own is never the page's.
+    expect(
+      headings([{ part: "Body" }, passage("One", "h2"), passage("Two", "h2")]),
+    ).toEqual(["h2", "h2"]);
   });
 
   it("names the grid of resources side by side by what it is", () => {
@@ -347,6 +590,7 @@ describe("exportLayout", () => {
     const script = fileOf(answer, "clover-layout.mjs").content;
     expect(script.split("\n")).toEqual([
       'import "@nulib/clover/web-components";',
+      'import "./clover-layout.css";',
       "",
       "const resource = {",
       '  "@context": "http://iiif.io/api/presentation/3/context.json",',
@@ -363,10 +607,8 @@ describe("exportLayout", () => {
       "export function mountCloverLayout(target) {",
       '  const root = document.createElement("clover-root");',
       '  root.setAttribute("iiif-content", JSON.stringify(resource));',
-      // Spaced as Clover's templates are (`space.ts`).
-      '  root.style.setProperty("display", "flex");',
-      '  root.style.setProperty("flex-direction", "column");',
-      '  root.style.setProperty("gap", "var(--clover-space-m)");',
+      // Its spaces (`space.ts`) are in the stylesheet, by the second of these.
+      '  root.setAttribute("class", "clover-layout clover-layout-root");',
       '  const label = document.createElement("clover-label");',
       '  label.setAttribute("as", "h2");',
       "  root.append(label);",
@@ -451,13 +693,14 @@ describe("exportLayout", () => {
       "clover-layout.json",
       "CloverLayout.jsx",
       "clover-layout.html",
+      STYLESHEET,
       "clover-layout.mjs",
     ]);
     const { content } = fileOf(answer, "clover-layout.json");
     expect(JSON.parse(content)).toEqual({ title: "A film", ...layout });
     expect(exportLayout(JSON.parse(content))).toEqual(answer);
     expect(fileOf(answer, "CloverLayout.jsx").content).toContain(
-      "<Clover.Root iiifContent={resource}>",
+      '<Clover.Root iiifContent={resource} className="clover-layout">',
     );
     expect(fileOf(answer, "clover-layout.mjs").content).toContain(
       'root.setAttribute("iiif-content", JSON.stringify(resource));',
@@ -484,9 +727,14 @@ describe("exportLayout", () => {
     expect(exportLayout(saved)).toEqual(answer);
     expect(about).toContain("attach it to a conversation to change the page");
     // The other tools take the file as it is too, and say the title is an export's.
+    const composed = compose(STYLED, "react");
+    if (!composed.ok) throw new Error("The layout does not hold.");
     expect(compose(saved, "react")).toEqual({
-      ...compose(STYLED, "react"),
-      notes: [{ level: "note", at: "title", says: TITLE_NOTE }],
+      ...composed,
+      notes: [
+        { level: "note", at: "title", says: TITLE_NOTE },
+        ...composed.notes,
+      ],
     });
     // A page given no title has none in its file, which says so again as it comes back.
     const untitled = exported(STYLED);
@@ -689,11 +937,15 @@ describe("a resource given as JSON, in files that run long", () => {
     const layout = road(12);
     const answer = exported({ ...layout, formats: ["html", "json"] });
     expect(paths(answer)).toEqual(["index.html", "clover-layout.json"]);
-    // Each file is near the size of what was sent, and both copies of the answer fit.
+    // Each file is near the size of what was sent, but for the page's own rules, which are
+    // as long for any resource; and both copies of the answer fit.
     const sent = JSON.stringify(layout).length;
     for (const { path, content } of answer.files)
-      expect(content.length, path).toBeLessThan(sent * 1.15);
-    expect(handed(answer)).toBeLessThan(ANSWER_ROOM * 0.8);
+      expect(
+        content.replace(/<style>[\s\S]*<\/style>/, "").length,
+        path,
+      ).toBeLessThan(sent * 1.15);
+    expect(handed(answer)).toBeLessThan(ANSWER_ROOM * 0.85);
     // The resource's own file is left out, and the answer says where it is.
     expect(answer.notes).toEqual([
       {
@@ -786,11 +1038,49 @@ describe("a resource given as JSON, in files that run long", () => {
         new RegExp(`${path.replace(".", "\\.")} [\\d,]+[,)]`),
       );
     expect(says).toContain(
-      "Each of these fits when asked for alone: html, json, react, web-components, css, js.",
+      "Each of these fits when asked for alone: html, json, react, web-components, js.",
     );
     // And each does.
     for (const format of ["html", "json", "react", "web-components", "js"])
       expect(exportLayout({ ...road(12), formats: [format] }).ok).toBe(true);
+  });
+
+  it("says it is the layout's own words, where they are what is long", () => {
+    // A story told whole, of a resource given by its address: nothing to publish.
+    const told = (passages: number) => ({
+      resource: "https://example.org/great-wave/manifest.json",
+      parts: [
+        { part: "Label", props: { as: "h2" } },
+        { part: "Body" },
+        ...Array.from({ length: passages }, (_, index) => ({
+          part: "Passage",
+          props: { target: `#xywh=${index},0,100,100` },
+          children: [
+            {
+              part: "Value",
+              props: { value: "What happened there. ".repeat(50) },
+            },
+          ],
+        })),
+      ],
+    });
+    const some = exportLayout(told(25));
+    if (some.ok) throw new Error("It fits.");
+    const [{ says }] = some.issues;
+    expect(says).toContain("as each writes out all the layout says (");
+    expect(says).toContain(
+      "`html` and `json` fit together, and are all a page online needs. Ask for those you need.",
+    );
+    expect(says).not.toMatch(/publish|given as JSON/i);
+    expect(exportLayout({ ...told(25), formats: ["html", "json"] }).ok).toBe(
+      true,
+    );
+
+    const none = exportLayout(told(120));
+    if (none.ok) throw new Error("It fits.");
+    expect(none.issues[0].says).toContain(
+      "None fits alone. Give the layout fewer words, or tell it as two pages.",
+    );
   });
 
   it("names only the formats that fit, and the way on where none does", () => {
@@ -798,7 +1088,7 @@ describe("a resource given as JSON, in files that run long", () => {
     const some = exportLayout(road(35));
     if (some.ok) throw new Error("It fits.");
     expect(some.issues[0].says).toContain(
-      "Each of these fits when asked for alone: html, json, web-components, css.",
+      "Each of these fits when asked for alone: html, json, web-components.",
     );
     for (const format of ["react", "js"])
       expect(exportLayout({ ...road(35), formats: [format] }).ok).toBe(false);

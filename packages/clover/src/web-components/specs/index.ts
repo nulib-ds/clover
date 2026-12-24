@@ -81,6 +81,7 @@ import {
   transcriptDocs,
 } from "./sections";
 import { inset, insetDocs } from "./inset";
+import { passage, passageDocs } from "./passage";
 import { readMore, readMoreDocs } from "./read-more";
 import { tip, tipDocs } from "./tip";
 import { viewer, viewerDocs } from "./viewer";
@@ -131,6 +132,7 @@ const ALL: [ElementSpec, ElementDocs][] = [
   [tip, tipDocs],
   [readMore, readMoreDocs],
   [inset, insetDocs],
+  [passage, passageDocs],
 ];
 
 /** Every element Clover defines. */
@@ -179,6 +181,7 @@ export const SPECS: readonly ElementSpec[] = [
   tip,
   readMore,
   inset,
+  passage,
 ];
 
 /** What the types and the manifest say of each, by tag. Never loaded by a page. */

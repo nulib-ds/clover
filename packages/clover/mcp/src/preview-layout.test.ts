@@ -105,7 +105,7 @@ const attrsSaid = (attrs: Record<string, string>) =>
   Object.fromEntries(
     Object.entries(attrs)
       // A view's number is the conversation's: the app says it over each view.
-      .filter(([name]) => name !== "role" && name !== "aria-label")
+      .filter(([name]) => !["role", "aria-label", "data-number"].includes(name))
       .map(([name, value]) => [name, decodeContentState(value) ?? value]),
   );
 const saidByView = (element: ViewElement): Said => ({
@@ -149,9 +149,14 @@ const exported = async (layout: unknown) => {
   );
 };
 
-/** What an exported page holds in its `main`: what a browser builds of it. */
+/**
+ * What an exported page holds in its `main`: what a browser builds of it. Its title is
+ * the page's `h1`, where a conversation's is an `h2`, as a page of someone else's has it.
+ */
 const pageOf = (html: string): Said[] => {
   const page = new DOMParser().parseFromString(html, "text/html");
+  const [title] = page.querySelectorAll('clover-label[as="h1"]');
+  title?.setAttribute("as", "h2");
   return [...page.querySelector("main")!.children].map(saidByHtml);
 };
 
@@ -385,75 +390,70 @@ describe("the layout shown, given back to the model", () => {
   });
 
   /*
-   * A look is the app's page's, so a layout shown again follows its host: the layout given
-   * back says none, and a note says how an export wears it. Checked in a browser too
-   * (2026-12-21): the Root's ground, text, accent and font were the look's.
+   * A look goes with the layout it was asked for (Mat, 2026-12-22: "should adopt color,
+   * should adopt fonts."), so its code and its export wear what was shown; until then the
+   * layout given back had none, and a note gave its CSS to write into a `style`.
    */
-  it("says how an export wears a look that was asked for, which it does not hold", async () => {
+  it("holds the look that was asked for, so its export and its code wear it", async () => {
     const styling = {
       theme: "dark",
       accent: "#4e2a84",
       font: '"Times New Roman", serif',
     };
     for (const more of [{}, { needs: ["annotations"] }]) {
-      const { answer } = await shown({ resource: BOOK, ...more, styling });
+      const { answer, view } = await shown({
+        resource: BOOK,
+        ...more,
+        styling,
+      });
       const plain = await shown({ resource: BOOK, ...more });
-      expect(answer.layout).toEqual(plain.answer.layout);
+      expect(answer.layout).toEqual({
+        ...(plain.answer.layout as object),
+        styling,
+      });
       expect(answer.notes.slice(-2)).toEqual([LAYOUT_SAID, SHOWN]);
+      // The page the view is on wears it, in a conversation: the elements are the same.
+      expect(view).toEqual(plain.view);
 
-      // As a model follows it: the CSS as the `style` of the layout's Root or its Viewer.
-      const note = answer.notes.at(-3)!;
-      expect(note).toMatch(
-        /^An export wears this look where its layout says it, in the `style` of its Root or its Viewer\. In a page it is the page's CSS: :root \{ /,
+      // An export's page is as dark as the conversation's was, in its accent and its font.
+      const files = await exported(answer.layout);
+      expect(files["index.html"]).toContain(
+        "        color-scheme: dark;\n        background: #111113;\n",
       );
-      expect(note).toContain("`highContrast` on the Viewer or the Root.");
-      const [, css] = /:root \{ (.+?); \}/.exec(note)!;
-      const declarations = css.split("; ");
-      const props = {
-        highContrast: true,
-        style: Object.fromEntries(
-          declarations.map((each) => {
-            const [name, ...value] = each.split(": ");
-            return [
-              name.replace(/^[a-z].*/, (word) =>
-                word.replace(/-(\w)/g, (_, letter) => letter.toUpperCase()),
-              ),
-              value.join(": "),
-            ];
-          }),
-        ),
-      };
-      const layout = answer.layout as { viewer?: object };
-      const page = (
-        await exported({
-          ...layout,
-          ...(layout.viewer
-            ? { viewer: { ...layout.viewer, props } }
-            : { root: props }),
-        })
-      )["index.html"];
-      const [root] = pageOf(page);
-      // The page it is on as dark as itself, as the conversation's was.
-      expect(page).toContain(
-        "        color-scheme: dark;\n        background: #111113;\n      }",
+      expect(files["index.html"]).toContain("        --clover-color-accent: #");
+      expect(files["index.html"]).toContain(
+        '        font-family: "Times New Roman", serif, system-ui, sans-serif;\n',
       );
-      // The look's, and after it, of parts, the layout's own spaces (`space.ts`).
-      expect(root.style.slice(0, declarations.length)).toEqual(declarations);
-      expect(root.style.slice(declarations.length)).toEqual(
-        layout.viewer
-          ? []
-          : [
-              "display: flex",
-              "flex-direction: column",
-              "gap: var(--clover-space-m)",
-            ],
-      );
-      expect(root.style).toContain('font-family: "Times New Roman", serif');
+      const [root] = pageOf(files["index.html"]);
       expect(root.attrs).toHaveProperty("high-contrast");
+      // And so does its code, by the class its stylesheet finds it by.
+      const composed = (await runTool("clover_compose_layout", {
+        layout: answer.layout,
+      })) as { code: string; css: string };
+      const found = "needs" in more ? "clover-layout" : "clover-look";
+      expect(composed.css).toContain(
+        `\n.${found} {\n  color-scheme: dark;\n  background: #111113;`,
+      );
+      expect(composed.css).toContain('font-family: "Times New Roman", serif;');
+      expect(composed.code).toContain(`className="${found}"`);
+
+      // Shown again as it was given, it keeps its look, and the call says none.
+      const next = await shown({ layout: answer.layout });
+      expect(next.answer).not.toHaveProperty("layout");
+      expect(next.view).toEqual(view);
+      expect(next.answer.notes).toContain(
+        answer.notes.find((note) => note.startsWith("Styled as asked"))!,
+      );
+      // A look the call gives comes first, and the layout given back has that one.
+      const light = await shown({
+        layout: answer.layout,
+        styling: { theme: "light" },
+      });
+      expect(light.answer.layout).toEqual({
+        ...(answer.layout as object),
+        styling: { theme: "light" },
+      });
     }
-    // Clover's own light palette is an export's already: nothing to say.
-    const light = await shown({ resource: BOOK, styling: { theme: "light" } });
-    expect(light.answer.notes.join(" ")).not.toContain("An export wears");
   });
 
   it("leaves out a resource given as JSON, which the model has, and says to put it back", async () => {

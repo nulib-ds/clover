@@ -6,9 +6,10 @@ import type { LayoutNode, PartNode } from "docs/lib/compose/layout";
  * or, for a resource beside others, over it. Plain data, shared, so the two never lay out
  * a part apart.
  *
- * What sits beside the Body scrolls in a box of its own: only Clover's lists (their
- * entries radios) and the Panel (its tab panel a tab stop), so the keyboard reaches all
- * a box holds (WCAG 2.1.1). A part that is text alone, a Metadata, goes in none.
+ * What sits beside the Body scrolls in a box of its own, and the keyboard reaches all it
+ * holds (WCAG 2.1.1): Clover's lists, whose entries are radios, the Panel, whose tab panel
+ * is a tab stop, or a work's record, text alone, whose box is one itself (`reachable`,
+ * `space.ts`).
  */
 
 /**
@@ -33,8 +34,63 @@ export const PART_SIDES = Object.fromEntries(
   ),
 ) as Readonly<Record<string, Side>>;
 
+/**
+ * What a work's record says of it, each part in the order the Panel's About has it: the
+ * summary, the facts, the credit and the links. Asked for by any of their names, or as its
+ * details, they sit beside the Body as text, a row each (`sheet.ts`), where the Panel would
+ * give the title and the picture again beside themselves (2026-12-22, Mat: "there should be
+ * obvious hierarchy and relationships between components").
+ */
+export const RECORD = [
+  "Summary",
+  "Metadata",
+  "RequiredStatement",
+  "Provider",
+  "Rights",
+  "Homepage",
+  "SeeAlso",
+  "Rendering",
+  "PartOf",
+] as const;
+
+const RECORDED = new Set<string>(RECORD);
+
+/** Whether a part says one thing of a work's record. */
+export const inRecord = (name: string) => RECORDED.has(name);
+
+/**
+ * The parts of a record, where that is all these are: the Body among them is the view
+ * they sit beside.
+ */
+export const recordIn = (parts: readonly string[] = []) => {
+  const said = parts.filter((name) => name !== "Body");
+  return said.length && said.every(inRecord) ? said : undefined;
+};
+
+/**
+ * The parts of a record asked for, in its order, and always its credit, which IIIF has
+ * whoever shows a work show with it (`requiredStatement`).
+ */
+export const recordOf = (asked: Iterable<string>): LayoutNode[] => {
+  const parts = new Set<string>([...asked, "RequiredStatement"]);
+  return RECORD.filter((name) => parts.has(name)).map((part) => ({ part }));
+};
+
 /** Items under the Body, where there are views to move among: a pager, one row tall. */
 const PAGER: LayoutNode = { part: "Items", props: { layout: "pager" } };
+
+/** The same as thumbnails, a strip of them, where that is what was asked for. */
+const STRIP: LayoutNode = { part: "Items" };
+
+/** Whether there is anything to move among under the Body, and as thumbnails or not. */
+export type ItemsUnder = boolean | "strip";
+
+const itemsUnder = (items: ItemsUnder): LayoutNode[] =>
+  items ? [items === "strip" ? STRIP : PAGER] : [];
+
+/** Whether a resource has what a part of a record says: a primitive is its property's name. */
+export const saidBy = (part: string, properties: readonly string[]) =>
+  properties.includes(`${part[0].toLowerCase()}${part.slice(1)}`);
 
 /** The share of a Split's width what sits beside the Body takes, and the most and least. */
 export const SIDE_SHARE = {
@@ -42,6 +98,34 @@ export const SIDE_SHARE = {
   min: "14rem",
   max: "24rem",
 } as const;
+
+/**
+ * The share of a Split a page's words take beside it, its transcript or its translation:
+ * half, as the two are read together, line by line, and no wider than a line reads well
+ * (2026-12-22, Mat: "we need one for a book/document with transcript side by side").
+ */
+export const READ_SHARE = {
+  size: "50%",
+  min: "16rem",
+  max: "40rem",
+} as const;
+
+/**
+ * Whether a pane holds a page's text file and nothing else: a Transcript with half the
+ * width (READ_SHARE), as the fitter and the composing skill give one. It has no line to
+ * pick, as a recording's captions have, so its box is what the keyboard reaches
+ * (`reachable`, `space.ts`).
+ */
+export const holdsPageText = (node: LayoutNode) =>
+  "part" in node &&
+  node.part === "SplitPane" &&
+  node.props?.size === READ_SHARE.size &&
+  Boolean(
+    node.children?.length &&
+      node.children.every(
+        (child) => "part" in child && child.part === "Transcript",
+      ),
+  );
 
 /** The narrowest the Body's pane is before what sits beside it floats over it. */
 export const VIEW_LEAST = "16rem";
@@ -81,7 +165,8 @@ export const toggleFor = (id: string): LayoutNode => ({
  * The parts beside the Body, as a layout holds them: a title over a Split, the Body and,
  * where there are views to move among, Items as a pager in its first pane, and beside
  * it, in its second, what was asked for: the golden share of the Split's width (38.2%),
- * between 14rem and 24rem, so the Body leads at every width (SIDE_SHARE). The second
+ * between 14rem and 24rem, so the Body leads at every width (SIDE_SHARE); or half, for
+ * the words of the page in view (`reading`, READ_SHARE). The second
  * scrolls in itself (`contain: size`), so a long list never stretches the Body's pane;
  * its toggle is among the Body's controls (`toggleFor`), and its handle dragged past
  * half its narrowest shuts it. It floats over the first, opened by that toggle, where the
@@ -90,7 +175,11 @@ export const toggleFor = (id: string): LayoutNode => ({
  */
 export function besideBody(
   side: LayoutNode[],
-  { items, title }: { items: boolean; title?: LayoutNode },
+  {
+    items,
+    title,
+    reading = false,
+  }: { items: ItemsUnder; title?: LayoutNode; reading?: boolean },
 ): LayoutNode[] {
   const id = paneIdOf(side);
   return [
@@ -103,7 +192,7 @@ export function besideBody(
           props: { min: VIEW_LEAST },
           children: [
             { part: "Body", children: [toggleFor(id)] },
-            ...(items ? [PAGER] : []),
+            ...itemsUnder(items),
           ],
         },
         { part: "SplitHandle" },
@@ -111,7 +200,7 @@ export function besideBody(
           part: "SplitPane",
           props: {
             id,
-            ...SIDE_SHARE,
+            ...(reading ? READ_SHARE : SIDE_SHARE),
             style: { contain: "size", overflowY: "auto" },
           },
           children: side,
@@ -129,12 +218,12 @@ export function besideBody(
  */
 export function underBody(
   side: LayoutNode[],
-  { items, title }: { items: boolean; title?: LayoutNode },
+  { items, title }: { items: ItemsUnder; title?: LayoutNode },
 ): LayoutNode[] {
   return [
     ...(title ? [title] : []),
     { part: "Body" },
-    ...(items ? [PAGER] : []),
+    ...itemsUnder(items),
     ...(side.length
       ? [
           {
@@ -173,4 +262,54 @@ export function sideOf(
   }
   const sections = sides.map((side) => SIDES[side].section);
   return [{ part: "Panel", props: { sections, value: sections[0] } }];
+}
+
+/** Words for a page to write in their place: what a story to start from has for each. */
+export const TO_WRITE = "…";
+
+/**
+ * A story to start from (`Passage`), as its skill says to tell one: its title, the Body, and
+ * passages to write, the whole of the work first and last and a place in it between, then
+ * what else was asked for, and the credit. The place is one most works have, to put the
+ * story's own in, as it is the page's to choose. Of `several` works, its title is its own,
+ * each passage names the work it is about, and the credit is held under the picture, where
+ * it is always the one in view's.
+ */
+export function storyToTell(
+  others: readonly LayoutNode[] = [],
+  several = false,
+): LayoutNode[] {
+  const words: LayoutNode = {
+    part: "Value",
+    props: { as: "p", value: TO_WRITE },
+  };
+  const whole: LayoutNode = { part: "Passage", children: [words] };
+  const place: LayoutNode = {
+    part: "Passage",
+    props: {
+      ...(several && { manifestId: TO_WRITE }),
+      target: "#xywh=0,0,600,400",
+    },
+    children: [{ part: "Label", props: { label: TO_WRITE } }, words],
+  };
+  const credit: LayoutNode = { part: "RequiredStatement" };
+  return several
+    ? [
+        { part: "Label", props: { label: TO_WRITE } },
+        { part: "Body" },
+        credit,
+        whole,
+        place,
+        place,
+        ...others,
+      ]
+    : [
+        { part: "Label" },
+        { part: "Body" },
+        whole,
+        place,
+        whole,
+        ...others,
+        credit,
+      ];
 }

@@ -9,10 +9,12 @@ import {
   it,
   vi,
 } from "vitest";
+import { restyle } from "../../src/engine";
 import { projectWork } from "../../src/iiif";
 import {
   WEB_META_KEY,
   WEB_TOOL,
+  type Styling,
   type WebRefusal,
   webRequestOf,
   webUri,
@@ -54,6 +56,7 @@ import {
   TRIAL_WAIT,
   type ViewerApp,
   hostFont,
+  NOT_LOADED,
 } from "./app";
 import { COPY_THE_TEXT } from "./files";
 import { MOST_MEDIA } from "./media";
@@ -1100,6 +1103,223 @@ describe("the viewer app", () => {
     expect(property("--clover-color-accent")).toBe("");
   });
 
+  /** A cream page of a site's own, each color as the server resolves it (`look.ts`). */
+  const CREAM = {
+    theme: "light",
+    accent: "#8b1e1e",
+    accentText: "#8b1e1e",
+    font: '"EB Garamond", Georgia, serif',
+    titleFont: "Lora, serif",
+    palette: (
+      restyle({ background: "#faf6ee", text: "#3b2f26" }, () => {})
+        .styling as Styling
+    ).palette,
+  };
+
+  it("wears a site's own ground and text, with every color made from them, and its titles' font", async () => {
+    const { app, asApp } = host({ context: hostIn("light") });
+    await start(asApp, { fetcher });
+    const root = document.documentElement;
+    const property = (name: string) => root.style.getPropertyValue(name);
+    app.ontoolresult!(styled(MANIFEST, CREAM));
+
+    expect(root.getAttribute("data-theme")).toBe("light");
+    expect(root.hasAttribute("data-palette")).toBe(true);
+    // Its own ground, painted, where the host's would show through.
+    expect(root.hasAttribute("data-host-ground")).toBe(false);
+    expect(property("background")).toBe("rgb(250, 246, 238)");
+    expect(property("color")).toBe("rgb(59, 47, 38)");
+    for (const [name, color] of Object.entries(CREAM.palette!))
+      expect(property(`--clover-color-${name}`), name).toBe(color);
+    expect(property("--page-font")).toMatch(/^"EB Garamond", Georgia, serif, /);
+    expect(property("--page-title-font")).toMatch(/^Lora, serif, /);
+
+    // The next result, with no look, is the host's again, and keeps nothing of it.
+    app.ontoolresult!(result(MANIFEST));
+    expect(root.hasAttribute("data-palette")).toBe(false);
+    expect(root.hasAttribute("data-host-ground")).toBe(true);
+    expect(property("background")).toBe("");
+    expect(property("color")).toBe("");
+    expect(property("--page-title-font")).toBe("");
+    for (const name of Object.keys(CREAM.palette!))
+      expect(property(`--clover-color-${name}`), name).toBe("");
+  });
+
+  it("marks a color asked for by itself, which its titles wear, and no look with a ground", async () => {
+    const { app, asApp } = host({ context: hostIn("light") });
+    await start(asApp, { fetcher });
+    const root = document.documentElement;
+    const look = (asked: Record<string, unknown>) =>
+      restyle(asked, () => {}).styling as Styling;
+    app.ontoolresult!(styled(MANIFEST, look({ accent: "#1b5e3f" })));
+    expect(root.hasAttribute("data-accented")).toBe(true);
+    for (const asked of [
+      look({ accent: "#8b1e1e", background: "#faf6ee" }),
+      look({ font: "Inter, sans-serif" }),
+    ]) {
+      app.ontoolresult!(styled(MANIFEST, asked));
+      expect(root.hasAttribute("data-accented")).toBe(false);
+    }
+    app.ontoolresult!(styled(MANIFEST, look({ accent: "#1b5e3f" })));
+    app.ontoolresult!(result(MANIFEST));
+    expect(root.hasAttribute("data-accented")).toBe(false);
+  });
+
+  describe("a look's open fonts", () => {
+    const AT = "https://cdn.jsdelivr.net/npm/@fontsource/";
+    const files = (slug: string, weights: number[]) =>
+      weights.flatMap((weight) =>
+        ["latin", "latin-ext"].map(
+          (letters) =>
+            `${AT}${slug}@5/files/${slug}-${letters}-${weight}-normal.woff2`,
+        ),
+      );
+    /** What the page was given: jsdom has no `FontFace`, and no set of them. */
+    let faces: { family: string; weight?: string; bytes: number[] }[];
+
+    beforeEach(() => {
+      faces = [];
+      vi.stubGlobal(
+        "FontFace",
+        class {
+          constructor(
+            readonly family: string,
+            readonly bytes: ArrayBuffer,
+            readonly descriptors: { weight?: string },
+          ) {}
+          async load() {
+            return this;
+          }
+        },
+      );
+      Object.defineProperty(document, "fonts", {
+        configurable: true,
+        value: {
+          add: ({
+            family,
+            bytes,
+            descriptors,
+          }: {
+            family: string;
+            bytes: ArrayBuffer;
+            descriptors: { weight?: string };
+          }) =>
+            faces.push({
+              family,
+              weight: descriptors.weight,
+              bytes: [...new Uint8Array(bytes)],
+            }),
+        },
+      });
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      Reflect.deleteProperty(document, "fonts");
+    });
+
+    it("are read through the server, each file once, and given to the page", async () => {
+      const { app, asApp } = host({ capabilities: { serverResources: {} } });
+      const asked: string[] = [];
+      app.readServerResource.mockImplementation(async ({ uri }) => {
+        asked.push(webRequestOf(uri)!.address);
+        return {
+          contents: [
+            {
+              uri,
+              mimeType: "application/json",
+              text: JSON.stringify({ status: 200, bytes: 4 }),
+            },
+            { uri, mimeType: "font/woff2", blob: btoa("wOF2") },
+          ],
+        };
+      });
+      await start(asApp, { fetcher });
+      app.ontoolresult!(styled(MANIFEST, CREAM));
+      // Its text in each weight Clover asks of a font, and its titles in the regular one.
+      const all = [
+        ...files("eb-garamond", [400, 500, 600]),
+        ...files("lora", [400]),
+      ];
+      await vi.waitFor(() => expect(faces).toHaveLength(all.length));
+      expect(asked.sort()).toEqual([...all].sort());
+      expect(faces).toContainEqual({
+        family: "EB Garamond",
+        weight: "600",
+        bytes: [...new TextEncoder().encode("wOF2")],
+      });
+
+      // The same look again asks for nothing more.
+      app.ontoolresult!(styled(COLLECTION, CREAM));
+      await Promise.resolve();
+      expect(app.readServerResource).toHaveBeenCalledTimes(all.length);
+    });
+
+    it("leave the next font in the list where they do not come, and say nothing of it", async () => {
+      const { app, asApp } = host({ capabilities: { serverResources: {} } });
+      // A file the CDN does not have, as the server passes that on.
+      app.readServerResource.mockImplementation(async ({ uri }) => ({
+        contents: [
+          {
+            uri,
+            mimeType: "application/json",
+            text: JSON.stringify({ status: 404, bytes: 0 }),
+          },
+        ],
+      }));
+      await start(asApp, { fetcher });
+      app.ontoolresult!(styled(MANIFEST, CREAM));
+      await vi.waitFor(() =>
+        expect(app.readServerResource).toHaveBeenCalledTimes(8),
+      );
+      await new Promise((done) => setTimeout(done));
+      expect(faces).toEqual([]);
+      expect(status()).toBe("");
+      expect(viewer()!.iiifContent).toBe(MANIFEST);
+    });
+
+    /*
+     * A host that says nothing of passing requests on, and never answers, is asked once
+     * and no more (`through-server.ts`): asked for a font first, it was never asked for
+     * the work, which was then not shown (2026-12-22).
+     */
+    it("wait, in a host that has not said it passes requests on, for one it has", async () => {
+      const { app, asApp } = host();
+      const asked: string[] = [];
+      app.readServerResource.mockImplementation(async ({ uri }) => {
+        const { address } = webRequestOf(uri)!;
+        asked.push(address);
+        return {
+          contents: [
+            {
+              uri,
+              mimeType: "application/json",
+              text: JSON.stringify({ status: 200, bytes: 4 }),
+            },
+            { uri, mimeType: "font/woff2", blob: btoa("wOF2") },
+          ],
+        };
+      });
+      fetcher.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      await start(asApp, { fetcher });
+      app.ontoolresult!(styled(MANIFEST, { font: "Lora, serif" }));
+      await new Promise((done) => setTimeout(done));
+      expect(asked).toEqual([]);
+      // The work itself, which its publisher keeps from the page: the first thing asked.
+      await viewer()!.request.fetch(MANIFEST);
+      await vi.waitFor(() => expect(faces.length).toBeGreaterThan(0));
+      expect(asked[0]).toBe(MANIFEST);
+      expect(asked.slice(1).every((each) => each.startsWith(AT))).toBe(true);
+    });
+
+    it("are none where it names a font no page can load", async () => {
+      const { app, asApp } = host({ capabilities: { serverResources: {} } });
+      await start(asApp, { fetcher });
+      app.ontoolresult!(styled(MANIFEST, { font: "Georgia, serif" }));
+      await Promise.resolve();
+      expect(app.readServerResource).not.toHaveBeenCalled();
+    });
+  });
+
   it("wears nothing of a look that does not hold, whichever server sent it", async () => {
     const { app, asApp } = host();
     await start(asApp, { fetcher });
@@ -1479,7 +1699,7 @@ describe("the viewer app", () => {
         ]),
       );
       expect(content[0].text).toMatch(
-        /^The Clover IIIF viewer is currently displaying 2 resources side by side, described here in their order\./,
+        /^The Clover IIIF viewer is currently displaying 2 resources, described here in their order\./,
       );
       expect(content[0].text.indexOf(`ID: ${MANIFEST}`)).toBeLessThan(
         content[0].text.indexOf(`ID: ${OTHER}`),
@@ -1488,7 +1708,7 @@ describe("the viewer app", () => {
         structuredContent.displayedWorks.map((work: { id: string }) => work.id),
       ).toEqual([MANIFEST, OTHER]);
       expect(tool.update).toHaveBeenLastCalledWith({
-        description: `${DISPLAYED_WORK_DESCRIPTION} Currently displaying 2 side by side: Bicycle catalog; Sewing machines.`,
+        description: `${DISPLAYED_WORK_DESCRIPTION} Currently displaying 2: Bicycle catalog; Sewing machines.`,
       });
       const answer = await callTool();
       expect(answer.isError).toBeUndefined();
@@ -1517,6 +1737,215 @@ describe("the viewer app", () => {
       expect(structuredContent.displayedWork).toMatchObject({ id: MANIFEST });
       await expect(callTool()).resolves.toMatchObject({
         structuredContent: { id: MANIFEST },
+      });
+    });
+
+    describe("a part with no Root, which loads what it is given itself", () => {
+      const canvas = (address: string) => ({
+        tag: "clover-canvas",
+        attrs: { "iiif-content": address },
+      });
+      const part = (name: string) =>
+        [...document.querySelectorAll<Viewer>(name)] as (Viewer & {
+          options: { request: { fetch: typeof fetch }; hideDelay?: number };
+        })[];
+      /** What a part has on the page as it draws: the status of what it shows. */
+      const draws = async (element: Element, status: string) => {
+        const figure = element.querySelector("[data-status]");
+        if (figure) figure.setAttribute("data-status", status);
+        else element.innerHTML = `<figure data-status="${status}"></figure>`;
+        // A MutationObserver is told of it after the code that draws has run.
+        await Promise.resolve();
+      };
+      /** The last thing the conversation was told. */
+      const toldLast = (app: ReturnType<typeof host>["app"]) =>
+        app.updateModelContext.mock.calls.at(-1)?.[0].content[0].text;
+
+      it("is given the app's own request, and what it shows is told", async () => {
+        const { app, asApp } = host();
+        await start(asApp, { fetcher });
+        // As two works are set side by side by hand, each with a caption of its own.
+        app.ontoolresult!(
+          drawn({
+            tag: "div",
+            children: [canvas(MANIFEST), canvas(OTHER)].map((each) => ({
+              tag: "section",
+              children: [{ tag: "clover-label" }, each],
+            })),
+          }),
+        );
+        expect(main().hasAttribute("data-beside")).toBe(true);
+        expect(main().hasAttribute("data-room")).toBe(true);
+
+        const [first, second] = part("clover-canvas");
+        await first.options.request.fetch(MANIFEST);
+        await draws(first, "loading");
+        await draws(first, "ready");
+        fetcher.mockResolvedValueOnce(json(other));
+        await second.options.request.fetch(OTHER);
+        await draws(second, "ready");
+
+        const [{ structuredContent }] =
+          app.updateModelContext.mock.calls.at(-1)!;
+        expect(
+          structuredContent.displayedWorks.map(
+            (work: { id: string }) => work.id,
+          ),
+        ).toEqual([MANIFEST, OTHER]);
+      });
+
+      it("takes it where it takes one: a Map's `request`, among a Canvas's options", async () => {
+        const { app, asApp } = host();
+        await start(asApp, { fetcher });
+        app.ontoolresult!(
+          drawn(
+            { tag: "clover-map", attrs: { "iiif-content": MANIFEST } },
+            { tag: "clover-timeline", attrs: { "iiif-content": MANIFEST } },
+            { tag: "clover-scene", attrs: { "iiif-content": MANIFEST } },
+            // In a Root, a part's view and its request are the Root's.
+            root(OTHER, { tag: "clover-canvas" }, { tag: "clover-map" }),
+          ),
+        );
+        const [map, rooted] = part("clover-map");
+        expect(map.request.fetch).toBeTypeOf("function");
+        expect(rooted.request).toBeUndefined();
+        for (const name of ["clover-timeline", "clover-scene"])
+          expect(part(name)[0].options.request.fetch).toBeTypeOf("function");
+        expect(part("clover-canvas")[0].options).toBeUndefined();
+      });
+
+      it("shows annotations with no Manifest of their own once they have answered", async () => {
+        const { app, asApp } = host();
+        const PAGE = "https://api.example.org/georeferences.json";
+        const page = {
+          id: PAGE,
+          type: "AnnotationPage",
+          label: { en: ["Fire insurance maps"] },
+          items: [],
+        };
+        await start(asApp, { fetcher });
+        app.ontoolresult!(
+          drawn({ tag: "clover-map", attrs: { "iiif-content": PAGE } }),
+        );
+        const [map] = part("clover-map");
+        // The map under them answers first, and says nothing of what it was given.
+        fetcher.mockResolvedValueOnce(json({ version: 8 }));
+        await map.request.fetch("https://tiles.example.org/style");
+        expect(app.updateModelContext).not.toHaveBeenCalled();
+        fetcher.mockResolvedValueOnce(json(page));
+        await map.request.fetch(PAGE);
+        await draws(map, "ready");
+        const [{ structuredContent }] =
+          app.updateModelContext.mock.calls.at(-1)!;
+        expect(structuredContent.displayedWork).toMatchObject({ id: PAGE });
+      });
+
+      /*
+       * One address may answer and have nothing of the kind to show (a Timeline given
+       * images), and another not answer and be an image service, which Clover shows from
+       * its `info.json` (2026-12-22): what is on the page is what is told.
+       */
+      it("says what is on the page, whatever its address answered", async () => {
+        const { app, asApp } = host();
+        await start(asApp, { fetcher });
+        app.ontoolresult!(
+          drawn({
+            tag: "clover-timeline",
+            attrs: { "iiif-content": MANIFEST },
+          }),
+        );
+        const [timeline] = part("clover-timeline");
+        await timeline.options.request.fetch(MANIFEST);
+        await draws(timeline, "error");
+        expect(toldLast(app)).toContain(COULD_NOT_SHOW);
+        // Clover says so in its place, so the page has no more to say.
+        expect(status()).toBe("");
+
+        const IMAGE = "https://images.example.org/iiif/abc";
+        app.ontoolresult!(drawn(canvas(IMAGE)));
+        const [image] = part("clover-canvas");
+        fetcher.mockResolvedValueOnce(new Response("", { status: 404 }));
+        await image.options.request.fetch(IMAGE);
+        await draws(image, "ready");
+        expect(toldLast(app)).not.toContain(COULD_NOT_SHOW);
+        // One the page let go of says nothing more.
+        await draws(timeline, "ready");
+        await draws(timeline, "error");
+        expect(toldLast(app)).not.toContain(COULD_NOT_SHOW);
+      });
+
+      it("says on the page that Items alone could not load, as Clover shows nothing there", async () => {
+        const { app, asApp } = host();
+        await start(asApp, { fetcher });
+        const items = {
+          tag: "clover-items",
+          attrs: { "iiif-content": OTHER },
+        };
+        app.ontoolresult!(drawn(items));
+        // An address that fails, and one that answers with what is no IIIF.
+        for (const answer of [
+          new Response("", { status: 404 }),
+          new Response("<!doctype html>"),
+          json({ error: "Not found" }),
+        ]) {
+          fetcher.mockResolvedValueOnce(answer);
+          await part("clover-items")[0].request.fetch(OTHER);
+          expect(status()).toBe(NOT_LOADED["clover-items"]);
+          expect(toldLast(app)).toContain(COULD_NOT_SHOW);
+          // The next result starts with nothing said.
+          app.ontoolresult!(drawn(items));
+          expect(status()).toBe("");
+        }
+        fetcher.mockResolvedValueOnce(json(other));
+        await part("clover-items")[0].request.fetch(OTHER);
+        expect(status()).toBe("");
+        expect(toldLast(app)).toContain(`ID: ${OTHER}`);
+      });
+
+      it("says on the page that a Map alone has no places on it, whatever it has drawn", async () => {
+        const { app, asApp } = host();
+        await start(asApp, { fetcher });
+        const map = { tag: "clover-map", attrs: { "iiif-content": OTHER } };
+        app.ontoolresult!(drawn(map));
+        fetcher.mockResolvedValueOnce(new Response("", { status: 404 }));
+        const [first] = part("clover-map");
+        await first.request.fetch(OTHER);
+        expect(status()).toBe(NOT_LOADED["clover-map"]);
+        expect(toldLast(app)).toContain(COULD_NOT_SHOW);
+        // Clover draws the map all the same, empty: that is no word that it is shown.
+        await draws(first, "ready");
+        expect(status()).toBe(NOT_LOADED["clover-map"]);
+        expect(toldLast(app)).toContain(COULD_NOT_SHOW);
+        // One that has them says nothing, and is shown once Clover has drawn it.
+        app.ontoolresult!(drawn(map));
+        expect(status()).toBe("");
+        fetcher.mockResolvedValueOnce(json(other));
+        const [second] = part("clover-map");
+        await second.request.fetch(OTHER);
+        await draws(second, "ready");
+        expect(status()).toBe("");
+        expect(toldLast(app)).toContain(`ID: ${OTHER}`);
+        expect(toldLast(app)).not.toContain(COULD_NOT_SHOW);
+      });
+
+      it("is no other beside a Root's view, whose height it leaves", async () => {
+        const { app, asApp } = host();
+        await start(asApp, { fetcher });
+        for (const tag of ["clover-map", "clover-items", "clover-canvas"]) {
+          app.ontoolresult!(
+            drawn(
+              root(
+                MANIFEST,
+                { tag: "clover-body" },
+                { tag, attrs: { "iiif-content": OTHER } },
+              ),
+            ),
+          );
+          expect(main().hasAttribute("data-beside"), tag).toBe(false);
+        }
+        // Each Root of several is, whatever is in it.
+        app.ontoolresult!(beside(MANIFEST, OTHER));
+        expect(main().hasAttribute("data-beside")).toBe(true);
       });
     });
 

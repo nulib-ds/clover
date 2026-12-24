@@ -327,6 +327,7 @@ describe("What the service records", () => {
           "captions",
           "Items",
           "Gallery template",
+          "our library's colors",
           "write to jane@example.org",
           "young Hemingway in Paris",
         ],
@@ -340,7 +341,7 @@ describe("What the service records", () => {
       outcome: "ok",
       client: "test-client",
       apps: true,
-      needs: 6,
+      needs: 7,
       unmatched: 2,
       unmatchedWords: ["young hemingway in paris"],
       resources: 1,
@@ -357,6 +358,8 @@ describe("What the service records", () => {
         "transcripts",
         "Items",
         "Gallery template",
+        // A skill, asked for in a person's words: whether they are read shows by this.
+        "styling-clover-layouts",
       ]),
     );
     expect((suggested as { has: string[] }).has).toEqual(["navigation"]);

@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { StrictMode, useState } from "react";
 import {
   afterEach,
@@ -136,12 +143,19 @@ const control = (name: string | RegExp) => screen.getByRole("button", { name });
 const list = () => screen.queryByTestId("clover-canvas-annotation-joined-menu");
 const hotspot = (name: string) => document.getElementById(name)!;
 const radioOf = (name: string) => hotspot(name).querySelector("input")!;
+const focused = () => document.activeElement as HTMLElement;
 const marks = () => placed.map(({ id }) => hotspot(id).dataset.marked);
 
-/** Its list, once its code is there: the first radio in it, which the focus goes to. */
+/**
+ * Its list, once the focus is in it, which it takes in an effect of its own: on a busy
+ * machine, a moment after the list is there. The first list to open may be over a second in
+ * coming there, as React holds back what a Suspense waited for.
+ */
 async function open(name = "1–3 Annotations") {
   fireEvent.click(control(name));
-  return screen.findByRole("group", { name });
+  const group = await screen.findByRole("group", { name }, { timeout: 4_000 });
+  await waitFor(() => expect(group).toContainElement(focused()));
+  return group;
 }
 
 // Their list's code, which a page loads as one is first opened: loaded here, so how long

@@ -398,6 +398,8 @@ describe("the ready server, over stdio", () => {
   let tools;
   /** @type {{ runTool: Function, isEngineTool: Function, ENGINE_TOOLS: string[] }} */
   let engine;
+  /** The skills the server comes with, by name: each file whole, and as it is handed on. */
+  let skills;
   /** A server of the test's own, on this computer, and how often it was asked. */
   let local;
   let origin;
@@ -433,6 +435,11 @@ describe("the ready server, over stdio", () => {
     return JSON.parse(result.content[0].text);
   };
 
+  /** Where a skill is served, and all of them as a server's resources are listed. */
+  const skillAt = (name) => `skill://${name}/SKILL.md`;
+  const skillsListed = () =>
+    Object.keys(skills).map((name) => [skillAt(name), "text/markdown"]);
+
   /** An answer as it is once it has been sent: plain data. */
   const sent = (answer) => JSON.parse(JSON.stringify(answer));
 
@@ -451,6 +458,9 @@ describe("the ready server, over stdio", () => {
     });
     tools = await docs.ssrLoadModule("/docs/lib/webmcp/tools.ts");
     engine = await docs.ssrLoadModule("/docs/lib/compose/run.ts");
+    ({ SKILL_TEXTS: skills } = await docs.ssrLoadModule(
+      "/packages/clover/mcp/src/skills.generated.ts",
+    ));
 
     local = createHttpServer((request, response) => {
       asked += 1;
@@ -623,7 +633,7 @@ describe("the ready server, over stdio", () => {
     );
     assert.match(
       client.getInstructions(),
-      /The view follows the host's theme and font: give `styling`, or a color or font, only if the user asks or suggests it\./,
+      /The view follows the host's theme and font: give `styling`, a site's colors and fonts, only if the user asks for a look or suggests one\./,
     );
     // Within what an agent is sure to take whole (`docs/lib/webmcp/tools.test.ts`).
     assert.ok(shows.description.length <= 500, "its description is over 500");
@@ -659,7 +669,7 @@ describe("the ready server, over stdio", () => {
       const { resources } = await started.listResources();
       assert.deepEqual(
         resources.map(({ uri, mimeType }) => [uri, mimeType]),
-        [[APP_URI, APP_TYPE]],
+        [[APP_URI, APP_TYPE], ...skillsListed()],
       );
       const { contents } = await started.readResource({ uri: APP_URI });
       const [app] = contents;
@@ -674,6 +684,18 @@ describe("the ready server, over stdio", () => {
       });
       // The page the library carries, whole, through the protocol.
       assert.equal(app.text, page);
+    }
+  });
+
+  it("comes with its skills, each told of as a client connects and given whole", async () => {
+    const names = Object.keys(skills);
+    assert.equal(names.length, 4);
+    for (const name of names) {
+      assert.match(client.getInstructions(), new RegExp(name));
+      const { contents } = await client.readResource({ uri: skillAt(name) });
+      assert.equal(contents.length, 1);
+      assert.equal(contents[0].mimeType, "text/markdown");
+      assert.equal(contents[0].text, skills[name]);
     }
   });
 
@@ -714,7 +736,7 @@ describe("the ready server, over stdio", () => {
       [EXPORT, { parts: [{ part: "Nope" }] }],
     ]) {
       const result = await client.callTool({ name, arguments: input });
-      const expected = sent(await engine.runTool(name, input));
+      const expected = sent(await engine.runTool(name, input, { skills }));
       assert.deepEqual(answerOf(result), expected, JSON.stringify(input));
       assert.equal(result.isError === true, expected.ok === false);
       // An export's files, the same in the structured content the viewer app lists.
@@ -788,7 +810,9 @@ describe("the ready server, over stdio", () => {
     // As the docs' source answers, reading the same resource.
     assert.deepEqual(
       answerOf(read),
-      sent(await engine.runTool("clover_suggest_layout", { resource })),
+      sent(
+        await engine.runTool("clover_suggest_layout", { resource }, { skills }),
+      ),
     );
     assert.equal(answerOf(read).resource.untrusted, true);
     assert.doesNotMatch(JSON.stringify(read), /MARKED|IGNORE/);
@@ -812,17 +836,20 @@ describe("the ready server, over stdio", () => {
       };
     };
 
-    it("is listed by a template, and the app stays the one resource", async () => {
+    it("is listed by a template, never among the resources", async () => {
       for (const started of [client, host]) {
         const { resourceTemplates } = await started.listResourceTemplates();
         assert.deepEqual(
           resourceTemplates.map(({ uriTemplate, name }) => [uriTemplate, name]),
-          [["clover-mcp://web/{+request}", "web"]],
+          [
+            ["skill://{+path}", "io.modelcontextprotocol/skills"],
+            ["clover-mcp://web/{+request}", "web"],
+          ],
         );
         const { resources } = await started.listResources();
         assert.deepEqual(
           resources.map(({ uri }) => uri),
-          [APP_URI],
+          [APP_URI, ...skillsListed().map(([uri]) => uri)],
         );
       }
     });
@@ -1029,7 +1056,7 @@ describe("the ready server, over stdio", () => {
       assert.equal(looks.dark.accentFill, "#4e2a84");
       assert.equal(
         either.structuredContent.notes[0],
-        `Styled as asked, in the host's theme: the accent #4e2a84 in a light view, and ${looks.dark.accent}, filling a control with #4e2a84, in a dark one.`,
+        `Styled as asked: the accent #4e2a84 in a light view, and ${looks.dark.accent} in a dark one, where a control is filled with #4e2a84.`,
       );
 
       // In the light palette, one that cannot ring on white: an error, with one that
@@ -1089,14 +1116,18 @@ describe("the ready server, over stdio", () => {
           elements: [
             {
               tag: "clover-root",
-              attrs: { "iiif-content": resource },
-              // Its parts `m` apart, as Clover's templates space theirs (`space.ts`).
+              attrs: { "iiif-content": resource, class: "clover-layout" },
+              // Its title and its view `l` apart, as Clover's templates space theirs
+              // (`space.ts`), and the title a heading.
               style: [
                 ["display", "flex"],
                 ["flex-direction", "column"],
-                ["gap", "var(--clover-space-m)"],
+                ["gap", "var(--clover-space-l)"],
               ],
-              children: [{ tag: "clover-label" }, { tag: "clover-body" }],
+              children: [
+                { tag: "clover-label", attrs: { as: "h2" } },
+                { tag: "clover-body" },
+              ],
             },
           ],
         });
@@ -1174,8 +1205,8 @@ describe("the ready server, over stdio", () => {
           cell.children[0].attrs["aria-label"],
         ]),
         [
-          [undefined, "clover-root", "1 / 2"],
-          [undefined, "clover-root", "2 / 2"],
+          [{ "data-number": "1 / 2" }, "clover-root", "1 / 2"],
+          [{ "data-number": "2 / 2" }, "clover-root", "2 / 2"],
         ],
       );
       assert.deepEqual(

@@ -79,14 +79,14 @@ captions and a transcript beside the video."
   for a need, a timeline of events, say, it tells you so, and what your page does in its
   place. Asked nothing, it says what Clover handles.
 - `clover_compose_layout` checks a layout, the Viewer in a template or parts in a Root,
-  and writes it as a module to save, in React or as web components, with how to install
-  it and what each part loads. A layout that does not hold comes back with what is wrong
+  and writes it as a module to save, in React or as web components, with the stylesheet
+  it loads, how to install it and what each part loads. A layout that does not hold comes back with what is wrong
   at each place, and no code. One with a single way to put it right, such as a `Split`
   whose sides are in no `SplitPane`, is put right, with a note at the place.
 - `clover_export_layout` checks a layout as `clover_compose_layout` does, and writes it
   as files, each its name, what it is and its text: a React component, web components
   for a page built with a bundler, a whole HTML page that works by itself, the layout's
-  CSS, a JavaScript module that builds it in script, and the layout as JSON, all of them
+  stylesheet, a JavaScript module that builds it in script, and the layout as JSON, all of them
   or those asked for (`formats`). In a host that shows MCP Apps, the conversation lists
   them, each to download where the host saves files, and its text to copy where it does
   not, and where they hold a page, links the steps in Clover's docs that put it online
@@ -101,11 +101,36 @@ captions and a transcript beside the video."
 
 The first three are the tools
 [Clover's documentation](https://clover.iiif.library.northwestern.edu/docs) offers an
-agent in a browser, in the same words and with the same answers. The fourth has the name
+agent in a browser, in the same words and with the same answers, but for the skills
+below. The fourth has the name
 of the documentation's tool that draws a layout on one of its pages, and a description
 of its own, since it shows one in a conversation. All four only read: nothing is
 written to a resource. Each answers in JSON, as text, and the export and the preview in
 their result's structured content too, where the app finds the files and the view.
+
+### The skills
+
+The server comes with four skills, in the
+[Agent Skills](https://agentskills.io) format, that say how to use the tools well:
+
+- `composing-clover-layouts`: what goes first on a page, what sits beside the view, works
+  side by side, the credit, and words of the page's own.
+- `storytelling-with-clover`: a story whose picture moves to each place as its words are
+  read, in one work or from work to work, its places chosen by looking, and its sources.
+- `styling-clover-layouts`: which of a site's colors and fonts to give, and what stays
+  readable.
+- `exporting-clover-pages`: which files to give, what to say of them, and how to change a
+  page later.
+
+There is nothing to install. A client that reads a server's skills, by the
+[MCP Skills extension](https://modelcontextprotocol.io/extensions/skills/overview), finds
+them at `skill://composing-clover-layouts/SKILL.md` and the three beside it. In any other,
+the model is told of them as it connects and handed one with an answer:
+`clover_suggest_layout` gives how to compose with each layout of parts it suggests, and a
+skill whole for a need that asks for it (`"styling"`, "our library's colors", "a blog post
+about this map"). They are in
+[`plugin/skills`](https://github.com/nulib-ds/clover/tree/main/packages/clover/mcp/plugin/skills),
+to read or to copy.
 
 ### Show in the conversation
 
@@ -147,8 +172,9 @@ where to look. One call may carry several of these:
   on to each.
 - `compare`: two to four places in one resource, side by side.
 - `styling`: a look, only where you ask for one or suggest it: `theme` (`"dark"` or
-  `"light"`), `accent` (a color as a hex, `"#4e2a84"`) and `font` (families, as CSS
-  lists them, `"Georgia, serif"`).
+  `"light"`), `accent`, `background` and `text` (colors as hexes, `"#4e2a84"`), and `font`
+  and `titleFont`, the titles' own (families, as CSS lists them, `"Georgia, serif"`). A
+  `layout` takes the same `styling`, and keeps it ("How a layout looks", below).
 
 Asked where something happens in a video, a model can answer with the video opened at
 that time and a comment on the frame.
@@ -163,6 +189,9 @@ fits one, by rules, to what was asked and to what each resource has:
 | Annotations, comments, tags | Annotations                     | The Body beside Annotations         |
 | Words to `search` for       | A Content Search service        | The Body beside Search, filled in   |
 | What is said                | Captions or a transcript        | The Body beside the Transcript      |
+| A page with its words       | A text file, or its OCR         | The Body beside the Transcript      |
+| A page with its words       | Whole pages transcribed         | The Body beside Annotations         |
+| A work's record             | A summary or metadata           | The Body beside its record, as text |
 | Where it is                 | navPlace or georeferencing      | The Body beside the Map             |
 | A table of contents         | Ranges                          | The Body beside Contents            |
 | Comparing two to four       | Two to four `resources`         | A Root for each, side by side       |
@@ -174,11 +203,16 @@ fits one, by rules, to what was asked and to what each resource has:
 The resource's title is over what is shown, and Items is a pager under the Body where
 there are views to move among. Two or more beside the Body share a Panel, a section
 each. What sits beside the Body takes the golden share of the width, between 14rem and
-24rem, and scrolls in itself. A toggle among the Body's controls shows and hides it, and
+24rem, and scrolls in itself. A page and its own words take half each, the words between
+16rem and 40rem. A toggle among the Body's controls shows and hides what is beside it, and
 dragging the handle between them past half its narrowest closes it too; where the two
 do not fit side by side, it floats over the Body, opened by that toggle. A need the
 resource cannot meet is said in the answer, never shown as an empty box, and the answer
 says which rule fitted the layout and why.
+
+Most scanned books keep their OCR in pages of annotations the Manifest only names. Where a
+need asks for a work's words and the Manifest has none, the server reads up to three of
+those pages to tell.
 
 Annotations given as the resource, an Annotation, an AnnotationPage or an
 AnnotationCollection, are shown where Clover opens them, whatever is asked: georeferences
@@ -199,24 +233,44 @@ names those it takes, and never says it did what it did not read. Nothing is wri
 the resource: a place is a IIIF content state, and the annotations are an AnnotationPage
 the Viewer is given.
 
+#### How a layout looks
+
+A layout of parts looks as Clover's own templates do, by itself, in the conversation, in
+its code and in the page exported. Its title is larger than its text. What belongs
+together is closer together: a title and its summary, the picture and its strip, a
+record's facts. A record's facts are rows, each label beside its value where there is
+room, and its credits and links are smaller, under them. What is beside the picture
+scrolls in a pane of its own, so the picture stays in view. Side by side, two pictures
+start on one line. A space, a size or a color your layout gives a part in its own `style`
+is kept.
+
 What is shown follows the host: its light or dark theme, in Clover's colors for it, on
 the host's own background, and in the host's font. Its round controls are as Clover's
 light colors have them in either theme: a dark fill and a white glyph, and Clover's blue
 under the pointer, focused or pressed. Ask for another look in your prompt ("show it in
-dark mode", "use our purple, #4e2a84", "set it in Georgia") and the model gives it as
-`styling`; it is told to give none by itself. A look keeps WCAG 2.2 AA's contrast. An
+dark mode", "use our purple, #4e2a84", "put it on our cream, #faf6ee, with titles in EB
+Garamond") and the model gives it as `styling`; it is told to give none by itself. A look
+keeps WCAG 2.2 AA's contrast. On a background of your own, Clover works out every other
+color from it and your text's, and a background no text reads on is answered with which
+way to move it. An
 accent is worn with a darker or a lighter step of it where the color itself would not
 read: for its text, and on a dark ground for its rings too, while the color itself fills
-a control under its white glyph. Where it cannot carry a white glyph, the view is in
+a control under its white glyph. Given by itself, with no background and no text color, it
+is the titles' color too. Where it cannot carry a white glyph, the view is in
 Clover's higher-contrast mode, and one that could not ring at 3:1 on white is answered
 with a darker one that holds. An accent asked for with no theme is worn in the
-host's, as each of Clover's palettes needs it. A font shows where your computer has
-it. Each call says its own look, so the model gives it again for as long as you want
-it kept.
+host's, as each of Clover's palettes needs it. An open font, as EB Garamond, Inter or
+Source Serif 4, loads from jsDelivr, through the server in a conversation; any other
+shows where your computer has it, and the answer says so. A look goes with its layout. A
+call with neither follows the host again, so the model gives the look for as long as you
+want it kept.
 
 A layout's own `style` is its CSS, as on a page of your own: it may set any property on
-any of its elements, Clover's custom properties among them, and nothing checks its
-contrast.
+any of its elements, Clover's custom properties among them. Where words could not be read
+on a color it sets, the answer says so, and what to give in its place, and shows it as
+you gave it; one it cannot tell, a picture or a variable of your page's, it says it did
+not check. Colors that read on a light page and not on a dark one are shown in Clover's
+light palette, whatever the app's theme.
 
 The tool answers before the app is on screen, so the app tells the conversation what
 loaded, or that it could not show what it was given.
@@ -226,8 +280,8 @@ the model gave: fitted to a question, opened at a place, or with annotations in 
 the files `clover_export_layout` writes are of what you see, and a change you ask for
 starts from there. A place in it is a content state, which names its Canvas by the
 Canvas's own web address. A resource given as JSON is left out, as the model has it, and
-so is a Collection made of more than four resources: the answer says what to put back. A
-look is left out too, and the model told the CSS an export wears it by.
+so is a Collection made of more than four resources: the answer says what to put back. The
+look you asked for is in it, so the files wear it too.
 
 The answer also says how large each resource's Canvases are, as `canvases`, so a model can
 scale a region it measured on a smaller copy of a picture, and choose a time a recording

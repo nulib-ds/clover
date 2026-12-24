@@ -156,15 +156,16 @@ const SPOKEN = [
   "film",
 ] as const;
 
+/** Who holds a work, and says what its record says of it. */
+const HOLDERS = ["library", "museum", "archive"] as const;
+
+/** What a work's holder says of it, never what a letter the holder has says. */
+const HOLDER_SAYS = HOLDERS.flatMap((who) =>
+  ["what", "does", "do"].map((word) => `${word} ${who} say`),
+);
+
 /** Whose page a link goes to, where it is no link to the view: its publisher's own. */
-const ITS_SITE = [
-  "website",
-  "library",
-  "museum",
-  "archive",
-  "catalog",
-  "catalogue",
-] as const;
+const ITS_SITE = ["website", ...HOLDERS, "catalog", "catalogue"] as const;
 
 export interface Capability {
   /** What it is, in one sentence a reader could have asked for. */
@@ -205,6 +206,11 @@ export interface Capability {
    * note says, and is listed rather than placed.
    */
   page?: string;
+  /**
+   * For one that takes the page's own content, how a layout gives it, its content `…`. One
+   * with none is for the page's code to add.
+   */
+  given?: string;
   /**
    * What only code gives its parts for it, by part: `{ Items: ["items", "onSelect"] }`,
    * each a code prop the part has (`catalog.test.ts`), answered whole with the need.
@@ -720,7 +726,7 @@ export const CAPABILITIES = {
     group: "research",
   },
   transcripts: {
-    says: "Captions and plain-text transcripts, following a recording as it plays.",
+    says: "Captions and plain-text transcripts, following a recording as it plays, and the words of a book's pages, from its text files or its OCR.",
     words: [
       "transcript",
       "captions",
@@ -794,7 +800,7 @@ export const CAPABILITIES = {
     group: "research",
   },
   text: {
-    says: "Text: a transcription and its translation, each language to choose; OCR to select and copy over the page's image; a page's plain text beside it; and its words found through a Content Search service.",
+    says: "Text: a transcription and its translation, each language to choose; OCR to select and copy over the page's image, and to read beside it; a page's plain text beside it; and its words found through a Content Search service.",
     words: [
       "ocr",
       "transcription",
@@ -815,7 +821,23 @@ export const CAPABILITIES = {
       {
         say: ["say"],
         with: ["what"],
-        without: [...SPOKEN, "tags", "notes", "comments"],
+        without: [...SPOKEN, ...HOLDER_SAYS, "tags", "notes", "comments"],
+      },
+      // A translation is a text's, read beside it, but one of the site's own words.
+      {
+        say: ["translation", "translate", "translated"],
+        without: [
+          "interface",
+          "button",
+          "label",
+          "control",
+          "menu",
+          "viewer",
+          "site",
+          "website",
+          "caption",
+          "subtitle",
+        ],
       },
     ],
     parts: ["Annotations", "Transcript", "Search", "Body"],
@@ -899,23 +921,58 @@ export const CAPABILITIES = {
     parts: ["Download", "Rendering"],
     resource: "page-transcript",
   },
-  "information-panel": {
-    says: "An information panel of sections, as tabs or stacked boxes, shown and hidden by a toggle.",
+  record: {
+    says: "What a work's record says of it, as text beside the view: its summary, its metadata a row each, its credit line, its rights and its page at the library.",
     words: [
-      "information panel",
-      "side panel",
-      "sidebar",
-      "accordion",
-      "tabs",
       "about",
       "description",
+      "record",
+      "cataloging",
+      "cataloguing",
+      ...HOLDER_SAYS,
     ],
-    passing: ["panel", "details", "information"],
+    passing: ["details", "information"],
     together: [
       { say: ["tell me", "learn", "more"], with: ["about"] },
       // What is known of it, never what is said in it.
-      { say: ["about this", "about it"], without: ["talk", "speak", "sing"] },
+      {
+        say: ["about this", "about it"],
+        without: ["talk", "speak", "sing", "post", "blog", "essay"],
+      },
+      // A catalog's record, never a recording, a record player or a parish's records.
+      {
+        say: [
+          "catalog record",
+          "catalogue record",
+          "library record",
+          "museum record",
+          "archival record",
+          "bibliographic record",
+          "item record",
+          "object record",
+          "full record",
+          "its record",
+          "record details",
+          "record beside",
+          "record next",
+        ],
+        without: ["recording", "recorded"],
+      },
     ],
+    parts: [
+      "Summary",
+      "Metadata",
+      "RequiredStatement",
+      "Rights",
+      "Homepage",
+      "Body",
+    ],
+    resource: "paged",
+  },
+  "information-panel": {
+    says: "An information panel of sections, as tabs or stacked boxes, shown and hidden by a toggle.",
+    words: ["information panel", "side panel", "sidebar", "accordion", "tabs"],
+    passing: ["panel"],
     parts: ["Panel", "Tab", "About", "PanelToggle"],
     resource: "paged",
   },
@@ -938,13 +995,28 @@ export const CAPABILITIES = {
     words: [
       "multilingual",
       "bilingual",
-      "translation",
-      "translations",
       "language toggle",
       "interface language",
       "i18n",
       "internationalization",
       "localization",
+    ],
+    together: [
+      // The site's own words, never a page's: that translation is read beside it.
+      {
+        say: ["translate", "translated", "translation"],
+        with: [
+          "interface",
+          "button",
+          "label",
+          "control",
+          "menu",
+          "viewer",
+          "site",
+          "website",
+        ],
+        without: ["page of", "letter", "manuscript", "transcript", "text"],
+      },
     ],
     parts: ["Panel", "About", "Language"],
     resource: "languages",
@@ -1038,9 +1110,128 @@ export const CAPABILITIES = {
     resource: "paged",
   },
   values: {
-    says: "Any IIIF language map as text, HTML or Markdown, in the defined language.",
-    words: ["language map", "markdown", "html"],
+    says: "Words of the page's own, a welcome, a caption or a story, or any IIIF language map: text, HTML or Markdown, in the defined language.",
+    words: [
+      "language map",
+      "markdown",
+      "html",
+      "own words",
+      "own text",
+      "own story",
+      "own introduction",
+      "own description",
+      "own caption",
+      "we wrote",
+      "i wrote",
+      "we have written",
+      "i have written",
+      "wall text",
+      "exhibit text",
+      "exhibition text",
+      "interpretive text",
+      "curatorial text",
+      "introductory text",
+      "intro text",
+      "welcome text",
+      "blurb",
+    ],
+    // A story is a newspaper's too, or one told in an interview.
+    passing: [
+      "story",
+      "narrative",
+      "essay",
+      "introduction",
+      "welcome",
+      "paragraph",
+    ],
+    together: [
+      { say: ["write", "wrote", "written"], with: ["story", "paragraph"] },
+      {
+        say: ["story", "essay", "paragraph"],
+        with: ["beside", "alongside", "next to", "under", "below", "above"],
+        // "Its story" is what the record says of it, its summary.
+        without: ["newspaper", "clipping", "article", "map", "its story"],
+      },
+      {
+        say: ["introduction", "introduce", "welcome"],
+        with: ["exhibit", "exhibition", "page", "visitor", "text", "message"],
+      },
+    ],
     parts: ["Value"],
+    given: '{ "part": "Value", "props": { "as": "p", "value": "…" } }',
+  },
+  story: {
+    says: "A story that moves its picture as it is read (scrollytelling): each passage is words of the page's own and the place in the work they are about, and the Body goes there as the passage is scrolled to.",
+    words: [
+      "scrollytelling",
+      "scrollytell",
+      "scrolly",
+      "scroll story",
+      "scrolling story",
+      "scroll driven",
+      "follows the scroll",
+      "follow the scroll",
+      "follows as i scroll",
+      "visual essay",
+      "photo essay",
+      "picture essay",
+      "blog post",
+      "blog like",
+      "blog style",
+      "long read",
+      "longread",
+      "long form",
+      "longform",
+      "feature article",
+      "tell a story",
+      "tells a story",
+      "telling a story",
+      "tell the story",
+      "tells the story",
+      "telling the story",
+    ],
+    together: [
+      {
+        say: ["scroll", "scrolls", "scrolling"],
+        with: [
+          "story",
+          "narrative",
+          "essay",
+          "article",
+          "post",
+          "tour",
+          "paragraph",
+          "passage",
+          "moves",
+          "zooms",
+          "pans",
+        ],
+        without: ["search", "list", "thumbnail", "newspaper", "wheel"],
+      },
+      {
+        say: ["story", "narrative", "essay", "article", "post", "tour"],
+        with: [
+          "moves the picture",
+          "picture moves",
+          "moves the view",
+          "zooms in",
+          "zooms to",
+          "pans to",
+          "detail by detail",
+          "from detail to detail",
+          "part by part",
+        ],
+      },
+      // What it is about is its subject, whatever else that names: "a story about this map".
+      {
+        say: ["story", "narrative", "essay"],
+        with: ["about"],
+        without: ["newspaper", "clipping", "search", "find", "paragraph"],
+      },
+    ],
+    parts: ["Passage", "Body"],
+    given:
+      '{ "part": "Passage", "props": { "target": "#xywh=1200,800,900,600" }, "children": [{ "part": "Value", "props": { "as": "p", "value": "…" } }] }',
   },
   "own-controls": {
     says: "Clover's tooltip and Read more, for controls and text of the page's own.",
@@ -1051,6 +1242,8 @@ export const CAPABILITIES = {
     says: "A thumb in a small box, a picture or a map kept small, laid over a Body under its controls, a press on which expands what it is a thumb of.",
     words: ["inset", "minimap", "picture in picture", "small map", "thumb box"],
     parts: ["Inset"],
+    given:
+      '{ "part": "Inset", "props": { "label": "…" }, "children": [{ "part": "Thumbnail" }] }',
   },
 } as const satisfies Record<string, Capability>;
 
@@ -1061,12 +1254,14 @@ export type Asked = Pick<Capability, "words" | "passing" | "together">;
  * How a person asks for the IIIF properties the property parts read, by everyday words
  * ("the title", never "the label"; 2026-12-21, as AI + MCP's pages have a researcher ask for
  * a layout), by the property's own name, which `catalog.ts` gives each already. A work's
- * description is no one property's: it is what the information panel's About shows, above.
+ * description is no one property's: it is what its record says, above (`record`).
  */
 export const PROPERTY_WORDS: Readonly<Record<string, Asked>> = {
   label: { words: ["title"] },
   // A photograph's caption, never a film's.
   summary: {
+    // Said of the work alone: a story told across several is a layout's own (2026-12-22).
+    words: ["its story"],
     together: [
       {
         say: ["captions"],

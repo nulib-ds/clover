@@ -12,11 +12,18 @@ import {
   SIDES,
   type Side,
   besideBody,
+  recordIn,
+  recordOf,
+  saidBy,
   sideOf,
   underBody,
 } from "docs/lib/compose/arrange";
-import { spaced } from "docs/lib/compose/space";
-import { type Structure, isImageAlone } from "docs/lib/compose/structure";
+import {
+  type Structure,
+  isImageAlone,
+  isStill,
+  languageNames,
+} from "docs/lib/compose/structure";
 import {
   type Meaning,
   NAMES_NO_MANIFEST,
@@ -26,6 +33,7 @@ import {
   readNeeds,
   rootFor,
 } from "docs/lib/compose/suggest";
+import { TELLING } from "docs/lib/compose/skills";
 
 /**
  * A layout fitted to a question (AGENTS.md, "Agent tools (WebMCP)"; the plan's fourth
@@ -60,6 +68,15 @@ import {
  *   asked for, as does any asked for with the Panel by name. A search the layout runs
  *   opens the Panel on Search, ahead of that, as a search does in any Panel (Mat,
  *   2026-10-26; as an element too, 2026-12-19), which is said (`OPENED_BY_SEARCH`).
+ * - A page beside its own words, asked for (its transcript, its text, its translation; Mat,
+ *   2026-12-22: "we need one for a book/document with transcript side by side"): the same,
+ *   and the two are equals, half the width each, as they are read together. Its words are
+ *   in the Transcript where a text file has them, or its OCR, and in Annotations where
+ *   they are annotated on whole pages, each language to choose (`textSide`). Where they may
+ *   be in pages of annotations it only names, a few of those are read (`structureRead`).
+ * - What its record says, asked for (its details, its summary, who made it and when): the
+ *   same, the record's parts in that pane, as text (`recordOf`); with any of the parts
+ *   above, the Panel, whose About says it.
  * - A book of many pages to read: the Document template.
  * - Anything else, only to look: the Viewer in its Document template (`PRESENTING`), as
  *   the Viewer named alone is too, but where it opens at an answer (a place it is given,
@@ -186,9 +203,9 @@ const titleAt = (level: number): LayoutNode => ({
 const PANEL = new Set(["Panel", "information-panel"]);
 
 /** Words joined as a sentence lists them: "Search, Contents and Annotations". */
-const listed = (names: readonly string[]) =>
+const listed = (names: readonly string[], last = "and") =>
   names.length > 1
-    ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
+    ? `${names.slice(0, -1).join(", ")} ${last} ${names.at(-1)}`
     : (names[0] ?? "");
 
 const counted = (n: number, one: string, many = `${one}s`) =>
@@ -213,17 +230,65 @@ const sentence = (text: string) =>
 
 /**
  * The side a resource's text is beside the Body by: what is said aloud, captions or a
- * transcript; else the words of its pages, annotated; else a search of them; else the
- * pages of annotations it refers to, which may hold its words.
+ * transcript; else the words of its pages, transcribed whole, then as OCR; else a search
+ * of them; else the pages of annotations it refers to, which may hold its words.
  */
-function textSide(structure: Structure): Side | undefined {
+export function textSide(structure: Structure): Side | undefined {
   if (structure.captions || structure.transcripts) return "transcripts";
   if (structure.texts) return "annotations";
+  if (structure.ocr) return "transcripts";
   if (structure.services.some((kind) => kind.startsWith("search-")))
     return "search";
   if (structure.annotations.referenced) return "annotations";
   return undefined;
 }
+
+/**
+ * Whether what sits beside the Body is the words of the page in view, read along with it:
+ * its text file or its OCR, or its transcription or translation, annotated.
+ */
+export const isReading = (side: readonly Side[], structure: Structure) =>
+  side.length === 1 &&
+  isStill(structure) &&
+  (side[0] === "transcripts" ||
+    (side[0] === "annotations" && structure.texts > 0));
+
+/**
+ * What a book is said to have where its transcript is asked for and nothing read of it
+ * has one: the pages of annotations it names, which may hold its words.
+ */
+export const WORDS_UNREAD =
+  "It has no captions and no text file, and its pages of annotations, which may hold its words, are read only as the view moves.";
+
+/** The same, where some of those were read, and had none. */
+const noWords = ({ sampled, annotations }: Structure) =>
+  sampled
+    ? `It has no captions and no text file, and none of its words are in the ${counted(sampled, "page")} of annotations read, of the ${annotations.referenced} it names.`
+    : WORDS_UNREAD;
+
+/**
+ * What a need is answered with where it asks for words no resource has, the page's own: a
+ * story that moves its picture, or an introduction. A layout is fitted to what a resource
+ * has, so it never has them, and says so, however much else of the need it meets.
+ */
+export const YOURS: Readonly<Record<string, string>> = {
+  story:
+    "A story's words are yours to write, with the place each part of it is about, so no fitted layout has them. Give a `layout`: a Body, then a Passage for each part. How to tell one is in clover_suggest_layout's answer to \"storytelling\".",
+  values:
+    "Words of your own are yours to write, so no fitted layout has them. Give a `layout`, with a Value where they go.",
+};
+
+/** Whether a need names one of these languages, as English calls it or as it calls itself. */
+const namesOne = (need: string, tags: readonly string[]) => {
+  const said = need.toLowerCase();
+  return tags.some((tag) => {
+    const [language] = tag.split("-");
+    const own = new Intl.DisplayNames([language], { type: "language" });
+    return [...languageNames([language]), own.of(language)!].some((name) =>
+      said.includes(name.toLowerCase()),
+    );
+  });
+};
 
 const isSearch = (meaning: Meaning) =>
   ("capability" in meaning && meaning.capability === "search") ||
@@ -253,6 +318,10 @@ function partsIn(nodes: readonly LayoutNode[]) {
   if (shown.has("Panel")) for (const part of PANEL_SHOWS) shown.add(part);
   return shown;
 }
+
+/** The parts nodes are, by name. */
+const partNames = (nodes: readonly LayoutNode[]) =>
+  nodes.flatMap((node) => ("part" in node ? [node.part] : []));
 
 /** What sets panes side by side. */
 const PANES = ["Split", "SplitPane", "SplitHandle"];
@@ -374,13 +443,29 @@ export function fit({
   let viewer = false;
   let read = false;
   let panel = false;
+  const record = new Set<string>();
+  const about = several === 1 && structure.targets !== undefined;
+  let strip = false;
   const sides: Side[] = [];
   const unmet: NeedSaid[] = [];
   // Needs what the resource opens may meet, which this does not read (`unread`).
   const unknownHere: string[] = [];
   // What the Root is given for the needs that are met, or that what it opens may meet.
   const rootProps: Props = {};
+  // Needs of a language, met by the words beside the Body, which are in it.
+  const worded = new Set<string>();
   for (const { need, meanings } of meant) {
+    // Told by its skill or by its part, a story before the words it is made of.
+    const yours = Object.keys(YOURS).find((each) =>
+      meanings.some(
+        (meaning) =>
+          ("capability" in meaning && meaning.capability === each) ||
+          (each === "story" && "skill" in meaning && meaning.skill === TELLING),
+      ),
+    );
+    // Once, where several ask for the same ("story", "storytelling").
+    if (yours && !unmet.some(({ says }) => says === YOURS[yours]))
+      unmet.push({ need, says: YOURS[yours] });
     let met = false;
     let maybe = false;
     const why: string[] = [];
@@ -393,7 +478,11 @@ export function fit({
       if (!has(capability) && unread(capability)) maybe = true;
       else check(has(capability), lacks(capability));
     };
-    for (const meaning of meanings) {
+    // Panes side by side are how what else is asked for is shown, never what meets it.
+    const asked = meanings.filter(
+      (meaning) => !("capability" in meaning && meaning.capability === "panes"),
+    );
+    for (const meaning of asked.length ? asked : meanings) {
       if ("template" in meaning) {
         template ??= meaning.template;
         met = true;
@@ -401,8 +490,36 @@ export function fit({
         viewer = true;
         met = true;
       } else if ("capability" in meaning || "part" in meaning) {
-        const name =
+        const given =
           "capability" in meaning ? meaning.capability : meaning.part;
+        /*
+         * A page's transcript is what it says, however it is given: a text file or its
+         * OCR, which the Transcript shows, or a transcription of the whole of it, which
+         * Annotations does.
+         */
+        const page =
+          given === "transcripts" && structures.every((each) => isStill(each));
+        const wordless = page
+          ? structures.find(
+              ({ captions, transcripts, texts, ocr }) =>
+                !captions && !transcripts && !texts && !ocr,
+            )
+          : undefined;
+        if (wordless?.annotations.referenced) {
+          check(false, noWords(wordless));
+          continue;
+        }
+        // A language asked for, or a choice of several, is its text's where that is in them.
+        const spoken =
+          given === "languages" &&
+          structures.every(
+            (each) =>
+              ((each.languages?.length ?? 0) > 1 ||
+                namesOne(need, each.languages ?? [])) &&
+              Boolean(textSide(each)),
+          );
+        if (spoken) worded.add(need);
+        const name = (page && !wordless) || spoken ? "text" : given;
         const texts = name === "text" ? structures.map(textSide) : [];
         const side =
           "part" in meaning
@@ -416,12 +533,23 @@ export function fit({
                 : isSide(name)
                   ? name
                   : undefined;
+        if (name === "navigation" || name === "Items") strip = true;
         if (side) {
           if (!sides.includes(side)) sides.push(side);
           checkHas(side);
         } else if (PANEL.has(name)) {
           panel = true;
           met = true;
+        } else if (recordIn(partsOf(meaning))) {
+          const asked = recordIn(partsOf(meaning))!;
+          // Of annotations, the record is their Manifest's, which a Panel's About shows.
+          const told = about
+            ? asked
+            : asked.filter((part) =>
+                structures.some(({ properties }) => saidBy(part, properties)),
+              );
+          for (const part of told) record.add(part);
+          check(told.length > 0, `It has nothing for ${listed(asked, "or")}.`);
         } else if ("part" in meaning) met = true;
         else if (name === "text")
           check(
@@ -450,6 +578,7 @@ export function fit({
         else met = true;
       } else met = true;
     }
+    if (yours) continue;
     if (met || maybe) Object.assign(rootProps, rootFor(meanings));
     if (!met && maybe) unknownHere.push(need);
     else if (!met && why.length) unmet.push({ need, says: why[0] });
@@ -473,14 +602,30 @@ export function fit({
   };
   const notes: string[] = [];
   const names = met.map((side) => SIDES[side].part);
-  const beside = met.length > 0 || panel;
-  const side = sideOf(met, { panel });
+  // What its record says, as text of its own, or in the Panel's About with what else is there.
+  if (record.size && (met.length || panel || about)) panel = true;
+  const says =
+    panel || !record.size
+      ? []
+      : recordOf(record).filter(
+          (node) =>
+            "part" in node &&
+            structures.some(({ properties }) => saidBy(node.part, properties)),
+        );
+  // Beside a record, thumbnails asked for are a strip, as a pager shows none.
+  const under = items && says.length > 0 && strip ? "strip" : items;
+  const beside = met.length > 0 || panel || says.length > 0;
+  const reading =
+    !panel && structures.every((structure) => isReading(met, structure));
+  const side = says.length ? says : sideOf(met, { panel });
   // Where a Panel of them opens: the first asked for, but Search where the layout searches.
   const searches = run !== undefined && names[0] !== SIDES.search.part;
   const opensOn = searches ? OPENED_BY_SEARCH : names[0];
   const sideSaid = panel
     ? `the Panel${met.length ? `, opened on ${opensOn}` : ""}`
-    : listed(names);
+    : says.length
+      ? `what its record says (${listed(partNames(says))})`
+      : listed(names);
   if (met.length > 1 && !panel)
     notes.push(
       `A Panel holds ${listed(names)}, a section each, opened on ${opensOn}${
@@ -509,7 +654,8 @@ export function fit({
     // Georeferences are the annotations the Map shows.
     if (rule === "map") shown.add("Annotations");
     for (const { need, meanings } of meant) {
-      if (unmet.some((each) => each.need === need)) continue;
+      if (unmet.some((each) => each.need === need) || worded.has(need))
+        continue;
       const parts = meanings.map(partsOf);
       if (parts.some((each) => !each || each.some((part) => shown.has(part))))
         continue;
@@ -530,7 +676,7 @@ export function fit({
       ok: true,
       rule,
       says: sentence(says),
-      layout: spaced(leveled(withRoot(layout, rootProps), level)),
+      layout: leveled(withRoot(layout, rootProps), level),
       ...more,
       ...(unmet.length > 0 && { unmet }),
       ...(unknown.length > 0 && { unknown }),
@@ -565,7 +711,7 @@ export function fit({
           ...(run && { root: run }),
           parts: [
             { part: "CollectionSelect" },
-            ...besideBody(side, { items, title }),
+            ...besideBody(side, { items, title, reading }),
           ],
         },
         { gather: true },
@@ -713,13 +859,18 @@ export function fit({
     return done(
       "beside",
       `its Label over the Body beside ${sideSaid}${
-        views >= 2 ? ", with Items as a pager under the Body" : ""
+        views >= 2
+          ? `, with Items ${under === "strip" ? "" : "as a pager "}under the Body`
+          : ""
       }${
         met.length
           ? `: it has ${met.map((each) => evidenceOf(0, each)).join("; ")}`
           : ""
       }`,
-      { ...(run && { root: run }), parts: besideBody(side, { items, title }) },
+      {
+        ...(run && { root: run }),
+        parts: besideBody(side, { items: under, title, reading }),
+      },
     );
 
   // A book of many pages, to read.

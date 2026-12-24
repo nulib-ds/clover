@@ -3,8 +3,16 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_URL, jsxToHtml } from "docs/lib/jsx-to-html.mjs";
 import { codeLines, textOf } from "docs/lib/live-code";
 import { sideOf } from "./arrange";
-import { checkLayout } from "./layout";
-import { BESIDE, COMPONENT, DEFAULT_RESOURCE, compose, treeOf } from "./write";
+import { type LayoutNode, NO_WAY_ON, checkLayout } from "./layout";
+import {
+  BESIDE,
+  COMPONENT,
+  DEFAULT_RESOURCE,
+  codeAlone,
+  compose,
+  readied,
+  treeOf,
+} from "./write";
 import { encodeContentState } from "../../../packages/clover/src/core/content-state";
 import { SPECS } from "../../../packages/clover/src/web-components/specs";
 
@@ -46,15 +54,17 @@ describe("compose", () => {
       [
         'import * as Clover from "@nulib/clover";',
         'import "@nulib/clover/styles.css";',
+        'import "./clover-layout.css";',
         "",
         "export default function CloverLayout() {",
         "  return (",
         "    <Clover.Root",
         `      iiifContent="${URL}"`,
+        '      className="clover-layout"',
         "      style={{",
         '        display: "flex",',
         '        flexDirection: "column",',
-        '        gap: "var(--clover-space-m)",',
+        '        gap: "var(--clover-space-l)",',
         "      }}",
         "    >",
         "      <Clover.Body />",
@@ -63,7 +73,7 @@ describe("compose", () => {
         "        style={{",
         '          display: "flex",',
         '          flexDirection: "column",',
-        '          gap: "var(--clover-space-m)",',
+        '          gap: "var(--clover-space-l)",',
         "        }}",
         "      >",
         '        <Clover.Label as="h2" />',
@@ -75,6 +85,15 @@ describe("compose", () => {
       ].join("\n"),
     );
     expect(COMPONENT).toBe("CloverLayout");
+    // Its stylesheet comes with it, and what to do with the two.
+    expect(written.css).toMatch(/^\/\* clover-layout\.css: /);
+    expect(written.notes).toEqual([
+      {
+        level: "note",
+        at: "css",
+        says: expect.stringMatching(/^Save `css` as clover-layout\.css beside/),
+      },
+    ]);
     expect(written.install).toBe("npm install @nulib/clover");
     expect(written.parts.map((part) => part.name)).toEqual([
       "Body",
@@ -110,12 +129,40 @@ describe("compose", () => {
         "}",
       ].join("\n"),
     );
+    // A template has all it needs in the package's own styles.
+    expect(written).not.toHaveProperty("css");
+    expect(written.notes).toEqual([]);
     expect(written.template).toMatchObject({
       name: "Document",
       use: expect.stringMatching(/^Use it to read books/),
       docs: expect.stringMatching(/\/docs\/viewer\/document$/),
       loads: expect.stringMatching(/ kB$/),
     });
+  });
+
+  it("writes what a part with no Root shows once: its own, else the layout's", () => {
+    const layout = {
+      resource: URL,
+      root: false as const,
+      parts: [
+        { part: "Canvas", props: { iiifContent: OTHER } },
+        { part: "Canvas", props: { src: "https://example.org/a.jpg" } },
+        { part: "Canvas" },
+      ],
+    };
+    // Given twice, HTML reads the first, and JSX does not compile.
+    const html = flat(code(layout, "html").code);
+    expect(html.match(/<clover-canvas[^>]*>/g)).toEqual([
+      `<clover-canvas iiif-content="${OTHER}">`,
+      '<clover-canvas src="https://example.org/a.jpg">',
+      `<clover-canvas iiif-content="${URL}">`,
+    ]);
+    const { code: react } = code(layout);
+    expect(react.match(/<Clover\.Canvas[^>]*>/g)).toEqual([
+      `<Clover.Canvas iiifContent="${OTHER}" />`,
+      '<Clover.Canvas src="https://example.org/a.jpg" />',
+      `<Clover.Canvas iiifContent="${URL}" />`,
+    ]);
   });
 
   it("writes a part drawn alone as the parts are, Map too", () => {
@@ -131,7 +178,7 @@ describe("compose", () => {
         "}",
       ].join("\n"),
     );
-    // Several parts alone are one component's fragment.
+    // Several parts alone are a column, as a Root's are.
     expect(
       code({
         resource: URL,
@@ -144,10 +191,18 @@ describe("compose", () => {
       "",
       "export default function CloverLayout() {",
       "  return (",
-      "    <>",
-      `      <Clover.Canvas iiifContent="${URL}" />`,
+      "    <div",
+      "      style={{",
+      '        display: "flex",',
+      '        flexDirection: "column",',
+      '        gap: "var(--clover-space-l)",',
+      "      }}",
+      "    >",
+      '      <div style={{ height: "var(--clover-body-height, 60vh)" }}>',
+      `        <Clover.Canvas iiifContent="${URL}" />`,
+      "      </div>",
       `      <Clover.Map iiifContent="${URL}" />`,
-      "    </>",
+      "    </div>",
       "  );",
       "}",
     ]);
@@ -197,20 +252,24 @@ describe("compose", () => {
       // Resources to compare: parts in a Root each, the Viewer each, a part alone each.
       { resources: [URL, OTHER], parts: [{ part: "Label" }, { part: "Body" }] },
       { resources: [URL, OTHER], viewer: { template: "Document" } },
-      { resources: [URL, OTHER], root: false, parts: [{ part: "Canvas" }] },
+      { resources: [URL, OTHER], root: false, parts: [{ part: "Map" }] },
     ];
     for (const layout of layouts) {
       // The markup React's component returns, as a docs example writes it: a statement.
       const markup = textOf(
-        codeLines(treeOf(checkLayout(layout).layout!), [], {}, "react"),
+        codeLines(treeOf(readied(layout).layout!), [], {}, "react"),
       );
       const turned = jsxToHtml(markup, { specs: SPECS });
       expect(turned.reason).toBeUndefined();
-      expect(flat(code(layout, "html").code)).toBe(flat(turned.html!));
+      // After the stylesheet's link, which React imports.
+      const { code: html, css } = code(layout, "html");
+      const link = '<link rel="stylesheet" href="clover-layout.css" />\n\n';
+      expect(html.startsWith(link)).toBe(Boolean(css));
+      expect(flat(html.replace(link, ""))).toBe(flat(turned.html!));
       // The component returns that markup, whole, and nothing else.
-      const [imports, returned] = code(layout).code.split(
-        `\nexport default function ${COMPONENT}() {\n`,
-      );
+      const [imports, returned] = code(layout)
+        .code.replace('import "./clover-layout.css";\n', "")
+        .split(`\nexport default function ${COMPONENT}() {\n`);
       expect(markup.startsWith(imports)).toBe(true);
       expect(
         returned
@@ -223,15 +282,107 @@ describe("compose", () => {
     }
   });
 
+  /*
+   * A view by itself fills what it is in, in React, with no size of its own: in a page
+   * that gave it none it was 0px tall, whatever height its layout gave it (2026-12-22).
+   * In HTML its element is that box.
+   */
+  it("puts a view by itself in the box React's needs, with its style, its class and its id", () => {
+    const of = (node: LayoutNode, flavor: "react" | "html" = "react") =>
+      code({ resource: URL, root: false, parts: [node] }, flavor).code;
+    const open =
+      '    <div style={{ height: "var(--clover-body-height, 60vh)" }}>';
+    for (const part of ["Canvas", "Timeline", "Scene"]) {
+      expect(of({ part })).toContain(
+        [
+          open,
+          `      <Clover.${part} iiifContent="${URL}" />`,
+          "    </div>",
+        ].join("\n"),
+      );
+      expect(of({ part }, "html").replace(/\s+/g, " ")).toMatch(
+        new RegExp(`<clover-${part.toLowerCase()} iiif-content="[^"]+">`),
+      );
+    }
+    // A height it is given is the box's, and so is all else that says where it sits.
+    const given: LayoutNode = {
+      part: "Canvas",
+      props: {
+        id: "print",
+        className: "print",
+        placeholder: false,
+        style: { height: 300, maxWidth: "40rem" },
+      },
+    };
+    const flat = (written: string) => written.replace(/\s+/g, " ");
+    expect(flat(of(given))).toContain(
+      `<div id="print" className="print" style={{ height: 300, maxWidth: "40rem" }} > <Clover.Canvas iiifContent="${URL}" placeholder={false} /> </div>`,
+    );
+    expect(flat(of(given, "html"))).toContain(
+      `<clover-canvas iiif-content="${URL}" id="print" class="print" placeholder="false" style="height: 300px; max-width: 40rem">`,
+    );
+    // The Body has a height of its own in both.
+    expect(
+      code({ resource: URL, parts: [{ part: "Label" }, { part: "Body" }] })
+        .code,
+    ).not.toContain("60vh");
+  });
+
+  /*
+   * As `llms.txt` says to: "give that box a height". React's code put the Canvas in one more,
+   * as tall as the Body, which ran past it (2026-12-23).
+   */
+  it("leaves a view in the box a layout gives it, where that has a height", () => {
+    const of = (
+      style: Record<string, string | number>,
+      flavor: "react" | "html" = "react",
+    ) =>
+      code(
+        {
+          resource: URL,
+          root: false,
+          parts: [
+            {
+              element: "div",
+              props: { style },
+              children: [{ part: "Canvas" }],
+            },
+          ],
+        },
+        flavor,
+      ).code.replace(/\s+/g, " ");
+    expect(of({ height: 500 })).toContain(
+      `<div style={{ height: 500 }}> <Clover.Canvas iiifContent="${URL}" /> </div>`,
+    );
+    expect(of({ height: 500 }, "html")).toContain(
+      `<clover-canvas iiif-content="${URL}" style="height: 500px"> </clover-canvas>`,
+    );
+    const wide = { height: 500, maxWidth: "60rem" };
+    expect(of(wide)).toContain(
+      `<div style={{ height: 500, maxWidth: "60rem" }}> <Clover.Canvas iiifContent="${URL}" /> </div>`,
+    );
+    expect(of(wide, "html")).toContain(
+      `<div style="height: 500px; max-width: 60rem"> <clover-canvas iiif-content="${URL}" style="height: 100%"> </clover-canvas> </div>`,
+    );
+  });
+
   it("writes resources to compare side by side, each in a Root of its own", () => {
     const written = code({
       resources: [URL, OTHER],
       parts: [{ part: "Label", props: { as: "h3" } }, { part: "Body" }],
     });
+    // Each view starts where the next does: the title is a row of the grid around them.
+    const rows = [
+      'display: "grid",',
+      'gridTemplateColumns: "minmax(0, 1fr)",',
+      'gridTemplateRows: "subgrid",',
+      'gridRow: "span 2",',
+    ];
     expect(written.code).toBe(
       [
         'import * as Clover from "@nulib/clover";',
         'import "@nulib/clover/styles.css";',
+        'import "./clover-layout.css";',
         "",
         "export default function CloverLayout() {",
         "  return (",
@@ -239,29 +390,37 @@ describe("compose", () => {
         "      style={{",
         '        display: "grid",',
         `        gridTemplateColumns: "${BESIDE.gridTemplateColumns}",`,
-        '        gap: "var(--clover-space-m)",',
+        '        gap: "var(--clover-space-xl)",',
         "      }}",
         "    >",
-        "      <div>",
+        "      <div",
+        "        style={{",
+        ...rows.map((each) => `          ${each}`),
+        "        }}",
+        "      >",
         "        <Clover.Root",
         `          iiifContent="${URL}"`,
+        '          className="clover-layout"',
         "          style={{",
-        '            display: "flex",',
-        '            flexDirection: "column",',
-        '            gap: "var(--clover-space-m)",',
+        ...rows.map((each) => `            ${each}`),
+        '            gap: "var(--clover-space-l)",',
         "          }}",
         "        >",
         '          <Clover.Label as="h3" />',
         "          <Clover.Body />",
         "        </Clover.Root>",
         "      </div>",
-        "      <div>",
+        "      <div",
+        "        style={{",
+        ...rows.map((each) => `          ${each}`),
+        "        }}",
+        "      >",
         "        <Clover.Root",
         `          iiifContent="${OTHER}"`,
+        '          className="clover-layout"',
         "          style={{",
-        '            display: "flex",',
-        '            flexDirection: "column",',
-        '            gap: "var(--clover-space-m)",',
+        ...rows.map((each) => `            ${each}`),
+        '            gap: "var(--clover-space-l)",',
         "          }}",
         "        >",
         '          <Clover.Label as="h3" />',
@@ -280,14 +439,14 @@ describe("compose", () => {
       "html",
     ).code;
     expect(html).toContain(
-      `style="display: grid; grid-template-columns: ${BESIDE.gridTemplateColumns}; gap: var(--clover-space-m)">`,
+      `style="display: grid; grid-template-columns: ${BESIDE.gridTemplateColumns}; gap: ${BESIDE.gap}">`,
     );
     expect(html.match(/<clover-viewer/g)).toHaveLength(2);
     expect(html).toContain(`iiif-content="${URL}"`);
     expect(html).toContain(`iiif-content="${OTHER}"`);
     // A column never narrower than a phone's width, nor wider than its page (1.4.10).
     expect(BESIDE.gridTemplateColumns).toBe(
-      "repeat(auto-fit, minmax(min(100%, 20rem), 1fr))",
+      "repeat(auto-fit, minmax(min(100%, 19rem), 1fr))",
     );
   });
 
@@ -322,12 +481,16 @@ describe("compose", () => {
         'import { useState } from "react";',
         'import * as Clover from "@nulib/clover";',
         'import "@nulib/clover/styles.css";',
+        'import "./clover-layout.css";',
         "",
         "export default function CloverLayout() {",
         "  const [open, setOpen] = useState(true);",
         "",
         "  return (",
-        `    <Clover.Root iiifContent="${URL}">`,
+        "    <Clover.Root",
+        `      iiifContent="${URL}"`,
+        '      className="clover-layout"',
+        "    >",
         "      <Clover.Split>",
         "        <Clover.SplitPane>",
         "          <Clover.Body>",
@@ -343,7 +506,11 @@ describe("compose", () => {
         '          id="side"',
         "          hidden={!open}",
         '          size="24rem"',
-        '          style={{ paddingInlineStart: "var(--clover-inset)" }}',
+        "          style={{",
+        '            contain: "size",',
+        '            overflowY: "auto",',
+        '            paddingInlineStart: "var(--clover-inset)",',
+        "          }}",
         "        >",
         "          <Clover.Annotations />",
         "        </Clover.SplitPane>",
@@ -359,7 +526,7 @@ describe("compose", () => {
       '<clover-body> <clover-panel-toggle controls="side"></clover-panel-toggle></clover-body>',
     );
     expect(flat(html.code)).toContain(
-      '<clover-split-pane id="side" size="24rem" style="padding-inline-start: var(--clover-inset)">',
+      '<clover-split-pane id="side" size="24rem" style="contain: size; overflow-y: auto; padding-inline-start: var(--clover-inset)">',
     );
     expect(html.code).not.toMatch(/open|hidden|useState/);
     // A preview's code, a statement elsewhere, is the component where it holds state.
@@ -461,14 +628,14 @@ describe("compose", () => {
       "const [expanded, setExpanded] = useState(false);",
     );
     expect(flat(react.code)).toContain(
-      '<Clover.Inset label="Expand map" expandId="inset-expand" expanded={expanded} onExpand={() => setExpanded(true)}>',
+      '<Clover.Inset label="Expand map" style={{ width: "14rem" }} expandId="inset-expand" expanded={expanded} onExpand={() => setExpanded(true)}>',
     );
     const html = code(
       { resource: URL, parts: [{ part: "Body" }, inset()] },
       "html",
     ).code;
-    expect(html).toContain(
-      '<clover-inset label="Expand map" expand-id="inset-expand">',
+    expect(flat(html)).toContain(
+      '<clover-inset label="Expand map" style="width: 14rem" expand-id="inset-expand">',
     );
     expect(html).toContain(
       [
@@ -522,6 +689,7 @@ describe("compose", () => {
       [
         'import * as Clover from "@nulib/clover";',
         'import "@nulib/clover/styles.css";',
+        'import "./clover-layout.css";',
         "",
         "export default function CloverLayout() {",
         "  return (",
@@ -529,10 +697,11 @@ describe("compose", () => {
         `      iiifContent="${URL}"`,
         `      defaultManifestId="${OTHER}"`,
         `      defaultCanvasId="${CANVAS}"`,
+        '      className="clover-layout"',
         "      style={{",
         '        display: "flex",',
         '        flexDirection: "column",',
-        '        gap: "var(--clover-space-m)",',
+        '        gap: "var(--clover-space-l)",',
         "      }}",
         "    >",
         "      <Clover.Body />",
@@ -615,6 +784,220 @@ describe("compose", () => {
     ).toContain(`defaultCanvasId="${CANVAS}"`);
   });
 
+  it("says where nothing in it goes on from the first Canvas, which it does not count", () => {
+    const at = (parts: LayoutNode[], more: Record<string, unknown> = {}) =>
+      code({ resource: URL, parts, ...more })
+        .notes.filter(({ says }) => says === NO_WAY_ON)
+        .map((note) => note.at);
+    const [body, canvas] = [{ part: "Body" }, { part: "Canvas" }];
+    const pane = (...children: LayoutNode[]) => ({
+      part: "SplitPane",
+      children,
+    });
+    expect(at([body])).toEqual(["parts[0]"]);
+    // A newspaper's page beside its transcript, its second page let go of (2026-12-23).
+    expect(
+      at([
+        {
+          part: "Split",
+          children: [
+            pane(canvas),
+            { part: "SplitHandle" },
+            pane({ part: "Transcript" }),
+          ],
+        },
+      ]),
+    ).toEqual(["parts[0].children[0].children[0]"]);
+    for (const part of ["Items", "Next", "Contents", "Panel"])
+      expect(at([body, { part }]), part).toEqual([]);
+    // One that names its Canvas, or has content of its own, shows what was asked for.
+    expect(at([body], { root: { canvasId: `${URL}/canvas/2` } })).toEqual([]);
+    expect(
+      at([{ part: "Canvas", props: { iiifContent: URL } }], {
+        resource: undefined,
+        root: false,
+      }),
+    ).toEqual([]);
+    // Given whole, a resource is counted.
+    const book = (pages: number) => ({
+      id: "https://example.org/book",
+      type: "Manifest",
+      items: Array.from({ length: pages }, (_, page) => ({
+        id: `https://example.org/book/${page}`,
+        type: "Canvas",
+      })),
+    });
+    expect(at([body], { resource: book(1) })).toEqual([]);
+    expect(at([body], { resource: book(2) })).toEqual(["parts[0]"]);
+  });
+
+  it("titles a layout with a heading, and says where it titles a whole page", () => {
+    const { code: react, notes } = code({
+      resource: URL,
+      parts: [{ part: "Label" }, { part: "Body" }],
+    });
+    expect(react).toContain('<Clover.Label as="h2" />');
+    expect(notes[0]).toEqual({
+      level: "note",
+      at: "parts[0]",
+      says: expect.stringMatching(/^Gave this Label `as` h2, .+ `as` h1\.$/),
+    });
+    // Each is named by where it is, however deep, and several works' together.
+    expect(
+      code({
+        resource: URL,
+        parts: [
+          { part: "Body" },
+          { element: "header", children: [{ part: "Label" }] },
+        ],
+      }).notes[0].at,
+    ).toBe("parts[1].children[0]");
+    const [first, second] = ["A", "B"].map((label, at) => [
+      { part: "Label", props: { label } },
+      { part: "Canvas", props: { iiifContent: `https://a.org/${at}.json` } },
+    ]);
+    expect(
+      code({ root: false, parts: [...first, ...second] }).notes[0],
+    ).toEqual({
+      level: "note",
+      at: "parts[0], parts[2]",
+      says: "Gave these Labels `as` h2, so each work's title is a heading.",
+    });
+    // Nor is the one Label written for each of several works the whole page's title.
+    expect(
+      code({
+        resources: [URL, "https://a.org/2.json"],
+        parts: [{ part: "Label" }, { part: "Body" }, { part: "Items" }],
+      }).notes[0],
+    ).toEqual({
+      level: "note",
+      at: "parts[0]",
+      says: "Gave this Label `as` h2, so each work's title is a heading.",
+    });
+    // One with a heading of its own, or an element chosen for its title, is as it was.
+    for (const title of [
+      { part: "Label", props: { as: "h1" } },
+      { part: "Label", props: { as: "p" } },
+    ]) {
+      const own = code({
+        resource: URL,
+        parts: [title, { part: "Body" }, { part: "Items" }],
+      });
+      expect(own.code).toContain(`<Clover.Label as="${title.props.as}" />`);
+      expect(own.notes.map(({ at }) => at)).toEqual(["css"]);
+    }
+  });
+
+  it("wears a look in its stylesheet, one ground around several side by side", () => {
+    const styling = { background: "#faf6ee", font: "EB Garamond, serif" };
+    const one = code({ resource: URL, styling, parts: [{ part: "Body" }] });
+    expect(one.css).toMatch(
+      /@import url\("https:\/\/cdn\.jsdelivr\.net\/npm\/@fontsource\/eb-garamond@5\/400\.css"\);/,
+    );
+    expect(one.css).toMatch(/\n\.clover-layout \{\n  color-scheme: light;/);
+    expect(one.code).not.toContain("clover-layouts");
+    const two = code({
+      resources: [URL, OTHER],
+      styling,
+      parts: [{ part: "Body" }],
+    });
+    expect(two.css).toMatch(/\n\.clover-layouts \{\n  color-scheme: light;/);
+    expect(two.code).toContain('<div\n      className="clover-layouts"');
+    // The Viewer has a stylesheet for its look alone, and the higher-contrast mode where
+    // an accent needs it.
+    const viewer = code({
+      resource: URL,
+      styling: { accent: "#d96a00" },
+      viewer: {},
+    });
+    expect(viewer.css).toMatch(/\n\.clover-look \{\n  --clover-color-accent/);
+    expect(viewer.css).not.toContain("clover-group");
+    expect(viewer.code).toContain("highContrast");
+    // Found by a class of its own, so a layout's words' rules never reach its template's.
+    expect(viewer.code).toContain('className="clover-look"');
+  });
+
+  it("says the higher-contrast mode around parts with no Root, one work or several", () => {
+    const parts = [
+      { part: "Label", props: { label: "Wave" } },
+      { part: "Canvas" },
+    ];
+    const styling = { accent: "#d96a00" };
+    const one = code({ resource: URL, root: false, styling, parts });
+    expect(one.code).toMatch(/data-high-contrast\s+className="clover-layout"/);
+    const two = code({
+      resources: [URL, OTHER],
+      root: false,
+      styling,
+      parts,
+    });
+    expect(two.code).toMatch(/className="clover-layouts"\s+data-high-contrast/);
+    expect(two.code.match(/data-high-contrast/g)).toHaveLength(1);
+    // Each Root says it where there is one, and no look with no need of it does.
+    const rooted = code({ resources: [URL, OTHER], styling, parts });
+    expect(rooted.code).not.toContain("data-high-contrast");
+    expect(rooted.code.match(/highContrast/g)).toHaveLength(2);
+    expect(
+      code({
+        resources: [URL, OTHER],
+        root: false,
+        styling: { accent: "#4e2a84" },
+        parts,
+      }).code,
+    ).not.toContain("data-high-contrast");
+  });
+
+  it("says what its stylesheet holds, and what comes before it", () => {
+    const said = (layout: object) =>
+      code({ resource: URL, ...layout }).notes.find(({ at }) => at === "css")
+        ?.says;
+    const parts = [{ part: "Label", props: { as: "h2" } }, { part: "Body" }];
+    expect(said({ parts })).toMatch(
+      /its titles|the layout's titles, .*which any rule of the page's own comes before\.$/,
+    );
+    const styling = { accent: "#4e2a84" };
+    expect(said({ parts, styling })).toMatch(
+      /comes before, and its look, which a class of the page's on the layout does, in a stylesheet loaded after it\.$/,
+    );
+    // The Viewer's words are its template's: its sheet has its look, and no more.
+    expect(said({ viewer: {}, styling })).toMatch(
+      /it holds the Viewer's look, its colors and its fonts\.$/,
+    );
+    expect(said({ viewer: {} })).toBeUndefined();
+  });
+
+  it("has a part with nothing to show take no room in the elements' code, as in React's", () => {
+    const parts = [
+      { part: "Label", props: { as: "h2" } },
+      { part: "Body" },
+      { element: "aside", children: [{ part: "Rights" }] },
+    ];
+    const html = compose({ resource: URL, parts }, "html");
+    if (!html.ok) throw new Error("It does not hold.");
+    expect(html.css).toMatch(
+      /\nclover-label:empty,\nclover-rights:empty \{\n {2}display: none;\n\}$/,
+    );
+    expect(code({ resource: URL, parts }).css).not.toContain(":empty,");
+  });
+
+  it("writes a layout with no stylesheet for a guide, nor the classes it is found by", () => {
+    const { layout } = readied({
+      resource: URL,
+      parts: [
+        { part: "Label" },
+        { part: "Summary", props: { className: "mine" } },
+        { part: "Body" },
+      ],
+    });
+    for (const flavor of ["react", "html"] as const) {
+      const alone = codeAlone(layout!, flavor);
+      expect(alone).not.toContain("clover-layout");
+      expect(alone).not.toContain("clover-group");
+      expect(alone).toContain("mine");
+      expect(alone).toContain("--clover-space-s");
+    }
+  });
+
   it("reads, with no resource, the book the docs' examples read", () => {
     expect(DEFAULT_RESOURCE).toBe(DEFAULT_URL);
     expect(code({ parts: [{ part: "Label" }] }).code).toContain(DEFAULT_URL);
@@ -645,9 +1028,11 @@ describe("compose", () => {
     }
     // Beside an address, by its place among them.
     const beside = code({ resources: [URL, state], parts: [{ part: "Body" }] });
-    expect(beside.code).toContain(`<Clover.Root iiifContent="${URL}">`);
+    expect(beside.code).toContain(`iiifContent="${URL}"`);
     expect(beside.code).toContain("const resource2 = {");
-    expect(beside.code).toContain("<Clover.Root iiifContent={resource2}>");
+    expect(beside.code).toContain(
+      '<Clover.Root iiifContent={resource2} className="clover-layout">',
+    );
     // As a link carries one, it is text, and stays so.
     const encoded = encodeContentState(state);
     const { code: linked } = code({ resource: encoded, viewer: {} });

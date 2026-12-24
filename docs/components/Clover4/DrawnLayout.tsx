@@ -1,8 +1,22 @@
 "use client";
 
-import React, { useEffect, useId, useMemo, useState } from "react";
+import { useTheme } from "nextra-theme-docs";
+import React, {
+  Children,
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+} from "react";
 
-import { findPart, reactProp } from "docs/lib/compose/catalog";
+import {
+  FILLS,
+  VIEW_HEIGHT,
+  findPart,
+  reactProp,
+} from "docs/lib/compose/catalog";
 import {
   type Layout,
   type LayoutNode,
@@ -10,9 +24,30 @@ import {
   isViewer,
   toggledIds,
 } from "docs/lib/compose/layout";
+import { pageLook, restyle } from "docs/lib/compose/look";
 import { partsOf } from "docs/lib/compose/preview";
+import { needsHeight } from "docs/lib/compose/nodes";
+import { ROWS, hasBox, inRows, marksIn, spaced } from "docs/lib/compose/space";
+import { readsInLight } from "docs/lib/compose/contrast";
+import {
+  fontsOf,
+  insets,
+  isAccented,
+  lookRules,
+} from "docs/lib/compose/stylesheet";
+import { BESIDE } from "docs/lib/compose/write";
 import { loadMapWorker } from "docs/lib/map-worker";
 import { MOCK_SEARCH } from "docs/lib/mock-search";
+
+import frame from "docs/components/Clover4/Frame.module.css";
+
+import {
+  LAYOUT_CLASS,
+  STORY_CLASS,
+  layered,
+  layoutRules,
+} from "../../../packages/clover/mcp/src/sheet";
+import { isLooks } from "../../../packages/clover/mcp/src/styling";
 
 /**
  * A checked layout (`docs/lib/compose/layout.ts`), drawn with the package itself: the
@@ -20,8 +55,8 @@ import { MOCK_SEARCH } from "docs/lib/mock-search";
  * its worker. What an agent's preview draws (`AgentPreview.tsx`), the fitter's worked
  * questions on `/test/fit` (`FitQuestions.tsx`), and what AI + MCP shows for a call
  * (`Agents/LiveResult.tsx`), so the three draw a layout alike, and as the code saved from
- * it works: each prop by React's name for it (`reactProp`), and what React's code holds
- * as state held here (`useHeld`).
+ * it works: each prop by React's name for it (`reactProp`), what React's code holds as
+ * state held here (`useHeld`), and the look its stylesheet has worn here (`useLook`).
  */
 
 type Component = React.ComponentType<Record<string, unknown>>;
@@ -145,6 +180,99 @@ function useHeld(layout: Layout) {
   return { propsOf, toggledId };
 }
 
+/**
+ * The look a layout asks for (`styling`), as its stylesheet has it (`stylesheet.ts`), on
+ * this drawing alone, found by a class of its own: an accent with no theme or ground is
+ * the one the docs' own theme takes, light or dark, as it would be a conversation's, and
+ * one asked for in light is light on the docs' dark page.
+ */
+function useLook(layout: Layout) {
+  const { styling } = layout;
+  const [inset, accented, viewer] = [
+    insets(layout),
+    isAccented(layout),
+    isViewer(layout),
+  ];
+  const own = `look-${useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
+  const dark = useTheme().resolvedTheme === "dark";
+  // Colors of its own that read in light alone are shown there, as in a conversation.
+  const lit = useMemo(() => dark && readsInLight(layout), [dark, layout]);
+  return useMemo(() => {
+    const given = styling && restyle(styling, () => {}).styling;
+    const asked =
+      given && isLooks(given) ? given[dark && !lit ? "dark" : "light"] : given;
+    if (!asked && !lit) return undefined;
+    const look = pageLook({
+      ...asked,
+      ...(lit && !asked?.theme && { theme: "light" as const }),
+    });
+    return {
+      props: {
+        className: own,
+        ...(look.highContrast && { highContrast: true }),
+      },
+      sheets: (
+        <>
+          {fontsOf(look).map((address) => (
+            <link
+              key={address}
+              rel="stylesheet"
+              href={address}
+              precedence="clover"
+            />
+          ))}
+          <style>
+            {lookRules(look, own, {
+              inset,
+              accented,
+              ringed: viewer,
+              around: dark ? "dark" : "light",
+            }).join("\n\n")}
+          </style>
+        </>
+      ),
+    };
+  }, [styling, dark, lit, own, inset, accented, viewer]);
+}
+
+/** Whether what is drawn is one of several, whose look is worn around them all. */
+const InSeveral = createContext(false);
+
+/**
+ * Several side by side, as their code lays them out (`treeOf`), each child a `DrawnLayout`
+ * in a box of its own, on one ground where they have a look. Where each is numbered by its
+ * place (`names`), the box shows it, over what the layout has.
+ */
+export function Beside({
+  layout,
+  names,
+  children,
+}: {
+  layout: Layout;
+  names?: readonly string[];
+  children: React.ReactNode;
+}) {
+  const look = useLook(layout);
+  const rows = useMemo(() => inRows(spaced(layout)), [layout]);
+  return (
+    <InSeveral.Provider value={true}>
+      {look?.sheets}
+      <div className={look?.props.className} style={BESIDE}>
+        {Children.map(children, (child, index) => (
+          <div data-number={names?.[index]} style={rows ? ROWS : undefined}>
+            {child}
+          </div>
+        ))}
+      </div>
+    </InSeveral.Provider>
+  );
+}
+
+/** A node's own class, after those that find it. */
+const classed = (props: Props, ...names: (string | undefined)[]) => ({
+  className: [...names, props.className].filter(Boolean).join(" ") || undefined,
+});
+
 /** The Viewer's heights, on its own root, where each template sets its default. */
 const VIEWER_HEIGHTS = {
   "--clover-body-height": "22rem",
@@ -159,7 +287,7 @@ const VIEWER_HEIGHTS = {
  * (`viewerStyle`), else an example's.
  */
 export function DrawnLayout({
-  layout,
+  layout: asked,
   loaded,
   url,
   name: label,
@@ -174,21 +302,34 @@ export function DrawnLayout({
   viewerStyle?: React.CSSProperties;
 }) {
   const { clover, templates, Map, request } = loaded;
+  // Spaced as its code is written (`write.ts`), its words set by the same sheet.
+  const layout = useMemo(() => spaced(asked), [asked]);
   const { propsOf, toggledId } = useHeld(layout);
+  const own = useLook(layout);
+  const several = useContext(InSeveral);
+  const look = several
+    ? own && { props: { ...own.props, className: undefined }, sheets: null }
+    : own;
 
   if (isViewer(layout)) {
     const Viewer = clover.default as Component;
     const name = layout.viewer.template;
+    const viewer = asReact("clover-viewer", layout.viewer.props);
     return (
-      <Viewer
-        iiifContent={url}
-        onStatusChange={onStatusChange}
-        {...(request && { request })}
-        {...(name && templates && { template: templates[name] })}
-        style={viewerStyle}
-        {...asReact("clover-viewer", layout.viewer.props)}
-        {...(label && { "aria-label": label })}
-      />
+      <>
+        {look?.sheets}
+        <Viewer
+          iiifContent={url}
+          onStatusChange={onStatusChange}
+          {...(request && { request })}
+          {...(name && templates && { template: templates[name] })}
+          style={viewerStyle}
+          {...look?.props}
+          {...viewer}
+          {...classed(viewer, look?.props.className)}
+          {...(label && { "aria-label": label })}
+        />
+      </>
     );
   }
 
@@ -220,29 +361,90 @@ export function DrawnLayout({
     // Alone, a part that reads a resource reads the layout's.
     const reads =
       !inRoot && info?.props.some((prop) => prop.prop === "iiifContent");
-    return (
+    // A view by itself fills what it is in: a box of its own, as its code has.
+    const fills = FILLS.has(node.part);
+    const { style, className, id, hidden, ...inside } = props;
+    const part = (
       <Part
         key={place}
         {...(reads && { iiifContent: url })}
         {...(reads && request && { request })}
-        {...asReact(info?.tag ?? "", props)}
+        {...asReact(info?.tag ?? "", fills ? inside : props)}
       >
         {children}
       </Part>
     );
+    return fills ? (
+      <div
+        key={place}
+        {...({ className, id, hidden } as React.HTMLAttributes<HTMLElement>)}
+        style={{
+          ...(needsHeight(props) && { height: VIEW_HEIGHT }),
+          ...(style as React.CSSProperties | undefined),
+        }}
+      >
+        {part}
+      </div>
+    ) : (
+      part
+    );
   };
-  const parts = drawAll(layout.parts);
-  if (!inRoot) return <>{parts}</>;
+  const marks = marksIn(asked);
+  const sheets = (
+    <>
+      {(hasBox(layout) || marks.length > 0) && (
+        <style href={LAYOUT_CLASS} precedence="clover">
+          {layered(layoutRules())}
+        </style>
+      )}
+      {look?.sheets}
+    </>
+  );
+  // With no Root, the box around the parts wears the look (`boxed`, `space.ts`), and
+  // says its higher-contrast mode, which each Clover in it takes.
+  const parts = drawAll(
+    inRoot || !look
+      ? layout.parts
+      : layout.parts.map((node) => ({
+          ...node,
+          props: {
+            ...(look.props.highContrast && { "data-high-contrast": true }),
+            ...node.props,
+            ...classed(node.props ?? {}, look.props.className),
+          },
+        })),
+  );
+  if (!inRoot)
+    return (
+      <>
+        {sheets}
+        {parts}
+      </>
+    );
   const Root = clover.Root as Component;
-  return (
-    <Root
-      iiifContent={url}
-      onStatusChange={onStatusChange}
-      {...(request && { request })}
-      {...asReact("clover-root", layout.root || undefined)}
-      {...(label && { "aria-label": label })}
-    >
-      {parts}
-    </Root>
+  const root = asReact("clover-root", layout.root || undefined);
+  const drawn = (
+    <>
+      {sheets}
+      <Root
+        iiifContent={url}
+        onStatusChange={onStatusChange}
+        {...(request && { request })}
+        {...look?.props}
+        {...root}
+        {...classed(root, LAYOUT_CLASS, look?.props.className)}
+        {...(label && { "aria-label": label })}
+      >
+        {parts}
+      </Root>
+    </>
+  );
+  // Its words hold nothing that takes focus, so what scrolls them does (WCAG 2.1.1).
+  return marks.includes(STORY_CLASS) ? (
+    <div className={frame.window} tabIndex={0} role="group" aria-label="Story">
+      {drawn}
+    </div>
+  ) : (
+    drawn
   );
 }

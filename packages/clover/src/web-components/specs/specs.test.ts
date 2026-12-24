@@ -58,6 +58,26 @@ describe("Parity between the parts and the elements", () => {
     }
   });
 
+  it("gives no web address in a description, which the docs' tables show as plain text", () => {
+    // The docs' build refuses one: their Markdown would give it escaped (`https\://…`).
+    const given = Object.entries(DOCS()).flatMap(([tag, docs]) =>
+      [
+        docs.description,
+        ...[
+          docs.attributes,
+          docs.properties ?? {},
+          docs.events ?? {},
+          docs.slots ?? {},
+        ].flatMap((each) =>
+          Object.values(each).map(({ description }) => description),
+        ),
+      ]
+        .filter((words) => /https?:\/\//.test(words))
+        .map((words) => `<${tag}>: ${words}`),
+    );
+    expect(given).toEqual([]);
+  });
+
   it("describes every element's attributes, properties, events and slots", () => {
     const docs = DOCS();
     for (const spec of SPECS) {

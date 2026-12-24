@@ -9,6 +9,7 @@ import {
   resourceNamed,
   wholeOf,
 } from "./read-resource";
+import type { Structure } from "./structure";
 import { encodeContentState } from "../../../packages/clover/src/core/content-state";
 import { loadContent } from "../../../packages/clover/src/core/load";
 
@@ -92,6 +93,94 @@ describe("readResource", () => {
       ok: true,
       structure: { annotations: { embedded: 0, referenced: 1, total: 2 } },
     });
+  });
+
+  it("reads some of a book's pages of annotations for its words, where they are asked for", async () => {
+    /** The page of lines each view names, of a book whose cover and first pages have none. */
+    const page = (n: number) => `${ADDRESS}/lines/${n}`;
+    const book = {
+      ...MANIFEST,
+      items: Array.from({ length: 9 }, (_, n) => ({
+        id: `${ADDRESS}/canvas/${n}`,
+        type: "Canvas",
+        width: 10,
+        height: 10,
+        items: [],
+        ...(n > 1 && {
+          annotations: [{ id: page(n), type: "AnnotationPage" }],
+        }),
+      })),
+    };
+    const lines = (n: number) => ({
+      id: page(n),
+      type: "AnnotationPage",
+      items: [
+        {
+          type: "Annotation",
+          motivation: "supplementing",
+          body: { type: "TextualBody", value: "MARKED", language: "de" },
+          target: `${ADDRESS}/canvas/${n}#xywh=0,0,5,1`,
+        },
+      ],
+    });
+    const asked = (answers: Record<string, unknown>) =>
+      vi.fn(async (url: string) =>
+        url in answers
+          ? new Response(JSON.stringify(answers[url]))
+          : new Response("", { status: 404 }),
+      );
+    const reading = async (fetch: ReturnType<typeof asked>, words?: boolean) =>
+      (await readResource(ADDRESS, {
+        fetch: fetch as unknown as typeof globalThis.fetch,
+        words,
+      })) as { structure: Structure };
+
+    // Unasked, nothing more is read, and its words are said to be in pages unread.
+    const quiet = asked({ [ADDRESS]: book });
+    expect((await reading(quiet)).structure).toMatchObject({
+      ocr: 0,
+      annotations: { embedded: 0, referenced: 7 },
+    });
+    expect(quiet).toHaveBeenCalledTimes(1);
+
+    // Asked for, a few are, from the middle on, bounded as the book itself is; one that
+    // does not answer is passed over.
+    const fetch = asked({
+      [ADDRESS]: book,
+      [page(4)]: { id: page(4), type: "AnnotationPage", items: [] },
+      [page(5)]: lines(5),
+    });
+    const { structure } = await reading(fetch, true);
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      ADDRESS,
+      page(4),
+      page(5),
+      page(6),
+    ]);
+    expect(fetch).toHaveBeenLastCalledWith(
+      page(6),
+      expect.objectContaining({
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+      }),
+    );
+    expect(structure).toMatchObject({
+      ocr: 1,
+      sampled: 2,
+      languages: ["de"],
+      annotations: { referenced: 7 },
+    });
+    expect(JSON.stringify(structure)).not.toContain("MARKED");
+
+    // A book that says its words itself is read no further.
+    const said = asked({
+      [ADDRESS]: {
+        ...book,
+        items: [{ ...book.items[2], annotations: [lines(2)] }, ...book.items],
+      },
+    });
+    expect((await reading(said, true)).structure).toMatchObject({ ocr: 1 });
+    expect(said).toHaveBeenCalledTimes(1);
   });
 
   it("reads a resource's structure, without the reader's cookies or the page's address", async () => {

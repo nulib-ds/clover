@@ -355,6 +355,7 @@ const PARTS = [
   "Id",
   "Provider",
   "Logo",
+  "Passage",
 ];
 
 /*

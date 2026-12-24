@@ -343,6 +343,38 @@ export function placeOf(
   return loose.length ? undefined : placed;
 }
 
+/**
+ * A place as a target writes it, `https://example.org/canvas/2#xywh=120,80,200,180&t=42`,
+ * or its fragment alone, on the first Canvas: checked as any place is, all at `at`.
+ */
+export function placeAt(
+  target: string,
+  at: string,
+  places: Places,
+  issues: Issue[],
+): Placed | undefined {
+  const [id, fragment = ""] = target.trim().split("#");
+  if (id && !places.containers.some((each) => each.id === id)) {
+    issues.push({
+      level: "error",
+      at,
+      says: `The resource has no Canvas whose \`id\` is ${id}: begin the target with one of its Canvases' own, or with # for the first. A Canvas of another work's is found by that work's address, the passage's \`manifestId\`.`,
+    });
+    return undefined;
+  }
+  const said = new URLSearchParams(fragment);
+  return placedIn(
+    {
+      canvas: id || undefined,
+      region: said.get("xywh")?.replace("pixel:", ""),
+      time: said.get("t") ?? undefined,
+    },
+    () => at,
+    places,
+    issues,
+  );
+}
+
 /** A place's own keys, checked: `at` says where each was given. */
 function placedIn(
   input: Partial<Record<PlaceKey, unknown>>,

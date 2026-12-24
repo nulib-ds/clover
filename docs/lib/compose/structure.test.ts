@@ -3,7 +3,13 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { isImageService } from "../../../packages/clover/src/core/load";
-import { LIMITS, isImageAlone, mediaType, structureOf } from "./structure";
+import {
+  LIMITS,
+  isImageAlone,
+  languageTag,
+  mediaType,
+  structureOf,
+} from "./structure";
 
 const mock = (name: string, file = "manifest.json") =>
   JSON.parse(
@@ -202,12 +208,22 @@ describe("structureOf", () => {
     expect(structure).toMatchObject({
       texts: 4,
       captions: 1,
+      // In which languages: each once, and a file that names none is no language.
+      languages: ["ar", "en", "fr"],
       annotations: {
         embedded: 6,
         motivations: ["supplementing", "commenting"],
       },
     });
-    expect(structureOf(mock("transcripts"))).toMatchObject({ texts: 0 });
+    expect(structureOf(mock("transcripts"))).toMatchObject({
+      texts: 0,
+      languages: ["en"],
+    });
+    // A page's own OCR as a file, in German; and a book with no words of its own.
+    expect(structureOf(mock("page-transcript"))).toMatchObject({
+      languages: ["de"],
+    });
+    expect(structureOf(mock("georeference"))).not.toHaveProperty("languages");
   });
 
   it("reads a resource by its type and Presentation's context, whatever other APIs it lists", () => {
@@ -332,6 +348,15 @@ describe("structureOf", () => {
                   motivation: ["SECRET-motivation", "commenting"],
                   body: { type: "TextualBody", value: "SECRET" },
                 },
+                {
+                  type: "Annotation",
+                  motivation: "supplementing",
+                  body: {
+                    type: "TextualBody",
+                    value: "SECRET",
+                    language: ["en-SECRET", "SECRET", "la"],
+                  },
+                },
               ],
             },
           ],
@@ -343,7 +368,8 @@ describe("structureOf", () => {
     expect(structure).toMatchObject({
       behavior: ["paged"],
       formats: [],
-      annotations: { motivations: ["commenting"] },
+      languages: ["la"],
+      annotations: { motivations: ["commenting", "supplementing"] },
     });
   });
 
@@ -628,6 +654,75 @@ describe("structureOf, of annotations given as the resource", () => {
       targets: { Manifest: 1, views: 1, unnamed: 0 },
     });
     expect(structure.annotations.total).toBeUndefined();
+  });
+});
+
+describe("languageTag", () => {
+  it("keeps a tag of a language there is, its script and region too, and nothing else", () => {
+    for (const tag of ["en", "ar", "de-CH", "zh-Hant", "zh-Hant-TW", "es-419"])
+      expect(languageTag(tag)).toBe(tag);
+    for (const words of [
+      "qqx",
+      "en-read-me",
+      "en-Kill-US",
+      "en-ZZQ",
+      "en-US-ignore",
+      "English",
+      "",
+      7,
+      null,
+    ])
+      expect([words, languageTag(words)]).toEqual([words, undefined]);
+  });
+});
+
+describe("a resource's languages", () => {
+  /** A page of annotations of text, each in the language given for it. */
+  const inLanguages = (count: number, language: (index: number) => string) =>
+    structureOf({
+      "@context": "http://iiif.io/api/presentation/3/context.json",
+      id: "https://example.org/book",
+      type: "Manifest",
+      label: { en: ["A book"] },
+      items: [
+        {
+          id: "https://example.org/book/1",
+          type: "Canvas",
+          width: 10,
+          height: 10,
+          items: [],
+          annotations: [
+            {
+              id: "https://example.org/book/1/words",
+              type: "AnnotationPage",
+              items: Array.from({ length: count }, (_, index) => ({
+                id: `https://example.org/book/1/words/${index}`,
+                type: "Annotation",
+                motivation: "supplementing",
+                body: {
+                  type: "TextualBody",
+                  value: "A line.",
+                  language: language(index),
+                },
+                target: "https://example.org/book/1",
+              })),
+            },
+          ],
+        },
+      ],
+    })!;
+
+  it("are each looked up once, and only so many of them", () => {
+    // A page of 20,000 lines, each language asked of the platform, took it seconds.
+    const from = performance.now();
+    expect(inLanguages(20_000, () => "ar").languages).toEqual(["ar"]);
+    expect(
+      inLanguages(20_000, (index) => `x-${index}`).languages ?? [],
+    ).toEqual([]);
+    expect(performance.now() - from).toBeLessThan(2000);
+    // Past those looked up, one more that is a language is not among them.
+    const late = (index: number) => (index === 5000 ? "ar" : `x-${index}`);
+    expect(inLanguages(6000, late).languages ?? []).toEqual([]);
   });
 });
 

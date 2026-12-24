@@ -10,6 +10,7 @@ import type { Layout, LayoutNode } from "docs/lib/compose/layout";
  *
  * Each layout is written out as the fitter is to give it, at a title's level of 2, as a
  * conversation's frame has it: a rule that changes what it gives changes its question.
+ * Its spaces are given where it is written or shown (`space.ts`), and are in none here.
  */
 
 export interface FitQuestion {
@@ -48,26 +49,17 @@ export const sitePath = (resource: string) =>
 const PAGED = "paged/manifest.json";
 
 /**
- * The Root's parts `m` apart, in a column, as Clover's templates space their regions
- * (Mat, 2026-12-18: "we need to respect the golden ratio spacing using in document and
- * default templates unless explictly told not to"; `space.ts`).
- */
-const SPACED = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "var(--clover-space-m)",
-};
-
-/**
  * The Label, the Split, and the Body beside what was asked for: its pane named for what
  * it holds first, and shown and hidden by a toggle among the Body's controls, which a drag
  * of its handle past half its narrowest shuts too (Mat, 2026-12-12: "lean into building
  * panes with visible toggles and ones that can be dragged to close using the split.").
- * What it holds keeps the region's inset from the Body, but a Panel, which keeps its own.
  */
-const beside = (side: LayoutNode[], items: boolean): LayoutNode[] => {
+const beside = (
+  side: LayoutNode[],
+  items: boolean,
+  share = { size: "38.2%", min: "14rem", max: "24rem" },
+): LayoutNode[] => {
   const id = `${"part" in side[0] ? side[0].part.toLowerCase() : "side"}-pane`;
-  const panel = "part" in side[0] && side[0].part === "Panel";
   return [
     { part: "Label", props: { as: "h2" } },
     {
@@ -89,14 +81,8 @@ const beside = (side: LayoutNode[], items: boolean): LayoutNode[] => {
           part: "SplitPane",
           props: {
             id,
-            size: "38.2%",
-            min: "14rem",
-            max: "24rem",
-            style: {
-              contain: "size",
-              overflowY: "auto",
-              ...(!panel && { paddingInlineStart: "var(--clover-inset)" }),
-            },
+            ...share,
+            style: { contain: "size", overflowY: "auto" },
           },
           children: side,
         },
@@ -115,7 +101,6 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     resources: [PAGED],
     rule: "beside",
     layout: {
-      root: { style: SPACED },
       parts: beside([{ part: "Annotations" }], true),
     },
   },
@@ -128,7 +113,6 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     resources: ["annotation-collection/collection.json"],
     rule: "beside",
     layout: {
-      root: { style: SPACED },
       parts: beside([{ part: "Annotations" }], true),
     },
   },
@@ -149,7 +133,7 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     resources: [PAGED],
     rule: "beside",
     layout: {
-      root: { searchQuery: "tires", style: SPACED },
+      root: { searchQuery: "tires" },
       parts: beside([{ part: "Search" }], true),
     },
   },
@@ -160,8 +144,37 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     resources: ["transcripts/manifest.json"],
     rule: "beside",
     layout: {
-      root: { style: SPACED },
       parts: beside([{ part: "Transcript" }], false),
+    },
+  },
+  {
+    // Read together, line by line: the words take as much of the width as the page.
+    key: "document",
+    asked: "Show me this newspaper with its transcript side by side.",
+    needs: ["its transcript side by side"],
+    resources: ["page-transcript/manifest.json"],
+    rule: "beside",
+    layout: {
+      parts: beside([{ part: "Transcript" }], true, {
+        size: "50%",
+        min: "16rem",
+        max: "40rem",
+      }),
+    },
+  },
+  {
+    // Its words are its OCR, in the pages of annotations it names, a few of which are read.
+    key: "document-ocr",
+    asked: "Show me this catalog with the text of each page beside it.",
+    needs: ["the text of each page beside it"],
+    resources: [PAGED],
+    rule: "beside",
+    layout: {
+      parts: beside([{ part: "Transcript" }], true, {
+        size: "50%",
+        min: "16rem",
+        max: "40rem",
+      }),
     },
   },
   {
@@ -171,30 +184,18 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     resources: ["navplace/manifest.json"],
     rule: "beside",
     layout: {
-      root: { style: SPACED },
       parts: beside([{ part: "Map" }], false),
     },
   },
   {
-    // The Panel named besides: the Map apart, after it, at the Panel's own inset, so
-    // their edges meet (`space.ts`).
+    // The Panel named besides: the Map apart, after it.
     key: "panel-map",
     asked: "Where was this photograph taken, and what else is known of it?",
     needs: ["Panel", "map"],
     resources: ["navplace/manifest.json"],
     rule: "beside",
     layout: {
-      root: { style: SPACED },
-      parts: beside(
-        [
-          { part: "Panel" },
-          {
-            part: "Map",
-            props: { style: { marginInline: "var(--clover-inset)" } },
-          },
-        ],
-        false,
-      ),
+      parts: beside([{ part: "Panel" }, { part: "Map" }], false),
     },
   },
   {
@@ -213,7 +214,6 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     resources: [PAGED],
     rule: "beside",
     layout: {
-      root: { style: SPACED },
       parts: beside([{ part: "Contents" }], true),
     },
   },
@@ -224,7 +224,6 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     resources: [PAGED],
     rule: "beside",
     layout: {
-      root: { style: SPACED },
       parts: beside(
         [
           {
@@ -240,13 +239,44 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     },
   },
   {
+    // What its record says, as text of its own beside the photograph: every part of it,
+    // where the Panel's About would give the title and the picture again.
+    key: "record",
+    asked: "Show me this photograph with what the library says about it.",
+    needs: ["what the library says about it"],
+    resources: ["navplace/manifest.json"],
+    rule: "beside",
+    layout: {
+      parts: beside(
+        [
+          { part: "Summary" },
+          { part: "Metadata" },
+          { part: "RequiredStatement" },
+          { part: "Rights" },
+          { part: "Homepage" },
+        ],
+        false,
+      ),
+    },
+  },
+  {
+    // With a part a resource has besides: the Panel, whose About says it.
+    key: "record-panel",
+    asked: "Show me the catalog's tags, and its details.",
+    needs: ["annotations", "its details"],
+    resources: [PAGED],
+    rule: "beside",
+    layout: {
+      parts: beside([{ part: "Panel", props: { value: "annotations" } }], true),
+    },
+  },
+  {
     key: "compare",
     asked: "How do these two photographs compare?",
     needs: ["compare"],
     resources: ["tagging/manifest.json", "navplace/manifest.json"],
     rule: "compare",
     layout: {
-      root: { style: SPACED },
       parts: [{ part: "Label", props: { as: "h2" } }, { part: "Body" }],
     },
   },
@@ -257,7 +287,6 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     resources: ["tagging/manifest.json", "standalone-canvas/canvas.json"],
     rule: "compare",
     layout: {
-      root: { style: SPACED },
       parts: [
         { part: "Label", props: { as: "h2" } },
         { part: "Body" },
@@ -265,6 +294,25 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
           element: "div",
           props: { style: { maxHeight: "24rem", overflowY: "auto" } },
           children: [{ part: "Annotations" }],
+        },
+      ],
+    },
+  },
+  {
+    // One thing of the record asked for: its facts, and its credit, which it always has.
+    key: "compare-record",
+    asked: "When were these two photographs taken, and by whom?",
+    needs: ["compare", "dates and who made them"],
+    resources: ["tagging/manifest.json", "navplace/manifest.json"],
+    rule: "compare",
+    layout: {
+      parts: [
+        { part: "Label", props: { as: "h2" } },
+        { part: "Body" },
+        {
+          element: "div",
+          props: { style: { maxHeight: "24rem", overflowY: "auto" } },
+          children: [{ part: "Metadata" }, { part: "RequiredStatement" }],
         },
       ],
     },

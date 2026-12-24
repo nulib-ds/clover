@@ -3,6 +3,7 @@ title: Customizing layouts
 description: "Fit a layout to your page: the Panel's sections, panes side by side, templates, your own components, icons and renderers, and languages."
 ---
 
+import { ApiReference } from "docs/components/Clover4/ApiReference";
 import { Example } from "docs/components/Clover4/ViewerDocs";
 import {
   ControlDemo,
@@ -11,6 +12,7 @@ import {
   PanelTabsDemo,
   ReadMoreDemo,
   SplitDemo,
+  StoryDemo,
   TemplateDemo,
 } from "docs/components/Clover4/CustomizingExamples";
 
@@ -214,6 +216,116 @@ function Layout({ iiifContent }) {
   </clover-split>
 </clover-root>
 ```
+
+## A story that follows the scroll
+
+Tell a story in passages beside a `Body`, and the picture moves as they are read. Each
+`Passage` holds words of your own and names the place they are about, as an annotation's
+`target` does. When it is scrolled to the middle of what is in sight, the Body goes to that
+place.
+
+<Example>
+<StoryDemo />
+
+```css
+.story {
+  height: 34rem;
+  overflow-y: auto;
+}
+
+.picture {
+  --clover-body-height: 16rem;
+  background: var(--clover-color-secondary, #fff);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.words .clover-passage {
+  min-height: 12rem;
+  padding-top: var(--clover-space-l);
+  scroll-margin-top: 16rem;
+}
+
+@media (min-width: 60rem) {
+  .story {
+    align-items: start;
+    display: grid;
+    gap: var(--clover-space-xl);
+    grid-template-columns: 1.618fr 1fr;
+  }
+
+  .picture {
+    --clover-body-height: 34rem;
+  }
+
+  .words .clover-passage {
+    min-height: 20rem;
+    scroll-margin-top: 0;
+  }
+}
+```
+
+```jsx
+import * as Clover from "@nulib/clover";
+
+<Clover.Root iiifContent="https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json">
+  <div className="story" tabIndex={0} role="group" aria-label="Under the wave">
+    <div className="picture">
+      <Clover.Body />
+    </div>
+    <div className="words">
+      <Clover.Passage>
+        <p>A great wave is about to break over three boats.</p>
+      </Clover.Passage>
+      <Clover.Passage target="#xywh=2240,680,3400,2240">
+        <p>Its crest splits into claws of foam.</p>
+      </Clover.Passage>
+      <Clover.Passage target="#xywh=3920,4960,3760,1360">
+        <p>The crews crouch low in their boats and hold on.</p>
+      </Clover.Passage>
+      <Clover.Passage target="#xywh=4960,3960,2200,1280">
+        <p>Far behind them is Mount Fuji, small and white with snow.</p>
+      </Clover.Passage>
+    </div>
+  </div>
+</Clover.Root>;
+```
+
+</Example>
+
+The layout is yours. Here the story scrolls in a box, and `position: sticky` keeps the
+picture in sight, beside the words where there is room and over them where there isn't.
+Leave out the box's `height` and `overflow-y`, and it scrolls with the page. Where the
+picture sits over the words, or a header covers the top of the page, a `scroll-margin-top`
+on each Passage says how much is covered, and each is read in the middle of what is left.
+
+Write each passage so it makes sense without the picture, for someone who can't see it.
+The Body glides to each place, or goes at once where a visitor's system asks for less
+motion. It never starts a recording, and it leaves one that is playing alone. The Passage
+being read has a `data-current` attribute, for styles of your own.
+
+A story can move among several works. Give a Passage the `manifestId` of the Manifest it is
+about, and the Root opens that one when the Passage is reached. Those after it are about the
+same work until one names another:
+
+```jsx
+<Clover.Passage manifestId="https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/33136dc7-ce1b-454b-a3a3-970083407ab4/manifest.json">
+  <p>From under the bridge at Mannen, the mountain is a small white shape.</p>
+</Clover.Passage>
+```
+
+A `RequiredStatement` beside the Body then always credits the work in view.
+
+<ApiReference elements="clover-passage">
+
+| Prop         | Type                | Default   | Description                                                                                                                                                                     |
+| ------------ | ------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `target`     | `string`            | The whole | The place it is about: a region, `#xywh=100,200,300,400`, or a time, `#t=85`, of the first Canvas. For another Canvas, begin with its `id`. A Canvas's `id` alone is all of it. |
+| `manifestId` | `string`            | None      | The Manifest it is about, by its web address. `target` is a place in it. With none, it is about the same one as the Passage before it, and the first is about the Root's.       |
+| `as`         | `React.ElementType` | `div`     | The element to render, such as `section`.                                                                                                                                       |
+
+</ApiReference>
 
 ## Long values
 

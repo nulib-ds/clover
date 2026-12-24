@@ -11,7 +11,45 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.17.0] - 2026-12-24
+
 ### Added
+
+- **`Passage`, for a story that moves its picture as it is read.** Each holds words of your
+  own and names the place they are about, as an annotation's `target` does. As it is
+  scrolled to the middle of what is in sight, the page or a box that scrolls, the Body goes
+  there. It glides, or goes at once where less motion is asked for, and it takes neither
+  focus nor the scroll. You lay it out: keep the Body in sight beside its words, or over
+  them, with `position: sticky`.
+
+  ```jsx
+  <Clover.Root iiifContent={manifest}>
+    <div style={{ position: "sticky", top: 0 }}>
+      <Clover.Body />
+    </div>
+    <Clover.Passage
+      target="#xywh=2240,680,3400,2240"
+      style={{ scrollMarginTop: "60vh" }}
+    >
+      <p>Its crest splits into claws of foam.</p>
+    </Clover.Passage>
+  </Clover.Root>
+  ```
+
+  Where the picture is over the words, as here, each Passage's `scroll-margin-top` is the
+  picture's height, so it is read in the room left under it. Beside the words, it needs
+  none.
+
+  As a web component it is `<clover-passage target="…">`. The Passage being read has
+  `data-current`, for styles of your own. A story keeps its place as
+  the page goes in or out of full screen, where a browser would lose it.
+
+  A story of several works names the Manifest a Passage is about, by its address, as its
+  `manifestId` (`manifest-id`): the Root opens it as the Passage is come to, and the ones
+  after it are about the same work until one names another.
+
+  It adds 2.0 kB gzip to a page that uses it in React and 4.7 kB as an element, and next to
+  nothing elsewhere.
 
 - **A page's OCR in the Transcript.** A page with no transcript file shows its OCR in
   `Transcript` as text to read: the `supplementing` annotations on its regions, by
@@ -33,9 +71,7 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   With the changes to annotations below, it adds 0.3 kB gzip to the Default and the
   Document templates to first view, 0.4 kB to `<clover-viewer>`, and 1.6 kB to the
-  Transcript, 3.1 kB as a web component, which loads as it is shown. The page a host shows
-  for Clover's MCP server is 1.4 kB larger, 1,071.4 kB, and its budget is raised
-  (`mcp/build/size-budget.json`): 1,072,000 B.
+  Transcript, 3.1 kB as a web component, which loads as it is shown.
 
 - **`headingLevel` on `Transcript`** (`heading-level` on `<clover-transcript>`), 3 by
   default: the level of each page's label, where several in view have words. Give it the
@@ -63,8 +99,7 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `styles/hotspots.css`.
 
   The agent tools give it where a need asks for it: "number the people in this group
-  portrait". Their budgets are raised (`mcp/build/size-budget.json`): the command
-  259,000 B, the service 252,000 B.
+  portrait".
 
   Its code is 10.3 kB gzip, and loads only where a page asks for the numbers. With the
   changes below, a page without them loads next to nothing more for a template in React,
@@ -95,7 +130,128 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   stays picked. Document calls it as its full viewer is closed, and a copy of that template
   should too.
 
+- **Clover's MCP server tells a story that follows the scroll.** Asked for a blog post, a
+  visual essay or scrollytelling, it gives a layout of Passages, sets them beside the
+  picture where there is room and under it where there is not, and holds each one's place to
+  the work. Over a Collection, the story moves from work to work, with the credit of the one
+  in view kept under its picture. In a conversation the story scrolls in the view; exported,
+  it is a page that scrolls as any does.
+
+- **A book is set beside its own words.** Asked for a page with its transcript, its text or
+  its translation side by side, Clover's MCP server gives the two half the width each, and
+  finds the words where the work has them: in a text file, in the annotations of whole
+  pages, with each language to choose, or in its OCR. Most scanned books keep their OCR in
+  pages of annotations the Manifest only names, so where the words are asked for, the server
+  reads up to three of those to tell. It said such a work had no transcript, or passed the
+  need over. A translation is now looked for in the work's own text, where only one of the
+  site's words was meant by it, and the answer says which languages the text is in, as
+  `clover_suggest_layout` also does, as `languages`.
+
+- **A work's record, asked for in any words, sits beside its view.** "Its details" and
+  "what the library says about it" now give its summary, its facts, its credit and its
+  rights as text beside the view, and "who made it and when" its facts and its credit,
+  where they gave the Viewer, with all of it a press away.
+
+- **Clover's MCP server takes on a site's colors and fonts.** `styling`, which
+  `clover_preview_layout` took a `theme`, an `accent` and a `font` in, now takes a
+  `background`, a `text` color and a `titleFont` too. Every other color, a row under the
+  pointer or the quieter text, is worked out from those and held to WCAG 2.2 AA's
+  contrast; a background no text reads on is answered with which way to move it. An
+  `accent` given by itself colors the title too, where it showed only in what is chosen or
+  linked. An open font, as EB Garamond, Inter or Source Serif 4, now loads, in a
+  conversation and in a page. It is still given only where a person asks for a look.
+
+  A layout takes `styling` as well and keeps it, so `clover_compose_layout` and
+  `clover_export_layout` write what was shown. Until now a page exported from a dark view
+  came out white, unless the model wrote its colors by hand. Nothing to change. A page
+  exported with one of those fonts loads it from jsDelivr, as it loads Clover.
+
+- **A color that hides a layout's words is said.** Where a layout's own `style` gives a
+  part a color its text cannot be read on, the answer names the place and the ratio, and
+  how to give Clover's parts theirs from it with `styling`. A color is read however CSS
+  writes it, `oklch()`, `color-mix()` and a gradient too, and one that cannot be told, a
+  picture or a variable of the page's, is said not to have been checked. The layout is
+  shown as it was given, in Clover's light palette where its colors read on a light page
+  and not in a conversation's dark theme. On a ground Clover's own colors do not read on,
+  a band of a library's purple, its links and the format after one take the color of the
+  words around them.
+
+- **A page's own words are told where they go.** Text in a layout, or a paragraph given as
+  a `p`, was refused with no more than the elements a layout has, and a need for "a story
+  beside the print" or "an introduction we wrote" was one Clover did not know. The answer
+  now says that a title goes in a Label and a sentence in a Value, with each written out,
+  where it said of a Value to add its words to the code by hand. Under a title,
+  words of the page's own are now as near as its summary is, and under the view, its
+  caption; a long story beside the view scrolls in its own pane.
+
+- **Markdown in a page's own words is read, or said.** An assistant writes Markdown by
+  habit. In a layout's `Value` with no `format`, a title in `*` or `[a link](…)` went online
+  as it was typed, and nothing was said. Such words are now read as Markdown. What would
+  still show as typed is said, with what to write instead: Markdown in a Label, a Summary
+  or an annotation, a tag among plain words, and the quotations, tables and pictures that
+  Clover's Markdown does not have. So is any HTML that IIIF does not allow in a value, as a
+  list, which is dropped and its words left, and a link with no whole address
+  (`fuji.html`), which Clover does not follow.
+
+- **A Canvas with nothing on it is said.** A Manifest made in a conversation often named its
+  Canvases by their `id` alone, as if each were read from where it was published, and each
+  showed empty with no word of why. The answer now says which have nothing painted on them,
+  and what each needs.
+
+- **What a layout leaves out is said.** Where a work has more Canvases than a layout
+  shows and nothing there goes to them, as a two-page manuscript laid out with no Items,
+  the answer says so and what does. Code and files, which are written without reading the
+  work, say it of a work with more than one. A page exported with no heading, its `title`
+  in the browser's tab alone, is said to have none.
+
+- **An export's answer says its files are listed.** The model is told that the person has
+  them in a list, to open and copy, and to save where their app saves files, so it says
+  which to keep and leaves their text out of its reply. A coding agent, whose host shows
+  no such list, is told nothing of one.
+
+- **Clover's MCP server comes with skills.** Four say how to use it well:
+  `composing-clover-layouts`, what goes first and what sits beside it;
+  `storytelling-with-clover`, a story whose picture moves as it is read;
+  `styling-clover-layouts`, a site's colors and fonts, and what stays readable; and
+  `exporting-clover-pages`, a page's files, and changing it later. There is nothing to
+  install. An app that reads a server's skills, by the MCP Skills extension, finds them on
+  the server, and any other is handed the one it needs with an answer: a layout
+  `clover_suggest_layout` suggests comes with how to compose one, and a need such as "our
+  colors", "styling" or "exporting" with the skill for it. They are files in the repository
+  too, in `packages/clover/mcp/plugin/skills`, to read or to copy.
+
 ### Changed
+
+- **Layouts from Clover's MCP server look as Clover's templates do.** A layout's title was
+  no larger than its text, every part was one space from the next, and a record's facts
+  ran on as text. Now a title is a heading and larger; what belongs together is closer
+  together, on Clover's golden-ratio scale; a record's facts are rows, each label beside
+  its value where there is room; its credits and links are smaller, in line with the
+  values; the view has the larger share of a `Split` whose panes give no size; and two
+  resources side by side start on one line, however long their titles, farther from each
+  other than from their own words. A box with a ground of its own keeps its words in from
+  the edges. A list or a record beside the view scrolls in its own pane, which the keyboard
+  reaches in every browser, and where a layout has a list under the view, the answer says
+  how to put it beside. Where its title is only in a pane that a phone shuts, it says that,
+  and where to put it. It is so in a conversation, in the code and in a page exported,
+  and on the docs' pages where an agent previews a layout.
+
+  `clover_compose_layout` now answers with a stylesheet, `css`, that its code loads: save
+  it beside the code as `clover-layout.css`, the name the code loads it by.
+  `clover_export_layout` writes that file for every layout of parts, where it did only for
+  one with styles of its own. How words are set is in Clover's cascade layer, so any rule
+  of your page's comes first; the colors and fonts `styling` asks for give way to a class
+  of your page's on the layout, in a stylesheet loaded after it. A space, a size or a color
+  in a layout's own `style` is kept. A
+  `clover-layout.json` you have looks so once it is given back and exported again, but for
+  its spaces where it names the even one earlier versions wrote: the answer says which line
+  to leave out for Clover's. A page already online stays as it is.
+
+  With the skills and the stories above, Clover's MCP command is 70 kB larger, 327 kB gzip,
+  and its service on AWS Lambda as much, 320 kB: 16 kB of that is the MCP SDK's own module
+  for skills, and 8 kB the skills. The page a conversation loads, which holds all of
+  Clover, is 27 kB larger, 1,080 kB gzip, with everything else in this release. Budgets
+  raised (`mcp/build/size-budget.json`): 329,000 B, 322,000 B and 1,082,000 B.
 
 - **An annotation on an SVG shape looks as one on a rectangle does.** Its shape (an
   `SvgSelector`) has a rectangle's lines now, at rest and as it is pointed at, focused or
@@ -108,6 +264,80 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   change.
 
 ### Fixed
+
+- **A height in shares of the window no longer grows a conversation's view without end.** In
+  a layout with a style such as `80vh`, the frame grew to what it held and the box grew with
+  the frame, to millions of pixels. Such a layout now has a window of its own there, and
+  scrolls in it.
+
+- **Parts with no Root load in a conversation.** A Map by itself, or a Canvas, a Timeline,
+  a Scene or Items given a resource of its own, asked its publisher straight from the
+  conversation, which refuses it, so it stayed empty. Clover's MCP server now reads for
+  them as it does for a Root, and the model is told what each shows, or that it could not.
+
+- **In a conversation, a Map or Items by itself says that it could not load.** Where what
+  one was given did not answer, or answered with what is no IIIF, a Map showed the world
+  with nothing on it and Items showed nothing, and neither said why.
+
+- **A Canvas, a Timeline or a Scene by itself shows in the React code written for it.** Each
+  fills what it is in, and nothing gave that a height, so in a page of your own it was 0px
+  tall, whatever height the layout gave it. It is now in a `div` with that height, or the
+  Body's. Compose the layout again for its code, or put the part in a box with a height.
+
+- **In a layout from Clover's MCP server, a Panel, a Map or a Thumbnail given a height keeps
+  to it.** In HTML only its element did, and what it showed ran on over what came next: a
+  link under a Map could not be pressed. A Panel now scrolls inside its height, and a Map
+  and a picture fill theirs, in HTML and in React. A view alone in a box with a height, a
+  `Body` or a `Canvas` say, now fills that box, where in a conversation it was as tall as
+  the Body and ran past it.
+
+- **A view is never left with no room.** In a layout from Clover's MCP server, a `Body` told
+  to fill what is left of a column (`flex: 1`), or to be a share of it (`height: "100%"`),
+  had no height at all where nothing gave the column one, and a picture in a narrow row was
+  squeezed to a strip. Each now keeps a height and a width it can be seen at, and a list in
+  a box with a height scrolls in what the view leaves it. Where a height a layout gave came
+  to nothing, the answer says so.
+
+- **A region framed in the view stays whole.** Gone to by `fitCanvasRect`, by an
+  annotation, a search result or a `Passage`, a region was cropped once the view changed
+  size, as it does in full screen or on a phone turned: the view kept its scale and its
+  middle. It is framed again, until you move the view yourself. The whole of a Canvas gone
+  to by itself is now where the view starts, so Reset has nothing to do. Nothing to change.
+
+- **A model is told a work's credit in full.** The preview's answer cut the required
+  statement at 400 characters, as it does any value, so a page a model wrote words for
+  credited a library with half of it. It is now given whole, up to 2,000.
+
+- **A Root goes back to the Manifest it was given.** Moved to another Manifest and back, as
+  a list of Manifests or a story of several does, it asked for its first by its `id`, which
+  failed where that is no address that answers: one made in the page and given as JSON, or
+  one published at another address. It now shows what it was given, with no request.
+
+- **Underscores inside a word stay, in Markdown.** In an annotation or a `Value` written as
+  Markdown, a file's name (`scan_0282_final.tif`) lost its underscores, the words between
+  them in italics, and two years of birth (`*1760`, `*1797`) set what was between them so.
+  Both now read as CommonMark has them, in what is shown and in the names made from it, for
+  some 0.1 kB gzip more on a page of `<clover-viewer>`.
+
+- **The paragraphs of one text stand apart.** A story, or a record's description, given as
+  HTML with a paragraph each ran on as one block in a conversation and in a page exported.
+
+- **A part with nothing to show is refused, with what to give it.** With `root: false`, a
+  Label, a Metadata or another part that reads its Root was answered `ok` and showed
+  nothing where it was given no value of its own.
+
+- **The code and the files for parts that each name their own resource show that
+  resource.** `clover_compose_layout` and `clover_export_layout` gave each a sample's
+  address beside its own, so a page of two works showed a picture of neither.
+
+- **A layout held to a width keeps it in a conversation.** One centered in its page, or
+  with a width of its own, ran the whole width there. A gradient shows there too, and a
+  line a layout draws with an empty box, which were left out.
+
+- **A layout's own styles hold in the code it is written as.** In HTML, `flexGrow` and
+  other numbers CSS reads bare were given in pixels, and in React, a property named as CSS
+  writes it (`margin-top`) was no code. A page exported as React lost the height it gave a
+  Body, or the size of a pane, to Clover's own.
 
 - **A spread's second page in the Transcript.** With two pages of a book in view, each with
   a text file, `Transcript` showed the first page's and gave no sign of the second's. It
@@ -168,14 +398,15 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   0.3 kB to Document in React, and next to nothing elsewhere.
 
   With the other changes here, budgets raised to the next 50 B over what is measured
-  (`build/size-budget.json`): the Default template 91,650 B gzip, Document 95,750 and the
-  Gallery 35,650; to first view, Default 107,900, Document 116,250, the Gallery 57,600, a
-  Canvas 54,550, a recording 58,350, a Scene 31,500 and a Map 53,600; before what they
-  load on demand, a Canvas 46,950, a recording 30,650, a Scene 21,050 and a Map 28,050;
-  `styles.css` 13,400, `styles/core.css` 8,500, `templates.css` 5,900, `base.css` 19,300
-  and `spacing.css` 4,800; `<clover-viewer>` 144,350, 165,400 in Document and 147,950 in
-  the Gallery, its own entry 119,200; the label, composed and layout pages 39,450, 116,900
-  and 142,250; and a `<clover-canvas>` alone 99,550.
+  (`build/size-budget.json`): the Default template 91,800 B gzip, Document 95,900 and
+  the Gallery 35,700; to first view, Default 108,050, Document 116,400, the Gallery
+  57,650, a Canvas 54,650, a recording 58,450, a Scene 31,500 and a Map 53,650; before
+  what they load on demand, a Canvas 47,050, a recording 30,700, a Scene 21,050 and a
+  Map 28,050; `styles.css` 13,400, `styles/core.css` 8,500, `templates.css` 5,900,
+  `base.css` 19,300 and `spacing.css` 4,800; `<clover-viewer>` 144,800, 165,800 in
+  Document and 148,400 in the Gallery, its own entry 119,300; the elements' entry 6,600;
+  the label, composed and layout pages 39,550, 117,350 and 142,700; and a
+  `<clover-canvas>` alone 99,950.
 
 - **A menu's row in focus is whole in sight.** A Canvas's menu (Annotations, Chapters,
   Views or Captions) scrolls where it is longer than its room, and as the arrow keys moved

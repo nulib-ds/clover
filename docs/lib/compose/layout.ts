@@ -1,4 +1,4 @@
-import { SIDE_SHARE, VIEW_LEAST } from "docs/lib/compose/arrange";
+import { SIDE_SHARE, TO_WRITE, VIEW_LEAST } from "docs/lib/compose/arrange";
 import {
   type PartInfo,
   type PropInfo,
@@ -6,7 +6,14 @@ import {
   findPart,
   findTemplate,
 } from "docs/lib/compose/catalog";
+import { colorNotes } from "docs/lib/compose/contrast";
+import { restyle } from "docs/lib/compose/look";
+import { LISTS, VIEWS, holdsView, once } from "docs/lib/compose/nodes";
 import { wholeOf } from "docs/lib/compose/read-resource";
+import { inRoom, roomNotes } from "docs/lib/compose/room";
+import { structureOf } from "docs/lib/compose/structure";
+import { wordsRead } from "docs/lib/compose/words";
+import { reactProperty } from "docs/lib/live-code";
 
 /**
  * A layout, as the compose helpers take it (AGENTS.md, "Agent tools (WebMCP)"): plain
@@ -63,6 +70,8 @@ export interface ViewerLayout {
   resource?: string;
   /** Or several to compare, each in a Viewer of its own, side by side. */
   resources?: string[];
+  /** A look, as it was asked for (`look.ts`): it goes with the layout, as its code does. */
+  styling?: Record<string, unknown>;
   viewer: { template?: string; props?: Props };
 }
 
@@ -70,6 +79,8 @@ export interface ComposedLayout {
   resource?: string;
   /** Or several to compare, each in a Root of its own (or, alone, its own parts), side by side. */
   resources?: string[];
+  /** A look, as it was asked for (`look.ts`). */
+  styling?: Record<string, unknown>;
   /** The Root's props; `false` for parts drawn alone, with no Root (`Canvas`, `Map`). */
   root?: Props | false;
   parts: LayoutNode[];
@@ -121,23 +132,391 @@ export const MOST_BESIDE = 4;
 export const TITLE_EACH =
   "Side by side, title each resource so they are told apart: a Label given `as`, a heading that fits the page's outline (`h2`).";
 
-/** Whether a layout titles what it shows: a Label drawn as a heading. */
-export const titled = (nodes: LayoutNode[]): boolean =>
-  nodes.some(
-    (node) =>
-      ("part" in node &&
-        node.part === "Label" &&
-        /^h[1-6]$/.test(String(node.props?.as ?? ""))) ||
-      titled(node.children ?? []),
+/**
+ * A layout's parts with the work's title a heading, at `level`, where no Label in them is
+ * one: the first Label of the Manifest's given no element of its own, or, with no Root
+ * (`rooted`), each that titles a view (`titlesAlone`). A heading is how a title looks like
+ * one, and how a screen reader finds it (WCAG 1.3.1). Nothing where a heading is there,
+ * where there is no such Label, or where a Label is all there is, as it titles nothing.
+ */
+export function entitled(
+  parts: LayoutNode[],
+  level: number,
+  rooted = true,
+): LayoutNode[] | undefined {
+  if (titled(parts)) return undefined;
+  const all = nodesOf(parts);
+  const told = inPassages(parts);
+  const first = all.findIndex(
+    (node, at) =>
+      isUnset(node) &&
+      !told.has(at) &&
+      (node.props?.of ?? "manifest") === "manifest",
+  );
+  const titles = rooted ? (first < 0 ? [] : [first]) : titlesAlone(all);
+  if (!titles.length || all.filter((node) => "part" in node).length < 2)
+    return undefined;
+  return withElements(parts, new Set(titles), `h${level}`);
+}
+
+/**
+ * A layout's parts with the title of each of a story's passages a heading, one level under
+ * the layout's own, where the layout gives it no element: the first Label in a Passage that
+ * has none. Nothing where every passage's is as the layout has it.
+ */
+export function passagesTitled(parts: LayoutNode[]): LayoutNode[] | undefined {
+  const all = nodesOf(parts);
+  const told = inPassages(parts);
+  const levels = all.flatMap((node, at) =>
+    isHeading(node) && !told.has(at) ? Number(String(node.props!.as)[1]) : [],
+  );
+  const titles = [...new Set(told.values())].flatMap((passage) => {
+    const within = [...told.keys()].filter((at) => told.get(at) === passage);
+    if (within.some((at) => isHeading(all[at]))) return [];
+    return within.find((at) => isUnset(all[at]) && !all[at].props?.of) ?? [];
+  });
+  return titles.length
+    ? withElements(
+        parts,
+        new Set(titles),
+        `h${Math.min((levels.length ? Math.min(...levels) : 1) + 1, 6)}`,
+      )
+    : undefined;
+}
+
+/**
+ * What is in a story's passages, each node by its place among all in reading order, with
+ * its Passage's: a passage's title is its own, and never the work's.
+ */
+export function inPassages(parts: readonly LayoutNode[]): Map<number, number> {
+  const told = new Map<number, number>();
+  let at = -1;
+  const walk = (nodes: readonly LayoutNode[], passage?: number): void =>
+    nodes.forEach((node) => {
+      at += 1;
+      if (passage !== undefined) told.set(at, passage);
+      walk(node.children ?? [], isPart(node, "Passage") ? at : passage);
+    });
+  walk(parts);
+  return told;
+}
+
+/** A layout's nodes, some of them, each by its place among all in reading order, `as` another element. */
+export function withElements(
+  parts: LayoutNode[],
+  places: ReadonlySet<number>,
+  as: string,
+): LayoutNode[] {
+  let at = -1;
+  const walk = (nodes: LayoutNode[]): LayoutNode[] =>
+    nodes.map((node) => {
+      at += 1;
+      const props = places.has(at) ? { ...node.props, as } : node.props;
+      return {
+        ...node,
+        ...(props && { props }),
+        ...(node.children && { children: walk(node.children) }),
+      };
+    });
+  return walk(parts);
+}
+
+/** Every node of a layout's, in the order they are read. */
+export const nodesOf = (nodes: readonly LayoutNode[]): LayoutNode[] =>
+  nodes.flatMap((node) => [node, ...nodesOf(node.children ?? [])]);
+
+/** The first Manifest a story's passages name, by its address, in the order they are read. */
+const firstWork = (parts: readonly LayoutNode[]): string | undefined =>
+  nodesOf(parts)
+    .filter((node) => isPart(node, "Passage"))
+    .map(({ props }) => String(props?.manifestId ?? "").trim())
+    .find((address) => ADDRESS.test(address));
+
+/** Where each of them is, as an issue says it (`parts[0].children[1]`), in that order. */
+export const placesOf = (
+  nodes: readonly LayoutNode[],
+  at = "parts",
+): string[] =>
+  nodes.flatMap((node, index) => [
+    `${at}[${index}]`,
+    ...placesOf(node.children ?? [], `${at}[${index}].children`),
+  ]);
+
+/** Whether a node is a Label given no element of its own. */
+const isUnset = (node: LayoutNode) =>
+  "part" in node && node.part === "Label" && node.props?.as === undefined;
+
+/**
+ * The Labels that title what is shown with no Root, where each is given its `label`: the
+ * one there is, or, of several, that over each view, in the order they are read; or
+ * under it, where a layout opens on a view. So two works side by side are each titled,
+ * and a caption is none. Each by its place in that order.
+ */
+function titlesAlone(all: LayoutNode[]): number[] {
+  const isView = (node?: LayoutNode) =>
+    node !== undefined &&
+    "part" in node &&
+    (VIEWS.has(node.part) || node.part === "Items" || node.part === "Map");
+  const isLabel = (node: LayoutNode) =>
+    isUnset(node) && node.props?.label !== undefined;
+  const order = [...all.keys()].filter(
+    (at) => isView(all[at]) || isLabel(all[at]),
+  );
+  const labels = order.filter((at) => isLabel(all[at]));
+  const beside = isView(all[order[0]]) ? -1 : 1;
+  return labels.length > 1
+    ? order.filter(
+        (at, index) => isLabel(all[at]) && isView(all[order[index + beside]]),
+      )
+    : labels;
+}
+
+/** Whether a layout titles what it shows: a Label drawn as a heading, in no passage. */
+export const titled = (nodes: LayoutNode[]): boolean => {
+  const told = inPassages(nodes);
+  return nodesOf(nodes).some((node, at) => isHeading(node) && !told.has(at));
+};
+
+/** Whether a node is a title drawn as one: a Label given a heading's element. */
+const isHeading = (node: LayoutNode): boolean =>
+  "part" in node &&
+  node.part === "Label" &&
+  /^h[1-6]$/.test(String(node.props?.as ?? ""));
+
+/** A style by its names in React, whatever it is given as. */
+const styleIn = ({ props }: { props?: Props }) =>
+  (props?.style ?? {}) as Record<string, unknown>;
+
+/** Whether a box is held to a height, so what is in it scrolls there. */
+const isHeld = (node: LayoutNode) =>
+  Object.keys(styleIn(node)).some((name) =>
+    /^(overflow|(max-?)?(height|block-?size))/i.test(name),
   );
 
-/** The parts that show a view: the Body, and what it draws with. */
-const VIEWS = new Set(["Body", "Canvas", "Timeline", "Scene"]);
+/** Whether a view stays in sight as the page scrolls: it, or a box around it, sticks. */
+const sticks = once(
+  (node): boolean =>
+    holdsView(node) &&
+    (/sticky|fixed/.test(String(styleIn(node).position ?? "")) ||
+      (node.children ?? []).some(sticks)),
+);
 
-/** Whether a node is, or holds, a view. */
-export const holdsView = (node: LayoutNode): boolean =>
-  ("part" in node && VIEWS.has(node.part)) ||
-  (node.children ?? []).some(holdsView);
+/** The first of Clover's lists a node is, or holds in no box held to a height. */
+const listIn = once((node): string | undefined =>
+  isHeld(node)
+    ? undefined
+    : "part" in node && LISTS.has(node.part)
+      ? node.part
+      : node.children?.map(listIn).find(Boolean),
+);
+
+/** Whether what a style's box holds is side by side: a flex row, or columns of a grid. */
+const isRow = (style: Record<string, unknown>) => {
+  const said = (name: string) => String(style[name] ?? "");
+  // A function's own commas and spaces are none of the columns': `minmax(0, 1fr)` is one.
+  const columns = said("gridTemplateColumns").replace(/\([^()]*\)/g, "");
+  return /(^|-)grid$/.test(said("display"))
+    ? /repeat|\S\s+\S/.test(columns) ||
+        /column/.test(said("gridAutoFlow")) ||
+        "gridTemplateAreas" in style
+    : /(^|-)flex$/.test(said("display")) &&
+        !/^column/.test(said("flexDirection"));
+};
+
+/** A Split as it is written, with what is in its two panes. */
+const splitWritten = (first: string, second: string) =>
+  `{ "part": "Split", "children": [{ "part": "SplitPane", "children": [${first}] }, { "part": "SplitHandle" }, { "part": "SplitPane", "props": { "size": "${SIDE_SHARE.size}" }, "children": [${second}] }] }.`;
+
+/**
+ * What a layout is told where one of Clover's lists is under the view, or in a row of the
+ * layout's own beside it: the view goes out of sight as an entry far down the list is
+ * picked, since only a pane of a Split is as tall as the view and scrolls in itself, as
+ * the list does in Clover's templates. It is said, and never changed: a short list may be
+ * well where it is.
+ */
+const listNote = (list: string, view: string, row: boolean) =>
+  `${list} is ${row ? `in a row beside ${view}` : `under ${view}`}, so where the list is long the view goes out of sight as an entry is picked. A Split sets the two in panes, as Clover's templates do: the list scrolls beside the view, and opens over it where the two do not fit. ${splitWritten(`{ "part": "${view}" }`, `{ "part": "${list}" }`)}`;
+
+function listNotes(layout: Layout): Issue[] {
+  if ("viewer" in layout) return [];
+  let note: Issue | undefined;
+  const read = (
+    props: Props | undefined,
+    nodes: readonly LayoutNode[],
+    where: string,
+  ) => {
+    const row = isRow(styleIn({ props }));
+    const at = nodes.findIndex((node) => holdsView(node) && !sticks(node));
+    // Over the view, a list pushes it down, and is as the page has it; beside it, either.
+    const lists = nodes.filter(
+      (node, index) => !holdsView(node) && (row || index > at),
+    );
+    const view = at < 0 ? undefined : viewIn([nodes[at]]);
+    const list = lists.map(listIn).find(Boolean);
+    if (view && list && !note)
+      note = { level: "note", at: where, says: listNote(list, view, row) };
+    nodes.forEach((node, index) => {
+      // A Split's panes, and a Panel's tabs, are each by itself.
+      const apart = "part" in node && ["Split", "Panel"].includes(node.part);
+      if (!apart)
+        read(node.props, node.children ?? [], `${where}[${index}].children`);
+    });
+  };
+  read(layout.root || undefined, layout.parts, "parts");
+  return note ? [note] : [];
+}
+
+/**
+ * What a layout is told where its title is only in a pane a narrow window shuts, so a
+ * phone's page has none in sight, or for a screen reader to find, until the pane's toggle
+ * is pressed.
+ */
+export const TITLE_IN_PANE =
+  "The title is in a pane beside the view, which a phone shuts until its toggle is pressed, so the page there has no title in sight. Put the Label over the Split, or over the view in the view's own pane, where every window shows it.";
+
+/**
+ * Whether a pane floats over a Split's others where they do not fit, shut until its toggle
+ * opens it: one with a size, or that holds a Panel, but never the view's, unless its
+ * `float` says otherwise (`SplitPane`).
+ */
+const floats = (pane: LayoutNode): boolean => {
+  if (!("part" in pane) || pane.part !== "SplitPane") return false;
+  const { float, size } = pane.props ?? {};
+  if (float !== undefined) return !["never", "false"].includes(String(float));
+  const holdsPanel = nodesOf([pane]).some(
+    (node) => "part" in node && node.part === "Panel",
+  );
+  return !holdsView(pane) && (size !== undefined || holdsPanel);
+};
+
+function titleNotes(layout: Layout): Issue[] {
+  if ("viewer" in layout) return [];
+  const all = nodesOf(layout.parts);
+  const places = placesOf(layout.parts);
+  const headings = [...all.keys()].filter((at) => isHeading(all[at]));
+  // With none, the first Label of the work's own is made one (`entitled`).
+  const first = all.findIndex(
+    (node) => isUnset(node) && (node.props?.of ?? "manifest") === "manifest",
+  );
+  const titles = headings.length ? headings : first < 0 ? [] : [first];
+  const panes = [...all.keys()]
+    .filter((at) => floats(all[at]))
+    .map((at) => `${places[at]}.`);
+  const shut = titles.filter((at) =>
+    panes.some((pane) => places[at].startsWith(pane)),
+  );
+  return shut.length && shut.length === titles.length
+    ? [{ level: "note", at: places[shut[0]], says: TITLE_IN_PANE }]
+    : [];
+}
+
+const PASSAGES_APART =
+  "A story's picture stays in sight only where its Passages follow the Body in one list. Put them right after it, with no Split, pane or box of their own, and Clover sets the two side by side, or the picture over the words on a phone.";
+const PASSAGES_ALONE =
+  "A Passage moves the Body's view, and this layout has no Body: put one before the first Passage.";
+
+/**
+ * What a layout is told where its story is not set beside its picture (`told`,
+ * `space.ts`): its passages are in a box of their own, a Split's pane, which a phone shuts,
+ * or a column beside the view that scrolls it out of sight; or there is no view to move.
+ */
+function storyNotes(layout: Layout): Issue[] {
+  if ("viewer" in layout) return [];
+  const find = (
+    nodes: readonly LayoutNode[],
+    where: string,
+  ): string | undefined => {
+    const at = nodes.findIndex((node) => isPart(node, "Passage"));
+    const view = nodes.findIndex(holdsView);
+    if (at >= 0 && (view < 0 || view > at)) return `${where}[${at}]`;
+    return nodes
+      .map((node, index) =>
+        find(node.children ?? [], `${where}[${index}].children`),
+      )
+      .find(Boolean);
+  };
+  const at = find(layout.parts, "parts");
+  return at
+    ? [
+        {
+          level: "note",
+          at,
+          says: layout.parts.some(holdsView) ? PASSAGES_APART : PASSAGES_ALONE,
+        },
+      ]
+    : [];
+}
+
+/** The first view in some nodes, by its part. */
+const viewIn = (nodes: readonly LayoutNode[]): string | undefined =>
+  nodes
+    .map((node) =>
+      "part" in node && VIEWS.has(node.part)
+        ? node.part
+        : viewIn(node.children ?? []),
+    )
+    .find(Boolean);
+
+/** The parts that go from one view of a resource to another, where it has what they list. */
+const GOES_ON: ReadonlySet<string> = new Set([
+  "Annotations",
+  "Collection",
+  "Contents",
+  "Items",
+  "Map",
+  "Next",
+  "Panel",
+  "Passage",
+  "Previous",
+  "Search",
+]);
+
+/** What gives a view content of its own, in place of its Root's. */
+const OWN_CONTENT = ["body", "iiifContent", "src"] as const;
+
+/**
+ * Where a layout shows a view of its one resource and nothing in it goes to another: the
+ * view's place, else nothing. A manuscript was laid out so, its second page where no one
+ * could reach it (2026-12-22). One that names its Canvas shows what was asked for.
+ */
+export function staysAt(layout: Layout): string | undefined {
+  if (
+    isViewer(layout) ||
+    layout.resources ||
+    layout.root === false ||
+    layout.root?.canvasId
+  )
+    return undefined;
+  const all = nodesOf(layout.parts);
+  if (all.some((node) => "part" in node && GOES_ON.has(node.part)))
+    return undefined;
+  const at = all.findIndex(
+    (node) =>
+      "part" in node &&
+      VIEWS.has(node.part) &&
+      !OWN_CONTENT.some((key) => node.props?.[key] !== undefined),
+  );
+  return at < 0 ? undefined : placesOf(layout.parts, "parts")[at];
+}
+
+/**
+ * What a layout's code and files are told where it does. Neither reads its resource, so it
+ * is said of a work with more than one Canvas, as a preview's is of the one it has read: a
+ * newspaper shown with its pages to pick was exported without them (2026-12-23).
+ */
+export const NO_WAY_ON =
+  "Where the work has more than one Canvas, only the first can be seen here: put Items under the Body, as a pager or a strip.";
+
+export function wayOnNotes(layout: Layout): Issue[] {
+  const at = staysAt(layout);
+  const whole = at && layout.resource && wholeOf(layout.resource);
+  const { containers } = (whole && structureOf(whole)) || {};
+  // One given whole is read here, as JSON: with one view, there is no second.
+  const views = containers
+    ? containers.Canvas + containers.Timeline + containers.Scene
+    : undefined;
+  return at && views !== 1 ? [{ level: "note", at, says: NO_WAY_ON }] : [];
+}
 
 /** Props any part or element takes as the page's own: written as HTML writes them. */
 export const OWN_PROPS = ["id", "className", "style"] as const;
@@ -353,6 +732,8 @@ interface PropsCheck {
   elsewhere?: Record<string, string>;
   /** Taken elsewhere in the layout: `iiifContent` is its `resource`. */
   skip?: Record<string, string>;
+  /** What else one may be given for, and how a layout says it (`propHints`). */
+  hints?: Hints;
   /** A part's place: in a Root or alone, for the props it reads in one place only. */
   inRoot?: boolean;
   issues: Issue[];
@@ -394,7 +775,17 @@ function checkProps(props: unknown, check: PropsCheck): Props {
           at: where,
           says: `\`${given}\` ${wrong}`,
         });
-      else checked[given] = value;
+      // A style's names are CSS's as often as React's, and mean the same.
+      else
+        checked[given] =
+          given === "style"
+            ? Object.fromEntries(
+                Object.entries(value as object).map(([name, each]) => [
+                  reactProperty(name),
+                  each,
+                ]),
+              )
+            : value;
       continue;
     }
     if (given === "class") {
@@ -419,6 +810,7 @@ function checkProps(props: unknown, check: PropsCheck): Props {
       continue;
     }
     const info = propNamed(infos, given);
+    const hint = hinted(check.hints ?? [])(given);
     if (!info) {
       const other = check.elsewhere?.[given];
       issues.push({
@@ -426,10 +818,14 @@ function checkProps(props: unknown, check: PropsCheck): Props {
         at: where,
         says: other
           ? `\`${given}\` is ${possessive(other)}: ${whose} does not read it.`
-          : `${whose} has no prop \`${given}\`.${didYouMean(
-              given,
-              infos.map((each) => each.prop),
-            )} Its props: ${[...infos.map((each) => each.prop), ...OWN_PROPS].join(", ")}.`,
+          : `${whose} has no prop \`${given}\`.${
+              hint
+                ? ` ${hint}`
+                : didYouMean(
+                    given,
+                    infos.map((each) => each.prop),
+                  )
+            } Its props: ${[...infos.map((each) => each.prop), ...OWN_PROPS].join(", ")}.`,
       });
       continue;
     }
@@ -445,11 +841,18 @@ function checkProps(props: unknown, check: PropsCheck): Props {
       issues.push({
         level: "error",
         at: where,
-        says: `${possessive(whose)} \`${info.prop}\` ${read.error}`,
+        says: hint ?? `${possessive(whose)} \`${info.prop}\` ${read.error}`,
       });
       continue;
     }
     checked[info.prop] = read.value;
+    // A suggestion has "…" where the page's words go (`storyToTell`, and each `given`).
+    if (read.value === TO_WRITE)
+      issues.push({
+        level: "note",
+        at: where,
+        says: `Its ${info.prop === "manifestId" ? "Manifest's address is" : "words are"} still to write: put ${info.prop === "manifestId" ? "it" : "them"} in place of "${TO_WRITE}".`,
+      });
     const only = readWhere(info);
     if (
       check.inRoot !== undefined &&
@@ -538,6 +941,24 @@ function propsGiven(
  * needs, the code gives it (`wireInsets`, `write.ts`).
  */
 const NEEDS: Record<string, readonly string[]> = { Inset: ["label"] };
+
+/**
+ * A place as a passage's `target` writes it, and as an annotation's does: a Canvas's `id`,
+ * a region of it in its own pixels or a time in seconds, or one of the last two alone.
+ */
+const N = "\\d+(?:\\.\\d+)?";
+const WHERE = `(?:xywh=(?:pixel:)?${N}(?:,${N}){3}|t=${N}(?:,${N})?)`;
+// A region or a time with no `#` before it would be read as a Canvas's `id`.
+const PLACE = new RegExp(
+  `^(?!(?:xywh|t)=)[^#\\s]*(?:#${WHERE}(?:&${WHERE})?)?$`,
+);
+const NOT_A_PLACE =
+  "A Passage's `target` is a region, `#xywh=` and its left edge, top edge, width and height in the Canvas's own pixels, as `#xywh=1200,800,900,600`, with the Canvas's `id` before it where it is not the first; or a time in a recording, as `#t=85`.";
+
+/** The Manifest a passage is about, by its address, where a story is of several works. */
+const ADDRESS = /^https?:\/\/[^\s"<>]+$/i;
+const NOT_A_MANIFEST =
+  "A Passage's `manifestId` is the web address of the Manifest it is about, where a story is of several works, as `https://example.org/manifest.json`. With none, it is about the one the passage before it is, and the first about the layout's `resource`.";
 
 const isPart = (node: LayoutNode, name: string): node is PartNode =>
   "part" in node && node.part === name;
@@ -730,7 +1151,7 @@ function panesOf(
         index ? [{ part: "SplitHandle" }, node] : [node],
       );
     note(
-      `A Split gives a width only to its SplitPanes: ${named(loose)}, in none, ${loose.length > 1 ? "are now each" : "is now"} in one. Write a Split so, a SplitHandle between two panes, a \`size\` on one and the other left to take the rest: { "part": "Split", "children": [{ "part": "SplitPane", "children": [ … ] }, { "part": "SplitHandle" }, { "part": "SplitPane", "props": { "size": "${SIDE_SHARE.size}" }, "children": [ … ] }] }.`,
+      `A Split gives a width only to its SplitPanes: ${named(loose)}, in none, ${loose.length > 1 ? "are now each" : "is now"} in one. Write a Split so, a SplitHandle between two panes, a \`size\` on one and the other left to take the rest: ${splitWritten(" … ", " … ")}`,
     );
   }
   // A handle at the row's edge divides nothing, and its Tip has the page scroll sideways.
@@ -778,7 +1199,11 @@ function checkNodes(
 ): LayoutNode[] {
   if (nodes === undefined) return [];
   if (!Array.isArray(nodes)) {
-    issues.push({ level: "error", at, says: "Children are a list of nodes." });
+    issues.push({
+      level: "error",
+      at,
+      says: `Children are a list of nodes.${typeof nodes === "string" ? ` ${OWN_WORDS}` : ""}`,
+    });
     return [];
   }
   return nodes.flatMap((node, index) => {
@@ -794,13 +1219,65 @@ const CSS_HINT: Hints[number] = [
   'CSS goes in `style`, in its `props`: { "style": { "width": "50%" } }.',
 ];
 
+/**
+ * How a layout says words of the page's own, however they were given: as text among its
+ * nodes, or in an element that is there to hold some (2026-12-22: a model that gave a
+ * paragraph as a `p` was told what elements a layout has, and never where its words go).
+ */
+const OWN_WORDS =
+  'Words of the page\'s own go in a part: a title in a Label, { "part": "Label", "props": { "label": "…", "as": "h1" } }, and a sentence in a Value, { "part": "Value", "props": { "value": "…" } }.';
+
+/** The elements a page writes words in. */
+const FOR_WORDS =
+  /^(p|h[1-6]|span|figcaption|blockquote|q|cite|small|strong|em|b|i|li|dt|dd|a|time|text)$/;
+
+/** The prop a part takes words of the page's own in, in place of the resource's. */
+const ownWordsOf = (part: PartInfo) =>
+  part.props.find(
+    ({ prop, type }) =>
+      type === "data" &&
+      (prop === "value" || (part.name === "Label" && prop === "label")),
+  )?.prop;
+
+/**
+ * Props a part is given for what it takes by another name, or in it (2026-12-22): its own
+ * words, as a Label's are its `label` where every other part's are its `value`; and a
+ * Passage's place, however a preview's annotations or a viewer's own code would say it.
+ */
+const propHints = (part: PartInfo): Hints => {
+  const words = ownWordsOf(part);
+  return [
+    ...(part.name === "Passage"
+      ? ([
+          [
+            /^(target|region|xywh|t|time|canvas|canvasId|selector|place|focus)$/,
+            NOT_A_PLACE,
+          ],
+          [
+            /^(manifest|manifestId|resource|iiifContent|iiif-content|collection|work|source)$/,
+            NOT_A_MANIFEST,
+          ],
+          [
+            /^(title|heading|label|value|text|words|content|body|html|markdown)$/,
+            `Its words go in it, as its \`children\`. ${OWN_WORDS}`,
+          ],
+        ] as Hints)
+      : []),
+    ...(words
+      ? ([
+          [
+            /^(title|heading|label|value|text|words|content|html|markdown)$/,
+            `Words of the page's own are its \`${words}\`.`,
+          ],
+        ] as Hints)
+      : []),
+  ];
+};
+
 /** Keys a node is given for what a layout writes another way. */
 const NODE_HINTS: Hints = [
   CSS_HINT,
-  [
-    /^(text|content|html|markdown|words)$/i,
-    'Words of the page\'s own are a Value: { "part": "Value", "props": { "value": "…" } }.',
-  ],
+  [/^(text|content|html|markdown|words)$/i, OWN_WORDS],
 ];
 
 function checkNode(
@@ -814,7 +1291,7 @@ function checkNode(
     issues.push({
       level: "error",
       at,
-      says: 'A node is an object: { "part": "Body" } or { "element": "aside", "children": […] }.',
+      says: `A node is an object: { "part": "Body" } or { "element": "aside", "children": […] }.${typeof node === "string" ? ` ${OWN_WORDS}` : ""}`,
     });
     return undefined;
   }
@@ -832,7 +1309,7 @@ function checkNode(
       issues.push({
         level: "error",
         at: `${at}.element`,
-        says: `A layout's own elements are ${ELEMENTS.join(", ")}.${didYouMean(node.element, ELEMENTS)}`,
+        says: `A layout's own elements are ${ELEMENTS.join(", ")}.${FOR_WORDS.test(element) ? ` ${OWN_WORDS}` : didYouMean(node.element, ELEMENTS)}`,
       });
       return undefined;
     }
@@ -906,11 +1383,20 @@ function checkNode(
       whose: part.name,
       infos: part.props,
       codeProps: part.codeProps,
+      hints: propHints(part),
       inRoot,
       issues,
     },
     NODE_HINTS,
   );
+  // One that shows a property of the Manifest's reads it from a Root, or is given it.
+  const value = ownWordsOf(part);
+  if (value && !inRoot && props[value] === undefined)
+    issues.push({
+      level: "error",
+      at,
+      says: `${part.name} has nothing to show with no Root to read it from: give it \`${value}\`, or leave out \`root: false\`.`,
+    });
   for (const need of NEEDS[part.name] ?? [])
     if (props[need] === undefined)
       issues.push({
@@ -920,12 +1406,44 @@ function checkNode(
           part.props.find((each) => each.prop === need)?.description ?? ""
         }`.trim(),
       });
+  if (
+    part.name === "Passage" &&
+    props.target !== undefined &&
+    !PLACE.test(String(props.target).trim())
+  )
+    issues.push({
+      level: "error",
+      at: `${at}.props.target`,
+      says: NOT_A_PLACE,
+    });
+  if (
+    part.name === "Passage" &&
+    props.manifestId !== undefined &&
+    props.manifestId !== TO_WRITE &&
+    !ADDRESS.test(String(props.manifestId).trim())
+  )
+    issues.push({
+      level: "error",
+      at: `${at}.props.manifestId`,
+      says: NOT_A_MANIFEST,
+    });
   const children = heldBy(
     part,
     checkNodes(node.children, `${at}.children`, inRoot, part.name, issues),
     `${at}.children`,
     issues,
   );
+  // What was given it did not hold, and that is said already.
+  if (
+    part.name === "Passage" &&
+    !children.length &&
+    !issues.some((each) => each.level === "error" && each.at.startsWith(at))
+  )
+    issues.push({
+      level: "error",
+      at,
+      says: `A Passage is the words read as the view goes to its place, and has none. ${OWN_WORDS}`,
+    });
   return {
     part: part.name,
     ...(Object.keys(props).length && { props }),
@@ -957,12 +1475,68 @@ export const resourceText = (value: unknown): string | undefined => {
   return whole ? JSON.stringify(whole) : value.trim() || undefined;
 };
 
+/**
+ * What is said of a resource given whole whose Canvases have nothing to show: a model that
+ * makes one of several works' Canvases often names them, by `id` alone, as if Clover read
+ * each from where it was published, and what came was an empty box (2026-12-23). A Canvas
+ * may be blank on purpose, for a page that is lost, so it is a note, never an error.
+ */
+const unpaintedNotes = ({ resource, resources }: Layout): Issue[] =>
+  (resources ?? [resource]).flatMap((each, index) => {
+    const says = each && unpainted(each);
+    const at = resources ? `resources[${index}]` : "resource";
+    return says ? [{ level: "note" as const, at, says }] : [];
+  });
+
+const unpainted = (resource: string): string | undefined => {
+  const whole = wholeOf(resource);
+  const { unpainted, containers } = (whole && structureOf(whole)) || {};
+  if (!unpainted || !containers) return undefined;
+  const all = unpainted === containers.Canvas;
+  return `${
+    all
+      ? containers.Canvas === 1
+        ? "Its Canvas has nothing painted on it, so it shows"
+        : `None of its ${containers.Canvas} Canvases has anything painted on it, so each shows`
+      : `${unpainted} of its ${containers.Canvas} Canvases ${unpainted === 1 ? "has nothing painted on it, so it shows" : "have nothing painted on them, so each shows"}`
+  } empty. A Canvas named by its \`id\` is not read from where it was published: give it whole, with its \`items\`, the AnnotationPage whose \`painting\` Annotation holds its picture.`;
+};
+
+/** What a look is asked for by, as a layout's schema and a preview's say it. */
+export const STYLING_SCHEMA = {
+  theme: {
+    enum: ["light", "dark"],
+    description:
+      "Left out, a page is light, or as its `background` is, and a conversation the host's.",
+  },
+  accent: {
+    type: "string",
+    description:
+      "What is chosen or linked, and titles where no ground or text is given: a hex, worn at a step of it where contrast needs one.",
+  },
+  background: {
+    type: "string",
+    description: "The page's own ground, as a site has it: a hex.",
+  },
+  text: { type: "string", description: "Its text's color: a hex." },
+  font: {
+    type: "string",
+    description:
+      "Families, as CSS lists them: an open one (EB Garamond, Inter) is loaded, another shows where a computer has it.",
+  },
+  titleFont: {
+    type: "string",
+    description: "The titles' own, where they have one.",
+  },
+} as const;
+
 /** What a layout takes at its top, as its schema lists it (`layoutSchema`). */
 export const LAYOUT_TAKES: Record<string, string> = {
   resource: "",
   resources: "",
   viewer: "",
   root: "",
+  styling: "",
   parts: "",
 };
 
@@ -973,8 +1547,8 @@ const LAYOUT_HINTS: Hints = [
     'It goes in `viewer`: { "viewer": { "template": "Document" } }.',
   ],
   [
-    /^(styling|theme|look|palette|colou?rs?|accent|fonts?)$/i,
-    'A look is CSS, in the `style` of the Root (`root`) or of the Viewer (its `props`): { "--clover-color-accent": "#4e2a84", "fontFamily": "Georgia, serif" }.',
+    /^(theme|look|palette|colou?rs?|accent|background|text|(title|heading)?[_-]?fonts?)$/i,
+    'A look goes in `styling`: { "accent": "#4e2a84", "font": "Georgia, serif" }.',
   ],
 ];
 
@@ -1011,21 +1585,67 @@ const holdsSome = (value: unknown) =>
   !(typeof value === "object" && !Object.keys(value).length);
 
 /**
+ * What the engine gave every layout's Root before it spaced its parts by how related they
+ * are (4.16.6 and earlier), as a `clover-layout.json` kept since then has it. A space a
+ * layout sets is its own, so this one holds, and is said, with how to have the others.
+ */
+const EVEN: Readonly<Record<string, unknown>> = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "var(--clover-space-m)",
+};
+const evenNotes = (layout: Layout): Issue[] => {
+  const style = "parts" in layout && layout.root && layout.root.style;
+  if (!style || typeof style !== "object" || Array.isArray(style)) return [];
+  const set = Object.entries(style);
+  return set.length === Object.keys(EVEN).length &&
+    set.every(([name, value]) => EVEN[name] === value)
+    ? [
+        {
+          level: "note",
+          at: "root.style",
+          says: "This even `gap` is what earlier versions of Clover gave every layout, and it holds: each part is as far from the next. Leave `root.style` out, and Clover spaces them itself, closer where two belong together.",
+        },
+      ]
+    : [];
+};
+
+/**
  * A layout, checked against Clover's parts, props and templates, and read as its code is.
  * What is given in it that nothing reads is an error at its place (`unread`), so none of
  * it is ever answered as if it had been read. `goes` says where a key given at its top
- * goes, for a tool that takes more beside a layout.
+ * goes, for a tool that takes more beside a layout, and `beside` that what it shows is
+ * given there.
  */
 export function checkLayout(
   input: unknown,
   goes?: (key: string) => string | undefined,
+  beside = false,
 ): Checked {
   const issues: Issue[] = [];
-  const done = (layout?: Layout): Checked => ({
-    ...(layout && { layout }),
-    issues,
-    ok: !issues.some((issue) => issue.level === "error"),
-  });
+  const done = (given?: Layout): Checked => {
+    // Its own words last, once the rest of it is read.
+    const { layout, notes } = given
+      ? wordsRead(given)
+      : { layout: undefined, notes: [] };
+    if (layout)
+      issues.push(
+        ...evenNotes(layout),
+        // A list held to a row's height scrolls in it, and the view stays in sight.
+        ...listNotes(inRoom(layout)),
+        ...roomNotes(layout),
+        ...titleNotes(layout),
+        ...storyNotes(layout),
+        ...unpaintedNotes(layout),
+        ...notes,
+        ...colorNotes(layout),
+      );
+    return {
+      ...(layout && { layout }),
+      issues,
+      ok: !issues.some((issue) => issue.level === "error"),
+    };
+  };
   if (!isObject(input)) {
     issues.push({ level: "error", at: "", says: "A layout is an object." });
     return done();
@@ -1086,9 +1706,21 @@ export function checkLayout(
       resource = undefined;
     }
   }
-  // What the layout shows, as its code reads it: the several, else the one.
-  const shown = () =>
-    resources ? { resources } : { ...(resource && { resource }) };
+  // A look asked for, held to WCAG's contrast as a conversation's is.
+  let styling: Layout["styling"];
+  if (isGiven(input, "styling")) {
+    const worn = restyle(input.styling, (at, says) =>
+      issues.push({ level: "error", at, says }),
+    );
+    for (const says of worn.onPage)
+      issues.push({ level: "note", at: "styling", says });
+    if (worn.styling) styling = input.styling as Record<string, unknown>;
+  }
+  // What the layout shows, as its code reads it: the several, else the one, and its look.
+  const shown = () => ({
+    ...(resources ? { resources } : resource && { resource }),
+    ...(styling && { styling }),
+  });
   const {
     parts: allParts,
     root,
@@ -1198,6 +1830,16 @@ export function checkLayout(
       at: "parts",
       says: `Name a part or more: ${allParts.map((each) => each.name).join(", ")}.`,
     });
+  // A story whose passages say what each is about needs no more to open: on the first.
+  const work = !resource && !resources && !beside && !alone && firstWork(parts);
+  if (work) {
+    resource = work;
+    issues.push({
+      level: "note",
+      at: "resource",
+      says: `It opens on the first work its passages name, ${work}. Give a \`resource\` to open it on another.`,
+    });
+  }
   // In Roots side by side, each is titled: the Viewer titles itself.
   if (resources && !alone && parts.length && !titled(parts))
     issues.push({ level: "note", at: "resources", says: TITLE_EACH });
@@ -1237,7 +1879,7 @@ export function layoutSchema() {
   const props = {
     type: "object",
     description:
-      "Props by React's names (headingLevel), as plain values or JSON; id, className and style (CSS as React writes it) on any.",
+      "Props by React's names (headingLevel), plain or JSON; id, className and style on any. Spaces and type are set: a style is for what is not.",
   };
   return {
     type: "object",
@@ -1266,6 +1908,12 @@ export function layoutSchema() {
         description:
           "The Root's props; false for parts drawn alone, with no Root (Canvas, Timeline, Scene, Map, Value).",
         oneOf: [props, { const: false }],
+      },
+      styling: {
+        type: "object",
+        description:
+          'Its look, only where asked for or suggested: { "accent": "#4e2a84", "font": "EB Garamond, serif" }. Each pair of colors is held to WCAG.',
+        properties: STYLING_SCHEMA,
       },
       parts: {
         type: "array",

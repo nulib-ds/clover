@@ -267,6 +267,43 @@ describe("Items in a Root", () => {
     expect(options[2].tabIndex).toBe(0);
   });
 
+  it("brings its selection into view in a box that scrolls it, but in one a story is read in", async () => {
+    const place = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: Element) {
+        const [top, bottom] = this.matches("section") ? [0, 100] : [1000, 1100];
+        return { top, bottom } as DOMRect;
+      });
+    for (const story of [false, true]) {
+      const scrollBy = vi.fn();
+      const { unmount } = render(
+        <Clover.Root iiifContent={bookJson}>
+          <section
+            data-testid="scrolls"
+            style={{ overflowY: "auto" }}
+            ref={(box) => {
+              if (!box) return;
+              for (const [name, value] of [
+                ["scrollHeight", 2000],
+                ["clientHeight", 100],
+                ["scrollBy", scrollBy],
+              ] as const)
+                Object.defineProperty(box, name, { configurable: true, value });
+            }}
+          >
+            {story && <Clover.Passage>Some of the story.</Clover.Passage>}
+            <Clover.Items layout="grid" />
+          </section>
+        </Clover.Root>,
+      );
+      await screen.findByRole("listbox", { name: "Items" });
+      if (story) expect(scrollBy).not.toHaveBeenCalled();
+      else expect(scrollBy).toHaveBeenCalled();
+      unmount();
+    }
+    place.mockRestore();
+  });
+
   it("names a view with no label by its place", async () => {
     const [first, ...rest] = bookJson.items;
     const unlabeled = {

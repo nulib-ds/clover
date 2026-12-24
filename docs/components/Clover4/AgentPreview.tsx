@@ -2,11 +2,15 @@
 
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 
-import { DrawnLayout, useClover } from "docs/components/Clover4/DrawnLayout";
+import { ClipContext, CodeBlock } from "docs/components/CodeBlock";
+import {
+  Beside,
+  DrawnLayout,
+  useClover,
+} from "docs/components/Clover4/DrawnLayout";
 import { LiveCode } from "docs/components/Clover4/LiveCode";
 import styles from "docs/components/Clover4/ViewerDocs.module.css";
 import { isViewer } from "docs/lib/compose/layout";
-import { BESIDE } from "docs/lib/compose/write";
 import { EXAMPLE, example } from "docs/lib/example";
 import { RESOURCES } from "docs/lib/part-demo-resources";
 import { useMock } from "docs/lib/useMock";
@@ -20,11 +24,11 @@ import {
  * An agent's preview, in a page's first example frame (AGENTS.md, "Agent tools
  * (WebMCP)"): what it is, and the way back to the page's own example, over the layout
  * drawn live and its code in both flavors, as every example on the docs is (`LiveCode`),
- * marked as an example. It draws a checked layout (`docs/lib/compose/preview.ts`) with
- * the package itself (`DrawnLayout.tsx`); resources to compare, the layout once for
- * each, side by side as its code lays them out. Loaded the first time a preview is shown
- * (`PreviewHost.tsx`). Once it has drawn, its resources loaded or found not to, it says
- * so (`previewDrawn`), and the tool that showed it answers.
+ * then the stylesheet either loads, marked as an example. It draws a checked layout
+ * (`docs/lib/compose/preview.ts`) with the package itself (`DrawnLayout.tsx`); resources
+ * to compare, the layout once for each, side by side as its code lays them out. Loaded
+ * the first time a preview is shown (`PreviewHost.tsx`). Once it has drawn, its resources
+ * loaded or found not to, it says so (`previewDrawn`), and the tool that showed it answers.
  */
 
 const noChange = () => {};
@@ -75,13 +79,18 @@ function Drawn({ shown }: { shown: Shown }) {
       <Layout shown={shown} loaded={loaded} url={one!} at={0} hear={hear} />
     );
   return (
-    <div style={BESIDE}>
+    <Beside layout={layout}>
       {several.map((url, at) => (
-        <div key={at}>
-          <Layout shown={shown} loaded={loaded} url={url} at={at} hear={hear} />
-        </div>
+        <Layout
+          key={at}
+          shown={shown}
+          loaded={loaded}
+          url={url}
+          at={at}
+          hear={hear}
+        />
       ))}
-    </div>
+    </Beside>
   );
 }
 
@@ -137,6 +146,27 @@ class Holds extends React.Component<
   }
 }
 
+/** The stylesheet a layout's code loads, its first lines, and the rest by its button. */
+function Stylesheet({ css }: { css: string }) {
+  const lines = css.split("\n");
+  return (
+    <ClipContext value={true}>
+      <CodeBlock lang="css" lines={lines.length}>
+        <pre data-lang="css" tabIndex={0}>
+          <code className="nextra-code language-css">
+            {lines.map((line, at) => (
+              <React.Fragment key={at}>
+                {at > 0 && "\n"}
+                <span>{line || " "}</span>
+              </React.Fragment>
+            ))}
+          </code>
+        </pre>
+      </CodeBlock>
+    </ClipContext>
+  );
+}
+
 export function AgentPreview({ shown }: { shown: Shown }) {
   const id = useId();
   const back = (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -176,6 +206,7 @@ export function AgentPreview({ shown }: { shown: Shown }) {
           values={{}}
           onChange={noChange}
         />
+        {shown.plan.css && <Stylesheet css={shown.plan.css} />}
       </div>
     </div>
   );

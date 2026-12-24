@@ -901,6 +901,53 @@ every rule below.
   server (port 4323, which the suite starts; restart it after changing a stylesheet).
   The docs show them all at `/test/split`, from the same data.
 
+## Passages
+
+`Passage` (`components/Passage/`, `<clover-passage>`; 2026-12-22, Mat: "I'd like one that
+also does a scrolltelly (information load / blog like post)") is some of the page's own
+words and the place in the work they are about, its `target`, as an annotation names one. As
+it is scrolled to, the Root's view goes there (`clover.goTo`), so a story moves its picture
+as it is read. It lays nothing out: the page, or an MCP layout's stylesheet, keeps the Body
+in sight.
+
+- **Which is read** is told from the scroll and never by altering it (`passages.ts`). The
+  line it is read at is the middle of what is in sight (`readingLine`). One near an end may
+  never come to it, so the line goes to the first as the scroll begins and to the last as it
+  ends, no sooner than either needs: one that hurried to the foot had the picture at the last
+  passage while the words before it were still in the middle, on a phone's page. The one at
+  the line, or nearest it, is read (`nearest`), so
+  one in sight is chosen over one gone by, on the way back as on the way down. What scrolls
+  is the page or the nearest box that does (`scrollerOf`). Where something held at its top
+  covers some of it, the picture over its words or a site's header, the page says how much
+  in CSS's own word, `scroll-margin-top` on the Passage, and the line keeps to the middle of
+  what is left.
+- **A story of several works** (2026-12-23) names the Manifest a passage is about, by its
+  address (`manifestId`). One that names none is about the one the passage before it is, in
+  the page's order (`manifestOf`), and the first about the Root's own. `goToManifest` does
+  the moving, so the Root says the work it opens and keeps focus as for any other. It opens
+  at the place at once, and glides from there within the work. The Root's own content always
+  loads first; a work gone by in a fling is never asked for; and one the reader opens beside
+  the story, in a Collection's list, stays until the next passage is come to.
+- **The view waits for the reading to settle** (`SETTLE_MS`), so a fling past several goes
+  to the last alone. It opens on the first at once, and glides from then on (`glide`, a
+  `Target`'s, `core/content-state.ts`), or goes at once where the reader asks for less
+  motion (WCAG 2.3.3).
+- **The scroll is moved at one time alone**: as full screen begins and ends (`turned`).
+  What scrolls changes then, from the page to the Root and back, and each starts at its top,
+  so the words and the view would be back at the first passage. The ones being read are put
+  back where they were, until the browser has done (`KEPT_MS`). A phone turned does nothing:
+  the browser keeps its place, and the view keeps the region whole (below).
+- **What it is in leaves the scroll alone**: Items, which brings the item in view to its
+  middle, does nothing in a box that holds a Passage.
+- **It takes nothing over**: focus stays where it is (2.4.3), a move of the reader's own
+  is left until the next passage, nothing starts to play, and a recording that is playing is
+  left alone (2.2.2). `Root` says each Canvas it moves to, as for any move.
+- The one being read has `data-current`, for a page's own styles. Never dim the others: a
+  passage in sight is being read too (1.4.3).
+- `e2e/specs/passage.spec.ts` holds it in the page and in a box, in both flavors, with the
+  keyboard, over its words in a narrow window, with less motion, and across several works.
+  A new way to scroll goes there.
+
 ## Templates
 
 - `src/templates/<name>/` holds a ready-made layout: `<Name>.tsx`, `<Name>.css` and a
@@ -1687,7 +1734,10 @@ every rule below.
   Canvas applies it with `applyTarget` (`Canvas/fromManifest.ts`, as a standalone Canvas
   does) and consumes it: a region once the Canvas is laid out (`fitCanvasRect` returns
   false until then), a time once its media element is made. The view it opened keeps its
-  placeholder away afterwards.
+  placeholder away afterwards. The region stays whole (2026-12-23): the renderer frames it
+  again as the view changes size (`fitBounds`' `stays`, `framed`), a phone turned or full
+  screen, until the view is moved in any way; before, it kept its scale and its middle,
+  and cropped it. All of a Canvas shown alone is `home`, so Reset has nothing to do.
 - Content state is decoded by Clover (`core/content-state.ts`), not `@iiif/helpers`
   (14 kB). `groupViews` must match `@iiif/helpers`' `getManifestSequence`;
   `core/sequence.parity.test.ts` checks that with a Vault used only in the test (the
@@ -2568,8 +2618,10 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   `h1`–`h6`. Levels come from a stack (each heading goes one level under the nearest
   shallower heading before it), so none is skipped. Names built from a `text/markdown`
   body (an `aria-label`, a hotspot's Tip, a menu label) use `markdownToPlainText` from
-  `core/text.ts`, which is small and synchronous. Never use `toPlainText` on raw
-  Markdown.
+  `core/markdown-text.ts`, which is small and synchronous. Never use `toPlainText` on raw
+  Markdown. Both read emphasis where CommonMark does (2026-12-23: a file's name,
+  `scan_0282_final.tif`, lost its underscores to italics), by the same four patterns in
+  each, held to each other by `text.test.ts`, so a name says the words shown.
 - **Content state out.** `clover.getContentState()` builds it from the viewport channel
   (ignoring a region left over from the previous view) or the media time. Every part that
   shows a view reports one as `onContentStateChange` (Mat, 2026-11-01: "templates, body,
@@ -3482,7 +3534,9 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   it reads every page, ended by a `next` that leads back or the caller's `signal`; the
   others keep theirs. `clover.goToManifest(id)` shows a
   member (fetched by `loadManifest`), or `load`s a nested Collection, which then replaces
-  `collection` (there is no way back up yet). With a controlled `manifestId` it only asks
+  `collection` (there is no way back up yet). The content's own Manifest is kept as it came
+  (`own`, 2026-12-23), so it is gone back to with no request: its `id` may be no address
+  that answers, as one made in the page and given as JSON has none. With a controlled `manifestId` it only asks
   (`onManifestChange`), and `Root` hands the id back through `syncManifest`, as `canvasId`
   does with `syncCanvas`. `defaultManifestId` only opens a member first, and the reader
   moves on from it: an element maps an attribute to it, never to `manifestId`, which held

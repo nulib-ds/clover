@@ -165,6 +165,9 @@ export { useRootNameId } from "./i18n/rootName";
 export { ReadMore } from "./ui/ReadMore";
 export { Inset } from "./ui/Inset";
 export type { InsetProps } from "./ui/Inset";
+/** Words of the page's own, and the place in the work the view goes to as they are read. */
+export { Passage } from "./components/Passage/Passage";
+export type { PassageProps } from "./components/Passage/Passage";
 /** A title at a heading level, and past h6, where headings end, the group it names. */
 export { titled } from "./ui/heading";
 export type { Titled } from "./ui/heading";

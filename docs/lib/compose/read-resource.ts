@@ -1,4 +1,9 @@
-import { type Structure, structureOf } from "docs/lib/compose/structure";
+import {
+  type Structure,
+  pagesNamed,
+  structureOf,
+  wordsUnread,
+} from "docs/lib/compose/structure";
 import {
   decodeContentState,
   resolveContentState,
@@ -43,6 +48,15 @@ export interface ReadOptions {
   wait?: number;
   most?: number;
 }
+
+/** What else a structure is read for. */
+export interface StructureOptions extends ReadOptions {
+  /** A need asks for what the work's pages say (`asksForWords`, `suggest.ts`). */
+  words?: boolean;
+}
+
+/** How many of a work's pages of annotations are read for its words: one may be blank. */
+export const MOST_SAMPLED = 3;
 
 /**
  * What a `fetch` given to `readResource` throws to say why it will not read an address,
@@ -279,11 +293,27 @@ export async function firstPageOf(
 
 /**
  * A resource's structure from its JSON, as `readJson` gives it: an AnnotationCollection's
- * by its first page, read first (`firstPageOf`). Nothing for JSON that is no resource
- * Clover shows.
+ * by its first page, read first (`firstPageOf`). Where its words are asked for (`words`)
+ * and it says none, as most libraries' books keep their OCR in pages of annotations they
+ * only name, a few of those are read, as the work was and bounded the same way. One that
+ * could not be is passed over. Nothing for JSON that is no resource Clover shows.
  */
-export async function structureRead(json: unknown, options: ReadOptions = {}) {
-  return structureOf(json, { first: await firstPageOf(json, options) });
+export async function structureRead(
+  json: unknown,
+  { words, ...options }: StructureOptions = {},
+) {
+  const structure = structureOf(json, {
+    first: await firstPageOf(json, options),
+  });
+  if (!words || !structure || !wordsUnread(structure)) return structure;
+  const pages = await Promise.all(
+    pagesNamed(json, MOST_SAMPLED)
+      .filter(isWebAddress)
+      .map((address) => readJson(address, options)),
+  );
+  return structureOf(json, {
+    pages: pages.flatMap((read) => (read.ok ? [read.json] : [])),
+  });
 }
 
 /** What Clover opens, as an answer says it of JSON that is none of it. */
@@ -293,7 +323,7 @@ export const CLOVER_OPENS =
 /** A resource's structure, or why it could not be read. */
 export async function readResource(
   given: unknown,
-  options: ReadOptions = {},
+  options: StructureOptions = {},
 ): Promise<ReadResource> {
   const read = await readJson(given, options);
   if (!read.ok) return read;

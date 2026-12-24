@@ -7,7 +7,9 @@
  * their contrast on the host's (`data-host-ground`), so the host's shows through; and the
  * host's font. Where the host gives no ground, or one they would not keep it on, the
  * page paints its palette's own. A look the conversation asked for comes first
- * (`src/styling.ts`): a palette, an accent, a font. The dark palette is the docs' dark
+ * (`src/styling.ts`): a theme, an accent, a site's own ground and text, a font, and one
+ * for its titles. How a layout's words look, a page's titles, and what a look needs
+ * besides its colors, is `src/sheet.ts` (`viewRules`), which an exported page has too. The dark palette is the docs' dark
  * grays, with the accent at its text step there, and the round controls as the light
  * palette has them (below). Each palette is held to the docs' contrast guide
  * (`/docs/styling/colors`, every row), and `src/styling.ts` holds the colors to these
@@ -69,20 +71,6 @@
   background: transparent;
 }
 
-/*
- * A heading's and a paragraph's room is the layout's to give (below), or Clover's own,
- * never the browser's margins: in Clover's layer, with no specificity, so any rule of
- * Clover's wins. Not in a layer of the page's: the elements put Clover's styles first in
- * the head (`web-components/styles.ts`), so one would come after Clover's and win
- * (2026-12-21: a Canvas's label, in its information, lost the space Clover leaves
- * under it).
- */
-@layer clover {
-  :where(h1, h2, h3, h4, h5, h6, p) {
-    margin: 0;
-  }
-}
-
 html,
 body {
   margin: 0;
@@ -125,39 +113,37 @@ clover-viewer {
 /*
  * A layout of parts has the room a page gives what it holds, a region's inset, which is
  * less on a small screen as Clover's is (`scale.css`). The Viewer has its own, to the
- * frame's edges, alone or side by side.
+ * frame's edges, alone or side by side. It is a block here, as it is on a page of its own
+ * (`pageOf`, `docs/lib/compose/export.ts`), so one held to a width and centered
+ * (`margin: 0 auto`) is as wide as that, where in a column it is only as wide as its words.
  */
 main[data-room] {
-  padding: var(--clover-inset, 1.618rem);
+  --frame-room: var(--clover-inset, 1.618rem);
+  display: block;
+  padding: var(--frame-room);
 }
 
 @media (width < 31rem) {
   main[data-room] {
-    padding: var(--clover-inset, 1rem);
+    --frame-room: var(--clover-inset, 1rem);
   }
 }
 
-/*
- * A layout's parts, one under the next, `m` apart, as Clover's scale has a region's
- * parts (`scale.css`), in a column no wider than the frame (WCAG 1.4.10): in a Root, and
- * in each element of the page's own a layout places (`data-plain`), wherever the layout
- * does not say otherwise in that element's own style. A part with nothing to show for a
- * resource leaves its element empty, and takes no room. A status region is never hidden:
- * the Root's is empty until a move, then says where it led ("Item 2 of 3"), which a
- * screen reader reads only of a region it had already (WCAG 4.1.3); it is out of sight,
- * and takes no room either. Never by `data-layout`: Clover keys its own layouts on it
- * (Items, the Panel and its sections), and this rule, outside Clover's layer, would
- * outweigh them there (2026-12-17: the Panel's sections were a grid, a space between
- * each heading and the next).
- */
-:is(clover-root, [data-plain]):not([hidden]) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: var(--clover-space-m, 1rem);
+/* What the page says over a layout starts where the layout does. */
+main[data-room] > #status:not(:empty) {
+  padding: 0 0 var(--clover-space-m, 1rem);
 }
 
-:is(clover-root, [data-plain]) > :empty:not([role="status"]) {
+/*
+ * A layout's spaces are its own, each in its elements' style (`docs/lib/compose/space.ts`),
+ * so a conversation and the layout's code are spaced alike. A part with nothing to show
+ * for a resource leaves its element empty, and takes no room, nor the space beside it; a
+ * box of the layout's own with nothing in it is a line or a gap it drew, and shows. A
+ * status region is never hidden: the Root's is empty until a move, then says where it led
+ * ("Item 2 of 3"), which a screen reader reads only of a region it had already (WCAG
+ * 4.1.3); it is out of sight, and takes no room either.
+ */
+:is(clover-root, [data-plain]) > :empty:not([role="status"], [data-plain]) {
   display: none;
 }
 
@@ -166,16 +152,33 @@ main[data-room] {
  * places in one resource, and resources (Mat, 2026-12-18: "Yes, number them", then
  * "Number each view"). Its figure, "1 / 2", is the view's name, a Root's or a Viewer's,
  * which Clover adds to each landmark in it ("Items 1 / 2"), or a group's of parts with no
- * Root; assistive technology says it as each view is entered, and it shows over the view
- * as Clover shows a place among many (`Steps.css`): small, semibold and muted, its digits
- * one width. Shown, it is not read again: its text for assistive technology is none.
- * Only the server numbers them so, each the one view in a cell of the engine's grid, an
- * element of the page's own that a layout never puts around a Root or a Viewer.
+ * Root; assistive technology says it as each view is entered, and its cell in the
+ * engine's grid shows it over the view, near to it as a label is, as Clover shows a place
+ * among many (`Steps.css`): small, semibold and muted, its digits one width. Shown, it is
+ * not read again: its text for assistive technology is none.
+ *
+ * It is in room the cell keeps for it, and no row of the cell's: a view may take its rows
+ * from the grid around it (`ROWS`, `space.ts`), and with a row of the cell's over it
+ * Firefox left the space under its title 18 pixels too tall (2026-12-22, Firefox 142).
  */
-[data-plain] > :is(clover-root, clover-viewer)[aria-label]:only-child::before,
-div[data-plain][role="group"][aria-label]::before {
-  content: attr(aria-label);
-  content: attr(aria-label) / "";
+[data-number] {
+  --number-inset: 0px;
+
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  padding-block-start: calc(
+    var(--clover-text-xs, 0.75rem) + var(--clover-space-xs, 0.382rem)
+  );
+}
+
+[data-number]::before {
+  position: absolute;
+  inset-block-start: var(--number-inset);
+  inset-inline-start: var(--number-inset);
+  content: attr(data-number);
+  content: attr(data-number) / "";
   font-size: var(--clover-text-xs, 0.75rem);
   font-weight: 600;
   line-height: 1;
@@ -184,12 +187,16 @@ div[data-plain][role="group"][aria-label]::before {
 }
 
 /*
- * Over a Viewer, which has an inset of its own to the frame's edges: the figure in line
- * with its title, the room over the title the template's header's own.
+ * Over a Viewer (`numbered`, `src/preview.ts`), which has an inset of its own to the
+ * frame's edges: the figure in line with its title, the room over the title the template's
+ * header's own.
  */
-[data-plain] > clover-viewer[aria-label]:only-child::before {
-  display: block;
-  padding: var(--clover-inset, 1.618rem) var(--clover-inset, 1.618rem) 0;
+.numbers-viewer[data-number] {
+  --number-inset: var(--clover-inset, 1.618rem);
+
+  padding-block-start: calc(
+    var(--number-inset) + var(--clover-text-xs, 0.75rem)
+  );
 }
 
 /*
@@ -282,6 +289,63 @@ main[data-beside] {
   > clover-viewer:only-of-type
   > .clover-template-gallery {
   height: var(--frame-tall);
+}
+
+/*
+ * A layout that goes by a window's height, a story whose picture stays in sight or a box
+ * of the page's own as tall as a share of the window, scrolls in one: as tall as a whole
+ * layout is here, or as the frame where the host fixes its height (`windowed.ts`). Focused
+ * by the keyboard, it is ringed inside its edge, which is the frame's.
+ */
+main[data-window] {
+  /* A whole layout's, for one that loads with no Root too, never a smaller one's of several. */
+  --frame-tall: min(clamp(32rem, 100vw, 44rem), var(--frame-most, 100rem));
+
+  position: relative;
+  box-sizing: border-box;
+  max-block-size: var(--frame-tall);
+  overflow-y: auto;
+}
+
+main[data-window="tall"] {
+  block-size: var(--frame-tall);
+}
+
+/*
+ * Its room over and under what it holds scrolls away with it, so what is held at the
+ * window's top is at its edge: in a padding, the words that had passed under a story's
+ * picture showed again over it.
+ */
+main[data-window] {
+  padding-block: 0;
+}
+
+main[data-window]::before,
+main[data-window]::after {
+  content: "";
+  display: block;
+  grid-column: 1 / -1;
+  block-size: var(--frame-room, 0px);
+}
+
+:root[data-fixed-height] main[data-window] {
+  block-size: 100%;
+  max-block-size: none;
+}
+
+main[data-window]:focus-visible {
+  outline: 2px solid
+    var(--clover-color-accent-text, var(--clover-color-accent, #0065c3));
+  outline-offset: -2px;
+}
+
+/* Its window is this one, whatever the frame's height is as it grows to it. */
+main[data-window] .clover-story {
+  --story-window: var(--frame-tall);
+}
+
+:root[data-fixed-height] main[data-window] .clover-story {
+  --story-window: 100vh;
 }
 
 /*

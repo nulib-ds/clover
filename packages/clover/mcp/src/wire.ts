@@ -31,7 +31,7 @@ export const STYLING_KEY = "cloverStyling";
 
 /**
  * A look a conversation asked for, as the app's page wears it: each color as six hex
- * digits, held to WCAG's contrast by the server that resolved it (`restyle.ts`) and
+ * digits, held to WCAG's contrast by the server that resolved it (`look.ts`) and
  * again by the app (`styling.ts`), which wears none of a look that does not hold.
  */
 export interface Styling {
@@ -62,7 +62,26 @@ export interface Styling {
   highContrast?: true;
   /** The page's font: a family or several, as CSS lists them. */
   font?: string;
+  /** Its titles', where they have one of their own. */
+  titleFont?: string;
+  /**
+   * A site's own background and text, where either was asked for, with what Clover mixes
+   * from them, by its colors' own names (`--clover-color-primary`): each pair Clover
+   * shows holds WCAG's contrast (`paletteHolds`).
+   */
+  palette?: Palette;
 }
+
+/** What a background and a text color of a site's own make of Clover's five. */
+export const PALETTE_KEYS = [
+  "primary",
+  "primary-muted",
+  "secondary",
+  "secondary-muted",
+  "secondary-alt",
+] as const;
+
+export type Palette = Record<(typeof PALETTE_KEYS)[number], string>;
 
 /**
  * An accent asked for with no theme, as each palette wears it, so the page wears it in

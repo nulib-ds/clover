@@ -16,8 +16,18 @@ export function markdownToPlainText(markdown: string): string {
       .replace(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/gm, "")
       // Links before emphasis, so an address's `_` is never read as emphasis.
       .replace(/\[([^\]]+)\]\((?:https?:\/\/|mailto:)[^\s)]+\)/g, "$1")
-      .replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, (_, a, b) => a ?? b)
-      .replace(/\*([^*\s][^*]*)\*|_([^_\s][^_]*)_/g, (_, a, b) => a ?? b)
+      // Emphasis where `markdown.ts` shows it, and nowhere else, so a name says the words
+      // shown (WCAG 2.5.3): the same four patterns, held to each other by `text.test.ts`.
+      .replace(/\*\*([^*]+)\*\*/g, "$1")
+      .replace(/\*(?!\s)([^*]*[^*\s(])\*/g, "$1")
+      .replace(
+        /(^|[^\p{L}\p{N}])__(?!\s)([^_]*[^_\s])__(?![\p{L}\p{N}])/gu,
+        "$1$2",
+      )
+      .replace(
+        /(^|[^\p{L}\p{N}_])_(?!\s)([^_]*[^_\s])_(?![\p{L}\p{N}_])/gu,
+        "$1$2",
+      )
       // A backslash's line break, and blank lines, are one line break.
       .replace(/\\\n/g, "\n")
       .replace(/\n\s*\n/g, "\n")

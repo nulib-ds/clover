@@ -31,6 +31,8 @@ const MODULES: Record<string, unknown> = {
   "react/jsx-runtime": jsxRuntime,
   "@nulib/clover": Clover,
   "@nulib/clover/styles.css": {},
+  // The layout's own, which a page saves beside it.
+  "./clover-layout.css": {},
 };
 
 /** The component a layout's React code exports, the module run whole. */

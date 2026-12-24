@@ -1,16 +1,37 @@
 import {
   type Issue,
   type Layout,
-  checkLayout,
   isViewer,
+  nodesOf,
+  inPassages,
+  titled,
+  wayOnNotes,
+  withElements,
 } from "docs/lib/compose/layout";
 import { jsonOf, wholeOf } from "docs/lib/compose/read-resource";
-import { BESIDE, COMPONENT, treeOf } from "docs/lib/compose/write";
+import { marksIn } from "docs/lib/compose/space";
+import {
+  STYLESHEET,
+  declarationsOf,
+  emptyRule,
+  isAccented,
+  fontsOf,
+  lookOf,
+  rulesOf,
+  stylesheetRules,
+} from "docs/lib/compose/stylesheet";
+import {
+  BESIDE,
+  COMPONENT,
+  codeOf,
+  readied,
+  saysTitled,
+  treeOf,
+} from "docs/lib/compose/write";
 import {
   type CodeEntry,
   type CodeNode,
   type CodeTree,
-  type Flavor,
   codeLines,
   cssProperty,
   htmlValue,
@@ -19,6 +40,11 @@ import {
   textOf,
 } from "docs/lib/live-code";
 
+import {
+  PAGE_RULES,
+  layered,
+  layoutRules,
+} from "../../../packages/clover/mcp/src/sheet";
 import { version } from "../../../packages/clover/package.json";
 
 /**
@@ -72,9 +98,6 @@ export type Exported =
       notes: Issue[];
     }
   | { ok: false; issues: Issue[] };
-
-/** The stylesheet's path, which the files that use its classes name. */
-export const STYLESHEET = "clover-layout.css";
 
 /** The page's title where none is given. */
 export const UNTITLED = "Clover";
@@ -132,12 +155,27 @@ function stemOf(node: CodeNode) {
 }
 
 /**
+ * React's parts that set styles on their own element, a Body's height and its Split's
+ * `display`, which no class comes before: what a layout gives them stays in their
+ * `style`, which does. In HTML it is their element's, around the one Clover styles.
+ */
+const STYLED_INLINE = new Set([
+  "Clover.Body",
+  "Clover.Split",
+  "Clover.SplitPane",
+]);
+
+/**
  * The tree with each element's style moved to a class of its own, and the rules that give
  * the classes those styles: `.clover-layout-aside { … }`. A class is added to any the
  * element has already, and named by what the element is, numbered where several are
- * alike.
+ * alike. For React's code, a few keep theirs (`STYLED_INLINE`), and the rest have the
+ * same names.
  */
-function classed(tree: CodeTree): { tree: CodeTree; rules: string[] } {
+function classed(
+  tree: CodeTree,
+  forReact = false,
+): { tree: CodeTree; rules: string[] } {
   const rules: string[] = [];
   const counts = new Map<string, number>();
   const name = (node: CodeNode) => {
@@ -152,8 +190,8 @@ function classed(tree: CodeTree): { tree: CodeTree; rules: string[] } {
       (entry) => entry.value !== undefined,
     );
     let attrs = node.attrs;
-    if (fixed.length) {
-      const own = name(node);
+    const own = fixed.length > 0 && name(node);
+    if (own && !(forReact && STYLED_INLINE.has(node.jsx))) {
       rules.push(
         [
           `.${own} {`,
@@ -185,53 +223,38 @@ function classed(tree: CodeTree): { tree: CodeTree; rules: string[] } {
   return { tree: { ...tree, nodes: tree.nodes.map(walk) }, rules };
 }
 
-/** The views, which hold their room on the page before they have loaded. */
-const VIEWS = new Set([
-  "clover-body",
-  "clover-canvas",
-  "clover-timeline",
-  "clover-scene",
-]);
-
 /**
- * That a part with nothing to show for a resource takes no room, for each that may have
- * nothing, by its element's name: those in the Root or in an element of the page's own,
- * which are spaced apart (`space.ts`). In HTML such a part leaves its element there,
- * empty, and a space on each side of it, where React's leaves nothing. Nothing is said
- * where a layout has no such part.
+ * The stylesheet: the layout's own rules, after a word on what is in it. Its rules for words
+ * give way to the page's; its look, which was asked for, holds in the layout.
  */
-function emptyRule({ nodes }: CodeTree, indent = ""): string[] {
-  const names = new Set<string>();
-  const walk = (node: CodeNode, apart: boolean) => {
-    const part = node.html.startsWith("clover-");
-    if (part && apart && !node.children?.length && !VIEWS.has(node.html))
-      names.add(`${indent}${node.html}:empty`);
-    const own = !part || node.html === "clover-root";
-    node.children?.forEach((child) => walk(child, own));
-  };
-  nodes.forEach((node) => walk(node, false));
-  if (!names.size) return [];
+const stylesheetOf = (rules: string[], layout: Layout) => {
+  const look = lookOf(layout);
   return [
-    `${indent}/* A part with nothing to show takes no room. */`,
-    `${[...names].join(",\n")} {`,
-    `${indent}  display: none;`,
-    `${indent}}`,
-  ];
-}
-
-/** The stylesheet: the layout's own rules, after a word on what it is for. */
-const stylesheetOf = (rules: string[]) =>
-  [
     [
       "/*",
-      " * This layout's own styles, by class: the React, web components and JavaScript",
-      " * files give each element its class. Clover's elements bring their own styles; set",
-      " * Clover's variables here to change its colors, fonts and sizes:",
+      ...(isViewer(layout)
+        ? [
+            " * The Viewer's look, its colors and its fonts, by its class: the React, web",
+            " * components and JavaScript files give it that.",
+          ]
+        : [
+            " * This layout's own styles, by class: the React, web components and JavaScript",
+            " * files give each element its class. How its words are set is in Clover's layer,",
+            " * so a rule of your page's comes before it.",
+            ...(look
+              ? [
+                  " * Its look, its colors and its fonts, gives way to a class of your page's on the",
+                  " * layout, in a stylesheet loaded after this one.",
+                ]
+              : []),
+          ]),
+      " * Clover's variables change its colors, fonts and sizes:",
       ` * ${VARIABLES}`,
       " */",
     ].join("\n"),
     ...rules,
   ].join("\n\n");
+};
 
 /* ── The JavaScript module ──────────────────────────────────────────────────────── */
 
@@ -387,6 +410,12 @@ function groundOf({ nodes }: CodeTree): string[] {
   ];
 }
 
+/** The Gallery's title on a page of its own, whose title it is: the size of a layout's. */
+const GALLERY_TITLE = `/* The Gallery's title is the page's. */
+.clover-template-gallery-title {
+  font-size: clamp(1.618rem, 4.236vw, 2.618rem);
+}`;
+
 /**
  * A whole page that works by itself, opened from a folder or put on any server: Clover's
  * web components from jsDelivr, and the layout's markup in its `main`, its styles where
@@ -394,20 +423,31 @@ function groundOf({ nodes }: CodeTree): string[] {
  * around a layout gives it in a conversation (Clover for MCP servers' `viewer.css`), so
  * the page is what was shown there (Mat, 2026-12-21):
  *
- *   - its font, on `html`, which Clover's text takes (the docs' Fonts page): the
- *     system's, where a page left alone would be in the browser's serif, its lines set
- *     to be read;
- *   - its layout's ground (`groundOf`);
- *   - no margins of the browser's on a title or a paragraph, whose room is the layout's
- *     to give (`space.ts`), or Clover's own: in Clover's layer, with no specificity, so
- *     any rule of Clover's there wins (its styles go first in the head, so a layer of the
- *     page's own would come after them, and win);
+ *   - its look, on `html`, which Clover's text and colors take (`look.ts`): its font,
+ *     the system's where none was asked for, as a page left alone would be in the
+ *     browser's serif, its lines set to be read; and its ground, and a layout's own
+ *     where its `style` says one (`groundOf`);
+ *   - how its titles look, and its layout's words (`sheet.ts`), with no margins of the
+ *     browser's, as the room between is the layout's to give (`space.ts`), or Clover's
+ *     own: in Clover's layer, so any rule of a page's comes first (its styles go first in
+ *     the head, so a layer of the page's own would come after them, and win). The
+ *     layout's title is the page's `h1` (`titling`);
  *   - no room for a part with nothing to show (`emptyRule`);
- *   - the room Clover gives a region (`--clover-inset`) around a layout of parts, in
- *     place of the browser's margin. The Viewer has its own, to the window's edges.
+ *   - the room Clover gives a region (`--clover-inset`) around a layout of parts, and
+ *     more of it where the window has more, in place of the browser's margin. The Viewer
+ *     has its own, to the window's edges, and in Document is as tall as the window; the
+ *     Gallery, a page of pictures and no tool, has the room a layout's page has.
  */
-function pageOf(tree: CodeTree, title: string, viewer: boolean) {
-  const empty = emptyRule(tree, "      ");
+const FALLBACK = ", system-ui, sans-serif";
+
+function pageOf(layout: Layout, title: string) {
+  const tree = treeOf(titling(layout));
+  const look = lookOf(layout);
+  const viewer = isViewer(layout);
+  // The one template whose height is its own, and not what it holds.
+  const template = viewer && !layout.resources && layout.viewer.template;
+  const fills = template === "Document";
+  const empty = emptyRule(tree);
   const markup = textOf(
     codeLines({ ...tree, loaded: true, component: undefined }, [], {}, "html"),
   )
@@ -421,11 +461,17 @@ function pageOf(tree: CodeTree, title: string, viewer: boolean) {
     '    <meta name="viewport" content="width=device-width, initial-scale=1" />',
     `    <title>${escaped(title)}</title>`,
     `    <script src="${CDN_SCRIPT}"></script>`,
+    ...(look ? fontsOf(look) : []).map(
+      (address) => `    <link rel="stylesheet" href="${address}" />`,
+    ),
     "    <style>",
-    "      /* Clover's text takes the page's font: change it here. */",
+    "      /* Clover takes the page's font, and its colors from these: change them here. */",
     "      html {",
-    "        font-family: system-ui, sans-serif;",
-    "        line-height: 1.5;",
+    ...[
+      ...(look ? declarationsOf(look, FALLBACK) : []),
+      ...(look?.font ? [] : [`font-family: ${FALLBACK.slice(2)}`]),
+      "line-height: 1.5",
+    ].map((each) => `        ${each};`),
     ...groundOf(tree).map((each) => `        ${each}`),
     "      }",
     "",
@@ -433,20 +479,50 @@ function pageOf(tree: CodeTree, title: string, viewer: boolean) {
     "        margin: 0;",
     "      }",
     "",
-    "      /* A title's and a paragraph's room is the layout's, not the browser's. */",
-    "      @layer clover {",
-    "        :where(h1, h2, h3, h4, h5, h6, p) {",
-    "          margin: 0;",
-    "        }",
-    "      }",
-    ...(empty.length ? ["", ...empty] : []),
+    layered(
+      [
+        PAGE_RULES,
+        ...(viewer ? [] : [layoutRules(marksIn(layout))]),
+        ...(template === "Gallery" ? [GALLERY_TITLE] : []),
+      ].join("\n\n"),
+      "      ",
+    ),
+    ...[
+      ...(look
+        ? rulesOf(look, { accented: isAccented(layout), fallback: FALLBACK })
+        : []),
+      ...empty,
+    ].flatMap((each) => [
+      "",
+      ...each.split("\n").map((line) => (line ? `      ${line}` : line)),
+    ]),
+    ...(fills
+      ? [
+          "",
+          "      /* The Document template, alone on the page, is as tall as the window. */",
+          "      .clover-template-document {",
+          "        --clover-template-document-height: 100dvh;",
+          "      }",
+        ]
+      : []),
+    ...(template === "Gallery"
+      ? [
+          "",
+          "      /* More room around the Gallery, which has its own, where the window has more. */",
+          "      main {",
+          "        padding: clamp(0rem, 5vw - var(--clover-inset, 1.618rem), 2.618rem);",
+          "      }",
+        ]
+      : []),
     ...(viewer
       ? []
       : [
           "",
-          "      /* The room around the layout, as Clover leaves around its own. */",
+          "      /* The room around the layout, more of it where the window has more. */",
           "      main {",
-          "        padding: var(--clover-inset, 1.618rem);",
+          "        margin-inline: auto;",
+          "        max-inline-size: 90rem;",
+          "        padding: clamp(var(--clover-inset, 1.618rem), 5vw, 4.236rem);",
           "      }",
         ]),
     "    </style>",
@@ -622,32 +698,111 @@ const leftOut = (files: ExportedFile[], alone: boolean): Issue => ({
   says: `Left out ${files.map(({ path }) => path).join(", ")}, to keep the answer short enough to read: clover-layout.json holds the same JSON. To publish it, save it from there under that name${alone ? ", or ask for `json` alone" : ""}.`,
 });
 
+/** A page online, and the layout's own file, kept to change it by (`content/docs/agents/build.mdx`). */
+const ONLINE: readonly string[] = ["html", "json"];
+
 /**
  * What to do where the files are more than an answer holds: each one's size, and the
- * formats that fit when asked for alone. Of `json`, the layout's own file is enough.
+ * formats that fit when asked for alone, each with the stylesheet that comes with it, if
+ * its code loads one. Of `json`, the layout's own file is enough. What makes them long is
+ * a resource given as JSON (`whole`), which could be published, or the layout's own words.
  */
-function tooLong(files: ExportedFile[]): Issue {
+function tooLong(
+  files: ExportedFile[],
+  asked: readonly string[],
+  whole: boolean,
+): Issue {
+  const loadsSheet = new Set<string>(CODE_FORMATS);
   const fits = [...new Set(files.map(({ format }) => format))].filter(
     (format) =>
-      contentOf(files.filter((file) => file.format === format)) <= CONTENT_MOST,
+      (format !== "css" || asked.includes("css")) &&
+      contentOf(
+        files.filter(
+          (file) =>
+            file.format === format ||
+            (file.format === "css" && loadsSheet.has(format)),
+        ),
+      ) <= CONTENT_MOST,
   );
   const sizes = files.map(
     ({ path, content }) => `${path} ${figure(content.length)}`,
   );
+  const online = files.filter(({ format }) => ONLINE.includes(format));
+  const together =
+    online.length === ONLINE.length &&
+    online.length < files.length &&
+    contentOf(online) <= CONTENT_MOST;
+  const how = [
+    fits.length
+      ? `Each of these fits when asked for alone: ${fits.join(", ")}.`
+      : "None fits alone.",
+    together &&
+      "`html` and `json` fit together, and are all a page online needs.",
+    whole
+      ? fits.length
+        ? "Ask for one at a time, or publish the resource and give its address in its place."
+        : "Publish the resource, and give its address in its place."
+      : fits.length
+        ? "Ask for those you need."
+        : "Give the layout fewer words, or tell it as two pages.",
+  ];
   return {
     level: "error",
     at: "formats",
-    says: `These files would hold ${figure(contentOf(files))} characters, more than an answer holds (${figure(CONTENT_MOST)}), as each writes out the resource given as JSON (${sizes.join(", ")}). ${
-      fits.length
-        ? `Each of these fits when asked for alone: ${fits.join(", ")}. Ask for one at a time, or publish the resource and give its address in its place.`
-        : "None fits alone. Publish the resource, and give its address in its place."
-    }`,
+    says: `These files would hold ${figure(contentOf(files))} characters, more than an answer holds (${figure(CONTENT_MOST)}), as each writes out ${whole ? "the resource given as JSON" : "all the layout says"} (${sizes.join(", ")}). ${how.filter(Boolean).join(" ")}`,
   };
 }
 
-/** A layout's code in one flavor, as `clover_compose_layout` writes it. */
-const codeOf = (tree: CodeTree, flavor: Flavor) =>
-  textOf(codeLines({ ...tree, component: COMPONENT }, [], {}, flavor));
+/**
+ * Whether a page of one layout has no heading of its own: nothing on it says what it
+ * shows, as a model leaves out a title it gave the page's tab (2026-12-22). The Viewer
+ * titles itself, and several side by side are said to need one each (`TITLE_EACH`).
+ */
+const untitled = (layout: Layout) =>
+  !isViewer(layout) && !layout.resources && !titled(layout.parts);
+const UNHEADED: Issue = {
+  level: "note",
+  at: "parts",
+  says: "Nothing on index.html titles what it shows: `title` is its tab's alone. A Label before the view is its heading.",
+};
+
+/** The formats whose files load the stylesheet, which comes with any of them. */
+const CODE_FORMATS = ["react", "web-components", "js"] as const;
+
+/**
+ * The layout as a page of its own has it: the title it gives itself, an `h2` as in a page
+ * of someone else's, is that page's `h1`, where it has none. Several works side by side
+ * are each titled, a Root each or with none, and no one of them is the page's.
+ */
+function titling(layout: Layout): Layout {
+  if (isViewer(layout) || layout.resources) return layout;
+  const all = nodesOf(layout.parts);
+  const told = inPassages(layout.parts);
+  const titles = [...all.keys()].filter((at) => {
+    const node = all[at];
+    return (
+      !told.has(at) &&
+      "part" in node &&
+      node.part === "Label" &&
+      node.props?.as === "h2" &&
+      (node.props.of ?? "manifest") === "manifest"
+    );
+  });
+  if (
+    !titles.length ||
+    all.some(({ props }) => props?.as === "h1") ||
+    (layout.root === false && titles.length > 1)
+  )
+    return layout;
+  const parts = withElements(layout.parts, new Set(titles.slice(0, 1)), "h1");
+  // A story's passages follow it up, so no level is passed over.
+  const under = [...told.keys()].filter((at) => all[at].props?.as === "h3");
+  const next = [...told.keys()].some((at) => all[at].props?.as === "h2");
+  return {
+    ...layout,
+    parts: next ? parts : withElements(parts, new Set(under), "h2"),
+  };
+}
 
 /**
  * A layout as an agent gives it, checked and, where it holds, written as the files asked
@@ -668,15 +823,32 @@ export function exportLayout(input: unknown): Exported {
       at: "formats",
       says: `${formats.length ? "Left out" : "No file for"} ${unknown.map((each) => `\`${each}\``).join(", ")}: the formats are ${EXPORT_FORMATS.join(", ")}.`,
     });
-  const checked = checkLayout(rest);
+  const checked = readied(rest);
   if (!formats.length)
     return { ok: false, issues: [...notes, ...checked.issues] };
   if (!checked.ok || !checked.layout)
     return { ok: false, issues: [...checked.issues, ...notes] };
   const layout = checked.layout;
-  notes.unshift(...checked.issues);
-
   const wants = new Set<ExportFormat>(formats);
+  const coded = CODE_FORMATS.some((format) => wants.has(format));
+  // A page Clover writes has the layout's title as its `h1` already (`titling`).
+  const own = titling(layout);
+  const headed =
+    !isViewer(own) &&
+    nodesOf(own.parts).some(({ props }) => props?.as === "h1");
+  notes.unshift(
+    ...checked.issues.flatMap((issue) =>
+      !saysTitled(issue)
+        ? [issue]
+        : !coded
+          ? []
+          : wants.has("html") && headed
+            ? [{ ...issue, says: `${issue.says} In index.html it is.` }]
+            : [issue],
+    ),
+    ...wayOnNotes(layout),
+  );
+
   const tree = treeOf(layout);
   /*
    * With the stylesheet, the files that hold the markup take their styles from it. A
@@ -684,19 +856,16 @@ export function exportLayout(input: unknown): Exported {
    */
   const { tree: withClasses, rules } = classed(tree);
   const empty = emptyRule(tree);
-  const styled = wants.has("css") && rules.length > 0;
+  const sheet = stylesheetRules(layout);
+  const styled = rules.length + sheet.length > 0 && (wants.has("css") || coded);
+  const look = lookOf(layout);
   if (wants.has("css") && !styled)
     notes.push({
       level: "note",
       at: "formats",
       says: `No stylesheet: this layout has no styles of its own, and Clover's elements bring theirs. Clover's variables change its colors, fonts and sizes: ${VARIABLES}`,
     });
-  const marked: CodeTree = styled
-    ? {
-        ...withClasses,
-        imports: [...(withClasses.imports ?? []), `import "./${STYLESHEET}";`],
-      }
-    : tree;
+  const marked = styled ? withClasses : tree;
   const title =
     typeof titled === "string" && titled.trim()
       ? titled.trim().slice(0, TITLE_MOST)
@@ -709,7 +878,7 @@ export function exportLayout(input: unknown): Exported {
       format: "html",
       type: "text/html",
       about: `A whole page that works by itself: open it in a browser, or put it on any server. It loads Clover ${version} from jsDelivr.`,
-      content: `${pageOf(tree, title ?? UNTITLED, isViewer(layout))}\n`,
+      content: `${pageOf(layout, title ?? UNTITLED)}\n`,
     });
     if (!title)
       notes.push({
@@ -717,6 +886,7 @@ export function exportLayout(input: unknown): Exported {
         at: "title",
         says: `index.html is titled "${UNTITLED}": give \`title\`, what the page shows, so its tab and its bookmarks say so.`,
       });
+    if (untitled(layout)) notes.push(UNHEADED);
   }
   if (wants.has("react"))
     files.push({
@@ -724,7 +894,7 @@ export function exportLayout(input: unknown): Exported {
       format: "react",
       type: "text/javascript",
       about: `A React component, its default export: save it, and render <${COMPONENT} />.${styled ? ` It imports ${STYLESHEET}.` : ""}`,
-      content: `${codeOf(marked, "react")}\n`,
+      content: `${codeOf(styled ? classed(tree, true).tree : tree, "react", styled)}\n`,
     });
   if (wants.has("web-components"))
     files.push({
@@ -732,21 +902,20 @@ export function exportLayout(input: unknown): Exported {
       format: "web-components",
       type: "text/html",
       about: `Clover's web components, for a page built with a bundler: the script that loads them, then their markup.${styled ? ` It links ${STYLESHEET}.` : ""}`,
-      content: `${[
-        ...(styled
-          ? [`<link rel="stylesheet" href="${STYLESHEET}" />`, ""]
-          : []),
-        codeOf(marked, "html"),
-      ].join("\n")}\n`,
+      content: `${codeOf(marked, "html", styled)}\n`,
     });
+  // Its class names, the sheet, and the look are one file, whichever code loads it.
   if (styled)
     files.push({
       path: STYLESHEET,
       format: "css",
       type: "text/css",
-      about:
-        "The layout's own styles, by class, which the React, web components and JavaScript files give its elements.",
-      content: `${stylesheetOf([...rules, ...(empty.length ? [empty.join("\n")] : [])])}\n`,
+      about: `The ${isViewer(layout) ? "Viewer's look" : "layout's stylesheet"}, which the React, web components and JavaScript files load: ${
+        isViewer(layout)
+          ? "its colors and its fonts"
+          : `its spaces, and its titles and words, which any rule of the page's own comes before${look ? ", and its look, which a class of the page's on the layout does, in a stylesheet loaded after it" : ""}`
+      }.`,
+      content: `${stylesheetOf([...sheet, ...rules, ...empty], layout)}\n`,
     });
   if (wants.has("js"))
     files.push({
@@ -775,15 +944,21 @@ export function exportLayout(input: unknown): Exported {
     }
 
   if (contentOf(written) > CONTENT_MOST)
-    return { ok: false, issues: [tooLong(written)] };
+    return {
+      ok: false,
+      issues: [
+        tooLong(
+          written,
+          given.formats ? formats : [],
+          (layout.resources ?? [layout.resource]).some((each) => wholeOf(each)),
+        ),
+      ],
+    };
 
-  const installs = ["react", "web-components", "js"] as const;
   return {
     ok: true,
     files: written,
-    ...(installs.some((format) => wants.has(format)) && {
-      install: "npm install @nulib/clover",
-    }),
+    ...(coded && { install: "npm install @nulib/clover" }),
     notes,
   };
 }

@@ -15,10 +15,13 @@ import {
 import {
   describeWork,
   manifestIdFromContentState,
+  OPENS,
+  resourceType,
   RETRIEVED,
   withoutMembers,
   workLines,
 } from "../../src/iiif";
+import { fontFiles, webFonts } from "../../src/fonts";
 import {
   askedHolds,
   groundHolds,
@@ -28,6 +31,7 @@ import {
 import {
   FULL_SCREEN_PARTS,
   noControls,
+  PALETTE_KEYS,
   STYLING_KEY,
   WEB_TOOL,
   type Asked,
@@ -39,7 +43,7 @@ import {
   type DisplayedWork,
   type DisplaySource,
 } from "./displayed";
-import { buildView, viewIn } from "./elements";
+import { LOADS_ALONE, buildView, viewIn } from "./elements";
 import { buildFiles, filesIn, type ListedFile, savedAs } from "./files";
 import {
   type MediaKind,
@@ -52,6 +56,7 @@ import {
 import {
   addressOf,
   type Asks,
+  bytesOf,
   callContents,
   imagesThroughServer,
   NotPassed,
@@ -61,6 +66,7 @@ import {
   throughHost,
   webOrServer,
 } from "./through-server";
+import { isStory, windowOf } from "./windowed";
 
 export const APP_NAME = "Clover IIIF Viewer";
 
@@ -129,6 +135,20 @@ export const couldNotShow = (failed: number, total: number): string =>
     : `The Clover viewer could not show ${failed} of the ${total} resources it was given: Clover says so on the page, in each one's place. ` +
       "A publisher may not let other sites read its resource (CORS), this host may not " +
       "let the viewer load from its address, or it is not IIIF the viewer opens.";
+
+const WHY_NOT =
+  "Their publisher may not let other sites read them (CORS), or they are no longer at " +
+  "this address.";
+
+/**
+ * What the page says where a part by itself could not load what it was given and Clover
+ * says nothing there, as any other part does in its own place: Items shows nothing, and a
+ * Map a map with no places on it.
+ */
+export const NOT_LOADED: Readonly<Record<string, string>> = {
+  "clover-items": `These items could not be loaded. ${WHY_NOT}`,
+  "clover-map": `The places for this map could not be loaded. ${WHY_NOT}`,
+};
 
 /** The most origins a message names of those a host refused the viewer. */
 export const MOST_REFUSED = 4;
@@ -415,9 +435,14 @@ export type ViewerApp = Pick<
 type ViewerElement = HTMLElement & {
   iiifContent: string | Record<string, unknown> | null;
   request: { fetch?: typeof fetch } | null;
+  /** A Canvas's, a Timeline's and a Scene's, whose request is among them. */
+  options?: Record<string, unknown> | null;
 };
 
-/** A Root or a Viewer on the page: what it shows, as its own tracker follows it. */
+/**
+ * A Root or a Viewer on the page, or a part that loads by itself: what it shows, as its
+ * own tracker follows it.
+ */
 interface Shown {
   element: ViewerElement;
   tracker: Displayed;
@@ -429,6 +454,14 @@ interface Shown {
   /** Stop following it, once another result takes its place. */
   stop: () => void;
 }
+
+/** What an element was given to load, as its attribute has it: an address, or JSON. */
+const givenTo = (element: HTMLElement) =>
+  element.getAttribute("iiif-content") ?? "";
+
+/** Whether two addresses are one, `http:` read as the `https:` it is upgraded to. */
+const sameAddress = (one: string, other: string) =>
+  one.replace(/^http:/i, "https:") === other.replace(/^http:/i, "https:");
 
 /** The Gallery's lightbox, which opens a cell of its grid over it (`Lightbox.tsx`). */
 const LIGHTBOX = ".clover-template-gallery > .clover-template-lightbox";
@@ -468,6 +501,15 @@ const followGallery = (
 const HAS_DOWNLOAD = "clover-viewer, clover-panel, clover-about";
 
 type Content = string | Record<string, unknown>;
+
+/** Whether an answer is a resource Clover opens, read from a copy of it. */
+const isIiif = async (response: Response): Promise<boolean> => {
+  try {
+    return OPENS.has(resourceType(await response.clone().json()));
+  } catch {
+    return false;
+  }
+};
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" && !Array.isArray(value)
@@ -694,12 +736,12 @@ export const describeDisplayed = ({
 };
 
 /**
- * Several displayed at once, side by side: how many, then each as it is described alone,
- * in the order they are on the page.
+ * Several displayed at once, side by side or one under another: how many, then each as it
+ * is described alone, in the order they are on the page.
  */
 export const describeSeveral = (displayed: DisplayedWork[]): string =>
   [
-    `The Clover IIIF viewer is currently displaying ${displayed.length} resources side by side, described here in their order.`,
+    `The Clover IIIF viewer is currently displaying ${displayed.length} resources, described here in their order.`,
     ...displayed.map(describeDisplayed),
   ].join("\n\n");
 
@@ -726,7 +768,7 @@ export const toolDescription = (
   const names = all.map(
     (each) => `${name(each)}${byDefault(each) ? ` ${BY_DEFAULT}` : ""}`,
   );
-  return `${DISPLAYED_WORK_DESCRIPTION} Currently displaying ${all.length} side by side: ${names.join("; ")}.`;
+  return `${DISPLAYED_WORK_DESCRIPTION} Currently displaying ${all.length}: ${names.join("; ")}.`;
 };
 
 /** A link out of the frame, which the frame itself may not be allowed to follow. */
@@ -1043,6 +1085,7 @@ export const start = async (
    */
   /** The host has passed an answer of the server's on, whatever it said it does. */
   let heard = false;
+  const passes = () => heard || passesOn() || callsOn();
   const reads = serverAsks(
     throughHost(
       [
@@ -1065,6 +1108,12 @@ export const start = async (
       { said: SERVER_WAIT, trial: TRIAL_WAIT },
     ),
   );
+  /** The first answer passed on: the fonts of the look on the page can be asked for too. */
+  const hears = () => {
+    if (heard) return;
+    heard = true;
+    if (worn) void loadFonts(worn);
+  };
   const asks: Asks = async (address, init) => {
     const origin = originOf(address) ?? "";
     const asked = turn;
@@ -1073,7 +1122,7 @@ export const start = async (
     let changed = false;
     try {
       const passed = await reads(address, init);
-      heard = true;
+      hears();
       if (asked === turn) {
         if (!served.includes(origin)) {
           served = [...served, origin];
@@ -1099,11 +1148,11 @@ export const start = async (
     } catch (error) {
       if (error instanceof NotPassed) {
         // The server's own word that it read nothing is an answer of the server's.
-        if (error.why !== "host") heard = true;
+        if (error.why !== "host") hears();
         // No answer of the server's, before any came: this host is not asked again.
         else if (!heard) deaf = true;
         // A host that never said it passes a request on, and never did, broke no word.
-        const said = error.why !== "host" || heard || passesOn() || callsOn();
+        const said = error.why !== "host" || passes();
         if (said && asked === turn && unread.get(origin) !== error.why) {
           unread.set(origin, error.why);
           changed = true;
@@ -1167,7 +1216,15 @@ export const start = async (
     files.clear();
   };
 
-  /** A Root or a Viewer, followed: its requests kept, and what Clover says of it heard. */
+  /**
+   * A Root or a Viewer, followed: its requests kept, and what Clover says of it heard. A
+   * part that loads by itself (`LOADS_ALONE`) is followed the same way, and sends no word
+   * of whether it shows what it was given, but has it on the page (`data-status`): one
+   * whose resource answered may have nothing of the kind to show, and one whose address
+   * did not may be an image service. Items and a Map alone say nothing where what they
+   * were given cannot be loaded, or is not IIIF, so that says it for them as it answers
+   * (`NOT_LOADED`).
+   */
   const follows = (element: ViewerElement): Shown => {
     const entry: Shown = {
       element,
@@ -1181,14 +1238,66 @@ export const start = async (
       stop: () => undefined,
     };
     const { tracker } = entry;
+    const says = (status: string) => {
+      // An error is on screen until Clover has something shown again.
+      if (status === "error") entry.failed = true;
+      else if (status === "ready") entry.failed = false;
+      tracker.status(status);
+      // That it could not be shown is told too, where no work was displayed before it.
+      publish();
+    };
     // The Gallery's grid, or a cell opened in its lightbox.
-    entry.stop = followGallery(element, tracker);
-    element.request = {
-      fetch: (input, init) => {
-        entry.asked ??= originOf(addressOf(input));
-        return tracker.fetch(input, init);
+    const leave = followGallery(element, tracker);
+    entry.stop = leave;
+    const alone = LOADS_ALONE[element.localName];
+    const unsaid = alone && NOT_LOADED[element.localName];
+    const watched = alone && element.localName !== "clover-items";
+    /** What it was given could not be loaded, whatever it has drawn. */
+    let lost = false;
+    if (watched) {
+      let last: string | null | undefined;
+      const watch = new MutationObserver(() => {
+        const now = element
+          .querySelector("[data-status]")
+          ?.getAttribute("data-status");
+        if (now && now !== last && !lost) says(now);
+        last = now;
+      });
+      watch.observe(element, {
+        attributeFilter: ["data-status"],
+        childList: true,
+        subtree: true,
+      });
+      entry.stop = () => {
+        watch.disconnect();
+        leave();
+      };
+    }
+    const answered = (loaded: boolean) => {
+      lost = !loaded;
+      if (unsaid && lost) say(unsaid);
+      if (lost || !watched) says(lost ? "error" : "ready");
+    };
+    const request = {
+      fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+        const address = addressOf(input);
+        entry.asked ??= originOf(address);
+        const answer = tracker.fetch(input, init);
+        if (!unsaid || !sameAddress(address, givenTo(element))) return answer;
+        try {
+          const response = await answer;
+          answered(response.ok && (await isIiif(response)));
+          return response;
+        } catch (error) {
+          // Let go of before it answered, it is asked for again, or gone.
+          if ((error as Error | undefined)?.name !== "AbortError")
+            answered(false);
+          throw error;
+        }
       },
     };
+    if (alone === "options") element.options = { ...element.options, request };
+    else element.request = request;
     element.addEventListener("clover-content-state-change", (event) => {
       const id = manifestIdFromContentState((event as CustomEvent).detail);
       if (id) tracker.shows(id);
@@ -1201,13 +1310,7 @@ export const start = async (
     // Whether Clover has what it was asked for shown, or an error in its place.
     element.addEventListener("clover-status-change", (event) => {
       const status = asRecord((event as CustomEvent).detail)?.status;
-      if (typeof status !== "string") return;
-      // An error is on screen until Clover has something shown again.
-      if (status === "error") entry.failed = true;
-      else if (status === "ready") entry.failed = false;
-      tracker.status(status);
-      // That it could not be shown is told too, where no work was displayed before it.
-      publish();
+      if (typeof status === "string") says(status);
     });
     return entry;
   };
@@ -1226,6 +1329,22 @@ export const start = async (
     }
   };
 
+  /**
+   * Gives a layout that goes by a window's height one to scroll in (`windowed.ts`): the
+   * page's `main`, which the keyboard reaches there, as the words of a story hold nothing
+   * that takes focus (WCAG 2.1.1).
+   */
+  const scrolls = (elements: HTMLElement[]) => {
+    const height = windowOf(elements);
+    if (height) main.setAttribute("data-window", height);
+    else main.removeAttribute("data-window");
+    if (height === "tall") main.tabIndex = 0;
+    else main.removeAttribute("tabindex");
+    if (isStory(elements)) main.setAttribute("aria-label", "Story");
+    else main.removeAttribute("aria-label");
+    main.scrollTop = 0;
+  };
+
   /** The one Viewer on the page, in its Default template: what fills a frame. */
   const fills = (): ViewerElement | null => {
     const [only] = onPage;
@@ -1238,8 +1357,9 @@ export const start = async (
 
   /**
    * Put on the page what a result asks for, in place of what the last one did: its
-   * elements, the Roots and Viewers among them, and those of the page's own, which the
-   * page's styles lay out where the layout does not say how (`viewer.css`). Those are
+   * elements, the Roots and Viewers among them, the parts that load by themselves, and
+   * those of the page's own, which the page's styles lay out where the layout does not
+   * say how (`viewer.css`). Those are
    * marked `data-plain`, an attribute none of Clover's elements carries: Clover keys its
    * own layouts on `data-layout` (Items, the Panel and its sections), which the page's
    * styles would otherwise reach.
@@ -1248,15 +1368,20 @@ export const start = async (
     elements: HTMLElement[],
     roots: HTMLElement[],
     plain: HTMLElement[] = [],
+    alone: HTMLElement[] = [],
   ) => {
     for (const element of onPage) element.remove();
     for (const { stop } of shown) stop();
     onPage = elements;
     for (const element of plain) element.setAttribute("data-plain", "");
-    shown = roots.map((root) => follows(root as ViewerElement));
-    // A resource given whole, as JSON: Clover asks for nothing of it, so each is told here.
-    for (const { element, tracker } of shown)
-      tracker.reset(element.getAttribute("iiif-content") ?? undefined);
+    shown = [...roots, ...alone].map((each) => follows(each as ViewerElement));
+    // A resource given whole, as JSON, Clover asks for nothing of: each is told of it here.
+    for (const { element, tracker } of shown) {
+      const content = givenTo(element);
+      tracker.reset(content || undefined);
+      if (element.localName === "clover-items" && !originOf(content))
+        tracker.status("ready");
+    }
     for (const root of roots) {
       // A frame has no place of its own to remember a pane's width in.
       if (root.localName === "clover-viewer")
@@ -1265,13 +1390,15 @@ export const start = async (
     withoutDownload(elements);
     withoutFullScreen(elements);
     fills()?.toggleAttribute("fill", fixed);
-    // Several side by side share the frame's width: each is sized for its share.
-    main.toggleAttribute("data-beside", roots.length > 1);
+    // Several side by side share the frame's width: each is sized for its share. A part
+    // that loads by itself beside or under a Root's view, a Map of its places, is no other.
+    main.toggleAttribute("data-beside", (roots.length || alone.length) > 1);
     // The Viewer has an inset of its own; a layout of parts is given the page's.
     main.toggleAttribute(
       "data-room",
       !roots.some((root) => root.localName === "clover-viewer"),
     );
+    scrolls(elements);
     main.append(...elements);
   };
 
@@ -1290,6 +1417,8 @@ export const start = async (
 
   /** Whether the page has been dressed once, which it is as soon as it is connected. */
   let dressed = false;
+  /** The look it wears, of its own or in the host's theme, or none. */
+  let worn: Styling | null = null;
 
   /**
    * The page's look. It follows the host (Mat, 2026-12-11: "Follow Claude's theme",
@@ -1300,9 +1429,10 @@ export const start = async (
    * 2026-12-10: "only switch clover colors/fonts/stylings if requested suggested as part
    * of prompts"): its palette, else the light one where it gives an accent, which was
    * held to that palette's ground; its accent; its font. The palette is the
-   * stylesheet's (`data-theme`); the accent, the text in it and a dark look's fill of a
-   * control under the pointer are Clover's custom properties; the higher-contrast mode
-   * is the attribute every Clover on the page reads; the font is the page's.
+   * stylesheet's (`data-theme`), or a site's own, whose ground the page then paints; its
+   * colors, the accent, the text in it and a dark look's fill of a control under the
+   * pointer are Clover's custom properties; the higher-contrast mode is the attribute
+   * every Clover on the page reads; the font is the page's, and its titles'.
    */
   const dress = () => {
     dressed = true;
@@ -1318,7 +1448,16 @@ export const start = async (
     const theme: Theme =
       look?.theme ?? (look?.accent ? "light" : host.theme) ?? "light";
     root.setAttribute("data-theme", theme);
+    for (const name of PALETTE_KEYS)
+      set(`--clover-color-${name}`, look?.palette?.[name]);
+    set("background", look?.palette?.secondary);
+    set("color", look?.palette?.primary);
+    root.toggleAttribute("data-palette", Boolean(look?.palette));
     set("--clover-color-accent", look?.accent);
+    root.toggleAttribute(
+      "data-accented",
+      Boolean(look?.accent && !look.palette),
+    );
     // In the higher-contrast mode such text takes the text's color, unless one is given.
     set(
       "--clover-color-accent-text",
@@ -1336,11 +1475,18 @@ export const start = async (
         ? `${look.font}, ${OWN_FONT}`
         : host.font && hostFont(host.font),
     );
+    set(
+      "--page-title-font",
+      look?.titleFont && `${look.titleFont}, ${OWN_FONT}`,
+    );
+    worn = look;
+    if (look) void loadFonts(look);
     // The host's ground shows through in the host's own theme, as a browser lays its
     // own backdrop under a frame whose scheme is not its host's, and where Clover's
     // colors keep their contrast on each ground the host gives. Clover's own ground is
     // still what it paints itself, the Body's and a heading's held over what scrolls.
-    const grounds = theme === host.theme ? (host.grounds ?? []) : [];
+    const grounds =
+      theme === host.theme && !look?.palette ? (host.grounds ?? []) : [];
     const stands =
       grounds.length > 0 &&
       grounds.every((value) => {
@@ -1349,6 +1495,39 @@ export const start = async (
       });
     root.toggleAttribute("data-host-ground", stands);
   };
+
+  /** The fonts asked for, each once: its files, by address. */
+  const fonts = new Set<string>();
+
+  /**
+   * The open fonts a look names (`src/fonts.ts`), each file asked of the server, as a
+   * host's policy lets a frame load a font from nowhere it was not told of, and given to
+   * the page as it comes (`FontFace`, of what was read, which asks for nothing). It is the
+   * look's own, so nothing is told of it. One that does not come leaves the next in its
+   * list, as an exported page's would. None is asked for of a host that has not said it
+   * passes a request on, nor passed one yet (`heard`): one that never answers is asked
+   * nothing more, and a font is not worth the work itself.
+   */
+  const loadFonts = (look: Styling) =>
+    passes() &&
+    Promise.all(
+      webFonts(look).flatMap((font) =>
+        fontFiles(font).map(async ({ url, weight }) => {
+          if (fonts.has(url)) return;
+          fonts.add(url);
+          try {
+            const { status, blob } = await reads(url);
+            if (status !== 200) throw new Error(`${status}`);
+            const face = new FontFace(font.name, bytesOf(blob), {
+              weight: `${weight}`,
+            });
+            doc.fonts.add(await face.load());
+          } catch {
+            fonts.delete(url);
+          }
+        }),
+      ),
+    );
 
   /** A result's look, worn until the next says its own: one that says none, the host's. */
   const wear = (styling: Asked | null) => {
@@ -1393,7 +1572,7 @@ export const start = async (
     say("");
     wear(styling);
     viewer = null;
-    place(built.elements, built.roots, built.plain);
+    place(built.elements, built.roots, built.plain, built.alone);
     publish();
     return true;
   };

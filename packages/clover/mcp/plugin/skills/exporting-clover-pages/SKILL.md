@@ -1,0 +1,40 @@
+---
+name: exporting-clover-pages
+description: Give a Clover layout as files for a website that look as it did in the conversation, and change a saved layout later without losing the rest of it. Use it when a person asks for a page, a file, code or a download, or brings back clover-layout.json.
+---
+
+# Export a Clover page
+
+## Export what was shown
+
+Give `clover_export_layout` the `layout` from the last answer, as it is, so that what they saw is what they get. Choose `formats` by where it is going:
+
+| They have                                     | `formats`                                                                           |
+| --------------------------------------------- | ----------------------------------------------------------------------------------- |
+| A website and no developer, or they don't say | `html` and `json`: `index.html`, the whole page, and `clover-layout.json`, its plan |
+| A React project                               | `react`: a component, and the stylesheet it imports                                 |
+| A site built with a bundler                   | `web-components`: the markup, and its stylesheet                                    |
+| A page of their own that adds it by script    | `js`: a module, and its stylesheet                                                  |
+
+Give a `title`. It names the browser's tab, and shows nowhere on the page. The page's heading is its `Label`, in the record's words. Where the person names the page, "call it The Great Wave", use their words for both, with the `Label`'s `label`, or tell them which is which.
+
+## Look it over first
+
+- It has a heading: a `Label` before the view.
+- It has the credit, whole: a `RequiredStatement`.
+- Every Canvas can be reached: `Items`, where there is more than one.
+- A film or a recording with speech has captions. If it has none, say so: WCAG asks for them (1.2.2).
+- Names, dates and captions are the record's own words.
+
+## Hand it over
+
+- Say which file to keep and what each is for: "`index.html` is the page. Put it on your site, or open it to have a look. `clover-layout.json` is its plan. Attach it to a conversation when you want to change the page."
+- Say that the page needs the internet: Clover, its fonts and the pictures come from the web, and the pictures stay with the institutions that hold them.
+- Leave the files' text out of your reply where the app lists them.
+
+## Change it later
+
+- Start from the whole `clover-layout.json`. Change only what was asked, and give all of it back. Never build a new layout from the one part they mention.
+- Show it before you export it, so the person sees the change.
+- Keep the files' names, so the new ones take the place of the old.
+- A layout saved by an earlier Clover keeps its even spaces. The answer's `notes` say which line to leave out for Clover's own.
