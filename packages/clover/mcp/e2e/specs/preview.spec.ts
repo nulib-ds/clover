@@ -2591,6 +2591,117 @@ test.describe("a story that follows the scroll", () => {
       ).toBe(0);
     });
 
+  /** A story of four passages, a link in each, under its title. */
+  const LINKED = {
+    resource: RECORD,
+    parts: [
+      titled,
+      { part: "Body" },
+      ...["John Dee", "the Queen", "her courtiers", "the painter"].map(
+        (who, at) => ({
+          part: "Passage",
+          ...(at && { props: { target: `#xywh=${at * 200},300,500,600` } }),
+          children: [
+            {
+              part: "Value",
+              props: {
+                format: "text/markdown",
+                value: `More of [${who}](https://example.org/${at}), as the painting has it.`,
+              },
+            },
+          ],
+        }),
+      ),
+    ],
+  };
+
+  /*
+   * Back through a story's links by the keyboard, each comes to rest in what the picture
+   * leaves of the window (WCAG 2.4.11). Chromium took one under the picture for one in
+   * sight, and moved nothing (2026-12-24).
+   */
+  for (const where of ["in the conversation", "on the page exported"] as const)
+    test(`keeps the link the keyboard goes to clear of its picture, ${where}`, async ({
+      page,
+      browserName,
+    }) => {
+      if (where === "in the conversation") {
+        await open(page, { preview: { layout: LINKED }, width: 390 });
+        await drawn(page);
+      } else {
+        expect(await exported(page, LINKED, 390)).toEqual([]);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(page.locator("figure.clover-canvas")).toHaveAttribute(
+          "data-status",
+          "ready",
+        );
+      }
+      const view =
+        where === "in the conversation" ? await appFrame(page) : page;
+      const links = view.locator(".clover-passage a");
+      await expect(links).toHaveCount(4);
+      /** How far a link's top is under the foot of what is held over the words. */
+      const clear = (at: number) =>
+        links.nth(at).evaluate((link) => {
+          const held = document.querySelector(".clover-story > *")!;
+          return (
+            link.getBoundingClientRect().top -
+            held.getBoundingClientRect().bottom
+          );
+        });
+      // Safari takes Tab to a link with Option alone.
+      const back = browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab";
+      await links.nth(3).focus();
+      for (const at of [2, 1, 0]) {
+        await page.keyboard.press(back);
+        await expect(links.nth(at)).toBeFocused();
+        await expect.poll(() => clear(at)).toBeGreaterThan(0);
+        await expect(links.nth(at)).toBeInViewport({ ratio: 1 });
+      }
+    });
+
+  /*
+   * A tablet turned, or a page zoomed after it opened. WebKit before Safari 26.5 kept every
+   * `@media` rule as it opened, on a page with a size container and a length in `vh` or
+   * `vw` (its bug 307984), so the picture stayed over the words in a wide window, and held
+   * in one too short for both (WCAG 1.4.10).
+   */
+  test("follows its window as that changes size, on the page it is exported to", async ({
+    page,
+  }) => {
+    expect(await exported(page, LINKED, 390)).toEqual([]);
+    await expect(page.locator("figure.clover-canvas")).toHaveAttribute(
+      "data-status",
+      "ready",
+    );
+    const lies = () =>
+      page.evaluate(() => {
+        const story = document.querySelector(".clover-story")!;
+        const [held, words] = [...story.children].map((each) =>
+          each.getBoundingClientRect(),
+        );
+        return {
+          beside: words.left >= held.right,
+          held: getComputedStyle(story.children[0]).position === "sticky",
+          // A space of Clover's own that its stylesheet has smaller in a narrow window.
+          inset: getComputedStyle(document.querySelector(".clover-layout")!)
+            .getPropertyValue("--clover-inset")
+            .trim(),
+        };
+      });
+    const narrow = { beside: false, held: true, inset: "1rem" };
+    const wide = { beside: true, held: true, inset: "1.618rem" };
+    for (const [width, height, as] of [
+      [390, 844, narrow],
+      [1280, 800, wide],
+      [1280, 300, { ...wide, held: false }],
+      [390, 844, narrow],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(lies).toEqual(as);
+    }
+  });
+
   /*
    * A story of two works: each opens as its passages are come to, and its credit, under the
    * picture, stays in sight with it and is always the one shown.

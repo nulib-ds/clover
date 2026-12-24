@@ -932,13 +932,18 @@ in sight.
   to the last alone. It opens on the first at once, and glides from then on (`glide`, a
   `Target`'s, `core/content-state.ts`), or goes at once where the reader asks for less
   motion (WCAG 2.3.3).
-- **The scroll is moved at one time alone**: as full screen begins and ends (`turned`).
-  What scrolls changes then, from the page to the Root and back, and each starts at its top,
+- **The scroll is moved at two times alone**: for focus (below), and as full screen begins
+  and ends (`turned`). What scrolls changes in full screen, from the page to the Root and back, and each starts at its top,
   so the words and the view would be back at the first passage. The ones being read are put
   back where they were, until the browser has done (`KEPT_MS`). A phone turned does nothing:
   the browser keeps its place, and the view keeps the region whole (below).
 - **What it is in leaves the scroll alone**: Items, which brings the item in view to its
   middle, does nothing in a box that holds a Passage.
+- **What the keyboard's focus lands on is never under the picture** (`keepClear`; WCAG 2.4.11,
+  N97, 2026-12-24). It is brought clear, at once, of what the passage's `scroll-margin-top`
+  says is covered: Chromium takes a link under the picture for one in sight and moves
+  nothing, whatever the link's own margin, and no browser looks at its passage's. After a
+  press nothing moves, until a key is pressed.
 - **It takes nothing over**: focus stays where it is (2.4.3), a move of the reader's own
   is left until the next passage, nothing starts to play, and a recording that is playing is
   left alone (2.2.2). `Root` says each Canvas it moves to, as for any move.
@@ -5059,6 +5064,11 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
   `--clover-overlay-top`, `--clover-overlay-bottom` and `data-overlay-room` on each
   pinned element. A hotspot's Tip uses them to clamp itself into the Body with
   `cqw`/`cqh` (the layer is a size container).
+- A size container costs a page something in Safari before 26.5: with one anywhere, and a
+  length in `vh` or `vw`, every `@media` rule on the page, the host's too, stays as it was
+  when the window changes size (WebKit bug 307984, seen in 26.0 on 2026-12-24). So one is
+  there only while something in it needs it: the two-finger hint, over every Canvas, is one
+  only while it has words (`GestureHint.css`). The overlay layer still is, with hotspots.
 - Round controls are a solid dark fill with white glyphs (`--clover-color-control`,
   `--clover-color-control-glyph`, defaults `#1a1d1e` and `#fff`), in light and dark mode
   alike, and the accent under the pointer or focused. They read no `primary` or

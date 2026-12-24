@@ -16,6 +16,15 @@
   justify-content: center;
   padding: var(--clover-canvas-controls-inset, var(--clover-inset));
   pointer-events: none;
+}
+
+/*
+ * A container for its words, and only while it has them. In Safari before 26.5, one
+ * anywhere in a page whose lengths use the window's (`vh`, `vw`) keeps every `@media` rule
+ * there, the page's own too, as it was when the window changes size (WebKit bug 307984):
+ * empty over every Canvas, this one had a tablet turned keep the layout it opened with.
+ */
+.clover-gesture-hint:not(:empty) {
   container-type: inline-size;
 }
 

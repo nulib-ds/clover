@@ -22,6 +22,25 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   link in running text, as a browser does, so one is told from the words around it where a
   page's reset, such as Tailwind 4's, takes underlines away in a layer before Clover's
   (WCAG 1.4.1). A rule of your page's own for links still comes first.
+- **A link in a story is never left under its picture.** Where a story's picture is held
+  over its words, going back through the links in a `Passage` with Shift+Tab could leave
+  the one in focus wholly under the picture: in Chrome in a layout Clover's MCP server
+  composes, and in every browser in one of your own. What takes the keyboard's focus in a
+  Passage now comes to rest clear of what the Passage's `scroll-margin-top` says is covered
+  (WCAG 2.4.11). A press moves nothing. Nothing to change where your Passages have that
+  margin, as the docs' example has.
+- **A page follows its window in Safari before 26.5.** There, a page with Clover's Canvas
+  and a length in `vh` or `vw` could keep the layout it opened with as a tablet was turned
+  or its window resized: its `@media` rules, yours and Clover's, stayed as they were
+  (WebKit bug 307984). A story, for one, kept its picture over the words in a wide window.
+  Clover's hint for two fingers over a picture brought that on, though empty, and no longer
+  does. Hotspots over a picture still may there, as their popovers are sized by one: Safari
+  26.5 has the fix.
+
+  Budgets raised to the next 50 B over what is measured (`build/size-budget.json`):
+  `base.css` 19,350 B gzip; and, as elements, `<clover-viewer>` 144,900, 148,500 in the
+  Gallery, and the composed page 117,400. `Passage` is 0.2 kB larger, 2.2 kB in React and
+  4.8 kB as an element.
 
 ## [4.17.1] - 2026-12-24
 
