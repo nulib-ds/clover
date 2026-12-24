@@ -127,7 +127,7 @@ Please follow the [contributing guidelines](./.github/CONTRIBUTING.md), and bran
 
 ## License
 
-[MIT License](./LICENSE). Copyright (c) 2026 Northwestern University Libraries.
+[MIT License](./LICENSE). Copyright (c) 2027 Northwestern University Libraries.
 
 ## Credits
 

@@ -1532,7 +1532,7 @@ deadline.
     its "more" linking to the repository's contributors; the two across 61.8% of the
     footer's width (all of it on a phone). No history, and no titles. Under it, `3xl`
     away, that it is MIT licensed and fully open source, the holder as `LICENSE` names
-    it: Northwestern University Libraries, from 2026, and the site's links (Code, the repository,
+    it: Northwestern University Libraries, © 2027, and the site's links (Code, the repository,
     Slack, named so alone and opening `#clover-iiif` on IIIF's Slack, `https://iiif.slack.com/archives/C090ZBQCL77`, Mat,
     2026-10-22 and 2026-10-25, and License;
     never the earlier version, Mat, 2026-10-21), with the
