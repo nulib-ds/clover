@@ -722,6 +722,12 @@ every rule below.
   `data-split-leaving`; its own display and `inert` come back after. A rule that draws a
   pane only `:not([hidden])` takes `[data-split-leaving]` too (Document's aside), and a
   template keeps a pane's content until it is out (`useSlide(shown).mounted`).
+  A slide ends at once where the layout narrows and floats its pane (2026-12-24):
+  `watchToggles` watches `data-float` as it does `hidden`, for a pane still on its way out
+  is in sight and `inert`, so it lay over the page, and one opened there was refused the
+  focus it asks for as it shows (WCAG 2.4.3). `inert` was lifted only after, by the watch,
+  a microtask too late. Held by `e2e/specs/drawer.spec.ts`, with the slide held where it
+  starts.
 - The Tip (inside the handle, last) carries the name, from `splitHandle` or the handle's
   `aria-label`. Presses on it are ignored (`onTip`), and it has `cursor: default`
   (`ui/Tip.css`).
@@ -4014,7 +4020,10 @@ Presentation 4's other containers (2026-10-23), documented on `content/docs/time
   include it in size"), loaded only where the row cannot hold the view's controls, or
   always (`collapseControls`, a placeholder's toggle), so a first view at most widths
   fetches none of it and the stated sizes leave it out; until it arrives the row holds
-  them all. Its class names (`clover-canvas-more`…) are as they were.
+  them all. Focus that was on a control as they stopped fitting is handed on once it has
+  arrived, and only where it was lost by then, to the page or to what is hidden
+  (2026-12-24): moved on meanwhile, to an item or a panel opened over the view, it stays
+  (WCAG 2.4.3). Its class names (`clover-canvas-more`…) are as they were.
   The row runs, left to right, the view's (`VIEW`, `Controls.tsx`: zoom in and out, the
   two turns, reset, full screen) and a placeholder's toggle, then Choice and the
   Canvas's own (the place, annotations, the `i`, at the row's end) (Mat, 2026-11-01:

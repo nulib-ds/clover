@@ -7,11 +7,11 @@
   "sceneOnDemandGzip": 160000,
   "sceneCloverOnDemandGzip": 8300,
   "viewerShellGzip": 1150,
-  "defaultTemplateGzip": 91850,
-  "documentTemplateGzip": 95900,
+  "defaultTemplateGzip": 91900,
+  "documentTemplateGzip": 95950,
   "galleryTemplateGzip": 35700,
-  "defaultTemplateFirstViewGzip": 108050,
-  "documentTemplateFirstViewGzip": 116400,
+  "defaultTemplateFirstViewGzip": 108100,
+  "documentTemplateFirstViewGzip": 116450,
   "galleryTemplateFirstViewGzip": 57650,
   "canvasFirstViewGzip": 54650,
   "timelineFirstViewGzip": 58450,
@@ -33,5 +33,5 @@
   "canvasElementGzip": 99950,
   "documentElementGzip": 165900,
   "galleryElementGzip": 148450,
-  "viewerEntryGzip": 119350
+  "viewerEntryGzip": 119400
 }
