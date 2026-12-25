@@ -9,6 +9,7 @@ import {
 import React, { useState } from "react";
 
 import bookJson from "../../fixtures/iiif-cookbook/0009-book-1.json";
+import tocJson from "../../fixtures/iiif-cookbook/0024-book-4-toc.json";
 import { initCloverI18n } from "../../i18n";
 import * as Clover from "../../index";
 import { stubViewport } from "../Canvas/testing/viewport";
@@ -16,6 +17,7 @@ import { PanelToggle } from "../Panel/PanelToggle";
 import { type SplitFloat, floatsOf } from "./floats";
 import { Split, SplitHandle, SplitPane } from "./Split";
 import { loadOwnFloating } from "./loadFloating";
+import { heedInert } from "./testing/inert";
 
 /*
  * A Split floating its own panes (`floating.ts` has the rules, tested apart): what
@@ -402,6 +404,37 @@ describe("a Split's pane that floats", () => {
     expect(washes()).toHaveLength(1);
     expect(pages.hidden).toBe(true);
   });
+
+  it("takes focus from a bar beside it to its toggle as it comes to float, whichever pane the bar sizes (WCAG 2.4.3)", async () => {
+    width = 1000;
+    render(
+      <Split data-testid="split">
+        <SplitPane min="16rem">Main</SplitPane>
+        <SplitHandle />
+        {/* It needs the most room, so it floats first, from between the others. */}
+        <SplitPane size="22rem" label="Notes" id="notes">
+          Notes
+        </SplitPane>
+        <SplitHandle />
+        <SplitPane size="14rem" label="Pages" id="pages">
+          Pages
+        </SplitPane>
+      </Split>,
+    );
+    const notes = document.getElementById("notes")!;
+    const bars = document.querySelectorAll<HTMLElement>(".clover-split-handle");
+    for (const [n, one] of bars.entries()) {
+      resize(1000);
+      expect(notes).not.toHaveAttribute("data-float");
+      act(() => one.focus());
+      expect(one, `bar ${n}`).toHaveFocus();
+      resize(600);
+      expect(notes).toHaveAttribute("data-float", "over");
+      await waitFor(() => expect(toggleOf(notes)).toHaveFocus());
+      act(() => toggleOf(notes).blur());
+    }
+    expect(document.getElementById("pages")).not.toHaveAttribute("data-float");
+  });
 });
 
 const activeElement = () => document.activeElement as HTMLElement;
@@ -780,6 +813,116 @@ describe("a Split with Clover's parts in its panes", () => {
       "end",
     );
     expect(toggle.closest(".clover-body")).toBeNull();
+  });
+});
+
+/*
+ * With no section left, the Panel went and its pane stayed open over the Body, which was out
+ * of reach with nothing over it, its alert unheard (WCAG 2.1.1, 2.4.3, 4.1.3).
+ */
+describe("a floating pane whose Panel has nothing left to show", () => {
+  let jsdoms: () => void;
+  beforeEach(() => {
+    jsdoms = heedInert();
+  });
+  afterEach(() => jsdoms());
+
+  /** A Body and a sized pane that holds a Panel, over the next resource as `fetch` gives it. */
+  const layout = (
+    iiifContent: Clover.IIIFContent,
+    fetch: () => Promise<Response>,
+    {
+      sections,
+      beside,
+    }: { sections?: Clover.PanelSection[]; beside?: React.ReactNode } = {},
+  ) => (
+    <Clover.Root iiifContent={iiifContent} request={{ fetch }}>
+      <Clover.Split data-testid="split">
+        <Clover.SplitPane min="16rem" data-testid="main">
+          <Clover.Body />
+        </Clover.SplitPane>
+        <Clover.SplitHandle />
+        <Clover.SplitPane size="24rem" data-testid="side">
+          {beside}
+          <div>
+            <Clover.Panel sections={sections} />
+          </div>
+        </Clover.SplitPane>
+      </Clover.Split>
+    </Clover.Root>
+  );
+  const body = () => document.querySelector<HTMLElement>(".clover-body")!;
+  const close = () =>
+    within(side()).getByRole("button", { name: "Close information panel" });
+  /** The pane open over the Body, focus in the Panel. */
+  const opened = async () => {
+    await waitFor(() => expect(toggleOf(side())).not.toBeNull());
+    await open(side());
+    await waitFor(() =>
+      expect(side().querySelector(".clover-panel")).toContainElement(
+        activeElement(),
+      ),
+    );
+    expect(body().closest("[inert]")).not.toBeNull();
+  };
+  const missing = "https://example.org/missing.json";
+
+  it("closes where the next resource fails, focus on the Body's alert", async () => {
+    const fetch = async () => new Response("", { status: 404 });
+    const { rerender } = render(layout(bookJson, fetch));
+    await opened();
+    rerender(layout(missing, fetch));
+    const alert = await screen.findByRole("alert");
+    expect(alert.closest("[inert]")).toBeNull();
+    expect(alert).toHaveFocus();
+    await shut(side());
+  });
+
+  it("stays while the next one loads, focus in it, and closes where that has none of its sections", async () => {
+    let come: (response: Response) => void = () => {};
+    const fetch = () => new Promise<Response>((go) => (come = go));
+    const answer = (json: object, id: string) =>
+      act(async () => come(new Response(JSON.stringify({ ...json, id }))));
+    const sections: Clover.PanelSection[] = ["contents"];
+    const { rerender } = render(layout(tocJson, fetch, { sections }));
+    await opened();
+    rerender(
+      layout("https://example.org/toc.json", fetch, {
+        sections,
+      }),
+    );
+    await waitFor(() => expect(body()).toHaveAttribute("aria-busy", "true"));
+    expect(side()).toHaveAttribute("data-open", "true");
+    expect(close()).toHaveFocus();
+    // One close button, the Panel's, all the while, and no list of tabs with none in it.
+    expect(side().querySelector(".clover-split-close")).toBeNull();
+    expect(within(side()).queryByRole("tablist")).toBeNull();
+    await answer(tocJson, "https://example.org/toc.json");
+    expect(
+      await within(side()).findByRole("tab", { name: "Contents" }),
+    ).toBeVisible();
+    expect(close()).toHaveFocus();
+
+    rerender(layout("https://example.org/book.json", fetch, { sections }));
+    await answer(bookJson, "https://example.org/book.json");
+    await waitFor(() => expect(body()).toHaveAttribute("aria-busy", "false"));
+    expect(body().closest("[inert]")).toBeNull();
+    await waitFor(() => expect(body()).toContainElement(activeElement()));
+    await shut(side());
+  });
+
+  it("stays, with a close button of its own, where it holds something else of the page's", async () => {
+    const fetch = async () => new Response("", { status: 404 });
+    const beside = <p>Hours: 9 to 5</p>;
+    const { rerender } = render(layout(bookJson, fetch, { beside }));
+    await opened();
+    rerender(layout(missing, fetch, { beside }));
+    const own = await within(side()).findByRole("button", { name: "Close" });
+    expect(side()).toHaveAttribute("data-open", "true");
+    expect(side()).toContainElement(activeElement());
+    fireEvent.click(own);
+    await shut(side());
+    expect(await screen.findByRole("alert")).toBeVisible();
   });
 });
 

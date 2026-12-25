@@ -92,15 +92,19 @@ export const ownLength = (size: SplitLength | undefined) =>
     ? undefined
     : cssLength(size);
 
+/** No size remembered: one object, so a Split that reads it again is not drawn again. */
+export const NO_SIZES: Record<string, number> = {};
+
 /** The sizes remembered under a key, by pane. */
-export const readSizes = (storageKey?: string): Record<string, number> => {
-  if (!storageKey || typeof localStorage === "undefined") return {};
+export const readSizes = (storageKey?: string) => {
   try {
-    const stored = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
-    return stored && typeof stored === "object" ? stored : {};
+    const stored = storageKey && JSON.parse(localStorage.getItem(storageKey)!);
+    if (typeof stored === "object" && Object.keys(stored).length)
+      return stored as typeof NO_SIZES;
   } catch {
-    return {};
+    // No storage here (a server, a private window), or nothing under the key to read.
   }
+  return NO_SIZES;
 };
 
 /** Remember the sizes under a key, for the same layout next time. */

@@ -54,6 +54,15 @@ describe("Clover's names in prose, as web components write them", () => {
     expect(webNameOf("defaultNothing", names)).toBeNull();
   });
 
+  it("leaves IIIF's own properties, which the resource has, as IIIF writes them", () => {
+    for (const written of ["navPlace", "viewingDirection"])
+      expect(webNameOf(written, names)).toBeNull();
+    // The element's, set to a value, is its attribute still.
+    expect(webNameOf('viewingDirection="right-to-left"', names)).toBe(
+      'viewing-direction="right-to-left"',
+    );
+  });
+
   it("leaves what the elements have no word for, or write the same", () => {
     for (const written of [
       "Default",

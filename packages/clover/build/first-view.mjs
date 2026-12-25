@@ -49,8 +49,12 @@ const RECIPE =
   /^https:\/\/iiif\.io\/api\/cookbook\/recipe\/([^/]+)\/manifest\.json$/;
 const LOCAL_RECIPES = join(root, "src/fixtures/iiif-cookbook");
 
-/** The plainest resources: an image (written here), MP4 audio, a model, a navPlace point. */
+/**
+ * The plainest resources: an image and a PDF (written here), MP4 audio, a model, a
+ * navPlace point.
+ */
 const IMAGE = `${HERE}/image.json`;
+const REPORT = `${HERE}/report.json`;
 const AUDIO =
   "https://iiif.io/api/cookbook/recipe/0002-mvm-audio/manifest.json";
 const MODEL = `${MOCKS}/esu-shrine/manifest.json`;
@@ -60,17 +64,17 @@ const PAGES_OF = `${MOCKS}/paged/manifest.json`;
 const IMAGE_SERVICE =
   "https://iiif.dc.library.northwestern.edu/iiif/3/1ece48b0-8a49-491d-9f3f-90dc8bcca1ac";
 const [WIDTH, HEIGHT] = [3968, 2685];
-const image = {
+/** A Manifest of one Canvas, `size` its width and height where it has them, painting `body`. */
+const painting = (id, label, body, size) => ({
   "@context": "http://iiif.io/api/presentation/3/context.json",
-  id: IMAGE,
+  id,
   type: "Manifest",
-  label: { en: ["A bus on State Street"] },
+  label: { en: [label] },
   items: [
     {
       id: `${HERE}/canvas/1`,
       type: "Canvas",
-      width: WIDTH,
-      height: HEIGHT,
+      ...size,
       items: [
         {
           id: `${HERE}/canvas/1/page`,
@@ -81,27 +85,37 @@ const image = {
               type: "Annotation",
               motivation: "painting",
               target: `${HERE}/canvas/1`,
-              body: {
-                id: `${IMAGE_SERVICE}/full/600,/0/default.jpg`,
-                type: "Image",
-                format: "image/jpeg",
-                width: WIDTH,
-                height: HEIGHT,
-                service: [
-                  {
-                    id: IMAGE_SERVICE,
-                    profile: "level2",
-                    type: "ImageService3",
-                  },
-                ],
-              },
+              body: { ...body, ...size },
             },
           ],
         },
       ],
     },
   ],
+});
+/** The resources written here, by the path each is served at. */
+const WRITTEN = {
+  "/image.json": painting(
+    IMAGE,
+    "A bus on State Street",
+    {
+      id: `${IMAGE_SERVICE}/full/600,/0/default.jpg`,
+      type: "Image",
+      format: "image/jpeg",
+      service: [
+        { id: IMAGE_SERVICE, profile: "level2", type: "ImageService3" },
+      ],
+    },
+    { width: WIDTH, height: HEIGHT },
+  ),
+  "/report.json": painting(REPORT, "A report", {
+    id: `${HERE}/report.pdf`,
+    type: "Text",
+    format: "application/pdf",
+  }),
 };
+/** The PDF, which its page paints whole: one of the package's own for its tests. */
+const PDF = join(root, "src/fixtures/pdf/tagged.pdf");
 
 /** A part alone, in a box it can fill, as a page gives it one. */
 const boxed = (element) => `<div style="height: 600px">${element}</div>`;
@@ -130,6 +144,7 @@ const REACT = [
     ["Canvas", "canvasFirstViewGzip", IMAGE, "index"],
     ["Timeline", "timelineFirstViewGzip", AUDIO, "index"],
     ["Scene", "sceneFirstViewGzip", MODEL, "index"],
+    ["Pdf", "pdfFirstViewGzip", REPORT, "index"],
     ["Map", "mapFirstViewGzip", PLACE, "map"],
   ].map(([part, key, url, entry]) => [
     `<${part}> alone`,
@@ -184,15 +199,18 @@ const ELEMENTS = [
     ["Canvas", IMAGE],
     ["Timeline", AUDIO],
     ["Scene", MODEL],
-    ["Map", PLACE],
-  ].map(([part, url]) => [
+    ["Pdf", REPORT],
+    // What asks the page's policy whether MapLibre's worker may start comes with the
+    // worker, in a chunk of its own, as a PDF's view asks it too (`core/blob-workers.ts`).
+    ["Map", PLACE, /^blob-workers-/],
+  ].map(([part, url, theirs]) => [
     `<clover-${part.toLowerCase()}> alone`,
     sizes.elementPartsAlone[part],
     "index.mjs",
     boxed(
       `<clover-${part.toLowerCase()} iiif-content="${url}" style="display: block; height: 100%"></clover-${part.toLowerCase()}>`,
     ),
-    { template: false },
+    { template: false, theirs },
   ]),
 ];
 
@@ -201,7 +219,8 @@ const ELEMENTS = [
  * the upgrade step that loads with it (`core/upgrade.ts`, with `keep-fragments.ts`, a
  * chunk of its own since 2026-10-30), which a Presentation 4 resource needs neither of.
  */
-const THEIRS = /^(maplibre-gl|maplibre-gl-worker|maplibre-sheet|worker|hls)-/;
+const THEIRS =
+  /^(maplibre-gl|maplibre-gl-worker|maplibre-sheet|worker|hls|pdfjs)-/;
 const UPGRADER = /^(upgrader|upgrade|keep-fragments)-/;
 // What `sizes.mjs` measures as `gzipSync(…, { level: 9 })`.
 const gzip = (code) => gzipSync(code, { level: 9 }).length;
@@ -348,12 +367,16 @@ function answer(route, strays) {
 
 const server = createServer((request, response) => {
   const path = decodeURIComponent(request.url.split("?")[0]);
-  if (path === "/image.json") {
+  if (WRITTEN[path]) {
     response.writeHead(200, {
       "content-type": TYPES[".json"],
       "access-control-allow-origin": "*",
     });
-    return response.end(JSON.stringify(image));
+    return response.end(JSON.stringify(WRITTEN[path]));
+  }
+  if (path === "/report.pdf") {
+    response.writeHead(200, { "content-type": "application/pdf" });
+    return response.end(readFileSync(PDF));
   }
   if (path === "/" && serving.page) {
     response.writeHead(200, { "content-type": TYPES[".html"] });
@@ -520,7 +543,7 @@ try {
       own;
     report(name, stated, size, counted, styles);
   }
-  for (const [name, stated, entry, markup, { template }] of ELEMENTS) {
+  for (const [name, stated, entry, markup, { template, theirs }] of ELEMENTS) {
     serving = {
       dir: app,
       page: `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>First view</title><script type="module" src="/wc/${entry}"></script></head><body>${markup}</body></html>`,
@@ -530,7 +553,11 @@ try {
     );
     const counted = files.filter((file) => {
       const base = file.split("/").pop();
-      return !THEIRS.test(base) && (template || !UPGRADER.test(base));
+      return (
+        !THEIRS.test(base) &&
+        !theirs?.test(base) &&
+        (template || !UPGRADER.test(base))
+      );
     });
     report(
       name,

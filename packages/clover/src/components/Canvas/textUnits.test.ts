@@ -140,6 +140,24 @@ describe("readTextUnits", () => {
       "features",
     ]);
   });
+
+  /*
+   * Print writes a page's text line by line, as a word at a time is no text to read
+   * (`Download/print.ts`).
+   */
+  it("gives the granularity asked for, where the Canvas's text has it", () => {
+    const both = [
+      at("l1", "line", "The special features", "0,0,300,20"),
+      at("w1", "word", "The", "0,0,50,20"),
+      at("w2", "word", "special", "60,0,100,20"),
+    ];
+    const ids = (annotations: CanvasAnnotation[]) =>
+      readTextUnits(annotations, place, "line").map((unit) => unit.id);
+    expect(ids(both)).toEqual(["l1"]);
+    // Else what it has, as ever: the finest, or text that says none.
+    expect(ids(both.slice(1))).toEqual(["w1", "w2"]);
+    expect(ids([at("a", undefined, "Alone", "0,0,100,10")])).toEqual(["a"]);
+  });
 });
 
 describe("selectedText", () => {

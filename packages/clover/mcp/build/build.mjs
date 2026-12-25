@@ -24,6 +24,7 @@ import { chmod, readFile, rm } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
+import { WITHOUT_PDFJS, withoutPdfJs } from "../../build/pdfjs-stub.mjs";
 import { pageStyles, singleFile } from "./single-file.mjs";
 import { viewerHtml } from "./viewer-html.mjs";
 
@@ -71,7 +72,9 @@ const onwarn = (warning, warn) => {
  * `new URL("../assets/….js", import.meta.url)`): the page has no addresses, so the file
  * joins the build, and the module asks the loader for it as the page runs
  * (`__cloverMcpAsset`, `loader.js`). Vite's own rule for such files does not find this
- * one in Clover's minified build.
+ * one in Clover's minified build. Not PDF.js's worker, which is left out with the rest of
+ * it (`withoutPdfJs`): the page holds every module as text, and with PDF.js and its data
+ * it would pass the 6 MB AWS Lambda answers with at once.
  */
 const filesByAddress = () => ({
   name: "clover-mcp:files-by-address",
@@ -86,6 +89,8 @@ const filesByAddress = () => ({
         const file = resolve(dirname(id), JSON.parse(quoted));
         if (!existsSync(file)) return match;
         found = true;
+        if (basename(file).startsWith("pdfjs-"))
+          return `(() => { ${WITHOUT_PDFJS} })()`;
         const reference = this.emitFile({
           type: "asset",
           name: basename(file),
@@ -107,7 +112,7 @@ export const viewerOutput = async () => {
   const { output } = await build({
     ...shared,
     define: { __CLOVER_VERSION__: JSON.stringify(version) },
-    plugins: [filesByAddress()],
+    plugins: [withoutPdfJs(), filesByAddress()],
     build: {
       write: false,
       target: "es2022",

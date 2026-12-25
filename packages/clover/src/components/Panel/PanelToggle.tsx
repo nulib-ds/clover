@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useRef } from "react";
 import { PanelGlyph } from "../../ui/glyphs/Panel";
 import { useUniqueId } from "../../ui/useUniqueId";
 
+import { useIsomorphicLayoutEffect } from "../../hooks/useIsomorphicLayoutEffect";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
 import Button from "../../ui/Button";
 import { useFloaterFor, useFloaterTold } from "../Split/useFloats";
@@ -83,8 +84,29 @@ export function PanelToggleButton({
 }: PanelToggleProps) {
   const { t, langOf } = useCloverTranslation();
   const id = useUniqueId().replace(/:/g, "");
+  const button = useRef<HTMLButtonElement>(null);
+  /*
+   * Among a Body's controls it keeps its side's top corner, and its row the room for it
+   * (`Canvas.css`), as the row says here: how many toggles it has on that side. Said by
+   * the script, as a browser that reads no `:has()` could not tell, and laid the toggle
+   * over the control beside it (N86). Before the row is measured (`RowFits`), so it is
+   * never laid out twice.
+   */
+  const corner = `data-corner-${side === "start" ? side : "end"}`;
+  useIsomorphicLayoutEffect(() => {
+    const row = button.current?.parentElement;
+    if (!row || !row.matches(".clover-canvas-controls")) return;
+    const count = (by: number) => {
+      const toggles = Number(row.getAttribute(corner)) + by;
+      if (toggles) row.setAttribute(corner, `${toggles}`);
+      else row.removeAttribute(corner);
+    };
+    count(1);
+    return () => count(-1);
+  }, [corner]);
   return (
     <Button
+      buttonRef={button}
       id={`panel-${id}`}
       label={label ?? t("informationPanelToggle")}
       lang={label ? undefined : langOf("informationPanelToggle")}

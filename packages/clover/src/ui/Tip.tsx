@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
 
+import { useIsomorphicLayoutEffect } from "../hooks/useIsomorphicLayoutEffect";
 import { useCloverTranslation } from "../i18n/useCloverTranslation";
 import { languageProps } from "../i18n/direction";
 
@@ -104,6 +105,13 @@ export function Tip({
       t("controlShortcut", { label: label as string, shortcut: shortcut.glyph })
     : label;
   useTips();
+  // Its control is what it is placed by (`ui/Tip.css`), never a box further out. Named as
+  // Clover's: a control may be a page's own, and `data-tip` is other tooltips' word.
+  useIsomorphicLayoutEffect(() => {
+    const control = ref.current?.parentElement;
+    control?.setAttribute("data-clover-tip", "");
+    return () => control?.removeAttribute("data-clover-tip");
+  }, []);
   // Its words change while it shows (Play, then Pause): measured again.
   useEffect(() => {
     const tip = ref.current;
@@ -336,21 +344,22 @@ export function hideUntilBack(
 
 /**
  * What every popover listens for, once per document: Escape, the pointer or focus coming
- * to a control, and what holds a focused one ending a move. Neither `pointerenter` nor
- * `focus` bubbles, but both pass the document as they capture.
+ * to a control, and what holds a focused one ending a move. Neither `mouseenter` nor
+ * `focus` bubbles, but both pass the document as they capture. Not `pointerenter`, which
+ * Firefox sends before its `:hover`: the popover has no size yet to measure (`Tip.css`).
  */
 function useTips() {
   useEffect(() => {
     if (listening++ === 0) {
       document.addEventListener("keydown", hideTips, true);
-      document.addEventListener("pointerenter", placeTip, true);
+      document.addEventListener("mouseenter", placeTip, true);
       document.addEventListener("focus", placeTip, true);
       document.addEventListener("transitionend", placeMoved, true);
     }
     return () => {
       if (--listening) return;
       document.removeEventListener("keydown", hideTips, true);
-      document.removeEventListener("pointerenter", placeTip, true);
+      document.removeEventListener("mouseenter", placeTip, true);
       document.removeEventListener("focus", placeTip, true);
       document.removeEventListener("transitionend", placeMoved, true);
     };

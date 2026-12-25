@@ -89,4 +89,34 @@ describe("useThumbnail", () => {
       await screen.findByText(`${OTHER}/full/200,150/0/default.jpg`),
     ).toBeInTheDocument();
   });
+
+  it("makes a picture once where the page writes its request in place, and again for another request", async () => {
+    const asked: string[] = [];
+    const headed = (token: string) => (
+      <Clover.Root
+        iiifContent={manifest}
+        request={{
+          headers: { Authorization: token },
+          fetch: async (input, init) => {
+            asked.push(new Headers(init?.headers).get("Authorization")!);
+            return answer(input);
+          },
+        }}
+      >
+        <Picture source={{ service: OPEN }} />
+      </Clover.Root>
+    );
+    const { rerender } = render(headed("one"));
+    const open = `${OPEN}/full/200,150/0/default.jpg`;
+    expect(await screen.findByText(open)).toBeInTheDocument();
+    // Read already, it would be asked of no server.
+    clearInfoCache();
+    rerender(headed("one"));
+    await act(settled);
+    expect(asked).toEqual(["one"]);
+
+    rerender(headed("two"));
+    await act(settled);
+    expect(asked).toEqual(["one", "two"]);
+  });
 });

@@ -1,3 +1,4 @@
+import { blobWorkersAllowed } from "../../core/blob-workers";
 import { source, version } from "./maplibre-worker";
 
 // Loaded with it, MapLibre's stylesheet for a page that has none.
@@ -27,36 +28,12 @@ export function bundledWorkerUrl(running: string | undefined) {
   ));
 }
 
-let allowed: Promise<boolean> | undefined;
-
 /**
- * Whether the page lets a worker start from a `blob:` URL, as Clover's starts: a strict
- * Content Security Policy's `worker-src` keeps workers to the page's own hosts, and its
- * Trusted Types refuse a worker from a string. Asked once, of a worker of nothing, before
- * MapLibre is handed a worker that starts from one (Clover's, or one on another host,
- * which MapLibre wraps in one); where it is refused, the map says it could not be shown,
- * and the console how to serve the worker (`setMapWorkerUrl`).
+ * Whether MapLibre can start a worker from a `blob:` URL here, asked before it is handed
+ * one that does (Clover's, or one on another host, which MapLibre wraps in one). Where it
+ * can't, the map says it could not be shown, and the console how to serve the worker.
  */
-export function blobWorkersAllowed(): Promise<boolean> {
-  return (allowed ??= new Promise((resolve) => {
-    const probe = URL.createObjectURL(
-      new Blob(["postMessage(0)"], { type: "text/javascript" }),
-    );
-    const done = (ok: boolean, worker?: Worker) => {
-      worker?.terminate();
-      URL.revokeObjectURL(probe);
-      if (!ok)
-        console.warn(
-          "Clover: this page's Content Security Policy refuses a worker from a blob: URL, as MapLibre's map needs one. Serve maplibre-gl/dist/maplibre-gl-worker.mjs from your site and name it with setMapWorkerUrl.",
-        );
-      resolve(ok);
-    };
-    try {
-      const worker = new Worker(probe);
-      worker.onmessage = () => done(true, worker);
-      worker.onerror = () => done(false, worker);
-    } catch {
-      done(false);
-    }
-  }));
-}
+export const mapWorkerAllowed = () =>
+  blobWorkersAllowed(
+    "Clover: this page's Content Security Policy refuses a worker from a blob: URL, as MapLibre's map needs one. Serve maplibre-gl/dist/maplibre-gl-worker.mjs from your site and name it with setMapWorkerUrl.",
+  );

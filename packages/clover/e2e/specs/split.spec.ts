@@ -377,6 +377,16 @@ for (const across of [1280, 1000])
     );
     await expect(panelBar).toBeVisible();
     await expect.poll(() => width(panel)).toBeCloseTo(384, 0);
+    // It may slide in, the page beside it narrowing for as long.
+    await expect
+      .poll(() =>
+        panel.evaluate(
+          (pane) =>
+            pane.getBoundingClientRect().right -
+            pane.parentElement!.getBoundingClientRect().right,
+        ),
+      )
+      .toBeCloseTo(0, 1);
     const pageMin = 256;
 
     // The aside's bar: own, widest (the page down to its minimum), narrowest, own.

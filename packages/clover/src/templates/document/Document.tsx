@@ -339,9 +339,9 @@ function DocumentLayout({
       pane.querySelector<HTMLElement>('[role="option"][aria-selected="true"]'),
     slides: false,
     alongside: sidebarSpine,
-    followFocus: (find) => {
+    followFocus: (...to) => {
       if (quiet.current) quiet.current = false;
-      else followFocus(find);
+      else followFocus(...to);
     },
   });
   /*
@@ -455,13 +455,22 @@ function DocumentLayout({
     // The drawers' setters are new each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sidebar.open, aside.open, sidebar.over, aside.over]);
-  // Its section gone (another resource, another view without it): put away.
-  useEffect(() => {
-    if (aside.open && offered.length && !offered.includes(section))
-      aside.close();
-    // `aside.close` is new each render.
+  /*
+   * Its section gone (another resource, another view without it): put away. With every one
+   * gone, it goes from over the page alone (`leave`), once none can come: while the next
+   * resource loads it stays open there, with its close button (`asideWaits`).
+   */
+  const loading = Clover.useCloverSelector(
+    ({ status }) => status === "loading",
+  );
+  const asideWaits = aside.over && !offered.length && loading;
+  useIsomorphicLayoutEffect(() => {
+    if (!aside.open || offered.includes(section)) return;
+    if (offered.length) aside.close();
+    else if (!loading) aside.leave(clover.body.get());
+    // `aside` is new each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [offered.join(" "), section, aside.open]);
+  }, [offered.join(" "), section, aside.open, loading]);
   // A button's section, or the same one again to put it away.
   const chooseSection = (next: PanelSection) => {
     // The map, expanded over the pages, goes back into the aside for its button.
@@ -615,7 +624,9 @@ function DocumentLayout({
    * map, its information) start from, and their boxes hang from (`Document.css`; Mat,
    * 2026-11-09: "put this on the left"): measured from the page's start as they change
    * (the thumbnails' toggle comes and goes, the magnifier's tray opens), on the page's
-   * pane, which the Canvas inherits it from. None while the template has none there.
+   * pane, which the Canvas inherits it from. None while the template has none there. How
+   * tall they are too, for a PDF's pages to start under them, kept as the thumbnails slide
+   * over the page and take them along, so nothing under those moves.
    */
   const lead = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -638,6 +649,7 @@ function DocumentLayout({
         "--clover-template-document-lead-end",
         `${Math.round(end + gap)}px`,
       );
+      main.style.setProperty("--clover-canvas-lead-height", `${box.height}px`);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -666,6 +678,23 @@ function DocumentLayout({
    * viewer's (Mat, 2026-11-09: "don't treat video differently across number of items").
    */
   const [expanded, setExpanded] = useState(false);
+  /*
+   * A work that is one PDF starts in it, ready to scroll, before it is painted, once for
+   * each: closed, it stays closed, its way back leading to the page held still, which a
+   * press or Enter opens again. Focus stays where it was, and what the page says of its
+   * thumbnails (`defaultSidebarOpen`) has no say in it. The Body tells what shows the view
+   * (`data-renderer`), so it is never opened for a renderer of the page's own.
+   */
+  const openedFor = useRef<string | undefined>(undefined);
+  useIsomorphicLayoutEffect(() => {
+    if (!manifestId || !canvases || openedFor.current === manifestId) return;
+    openedFor.current = manifestId;
+    if (
+      navigation.total === 1 &&
+      panes.current?.querySelector(".clover-body[data-renderer='pdf']")
+    )
+      setExpanded(true);
+  }, [manifestId, canvases, navigation.total]);
   /*
    * An annotation asked for, from the aside's lists (Annotations, a search's hits, a
    * region in Contents, a place on the map) or a hotspot, on whichever page it is: the
@@ -724,8 +753,9 @@ function DocumentLayout({
   /*
    * A step in the full viewer from a picture to a recording, or back, draws its controls
    * in the other place (before the page, or at its foot: `viewControls`, below), each a
-   * new element: focus on one goes to its twin there (WCAG 2.4.3). Which had it is read as
-   * the render begins, while it is still where it was.
+   * new element: focus on one goes to its twin there (WCAG 2.4.3), as it is drawn, so it is
+   * never on the page. Which had it is read as the render begins, while it is still where it
+   * was.
    */
   const playing = Boolean(media);
   const wasPlaying = useRef(playing);
@@ -746,14 +776,10 @@ function DocumentLayout({
     const at = viewFocus.current;
     viewFocus.current = -1;
     if (at >= 0)
-      followFocus(
-        () =>
-          panes.current?.querySelectorAll<HTMLElement>(
-            ".clover-template-document-view button",
-          )[at],
-      );
-    // `followFocus` is made each render: the check above keeps it to a change.
-  }, [playing, followFocus]);
+      panes.current
+        ?.querySelectorAll<HTMLElement>(".clover-template-document-view button")
+        [at]?.focus();
+  }, [playing]);
   const full = expanded;
   /*
    * Unless the page sets `defaultAnnotationsShown`, the full viewer shows the annotations
@@ -1068,6 +1094,7 @@ function DocumentLayout({
             collapseControls={collapseControls}
             controls={controls}
             canvasOptions={canvasOptions}
+            headingLevel={below(headingLevel)}
             expanded={full}
             onExpandedChange={setExpanded}
             onClose={close}
@@ -1128,7 +1155,7 @@ function DocumentLayout({
           size="24rem"
           min={aside.over ? undefined : PANEL_MIN}
           data-open={aside.opened}
-          hidden={!(aside.shown && offered.includes(section))}
+          hidden={!(aside.shown && (offered.includes(section) || asideWaits))}
         >
           {/*
            * Its close, on its inner edge, beside the page and over it alike, as the

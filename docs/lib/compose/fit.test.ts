@@ -5,6 +5,7 @@ import { BOX_MOST } from "docs/lib/compose/arrange";
 import {
   MOST_GATHERED,
   READ_FROM,
+  WORDS_IN_PDF,
   WORDS_UNREAD,
   YOURS,
   collectionOf,
@@ -143,6 +144,25 @@ describe("fit", () => {
       { need: "numbered annotations", says: "It has no annotations." },
     ]);
     expect(JSON.stringify(none.layout)).not.toContain("annotationNumbers");
+  });
+
+  it("offers Print where that was asked for and the resource has images", () => {
+    const asked = (structure: Structure) => {
+      const fitted = fit({ needs: ["print to PDF"], structures: [structure] });
+      if (!fitted.ok) throw new Error(fitted.says);
+      return fitted;
+    };
+    const { layout, unmet } = asked(PAGED);
+    expect(layout).toEqual({
+      viewer: { template: "Document", props: { print: true } },
+    });
+    expect(unmet).toBeUndefined();
+    // A film has none to print: it is said, and Print is not turned on.
+    const none = asked(read("rudolf-hess-nuremberg/manifest.json"));
+    expect(none.unmet).toEqual([
+      { need: "print to PDF", says: "It has no images." },
+    ]);
+    expect(JSON.stringify(none.layout)).not.toContain("print");
   });
 
   it("says what it shows in its own words, never the resource's", () => {
@@ -582,6 +602,62 @@ describe("fit", () => {
     });
     if (!compared.ok) throw new Error(compared.says);
     expect(compared.notes).toEqual([]);
+  });
+
+  it("meets a need for a PDF by one a Canvas paints, and says where one is only to download", () => {
+    const tagged = (more: Partial<Structure>) =>
+      made({
+        containers: { Canvas: 1, Timeline: 0, Scene: 0 },
+        annotations: { embedded: 1, referenced: 0, motivations: ["tagging"] },
+        ...more,
+      });
+    const placed = (structure: Structure) => {
+      const fitted = fit({
+        needs: ["tags", "the PDF"],
+        structures: [structure],
+      });
+      if (!fitted.ok || isViewer(fitted.layout)) throw new Error("no parts");
+      return { unmet: fitted.unmet, notes: fitted.notes };
+    };
+    const painting = { ...made().painting, pdf: 1 };
+    // Painted: the Body shows it, with a link that opens the file.
+    expect(placed(tagged({ painting }))).toEqual({
+      unmet: undefined,
+      notes: [],
+    });
+    expect(placed(tagged({ painting, renderings: 1 }))).toEqual({
+      unmet: undefined,
+      notes: [],
+    });
+    // A rendering of pictures: Download's to list, which this layout has not.
+    expect(placed(tagged({ renderings: 1 }))).toEqual({
+      unmet: undefined,
+      notes: [
+        '"the PDF" is not placed: it is Download and Rendering. Give a layout of your own with them, or name the Viewer, whose Default template shows most of what a resource has.',
+      ],
+    });
+    // Neither.
+    expect(placed(tagged({}))).toEqual({
+      unmet: [{ need: "the PDF", says: "It has no PDFs painted on a Canvas." }],
+      notes: [],
+    });
+  });
+
+  it("says a PDF's words are in the PDF, where nothing else gives them", () => {
+    const report = read("pdf/manifest.json");
+    for (const need of ["transcript", "the full text"]) {
+      const fitted = fit({ needs: [need], structures: [report] });
+      if (!fitted.ok) throw new Error(fitted.says);
+      expect(fitted.unmet, need).toEqual([{ need, says: WORDS_IN_PDF }]);
+    }
+    // With a text file of its own, the Transcript shows that beside it.
+    const fitted = fit({
+      needs: ["transcript"],
+      structures: [{ ...report, transcripts: 1 }],
+    });
+    if (!fitted.ok) throw new Error(fitted.says);
+    expect(fitted.unmet).toBeUndefined();
+    expect(JSON.stringify(fitted.layout)).toContain('{"part":"Transcript"}');
   });
 
   it("reads a long paged resource as a book, and presents a short one in Document too", () => {

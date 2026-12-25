@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo } from "react";
 
 import type { IIIFScene } from "./models";
-import { SceneView, type SceneProps } from "./SceneView";
+import { SceneView, type SceneViewProps } from "./SceneView";
 import { useClover, useCloverSelector } from "../../react/context";
 import { useManifest, useVisibleCanvases } from "../../react/hooks";
 
@@ -16,7 +16,7 @@ export default function ConnectedScene({
   language,
   options,
   ...props
-}: Omit<SceneProps, "scene" | "iiifContent" | "manifestId">) {
+}: Omit<SceneViewProps, "scene" | "iiifContent" | "manifestId">) {
   const context = useClover("Scene");
   const { clover } = context;
   const view = useVisibleCanvases();
@@ -47,13 +47,12 @@ export default function ConnectedScene({
     }),
     [options, request, rootGestures],
   );
-  if (!scene) return null;
   return (
     <SceneView
       {...props}
       scene={scene}
       manifestId={manifestId}
-      label={label ?? scene.label ?? manifest?.label}
+      label={label ?? scene?.label ?? manifest?.label}
       language={language ?? context.language}
       options={connected}
     />

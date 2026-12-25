@@ -36,8 +36,9 @@
   user-select: none;
   -webkit-user-select: none;
   opacity: var(--clover-controls-shown);
-  translate: 0
-    calc((1 - var(--clover-controls-shown)) * var(--clover-controls-tuck));
+  transform: translateY(
+    calc((1 - var(--clover-controls-shown)) * var(--clover-controls-tuck))
+  );
   transition: all var(--clover-controls-timing);
 }
 
@@ -127,7 +128,7 @@
   left: 50%;
   width: calc(2 * var(--clover-scene-rotate-rim));
   height: calc(2 * var(--clover-scene-rotate-rim));
-  translate: -50% -50%;
+  transform: translate(-50%, -50%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -170,7 +171,7 @@
    * lit face (`::before`).
    */
   z-index: -1;
-  transition: scale 200ms ease;
+  transition: transform 200ms ease;
 }
 
 :where([data-high-contrast]) .clover-scene-rotate-disc {
@@ -221,7 +222,7 @@
 .clover-scene-rotate-disc:is(:hover, :active),
 .clover-scene-rotate:has(:focus-visible) .clover-scene-rotate-disc,
 .clover-scene-navigation[data-turning] .clover-scene-rotate-disc {
-  scale: 1.06;
+  transform: translate(-50%, -50%) scale(1.06);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -290,8 +291,7 @@
   .clover-scene-rotate-cell:not([data-place="corner"])
   button.clover-canvas-button
   svg {
-  scale: none;
-  rotate: none;
+  transform: none;
 }
 
 /*

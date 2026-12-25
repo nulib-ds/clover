@@ -55,6 +55,12 @@ function fadeFrames(from: number, to: number, over: number): Keyframe[] {
 /** What of a pane hangs over its edge onto the bar, which stays as it is as it fades. */
 const HANGS = "data-split-hangs";
 
+/** A `transform` a page gave what hangs, which the slide's goes before (`Split.css`). */
+const OWN = "--clover-split-own";
+
+/** How far across a computed `transform` moves what has it, in pixels. */
+const acrossOf = (transform = "") => parseFloat(transform.split(",")[4]) || 0;
+
 /**
  * What of a pane reaches past its edge onto the bar, and how far: its own children, a
  * close button hung across the edge as Document hangs the aside's (Mat, 2026-12-09: "the
@@ -111,7 +117,7 @@ function roomOf(found: Limits, split: HTMLElement) {
  * How far a pane slides by its margin (`--clover-split-flush`): its width and the bars
  * between it and the pane across, which then has all the room it will have once the pane
  * is shut. What hangs over its edge onto the bar goes the rest of the way by a
- * `translate`, so the pane across never grows past that room and back as it shuts.
+ * `transform`, so the pane across never grows past that room and back as it shuts.
  */
 function flushOf(found: Limits) {
   // Measured as it began to slide, before it moved: read back from then on.
@@ -134,7 +140,7 @@ function flushOf(found: Limits) {
 /**
  * A slide from `from` pixels out to `to`, as keyframes of `at` each, with one where it
  * passes the pane's flush (`flushOf`), where its margin stops and what hangs over its
- * edge goes on by its `translate`, so each moves as `Split.css` places it.
+ * edge goes on by its `transform`, so each moves as `Split.css` places it.
  */
 function slideFrames(
   from: number,
@@ -167,7 +173,12 @@ function slide(found: Limits, past: number) {
   if (pane.dataset.shutting !== side) {
     pane.style.setProperty("--clover-split-flush", `${flushOf(found)}px`);
     pane.dataset.shutting = side;
-    for (const { child } of hanging(found)) child.setAttribute(HANGS, "");
+    for (const { child } of hanging(found)) {
+      const { transform } = getComputedStyle(child);
+      if (transform && transform !== "none")
+        (child as HTMLElement).style.setProperty(OWN, transform);
+      child.setAttribute(HANGS, "");
+    }
   }
   if (split && !split.hasAttribute("data-shutting")) {
     const rtl = getComputedStyle(split).direction === "rtl";
@@ -177,7 +188,7 @@ function slide(found: Limits, past: number) {
       split.style.setProperty("--clover-split-room", `${room}px`);
     }
   }
-  // By its margin up to its flush, then by `translate` (`Split.css`).
+  // By its margin up to its flush, then by `transform` (`Split.css`).
   const flush = flushOf(found);
   pane.style.setProperty("--clover-split-past", `${Math.min(past, flush)}px`);
   pane.style.setProperty(
@@ -193,7 +204,10 @@ function slide(found: Limits, past: number) {
 /** The slide let go: the pane back in its place, the Split no longer clipping. */
 function unslide(pane: HTMLElement, split: HTMLElement | null) {
   delete pane.dataset.shutting;
-  for (const child of Array.from(pane.children)) child.removeAttribute(HANGS);
+  for (const child of Array.from(pane.children)) {
+    child.removeAttribute(HANGS);
+    (child as HTMLElement).style.removeProperty(OWN);
+  }
   pane.style.removeProperty("--clover-split-past");
   pane.style.removeProperty("--clover-split-beyond");
   pane.style.removeProperty("--clover-split-fade");
@@ -226,7 +240,7 @@ function glide(
     [side]: `${-Math.min(past, flush)}px`,
   });
   const moved = (past: number) => ({
-    translate: `${toward * Math.max(0, past - flush)}px 0`,
+    transform: `translateX(${toward * Math.max(0, past - flush)}px) var(${OWN},)`,
   });
   return [
     pane.animate(slideFrames(from, to, flush, margin), timing),
@@ -337,15 +351,18 @@ function toggledTravel(found: Limits) {
 
 /**
  * How far a pane sliding now is out past its place, read from its motion: its margin,
- * and the `translate` of what hangs over its edge.
+ * and the `transform` of what hangs over its edge.
  */
 function pastNow(pane: HTMLElement) {
   const style = getComputedStyle(pane);
   const margin =
     pane.dataset.shutting === "right" ? style.marginRight : style.marginLeft;
-  const hangs = pane.querySelector(`:scope > [${HANGS}]`);
+  const hangs = pane.querySelector<HTMLElement>(`:scope > [${HANGS}]`);
   const moved = hangs
-    ? Math.abs(parseFloat(getComputedStyle(hangs).translate) || 0)
+    ? Math.abs(
+        acrossOf(getComputedStyle(hangs).transform) -
+          acrossOf(hangs.style.getPropertyValue(OWN)),
+      )
     : 0;
   return Math.max(0, -(parseFloat(margin) || 0)) + moved;
 }
@@ -384,17 +401,17 @@ export function slideToggled(pane: HTMLElement): void {
     const display = getComputedStyle(pane).display;
     pane.hidden = true;
     if (display === "none") return;
-    inert = !pane.inert;
+    inert = !pane.hasAttribute("inert");
     pane.setAttribute(LEAVING, "");
     pane.style.setProperty("display", display, "important");
-    if (inert) pane.inert = true;
+    if (inert) pane.setAttribute("inert", "");
   }
   const found = toggledLimits(pane, split);
   const restore = () => {
     if (opening || !pane.hasAttribute(LEAVING)) return;
     pane.style.setProperty("display", own.display, own.priority);
     pane.removeAttribute(LEAVING);
-    if (inert) pane.inert = false;
+    if (inert) pane.removeAttribute("inert");
   };
   if (!found) return restore();
 

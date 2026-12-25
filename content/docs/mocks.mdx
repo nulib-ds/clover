@@ -670,6 +670,51 @@ on its own. Its generator is `docs/mocks/standalone-canvas/index.mjs`, and the C
 fetched is `docs/mocks/standalone-canvas/source.json`: to bring it up to date, fetch the
 published file into `source.json` again and run `npm run build:mocks`.
 
+## PDF: a report painted as one file
+
+The Wellcome Collection's record of _Science and the public_, a review of science
+communication and public attitudes to science in Britain by the Office of Science and
+Technology and the Wellcome Trust (2000): a report of 137 pages, published as one PDF.
+IIIF defines no PDF content, and Wellcome gives the file as a `supplementing` annotation
+of a Canvas that paints nothing. The mock paints it, as the Universal Viewer reads a PDF:
+its one Canvas has a `painting` annotation whose body is the file (`Text`,
+`application/pdf`). The record is as Wellcome's API gave it on November 19, 2026, with
+five changes:
+
+- ids under the mock's own address for the Manifest, its Canvas, and the Canvas's
+  annotation page and annotation;
+- the PDF is painted, not supplementing;
+- the Canvas has a size, its pages' own: A4, 595 × 842 points;
+- the Canvas gives the same file as its `rendering`, to download;
+- the Canvas has the file's label, since its own was "-", and the file's metadata, its
+  number of pages.
+
+| Resource | Published (static)                                                                                 |
+| -------- | -------------------------------------------------------------------------------------------------- |
+| Manifest | [`/mocks/pdf/manifest.json`](https://clover.iiif.library.northwestern.edu/mocks/pdf/manifest.json) |
+
+The PDF, 1,526,269 bytes, stays on Wellcome's server, which answered a `GET` for it on
+December 23, 2026 with:
+
+| Header                        | Value             |
+| ----------------------------- | ----------------- |
+| `Content-Type`                | `application/pdf` |
+| `Access-Control-Allow-Origin` | `*`               |
+| `Accept-Ranges`               | `bytes`           |
+
+A request for a range of it answers 206. The server has no
+`Access-Control-Expose-Headers`, so a script on another site can read the file but not
+its `Accept-Ranges`. It answers a `HEAD` request without the type or the length.
+
+The PDF isn't tagged, so a screen reader has its words, page by page, in the order the
+file gives them, and none of its headings, lists or tables.
+
+The mock answers no query, so it is static only. Its generator is
+`docs/mocks/pdf/index.mjs`, and the record as fetched is `docs/mocks/pdf/source.json`: to
+bring it up to date, fetch
+`https://iiif.wellcomecollection.org/presentation/b17502792` into `source.json` again and
+run `npm run build:mocks`.
+
 ## Cookbook: the IIIF Cookbook's recipes, curated
 
 A Collection of the [IIIF Cookbook](https://iiif.io/api/cookbook/)'s recipes, each a
@@ -804,7 +849,12 @@ image are Northwestern University Libraries', from the Charles Deering McCormick
 of Special Collections, and keep their attribution. The Esu shrine's model and its
 photograph are Northwestern University's, from its Material History Lab: the model
 (© 2025 Northwestern University) kept here as the Lab serves it, the photograph (on a
-page © 2026 Northwestern University) linked from there, never copied. The Cookbook
+page © 2026 Northwestern University) linked from there, never copied. _Science and the
+public_ is the Wellcome Collection's, which gives it under
+[Creative Commons Attribution 4.0](http://creativecommons.org/licenses/by/4.0/): the
+Manifest keeps the record's rights and attribution, and the PDF is linked, never copied. Its own
+last page, from 2000, reserves all rights to the Department of Trade and Industry and the
+Wellcome Trust; the license is the record's, which is later. The Cookbook
 Collection's members are the IIIF Cookbook's own resources, linked, never copied, and
 their thumbnails are asked of the servers they name. The mocks'
 structure is Clover's, under its license.

@@ -32,16 +32,21 @@ const OWNERS = {
   "styles/scale": ["web-components/host.tsx"],
   // Every element's too: the higher-contrast mode's values, which its parts' rules read.
   "styles/contrast": ["web-components/host.tsx"],
-  // The Body's box while its code loads, then the Canvas, a Timeline's or a Scene's, and
-  // the overlay layer that the first hotspot or a picture's text makes (`overlaysOf`).
+  // The Body's box while its code loads, then the Canvas, a Timeline's, a Scene's or a
+  // PDF's, and the overlay layer that the first hotspot or a picture's text makes
+  // (`overlaysOf`).
   "components/Canvas/Canvas": [
     "components/Canvas/CanvasView.tsx",
     "components/Body/Pending.tsx",
     "components/Scene/SceneView.tsx",
+    "components/Pdf/PdfView.tsx",
     "lib/renderer/overlays/OverlayLayer.ts",
   ],
   // A Scene's own, with its view (`Body` loads the view, never the part's module).
   "components/Scene/Scene": ["components/Scene/SceneView.tsx"],
+  // A PDF's, with its view, the same way.
+  "components/Pdf/Pdf": ["components/Pdf/PdfView.tsx"],
+  "components/Pdf/text/words": ["components/Pdf/text/PageWords.tsx"],
   "components/Canvas/ControlMenu": [
     "components/Canvas/ControlMenu.tsx",
     "components/Canvas/ChoiceMenu.tsx",
@@ -62,6 +67,7 @@ const OWNERS = {
   ],
   "ui/Button": [
     "ui/Button.tsx",
+    "components/Pdf/OpenLink.tsx",
     "components/Items/Items.tsx",
     "components/Items/Pager.tsx",
     "components/Search/Search.tsx",
@@ -80,6 +86,13 @@ const OWNERS = {
     "components/Items/CountMenu.tsx",
   ],
   "ui/ReadMore": ["ui/ReadMore.tsx", "web-components/elements/read-more.tsx"],
+  // With each view that shows the hint, and never its own module, which rides in a chunk a
+  // Passage loads (`sharedChunk`, "pointer"): there, it brought a Passage every run, 14 kB.
+  "ui/GestureHint": [
+    "components/Canvas/CanvasView.tsx",
+    "components/Map/MapView.tsx",
+    "components/Scene/SceneView.tsx",
+  ],
   // A row of language codes: a Transcript's files, an annotation set's languages, and the
   // choice of languages (About's, a Transcript's and an annotation set's) folded or not.
   "ui/Codes": [
@@ -230,7 +243,7 @@ const APART = new Set([
 ]);
 /**
  * The part sheets (`PART_SHEETS`) that load with their code, as only code that loads as it
- * draws draws what they style: a recording's and its chapters menu's, a Scene's, a
+ * draws draws what they style: a recording's and its chapters menu's, a Scene's, a PDF's, a
  * picture's text, hotspots and their numbers, a placeholder's still, a map's, a vertical
  * slider's, the pager's and the Panel's sections', which no template's first view draws, and
  * `CollectionSelect`'s, which no template draws. So each is in the page before its code's
@@ -253,6 +266,7 @@ const LAZY_PARTS = new Set([
   "transcript",
   "media",
   "scene",
+  "pdf",
   "text",
   "hotspots",
   "numbers",
@@ -602,6 +616,8 @@ export const PART_SHEETS = {
     "components/Timeline",
   ],
   scene: ["components/Scene"],
+  // A painted PDF's view, which a Canvas or a Body loads for one.
+  pdf: ["components/Pdf"],
   // The text a Canvas reads from its picture, to select and copy (`TextLayer.tsx`).
   text: ["components/Canvas/text"],
   // A Canvas's annotations on its picture, which it loads where it has any.
@@ -658,7 +674,7 @@ function importersOf() {
 /**
  * The part sheets a page of a part needs besides core's and its own, for the parts it
  * draws inside it, where it draws them: a Canvas's recordings and their chapters,
- * animations, hotspots, placeholder, what waits for access, map of a place and
+ * animations, PDF, hotspots, placeholder, what waits for access, map of a place and
  * annotations menu, and a Body's Scene; the Panel's sections, its Views section's items
  * and its Map section; a Transcript's find field, Search's; a Map's list of places, drawn
  * by Items; and what joined numbers open, listed as the annotations menu lists them.
@@ -670,6 +686,7 @@ export const DRAWN_INSIDE = {
   core: [
     "media",
     "scene",
+    "pdf",
     "map",
     "text",
     "hotspots",
@@ -687,6 +704,8 @@ export const DRAWN_INSIDE = {
     "transcript",
   ],
   transcript: ["search"],
+  // A PDF's own placeholder, as a Canvas's.
+  pdf: ["placeholder"],
   // Its list of places and images, drawn by Items (`MapItems`).
   map: ["items"],
   // What joined numbers open, listed as the annotations menu lists them (`NumberMenu`).

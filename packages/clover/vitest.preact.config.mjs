@@ -1,5 +1,6 @@
 import { defineProject } from "vitest/config";
 import { cloverSheets } from "./build/clover-sheets.mjs";
+import { withoutPdfJs } from "./build/pdfjs-stub.mjs";
 import { preactAliases } from "./build/preact.mjs";
 
 /**
@@ -10,7 +11,7 @@ import { preactAliases } from "./build/preact.mjs";
 export default defineProject({
   esbuild: { jsx: "automatic", jsxImportSource: "preact" },
   resolve: { alias: preactAliases },
-  plugins: [cloverSheets({ rules: false })],
+  plugins: [cloverSheets({ rules: false }), withoutPdfJs()],
   test: {
     name: "clover-preact",
     environment: "jsdom",

@@ -27,7 +27,7 @@
 import type { CloverRequest } from "../request";
 import type { LanguageMapLike } from "../value";
 import { setAccess } from "./access";
-import { askAwaiting } from "./awaiting";
+import { askAwaiting, askedAgain } from "./awaiting";
 import { type AccessService, type Probe, describeProbe } from "./describe";
 import {
   type ProbeResult,
@@ -254,9 +254,16 @@ function keep(
 
 /**
  * Ask a probe with the tokens held for it, leaving where it stands unless one works: a
- * token let go meanwhile (a logout) grants nothing. `open`: with no token first.
+ * token let go meanwhile (a logout) grants nothing. `open`: with no token first. What waits
+ * for a picture under it waits for this answer.
  */
-async function tryHeld(check: Check, open = false): Promise<void> {
+function tryHeld(check: Check, open = false): Promise<void> {
+  const answer = askHeld(check, open);
+  for (const address of check.addresses) askedAgain(address, answer);
+  return answer;
+}
+
+async function askHeld(check: Check, open: boolean): Promise<void> {
   const { probe, request } = check;
   if (open) {
     const result = await runProbe(probe.id, undefined, request).catch(
@@ -283,7 +290,7 @@ function awaitPicture(
   address: string,
   probes: ProbeEntry[],
   request?: CloverRequest,
-): void {
+): Promise<void> | void {
   const [entry] = probes;
   if (!entry) return;
   let check = checks.get(entry.id);
@@ -303,7 +310,7 @@ function awaitPicture(
     setAccess(address, accessOf(check.state));
   }
   if (check.quiet && check.state.kind !== "granted")
-    void tryHeld(check, openTo(check.probe));
+    return tryHeld(check, openTo(check.probe));
 }
 
 /** The pictures waiting are asked about from the first probe a Body watches. */

@@ -292,7 +292,7 @@ describe("compose", () => {
       code({ resource: URL, root: false, parts: [node] }, flavor).code;
     const open =
       '    <div style={{ height: "var(--clover-body-height, 60vh)" }}>';
-    for (const part of ["Canvas", "Timeline", "Scene"]) {
+    for (const part of ["Canvas", "Timeline", "Scene", "Pdf"]) {
       expect(of({ part })).toContain(
         [
           open,

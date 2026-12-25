@@ -581,14 +581,15 @@ export function createClover({
       Array.isArray(structures) &&
       JSON.stringify(structures).includes("xywh=")
     )
-      void import("./range-regions").then(({ contentsSet }) => {
-        if (arrivals === at) store.set({ regions: contentsSet(manifest) });
+      void import("./range-regions").then((module) => {
+        if (arrivals === at)
+          store.set({ regions: module.contentsSet(manifest) });
       });
     // Its images' own annotations, read only where an image carries some.
     if (paintsLayers(manifest))
-      void import("./image-layers").then(({ imageLayers }) => {
+      void import("./image-layers").then((module) => {
         if (arrivals !== at) return;
-        layerSets = imageLayers(manifest);
+        layerSets = module.imageLayers(manifest);
         store.set({ addedSets: added() });
       });
     if (canvasId && canvasId !== initial.canvasId) {
@@ -980,8 +981,8 @@ export function createClover({
       }));
       try {
         // Asking and reading a service, and the rest of this, load with the first search.
-        const { searchInto } = await import("./search");
-        await searchInto(
+        const search = await import("./search");
+        await search.searchInto(
           store,
           service,
           q,
@@ -1029,18 +1030,16 @@ export function createClover({
       annotating = controller;
       try {
         // Read only for a Root given annotations of the host's own, as few are.
-        const { georeferencesIn, loadAnnotationPages, setsOf } = await import(
-          "./annotation-collection"
-        );
-        const pages = await loadAnnotationPages(input, {
+        const collection = await import("./annotation-collection");
+        const pages = await collection.loadAnnotationPages(input, {
           request,
           signal: controller.signal,
         });
-        const georeferences = georeferencesIn(pages);
+        const georeferences = collection.georeferencesIn(pages);
         if (georeferences.length)
           georeferencer ??= await import("./georeference-content");
         if (controller.signal.aborted) return;
-        show(setsOf(pages), georeferences);
+        show(collection.setsOf(pages), georeferences);
       } catch {
         // Annotations that will not load leave the Manifest's own in place.
       }

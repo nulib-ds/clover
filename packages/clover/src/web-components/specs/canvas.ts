@@ -21,7 +21,7 @@ export const CONTENT_STATE_DETAIL =
   "{ json: Record<string, unknown>; encoded: string }";
 
 /**
- * `<clover-canvas>`: Clover's renderer for images, video and sound. Alone, it draws what
+ * `<clover-canvas>`: Clover's renderer for images, video, sound and PDFs. Alone, it draws what
  * it is given (`iiif-content`, `src`, or Canvases as a property); inside a
  * `<clover-root>`, given nothing, the root's view, as `Canvas` does.
  */
@@ -39,6 +39,7 @@ export const canvas: ElementSpec = {
     "collapse-controls": { prop: "collapseControls", type: ["auto", "always"] },
     navigator: { prop: "navigator", type: "boolean" },
     placeholder: { prop: "placeholder", type: "boolean" },
+    "heading-level": { prop: "headingLevel", type: "number", min: 1 },
     "viewing-direction": {
       prop: "viewingDirection",
       type: [
@@ -205,9 +206,9 @@ export const handleDocs = {
       "The view is laid out and fitted: its handle is here, and works from now on.",
   },
   controls: {
-    type: "boolean | { zoom?: boolean; fullPage?: boolean; rotation?: boolean; reset?: boolean; annotations?: boolean; information?: boolean; map?: boolean; [option: string]: unknown } | null",
+    type: "boolean | { zoom?: boolean; fullPage?: boolean; rotation?: boolean; reset?: boolean; annotations?: boolean; information?: boolean; map?: boolean; open?: boolean; [option: string]: unknown } | null",
     description:
-      "Which of the Body's controls it shows, as Canvas's controls takes it: false for none, or some ({ rotation: false }), in place of the attribute.",
+      "Which of the Body's controls it shows, as Canvas's controls takes it: false for none, or some ({ rotation: false }), in place of the attribute. open is a PDF's: the link that opens its file in a new tab.",
   },
   controlButtons: {
     type: "CloverControlButtons | null",
@@ -219,7 +220,7 @@ export const handleDocs = {
 export const canvasDocs: ElementDocs = {
   name: "CloverCanvasElement",
   description:
-    "Clover's renderer for images, video and sound. Alone, it draws what it is given: a IIIF resource by URL (a Manifest gives its first Canvas), image URLs, or Canvases as a property. Inside a clover-root, given nothing, the root's view. As tall as --clover-body-height (60vh) or its own style.",
+    "Clover's renderer for images, video, sound and PDFs. Alone, it draws what it is given: a IIIF resource by URL (a Manifest gives its first Canvas), image URLs, or Canvases as a property. Inside a clover-root, given nothing, the root's view. As tall as --clover-body-height (60vh) or its own style.",
   attributes: {
     "iiif-content": {
       description:
@@ -260,6 +261,11 @@ export const canvasDocs: ElementDocs = {
       description:
         '"false" opens a Canvas straight away, past its placeholderContainer.',
       default: "true",
+    },
+    "heading-level": {
+      description:
+        "The level of a PDF's first headings, one under the heading the PDF sits beneath. Past 6, each names what it heads instead.",
+      default: "3",
     },
     "viewing-direction": {
       description:

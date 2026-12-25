@@ -35,6 +35,8 @@
 @import "../components/Canvas/media/Transport.css";
 @import "../components/Canvas/media/Player.css";
 @import "../components/Scene/Scene.css";
+@import "../components/Pdf/Pdf.css";
+@import "../components/Pdf/text/words.css";
 @import "../ui/ControlCluster.css";
 @import "../ui/Button.css";
 @import "../ui/Tip.css";

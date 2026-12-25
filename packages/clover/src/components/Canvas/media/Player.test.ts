@@ -129,10 +129,7 @@ describe("a recording of sound's player", () => {
 
   it("keeps it dark enough with no artwork, whatever the accent", () => {
     // The accent mixed into the player's dark: at its lightest, a white accent.
-    const [, mixed] =
-      /\.clover-canvas-player-ground\s*\{[^}]*background-color:\s*color-mix\(([^;]+);/.exec(
-        PLAYER,
-      )!;
+    const [mixed] = declared(PLAYER, "--clover-player-tint");
     const ground = blend(
       WHITE,
       share(mixed, "var(--clover-color-accent, #0065c3)"),
@@ -142,5 +139,16 @@ describe("a recording of sound's player", () => {
     const [muted] = declared(PLAYER, "--clover-player-muted");
     const second = blend(fallback(LIGHT), share(muted, LIGHT), ground);
     expect(ratio(second, ground)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("keeps its dark under both, for a browser that can't mix them", () => {
+    // The ground, and what multiplies an artwork's colors: neither's own color is mixed.
+    for (const rule of [
+      ".clover-canvas-player-ground",
+      ".clover-canvas-player-ground[data-art]::after",
+    ])
+      expect(
+        PLAYER.split("}").find((each) => each.includes(`${rule} {`)),
+      ).toMatch(/background-color:\s*var\(--clover-player-dark\);/);
   });
 });

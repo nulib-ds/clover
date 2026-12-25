@@ -75,6 +75,24 @@ test("a page loads only the elements it uses", () => {
   assert.ok(pageSource(VIEWER).includes(TEMPLATE));
 });
 
+/*
+ * What tells that a view is a PDF's (`core/pdf.ts`), which the Body, a Canvas and a
+ * `<clover-pdf>` each ask, rides with what lays a Canvas out (`sharedChunk`,
+ * `web-components.config.mjs`), so no page loads a chunk for it, nor one with no view its
+ * code. Told by the code itself, as `<clover-pdf>`'s own chunk is a `pdf-….mjs` too.
+ */
+test("what tells a PDF's view loads with a view's layout, and never with a page of labels", () => {
+  const holding = readdirSync(dir).filter(
+    (file) =>
+      file.endsWith(".mjs") &&
+      readFileSync(join(dir, file), "utf8").includes("application\\/pdf"),
+  );
+  assert.equal(holding.length, 1, holding.join(", "));
+  assert.match(holding[0], /^layout-/);
+  assert.ok(pageFiles(FOUR).has(holding[0]));
+  assert.ok(!pageFiles(LABELS).has(holding[0]));
+});
+
 test("a page loads the sheets of what it draws, and most of the stylesheet with the first part that draws any of it", () => {
   // The sheets a page's files register, by key (`addSheet`, `clover-sheets.mjs`).
   const sheetsOf = (tags) => {
@@ -94,6 +112,8 @@ test("a page loads the sheets of what it draws, and most of the stylesheet with 
     "components/Label/Label",
     "components/Status/Status",
   ]);
+  // Nor has a Passage a run, though what it asks of full screen rides with the views'.
+  assert.deepEqual(sheetsOf(["clover-root", "clover-passage"]), labels);
   // A viewer: the runs too, its template among them; never what media, maps or the other
   // templates bring, which load as those draw.
   const viewer = sheetsOf(VIEWER);
@@ -122,10 +142,10 @@ test("a page loads the sheets of what it draws, and most of the stylesheet with 
   );
 });
 
-test("MapLibre and hls.js load only on demand; the worker is found from any path", () => {
+test("MapLibre, hls.js and PDF.js load only on demand; their workers are found from any path", () => {
   const files = readdirSync(dir).filter((file) => file.endsWith(".mjs"));
   const front = pageFiles(VIEWER);
-  for (const name of ["maplibre-gl", "hls"]) {
+  for (const name of ["maplibre-gl", "hls", "pdfjs-display"]) {
     const chunk = files.find((file) => file.startsWith(`${name}-`));
     assert.ok(chunk, `${name} must be emitted`);
     assert.ok(!front.has(chunk), `${name} must stay deferred`);
@@ -137,6 +157,18 @@ test("MapLibre and hls.js load only on demand; the worker is found from any path
     ),
     "MapLibre's worker must resolve against the module, not the site root",
   );
+  // PDF.js's, named where a PDF opens: its address is on no page's first view.
+  const worker =
+    /new URL\("assets\/(pdfjs-worker-([\w-]+)\.js)",\s*import\.meta\.url\)/;
+  assert.doesNotMatch(source, /pdfjs-/);
+  const opens = files
+    .map((file) => readFileSync(join(dir, file), "utf8"))
+    .filter((code) => worker.test(code));
+  assert.equal(opens.length, 1);
+  const [, file, hash] = worker.exec(opens[0]);
+  assert.ok(existsSync(join(dir, "assets", file)));
+  // It finds its decoders beside it by its own name.
+  assert.ok(existsSync(join(dir, `assets/pdfjs-decoders-${hash}.js`)));
   assert.ok(!/["']\/assets\//.test(pageSource(VIEWER)));
 });
 
@@ -178,7 +210,9 @@ test("every file the Viewer's own entry names is there, in its folder or the one
     const file = queue.pop();
     if (reached.has(file)) continue;
     reached.add(file);
-    if (!/\.m?js$/.test(file)) continue;
+    // PDF.js's worker names no file so: what its WebAssembly calls its imports only looks
+    // like one. It finds its decoders by its own name, as above.
+    if (!/\.m?js$/.test(file) || /\/pdfjs-worker-/.test(file)) continue;
     for (const [, , path] of readFileSync(file, "utf8").matchAll(NAMED)) {
       const named = resolve(dirname(file), path);
       const by = relative(dir, file);

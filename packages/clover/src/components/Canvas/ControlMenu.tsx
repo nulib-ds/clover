@@ -197,7 +197,7 @@ const ControlMenu: React.FC<ControlMenuProps> = ({
 function keepInside(menu: HTMLElement) {
   // From where its styles put it, so placing it again starts afresh.
   menu.removeAttribute("data-opens");
-  menu.style.maxHeight = menu.style.translate = "";
+  menu.style.maxHeight = menu.style.transform = "";
   const room = roomOf(menu);
   // A window with no size (a test's) has nothing to keep it in.
   if (room.bottom > room.top) {
@@ -221,7 +221,7 @@ function keepInside(menu: HTMLElement) {
       room.left - box.left,
       Math.min(0, room.right - box.right),
     );
-    if (shift) menu.style.translate = `${shift}px 0`;
+    if (shift) menu.style.transform = `translateX(${shift}px)`;
   }
 }
 

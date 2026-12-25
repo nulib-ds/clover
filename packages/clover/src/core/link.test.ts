@@ -23,6 +23,19 @@ describe("readLink", () => {
     });
   });
 
+  // Presentation 4's other views, each by its own type: a link to one opened as a page.
+  it.each(["Timeline", "Scene"])("reads a %s and its Manifest", (type) => {
+    const id = "https://example.org/view";
+    const partOf = [{ id: "https://example.org/m", type: "Manifest" }];
+    expect(
+      readLink(linking(specific({ id: `${id}#t=42`, type, partOf }))),
+    ).toEqual({
+      id: `${id}#t=42`,
+      canvasId: id,
+      manifestId: "https://example.org/m",
+    });
+  });
+
   it("reads a Manifest, and a page on the web, but never a script", () => {
     expect(
       readLink(

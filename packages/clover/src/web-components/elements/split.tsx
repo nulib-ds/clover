@@ -15,6 +15,7 @@ import {
   coveredBy,
   handOver,
   into,
+  isBare,
   keepClearOfBar,
   onOwnClose,
 } from "../../components/Split/floating";
@@ -339,7 +340,7 @@ export function SplitPaneElement({ hosted, props }: HostedProps) {
     collapses: false,
     side,
     focus: into,
-    followFocus: (find) => floats && (floats.follow ??= following().to)(find),
+    followFocus: (...to) => floats && (floats.follow ??= following().to)(...to),
     cover: () => coveredBy(element),
   });
   drawer.pane.current = element;
@@ -370,6 +371,9 @@ export function SplitPaneElement({ hosted, props }: HostedProps) {
     close: () => {
       if (toggled()) away.current = true;
       latest.current.close();
+    },
+    leave: (body: HTMLElement | null) => {
+      if (isBare(element)) latest.current.leave(body);
     },
   }));
 

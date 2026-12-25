@@ -12,6 +12,7 @@ import { noTabStop } from "./noTabStop";
 import { languageProps } from "../i18n/direction";
 import { useLandmarkLabelledBy } from "../i18n/rootName";
 import { useIsomorphicLayoutEffect } from "../hooks/useIsomorphicLayoutEffect";
+import { hasFocus, useKeptFocus } from "../hooks/useKeptFocus";
 import {
   SectionActionsContext,
   SectionOpenedContext,
@@ -120,24 +121,10 @@ export function Sections({
   const values = items.map((item) => item.value).join("\n");
   /*
    * A section that goes while focus is in it (the Transcript's, as the view changes to a
-   * Canvas without captions) would drop focus to the page. Whether focus is in here is
-   * read as each render begins, while the old sections are still there; if it was, and
-   * has fallen to the page, it goes to the open section's button (WCAG 2.4.3).
+   * Canvas without captions) hands it to the open section's button, never to the page (WCAG
+   * 2.4.3). Only as the sections change: a new open one keeps focus where it is.
    */
-  const hadFocus = useRef(false);
-  hadFocus.current = Boolean(
-    list.current?.contains(list.current.ownerDocument.activeElement),
-  );
-  useEffect(() => {
-    const root = list.current;
-    if (!root || !hadFocus.current) return;
-    const { activeElement, body } = root.ownerDocument;
-    if (activeElement && activeElement !== body) return;
-    const index = at;
-    buttons.current[index]?.focus();
-    // Only as the sections change: a new open one keeps focus where it is.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [values]);
+  useKeptFocus([values], hasFocus(list.current), () => buttons.current[at]);
 
   /*
    * The room the sections keep to, and the headings, measured. One observer measures

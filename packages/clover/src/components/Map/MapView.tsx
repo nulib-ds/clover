@@ -18,6 +18,7 @@ import {
 import { DEFAULT_STYLE_URL, applyDefaultBasemap } from "./basemap";
 import type MapItems from "./MapItems";
 import type { MapItemsLayout } from "./MapItems";
+import { useMapHost } from "./useMapHost";
 import {
   type Georeference,
   type MapFeature,
@@ -41,7 +42,11 @@ import {
   useOptionalCloverSelector,
 } from "../../react/context";
 import type { IIIFContent } from "../../core/load";
-import { type CloverRequest, sendsCredentials } from "../../core/request";
+import {
+  type CloverRequest,
+  requestKey,
+  sendsCredentials,
+} from "../../core/request";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
 import { useIsomorphicLayoutEffect } from "../../hooks/useIsomorphicLayoutEffect";
 import useWithinFullscreen from "../../hooks/useWithinFullscreen";
@@ -667,7 +672,7 @@ export function MapView({
           !!worker &&
           (worker.startsWith("blob:") ||
             new URL(worker, location.href).origin !== location.origin);
-        if (viaBlob && !(await bundled.blobWorkersAllowed())) {
+        if (viaBlob && !(await bundled.mapWorkerAllowed())) {
           if (live) setFailed(true);
           return;
         }
@@ -1327,13 +1332,16 @@ export function MapView({
   useEffect(() => {
     if (!map) return;
     let live = true;
+    /** Those still on their way, for the next run to ask for again. */
+    const coming = new Set<string>();
+    const laid = drawn.current;
     const wanted = overlay ? overlays : [];
     const ids = new Set(wanted.map((item) => item.id));
-    for (const [id, layer] of Object.entries(drawn.current)) {
+    for (const [id, layer] of Object.entries(laid)) {
       if (ids.has(id)) continue;
       if (map.getLayer(layer)) map.removeLayer(layer);
       if (map.getSource(layer)) map.removeSource(layer);
-      delete drawn.current[id];
+      delete laid[id];
     }
     setDrawnIds((before) =>
       [...before].every((id) => ids.has(id))
@@ -1341,9 +1349,10 @@ export function MapView({
         : new Set([...before].filter((id) => ids.has(id))),
     );
     wanted.forEach((item, index) => {
-      if (drawn.current[item.id]) return;
+      if (laid[item.id]) return;
       const layer = `geomap-overlay-${index}-${hash(item.id)}`;
-      drawn.current[item.id] = layer;
+      laid[item.id] = layer;
+      coming.add(item.id);
       void drawOverlay(
         item,
         wanted,
@@ -1351,7 +1360,8 @@ export function MapView({
         overlaySize(wanted.length),
         sendsCredentials(request) ? "use-credentials" : "anonymous",
       ).then((canvas) => {
-        if (!live || !canvas || drawn.current[item.id] !== layer) return;
+        coming.delete(item.id);
+        if (!live || !canvas || laid[item.id] !== layer) return;
         const corners = cornersOf(item);
         if (!corners || map.getSource(layer)) return;
         map.addSource(layer, {
@@ -1384,10 +1394,12 @@ export function MapView({
     });
     return () => {
       live = false;
+      for (const id of coming) delete laid[id];
     };
-    // `overlayOpacity` is applied below without redrawing.
+    // `overlayOpacity` is applied below without redrawing, and `request` goes by what it
+    // says, as a page may write it anew at every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, overlays, overlay, request]);
+  }, [map, overlays, overlay, requestKey(request)]);
 
   useEffect(() => {
     if (!map) return;
@@ -1921,6 +1933,10 @@ export function MapView({
   useEffect(() => {
     if (told.current) told.current(ready);
   }, [ready]);
+  // And to what holds it and what it covers, for their styles.
+  const status = failed ? "error" : ready ? "ready" : "loading";
+  useMapHost(box, "data-map-in", ready && status, navigable);
+  useMapHost(box, "data-map-held", holds && Boolean(heldSlot) && "", navigable);
   useEffect(
     () => () => {
       if (told.current) told.current(false);
@@ -1933,8 +1949,9 @@ export function MapView({
       <Tag
         ref={root.ref}
         className={join("clover-geomap", className)}
-        data-status={failed ? "error" : map && settled ? "ready" : "loading"}
+        data-status={status}
         data-navigable={navigable ? undefined : "false"}
+        data-allmaps={map && allmapsUrl ? "" : undefined}
         style={style}
         {...highContrastProps(contrast)}
         {...rest}

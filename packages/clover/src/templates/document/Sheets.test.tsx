@@ -1,6 +1,8 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import React from "react";
 
+import audioJson from "../../fixtures/iiif-cookbook/0002-mvm-audio-v4.json";
+import bookJson from "../../fixtures/iiif-cookbook/0009-book-1.json";
 import modelJson from "../../fixtures/iiif-cookbook/0608-mvm-3d-v4.json";
 import { initCloverI18n } from "../../i18n";
 import * as Templates from "../index";
@@ -67,7 +69,37 @@ describe("Document's pages", () => {
     await waitFor(() => expect(first).not.toBeInTheDocument());
     await act(() => new Promise((done) => setTimeout(done, 100)));
     expect(view()).toBeNull();
+    expect(document.body).not.toHaveFocus();
     code.letGo();
     await waitFor(() => expect(view()).toHaveFocus());
+  });
+
+  it("give focus to the next resource's page as it shows, a recording's Play or a picture's view (WCAG 2.4.3)", async () => {
+    const opened = (iiifContent: object) => (
+      <>
+        {/* What a recording plays, out of sight among the pages (`Document.css`). */}
+        <style>{`.clover-template-document-live[data-media] > .clover-body {
+          visibility: hidden;
+        }`}</style>
+        <Templates.Document iiifContent={iiifContent as never} />
+      </>
+    );
+    const { container, rerender } = render(opened(audioJson));
+    const found = (selector: string) => () =>
+      container.querySelector<HTMLElement>(selector);
+    const play = found(".clover-template-document-live-play");
+    await waitFor(() => expect(play()).not.toBeNull());
+    const first = play()!;
+    act(() => first.focus());
+    for (const [next, stop] of [
+      [{ ...audioJson, id: "https://example.org/another" }, play],
+      [bookJson, found(".clover-canvas-viewport")],
+      [audioJson, play],
+    ] as const) {
+      rerender(opened(next));
+      expect(document.body).not.toHaveFocus();
+      await waitFor(() => expect(stop()).toHaveFocus());
+    }
+    expect(first).not.toBeInTheDocument();
   });
 });

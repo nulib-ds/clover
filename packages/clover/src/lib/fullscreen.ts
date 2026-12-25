@@ -5,6 +5,8 @@
  * controls, the transport and any panel beside the Canvas stay on screen with it.
  */
 
+import { needStandIns } from "./needStandIns";
+
 type PrefixedElement = HTMLElement & {
   webkitRequestFullscreen?: () => Promise<void> | void;
 };
@@ -71,6 +73,7 @@ const fillWindow = (root: HTMLElement) => {
   restoreOverflow = document.documentElement.style.overflow;
   document.documentElement.style.overflow = "hidden";
   // What it covers is out of reach, so focus and a screen reader stay in it (2.4.3).
+  needStandIns();
   for (let at: Element = root; at.parentElement; at = at.parentElement)
     for (const sibling of at.parentElement.children)
       if (sibling !== at && !sibling.hasAttribute("inert")) {

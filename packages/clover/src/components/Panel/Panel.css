@@ -260,7 +260,8 @@ button.clover-about-download-button:focus-visible {
   text-align: start;
 }
 
-.clover-about-download-menu .clover-download-title {
+.clover-about-download-menu
+  :is(.clover-download-title, .clover-download-status) {
   padding-inline: var(--clover-space-s);
 }
 
@@ -328,7 +329,7 @@ button.clover-about-download-button:focus-visible {
  * height and the thumbnail's width written by `About`). Inside that text itself, since a
  * summary cut short is a block of its own that would sit beside a float rather than wrap.
  */
-.clover-about-head:has(.clover-about-thumbnail) + * > :first-child::before {
+.clover-about-head[data-thumbnail] + * > :first-child::before {
   content: "";
   float: right;
   width: calc(var(--clover-about-thumbnail-width, 0px) + var(--clover-space-m));
@@ -341,10 +342,7 @@ button.clover-about-download-button:focus-visible {
   );
 }
 
-:dir(rtl)
-  .clover-about-head:has(.clover-about-thumbnail)
-  + *
-  > :first-child::before {
+:dir(rtl) .clover-about-head[data-thumbnail] + * > :first-child::before {
   float: left;
 }
 
@@ -357,13 +355,13 @@ button.clover-about-download-button:focus-visible {
  * pane's strip; a container on About would take its width from what holds it, and an
  * About in a page's flex row would collapse.
  */
-@media (width < 24rem) {
+@media not all and (min-width: 24rem) {
   .clover-about-thumbnail {
     float: none;
     margin: 0 0 var(--clover-space-m);
   }
 
-  .clover-about-head:has(.clover-about-thumbnail) + * > :first-child::before {
+  .clover-about-head[data-thumbnail] + * > :first-child::before {
     content: none;
   }
 }

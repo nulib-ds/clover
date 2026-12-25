@@ -8,17 +8,9 @@ import { useReadingLanguages } from "../../react/readingLanguages";
 /*
  * The row, loaded only where there is a choice: most resources come in one language,
  * and most visitors' is the site's. About's fits beside the section's label
- * (`besideHeading`), which loads with it.
+ * (`besideHeading`).
  */
-const LanguageChoice = lazy(() =>
-  import("../../ui/LanguageChoice").then(
-    ({ LanguageChoice: Choice, besideHeading }) => ({
-      default: (props: React.ComponentProps<typeof Choice>) => (
-        <Choice {...props} fit={besideHeading} />
-      ),
-    }),
-  ),
-);
+const LanguageChoice = lazy(() => import("../../ui/LanguageChoice"));
 
 const chooseInterface = (tag: string) =>
   void cloverI18n.chooseInterfaceLanguage(tag);

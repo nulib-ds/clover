@@ -14,8 +14,9 @@ import { initCloverI18n } from "./i18n";
 import { assets } from "./page-assets";
 import { viewer } from "./specs/viewer";
 import { setMapWorkerUrl } from "../core/map-config";
+import { setPdfWorkerUrl } from "../core/pdf-config";
 
 if (assets.mapWorkerUrl) setMapWorkerUrl(assets.mapWorkerUrl);
 defineElement(viewer, () => Promise.resolve(ViewerElement));
 
-export { initCloverI18n };
+export { initCloverI18n, setPdfWorkerUrl };

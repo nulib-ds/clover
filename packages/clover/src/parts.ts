@@ -93,6 +93,8 @@ export type {
 } from "./core/geo";
 /** Where MapLibre's worker is served from, for every map (a Viewer's Map tab included). */
 export { setMapWorkerUrl } from "./core/map-config";
+/** Where PDF.js's worker is served from, for every PDF (a Viewer's included). */
+export { setPdfWorkerUrl } from "./core/pdf-config";
 export type {
   SearchHit,
   SearchResults,
@@ -113,6 +115,8 @@ export { Timeline } from "./components/Timeline/Timeline";
 export type { TimelineProps } from "./components/Timeline/Timeline";
 export { Scene } from "./components/Scene/Scene";
 export type { SceneControlsConfig, SceneProps } from "./components/Scene/Scene";
+export { Pdf } from "./components/Pdf/Pdf";
+export type { PdfControlsConfig, PdfProps } from "./components/Pdf/Pdf";
 export type {
   CanvasHandle,
   CloverCanvasOptions,

@@ -86,6 +86,10 @@ import {
   evanstonPage,
   manifest as sanbornManifest,
 } from "../docs/mocks/sanborn/index.mjs";
+import {
+  PUBLIC_BASE as PDF_BASE,
+  manifest as pdfManifest,
+} from "../docs/mocks/pdf/index.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "public/mocks/content-search");
@@ -311,6 +315,16 @@ if (!existsSync(esuShrineModel)) {
   writeFileSync(esuShrineModel, Buffer.from(await response.arrayBuffer()));
 }
 console.log(`esu-shrine: manifest.json, ${ESU_SHRINE_MODEL}`);
+
+// The report painted as a PDF, the file linked from Wellcome: one static Manifest.
+const pdf = join(root, "public/mocks/pdf");
+rmSync(pdf, { recursive: true, force: true });
+mkdirSync(pdf, { recursive: true });
+writeFileSync(
+  join(pdf, "manifest.json"),
+  `${JSON.stringify(pdfManifest(PDF_BASE), null, 2)}\n`,
+);
+console.log("pdf: manifest.json");
 
 // The IIIF Cookbook's recipes, curated as one Collection: one static Collection.
 const cookbook = join(root, "public/mocks/cookbook");

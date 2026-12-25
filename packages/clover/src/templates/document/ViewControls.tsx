@@ -7,7 +7,7 @@ import * as Clover from "../../parts";
  * "simply make it absolute in top left"; "just think of document as a consuming app"):
  * among the pages nothing, a picture's page opening from itself, its cursor saying so
  * (Mat, 2026-11-10: "don't show the expand button on hover/focus. just use the cursor"),
- * a keyboard's from its Canvas, whose zoom opens it, and a page that plays from its own
+ * a keyboard's from its view, which Enter opens, and a page that plays from its own
  * play button (`Sheets`; "I'm seeing an invisible small play button up in top left. this
  * should not be here"). In the full viewer, a button back to the scrolling pages, its two
  * arrows pointing at each other across its diagonal, as a player's full screen closes
@@ -23,7 +23,7 @@ import * as Clover from "../../parts";
  *
  * The button is named "Back to" the resource's label, as the Gallery's lightbox goes back
  * (`shared/Lightbox.tsx`). It, or Escape, closes the full viewer, focus going to what
- * opened it: the page's Canvas, or its button.
+ * opens it again: the page's view, or its button.
  */
 export function ViewControls({
   id,
@@ -39,7 +39,7 @@ export function ViewControls({
   onClose: () => void;
   /** Whether there are pages to step through, for the pager. */
   pages: boolean;
-  /** What focus goes back to as the full viewer closes: the page's Canvas, or its button. */
+  /** What focus goes back to as the full viewer closes: the page's view, or its button. */
   view: () => HTMLElement | null | undefined;
 }) {
   const t = Clover.useT();

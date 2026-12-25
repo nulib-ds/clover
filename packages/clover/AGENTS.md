@@ -87,8 +87,10 @@ every rule below.
   `@iiif/parser@4` (the Presentation 4 upgrader, loaded on demand, and P4 types),
   `@iiif/presentation-3` (types), and `dompurify`, `hls.js` and `maplibre-gl`, all loaded
   on demand. MPEG-DASH takes none: Clover's own player plays it (`Canvas/media/dash/`,
-  "Video and sound"). `three` is an optional peer, needed only by a page importing
-  `@nulib/clover/three` (Mat, 2026-10-27). `@iiif/helpers` is a devDependency, for
+  "Video and sound"). A PDF takes none either: PDF.js is compiled into the package, so
+  `pdfjs-dist` is a devDependency, pinned exactly ("PDF.js", under "Build and test").
+  `three` is an optional peer, needed only by a page importing `@nulib/clover/three`
+  (Mat, 2026-10-27). `@iiif/helpers` is a devDependency, for
   `i18n/languages.test.ts`'s parity with Clover's `closestLanguage` alone (Mat, 2026-10-27).
   The docs keep helpers 1.x, and the 3.x docs' `@samvera/clover-iiif` parser 2, at the
   root; npm nests the package's own copies under `packages/clover/node_modules`. No Vault:
@@ -120,8 +122,8 @@ every rule below.
   into `dist/styles.css` (esbuild), which `build/styles.mjs` wraps in `@layer clover`.
   Keep the aggregate's imports plain: the docs import it from source, and Next 14 reads
   `@import … layer()` as a media query that never matches. Package JS never imports CSS.
-  Only the part sheets of what loads as it draws, a recording's, a Scene's, a map's, a
-  vertical slider's, the pager's, the Panel's sections' and a Canvas's hotspots' and
+  Only the part sheets of what loads as it draws, a recording's, a Scene's, a PDF's, a
+  map's, a vertical slider's, the pager's, the Panel's sections' and a Canvas's hotspots' and
   placeholder's (`LAZY_PARTS`, `build/clover-sheets.mjs`; the sections' since Mat,
   2026-11-20: "Yes, move them", the rest that day: "Yes, split them"), come with their
   code instead,
@@ -229,13 +231,23 @@ every rule below.
   retain that and override figure defaults"), a glyph's `fill` or `stroke` in
   `currentColor` or none, and the see-through ground of what lies over the picture,
   `SEE_THROUGH`: the hotspots, nothing laid over the picture where they point, and the
-  button over a renderer's preview among Document's pages), leaves
+  button over a renderer's preview among Document's pages, and what keeps the unseen words
+  over a picture or a PDF from a page's own rules, `TextLayer.css`'s and `words.css`'s with
+  `!important`), leaves
   to the browser an input the look hides to draw its own way
   (`drawnByTheLook`), and gives what lies over other content a surface in `Canvas` and
   `CanvasText` (`SURFACES`). A new element positioned over others and filled goes in
   `SURFACES`, or in `UNDERLAID` where it needs no surface: `build/tiers.test.mjs` fails
-  naming it. Something over the picture that the look leaves see-through goes in
-  `SEE_THROUGH`. Base.css marks itself (`--clover-stylesheet: base` on `:root`), and
+  naming it. What is a surface only in a state (a pane a Split floats over the others, a
+  layout's own drawer, a root filling the window) goes in `FLOATING`, by its selector.
+  Something over the picture that the look leaves see-through goes in
+  `SEE_THROUGH`. Focus that only the look shows is base.css's too, where the browser's own
+  ring can't show whole (N82, 2026-12-23; WCAG 2.4.7): what is ringed inside its edge, over
+  what it holds, goes in `FOCUSED_VIEWS` by the selector of the positioned element the ring
+  lies in, while focus should show there, and base.css has the whole ring; what is ringed
+  round its edge, in `FOCUSED_ENTRIES`. Both are in `CanvasText` and `Canvas`, never the
+  accent, which is the look's.
+  Base.css marks itself (`--clover-stylesheet: base` on `:root`), and
   `ui/adoptSheet.ts` adopts none of the part sheets that load with their code where it
   is, MapLibre's still. The elements' registry (`src/web-components/styles.ts`) reads the
   mark too, once, as the first of Clover's sheets would go in, and brings none of them,
@@ -327,9 +339,10 @@ every rule below.
   new one gets its case there. `ui/ExitFullscreen.test.ts` holds the rule as written,
   where CI runs. It fires
   `fullscreenchange` and `getFullscreenElement()` returns it, so everything that follows
-  full screen follows it; a rule written for `:fullscreen` takes `[data-fill-screen]`
-  too. A recording's transport offers full screen only where `useFullscreenSupported()`
-  says so, or for a video, which assumes support on the server, so hydration matches.
+  full screen follows it; a rule written for `:fullscreen` takes `:-webkit-full-screen`
+  (Safari's own name for it until 16.4) and `[data-fill-screen]` too. A recording's
+  transport offers full screen only where `useFullscreenSupported()` says so, or for a
+  video, which assumes support on the server, so hydration matches.
   Where elements cannot go full screen (iPhone), a video goes to the system player: pass `toggleFullscreen(from, (at) => enterNativeFullscreen(video, at))`,
   `lib/videoFullscreen.ts`, which loads with the transport alone. Sound's `<video>` is
   never on the page (the scene does not place it), so `enterNativeFullscreen` places it
@@ -392,8 +405,8 @@ every rule below.
   Rotate's arrow, as another turn): four corner brackets at Regular (40, their corners a
   frame's) round a solid center (`Reset`, `ui/controlGlyphs.tsx`), the Canvas's and, in
   its rotate pad's corner, the Scene's. Under the pointer or focused it draws in
-  (`scale: 0.875`, a pixel a side at 1rem; `Button.css`), where the arrow turned 15°,
-  and not while it has nowhere to go.
+  (`transform: scale(0.875)`, a pixel a side at 1rem; `Button.css`), where the arrow
+  turned 15°, and not while it has nowhere to go.
 - **The Map's options gear is solid** (`Gear`, `Map/MapView.tsx`; Mat, 2026-11-21: "I'm
   not sure if this should be outlines. maybe fill?"): it opens a tray, so it is solid, as
   glyphs that open something are. Filled and stroked at Regular with round joins, as
@@ -587,8 +600,15 @@ every rule below.
   a popover lie.
 - Placement is by family in `ui/Tip.css`. A new row of controls that sits at the top of a
   Body, or at a row's end, needs its selector there.
+- Out of sight, a Tip has no size (`ui/Tip.css`, `scale(0)`), so it never widens the page
+  (WCAG 1.4.10; N112, 2026-12-24). It has its size again as its control is pointed at or
+  focused. Whatever shows one in any other way sets `data-active="true"` on the control,
+  as an active hotspot does and the docs' homepage does to Items' Next, or it shows with
+  no size.
 - Placement listens once per document, in capture, beside Escape's listener (`useTips`):
-  `pointerenter` and `focus` on a control measure its child `.clover-tip` against its
+  `mouseenter` and `focusin` on a control (never `pointerenter`, which Firefox sends
+  before it counts the control as hovered, while its Tip has no size to measure) measure
+  its child `.clover-tip` against its
   clipping ancestors and write `--clover-tip-room` / `--clover-tip-shift` inline.
   `transitionend` on what holds the focused control measures its Tip again, if shown: a
   pane sliding in with focus already on its close button was measured mid-slide
@@ -692,11 +712,13 @@ every rule below.
   - The slide's margin goes only as far as the pane and the bars between it and the pane
     beside (`flushOf`, held as `--clover-split-flush` while it shuts), the pane then out
     of sight, and what hangs over its edge goes the rest of the way by its own
-    `translate` (`--clover-split-beyond`), so the pane beside never grows past the room
-    it will have and snaps back (Mat, 2026-12-12: "this does a shift jerk back and forth
-    when right panes are closed"). Never the pane's `translate`: it would make the pane a
-    stacking context, and the bar would paint over the close button (Mat, 2026-12-12:
-    "it should stay on top"). The flush is measured before the slide moves the pane.
+    `transform` (`--clover-split-beyond`, before any the page gave it, which
+    `shutting.ts` holds in `--clover-split-own` meanwhile), so the pane beside never
+    grows past the room it will have and snaps back (Mat, 2026-12-12: "this does a shift
+    jerk back and forth when right panes are closed"). Never the pane's: a `transform`
+    would make the pane a stacking context, and the bar would paint over the close button
+    (Mat, 2026-12-12: "it should stay on top"). The flush is measured before the slide
+    moves the pane.
 - **A toggle slides its pane too** (Mat, 2026-12-12: "let's make it so toggles
   closing/opening panes are animated like split drags under the min width. make it a
   prop, but make it default."). A pane beside the others that its `hidden` shuts or opens
@@ -790,7 +812,7 @@ every rule below.
     over the others too, with no toggle of the Split's: only a `PanelToggle` of the
     page's that names it opens it there.
   - The edge a pane comes from is the start where the first main pane follows it, else
-    the end (`data-side`); `Split.css` mirrors each right to left (`:dir(rtl)`).
+    the end (`data-side`); `Split.css` mirrors each right to left (`--clover-dir`).
   - A Split measures as it attaches (before paint, unless it has no width yet), a frame
     after each resize (as the handle's value is: Preact renders at once, mid-report), as
     a pane comes, goes or is hidden by the page, and whenever a pane or a part asks
@@ -857,20 +879,22 @@ every rule below.
   sized pane has no room to give or take, or neither pane beside it has a size
   (`isStill`), it is `data-still`: `visibility: hidden`, its place in the row kept so
   the panes never shift as it comes and goes, out of reach of a pointer, the keyboard
-  and assistive technology. It reads its limits again after each render (React) and as a
+  and assistive technology. Never while it has focus, which would be left on the page: the
+  stylesheet hides it, there or in a row too narrow for its panes (`data-tight`), by
+  `:not(:focus)` (N116). It reads its limits again after each render (React) and as a
   pane's `size`, `min`, `max`, `hidden` or `data-float` changes, so it comes back as its
   pane is given room.
 - Focus, over the others (`useDrawer.ts`, the rule every template's panel has): opening,
   the pane takes focus (`into`: the Panel's selected tab or its open section's heading,
-  else its close button; tried for three commits, as the slide takes `hidden` off);
-  put away, focus in it goes to its toggle, and focus elsewhere is left. One follow for
-  all a Split's drawers (`floats.follow`, `following()` in `useFollowFocus.ts`). As a
-  floating pane goes back beside the others (the Split widened), focus in it stays, and
-  focus that was on what went with the floating (its close button) goes to the first
-  control in the pane, else the pane itself (`tabindex="-1"` until it blurs), never to
-  the page (WCAG 2.4.3). One Escape closes one thing: the first hides a Tip in sight on
-  the focused control (`hideTips`, `ui/Tip.tsx`), and the next puts the pane away; on a
-  control with no Tip, the first does.
+  else its close button; tried for three commits, as the slide takes `hidden` off); put
+  away, focus in it, or on a bar beside it as the layout narrows, goes to its toggle, and
+  focus elsewhere is left. One follow for all a Split's drawers (`floats.follow`,
+  `following()` in `useFollowFocus.ts`). As a floating pane goes back beside the others
+  (the Split widened), focus in it stays, and focus that was on what went with the
+  floating (its close button) goes to the first control in the pane, else the pane itself
+  (`tabindex="-1"` until it blurs), never to the page (WCAG 2.4.3). One Escape closes one
+  thing: the first hides a Tip in sight on the focused control (`hideTips`, `ui/Tip.tsx`),
+  and the next puts the pane away; on a control with no Tip, the first does.
 - A template floats its own drawers, at widths of its own: `Split`'s `float` takes a
   drawer or several (`usePanelPane`'s `splitProps`, `useDrawer`), and the Split then
   floats none of its own, washes the rest while one lies over it and puts each away on
@@ -1068,7 +1092,18 @@ in sight.
   them), and a press or Enter opens it in the full viewer, where it is live. The button
   takes the pointer itself: Chromium 141 gave another site's frame a wheel through `inert`
   and `pointer-events: none` alike. A resource's only page is live at once, a press on it
-  the renderer's. The live Body and its controls stay hidden (`data-moved`,
+  the renderer's. A PDF among the pages (2026-12-24) is the live layer's view as a Canvas
+  is, held (`viewportKeys`): its first page still, on the sheet's frame, one stop with the
+  pages' keys, until Enter or a press opens it. The rule that lets a Canvas's viewport
+  overflow leaves `.clover-pdf` out, or its pages would run down over the sheets below. A
+  work that is one PDF opens in the full viewer (D26, Mat, 2026-12-21: it changes his rule
+  of 2026-11-09, that a single page waits for a press like any other, for a lone PDF
+  alone): `openedFor` (`Document.tsx`), once for each Manifest's id, where there is one
+  view and its Body says `data-renderer="pdf"`, so never for a renderer of the page's own.
+  It moves no focus. `--clover-canvas-lead-height` is how tall the controls a layout puts
+  at the view's top start are, which a PDF's pages start under: Document measures its own,
+  and another template with controls there gives its own. The live Body and its controls
+  stay hidden (`data-moved`,
   `data-scrolling`; controls through `--clover-controls-shown`) until the sheet is in
   place and the Canvas has drawn it (`data-status` not `loading`, or its placeholder,
   or `REVEAL_MS`), unless focus is in it; then its picture alone gives way (each child of
@@ -1112,8 +1147,8 @@ in sight.
   nothing measured. Default's `useSpineTop` (`shared/useSpine.ts`) writes only
   `--clover-template-spine-top`, the Body's top, level with its controls; Document's is 0. Where the bar is hidden (`Document`'s thumbnails floating over a phone's page), the
   spine sits at their edge (`--clover-template-sidebar-width`), and `useDragToClose`'s
-  `alongside` drags it with the pane by its `translate`, which the toggle's own
-  `translate` leaves free. Shut, or
+  `alongside` drags it with the pane by the spine's own `transform`; the toggle's is on
+  the toggle, inside it. Shut, or
   over the page, the toggle is back among the Canvas's controls (the panel's) or over
   the page's top left (the thumbnails'). Each press moves it, so focus follows with
   `useFollowFocus` (`components/Split/useFollowFocus.ts`, the Split's own since
@@ -1126,7 +1161,9 @@ in sight.
   one on what takes no focus (a list's entry) leaves focus on `body`, which then counts as
   the reader's, or focus taken back scrolled the page and the entry went from under the
   pointer before it was let go. Focus still on what is gone or `hidden` after a press is
-  followed even so, without a scroll (WCAG 2.4.3).
+  followed even so, without a scroll (WCAG 2.4.3). It waits half a second: a control still to
+  come by then (the view's own code has not loaded, or failed to) leaves focus to `otherwise`,
+  which `useDrawer` gives as the Body (N117).
 - **Panes over the page** (Mat, 2026-10-27): one rule for Default's panel and Document's
   panel and thumbnails. Beside the page, each opens as the host asks (`defaultPanelOpen`,
   `defaultSidebarOpen`), then as the reader chooses. Over it, each starts closed whatever
@@ -1134,7 +1171,9 @@ in sight.
   following the toggle to its new place (read as the narrowing render begins, before the
   commit takes the toggle off its spine); widening brings it back beside. Opened over the
   page, it takes focus (the panel's open section, the thumbnail of the page the reader is
-  on); Escape anywhere, the wash, a drag or its toggle puts it away, focus in it to the
+  on, which its list scrolls to: a pane that slides in takes focus without a scroll, as it
+  comes from out of the window; N118); Escape anywhere, the wash, a drag or its toggle puts
+  it away, focus in it to the
   toggle and focus elsewhere left there (WCAG 2.4.11). The rule is `useDrawer`
   (`components/Split/useDrawer.ts`, which a pane the Split floats itself runs too, "A
   Split floats its panes"; `shared/useDrawer.ts` re-exports it): a template hands each
@@ -1167,10 +1206,10 @@ in sight.
   the finger's speed, slowing evenly (a quadratic ease out, twice the rest of the way over
   the finger's speed, 120ms to `SLIDE_MS`), on its own `transform`, from where it was let
   go to where its slide ends (`--clover-split-out`), so the slide, as it closes, finds
-  that motion running and leaves it be. Never clear the drag's `translate` under the
-  slide (`reset` waits for a drag's way out to finish): it did, and the pane jumped back
-  to where it opened before sliding away. A drag follows from where it is told to be one,
-  never jumping the slop. A box that scrolls inside a pane that floats (the Panel's open
+  that motion running and leaves it be. The drag and the slide are one `transform`, so
+  never clear the drag's under the slide (`reset` waits for a drag's way out to finish):
+  it did, and the pane jumped back to where it opened before sliding away. A drag follows
+  from where it is told to be one, never jumping the slop. A box that scrolls inside a pane that floats (the Panel's open
   section, a held Search or Transcript list, Document's aside and thumbnails) says
   `touch-action: pan-y` itself while the pane floats, in its own sheet: a browser reads
   `touch-action` only as far up as the nearest box that scrolls, so the pane's stops
@@ -1219,11 +1258,12 @@ in sight.
   Mat, 2026-10-31), and its shadow leave with it. A pane over the page, the panel or
   Document's thumbnails on a narrow page, or any pane a Split floats
   (`data-float="over"`, `Split.css`), has one surface: a grip and a shadow on its inner
-  edge, which it names by its side and the page's direction (`--clover-split-inner`,
-  `left` or `right`, and `--clover-split-toward`, -1 or 1), so right to left needs only
-  those two. The docs'
-  build rewrites `:dir(rtl)` as `:lang()` of right-to-left languages: try right to left
-  there with `lang="ar"` as well as `dir`; the package's own build keeps `:dir()`.
+  edge, which it names by its side and the page's direction (`--clover-split-toward`, -1
+  or 1, from `--clover-dir`): where the grip lies, which way the shadow falls and where
+  the pane waits (`--clover-split-out`) all read it. The docs' build rewrites a
+  `:dir(rtl)` as `:lang()` of right-to-left languages, so for the few rules that use it,
+  try right to left there with `lang="ar"` as well as `dir`; the package's own build
+  keeps `:dir()`.
 - **Closing the information panel** is `Panel`'s job, not a template's. Only
   a panel floating over the page gets `onClose` (a close button, and focus handed back to
   the `aria-controls` control) and `closeOnEscape`, which also puts the button at the
@@ -1240,7 +1280,8 @@ in sight.
   template"): a layer in the Root, `role="dialog"` and `aria-modal`, the rest of the Root
   `inert` while it is open (but its announcer), Tab brought round inside it by a guard at
   either end, a stop that only hands focus on (never by the key, which a frame that a
-  renderer shows keeps: N71), focus on the view shown in its strip
+  renderer shows keeps: N71; the last stop inside told by the computed style where a
+  browser has no `checkVisibility`, `stopsOf`: N109), focus on the view shown in its strip
   (on Close with `lightboxItems="pager"`; Mat, 2026-11-01) and back to the cell, closing
   on Escape (unless a menu or caption inside took it), Close, a press outside its panel
   or Back: a round control before its title, as Close is after it, named for the level it
@@ -1306,7 +1347,7 @@ in sight.
 
 - `npm run build -w @nulib/clover` builds `dist/` (Vite, with the entries
   `build/entries.mjs` names: the parts, `templates/index`, `map/index`, `three/index`, a
-  part at a time (`PART_ENTRIES`: `viewer`, `canvas`, `timeline`, `scene`, `items`,
+  part at a time (`PART_ENTRIES`: `viewer`, `canvas`, `timeline`, `scene`, `pdf`, `items`,
   `primitives`) and the helpers; then `build/styles.mjs` for `styles.css` and
   `templates.css`, then `dts-bundle-generator` for each entry's `.d.mts` but a part's,
   whose declarations re-export `index`'s (`build/entry-types.mjs`), so a type is one type
@@ -1349,6 +1390,108 @@ in sight.
   from both has one copy and one React context (`consumer.test.mjs` holds each value to
   `index`'s). `@nulib/clover/helpers` is the functions that read IIIF, React nowhere in
   what it reaches, up front or on demand: a helper it exports never imports React.
+- **PDF.js** (2026-12-23). The package carries PDF.js 6.5.438 for every PDF it shows (Mat,
+  2026-12-11: "Yes, re-plan"; one engine for every browser, "A PDF on a Canvas", below).
+  How it does was the plan's recommendation, settled 2026-12-21 and his to change.
+  `pdfjs-dist` is a devDependency pinned exactly: Clover's build compiles it, as a page's
+  bundler would neither lower it to Clover's browsers nor add what they lack.
+  `build/pdfjs.mjs` (`npm run build:pdfjs`, by itself before the build, the typecheck, the
+  end-to-end tests and the docs' `npm run dev`; it does nothing where nothing it reads has
+  changed) writes its display code, its worker, its decoders in JavaScript and its data into
+  `src/components/Pdf/pdfjs/`, never kept in Git, which the source, both builds, the docs
+  and the tests import alike.
+  - **Always its modern build**, never its legacy one, whose core-js replaces built-ins on
+    the page. What Clover's oldest browsers lack comes from `Pdf/missing.ts`: functions in
+    place of the calls in the display code, so a page's globals never change, and globals in
+    the worker alone, only where missing (`Pdf/inWorker.ts`). `scan` stops the build at any
+    method newer than those browsers that is not covered, or that is called more or fewer
+    times than was looked at (`DISPLAY_ALLOWED`, `WORKER_ALLOWED`, each with its reason).
+    Its worker and decoders are classic scripts, as Firefox before 114 starts no worker of
+    modules.
+  - **Clover's changes to PDF.js** are the lists `DISPLAY` and `WORKER`, each found word for
+    word, once, or the build stops and says which; each says there why it is made.
+    - In the display code: its two globals out, and its worker on the page's own thread, and
+      with them its forms and editors (half of it); an id for each document that no other
+      copy of PDF.js on the page has; what the oldest browsers get wrong (a running head
+      kept from assistive technology by its attribute, an answer's bytes, how far up a
+      line's words go); how a file is asked for, by its address's own way (`cloverFetch`,
+      `Pdf/file.ts`); and the unhandled error a failed request left beside Clover's own.
+    - In the worker, for pictures: the decoders in JavaScript brought to a classic worker; a
+      decoder's code asked for through the worker's own line, so closing one PDF never
+      leaves another's scans unread; and each picture PDF.js gives up on, which it leaves out
+      in silence, told to the page (`onUnread`), the rest of its page painted.
+    - In the worker, for words (WCAG 1.3.1, 2.4.4): the words under a link where a page's
+      content is scaled or turned; what a mark says its glyphs stand for (`/ActualText`)
+      and which language they are in (`/Lang`, `spoken` there: a `lang` in that `switch`
+      would hide the page's own, which goes on to each form on it), a mark that can't be
+      read saying nothing, where it ended the page's words; the two letters of one glyph
+      written right to left; a tag that goes by several names
+      before a known one; and no space for a blank with no room.
+  - **To upgrade PDF.js**, move the pin, `npm install`, run `npm run build:pdfjs`, and look at
+    whatever it stops on: a change that no longer applies is read again in PDF.js's new
+    code, never dropped; a new method is given in `missing.ts` (with its test) or allowed
+    with its reason; a new character map gets a chunk (`MAPS`). Then `npm run test:build`,
+    `pdf-engine.spec.ts` in the three browsers, and, before the upgrade lands and before a
+    release that changes the PDF view,
+    `npm run check:pdf-floor -w @nulib/clover -- <folder>` with the oldest browsers ("End
+    to end", below). A page that serves its own worker copies both files again, which the
+    changelog says. A consumer's `npm audit` never names PDF.js, as it is compiled in: its
+    advisories come by Dependabot's alerts on this repository, once Mat turns them on (off
+    on 2026-12-24), and one that reaches Clover needs a release, and an advisory for
+    `@nulib/clover`, both his to publish. What the words go by that PDF.js may change
+    is under "A PDF on a Canvas".
+  - **`Pdf/engine.ts` is the one module a view imports** for all of PDF.js; its header is its
+    guide. PDF.js, its worker and its data load by `import()` as a PDF opens, never with a
+    page or with the view's own chunk (`bundle.test.mjs`, `web-components.test.mjs`).
+  - **One worker for the page's PDFs** (`Pdf/worker.ts`), started by the first and ended with
+    the last, never the page's own thread, and given up on after 30 seconds of silence, which
+    the console says once. One that fails as it runs, or keeps a document from closing for
+    five seconds (`CLOSING`), is left to the documents that have it: a PDF still opening
+    on it, and each after it, gets another. A worker of another version, a page's own copy
+    that was not copied again, is an `engine` failure, which the console says too. React's
+    build starts it from a `blob:`; the elements' from a file
+    beside their modules, `assets/pdfjs-worker-<hash>.js` (`build/pdfjs-files.mjs` puts its
+    address in the place of `ownWorker.ts`, so no page's first view carries it); both from
+    `setPdfWorkerUrl()`'s address where the page gives one (`core/pdf-config.ts`). An address
+    of another origin than `self.origin` starts from a `blob:` that loads it.
+    `blobWorkersAllowed` (`core/blob-workers.ts`) asks the page first, for the map's worker
+    too.
+  - **A PDF's file is asked for by `Pdf/file.ts`**, whole and in parts, as PDF.js wants
+    it. PDF.js takes one request that fails for the end of all that waits on it, for as
+    long as the PDF is open: a page, every page after it, or the PDF. So it hears of no
+    failure that may pass. A request that gets no answer, brings nothing for 30 seconds,
+    or is answered 408, 429 or 500 and over is made again from where it broke off, after
+    1, 2, 4 and 8 seconds, and PDF.js waits. After that its part is lost: `onLost` tells
+    the view, `isLost()` says so still, and `again()` or the page's `online` event asks
+    again. A part that the server refuses (403, 416, a whole file, another host) waits for
+    the whole file, which comes beside it. A whole file refused is the PDF's end, said at
+    once: only where a request got no answer are two more made, one that is stopped as it
+    is answered, to tell CORS from a line that is down, and one in case the line was only
+    down then.
+    - Parts are asked for with `cache: "no-store"`: Chrome's cache asks for one part of an
+      address at a time, each once the last is answered, so a part that was slow to come
+      held up every page (25 seconds in the proof, and 1 without it).
+    - A part that the whole file brings first is let go of. A PDF read as it comes in left
+      a line of them, and in Chrome a page scrolled to waited behind it (9 seconds, 40
+      into the file, and 1 without it).
+    - PDF.js reads several pieces ahead at once, so each read waits for the last.
+  - **WebAssembly is asked about once** (`webAssemblyRuns`), by starting a module, since
+    Safari lets one compile and refuses its start under a policy without
+    `'wasm-unsafe-eval'`. Where it can't run, PDF.js's decoders in JavaScript come with the
+    worker.
+  - **Its data** (character maps, the Symbol and Dingbats fonts, the JBIG2, CCITT and JPEG
+    2000 decoders) is 29 chunks of base64 (`Pdf/data.ts`), loaded as PDF.js asks: every
+    bundler loads a chunk of JavaScript, and few a `.wasm` or a font by its name. The other
+    fonts a PDF may leave out are the visitor's system's.
+  - **The licenses of all of it** are whole in `dist/THIRD-PARTY-NOTICES.txt`, which the same
+    script writes, and each file names it at its head (`pdfjs.test.mjs`).
+  - **Vitest never loads PDF.js as Clover compiles it**, as PDF.js takes jsdom for Node
+    (its worker alone is run, in a thread of Node's, by `build/pdfjs.test.mjs`, for the
+    changes a page's words stand on): each
+    config has `withoutPdfJs()` (`build/pdfjs-stub.mjs`), and a test that wants an engine
+    mocks `Pdf/engine` or the modules under `Pdf/pdfjs/`. The MCP app leaves it out by the
+    same stub, its page being too large with it, so a PDF in a conversation shows its note
+    and Open.
 - **`"use client"` only where React is** (`useClient` in `vite.config.mjs`): every module
   that reaches React, at once or on demand, starts with it, as React Server Components
   read it; a module that reaches none (the helpers, the IIIF reading under them, and
@@ -1383,9 +1526,9 @@ in sight.
   2026-10-22), what adding a part to a page with a `Root` adds up front, a build of
   `Root` and the part less one of `Root` alone, for every part (`PARTS`), and the same as
   elements (`elementParts`). `build/sizes.mjs` fails rather than record one that is not
-  positive. The parts a docs page shows with no `Root` (`Canvas`, `Map`, `Value`) are
-  recorded as what a page with each alone loads to its first view (`partsAlone`,
-  `elementPartsAlone`).
+  positive. The parts a docs page shows with no `Root` (`ALONE`: `Canvas`, `Timeline`,
+  `Scene`, `Pdf`, `Map`, `Value`) are recorded as what a page with each alone loads to its
+  first view (`partsAlone`, `elementPartsAlone`).
 - The figures the site states are to the first view (Mat, 2026-10-27): what a page
   fetches until it draws the plainest resource of its kind, each `*FirstViewGzip` key
   and the elements' pages. `sizes.mjs` adds the lazy chunks that view loads (`draws`:
@@ -1395,7 +1538,10 @@ in sight.
   left out the map's `MapItems` from 2026-11-12 until 2026-12-05, 11.9 kB a browser
   fetched and `<clover-map>`'s figure did not say. React, MapLibre and its worker,
   hls.js, Clover's DASH player (its own figure, `dashOnDemandGzip`, and the readers of a
-  stream's own captions, `dashCaptionsOnDemandGzip`) and three.js are never counted;
+  stream's own captions, `dashCaptionsOnDemandGzip`), PDF.js (its own too:
+  `pdfOnDemandGzip`, its display code, `pdfWorkerGzip`, `pdfDecodersGzip`, and one for each
+  kind of its data, `pdfJbig2Gzip`, `pdfJpeg2000Gzip`, `pdfSymbolGzip`, `pdfDingbatsGzip` and
+  `pdfCharacterMapsGzip`, the largest chunk of them) and three.js are never counted;
   the upgrader and React's stylesheets count for the templates only. The up-front keys
   stay, as budgets on what a page imports. After a change to what a view loads, run
   `npm run check:first-view -w @nulib/clover` (it needs Chrome, and nothing beyond the
@@ -1477,9 +1623,48 @@ in sight.
   list. Until 2026-12-05 it drew the links, hidden, to see whether there were any, 2 kB
   gzip that every Document's first view fetched and its figure did not count, and its
   button came after the toolbar. Never learn whether a part has anything to show by
-  loading it. Where two lazy parts share one, it rides in a chunk they share already
+  loading it. What paints a container is read by one walk, `paintingsOf`
+  (`core/painting.ts`). Where two lazy parts share one, it rides in a chunk they share
+  already
   (`Map/overlayItems.ts`'s `pointing`), or the elements' build keeps it with its old
   module (`text` in `build/web-components.config.mjs`).
+- **What a loaded chunk gives is taken from its module** (2026-12-24):
+  `import("./x").then((module) => module.y())`, `const module = await import(…)` (another
+  name where lint refuses `module`), or for `lazy` a default export,
+  `lazy(() => import("./x"))`; never `.then(({ y }) => …)` nor
+  `const { y } = await import(…)`, which a bundler built on Vite rewrites as an async
+  function that takes the name out and hands it on, some 15 to 25 B of gzip each on a
+  first view. The cost: such a chunk keeps every export it has, which matters only where
+  one is not used. Not where it was tried and cost the elements more:
+  `core/watch-thumbnail.ts`'s two uses (`react/useThumbnail.ts`,
+  `web-components/elements/api.ts`), which stay as they were.
+- **What Print and a PDF's view share with a Canvas** (2026-12-23 and 24).
+  `Canvas/textFiles.ts` is apart from `Canvas/layout.ts`, which gives its functions too,
+  since the Panel asks it whether there is a Transcript: with Print reading the layout on
+  demand, one module of the two put all of it in the first view of a page with a Panel and
+  no Canvas (1.7 kB gzip). `Canvas/textUnits.ts` is a chunk of its own, as a Canvas's
+  annotations, the Transcript's OCR (`regionWords.ts`) and Print each read it; it is not
+  in `LAZY_MODULES`, as `index.mjs` exports the Transcript, which reads it up front. The
+  elements' build (`sharedChunk`) keeps together what several of their views load: in
+  `layout`, `Canvas/layout.ts`, `Canvas/textFiles.ts` and `scene/regions.ts` (left to
+  Rollup, every page with a Canvas loaded 0.4 kB more), and what a PDF's view reads of a
+  Canvas's, `core/pdf.ts` and `Canvas/RowFits.tsx`; in `pointer`, what a Canvas, a
+  Timeline, a Scene, a Map and a PDF's view share (`ui/controlGlyphs.tsx`,
+  `ui/GestureHint.tsx`, `lib/fullscreen.ts`, `lib/pointer.ts`,
+  `hooks/useWithinFullscreen.ts`); `sources/imageService.ts` in one of its own; in
+  `Button`, what every view draws (`ui/Button.tsx`, `ui/Loading.tsx`); in `BodyAlert`,
+  what every view and Items load (`Body/BodyAlert.tsx`, `Body/useNearViewport.ts`); and
+  `lib/classnames.ts` in `shared`, as nearly every part joins class names.
+  Without the rules for a PDF's, a Viewer's page paid 490 B for an element it has none of,
+  and with them 92 B. A manual chunk claims what its modules import that no other has
+  claimed, so a rule never names a module of many imports (`ui/BodyUnloadable.tsx` put
+  22 kB in a page of labels). Nor does one put what a light element loads beside what it
+  doesn't need. The hook that keeps focus, which `<clover-root>` loads (`useKeptFocus.ts`),
+  in the `Tip`'s chunk brought the `Tip` and most of the stylesheet into a page of labels,
+  15 kB. And a Passage, which asks what is full screen, loads `pointer`, so the hint's sheet
+  there goes with the views that show it (`ui/GestureHint` in `OWNERS`,
+  `build/clover-sheets.mjs`), as with its own module it brought a Passage every run of
+  styles, 14 kB.
 - **The browsers Clover is built for** (Mat, 2026-11-20: "Yes, raise it"; Vite's default,
   2020's browsers, until then): Chrome and Edge 99, Firefox 97, Safari 15.4, the first with
   cascade layers, written once in `build/browsers.mjs`, which the package's build, the
@@ -1494,6 +1679,58 @@ in sight.
   constructor (`ErrorBoundary`, `CloverContentError`): defined, a field with no initializer
   is declared and then assigned again (92 B more), and such an app turns each field into a
   helper call. The elements' classes, `HTMLElement`'s, keep defining theirs.
+- **What those browsers can't read** (N91, 2026-12-24; Clover was first opened in Chromium 99,
+  Firefox 97 and WebKit 15.4 themselves on 2026-12-23, their download Mat's: "go ahead and
+  download / run it."). A browser drops what it can't read of a stylesheet and says nothing,
+  so no stylesheet of Clover's needs what one of them lacks. `build/browsers.test.mjs` holds
+  the first four here, `e2e/specs/oldest-browsers.spec.ts` tries pages rewritten as they read
+  them (`asTheOldest`, as `without-has.spec.ts` does for `:has()`, "Focus never needs
+  `:has()`"), and the rest is for whoever writes the rule:
+  - **Move, turn and scale with `transform`**, never the `translate`, `rotate` and `scale`
+    properties (Chrome's from 104), in a script's `style` too. One `transform` replaces
+    another where the properties added up, so where two meet on an element, one rule gives
+    both (`rotate(-45deg) scaleX(-1)`), or the part that moves is a custom property the one
+    `transform` reads (`--clover-tip-shift`, `ui/Tip.css`: a family of popovers placed another
+    way gives the whole of it, its place and the shift).
+  - **A share of a container is `var(--clover-box-width, 100cqw)`** (or `-height`, `100cqh`),
+    never a bare `cqw`, and its box is named in `BOXES` (`ui/sizeBox.ts`: a Canvas, a map
+    and Items' frame), whose `sizeBoxes` writes the size in px where the browser has no
+    such unit. It loads there alone, with the stand-in for `inert`, asked for by every
+    root and lone part (`needStandIns`, `lib/needStandIns.ts`, from `useRootLanguage`).
+    Anything else such a browser lacks goes in `lib/standIns.ts`, so one that has it all
+    loads none of it. A box that goes somewhere by its size writes its own: Document's
+    column does, in the callback that then goes to its page (`Sheets.tsx`), as a size
+    written by code that comes later left it at its top, the page asked for out of sight
+    below. A declaration that holds a `var()` always parses, so it is dropped only as it
+    computes, with
+    no earlier one to fall back to.
+  - **Full screen is `:is(:fullscreen, :-webkit-full-screen, [data-fill-screen])`**: Safari's
+    own name until 16.4, and the stand-in's.
+  - **No range in a media query**: `not all and (min-width: 31rem)` for "under 31rem".
+  - **A mixed color never shares a declaration with what must show without it** (WCAG
+    1.4.3). `color-mix()` (Chrome 111, Firefox 113, Safari 16.2) takes its whole declaration
+    with it: a ground is a `background-color` of its own under the tint, an edge `1px solid`
+    with its color apart, and words on Clover's own dark ground have their plain color. A mix
+    behind the words of a filled state goes with its words in
+    `@supports (color: color-mix(in srgb, red, red))`.
+  - **What turns with the line reads `--clover-dir`**, 1 or -1 (`styles/scale.css`, set by
+    `[dir]`), never a `:dir(rtl)` twin (Chrome's from 120, Safari's from 16.4). A row that
+    keeps one side in either direction names it (`justify-content: right`,
+    `ui/ControlCluster.css`).
+  - **What a control tells the row beside it of its size** (`--clover-canvas-exit-width`,
+    `ui/ExitFullscreen.tsx`) is written in a layout effect as it comes, its observer only
+    for later changes: written by the observer alone, it sizes the row again after the
+    row's own observers were told, and Safari 15.4 gives the page an error.
+  - **Safari 15.4** lays out what a grid lines up by its first line at its full width, in a
+    box as wide as its words (`Canvas/ChaptersMenu.css` is flex for it), and takes no height
+    from an `aspect-ratio` for what is inside (a grid of Items gives its cell's row,
+    `Items.css`).
+  - To try the real ones: Playwright 1.20's Chromium 99, Firefox 97 and WebKit 15.4, over a
+    built page. That WebKit has container queries half on, where Safari 15.4 has none and
+    shows what Chromium 99 shows; and reading every rule of its stylesheets from a script
+    crashes its page (nothing of Clover's does). Playwright 1.20 gives nothing for an
+    element returned from `evaluate` (ask `!!`), and that WebKit may never answer for a
+    page closed after full screen (give the close a limit).
 - **Weighed for size and kept** (Mat, 2026-10-27; reopen one only with him): accordion
   headings in sight (since 2026-12-12 the open section scrolls in a box between them,
   and the stacks' measuring and wheel redirect are gone); `useSlide`'s mount and lag states,
@@ -1587,6 +1824,38 @@ in sight.
   (CDP `Accessibility.getFullAXTree`). Clover speaks the French visitor's French there
   and marks it, with or without `&lng=fr` (which chooses it), and offers the page's
   English beside it (Mat, 2026-11-05: the visitor's language first).
+- `specs/pdf-engine.spec.ts` opens PDFs through `Pdf/engine.ts` in each browser, where PDF.js
+  and its worker run: the unit tests have stand-ins for both. `specs/pdf.spec.ts` tries
+  the view. A test that asks whether what is in view moved reads it from a
+  `ResizeObserver` made in each frame (`watchPlace`), which hears after the view's own and
+  before the paint: from a timer it saw places no frame had shown.
+- `npm run check:pdf-floor -w @nulib/clover -- <folder>` (`e2e/pdf-floor.mjs`) checks a
+  PDF's view, from the build, in the three current browsers, in each again without what
+  the oldest ones lack (`-less`), and in the oldest Clover is built for: Chromium 99,
+  Firefox 97 and WebKit 15.4, kept in the folder it is given. It checks each by its hash,
+  says which it did not find, and never downloads one. They are years behind on security,
+  and open its own pages and nothing else. Run it after a change to PDF.js, its build, the
+  view or its words.
+- In `specs/plain.spec.ts`, focus without the stylesheet is the browser's own ring, looked
+  for around a view once its picture or its pages are in: looked for sooner, it was seen
+  before they covered it. A view leaves that ring its room, `--clover-ring-room`: 6px
+  where none of Clover's stylesheets is loaded, 0 by `styles/scale.css` where one is
+  (N113). A custom property that only an inline style reads is spelled whole in the
+  script, as that one is, or `base.css` leaves its definition out (`scriptReads`,
+  `build/tiers.mjs`).
+- `specs/kept-focus.spec.ts` takes focus from a view of one kind to another, and from one
+  resource to the next, in a Body, in a Root with none and in a part by itself, in React and
+  as elements, and tells at each turn that it is never on the page (N85). A view of a new
+  kind joins its list.
+- `specs/oldest-browsers.spec.ts` rewrites a page's stylesheets as the oldest browsers read
+  them (`asTheOldest`: no container units or rules, `color-mix()` or `:dir()`), then looks
+  for what must be there without them, as `without-has.spec.ts` does for `:has()`.
+- `specs/print.spec.ts` serves its own IIIF (`node:http`) and sets no route: with one,
+  Playwright's Chromium holds back every picture of a tab that `window.open("")` opened, and
+  in Firefox and WebKit a page's routes never answer that tab. The view's `print()` is
+  counted, never called: no test opens a print dialog, and Chromium makes no PDF of a page
+  that has asked for one. The PDF is Chromium's (`Page.printToPDF`), read with Poppler's
+  tools (`brew install poppler`; without them those tests fail).
 - The Viewer's information panel starts closed on a phone (the `iphone` and `android`
   projects): call `openPanel(page, isMobile)` (`specs/fixtures.ts`) before choosing a
   tab or section.
@@ -1683,7 +1952,11 @@ in sight.
   MapLibre for a basemap's style, tiles, sprites and glyphs and a source's data, its
   worker's requests too, by a protocol of the map's own (`Map/mapRequests.ts`). Each
   module loads only for such a page; without a `fetch`, each engine asks as it always
-  did. Clover's DASH player (`Canvas/media/dash/player.ts`, 2026-12-19) is Clover's own
+  did. A PDF is asked for through `cloverFetch` too, by PDF.js's own requests, in ranges
+  where the server answers them (`Pdf/file.ts`; 2026-12-24); where the page gives a
+  `fetch`, or wants no credentials sent, Clover asks for the file whole and hands it over
+  (`Pdf/engine.ts`;
+  2026-12-23). Clover's DASH player (`Canvas/media/dash/player.ts`, 2026-12-19) is Clover's own
   code, so it asks through `cloverFetch` always, a page's `fetch` or not, with hls.js's
   time-outs and its rule for trying again. MapLibre's requests get the page's `fetch` alone, never the request's
   credentials or headers: a basemap's server is not the resource's. Every map is handed
@@ -1695,6 +1968,23 @@ in sight.
   as well as when expanded. however the map component itself seems fine"), and its
   georeferenced images and its places' pictures had gone without the request's settings
   since it was made.
+- **What asks again, asks by a key, never by an object** (2026-12-24), as a page may write
+  either in place, a new one at each render: `requestKey` (`core/request.ts`) is a
+  request's `credentials` and `headers`, so another `fetch` alone asks for nothing again;
+  `contentKey` (`core/load.ts`) is a string itself, else its `id`, its `@id` or all of it.
+  Every part that loads its own (`Loaded…`, `StandaloneItems`) and the Root go by both.
+- **A Presentation 4 resource is never upgraded, so its lists hold whatever it wrote.**
+  Read a list of pages, annotations or bodies through `asArray` (`lib/asArray.ts`), and
+  each of what it holds with `?.`: a `null` among them, or one thing where a list goes,
+  must never throw on the way to a view (`components/Body/malformed.test.tsx`). What is a
+  view (Canvas, Timeline, Scene) is told by `isContainer` (`core/painting.ts`), never by
+  `type === "Canvas"` where any of the three will do.
+- **What a server drew is what a part draws first in the browser**
+  (`src/hydrate.test.tsx`; 2026-12-24): `useCloverSelector` gives a part being taken up
+  the state its store began with, and `useLoaded` gives it no code yet, whatever has come
+  since. A context round a part that may come late (the page's language, a Split's)
+  changes only where there is something to change, and as a transition where it always
+  will: React 18 throws away what it has yet to take up as a context above it changes.
 - **One shape: Presentation 4.** `core/load.ts` fetches `iiifContent` once (with the
   request settings) and `core/presentation.ts` upgrades it through `@iiif/parser`, as
   its `upgradeToPresentation4()` does, in the steps that function takes
@@ -1777,11 +2067,16 @@ in sight.
   keeps its `role="status"` `<p>` for its whole life, empty and visually hidden once
   ready, with the `role="alert"` box beside it on failure. Search's status is visually
   hidden while empty, never `display: none`. Many screen readers do not announce a
-  region inserted with its message already inside it.
+  region inserted with its message already inside it. So too the note over a view that
+  can't be loaded (`ui/BodyUnloadable.tsx`, a picture's, a recording's and a PDF's; N101,
+  2026-12-23): its status is there from the view's first render, empty, out of sight and
+  never `display: none`, and the note's words come into it. What else the note offers, a
+  PDF's Open, is its `children`, beside the region and never in it.
 - `Body` imports the connected Canvas (`Canvas/Connected.tsx`) directly. `Canvas`
   loads it lazily, so a standalone Canvas does not carry it. A Timeline or Scene view
   `Body` hands to its part's connected module (`Timeline/Connected.tsx`,
-  `Scene/Connected.tsx`), each `React.lazy`, its fallback the loading mark: routing them
+  `Scene/Connected.tsx`), each loaded by `useLoaded`, never `React.lazy`, the Body showing
+  its loading mark meanwhile ("Focus goes on as what shows changes"): routing them
   costs a template 0.2–0.3 kB, the least two lazy references and a type check take
   (measured 2026-10-23; a static Timeline route measured 29 B more). A host's renderer
   (`renderers`) still goes first.
@@ -2085,6 +2380,21 @@ selector(:has(*))`, `Map.css`), as the field's pill has its query's own ring
     `:has()` dropped, but for an argument of a forgiving `:is()` or `:where()`, and
     `@supports not selector(:has(*))` applied), then takes each control's focus by Tab;
     a new control that hides its input is checked there.
+  - **Nor does a rule that places, hides or stacks something** (N86, 2026-12-23; WCAG 2.4.3,
+    2.4.7, 2.4.11, 2.5.8): Chrome 99 to 104 and Firefox 97 to 120, both Clover's, drop it, and
+    controls lay over one another and over words. The part says what it holds as an attribute,
+    which serves every browser alike: a Canvas its corners (`data-corner-start`,
+    `data-corner-end`), its marks (`data-marks`) and a map in it (`data-map-in`), an element
+    beside a Tip `data-clover-tip`. `:has()` is for what is only plainer without it. Where the
+    state is the browser's own (hover, focus), an `@supports not selector(:has(*))` rule stands
+    in. `without-has.spec.ts` tries whole pages so too, and its `stops()` says which Tab stop
+    something else covers.
+  - **Such an attribute on an element focus may go to in the same change is never taken away
+    and said again**: hidden for that moment, the element refuses the focus
+    (`Map/useMapHost.ts`).
+  - **On an element that may be a page's own** (a `<clover-tip>`'s control), an attribute
+    Clover sets is named `data-clover-…`: `data-tip` is other tooltip libraries', whose
+    controls Clover would have styled, and taken it off them.
   - **A view's ring lies over what it shows** (N70, 2026-12-22; WCAG 2.4.7, 1.4.11). It is
     on an `::after` over the picture, as inset shadows; and in forced colors, where no
     shadow is drawn and a picture keeps its colors, as an outline over a border on that
@@ -2342,8 +2652,9 @@ selector(:has(*))`, `Map.css`), as the field's pill has its query's own ring
   stays (2.4.3). A placeholder still is keyed by its picture, and the player's artwork
   is held only within one recording (`useEntryThumbnail`'s `hold`, a key). A Choice or an
   animation's frame is the same Canvas, and stays a swap. A standalone part loading its
-  own `iiifContent` (`LoadedCanvas`, `LoadedScene`, `StandaloneItems`) drops the last
-  one in the render that receives the new one.
+  own `iiifContent` (`LoadedCanvas`, Scene's and Pdf's `Loaded`, `StandaloneItems`) drops
+  the last one in the render that receives the new one; a view stays, empty, for the
+  focus.
 - **Picks from outside open the Canvas** (Mat, 2026-10-19). `CanvasView` holds a new
   `selectedAnnotation` as pending until it is among its `annotations` (so after a move to
   its Canvas), then opens the placeholder: images through `imagesOpen`, a recording
@@ -2560,6 +2871,88 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   with a link more than the 60 B it adds to one without. An address Clover writes itself
   (Allmaps', a basemap's credit) and an image's or a medium's `src`, which runs no
   script, need none.
+- **Print** (`components/Download/print.ts`; Mat, 2026-12-21: the browser's own print, "Save as
+  PDF" among its printers, and Download's one button), where the Root's `print` is on, off by
+  default, since Clover can't read from a rights statement that a copy is allowed: the last
+  row of each of Download's groups with an image to print, This page (where there is
+  more than one view) and All pages, so every template offers it alike. The press tells the
+  page first (`onPrint`, `clover-print`; cancelled, nothing opens), then opens
+  `window.open("")` within the press (never `about:blank`, which Firefox loads over what is
+  built meanwhile), then loads `print.ts`.
+  - `useHasDownloads` counts it where it is on. `printable` (`Download/printable.ts`) says
+    whether Print can make a page of a Canvas, by the rule Print itself goes by: it paints
+    an image, and each it paints has a service, or gives a `width` and a `height` of 1,600
+    at the most. An offer that can only fail is worse than none. It loads with
+    `hasDownloads.ts`, so the answer is known at once: an offer that came and then went
+    would take focus with it (WCAG 2.4.3). It reads the Canvas without its layout, which a
+    page with no Canvas never loads, and `print.test.ts` runs Print over the Cookbook to
+    hold the two alike: change one, and change the other.
+  - Where the browser blocks the tab, or gives the page no way into it (a sandboxed frame
+    with no `allow-same-origin`, whose tab has an origin of its own), `openTab` gives
+    none, and `accessBlocked` is said beside Print. Where `print.ts` never comes, or fails
+    as it builds, the tab is closed and `statusError` is said, but not of a tab already
+    closed.
+  - The view holds a cover (the Manifest's label, else its id, as its title and `h1`; its
+    summary, metadata and requiredStatement in one table; rights, providers with their logos,
+    homepages, its id; "Not included"), then a sheet for each Canvas with an image to
+    print: its label, else its place in figures, its own requiredStatement and rights, and
+    every image it starts on, each in its place and turned as it says (of an animation,
+    those of its first frame with one). Under them, in the text's color, is the text its
+    annotations give, by line where it has lines (`readTextUnits`'s `preferred`; a
+    selection takes the finest, the Transcript the coarsest), each once however many of
+    its pages give it, and never where no image covers it. White lies over all of it,
+    under every picture, as large as the box, so a picture with nothing in places shows
+    the one painted under it, and never the words. A Canvas, or an image on one, that says
+    no size has no place on paper: it is listed.
+  - Each of a value's several is read on its own, and as it is written where it is not HTML
+    (`readAs`), so a `<` in plain text stays.
+  - Each picture is sized by `picture()`, from its `info.json`, for 1,600px on its page's
+    longer side (`PICTURE_SIZE`, the same as Document's stills, `STILL_SIZE` in
+    `templates/document/Sheets.tsx`: `print.test.ts` holds the two alike, as a template imports
+    nothing of a part's insides). A part no server can cut is asked for whole and cut in the
+    view. A static service gives what it lists, else the whole image, as for Document's
+    stills. The image by its own address (`itself`), where its service cannot say or its
+    picture does not load, only if its own `width` and `height` are within that; else its
+    page is not included. Four pages load at a time.
+  - Behind a sign-in (Auth 2.0), each picture is asked for with the access the visitor has:
+    `awaitAccess` gives a promise where a flow is under way, settled as the probe answers,
+    and the picture is then asked for again. Every caller has that promise while the
+    answer is under way (`answers`), a second page of the same image too, and one whose
+    probe is asked again with a token just had (`askedAgain`). A probe a Body on screen is
+    asking for itself is not waited for, as that may wait on the user. A Body has asked
+    for the pages it showed alone, so
+    without that wait a book printed no others.
+  - It is built with `createElement` and `textContent`, never from HTML, every link by
+    `followable`, every place and size by `element.style`, and its sheet is made in the view's
+    own window: no Trusted Types sink, and nothing a strict `style-src` refuses. A browser that
+    makes no sheets (Safari before 16.4, Firefox before 101) takes a `<style>` with the page's
+    nonce; where the page gives none, the view opens unstyled there, its words and pictures all
+    in it, as Clover's elements do.
+  - Chrome and Edge run nothing that a page added once that page has gone, so the view's
+    buttons are given the view's own `print` and `close`, by the view's own `forEach` (`does`).
+    Give whatever else the view must do later the same way. If the page goes while the view
+    still loads, the view stops there in Chromium and Firefox, its Print waiting; its Close
+    works.
+  - It waits for each picture's `load`, never its `decode()`, and never for an animation frame:
+    the view may be behind the page it came from, where Chrome 128 settles no `decode()` until
+    it is in front.
+  - A letter outside its line's box is not in the file Chrome makes, so each line of covered
+    text is measured and set as large as its words fit it, down the page where its place is
+    more than twice as tall as it is wide (`vertical-rl`), in whole pixels: Chrome on macOS puts
+    a font in the file for each size it finds (a newspaper of two pages, 234 fonts and 2.7 MB;
+    in whole pixels, 25 and 0.5 MB). Each has a pixel of room around it, as Chrome cuts at whole
+    pixels, and stays 0.2% within its picture's edges, or it shows there as specks.
+  - The view's sheet names `Geeza Pro` for what is written right to left, and `Arial` for
+    Hebrew and Yiddish: on macOS each has its letters and the space both, and with the space
+    from another font a line lies in the file in as many pieces as it has words, from left to
+    right.
+  - Each picture is in a `span` of its own, the element that is placed: beside words, Firefox
+    leaves a picture out of its file's tags.
+  - `print.ts` imports nothing of the chunk that loads it (`Download.tsx`, `downloads.ts`); the
+    press hands it all it needs (`PrintJob`).
+  - Never judge a file's tags by `pdfinfo -struct-text` alone: Poppler (26.11) leaves the rest
+    of a tag out after the first marked content nested in it, which Skia writes for text from
+    right to left and for a glyph that stands for several letters. PDF.js reads them whole.
 - **A strict Content Security Policy** (Mat, 2026-11-03: "do the strict csp"): Clover
   works on a page whose policy allows no `'unsafe-inline'`, no `data:` and no `blob:`, and
   where it requires Trusted Types, in both flavors. `e2e/check-csp.mjs` holds it, in a
@@ -2574,9 +2967,17 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
     checked in a browser yet).
   - No `data:` or `blob:` address for anything a page shows: a glyph is an inline svg
     (the map's controls too, `MapGlyph`), and a caption file's cues go to its track
-    (`addCues`, `Canvas/media/useMediaElement.ts`), never its text as an address. The one
-    `blob:` is MapLibre's worker, asked first (`blobWorkersAllowed`, `Map/worker.ts`):
-    refused, the map says it could not be shown and the console names `setMapWorkerUrl`.
+    (`addCues`, `Canvas/media/useMediaElement.ts`), never its text as an address. The two
+    `blob:` addresses are MapLibre's worker and PDF.js's, asked about first
+    (`blobWorkersAllowed`, `core/blob-workers.ts`): refused, the map or the PDF says it
+    could not be shown, and the console names `setMapWorkerUrl` or `setPdfWorkerUrl`.
+  - WebAssembly, for a PDF's scans, is asked about first too (`webAssemblyRuns`,
+    `Pdf/worker.ts`): refused, PDF.js's decoders are JavaScript, about 131 kB gzip more,
+    and the browser says so in the console once, as a policy's violation.
+  - Print's view opens under its page's policy, in both flavors, and `check-csp.mjs`
+    compares it with the one a page without a policy opens (`print`, `elements, print`).
+    The policy there names the page's own origin for images: in a tab that a script
+    opened, Firefox 148 takes `'self'` for nothing (142 and 163 do not).
   - Every HTML sink (`innerHTML`, `dangerouslySetInnerHTML`, `DOMParser`) takes
     `trusted(html)` (`core/trusted.ts`), Clover's `clover` policy where the page requires
     Trusted Types, and only for what DOMPurify has sanitized or what is parsed inert.
@@ -2723,6 +3124,8 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   renderer's cached `fetchInfo`), then the picture asked as it allows (`sizedImageUrl`),
   and only once the item is near (`useNearViewport` against the box that scrolls it), so
   a strip of a thousand reads a strip's worth (`e2e/specs/scale.spec.ts` counts them).
+  A painted body with no `type` is a picture only where its `format` is an image's, or it
+  has none (2026-12-23): a PDF's file was asked for as a picture.
   Items is the one part for a sequence and where the reader is in it (Mat, 2026-10-16:
   the Pager was to become an abstraction of Items). `layout="pager"` is the count, then
   `Previous` and `Next`, with no thumbnails, over whatever the source lists (views,
@@ -2858,6 +3261,11 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   its image is found, then the image with that `width` and `height`; nothing where no
   shape is known. Items' `Picture` takes the same shape, kept once its image is in. A
   new picture of a resource takes its room from it too, never from its image's load.
+- `Provider` hides a provider that shows nothing, once a `Logo` in it has said that it has
+  none (`NoLogo`; N90): its item by `display: none`, and the list by `data-empty` where
+  none is left. It never unmounts one: what a provider holds may change, or come late, so
+  it is judged at each of its own commits and, by a `MutationObserver`, at each change of
+  what it holds.
 - **A logo blends into the page** (`Logo`'s `blend`, on by default; Mat, 2026-12-17:
   "logos should be treated special as well in both light or dark mode. use css blending,
   filters, to make them always appear light/white against the dark OR dark/black against
@@ -3142,7 +3550,8 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
     the full viewer, in the Body (its `Inset`'s `container`: `"body"` in the full viewer,
     else the main pane; Mat, 2026-11-14: "Yes, add it"), placed by the Inset there, z 1,
     under the Canvas's popups (z 2) and controls (z 3); the Canvas's own then go under the
-    full map, and the full viewer's row (`:has()` on the map's `data-status`): the Body's
+    full map, and the full viewer's row, once the map is in (`data-map-in`, which the map
+    says on what it covers, `Map/useMapHost.ts`): the Body's
     whole, where a page's renderer shows the page (N78). Templates
     import only React, the parts and `shared/` (`templates.test.tsx`), so a portal is the
     Inset's, never the template's. It
@@ -3165,9 +3574,9 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
     resize keeping its center, the place asked for; focus follows each swap
     (`${id}-map-swap`). It comes in seamlessly (Mat, 2026-11-13: "make the load in
     seamless/smooth ux, even if it takes a millisecond longer"): out of sight
-    (`visibility` and `opacity`, by `:has()` on its `.clover-geomap`'s `data-status`)
+    (`visibility`, by `[data-map-host]:not([data-map-in])`, `Map.css`)
     until its map is ready, the pages still there and in reach with Clover's loading bar
-    (`.clover-loading`, beside it, as opacity would hide it inside) over their top, then
+    (`.clover-loading`, in the map, whose own `visibility` shows it) over their top, then
     it fades in, and the pages and the full viewer's own controls go 200ms on, once it
     has (at once where less motion is asked for); the phone's hand-off waits for it to
     take focus (`useAwayForPlaces`, ten seconds). `MapView` starts MapLibre on what it
@@ -3580,28 +3989,119 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
 
 Presentation 4's other containers (2026-10-23), documented on `content/docs/timeline.mdx` and `scene.mdx`, which say what each plays or draws, how it reads for assistive technology, what it loads and what is next.
 
-- **The Body** (`components/Body/`) holds what Canvas, Timeline and Scene share: how the
-  controls come and go (`useControlsVisibility`), loading near the window
+- **The Body** (`components/Body/`) holds what Canvas, Timeline, Scene and a PDF's view
+  share: how the controls come and go (`useControlsVisibility`; an image's and a PDF's
+  stay), loading near the window
   (`useNearViewport`), the information caption (`Caption`, `CaptionDetails`), the
-  pending box (`Pending`), the alert for what will not load (`BodyAlert`, a module of
-  its own, or Rollup puts it on every Canvas page) and the glyphs. Pointer helpers are
+  pending box (`Pending`), the alert for what will not load (`BodyAlert`; in its place,
+  `NoView`; and for code that will not, `unloadable`: a module of their own, or Rollup
+  puts them on every Canvas page) and the glyphs. Pointer helpers are
   `lib/pointer.ts`, shared with the 2D renderer's gestures. A cooperative view leaves a
   finger's drag to the page only where its `touch-action` lets the page pan
   (`pageMayPan`): never in full screen, nor where a template's opened view takes every
   drag, as the Document's full viewer and the Gallery's lightbox do (Mat, 2026-11-23: "1
   finger is fine in the document expanded full viewer as the user opts in to it"; and
   2026-11-24, "Yes, Gallery too"), each its `touch-action: none` in its own stylesheet
-  (`Document.css`, `Lightbox.css`). Timeline's and Scene's
+  (`Document.css`, `Lightbox.css`). Timeline's, Scene's and a PDF's
   figures are each a `clover-canvas` too (`clover-canvas clover-timeline`,
-  `clover-canvas clover-scene`), so `Canvas.css`'s rules for the Body (the controls and
-  their reveal, scrim, focus ring, full screen, `getCloverRoot`) are theirs; a neutral
-  name waits for Canvas's renaming. `CanvasView` and `SceneView` each write the frame
-  (the figure, the viewport's name, role, keys and focus, the way out of full screen, the
-  caption last) themselves: a page draws one of them, so a shared frame component only
-  added its props to every page (measured 2026-10-27). `Body/frame.parity.test.tsx` holds
-  the two to each other; change both together. A Body part is never an empty box while its
+  `clover-canvas clover-scene`, `clover-canvas clover-pdf`), so `Canvas.css`'s rules for the
+  Body (the controls and their reveal, scrim, focus ring, full screen, `getCloverRoot`) are
+  theirs; a neutral name waits for Canvas's renaming. `CanvasView`, `SceneView` and `PdfView`
+  each write the frame (the figure, the viewport's name, role, keys and focus, the way out of
+  full screen, the caption last) themselves: a page draws one of them, so a shared frame
+  component only added its props to every page (measured 2026-10-27).
+  `Body/frame.parity.test.tsx` holds them to one another (a PDF's since 2026-12-24); change
+  them together. A Body part is never an empty box while its
   piece loads: a Root's `Canvas`, as one loading its own, shows `CanvasPending`
   (`Body/Pending.tsx`) meanwhile (2026-10-27).
+- **Focus goes on as what shows changes** (WCAG 2.4.3; N85, 2026-12-23).
+  `hooks/useKeptFocus.ts` is the one way: focus that was on what goes is given to what follows
+  it, or to the alert that says why nothing does, and never to the page.
+  `useKeptFocus(shown, had, next)` takes what tells one from the next (`shown`, as an effect's
+  dependencies do), whether focus was in the last (`had`, read with `hasFocus` as the render
+  that changes it begins, while the last is still there: never in an effect, which is too
+  late), and what takes it. It gives in a layout effect, and again in a microtask: Preact
+  renders one part at a time, all in one turn, and what had focus may go with a later one. So
+  focus is never on the page once a turn is over, and focus a person takes off the view next
+  is not brought back, as it was by a passive effect. `giveFocus` gives only where focus is
+  free, on the page or waiting on the `.clover-body` or `.clover-root` around, so focus a
+  person moved meanwhile stays.
+  - A place that shows one view at a time (`CanvasView`, `SceneView`) keeps one `host`, the
+    element of whatever shows there that takes focus: the viewport, `NoView`'s alert
+    (`instead`), or the boundary's. Each takes it as its `ref`, and `useKeptView(shown, host)`
+    does the rest. A view of another kind there adds the component it is drawn by to that
+    list, and takes `host`, as a PDF's view and the box it waits in do; a Canvas's list holds
+    its `placeholder` too, whose button goes with it. Where a view's code comes on demand, the
+    Body waits for that code too, by the same `load` (`useLoaded` fetches it once): in a Canvas
+    that has shown nothing yet, nothing can hold the focus meanwhile.
+  - A Canvas, Timeline, Scene or Pdf shows its Root's view, what it is handed, or what it
+    loads for itself, each by a component of its own. Its shell keeps one `host` for all
+    three (`useKeptPart`, 2026-12-24), hands it to each and to the box it waits in, and
+    keys its Suspense by which it is, or React keeps the last view, hidden, with the focus
+    in it. Preact takes that box off the page in one render and renders what it stood for
+    in a later one of the same turn, so the box (`CanvasPending`) gives its focus on as it
+    goes.
+  - `MediaBody` lays a video's transport and a player's out in two places, so from one to
+    the other it is made again: `useKeptFocus` gives focus to its Play (N29, 2026-12-24).
+  - The Body holds focus while nothing shows in it: it is a named group with `tabIndex={-1}`
+    while it is busy, while a renderer of the page's shows (N71) and where the Manifest has
+    nothing to show, and at no other time. `viewIn(body)` is what takes focus in it: an alert
+    that can (`[role=alert][tabindex]`; one said over a view, a Scene's, cannot), else the
+    viewport, else the Body.
+  - What a Body draws with loads by `useLoaded`, never `lazy`: its `import()` ends in
+    `.catch(unloadable)`, an alert in the view's place, where a rejected `lazy` throws
+    through the Root and takes the page's own content with it. A part loaded by `lazy()`
+    where nothing above it is Clover's catches its own failure the same way:
+    `.catch(unloadable)` for a view, `.catch(unloadablePart)` for a list or a map
+    (`Body/BodyAlert.tsx`).
+  - `ErrorBoundary` is told what shows (`shown`), so the next is another try, and `host`, for
+    its alert.
+  - Focus elsewhere in a Root, on what goes with its resource or its view (a thumbnail, a
+    link in the Panel, a view and all), is `hooks/useRootFocus.ts`'s. The Body runs it for
+    the resource (`own`), and is where focus waits. The Announcer, the last part of every
+    Root, runs it for the view too (2026-12-24): what went gives its focus to the Body's
+    view, and with no Body in sight focus waits on the Root's own element: a Gallery's
+    grid, Items, a Canvas, a Timeline or a Scene alone in a Root. It comes after every
+    other hand-off: a layout's toggle that moves (`useFollowFocus`'s `now`, in a layout
+    effect) and Document's own page (`Sheets`) go first. A part never hands focus to the
+    Body itself. What takes focus there (`PART`) is a view, an alert or a list's stop of
+    that Root's own, never one in a Root inside it, nor one of a part that loads a
+    resource of its own, which says so by the class `clover-loaded` (each `Loaded…` part
+    puts it on its view, its waiting box and its alert). A part handed what it shows
+    (`canvases`, `scene`) is taken for the Root's, as a page may follow the Root with it.
+    `giveFocus` gives a Root its `tabindex` for as long as it has focus, and no longer:
+    Safari, which focuses no button that is pressed, would give the Root each press. Where
+    focus was is read as the store tells
+    of the change, before any part renders, since under Preact a part may render, and go,
+    before the one that asks; and as its own render begins too, for a Body that came too late
+    to hear. It hears the store by `useSyncExternalStore`, as the parts do: a `setState` from
+    a subscription renders a task after them, and focus is on the page meanwhile.
+  - A page's own nodes in an element (`Placed`, `web-components/elements/nodes.tsx`) lose focus
+    as they are moved: `carry` gives it back.
+  - Items' options, `Sections`' buttons, the Panel's last section, a recording's Chapters
+    control, and a view's controls as its tray's code comes (a still's toggle, which goes into
+    it, and the one with focus where More always takes their place; N119) use the same hook.
+    A part's own
+    hand-off is given in a layout effect, as the hook gives it, never a passive one: a child's
+    layout effects run before its parents', so it goes before the view's and the Body's, which
+    catch what is left. The templates' panel uses it too: `PanelPane` takes `useKeptFocus`
+    and `viewIn` from `useDrawer`, which hands them on to `shared/`, and the view in the
+    Root where a layout has no Body. A drawer that goes gives its focus to its toggle, or,
+    where that has gone with it, to the Body (`handBack(to, body)`, `Split/useDrawer.ts`).
+    Only Document's `Sheets` keeps its own.
+  - **`inert` is written as an attribute**, never as the property (N107, 2026-12-24):
+    Chrome before 102, Firefox before 112 and Safari 15.4 have none, and
+    `lib/inertStandIn.ts` stands in for it there by the attribute alone, a page's own too,
+    loaded with what else they lack (`needStandIns`, "What those browsers can't read"). It
+    writes `tabindex="-1"` on each stop in what is inert and `aria-hidden` on the part,
+    keeps what the page writes on either meanwhile, and puts it back. So a stop is found
+    by its `tabIndex` before it is covered or after it is uncovered, never in the same
+    turn. An element that holds a shadow tree of the page's own is taken out of Tab's way
+    with what is in it, and a pointer still reaches what is covered where nothing lies
+    over it. What opened a layer is read before what it covers goes out of sight, in the
+    same layout effect (`Lightbox.tsx`): Safari 15.4 lets go of focus on what is hidden as
+    it paints. jsdom has no `inert`: `setupBrowser.ts` gives it one, and `withoutInert()`
+    (`lib/testing/`) takes it away for a test.
 - **Timeline** (`components/Timeline/`) is Canvas's view for a Timeline:
   `Timeline.tsx` renders `CanvasView` with the Timeline as its one Canvas (no
   navigator), `Connected.tsx` renders the connected Canvas for a Root's Timeline view
@@ -3802,6 +4302,450 @@ Presentation 4's other containers (2026-10-23), documented on `content/docs/time
   Fixtures: the Cookbook's Presentation 4 recipes 0002 and 0608
   (`0002-mvm-audio-v4.json`, `0608-mvm-3d-v4.json`); the Scene's tests mock `./engine`.
 
+## A PDF on a Canvas
+
+A Canvas that paints a PDF shows it (2026-12-24): in the Viewer, a Body and a Canvas, with
+nothing to set up, and as `Pdf`, by itself or in a Root. How PDF.js is built and loaded is
+"PDF.js", under "Build and test"; the limits a PDF brings with it are in `ACCESSIBILITY.md`,
+"A PDF in Clover's own view".
+
+- **Whose decisions these are.** Mat's: a PDF is inline, the same way in every browser,
+  never in a frame (2026-12-10: "the pdfs must be inline"; a frame "could cause
+  flakiness") and never another way in one of them; a PDF is shown only where a Canvas's
+  painting annotation has it, never one that supplements a Canvas, nor Presentation 2's
+  `mediaSequences` (the same day); Clover carries PDF.js (2026-12-11: "Yes, re-plan"); the
+  view is held to WCAG 2.2 AA, as every part is (2026-12-10); and `Pdf` is a component of
+  its own, with a page in the docs (2026-12-22). The plan's own recommendations, settled
+  2026-12-21 and his to change: that it mounts inside Canvas, what a Choice does with a
+  PDF, that every page's words are made, the nearest first and up to a cap, the two
+  strings, and what "PDF.js" says of its data, its fonts and what browsers lack. The names
+  (`Pdf`, `<clover-pdf>`, `open` among the controls, `headingLevel` on a Canvas,
+  `setPdfWorkerUrl`, the `.clover-pdf-…` classes) are his to change until a release has
+  them; the rest below is an agent's. Open: whether prose enlarged in a PDF, which then
+  scrolls both ways, fails 1.4.10 (N96, "Decisions needed" in `ACCESSIBILITY.md`).
+- **What shows one**: a view of one Canvas whose painting is a PDF and nothing else
+  (`pdfOfView`, `core/pdf.ts`), told by its `format` alone, a media type, whatever its `type`
+  (`isPdf`). But an `Image` with an image service is that service's picture, whatever its
+  `format` says: a server that reads PDFs gives their pages so. The docs' `kindOf`
+  (`docs/lib/compose/structure.ts`) says the same, held to `isPdf` by `structure.test.ts`.
+  In Presentation 2 the reader types a body by its `format` first, so `upgrade-2.ts` takes
+  off a format that is no image's from a `dctypes:Image` with a service. A continuous run,
+  a paged pair, and a PDF beside a picture are the Canvas's, as
+  before. A page's own renderer for its format goes first (`pickRenderer`).
+- **Where it mounts**: inside Canvas (`CanvasView`), so a Body, a Canvas in a Root and one by
+  itself all show it, in React and as elements. It is told from what is shown, and kept while
+  the next resource loads (`paintsPdf`), or Canvas's image renderer would mount for the wait,
+  its focus going with the pages (2.4.3). `useLoaded` brings its code, never `lazy`, and with
+  no element round it: an Inset finds a Body's view as the Body's own child, and a boundary
+  with no element round it breaks under Preact when it waits again.
+  - Its waiting box is a view that can hold focus: a group named "PDF", busy, with the
+    viewport's class (`PdfPending`), so focus goes to it at once and on to the pages as they
+    come. Canvas's own (`CanvasPending`) holds nothing that can.
+  - A load that fails gives a component that throws, for the boundary to say in its place,
+    since `useLoaded` keeps a failure to itself. The next Canvas is another try, by `shown`.
+  - A Choice of PDFs is the PDF's view's own. So are several that one Canvas paints side
+    by side, or beside a Choice: one group of its own, by the Canvas's id, where
+    `findChoices` finds none that holds them all. In a mixed one, `canvasOffers`
+    (`Canvas/layout.ts`), what `startingChoices` and `ChoiceMenu` go by unless told
+    otherwise, keeps a PDF from being the choice it starts on and from being chosen; a
+    PDF's own view passes `() => true`, and Print its own. `findChoices` reads an item in
+    a SpecificResource as its source, and keeps each item's `service`, which `isPdf`
+    reads.
+  - A target that names a PDF's Canvas is let go at once, its region too, in Canvas's
+    `Connected`: it waits for an image renderer otherwise, and none comes. It opens past the
+    placeholder.
+  - `data-renderer` on the Body says `pdf` only where Canvas shows it (`kind === "Canvas"`):
+    over a page's own renderer for PDFs it stays `custom`.
+  - Not shown over one: a place's map (`clover.place`), as over a Scene; and a comment on the
+    whole Canvas, which is in the Annotations list and not in the view's caption.
+- **`Pdf`** (`components/Pdf/Pdf.tsx`) is the PDF's view on its own or in a Root, small and
+  static, as `Scene` is a Scene's: it loads on demand `Loaded.tsx` (a Canvas it is handed, else
+  what `iiifContent` names) or `Connected.tsx` (its Root's view), each of which brings `PdfView`
+  with it. It says one thing in words, that the view's code could not be loaded
+  (`unloadable`, `Body/BodyAlert.tsx`), so the translator comes with it. No element is
+  round its `Suspense`, which is keyed by whose view it shows (`useKeptPart`, "Focus goes
+  on as what shows changes"; `standalone.test.tsx` turns one from its Root's view to its
+  own). Its entry is
+  `@nulib/clover/pdf` (`src/pdf/index.ts`), with `setPdfWorkerUrl()`.
+  - `Loaded.tsx` keeps one view up from first to last, empty and busy between resources, so its
+    status says every wait and focus keeps its place; the last resource goes in the very render
+    the next is given. Its alert is the Body's (`NoView`).
+  - `Connected.tsx` shows nothing for a view that is no PDF; focus that was in it goes on
+    by `useRootFocus`. A target that names
+    the PDF's Canvas is let go at once: a PDF has no region to frame, and no time. That also
+    opens it past its placeholder.
+- **The view** is `PdfView.tsx`, loaded on demand by what mounts it: a figure in Canvas's
+  frame, a column that scrolls (`.clover-canvas-viewport`, the one stop), and its pages in
+  it. The figure's `data-media` is the painting body's own type, in lowercase, never
+  `pdf`: `text` for most, none for a body with no type.
+  `column.ts` runs the pages apart from React: what is in view, what is painted and given back,
+  whose words are in the tree, and the place kept as sizes change. A page's box hears only of
+  itself (`subscribe(listener, index)`), so a scroll renders no more than the pages that come
+  and go.
+  - One paint at a time, and one reading beside it, as PDF.js has one worker, each chosen
+    as the last ends: the page at the top first, then what else is in view, then the
+    screen after, then the screen before. No page holds up another: one that has not come
+    after five seconds (`PATIENCE`) waits beside the others (`late`), which have their
+    turns, and one scrolled away from is waited for no longer. Its part of the file lost,
+    it says so (`UNPAINTED`), until it is painted; other pages coming into view ask for it
+    again (`again()`). One that shows, but whose words are lost (`unworded`), as its tags
+    can lie far from it in the file, has the status alone say so, with no note over its
+    picture. Pages more than two screens away give their canvases back. A canvas takes no
+    pointer: a page painted again swaps its own, and a browser gives no `click` for a
+    press on what has gone meanwhile, so the page's box takes it.
+  - The words of the pages nearest view are in the tree, as many as take 60,000 elements
+    (`ELEMENTS_MOST`; D23), and those of any near view however many they take. The
+    farthest page's go once the others take as many without it (`worded()`), and no
+    sooner: let go first, a page of 60,000, a long table, was the nearest with none at
+    once, and was made again at each page turned. It is by elements, not by pages, that a
+    browser's memory goes: 6 to 8 kB each. A page has one for each run of its words, a
+    line mostly, but a word where a machine read a scan, and one for each tag: about 500
+    in a scanned book, and three for each run in a tagged table. Over a scan of 200 pages,
+    95,000 runs, Safari's engine held 1 GB, past which it stops the page for a second or
+    more, twice a minute, to look for memory; of 80,000 it never did (December 24, 2026).
+    In Android's own Chrome each takes about 10 kB, so the most of that scan's words make a
+    tab of 700 MB, and a phone of 2.5 GB kept it, as one went to another app and back too
+    (an emulator's, December 25, 2026). An iPhone has yet to say.
+  - No canvas is past 16,777,216 pixels, the most iOS had before Safari 18 (`paint.ts`,
+    `CANVAS_MOST`), and all of one PDF's canvases together are held within a total: 192 MB
+    (`CANVASES_MOST`), or eight times the box's own pixels where that is more, as in a
+    computer's large window. Safari before 17 had a total of its own, past which a canvas
+    has no context and stays blank (`maxActivePixelMemory` in WebKit's source: a quarter
+    of the memory a page may use on iOS, 224 MB the least reported; 2,151 MB or more on a
+    Mac). WebKit took it out on June 29, 2023 (bug 195325), and says that a page may now
+    be closed for want of memory instead. The figure is a guess on the safe side until a
+    phone sets it. Zoomed in, a page's picture stops at three times the box's own pixels,
+    and is softer yet where the pages kept with it would pass the total (`wholePage`),
+    told by the page's size, the box's and how many pages there are, so no page is painted
+    again as the column scrolls. The part in view is painted over it as sharp as the
+    screen, and is let go once its page is out of view. In forced colors a page that has
+    words is painted in the
+    system's two, and one that is a picture alone as the file has it (`inSystemColors`; WCAG
+    1.4.3).
+  - The place is a page and how far down it, never a scroll position, so a zoom, a resize, a
+    page of another size and full screen all come back to it. The column writes its scroll only
+    where that moves it, as iOS ends a scroll's momentum at any write.
+  - Whatever changes a page's size goes through `changeSize`, which notes the place first, and
+    the page's box tells the column in the same task, as it takes that size (`sized()`), which
+    puts the place back; a zoom does both for every page. A browser tells of a scroll only in
+    its next frame, so one made in the frame a page was read in was lost: a Page Down soon
+    after a PDF of mixed sizes opened did nothing in Safari and Firefox. So was Find's, right
+    after a zoom, in every browser. At its end the column stays there as the pages there
+    take their sizes, and End goes on to the end once it rests, as those two aim for where
+    the end was as the key was pressed, and as Safari can take it back; Home goes on to
+    the start the same way (`bound`, up to `MOST_PUTS` times). That hold is over with any
+    other key, a pointer, a link or a place gone to (`dropKey`), and never begins where
+    there is no further to go. Held by a template, the column takes no key.
+  - The column says where it is only after a key has moved it to another page and it has come to
+    rest, never for a wheel or a finger, and a page or a picture it can't show once,
+    however many there are, and no more once every page shows.
+  - Its title (`title.ts`) is the `label` the page gives the view, else the PDF's own, its
+    Canvas's, its Manifest's, else its file's name: never the PDF's own where that only repeats
+    the end of its address.
+  - The pages give their own language to what is in them (`HostLanguageContext`), so Clover's own
+    words there, a note or a word of the interface, are marked against the PDF's language and
+    not the page's (WCAG 3.1.2).
+  - Its focus ring is an element beside the column (`.clover-pdf-ring`), as a box that scrolls
+    takes its own away with it.
+  - A page's box is `contain: strict` (`PdfPages.tsx`), and never
+    `content-visibility: auto`. A page more than a window from view has its words in flow
+    (`layRuns()`, `text/layer.ts`): Safari keeps a layer for each run that is positioned
+    or stretched, in view or not, and goes through them all at every scroll, key and zoom.
+    Each run starts where it did, an inline block that takes no room, put there by its
+    margins, so it is read, found and copied from its own place, and says that it has no
+    `position` and no `transform`, which a web page may give every `span`. As its page
+    comes near or goes, its runs are laid in tasks of about 25 ms, from the last, since a
+    browser looks for the next layer after each that gets one. As floats, laid all at
+    once, the 5,500 runs of a newspaper's page held Safari's engine for as long as 2.4 s
+    as it was turned to, Firefox for 2.0 s and Chromium for 0.7 s, and never more than 0.3
+    s now (December 25, 2026); one of 25,000 runs still holds Safari's for about a second.
+    Where the page is near view already, its words are laid over their glyphs before they
+    go in (`PageWords.tsx`), so once.
+  - A page's layer always has a `transform`, by nothing where the PDF doesn't turn the
+    page (`TURNED`): as Safari's Find brings words that go over two runs into view, it
+    goes by the lines they are in as well, all at the top of a page that is far from view,
+    and so stopped short of them (December 25, 2026). In a box with a transform it goes by
+    the words alone. Firefox finds such words only while their page is far from view, and
+    Chromium never.
+  - What places a run is inline, in plain lengths, and as few as will do (`readLayer()`):
+    PDF.js's custom properties are read once and taken off, as with them each run took
+    Safari nearly twice the memory, and any browser half as much again. Over its glyphs
+    all of it is in the run's `transform`, its place too, which a browser would have at a
+    whole pixel by its margins, and which `* { margin: 0 !important }` would take.
+  - In a stylesheet that loads with a PDF, never a bare tag after `:focus-visible`
+    (`.x:focus-visible > span`): Chromium then styles every `span` under whatever takes
+    focus. Use a class (`clover-pdf-link-box`).
+- **A page's words** are `text/PageWords.tsx`, one for each page the column says is to
+  have its own: PDF.js's text layer (`layer.ts`), the PDF's tags round its words
+  (`structure.ts`, `tables.ts`), its links (`links.ts`), built apart and put in whole. The
+  words never move: an element for a tag has no place of its own, and what places the
+  words and keeps them unseen is inline, on each run, so they lie over their glyphs and
+  show none of a web page's own colors for a `span`, under `base.css` and with no
+  stylesheet too. The layer is the page at one CSS pixel to a unit under one transform
+  (`--clover-pdf-scale`), so a zoom costs a transform a page.
+  - **A page of few units has more pixels to each** (`sheetOf()`, `layer.ts`; December 25,
+    2026): as many, doubled, as make its longer side 400 or more, so 64 where one is
+    measured in inches, and 1 for nearly every PDF. A browser starts whatever it
+    stretches, and a focus ring's shadow, at a whole pixel, and has letters under a pixel
+    or two as tall as nothing: at a pixel to an inch a drag took the words three lines
+    away, Chromium's ring round a link was on whole inches, Safari showed none (WCAG
+    2.4.7), and a press an inch from a link went to it. What `readLayer`, `readLinks`,
+    `addPainted` and `addStructure` place is in the layer's pixels, by the page's `Sheet`,
+    never in the PDF's own units.
+  - **A link's ring is an element of its own** in each of its boxes
+    (`.clover-pdf-link-ring`, `anchorOf`; December 25, 2026), as large as it shows on the
+    web page and scaled back down, so its bands are whole pixels: as a shadow on the link
+    itself they were parts of the layer's, and three presses into a page Safari showed
+    none of the ring, or two of its sides, as Chromium did at the most zoom (WCAG 2.4.7).
+    Its place is in its `transform`, as a run's is, and round the outside of a border the
+    PDF gives its links, as LaTeX does.
+  - **What a web page gives every element**, or every `span`, link or line break, is kept
+    from them by `words.css`, each with `!important`, which in a layer is over the page's
+    own (December 25, 2026): many a sheet for print makes all text black; a page's
+    `::selection` showed the words over the PDF's own, doubled in Safari;
+    `a { box-shadow: … }`, a line under each link in older WordPress themes, took the ring
+    from a link with focus (WCAG 2.4.7), and so did `a span { visibility: hidden }`, as of
+    a tip in each; `overflow: hidden` took words far from view out of a copy, and
+    `br { display: none }` its line breaks; `max-width: 100% !important`, a known mend for
+    pages too wide for a phone, left the layer no width, and its words and links dead; and
+    a line's height, or a direction, an alignment or a size the page forces on all, moved
+    them by up to a page, so the layer's own are there too. A page's picture and its words
+    have no margin, inline, as one on every `div` moved the picture from under them. An
+    important rule in a layer before Clover's is over these, as in Tailwind 4's `base`, so
+    the words have no fill either (`-webkit-text-fill-color`, inline on the layer), which
+    such a rule for color leaves alone. base.css has all of it (`structural`,
+    `build/tiers.mjs`), but no ring of Clover's, so a link with the keyboard's focus keeps
+    what the page marks its own by: a shadow, a line in its text's color, an `::after`
+    (WCAG 2.4.7). What else a real page's sheet does to them goes there, never inline on
+    each, as its property begins (`initial`; Firefox keeps a `0` or a `none` for each run,
+    29 MB over a scan of 50 pages), and in its tests in `e2e/specs/pdf.spec.ts`. The one
+    exception is the font of words typed on a page, important inline, as how tall their
+    lines are says how they are stretched, and a visitor may space all lines out (WCAG
+    1.4.12). A picture's text has the same in `Canvas/text/TextLayer.css`, and its tests
+    in `text.spec.ts`.
+  - **How tall the words are** is measured, never reckoned (`sizeOf`, `fitRuns`,
+    `fitPainted`; December 25, 2026): a visitor can have a least size for letters, or all
+    text larger, and Firefox has a least of 10 for Thai as it comes. Each run is set on
+    lines as tall as its letters, so its height is what they are really set in, and it is
+    stretched by that. PDF.js asks once, by a letter it puts in the page's `body`
+    (`--min-font-size`), which has one answer for every language, and which
+    `body > div { min-height: 100vh }` made as tall as the window: Clover reads none of
+    it. Safari's heights are whole pixels, before 16 rounded up too, so one is taken only
+    where it is more than 0.6 over what was asked for. Over their glyphs letters are set
+    in 4 pixels or more (`LETTERS`), as less can't be pressed; far from view a run has its
+    own size, or its visitor's least: at 16 or 24 times it, Find brought no word into view
+    once the page was zoomed in.
+  - **How wide they are** is in the size their letters are set in: a run's font, made as
+    many times larger or smaller as PDF.js reckons the run is to be stretched
+    (`--scale-x`), to a quarter of a unit, as a browser keeps a font for each size, and
+    its transform does the rest (December 25, 2026). So far from view too, where nothing
+    is stretched, each word is about where it will be. At the font's own size, one run in
+    ten ended more than 12 units off, on a page 600 wide, and the farthest 37, so Safari's
+    Find left a word late in a line out of sight at the side of a PDF zoomed in. PDF.js
+    reckons by a canvas in the page, which Chromium spaces as the page spaces every
+    element, so Clover holds its spacing (`DISPLAY`), as `words.css` does the runs'.
+  - **All a PDF says is its own**: its words and names go in by `textContent` and `setAttribute`
+    alone, its addresses through `followable()`, its languages only where they are well formed,
+    its styles through CSSOM. Its tags' names are looked up in a `Map` or by an expression, never
+    as an object's keys. None of its ids stays in the page.
+  - **What a tag becomes** is in `structure.ts`'s `ROLES` and `addStructure`: a section, a
+    division and a tag Clover doesn't know are plain. Hn is `headingLevel` + n − 1, and one with
+    no level takes it from the parts, articles and sections it is in; past h6 it names the group
+    it heads. A list holds items alone, a table rows alone and a row cells alone, whatever the
+    PDF has put between, so no role is ever outside the one it needs.
+  - **A language is the innermost thing's that names one**: a mark round the words (`lang`
+    on each piece in `readingOrder`, then on its run), else the tag, else the document. A
+    mark that names a language and no id is still left out of the layer, as it would end a
+    line. `languageIn` gives what is said in words' place (a link's name, a header or a
+    caption told to the next page) the language they all have. One rule says what a
+    language is, for the document too (`languageOf`, `tags.ts`): "French", typed by hand,
+    is none.
+  - **A table over pages** is one on each: PDF.js gives a page every row, those elsewhere empty.
+    The rows elsewhere are left out but for its columns' headers, whose words the page before
+    hands on (`carried`, `carryHeaders`), whichever is made first. The corner over a
+    column of rows' names is often a plain cell, so a row it opens is still the columns'
+    headers, but in a table of two columns only the first row is, as those after it are
+    most likely numbers and names. What is handed on is words and numbers, so no page
+    keeps another's elements.
+  - **What a PDF can say any number of has a most**: a table's columns in all
+    (`MOST_COLUMNS`), the headers a cell names (`MOST_HEADERS`), a link's boxes
+    (`MOST_BOXES`), the runs of a line looked at for twins (`MOST_IN_LINE`).
+    `text/hostile.test.ts` holds them.
+  - **A link's words are its name**, so they are hidden beside it, unless they hold a heading, a
+    list or a table. Hidden words never hold a link, since a key still reaches it. They
+    are marked `data-named` there, as they are read all the same: what asks whether words
+    are read goes by `UNREAD` (`tags.ts`), never by `aria-hidden` alone. Its border is the
+    PDF's, or none, never the web page's own for its links.
+  - **Words never wait for where a link goes** (`PdfLink.to`): PDF.js may load much of the
+    file to find a page. Its anchor is there at once, a press before the page is known
+    goes there once it is (the last one pressed), one that only its page's number can name
+    is hidden until it has it, and one that goes nowhere is taken out, its words read
+    again, or as focus leaves it.
+  - **What a page has in its picture alone is read too** (`readLinks`, `addPainted`): what is
+    typed in a field, chosen in a list, or noted on the page (`FreeText`), and a box as "☑" or
+    "☐". It goes in as PDF.js puts in the words a tag names, so a tag can have it, else after its
+    label: the words before it on its line, or right over its start. A password is never read,
+    nor what the PDF hides or prints alone. Nothing of a form can be filled in or pressed.
+  - **A link or a field with no tag goes by the runs round it** (`links.ts`, `byRun`): after the
+    last it lies on, else after those before it on its line, else after the whole line over it,
+    along each line as that is read, on a turned page too. Runs and links can be thousands
+    each: each run's line is worked out once (`lineOf`), a box is held against those near
+    it alone, and the web page has its thread back every 50 ms (`SLICE`), so `addPainted`
+    and `placeLinks` are awaited, and each `await` in `PageWords` is followed by a look at
+    whether the page is still wanted.
+  - **The order words are read in** is the tags', and with none the order they are painted, but
+    for a line of Hebrew or Arabic, which many PDFs paint from its left (`order.ts`; WCAG
+    1.3.2): PDF.js turns the words round within a run and not the runs of a line. `inOrder` has
+    the rules, over a line put in one letter for each word or mark (`kindOf`): words from the
+    left keep their order among those from the right, and a space or a mark beside them goes the
+    line's way, so "9." painted ".9" is read "9.". A line with words of both ways goes the way
+    its marks tell, where a comma or a stop has a space only at its left, else as the lines over
+    it do, each counting half as much as the next, since PDF.js says nothing of which way a
+    paragraph goes. `face` then turns each bracket to open or to close: a PDF mostly has it by
+    its shape.
+  - **A vowel's mark goes after the letter it lies on** (`pointed`), as Hebrew and Arabic are
+    written in Unicode, though many PDFs paint it apart, before its letter and off its line.
+    Letters come from PDF.js by the shapes the PDF names (`disableNormalization`), and `plain`
+    names them plainly once they are in order: PDF.js does so first, and a letter with its mark
+    in one came out mark first.
+  - **What a PDF says its glyphs stand for is read in their place** (`/ActualText`, by a mark
+    round them; `actual` in `readingOrder`): the first run of them has all the words, as long as
+    they all are. PDF.js gives it by a change of Clover's (`WORKER`, "what a mark gives"), so a
+    unit test, on PDF.js's published build, hands it over by hand.
+  - **Words painted twice in one place are read once** (`onceEach`, `layer.ts`; WCAG
+    1.3.1): older programs do so for a bolder look or a shadow. PDF.js may break the two
+    into other runs, so a run is one's twin where those it lies on, a tenth of their
+    height away at the most, have all its words between them, and in that place: a vowel
+    of Hindi's is often painted on its own, within a word that has another. The one a tag
+    names stays. A copy painted letter by letter, each letter twice before the next, is
+    still read twice.
+  - **A space goes between two runs that lie apart** (`spaceRuns`): what ends a line in PDF.js's
+    layer is out of the accessibility tree, so the last word of a line and the first of the next
+    would be read as one. None goes where the script has none between words (Chinese, Japanese,
+    Thai, Lao, Khmer, Burmese and Tibetan; `ANY_UNSPACED`), after a soft hyphen, or within a word
+    whose letters change size halfway, as small capitals do and a chapter's first letter
+    (`touch`).
+  - **Selection** starts from PDF.js's viewer's (`selection.ts`): a blank under the words
+    that follows the selection's end, so a drag over a gap doesn't take the page. **Where
+    a drag goes on that blank is Clover's** (December 25, 2026). A browser goes by the
+    order the page has its words in, in PDF.js's own viewer too: from beside a line
+    Chromium started no selection, and Firefox and Safari's engine took all from there to
+    the page's end, and one begun on words that went out to the margin and down had none
+    of the lines it went by. So it goes from where the press was, or on the blank from the
+    words nearest to that, to the words nearest to the pointer. Off the pages, as past the
+    edge of their view, it keeps to the nearest of its own PDF, as in a browser's own
+    viewer, where a web page's selection would go on into the rest of it. On words one
+    begun there goes where the browser has it, and one begun on the blank to the letter
+    under the pointer (`placeAt`): Firefox takes up no press on what is selected until it
+    is let go of, and by its first move Chromium may have no more than a caret, and not
+    where the press was. All of a drag is the browser's where two or three presses begin
+    it, which goes on by whole words or lines, where one does with Shift, Control or
+    Command on words, and where one does on what is selected, which may be to drag that,
+    unless the browser has it start anew. With Shift it is only where the last press was
+    on words too, as Firefox has one on the blank elsewhere.
+  - **It has the last word on a drag** (`setEnds`, by `setBaseAndExtent`): at each
+    `pointermove`, as the pages scroll under it, each time the browser changes the
+    selection, and before each frame (`keep`), since Safari's engine looks where the
+    pointer is 20 times a second while the button is down, and Chromium at each frame. But
+    nothing is selected before a browser has had a press's first move (`isMoved`): those
+    two take a press on what is selected for one to drag that, and go by what is selected
+    as it first moves. So a press on the blank lets go of what was selected just before
+    that, but with Shift: where that goes on to the next page, the blank is among its
+    words. On a Mac only one held some 150 milliseconds is taken so, and a test of it
+    waits as long. Firefox has a press on what is selected wait until just after its
+    `pointerup`, so one on the blank there, or with Shift, ends after that (`isLate`), and
+    any other at once, since what a web page makes of a selection as it is let go of
+    stays. It says that a drag is on the box it began in, wherever it goes, so what is
+    under the pointer is asked of the document. What a script selects has a direction,
+    where on a Mac what a mouse selects has none, so there Shift with an arrow moves the
+    end that a drag over lines went to. `addRange` gives it none again, but lost the
+    selection in Safari's engine as it was let go of, so that is left. The blank still
+    lies where the selection is to stop, for the drags that are a browser's own and for a
+    finger's handles: on the side of the words where the selection is, after a run it has
+    none of, and once there it is not put there again. The next press leaves it there if
+    it is on it, since Chromium gives focus by what is under a press, and gave it to
+    nothing where that had gone. And it goes only a task after a press's end (`up`), once
+    a browser has given the `mouseup` too: an older Firefox (97, the oldest Clover runs
+    in) gave none once what the pointer was over had gone, and went on selecting with no
+    button held, and in Safari's engine the web page heard none. A test looks at each
+    frame of a drag that rests, and aims 2 pixels inside a line, as Firefox has the blank
+    half a pixel into it. A page's links let the pointer through to the words while they
+    are being selected. Select all in a browser's menu and a right-click on a Mac end with
+    no `pointerup` or key, so half a second with no change (`REST`) and `contextmenu` end
+    it too.
+  - **A copy is the words alone**, a line for each of the page's, or none of Clover's doing
+    where nothing is selected, so what was copied before stays, and leaves focus where it
+    was: what is left out of it is so by `display`, never `hidden`, for which Chromium
+    takes focus from a link at once.
+  - **What a finger or a pen selects keeps the blank** for as long as it is there (`settle`;
+    December 25, 2026, tried in Android's own Chrome), and only its links go back to being
+    pressed. A web page hears nothing of a selection's handles until they have changed it:
+    with the blank gone, a finger that rested on one and then moved took all as far as the
+    next heading. It lies by the handle that is held. Taking the one at the start changes
+    nothing but the way the selection goes, from its end to its start, so that tells it
+    (`isBack`).
+  - **What else a press on the blank goes by** (December 25, 2026). With Shift it goes on
+    from the end the selection went from, but in Safari and Chromium on a Mac from the
+    farther one, before a selection or after it, as they do from a press on words. What
+    two or three presses selected stays whole through each press with Shift after them,
+    which goes from the farther end of that (`whole`). With nothing selected, it goes from
+    there. A pen's is to scroll until a browser gives a `mousedown` for it too, so what is
+    selected stays. Chrome puts elements of its own round the words it translates, so a
+    place's run is the one around it (`runOf`), never its parent, or the blank would go
+    inside the run and cover that alone; and never one around Clover, as a dialog's root
+    has a run's role too. A press's end is heard before a web page can keep it to itself,
+    and one whose `mousedown` the page prevents selects nothing, as anywhere else. One
+    whose `pointerdown` it keeps to itself, as a slider of its own may, is no press of
+    Clover's. In Chromium what is just over a line, up to a sixth of its height, is on its
+    words too, and on a Mac a press there goes to the line's start, so only a point on a
+    run's own line counts as on them (`isOnLine`), but for the second press of two, by
+    which a browser selects a word.
+  - **The words nearest to a press** (`nearestTo`, `layer.ts`; December 25, 2026) are in
+    its own column. There, a line the press is level with comes first, however far, then
+    the nearest over or under it. A line is level within 0.6 of its size, half of what
+    most lines are apart; when that was weighed against how far along the line is, a press
+    after a short line's end went to the line above one time in five. A PDF says nothing
+    of columns, so the run nearest to the press gives the column, with what is beside a
+    run counted twice. The column is then the runs before and after that one in the page's
+    order, until one goes back up the page as the next column's first line or the next
+    cell's does, and those over or under its line, since some pages paint their columns in
+    any order. A page of one column comes out as it would without this, except where it
+    paints its foot first. By a note in the margin, but some lines over all of it or under
+    it, a line of the text that the press is level with counts too (three times the note's
+    letters: nearer, as just under the last line of a short column, the column has it). Of
+    the line that comes first, the run nearest along it is the one, since a line may have
+    words of several sizes, and the larger are level with more.
+  - **A run is stretched to its glyphs' length as the page has it** (`fitRuns`), never as a
+    canvas measures it: Chromium kerns across a space in the page alone. Inside a run the words
+    drift from their glyphs by a few pixels at most, as in every viewer built on PDF.js: each run
+    is one text node in the system's font. How high a run lies is by the font its language has on
+    the visitor's system, so `readLayer` hands PDF.js the PDF's language with its text.
+  - **At PDF.js's next version**, look again at what the words go by that it may change,
+    each held by a unit test that opens a real PDF with PDF.js's own build: `TextLayer`'s
+    `textDivs`, one for each item with a `str`, in their order; its custom properties
+    (`--scale-x` and `--rotate`; `--font-height` goes unread, as it is to a hundredth of a
+    unit, near a point on a page measured in inches, and an item's `transform` has it whole)
+    and `role="presentation"` on each run;
+    `.markedContent` and the ids `p…_mc…` and `pdfjs_internal_id_…`; a page's `view` and
+    `userUnit`; of an annotation `overlaidText`, the order of `quadPoints`, `textContent`
+    and `textPosition` (where its last line starts, but the first where PDF.js makes a
+    note's look itself, its lines 1.35 times its font's height apart, and wrong there for a
+    note turned 180 or 270 degrees, which `readLinks` works out), `hasAppearance`,
+    and `exportValue` or `buttonValue`; and `disableNormalization`, whose list of letters
+    by their shapes `plain` follows (`normalizeUnicode`). Two more no real PDF holds in a
+    test: that PDF.js turns round the words of a run from the right and leaves its
+    brackets by their shape (`bidi`), and that a mark round words ends their run.
+
+- **Tests.** `components/Pdf/testing/pdf.ts` has a PDF of pages of any sizes whose paints a test
+  finishes by hand (`fakePdf`) and a column with sizes in jsdom (`stubColumn`).
+  `text/testing/pdf.tsx` has PDF.js's published build for Node, in jsdom, open the kept PDFs
+  (`kept`), or one made for the test from its tags (`made`), and `outline` says what a page's
+  tree is, a line for each thing assistive technology gets. jsdom computes no layout: where the
+  words lie, and what each browser's own tree says, are the end-to-end tests'. The kept PDFs are
+  Clover's own (`src/fixtures/pdf/`, whose README says what each has): `make/make.mjs` writes
+  them, the same bytes each time (`jpeg2000.pdf` on macOS alone, whose `sips` encodes its
+  picture), and `fixtures.test.ts` makes them again.
+
 ## Canvas
 
 - `Canvas` (`src/components/Canvas/`, exported as `Canvas`) is Clover's own **2D**
@@ -3850,7 +4794,9 @@ Presentation 4's other containers (2026-10-23), documented on `content/docs/time
   focus coming to it puts the selection back in a microtask (`keepSelection`), after the
   browser's change and before `selectionchange`. The focus is back on the viewport before
   the popover goes (`show`), never in an effect's cleanup, whose focus React undoes. Its
-  styles are the `text` part sheet, loaded with it. The Internet Archive's OCR (word by
+  styles are the `text` part sheet, loaded with it, which keeps the runs unseen, selected
+  too, and as wide as they are, whatever a web page gives every element or its own
+  selection (`!important`; December 25, 2026). The Internet Archive's OCR (word by
   word, no granularity) is the fixture, `src/fixtures/internet-archive/`.
 - **A Canvas's annotations' state is in the hotspots' chunk** (Mat, 2026-10-27):
   `Canvas/AnnotationState.tsx` holds which pages show, the placing, hover and pick,
@@ -4020,7 +4966,9 @@ Presentation 4's other containers (2026-10-23), documented on `content/docs/time
   Canvas's controls all fit (`Fits`, measured as the Body's width changes and as controls
   come and go, each control's width read while it is laid out), they are the row.
   `Canvas/RowFits.tsx` holds that measuring, drawn with the controls (a Timeline's,
-  which wrap, never draw it); `Canvas/ImageControls.tsx` holds the button and its tray
+  which wrap, never draw it), for a PDF's row too: a control may be in a wrapper of its own
+  there, found by what holds it, not by its `id` on the row's child.
+  `Canvas/ImageControls.tsx` holds the button and its tray
   (More until 2026-11-01: Mat, "rename More as ImageControls. load it dynamically. don't
   include it in size"), loaded only where the row cannot hold the view's controls, or
   always (`collapseControls`, a placeholder's toggle), so a first view at most widths
@@ -4090,7 +5038,10 @@ Presentation 4's other containers (2026-10-23), documented on `content/docs/time
     row's place).
   - A tray too narrow for them all (a phone's Body) scrolls across
     (`.clover-canvas-more-list`), never wraps or cuts one off: faded at an end with more
-    past it (`data-past`), room kept under it for the Tips and around it for the rings,
+    past it (`data-past`: each such end by its side, for the fade, and by the way the
+    controls run, for its arrow, `left prev`, or right to left `left next`, measured from
+    the row's own direction; N92, 2026-12-24), room kept under it for the Tips and around
+    it for the rings,
     and a control reached by Tab brought clear of the fade (WCAG 2.4.7, 2.4.11). Its
     fades, the reveal and how far it scrolls are reckoned from where its controls end,
     never from what it can scroll, which a shown Tip hanging past them adds to: so
@@ -4162,7 +5113,9 @@ Presentation 4's other containers (2026-10-23), documented on `content/docs/time
 - **A video's placeholder toggle is Play alone** (Mat, 2026-11-01: "remove this", of its
   "Close player"): Play in the middle of its still until it opens, and nothing after, no
   way back to the still; focus that was on Play goes to the transport's Pause, else the
-  view (`PlaceholderToggle`, WCAG 2.4.3). `playerClose` is gone from the locales.
+  view (`PlaceholderToggle`, WCAG 2.4.3). As it comes, Play takes the focus that waits on
+  the view it holds back, which was the last view's: that view is in sight only while it
+  has focus (`Canvas.css`, `:not(:focus)`). `playerClose` is gone from the locales.
 - **A recording's Chapters are a control at the top**, left of Annotations, beside the
   panel's toggle (Mat, 2026-11-01: "move annotations back up next to panel toggle. to the
   left of it place the chapters toggle. chapterls toggle and annotations should no
@@ -4332,7 +5285,8 @@ Presentation 4's other containers (2026-10-23), documented on `content/docs/time
     dots are drawn under the seek bar's input and their clear buttons over it ("make sure
     seekbar knob is above things"), the buttons lighting their dots (`lit`), and the room
     they reach over the seek bar joins `--clover-transport-room`
-    (`--clover-transport-marks-room`, `Canvas.css`, `:has()` on the figure), so captions
+    (`--clover-transport-marks-room`, `media/Transport.css`, by the figure's `data-marks`,
+    which `SeekMarks` sets), so captions
     and menus clear them: those on its time alone and those that follow its picture
     (`xywh=…&t=…`), of the shown pages, each where it starts (`MediaBody`'s `marking`),
     a video's and a Timeline's alike. Each is a button, named by its time and words, its
@@ -4685,7 +5639,9 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
     `elements/canvas.tsx`): alone, what it is given; in a root, given nothing, the root's
     view, as `Canvas` is. Its renderer
     (`LoadedCanvas`) loads when it draws. `onAnnotationLink` is no event of it: given,
-    it stops the Canvas showing a link itself. `<clover-viewer template>`
+    it stops the Canvas showing a link itself. `<clover-pdf>` (`specs/pdf.ts`,
+    `elements/pdf.tsx`; 2026-12-24) is `Pdf` the same way; it takes no Manifest's id.
+    `<clover-viewer template>`
     (`elements/viewer.tsx`) has Default with the element and Document and Gallery each
     `lazy`, loaded the first time one is shown (a `Suspense` with no fallback). It draws
     its template directly, not through the Viewer's shell; its entry holds Default, and
@@ -4873,6 +5829,10 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
     measuring. `index.umd.js` loads the module from beside itself and says in the
     console when it cannot. The package's `sideEffects` names `dist/web-components/**`,
     so `import "@nulib/clover/web-components"` defines the elements in any bundler.
+    PDF.js's worker and its decoders in JavaScript are files beside the modules,
+    `assets/pdfjs-worker-<hash>.js` and `assets/pdfjs-decoders-<hash>.js`
+    (`build/pdfjs-files.mjs`), one hash for both, as the worker finds the decoders by its own
+    name ("PDF.js", under "Build and test").
   - **The Viewer's own entry** (`@nulib/clover/web-components/viewer`,
     `src/web-components/viewer.ts`) defines `<clover-viewer>` alone, for a page that
     shows a Viewer and nothing else of Clover's. `build/web-components-viewer.config.mjs`
@@ -4887,8 +5847,9 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
     (`page-assets.ts`: the deferred style runs and the map's worker), a module never named
     `assets.ts`, since TypeScript then takes `assets.d.ts`, the virtual modules'
     declarations, as its own. The two builds cannot share chunks, so the Viewer's writes
-    its own copy of what both use (MapLibre and its worker, hls.js, DOMPurify, the
-    locales, a few small modules); `build/dedupe-viewer.mjs`, run right after it, deletes
+    its own copy of what both use (MapLibre and its worker, hls.js, PDF.js, its worker and
+    its data, DOMPurify, the locales, a few small modules); `build/dedupe-viewer.mjs`, run
+    right after it, deletes
     each file of `viewer/` with the same name and bytes as one in the folder above (the
     names are content hashes) and points what names it, in `viewer/` and its chunk map, at
     `../` (Mat, 2026-10-27: 20 files, 0.49 MB gzip), and removes a folder it empties. It
@@ -4965,13 +5926,16 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
 - **Renderers** (`components/Body/renderers.ts`): `renderers` on `Root` go into the
   context (kept while `sameRenderers`, so an inline array does not change the context
   value), and every `Body` asks `pickRenderer` with the view's Canvases and
-  `paintingBodies`. A claimed view is the host's component, not `ConnectedCanvas`. Keep
+  `paintingBodies`. A `format` is compared as a media type, with no case and no
+  parameters, on both sides (2026-12-23). A claimed view is the host's component, not
+  `ConnectedCanvas`. Keep
   this the one override point: templates and the Viewer reach it through `Root`, never a
   prop of their own. It has no viewport of Clover's, so the Body is the view there (N71,
   2026-12-22): a group named by the view's label, `tabIndex={-1}` (it takes focus, and is
-  never a stop of its own), with the Canvas's ring over whatever is shown. What sends focus
+  never a stop of its own), with the Canvas's ring over whatever is shown, as it is while
+  no view shows in it (N85, "Focus goes on as what shows changes"). What sends focus
   to the view finds `.clover-body[tabindex]` as it does `.clover-canvas-viewport`: a link
-  from an annotation, the Panel's hand-back (`useHandBack`), Document's pages and full
+  from an annotation, the Panel's hand-back (`PanelPane`), Document's pages and full
   viewer, and the Body itself as one view follows another. Never wait on a key pressed in
   such a view, which may be a frame: a key goes no further than its own page
   (`e2e/specs/renderers.spec.ts`).
@@ -4986,8 +5950,8 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
   Body took then would never get there. Told `controls={false}`, the Body shows none, as
   over a Canvas. They lie before the view, in a row of the Canvas's class
   (`.clover-body > .clover-canvas-controls`), so what `ControlCluster.css` and
-  `Canvas.css` say of the Panel's toggle names both rows; where a browser reads no
-  `:has()`, which keeps its room, it is in line with the rest there. A view may raise what
+  `Canvas.css` say of the Panel's toggle names both rows, its room kept by the row's own
+  `data-corner-end` or `data-corner-start` (`Panel/PanelToggle.tsx`). A view may raise what
   it shows (a map library's layers), so the row is over any `z-index` of its own, an
   Inset's box in the Body just under it, and the Body isolates while it shows a row, so
   neither rises over the rest of the page. An element's renderer is given none:
@@ -5072,7 +6036,8 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
 - While the view is upright, the overlay layer writes `--clover-overlay-x`,
   `--clover-overlay-top`, `--clover-overlay-bottom` and `data-overlay-room` on each
   pinned element. A hotspot's Tip uses them to clamp itself into the Body with
-  `cqw`/`cqh` (the layer is a size container).
+  `var(--clover-box-width, 100cqw)` and `var(--clover-box-height, 100cqh)` (the layer is a
+  size container, and `ui/sizeBox.ts` gives the two where a browser has no such unit).
 - A size container costs a page something in Safari before 26.5: with one anywhere, and a
   length in `vh` or `vw`, every `@media` rule on the page, the host's too, stays as it was
   when the window changes size (WebKit bug 307984, seen in 26.0 on 2026-12-24). So one is
@@ -5109,7 +6074,8 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
 - Loading is lazy: `useNearViewport` holds back `setImages` and `MediaBody` until the
   Canvas is within half a screen of view, once, and never unloads. Tests install
   `stubViewport()` (`Canvas/testing/viewport.ts`), since the suite's IntersectionObserver
-  mock never reports.
+  mock never reports. `holdTray()` (`Canvas/testing/lateTray.ts`) keeps the controls' tray
+  on its way for as long as a test needs, as on a slow line.
 - Draws happen only in `requestAnimationFrame` and on demand. A hidden tab or preview pane
   never fires rAF, so verify rendering in a visible browser or headless Playwright.
 - The one exception is a resize. A ResizeObserver runs after the frame's rAF callbacks

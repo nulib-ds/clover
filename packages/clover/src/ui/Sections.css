@@ -82,7 +82,7 @@ button.clover-sections-button {
 
 .clover-sections-tabs[data-more="end"] .clover-sections-list {
   mask-image: linear-gradient(
-    to right,
+    calc(90deg * var(--clover-dir, 1)),
     #000 calc(100% - var(--clover-sections-fade)),
     transparent calc(100% - var(--clover-sections-arrow))
   );
@@ -90,7 +90,7 @@ button.clover-sections-button {
 
 .clover-sections-tabs[data-more="start"] .clover-sections-list {
   mask-image: linear-gradient(
-    to left,
+    calc(-90deg * var(--clover-dir, 1)),
     #000 calc(100% - var(--clover-sections-fade)),
     transparent calc(100% - var(--clover-sections-arrow))
   );
@@ -101,23 +101,6 @@ button.clover-sections-button {
     to right,
     transparent var(--clover-sections-arrow),
     #000 var(--clover-sections-fade),
-    #000 calc(100% - var(--clover-sections-fade)),
-    transparent calc(100% - var(--clover-sections-arrow))
-  );
-}
-
-/* A right-to-left row starts on the right: its fades swap ends. */
-.clover-sections-tabs[data-more="end"]:dir(rtl) .clover-sections-list {
-  mask-image: linear-gradient(
-    to left,
-    #000 calc(100% - var(--clover-sections-fade)),
-    transparent calc(100% - var(--clover-sections-arrow))
-  );
-}
-
-.clover-sections-tabs[data-more="start"]:dir(rtl) .clover-sections-list {
-  mask-image: linear-gradient(
-    to right,
     #000 calc(100% - var(--clover-sections-fade)),
     transparent calc(100% - var(--clover-sections-arrow))
   );
@@ -136,7 +119,7 @@ button.clover-sections-button {
   position: absolute;
   top: 50%;
   z-index: 1;
-  translate: 0 -50%;
+  transform: translateY(-50%);
 }
 
 :is(
@@ -154,11 +137,9 @@ button.clover-sections-scroll-next {
   inset-inline-end: 0;
 }
 
-:is(button.clover-sections-scroll-prev, button.clover-sections-scroll-next):dir(
-    rtl
-  )
+:is(button.clover-sections-scroll-prev, button.clover-sections-scroll-next)
   svg {
-  scale: -1 1;
+  transform: scaleX(var(--clover-dir, 1));
 }
 
 .clover-sections[data-layout="tabs"]

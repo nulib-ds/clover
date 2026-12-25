@@ -78,6 +78,13 @@ describe("Parity between the parts and the elements", () => {
     expect(given).toEqual([]);
   });
 
+  it("says that `open` is a PDF's, on each element that shows more than PDFs", () => {
+    for (const tag of ["clover-canvas", "clover-body", "clover-viewer"])
+      expect(DOCS()[tag].properties?.controls.description, tag).toContain(
+        "open is a PDF's",
+      );
+  });
+
   it("describes every element's attributes, properties, events and slots", () => {
     const docs = DOCS();
     for (const spec of SPECS) {

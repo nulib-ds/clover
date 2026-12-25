@@ -170,8 +170,8 @@
 }
 
 /* Back's caret points back, the other way where the language is written right to left. */
-.clover-template-lightbox-back:dir(rtl) svg {
-  transform: scaleX(-1);
+.clover-template-lightbox-back svg {
+  transform: scaleX(var(--clover-dir, 1));
 }
 
 /*

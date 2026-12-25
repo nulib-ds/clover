@@ -20,7 +20,7 @@ import {
 } from "../../core/items";
 import { resolveDirection } from "../../core/sequence";
 import { followable } from "../../core/followable";
-import { fetchResource } from "../../core/load";
+import { contentKey, fetchResource } from "../../core/load";
 import type {
   Container,
   Presentation4Collection,
@@ -78,10 +78,7 @@ export default function StandaloneItems({
     Manifest | Presentation4Collection | null
   >(null);
   const [selected, setSelected] = useState(0);
-  const key =
-    typeof iiifContent === "string"
-      ? iiifContent
-      : (iiifContent as { id?: string })?.id;
+  const key = contentKey(iiifContent);
   const latest = useRef({ iiifContent, request });
   latest.current = { iiifContent, request };
   // What it draws, for the focus in it; and the page's own ref, as given.

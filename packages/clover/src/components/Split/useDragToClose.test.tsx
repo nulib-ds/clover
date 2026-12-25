@@ -64,9 +64,9 @@ describe("useDragToClose", () => {
     pointer(pane, "pointerdown", 100, 0, { at: 0 });
     // Followed from where it is told to be a drag, so it never jumps the slop.
     pointer(pane, "pointermove", 140, 0, { at: 100 });
-    expect(pane.style.translate).toBe("0px 0");
+    expect(pane.style.transform).toBe("translateX(0px)");
     pointer(pane, "pointermove", 180, 0, { at: 200 });
-    expect(pane.style.translate).toBe("40px 0");
+    expect(pane.style.transform).toBe("translateX(40px)");
     pointer(pane, "pointermove", 260, 0, { at: 400 });
     pointer(pane, "pointerup", 260, 0, { at: 420 });
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -79,9 +79,8 @@ describe("useDragToClose", () => {
     pointer(pane, "pointermove", 260, 0, { at: 400 });
     pointer(pane, "pointerup", 260, 0, { at: 420 });
     expect(onClose).toHaveBeenCalledTimes(1);
-    // The rest of the way is its transform's, to where its own slide ends too.
+    // The rest of the way, to where its own slide ends too.
     const out = "var(--clover-split-out, translateX(100%))";
-    expect(pane.style.translate).toBe("");
     expect(pane.style.transform).toBe(out);
     expect(pane.style.transition).toMatch(/^transform \d+ms /);
     // Closing as it goes leaves that motion be.
@@ -105,7 +104,7 @@ describe("useDragToClose", () => {
     pointer(pane, "pointermove", 160, 0, { at: 400 });
     pointer(pane, "pointerup", 160, 0, { at: 800 });
     expect(onClose).not.toHaveBeenCalled();
-    expect(pane.style.translate).toBe("");
+    expect(pane.style.transform).toBe("");
   });
 
   it("moves what sits on the pane's edge with it, and back", async () => {
@@ -114,10 +113,10 @@ describe("useDragToClose", () => {
     pointer(pane, "pointermove", 160, 0, { at: 400 });
     // Slowly: a third of a pixel a millisecond is no flick.
     pointer(pane, "pointermove", 220, 0, { at: 600 });
-    expect(edge.style.translate).toBe("60px 0");
+    expect(edge.style.transform).toBe("translateX(60px)");
     expect(edge.style.transition).toBe("none");
     pointer(pane, "pointerup", 220, 0, { at: 800 });
-    expect(edge.style.translate).toBe("");
+    expect(edge.style.transform).toBe("");
     expect(edge.style.transition).toBe(pane.style.transition);
   });
 
@@ -154,7 +153,7 @@ describe("useDragToClose", () => {
     pointer(pane, "pointermove", 110, 160);
     pointer(pane, "pointermove", 260, 160);
     pointer(pane, "pointerup", 260, 160);
-    expect(pane.style.translate).toBe("");
+    expect(pane.style.transform).toBe("");
 
     pointer(pane, "pointerdown", 100, 0, { pointerType: "mouse" });
     pointer(pane, "pointermove", 260, 0, { pointerType: "mouse" });

@@ -90,7 +90,7 @@
   --clover-canvas-clear-bottom: var(--clover-space-xs);
 }
 
-.clover-canvas:has(> .clover-canvas-controls) {
+.clover-canvas[data-cluster] {
   --clover-canvas-clear-top: calc(
     var(--clover-canvas-controls-inset) +
       var(--clover-canvas-controls-height, var(--clover-control)) +
@@ -190,13 +190,12 @@
   touch-action: pan-x pan-y;
 }
 
-:fullscreen .clover-canvas-viewport[data-cooperative],
-[data-fill-screen] .clover-canvas-viewport[data-cooperative] {
-  touch-action: none;
-}
-
-/* Safari before 16.4. Apart, as one unknown selector would drop the whole rule. */
-:-webkit-full-screen .clover-canvas-viewport[data-cooperative] {
+/*
+ * Safari before 16.4 knows full screen by its prefix alone, and drops a rule for a name it
+ * can't read, but in an `:is()`, which passes over it.
+ */
+:is(:fullscreen, :-webkit-full-screen, [data-fill-screen])
+  .clover-canvas-viewport[data-cooperative] {
   touch-action: none;
 }
 
@@ -378,21 +377,14 @@
   gap: var(--clover-space-xs);
 }
 
-/* The panel's toggle, in its corner, as near as the rest of the row are. */
-.clover-canvas
-  > .clover-canvas-controls[data-fit]:has(
-    > [data-button="panel"]:not([data-side="start"])
-  ),
-.clover-body
-  > .clover-canvas-controls:has(
-    > [data-button="panel"]:not([data-side="start"])
-  ) {
+/*
+ * The panel's toggle, in its corner, as near as the rest of the row are. The row says it
+ * has one there (`data-corner-end`, `data-corner-start`: `Panel/PanelToggle.tsx`), so its
+ * room is kept in every browser, `:has()` read or not.
+ */
+.clover-canvas > .clover-canvas-controls[data-fit][data-corner-end],
+.clover-body > .clover-canvas-controls[data-corner-end] {
   padding-inline-end: calc(var(--clover-control) + var(--clover-space-xs));
-}
-
-/* Right to left, its row starts at the right, where the cluster is, all the same. */
-.clover-canvas > .clover-canvas-controls[data-fit]:dir(rtl) {
-  justify-content: flex-start;
 }
 
 .clover-canvas[data-exit] > .clover-canvas-controls[data-fit] {
@@ -643,7 +635,7 @@
   top: 50%;
   z-index: 1;
   display: none;
-  translate: 0 -50%;
+  transform: translateY(-50%);
 }
 
 .clover-canvas-more > .clover-canvas-more-step:not(:hover, :focus-visible) {
@@ -661,23 +653,17 @@
   );
 }
 
-.clover-canvas-more:dir(ltr)
-  > .clover-canvas-more-list[data-past~="left"]
+.clover-canvas-more
+  > .clover-canvas-more-list[data-past~="prev"]
   ~ [data-step="prev"],
-.clover-canvas-more:dir(ltr)
-  > .clover-canvas-more-list[data-past~="right"]
-  ~ [data-step="next"],
-.clover-canvas-more:dir(rtl)
-  > .clover-canvas-more-list[data-past~="right"]
-  ~ [data-step="prev"],
-.clover-canvas-more:dir(rtl)
-  > .clover-canvas-more-list[data-past~="left"]
+.clover-canvas-more
+  > .clover-canvas-more-list[data-past~="next"]
   ~ [data-step="next"] {
   display: flex;
 }
 
-.clover-canvas-more-step:dir(rtl) svg {
-  scale: -1 1;
+.clover-canvas-more-step svg {
+  transform: scaleX(var(--clover-dir, 1));
 }
 
 /*
@@ -706,17 +692,13 @@
  * cluster's top end, with its room kept there, so however the other controls wrap onto
  * rows beside it, it stays top right; right to left, top left, the side its panel is on.
  * So too in the Body's own row, over a view that a renderer of the page's shows
- * (`ControlCluster.css`), but in a browser that reads no `:has()`, which keeps no room for
- * it there: it stays in line with the rest, over none of them.
+ * (`ControlCluster.css`).
  */
-.clover-canvas
-  > .clover-canvas-controls:has(
-    > [data-button="panel"]:not([data-side="start"])
-  ) {
+.clover-canvas > .clover-canvas-controls[data-corner-end] {
   padding-inline-end: calc(var(--clover-control) + var(--clover-space-s));
 }
 
-:is(.clover-canvas, .clover-body:has(> *))
+:is(.clover-canvas, .clover-body)
   > .clover-canvas-controls
   > [data-button="panel"] {
   position: absolute;
@@ -733,12 +715,11 @@
  * both; and each is the corner on its pane's side, right to left too, where the end is
  * the left.
  */
-:is(.clover-canvas, .clover-body:has(> *))
-  > .clover-canvas-controls:has(> [data-button="panel"][data-side="start"]) {
+:is(.clover-canvas, .clover-body) > .clover-canvas-controls[data-corner-start] {
   padding-inline-start: calc(var(--clover-control) + var(--clover-space-xs));
 }
 
-:is(.clover-canvas, .clover-body:has(> *))
+:is(.clover-canvas, .clover-body)
   > .clover-canvas-controls
   > [data-button="panel"][data-side="start"] {
   inset-inline: 0 auto;
@@ -752,29 +733,29 @@
  * so it is next to that corner. The row is at the right in either direction, so right
  * to left it is the end's that the free room follows.
  */
-:is(.clover-canvas, .clover-body:has(> *))
+:is(.clover-canvas, .clover-body)
   > .clover-canvas-controls
   > [data-button="panel"]:not([data-side="start"])
   ~ [data-button="panel"]:not([data-side="start"]),
-:is(.clover-canvas, .clover-body:has(> *))
+:is(.clover-canvas, .clover-body)
   > .clover-canvas-controls
   > [data-button="panel"][data-side="start"]
   ~ [data-button="panel"][data-side="start"] {
   position: static;
 }
 
-:is(.clover-canvas, .clover-body:has(> *))
+:is(.clover-canvas, .clover-body)
   > .clover-canvas-controls
   > [data-button="panel"][data-side="start"]
   ~ [data-button="panel"][data-side="start"] {
   order: -1;
 }
 
-:is(.clover-canvas, .clover-body:has(> *))
+:is(.clover-canvas, .clover-body)
   > .clover-canvas-controls
   > [data-button="panel"][data-side="start"]
   ~ [data-button="panel"][data-side="start"]:dir(ltr),
-:is(.clover-canvas, .clover-body:has(> *))
+:is(.clover-canvas, .clover-body)
   > .clover-canvas-controls
   > [data-button="panel"]:not([data-side="start"])
   ~ [data-button="panel"]:not([data-side="start"]):dir(rtl) {
@@ -873,11 +854,12 @@
   > .clover-canvas-transport-bar
   > * {
   opacity: var(--clover-controls-shown);
-  translate: 0
+  transform: translateY(
     calc(
       (1 - var(--clover-controls-shown)) * var(--clover-controls-edge, -1) *
         var(--clover-controls-tuck)
-    );
+    )
+  );
   /* A layer raised (the transport over the captions) is raised at once, not by steps. */
   transition:
     all var(--clover-controls-timing),
@@ -905,7 +887,7 @@
   ) {
   transition:
     opacity var(--clover-controls-timing),
-    translate var(--clover-controls-timing),
+    transform var(--clover-controls-timing),
     z-index 0s;
 }
 
@@ -1012,11 +994,12 @@
 /*
  * Held back behind a placeholder's still (`data-placeholder`), from the Canvas's first
  * paint, before the still's code and its sheet come (`Placeholder.css`): nothing of the
- * Canvas shows behind it, nor takes focus, until it is opened; and over it the cluster,
- * holding only the information control, stays to hand beside the toggle rather than
- * fading.
+ * Canvas shows behind it, nor takes focus, until it is opened, but for the focus the last
+ * view had, which waits on it for the still's toggle (`giveFocus`; WCAG 2.4.3); and over
+ * it the cluster, holding only the information control, stays to hand beside the toggle
+ * rather than fading.
  */
-.clover-canvas[data-placeholder="true"] > .clover-canvas-viewport {
+.clover-canvas[data-placeholder="true"] > .clover-canvas-viewport:not(:focus) {
   visibility: hidden;
 }
 

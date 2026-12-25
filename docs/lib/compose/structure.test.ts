@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { isImageService } from "../../../packages/clover/src/core/load";
+import { isPdf } from "../../../packages/clover/src/core/pdf";
 import {
   LIMITS,
   isImageAlone,
@@ -99,6 +100,105 @@ describe("structureOf", () => {
       painting: { model: 1 },
       formats: ["model/gltf-binary"],
     });
+  });
+
+  it("reads a painted PDF by its format, whatever its type, as Clover tells one", () => {
+    // Its type is Text, as Wellcome writes it: a PDF, and no text of the page's.
+    expect(structureOf(mock("pdf"))).toMatchObject({
+      containers: { Canvas: 1 },
+      painting: { pdf: 1, text: 0 },
+      formats: ["application/pdf"],
+      renderings: 1,
+      transcripts: 0,
+    });
+    const painted = (body: object) =>
+      structureOf({
+        "@context": "http://iiif.io/api/presentation/3/context.json",
+        id: "https://example.org/report.json",
+        type: "Manifest",
+        items: [
+          {
+            id: "https://example.org/canvas/1",
+            type: "Canvas",
+            items: [
+              {
+                type: "AnnotationPage",
+                items: [{ type: "Annotation", motivation: "painting", body }],
+              },
+            ],
+          },
+        ],
+      })!.painting;
+    for (const type of ["Text", "Dataset", "Image", "PDF", undefined])
+      for (const format of [
+        "application/pdf",
+        "Application/PDF",
+        " application/pdf; version=1.7",
+        "application/pdfx",
+        "application/x-pdf",
+        "text/plain",
+        "image/jpeg",
+        undefined,
+      ]) {
+        const body = { id: "https://example.org/report.pdf", type, format };
+        expect(painted(body).pdf, `${type}, ${format}`).toBe(
+          isPdf(body) ? 1 : 0,
+        );
+      }
+    // An image its server draws is one, whatever format it is given (Cantaloupe, of a PDF).
+    for (const type of ["Text", "Image"])
+      for (const service of [
+        [{ id: "https://example.org/iiif/1", type: "ImageService3" }],
+        {
+          "@id": "https://example.org/iiif/1",
+          profile: "http://iiif.io/api/image/2/level2.json",
+        },
+        [{ id: "https://example.org/iiif/1", profile: "level1" }],
+        { "@id": "https://example.org/iiif/1" },
+        [{ id: "https://example.org/search", type: "SearchService2" }],
+        [],
+      ]) {
+        const body = {
+          id: "https://example.org/iiif/1/full/max/0/default.jpg",
+          type,
+          format: "application/pdf",
+          service,
+        };
+        expect(painted(body).pdf, JSON.stringify(body)).toBe(
+          isPdf(body) ? 1 : 0,
+        );
+      }
+    // One given as a transcript is a file to open, and no text the Transcript shows.
+    expect(
+      structureOf({
+        "@context": "http://iiif.io/api/presentation/3/context.json",
+        id: "https://example.org/talk.json",
+        type: "Manifest",
+        items: [
+          {
+            id: "https://example.org/canvas/1",
+            type: "Canvas",
+            annotations: [
+              {
+                type: "AnnotationPage",
+                items: [
+                  {
+                    type: "Annotation",
+                    motivation: "supplementing",
+                    body: {
+                      id: "https://example.org/talk.pdf",
+                      type: "Text",
+                      format: "application/pdf",
+                    },
+                    target: "https://example.org/canvas/1",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    ).toMatchObject({ annotations: { embedded: 1 }, texts: 0, ocr: 0 });
   });
 
   it("reads Presentation 2: sequences, images, viewingHint, otherContent and 2's names", () => {

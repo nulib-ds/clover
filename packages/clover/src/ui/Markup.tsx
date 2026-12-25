@@ -184,10 +184,12 @@ export const MetadataList: React.FC<MetadataListProps> = ({
   renderValue,
   ...rest
 }) => {
-  if (!metadata?.length) return null;
+  // As it comes: a `null` among them says nothing.
+  const pairs = metadata?.length ? metadata.filter(Boolean) : [];
+  if (!pairs.length) return null;
   return (
     <dl {...rest}>
-      {metadata.map((item, index) => {
+      {pairs.map((item, index) => {
         const label = localize(item.label as LanguageMapLike, language);
         const custom = renderValue?.(item);
         return (

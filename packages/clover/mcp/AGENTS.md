@@ -478,7 +478,7 @@ dc-api-v2?").
   appCapabilities.availableDisplayModes" (the MCP Apps specification, 2026-01-26); the
   app never asks for one either (`ui/request-display-mode`). Each element that would
   offer Full screen among its controls, the Viewer in each template and a layout's
-  Body, Canvas, Scene and Timeline (`FULL_SCREEN_PARTS`, `src/wire.ts`), is given
+  Body, Canvas, Pdf, Scene and Timeline (`FULL_SCREEN_PARTS`, `src/wire.ts`), is given
   every control but that one (`withoutFullScreen` in `place`: `controls`, `IN_A_FRAME`,
   `{ fullPage: false }`, as a property, which wins over the attribute a layout gave),
   so no layout turns it back on. The Viewer passes it to its Body in every template,
@@ -1106,6 +1106,14 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   SystemJS's format because a module script cannot be made from text without a `blob:`
   or `data:` address, which a host's policy may refuse: the loader runs each as an inline
   script, which a policy that allows the page's own allows.
+- **PDF.js is left out of it** (2026-12-23; `withoutPdfJs`,
+  `packages/clover/build/pdfjs-stub.mjs`), as the page holds every module as text, and with
+  PDF.js and its data it would pass the 6 MB AWS Lambda answers with at once. So a view of a
+  PDF in a conversation is what Clover shows of one it cannot load: "This PDF could not be
+  loaded.", with Open, which the host opens as it does any link. The tool's answer says so
+  where a resource paints a PDF and its layout has a view to show one (`PDF_NOT_SHOWN`,
+  `preview.ts`), to a client that shows the app: the code a client with no apps is given
+  shows the PDF, and so does a page exported.
 - A module's text is written so nothing in it ends its script early (`encodeText`: `~1`
   for a `<` before `/` or `!`, `~0` for a `~`), and the loader reads it back.
 - A file Clover names by its address beside a module (MapLibre's worker) joins the page
@@ -1130,12 +1138,13 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   component. On 2026-12-21, over Clover 4.16.3, it was 3,619.1 kB, 1,050.7 kB gzipped:
   some 13 kB of that with Clover's own player for DASH streams, and 1.6 kB with the list
   of an export's files (`files.ts`). Its budget is `build/size-budget.json` (`pageGzip`:
-  1,050,000 B from the first of these, 1,070,000 B with the last, and 1,082,000 B on
+  1,050,000 B from the first of these, 1,070,000 B with the last, 1,082,000 B on
   2026-12-23, when `Passage`, the stylesheet a layout wears and the window a story scrolls
-  in took it from `main`'s 1,071.4 kB to 1,080.0 kB), held by
-  `npm run test:build`, with room for Clover's own growth: it is there to catch a second
-  copy of something, or a new dependency. `node build/sizes.mjs` lists what the page is
-  made of.
+  in took it from `main`'s 1,071.4 kB to 1,080.0 kB, and 1,125,000 B on 2026-12-25, when
+  what Clover has of its own for a painted PDF and for Print, and the faults mended with
+  them, took it to 1,123.9 kB, PDF.js left out), held by `npm run test:build`, with room
+  for Clover's own growth: it is there to catch a second copy of something, or a new
+  dependency. `node build/sizes.mjs` lists what the page is made of.
 - **A server may have to return the page in one response.** One on AWS Lambda does, and
   AWS holds a response returned at once to 6 MB. The page is escaped twice there, in the
   JSON-RPC answer and then with that answer as a string in the Lambda's own JSON:
@@ -1268,7 +1277,9 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   read as, fitted to and answered with some 12 kB, each module weighed alone, which comes
   to a little more than they add together. Room for every view, OCR found
   in a book's pages, and each pattern and walk bounded added some 7.5 kB more on the second
-  day: 326,881 B and 320,048 B. The budgets were raised to 329,000 B and 322,000 B.
+  day: 326,881 B and 320,048 B. The budgets were raised to 329,000 B and 322,000 B. What
+  the docs' engine says of `Pdf`, of a resource that paints one and of Print (2026-12-25)
+  took them to 330,403 B and 323,684 B, and their budgets to 331,000 B and 324,000 B.
   Measured on 2026-12-13 on Node 24, as Lambda runs it, it loads in 42 ms, and the most
   one request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB,
   which the function's 1,024 MB holds.
@@ -1377,9 +1388,9 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   resource and picture is answered from disk by routing, with Clover's fixtures, so
   nothing reaches the network. Each other kind and version of resource the Viewer
   opens has one of its own there (`others`: a Presentation 2 Manifest and its
-  Collection, a Canvas by itself, annotations, an image service, and one that is not
-  there), told to the conversation in `viewer.spec.ts` and audited in `axe.spec.ts`: a
-  new kind gets one, and a state.
+  Collection, a Canvas by itself, annotations, a report painted as a PDF, an image
+  service, and one that is not there), told to the conversation in `viewer.spec.ts` and
+  audited in `axe.spec.ts`: a new kind gets one, and a state.
 - **No Full screen** (`full-screen.spec.ts`): the app told its host it is shown
   inline alone; and in a frame that may go full screen (`fullscreen=1`), where a
   `Sound`'s player would offer it too, no view offers Full screen: the Viewer in its

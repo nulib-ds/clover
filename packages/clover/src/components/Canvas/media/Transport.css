@@ -41,8 +41,8 @@
    * Chapters menus measure it where their button is (`TransportMenu`).
    */
   --clover-transport-menu-room: calc(
-    100cqb - var(--clover-canvas-controls-inset) - var(--clover-control) -
-      var(--clover-space-s) - var(--clover-space-xs)
+    var(--clover-box-height, 100cqb) - var(--clover-canvas-controls-inset) -
+      var(--clover-control) - var(--clover-space-s) - var(--clover-space-xs)
   );
 }
 
@@ -81,6 +81,13 @@
   z-index: 4;
 }
 
+/* Where `:has()` is not read, by the pointer or focus anywhere on it. */
+@supports not selector(:has(*)) {
+  .clover-canvas-transport:is(:hover, :focus-within) {
+    z-index: 4;
+  }
+}
+
 /*
  * One row while it fits: the controls and the time hold their size, and the chapter's
  * title gives way to them, with an ellipsis. Where they would not fit, they wrap rather
@@ -111,7 +118,8 @@
 /*
  * The time and the chapter take the room between the start and end controls, pushing
  * those at the end to it. Only the time's width counts toward a row: the title takes
- * what is left.
+ * what is left. The bar's color is on both, as a browser without `color-mix()` drops the
+ * title's own muted one, and it was then the page's text, black on black (WCAG 1.4.3).
  */
 .clover-canvas-transport-bar > .clover-canvas-transport-status {
   display: flex;
@@ -119,6 +127,7 @@
   align-items: center;
   gap: var(--clover-space-s);
   min-width: min-content;
+  color: var(--clover-player-text, #fff);
 }
 
 /*
@@ -301,7 +310,7 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
   border-radius: 50%;
   background-color: var(--clover-color-control, #1a1d1e);
   box-shadow: 0 0 0 1px var(--clover-color-control, #1a1d1e);
-  translate: -50% -50%;
+  transform: translate(-50%, -50%);
 }
 
 /*
@@ -318,7 +327,7 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
   left: 50%;
   width: 3px;
   height: calc(var(--clover-space-s) + var(--clover-transport-track));
-  translate: -50% 0;
+  transform: translateX(-50%);
   background-color: color-mix(
     in srgb,
     var(--clover-color-accent, #0065c3) 38.2%,
@@ -344,7 +353,7 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
   top: calc(50% - var(--clover-transport-track) / 2 - var(--clover-space-l));
   width: max(24px, var(--clover-space-l));
   height: max(24px, var(--clover-space-l));
-  translate: -50% 0;
+  transform: translateX(-50%);
   pointer-events: var(--clover-controls-events, auto);
 }
 
@@ -378,9 +387,11 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
  * the seek bar, `xs` clear of the Body's top, its words scrolling where they need more,
  * its steps always whole (WCAG 1.4.10).
  */
-/* By its own class too, a step over the other popovers' rules (`build/styles.test.mjs`). */
-.clover-canvas-transport-mark-group
-  > .clover-tip.clover-canvas-transport-mark-tip {
+/*
+ * By its own class alone, so none of the other popovers' rules, which place theirs by
+ * `transform` too, can tie with it (`build/styles.test.mjs`).
+ */
+.clover-canvas-transport-mark-group > .clover-canvas-transport-mark-tip {
   /*
    * Its words from the start of their line, as a hotspot's are (`ui/Tip.css`; Mat,
    * 2026-11-04: "do not center the annotation time/label in popover"), never centered,
@@ -390,23 +401,24 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
   --clover-tip-x: clamp(
     var(--clover-space-xs) - var(--clover-mark-x, 50cqw),
     -50%,
-    100cqw - var(--clover-space-xs) - var(--clover-mark-x, 50cqw) - 100%
+    var(--clover-box-width, 100cqw) - var(--clover-space-xs) -
+      var(--clover-mark-x, 50cqw) - 100%
   );
   display: flex;
   flex-direction: column;
-  max-width: min(18rem, 100cqw - 2 * var(--clover-space-xs));
+  max-width: min(
+    18rem,
+    var(--clover-box-width, 100cqw) - 2 * var(--clover-space-xs)
+  );
   max-height: calc(
-    100cqh - var(--clover-canvas-controls-inset) -
+    var(--clover-box-height, 100cqh) - var(--clover-canvas-controls-inset) -
       var(--clover-transport-bar-height, var(--clover-control)) -
       var(--clover-space-xs) - var(--clover-space-l) / 2 -
       var(--clover-transport-track) / 2 - var(--clover-space-l) - 3 *
       var(--clover-space-xs)
   );
-  /*
-   * By `transform`, over the popover's own `-50%` (`ui/Tip.css`), so no rule that
-   * places another popover by `translate` ties with it; `Tip`'s own shift is unused here.
-   */
-  transform: translateX(calc(var(--clover-tip-x) + 50%));
+  /* Never by `--clover-tip-shift`, which `Tip`'s script writes over as it shows. */
+  transform: translateX(var(--clover-tip-x));
 }
 
 /*
@@ -428,7 +440,7 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
  * adds it to `--clover-transport-room`. Constant for a recording, so nothing moves as
  * one plays.
  */
-.clover-canvas:has(.clover-canvas-transport-marks) {
+.clover-canvas[data-marks] {
   --clover-transport-marks-room: calc(
     2 * var(--clover-space-s) + 2 * 3px -
       (var(--clover-space-l) - var(--clover-space-xs)) / 2
@@ -630,14 +642,17 @@ button.clover-canvas-transport-time:focus-visible {
   right: 0;
   bottom: calc(100% + var(--clover-space-s));
   left: auto;
-  max-width: min(20rem, 100cqi - 2 * var(--clover-canvas-controls-inset));
+  max-width: min(
+    20rem,
+    var(--clover-box-width, 100cqi) - 2 * var(--clover-canvas-controls-inset)
+  );
   max-height: min(
     24rem,
     var(--clover-transport-menu-room),
     var(--clover-transport-menu-above, 100cqb) - var(--clover-space-s) -
       var(--clover-space-xs)
   );
-  translate: var(--clover-transport-menu-shift, 0px) 0;
+  transform: translateX(var(--clover-transport-menu-shift, 0px));
 }
 
 /* ── captions menu ───────────────────────────────────────────────────────── */
@@ -660,15 +675,20 @@ button.clover-canvas-transport-time:focus-visible {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  min-width: min(11rem, 100cqi - 2 * var(--clover-canvas-controls-inset));
-  max-width: calc(100cqi - 2 * var(--clover-canvas-controls-inset));
+  min-width: min(
+    11rem,
+    var(--clover-box-width, 100cqi) - 2 * var(--clover-canvas-controls-inset)
+  );
+  max-width: calc(
+    var(--clover-box-width, 100cqi) - 2 * var(--clover-canvas-controls-inset)
+  );
   max-height: min(
     16rem,
     var(--clover-transport-menu-room),
     var(--clover-transport-menu-above, 100cqb) - var(--clover-space-s) -
       var(--clover-space-xs)
   );
-  translate: var(--clover-transport-menu-shift, 0px) 0;
+  transform: translateX(var(--clover-transport-menu-shift, 0px));
   margin: 0;
   padding: var(--clover-space-xs);
   border: none;
@@ -736,7 +756,10 @@ button.clover-canvas-transport-time:focus-visible {
 
 /* With the codes' column, room for a name of a few words on a line or two. */
 .clover-canvas-transport-options:has(.clover-canvas-transport-code) {
-  min-width: min(16rem, 100cqi - 2 * var(--clover-canvas-controls-inset));
+  min-width: min(
+    16rem,
+    var(--clover-box-width, 100cqi) - 2 * var(--clover-canvas-controls-inset)
+  );
 }
 
 /*
@@ -906,7 +929,7 @@ button.clover-canvas-transport-time:focus-visible {
   border-inline: calc(var(--clover-transport-gap) / 2) solid transparent;
   background-clip: padding-box;
   height: var(--clover-space-s);
-  translate: 0 -50%;
+  transform: translateY(-50%);
   border-radius: var(--clover-radius, 3px);
   background-color: var(--clover-player-text, #fff);
   opacity: 0.5;
@@ -960,7 +983,7 @@ button.clover-canvas-transport-time:focus-visible {
     left: 50%;
     width: 3px;
     height: calc(var(--clover-space-s) + var(--clover-transport-track));
-    translate: -50% 0;
+    transform: translateX(-50%);
     background-color: color-mix(
       in srgb,
       var(--clover-color-accent, #0065c3) 38.2%,

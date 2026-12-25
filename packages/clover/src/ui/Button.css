@@ -4,7 +4,8 @@
  * Every rule is written `button.x`, not `.x`. A single class is specificity (0,1,0), an
  * exact tie with the `[type="button"]` selector that CSS resets (Tailwind's preflight
  * among them) use to set `background-color: transparent`, and on a tie the later
- * stylesheet wins, which Clover's is not reliably. The element type makes it (0,1,1).
+ * stylesheet wins, which Clover's is not reliably. The element type makes it (0,1,1). A
+ * PDF's Open is a link, `a.clover-canvas-button`, and looks as the buttons beside it do.
  */
 
 /*
@@ -20,6 +21,7 @@
  */
 :is(
   button.clover-canvas-button,
+  a.clover-canvas-button,
   button.clover-canvas-transport-button,
   button.clover-items-scroll-prev,
   button.clover-items-scroll-next,
@@ -46,6 +48,7 @@
 
 :is(
     button.clover-canvas-button,
+    a.clover-canvas-button,
     button.clover-canvas-transport-button,
     button.clover-items-scroll-prev,
     button.clover-items-scroll-next,
@@ -61,13 +64,28 @@
 }
 
 /* The Canvas's own glyphs are filled and stroked in the text color. */
-button.clover-canvas-button svg {
+:is(button.clover-canvas-button, a.clover-canvas-button) svg {
   fill: currentColor;
   stroke: currentColor;
 }
 
+/*
+ * A page's own color for its links outranks the one above, so a link's glyph takes its
+ * color itself, to be white on the dark fill all the same (WCAG 1.4.11).
+ */
+a.clover-canvas-button svg {
+  color: var(--clover-color-control-glyph, #fff);
+}
+
+@media (forced-colors: active) {
+  a.clover-canvas-button svg {
+    color: LinkText;
+  }
+}
+
 :is(
   button.clover-canvas-button,
+  a.clover-canvas-button,
   button.clover-items-scroll-prev,
   button.clover-items-scroll-next,
   button.clover-pager-previous,
@@ -86,6 +104,7 @@ button.clover-canvas-button svg {
  */
 :is(
     button.clover-canvas-button,
+    a.clover-canvas-button,
     button.clover-items-scroll-prev,
     button.clover-items-scroll-next,
     button.clover-pager-previous,
@@ -106,6 +125,7 @@ button.clover-canvas-button svg {
 :where([data-high-contrast])
   :is(
     button.clover-canvas-button,
+    a.clover-canvas-button,
     button.clover-items-scroll-prev,
     button.clover-items-scroll-next,
     button.clover-pager-previous,
@@ -187,70 +207,66 @@ button.clover-canvas-button[aria-disabled="true"]:hover:not(:focus-visible) {
 
 /*
  * `data-button` rather than the id, so the nudge is language-independent: the ids carry a
- * localized label, the attribute does not.
+ * localized label, the attribute does not. A control that does nothing does not nudge its
+ * glyph.
  */
-button.clover-canvas-button:is(
-    [data-button="rotate-right"],
-    [data-button="rotate-left"]
-  ):is(:hover, :focus-visible)
+button.clover-canvas-button[data-button="rotate-right"]:is(
+    :hover,
+    :focus-visible
+  ):not([aria-disabled="true"])
   svg {
-  rotate: 45deg;
+  transform: rotate(45deg);
 }
 
 /*
  * Rotate left is rotate right's glyph, mirrored: the glyph alone, not the button, so the
- * button's popover reads the right way around. Its nudge turns the other way.
+ * button's popover reads the right way around. Its nudge (below) turns the other way, from
+ * the turn of none written here, so one eases into the other with the mirror kept.
  */
 button.clover-canvas-button[data-button="rotate-left"] svg {
-  scale: -1 1;
+  transform: rotate(0deg) scaleX(-1);
 }
 
 /*
- * The panel's toggle for a panel on the left: its glyph's panel on the left. That is a
- * panel on the start side, or right to left, one at the end.
+ * The panel's toggle has its glyph's panel on its panel's side: for one at the end, the
+ * right as the glyph is, or right to left the left; for one at the start, the other.
  */
-button.clover-canvas-button[data-button="panel"][data-side="start"]:dir(ltr)
-  svg,
-button.clover-canvas-button[data-button="panel"]:not([data-side="start"]):dir(
-    rtl
-  )
-  svg {
-  scale: -1 1;
+button.clover-canvas-button[data-button="panel"] svg {
+  transform: scaleX(var(--clover-dir, 1));
+}
+
+button.clover-canvas-button[data-button="panel"][data-side="start"] svg {
+  transform: scaleX(calc(-1 * var(--clover-dir, 1)));
 }
 
 button.clover-canvas-button[data-button="rotate-left"]:is(
     :hover,
     :focus-visible
-  )
+  ):not([aria-disabled="true"])
   svg {
-  rotate: -45deg;
+  transform: rotate(-45deg) scaleX(-1);
 }
 
 /*
  * Reset view's viewfinder draws in, a pixel a side at 1rem, as the view comes back to
  * where it opened (Mat, 2026-11-21: the viewfinder; a 15° turn before, made for the undo
- * arrow it was). Not where it has nowhere to go: said here, as the rule after this one
- * undoes a turn alone, and a glyph mirrored by `scale` keeps its mirror.
+ * arrow it was).
  */
 button.clover-canvas-button[data-button="reset"]:not([aria-disabled="true"]):is(
     :hover,
     :focus-visible
   )
   svg {
-  scale: 0.875;
-}
-
-/* A control that does nothing does not nudge its glyph. */
-button.clover-canvas-button[aria-disabled="true"][data-button]:is(
-    :hover,
-    :focus-visible
-  )
-  svg {
-  rotate: none;
+  transform: scale(0.875);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(button.clover-canvas-button, button.clover-canvas-transport-button) svg {
+  :is(
+      button.clover-canvas-button,
+      a.clover-canvas-button,
+      button.clover-canvas-transport-button
+    )
+    svg {
     transition: none;
   }
 }

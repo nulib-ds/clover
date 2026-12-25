@@ -5,6 +5,8 @@
  */
 export interface Store<State> {
   get(): State;
+  /** The state it began with: a server's page is all of that, as nothing loads there. */
+  readonly initial: State;
   /** Merge a patch. Subscribers hear of it only if some value actually changed. */
   set(patch: Partial<State> | ((state: State) => Partial<State>)): void;
   subscribe(listener: () => void): () => void;
@@ -17,6 +19,7 @@ export function createStore<State extends object>(
   const listeners = new Set<() => void>();
   return {
     get: () => state,
+    initial,
     set(patch) {
       const next = typeof patch === "function" ? patch(state) : patch;
       const changed = Object.keys(next).some(

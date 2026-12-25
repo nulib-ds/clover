@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 
 import { type Locator, type Page, expect, test } from "@playwright/test";
 
-import { serveIIIF } from "./fixtures";
+import { eased, serveIIIF } from "./fixtures";
 import { ELEMENTS_URL } from "./split-reader";
 
 const axePath = createRequire(__filename).resolve("axe-core/axe.min.js");
@@ -791,6 +791,7 @@ async function openElements(page: Page, notes = NOTES) {
 /** What axe finds that is serious or critical, by its rule. */
 async function violations(page: Page) {
   await page.addScriptTag({ path: axePath });
+  await eased(page);
   return page.evaluate(async () => {
     const { violations } = await (window as any).axe.run(document, {
       resultTypes: ["violations"],

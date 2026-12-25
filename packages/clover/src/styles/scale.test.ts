@@ -10,8 +10,8 @@ import { FieldPill } from "../ui/FieldPill";
  * package is read: a spacing, inset or font-size declaration may use the scale's custom
  * properties (`--clover-space-*`, `--clover-text-*`, `--clover-control`), `0`, percentages,
  * keywords and hairlines (at most 4px), never a literal rem or em. A font size is one of
- * the four text steps or `inherit`, nothing in between. No font family is ever set: type
- * is the page's.
+ * the four text steps or `inherit`, nothing in between, or `0`, for what takes no room (the
+ * line a PDF's unseen words are on). No font family is ever set: type is the page's.
  */
 const SRC = resolve(__dirname, "..");
 const SCALE = resolve(__dirname, "scale.css");
@@ -67,6 +67,7 @@ describe("the scale", () => {
     ]);
     const allowed = new Set([
       "inherit",
+      "0",
       ...steps.map((name) => `var(${name})`),
     ]);
     const off: string[] = [];
@@ -74,7 +75,10 @@ describe("the scale", () => {
       for (const { property, value } of declarations(
         readFileSync(file, "utf8"),
       )) {
-        if (property === "font-size" && !allowed.has(value))
+        if (
+          property === "font-size" &&
+          !allowed.has(value.replace(/\s*!important$/, ""))
+        )
           off.push(`${relative(SRC, file)}: ${property}: ${value}`);
       }
     }
@@ -115,7 +119,7 @@ describe("the scale", () => {
           set.push(`${relative(SRC, file)}: ${value}`);
     expect(set).toEqual([]);
     expect(readFileSync(SCALE, "utf8")).toMatch(
-      /@media \(width < 31rem\) \{\s*:root \{\s*--clover-inset: var\(--clover-space-m\);/,
+      /@media not all and \(min-width: 31rem\) \{\s*:root \{\s*--clover-inset: var\(--clover-space-m\);/,
     );
   });
 });

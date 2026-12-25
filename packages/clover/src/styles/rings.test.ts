@@ -77,6 +77,7 @@ it("finds the rings that lie over a view", () => {
       "components/Canvas/media/Player.css",
       "components/Items/Items.css",
       "components/Map/Map.css",
+      "components/Pdf/Pdf.css",
     ]),
   );
 });

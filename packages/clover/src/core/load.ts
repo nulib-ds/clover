@@ -28,6 +28,16 @@ import type { AnnotationSet } from "./annotation-sets";
 
 export type IIIFContent = string | Record<string, unknown>;
 
+/**
+ * What tells one content from the next: a string as it is, an object by its id, by either
+ * version's name for one, else by all it says. An object written in place is a new object
+ * at every render, and must not reload each time.
+ */
+export const contentKey = (content: IIIFContent | undefined): string =>
+  typeof content === "string"
+    ? content
+    : String(content?.id ?? content?.["@id"] ?? JSON.stringify(content));
+
 /** The content-state reader, loaded only for one: a URL to show needs none. */
 const readContentState = () => import("./content-state-reader");
 
@@ -357,8 +367,8 @@ export async function loadContent(
    * a content state of its own, so two are followed, and no more.
    */
   if (isContentState(json, given) && (options.follows ?? 0) < 2) {
-    const { follow } = await import("./follow-content");
-    return follow(json as Json, options, loadContent);
+    const content = await import("./follow-content");
+    return content.follow(json as Json, options, loadContent);
   }
 
   /*
@@ -368,14 +378,14 @@ export async function loadContent(
   if (
     ANNOTATIONS.test(String((json as Json)?.type ?? (json as Json)?.["@type"]))
   ) {
-    const { annotationsContent } = await import("./annotations-content");
-    return annotationsContent(json as Json, options);
+    const content = await import("./annotations-content");
+    return content.annotationsContent(json as Json, options);
   }
 
   /* An image service, shown as its image. Loaded only for one, as annotations are. */
   if (isImageService(json)) {
-    const { imageServiceContent } = await import("./image-service-content");
-    return imageServiceContent(
+    const content = await import("./image-service-content");
+    return content.imageServiceContent(
       json as Json,
       typeof input === "string" ? input.trim() : undefined,
     );

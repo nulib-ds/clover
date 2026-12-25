@@ -78,3 +78,6 @@ export type {
   MapFeatureCollection,
 } from "../core/geo";
 export { setMapWorkerUrl } from "../core/map-config";
+
+// PDFs
+export { setPdfWorkerUrl } from "../core/pdf-config";

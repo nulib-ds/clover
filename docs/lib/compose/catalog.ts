@@ -154,7 +154,12 @@ const INSIDE: Record<string, readonly string[]> = {
  * What Body draws each container with, as the reader moves (`content/docs/body.mdx`): a
  * layout places Body in a Root, and these alone, for one kind of container.
  */
-export const BODY_DRAWS: readonly string[] = ["Canvas", "Timeline", "Scene"];
+export const BODY_DRAWS: readonly string[] = [
+  "Canvas",
+  "Timeline",
+  "Scene",
+  "Pdf",
+];
 
 /**
  * What a part shows of what a layout puts in it, by hand, as no spec says it: anything,
@@ -199,17 +204,19 @@ const DOCUMENTED_ON: Record<string, string> = {
 
 /**
  * What React's callback is given, where it is not its event's `detail` by its names, by
- * element (`catalog.test.ts` reads each from its part's own props): Items' `onSelect` is
- * handed the event after the item, the one a page cancels (`event.preventDefault()`), as
- * it cancels the element's; and a root's `clover-ready` is its element's alone, as React
- * reads a Root's Clover with its hooks.
+ * element (`catalog.test.ts` reads each from its part's own props): Items' `onSelect` and
+ * a Root's `onPrint` are handed the event last, the one a page cancels
+ * (`event.preventDefault()`), as it cancels the element's; and a root's `clover-ready` is
+ * its element's alone, as React reads a Root's Clover with its hooks.
  */
 const IN_REACT: Record<string, Record<string, string>> = {
   "clover-items": { onSelect: "onSelect(item, event)" },
   "clover-root": {
+    onPrint: "onPrint(canvases, event)",
     onReady:
       "React's Root has no such prop: a component inside it reads its Clover with a hook, as `useClover()`.",
   },
+  "clover-viewer": { onPrint: "onPrint(canvases, event)" },
 };
 
 /**
@@ -235,6 +242,7 @@ export const FILLS: ReadonlySet<string> = new Set([
   "Canvas",
   "Timeline",
   "Scene",
+  "Pdf",
 ]);
 
 /** How tall that is. */

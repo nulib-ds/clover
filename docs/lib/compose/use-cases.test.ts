@@ -76,7 +76,15 @@ describe("use cases", () => {
 
   it("limits no component that works by itself to that", () => {
     // What a layout may place with no Root (`layout.ts`) works in a wider interface too.
-    for (const name of ["Canvas", "Timeline", "Scene", "Items", "Map", "Value"])
+    for (const name of [
+      "Canvas",
+      "Timeline",
+      "Scene",
+      "Pdf",
+      "Items",
+      "Map",
+      "Value",
+    ])
       expect(USE_CASES[name], name).toMatch(
         /by itself or within a wider interface/,
       );

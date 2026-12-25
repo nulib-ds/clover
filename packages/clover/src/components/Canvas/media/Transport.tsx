@@ -84,7 +84,7 @@ interface TransportProps {
  * one without carries none of their code (`SeekMarks.tsx`).
  */
 const SeekMarks = lazy(() =>
-  import("./SeekMarks").then(({ SeekMarks }) => ({ default: SeekMarks })),
+  import("./SeekMarks").then((module) => ({ default: module.SeekMarks })),
 );
 /** What the seek area's pointer passes over, without loading them to know it. */
 const SEEK_MARKS = ".clover-canvas-transport-marks";

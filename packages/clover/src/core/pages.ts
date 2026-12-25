@@ -1,6 +1,7 @@
 import type { Container, Manifest } from "./presentation";
 import { isPresentation4, toPresentation4 } from "./presentation";
 import { type CloverRequest, fetchJson } from "./request";
+import { asArray } from "../lib/asArray";
 
 /**
  * Annotation pages a Manifest only references, fetched when their Canvas is shown and
@@ -24,8 +25,7 @@ export function referencedPages(
   const found: Array<[string, PageList, string]> = [];
   for (const canvas of canvases) {
     for (const list of ["items", "annotations"] as PageList[]) {
-      for (const page of ((canvas as Record<string, any>)[list] ??
-        []) as Page[]) {
+      for (const page of asArray<Page>((canvas as Record<string, any>)[list])) {
         if (isReference(page)) found.push([canvas.id, list, page.id!]);
       }
     }
@@ -107,9 +107,9 @@ export function embedPage(
   let changed = false;
   const items = ((manifest.items ?? []) as Array<Record<string, any>>).map(
     (canvas) => {
-      if (canvas.id !== canvasId || !Array.isArray(canvas[list])) return canvas;
-      const pages = (canvas[list] as Page[]).map((existing) => {
-        if (existing.id !== page.id || !isReference(existing)) return existing;
+      if (canvas.id !== canvasId) return canvas;
+      const pages = asArray<Page>(canvas[list]).map((existing) => {
+        if (existing?.id !== page.id || !isReference(existing)) return existing;
         changed = true;
         return withReference(page, existing);
       });

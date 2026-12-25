@@ -1,7 +1,11 @@
 import React, { useMemo } from "react";
 
 import ControlMenu from "./ControlMenu";
-import { type ChoiceGroup, type ChoiceSelections, playsHere } from "./layout";
+import {
+  type ChoiceGroup,
+  type ChoiceSelections,
+  canvasOffers,
+} from "./layout";
 import { regionSource } from "../../core/region";
 import type { CloverRequest } from "../../core/request";
 import type { ThumbnailSource } from "../../core/thumbnail";
@@ -35,6 +39,11 @@ interface ChoiceMenuProps {
   canvases?: readonly CanvasLike[];
   /** How the items' pictures are fetched. */
   request?: CloverRequest;
+  /**
+   * The items the view can show, as it told `startingChoices`: the rest are listed
+   * disabled. By default a Canvas's (`canvasOffers`).
+   */
+  offers?: (item: ChoiceGroup["items"][number]) => boolean;
 }
 
 /**
@@ -82,6 +91,7 @@ const ChoiceMenu: React.FC<ChoiceMenuProps> = ({
   language,
   canvases,
   request,
+  offers = canvasOffers,
 }) => {
   // Several groups with no label of their own are named by the control, unseen.
   const fallbackName = useContainerName(label, labelLang);
@@ -135,22 +145,23 @@ const ChoiceMenu: React.FC<ChoiceMenuProps> = ({
                 const shown = text.text || String(index + 1);
                 const checked = (selections[group.key] ?? 0) === index;
                 /*
-                 * A recording this browser says it cannot play is listed, but cannot be
-                 * chosen (`playsHere`; Mat, 2026-10-29).
+                 * What the view cannot show is listed, but cannot be chosen: a recording
+                 * this browser says it cannot play (`playsHere`; Mat, 2026-10-29), a PDF
+                 * in a Canvas's Choice.
                  */
-                const unplayable = !playsHere(item);
+                const unavailable = !offers(item);
                 return (
                   <label
                     className="clover-canvas-menu-item clover-canvas-choice-entry"
                     key={index}
                     data-selected={checked}
-                    data-disabled={unplayable || undefined}
+                    data-disabled={unavailable || undefined}
                   >
                     <input
                       type="radio"
                       name={`${id}-${g}`}
                       checked={checked}
-                      disabled={unplayable}
+                      disabled={unavailable}
                       onChange={() => onSelect(group.key, index)}
                       onKeyDown={chooseByArrow}
                     />

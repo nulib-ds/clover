@@ -29,14 +29,12 @@ import { rightsOf } from "../../core/rights";
 import { partOfCollection, selectVisibleCanvases } from "../../core/selectors";
 // Alone, outside a Panel, its downloads' links in a section of their own, drawn then.
 const DownloadGroups = lazy(() =>
-  import("../Download/Download").then(({ DownloadGroups }) => ({
-    default: DownloadGroups,
+  import("../Download/Download").then((module) => ({
+    default: module.DownloadGroups,
   })),
 );
 // Its date, written only where it has one (Cookbook 0318): About carries no writing else.
-const NavDate = lazy(() =>
-  import("../../ui/NavDate").then(({ NavDate }) => ({ default: NavDate })),
-);
+const NavDate = lazy(() => import("../../ui/NavDate"));
 // Its places, with their reader, only where it has one (Mat, 2026-11-13).
 const NavPlaces = lazy(() => import("./NavPlaces"));
 
@@ -168,6 +166,8 @@ function AboutHead({
           observer.observe(element);
         }
       const style = about.style;
+      // For what the words after it leave clear (`Panel.css`).
+      head.toggleAttribute("data-thumbnail", Boolean(image));
       if (!image) {
         style.removeProperty("--clover-about-label-height");
         style.removeProperty("--clover-about-thumbnail-width");

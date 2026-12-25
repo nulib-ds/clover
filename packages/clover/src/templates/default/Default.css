@@ -36,18 +36,33 @@
  * height gives way to the browser's rules for `:fullscreen`, and to their stand-in's
  * (`ui/ExitFullscreen.css`), so it is never taller than the screen.
  */
-.clover-template-default:is([data-fill], [data-fill-screen], :fullscreen) {
+.clover-template-default:is(
+  [data-fill],
+  :fullscreen,
+  :-webkit-full-screen,
+  [data-fill-screen]
+) {
   --clover-body-height: auto;
   height: 100%;
   min-height: min-content;
 }
 
-.clover-template-default:is([data-fill], [data-fill-screen], :fullscreen)
+.clover-template-default:is(
+    [data-fill],
+    :fullscreen,
+    :-webkit-full-screen,
+    [data-fill-screen]
+  )
   > .clover-template-default-panes {
   flex: 1 1 auto;
 }
 
-.clover-template-default:is([data-fill], [data-fill-screen], :fullscreen)
+.clover-template-default:is(
+    [data-fill],
+    :fullscreen,
+    :-webkit-full-screen,
+    [data-fill-screen]
+  )
   .clover-template-default-body {
   flex: 1 1 0;
   min-height: 16rem;
@@ -75,12 +90,12 @@
   padding-block: 0;
 }
 
-.clover-template-default-header:has(> .clover-template-default-pager) {
+.clover-template-default-header[data-targets] {
   flex-wrap: wrap;
   row-gap: var(--clover-space-xs);
 }
 
-.clover-template-default-header:has(> .clover-template-default-pager)
+.clover-template-default-header[data-targets]
   > :is(.clover-template-default-title, .clover-template-default-pager) {
   align-self: last baseline;
 }
@@ -91,7 +106,7 @@
  * it on a line too short for both); the provider's logo at the end, beside both lines,
  * its foot on the Collection's line's (Mat, 2026-10-29: "bottom align").
  */
-.clover-template-default-header:has(> .clover-template-default-collection-row) {
+.clover-template-default-header[data-lines] {
   display: grid;
   /* The logo's share as on one line: as wide as it is, at most 38.2%. */
   grid-template-columns: minmax(0, 1fr) fit-content(38.2%);
@@ -106,7 +121,7 @@
   grid-column: 1;
 }
 
-.clover-template-default-header:has(> .clover-template-default-collection-row)
+.clover-template-default-header[data-lines]
   > .clover-template-default-provider {
   grid-column: 2;
   grid-row: 1 / span 2;
@@ -150,7 +165,7 @@
  * whole width under both, so its title is not squeezed beside the logo.
  */
 @container clover-template-default-main (width < 36rem) {
-  .clover-template-default-header:has(> .clover-template-default-collection-row)
+  .clover-template-default-header[data-lines]
     > .clover-template-default-provider {
     grid-row: 1;
     align-self: start;
@@ -249,11 +264,9 @@
  */
 .clover-template-panes > .clover-template-panel-handle {
   --clover-bar-shift: 1.5px;
-  translate: calc(-1 * var(--clover-bar-shift)) 0;
-}
-
-.clover-template-panes:dir(rtl) > .clover-template-panel-handle {
-  translate: var(--clover-bar-shift) 0;
+  transform: translateX(
+    calc(-1 * var(--clover-dir, 1) * var(--clover-bar-shift))
+  );
 }
 
 /*
@@ -331,27 +344,33 @@
 }
 
 /*
- * The strip's arrows line up with what is above them. The left one sits `s` past the
- * line the titles start on, the strip's own edge; the right one under the Body's
- * controls, the inset in from the pane's edge, as the cluster is. In a right-to-left book they
- * swap: Next on the left, Previous on the right.
+ * The strip's arrows line up with what is above them. The one at the strip's start sits
+ * `s` past the line the titles start on, the strip's own edge; the one at its end under
+ * the Body's controls, the inset in from the pane's edge, as the cluster is. A
+ * right-to-left book on a page that is not swaps them, Next on the left, Previous on the
+ * right; on a page written right to left, the strip starts on the right for every book.
  */
-.clover-template-default-rail:not([data-orientation="vertical"])
-  .clover-items-frame:not([dir="rtl"])
-  > button.clover-items-scroll-prev,
-.clover-template-default-rail:not([data-orientation="vertical"])
-  .clover-items-frame[dir="rtl"]
-  > button.clover-items-scroll-next {
-  left: calc(-1 * var(--clover-space-s));
+.clover-template-default-rail:not([data-orientation="vertical"]) {
+  --at-start: calc(-1 * var(--clover-space-s));
+  --at-end: var(--clover-inset);
 }
 
 .clover-template-default-rail:not([data-orientation="vertical"])
-  .clover-items-frame:not([dir="rtl"])
-  > button.clover-items-scroll-next,
+  .clover-items-frame[dir="rtl"]:not([dir="rtl"] *) {
+  --at-start: var(--clover-inset);
+  --at-end: calc(-1 * var(--clover-space-s));
+}
+
 .clover-template-default-rail:not([data-orientation="vertical"])
-  .clover-items-frame[dir="rtl"]
+  .clover-items-frame
   > button.clover-items-scroll-prev {
-  right: var(--clover-inset);
+  inset-inline-start: var(--at-start);
+}
+
+.clover-template-default-rail:not([data-orientation="vertical"])
+  .clover-items-frame
+  > button.clover-items-scroll-next {
+  inset-inline-end: var(--at-end);
 }
 
 /* One view: no position, arrows or thumbnails to show, so no strip and no gap. */
@@ -384,7 +403,12 @@
   flex: 1 1 auto;
 }
 
-.clover-template-default:is([data-fill], [data-fill-screen], :fullscreen)
+.clover-template-default:is(
+    [data-fill],
+    :fullscreen,
+    :-webkit-full-screen,
+    [data-fill-screen]
+  )
   .clover-template-default-views[data-orientation="vertical"] {
   flex: 1 1 0;
   min-height: 16rem;
@@ -475,7 +499,7 @@
   position: absolute;
   top: calc(var(--clover-template-spine-top, 0px) + var(--clover-inset));
   inset-inline-start: -1.5px;
-  translate: -50%;
+  transform: translateX(calc(-50% * var(--clover-dir, 1)));
 }
 
 /*
@@ -508,10 +532,6 @@
  */
 .clover-template-panes .clover-template-spine > * {
   transition-property: background-color, color, outline-color;
-}
-
-.clover-template-spine:dir(rtl) > * {
-  translate: 50%;
 }
 
 /*

@@ -179,11 +179,22 @@ navPlaceOf(bus);
 // a Point at [-87.6245, 41.8833]
 ```
 
+## PDFs
+
+This comes from `@nulib/clover/pdf` and `@nulib/clover`, and from `@nulib/clover/helpers`
+without React. For the web components, take it from `@nulib/clover/web-components`.
+
+| Helper                 | Description                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| `setPdfWorkerUrl(url)` | Serves PDF.js's worker from an address of your own ([Pdf](/docs/pdf#pdfjss-worker)). |
+
 ## Events
 
 What React hands a callback, an element sends as an event: `clover-` and what happened,
 bubbling, so a page can listen for it anywhere above the element. Its `detail` holds what
 the callback is given.
+
+<div data-code-flavor="both">
 
 | React prop             | Event                         | `detail`                                                                        |
 | ---------------------- | ----------------------------- | ------------------------------------------------------------------------------- |
@@ -192,6 +203,9 @@ the callback is given.
 | `onStatusChange`       | `clover-status-change`        | `{ status, error }`, as it loads                                                |
 | `onContentStateChange` | `clover-content-state-change` | `{ json, encoded }`, as the view changes ([Content State](/docs/content-state)) |
 | `onSearchChange`       | `clover-search-change`        | `{ query }`, as a search runs, or `""` once it is cleared                       |
+| `onPrint`              | `clover-print`                | `{ canvases }`, as [Print](/docs/download#print) is pressed                     |
+
+</div>
 
 <div data-code-flavor="web-components">
 
@@ -203,7 +217,8 @@ viewer.addEventListener("clover-canvas-change", (event) => {
 
 `<clover-root>` sends the same events as `<clover-viewer>`; `<clover-items>` and
 `<clover-map>` send `clover-select` when an item or a place is chosen (cancel it, with
-`preventDefault`, to keep a link from being followed), `<clover-collection-select>` sends
+`preventDefault`, to keep a link from being followed, as you cancel `clover-print` to keep
+Print's tab from opening), `<clover-collection-select>` sends
 `clover-change`, and `<clover-root>`, `<clover-body>` and `<clover-canvas>` send
 `clover-ready`: a root's `clover` then reads it, as the [hooks](#hooks) below do, and a
 Body's or Canvas's `handle` moves its view (`body.handle.zoomBy(2)`). `clover-ready` is
@@ -230,7 +245,7 @@ re-renders only when what it reads changes.
 | `useLangOf()`                        | `langOf(key)`: a string's `lang` where it is not the page's language.                                                                                                                    |
 | `useThumbnail(source, size)`         | A picture's URL, as `resolveThumbnail` gives it, given again as access to the image is granted or let go.                                                                                |
 | `usePanelSections(names?)`           | Which of a `Panel`'s default sections this resource has data for, in the panel's order, narrowed to `names`: none of them, and a `Panel` would draw nothing.                             |
-| `useHasDownloads()`                  | Whether a [`Download`](/docs/download) here would have a file to list: the Manifest's, or a Canvas's in view. None, and it would render nothing.                                         |
+| `useHasDownloads()`                  | Whether a [`Download`](/docs/download) here would have a file to list, the Manifest's or a Canvas's in view, or an image to print. Neither, and it would render nothing.                 |
 | `useAnnotationPages({ listed })`     | Each AnnotationPage the Manifest's Canvases carry, and each the `Root`'s `annotations` adds: its `id`, `label` and annotations (`entries`). With `listed`, only those Annotations lists. |
 | `useCloverSelector(select, isEqual)` | Any value from the Root's state, by `select`, re-rendering only when it changes. `isEqual` compares it, where `select` returns a new object each time.                                   |
 | `useUniqueId()`                      | An id unique on the page, as Clover uses wherever it needs one.                                                                                                                          |
@@ -986,7 +1001,7 @@ function ContentsPanel() {
 
 ### `useHasDownloads()`
 
-Whether there is a file to download, so a layout keeps no button, heading or box for [`Download`](/docs/download) where it would list nothing. Asking loads none of Download's links. The IIIF Cookbook's playbill from Osaka (recipe 0046) comes as a PDF too.
+Whether there is a file to download, or an image to print with the Root's `print`, so a layout keeps no button, heading or box for [`Download`](/docs/download) where it would list nothing. Asking loads none of Download's links. The IIIF Cookbook's playbill from Osaka (recipe 0046) comes as a PDF too.
 
 <Example>
 <HasDownloadsDemo />

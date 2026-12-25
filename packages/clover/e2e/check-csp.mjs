@@ -6,8 +6,9 @@
  * same page served with no policy. It fails on a policy violation Clover causes (but the
  * elements' one refused `<style>`, after which they adopt their sheets, and a map's
  * refused `blob:` worker, which it says it could not draw), on captions with no cues, on
- * IIIF HTML that does not show, on an element styled otherwise, and on a map with a worker
- * of the page's own that does not draw.
+ * IIIF HTML that does not show, on an element styled otherwise, in the view Print opens
+ * too, on a map with a worker of the page's own that does not draw, and on a PDF whose
+ * page is not painted as it is with no policy, or whose words are not all there.
  *
  *   node e2e/check-csp.mjs [chromium|firefox|webkit] [page]
  *
@@ -26,7 +27,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, extname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 
@@ -48,6 +49,14 @@ const RECORDING = `${MOCKS}/hindenburg/manifest.json`;
 /** A Manifest of one Canvas painted by a DASH stream, both on the page's own host. */
 const STREAMS = "http://localhost:4330/streams";
 const DASH = `${STREAMS}/manifest.json`;
+/** A Manifest to print, on the page's own host: a picture with words on it, and a logo. */
+const PICTURES = "http://localhost:4330/pictures";
+const PICTURED = `${PICTURES}/manifest.json`;
+/** PDFs a Canvas paints, each its Manifest, on the page's own host: one with tags, two scans. */
+const PDFS = "http://localhost:4330/pdfs";
+const [TAGGED, JBIG2, JPEG2000] = ["tagged", "jbig2", "jpeg2000"].map(
+  (name) => `${PDFS}/${name}.json`,
+);
 const STRICT =
   "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https:; " +
   "media-src 'self' https:; connect-src 'self' https:; font-src 'self' https:; " +
@@ -97,6 +106,21 @@ const PAGES = {
     ),
     map: true,
   },
+  /*
+   * Print, pressed: the view it builds in a tab of its own, under its page's policy. The
+   * page's own host is named, where its pictures are: in a tab that a script opened,
+   * Firefox 148 takes `'self'` for nothing (142 does not, nor 163).
+   */
+  print: {
+    react: react(`<Viewer iiifContent="${PICTURED}" print />`),
+    print: true,
+    allow: { "img-src": "http://localhost:4330" },
+  },
+  "elements, print": {
+    markup: `<clover-viewer class="tall" iiif-content="${PICTURED}" print></clover-viewer>`,
+    print: true,
+    allow: { "img-src": "http://localhost:4330" },
+  },
   "elements, video": {
     markup: `<clover-viewer class="tall" iiif-content="${VIDEO}"></clover-viewer>`,
     video: true,
@@ -109,6 +133,51 @@ const PAGES = {
     map: true,
   },
 };
+/*
+ * Three PDFs, one of them in a Body. The scans need PDF.js's decoders: by WebAssembly
+ * where the page's policy allows it, else in JavaScript, which comes with the worker.
+ */
+const pdfs = `<><Clover.Root iiifContent="${TAGGED}"><Clover.Body /></Clover.Root>
+  <div><Clover.Pdf iiifContent="${JBIG2}" /></div>
+  <div><Clover.Pdf iiifContent="${JPEG2000}" /></div></>`;
+const pdfElements = `<clover-root iiif-content="${TAGGED}"><clover-body></clover-body></clover-root>
+  <div><clover-pdf iiif-content="${JBIG2}"></clover-pdf></div>
+  <div><clover-pdf iiif-content="${JPEG2000}"></clover-pdf></div>`;
+/** The worker's address, as a page that asks for Trusted Types gives it: by a policy of its own. */
+const workerUrl = `(({ trustedTypes }, url) =>
+  trustedTypes
+    ? trustedTypes.createPolicy("app", { createScriptURL: (given) => given }).createScriptURL(url)
+    : url)(window, "/clover/pdf-worker.js")`;
+Object.assign(PAGES, {
+  // Clover's own worker, from a `blob:` address, which Trusted Types refuse: it says so.
+  pdf: {
+    react: react(pdfs),
+    pdf: "refused by Trusted Types",
+    compare: true,
+    allow: { "worker-src": "blob:", "script-src": "'wasm-unsafe-eval'" },
+  },
+  // A worker the page serves, and no WebAssembly.
+  "pdf, a worker of the page's own": {
+    react: react(pdfs, `Clover.setPdfWorkerUrl(${workerUrl});`),
+    pdf: true,
+    compare: true,
+    allow: { "trusted-types": "app" },
+  },
+  // The elements' worker is a file beside them, on the page's own host.
+  "elements, pdf": {
+    markup: pdfElements,
+    pdf: "refused by Trusted Types",
+    compare: true,
+  },
+  "elements, pdf, a worker of the page's own": {
+    markup: pdfElements,
+    before: `import { setPdfWorkerUrl } from "/elements/index.mjs";
+setPdfWorkerUrl(${workerUrl});`,
+    pdf: true,
+    compare: true,
+    allow: { "trusted-types": "app" },
+  },
+});
 const slug = (name) => name.replace(/\W+/g, "-");
 
 // In the workspace, as `build/first-view.mjs` builds, so the app finds Clover and React.
@@ -119,7 +188,8 @@ const page = (title, head, body) =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title><link rel="stylesheet" href="/page.css">${head}</head><body><main id="app">${body}</main></body></html>`;
 writeFileSync(
   join(app, "page.css"),
-  "clover-viewer, clover-map { display: block } .tall { height: 640px }\n",
+  "clover-viewer, clover-map { display: block } .tall { height: 640px }\n" +
+    ":is(.clover-body, clover-pdf, .clover-pdf) { height: 240px }\n",
 );
 // The DASH stream: six seconds of VP9 in three parts, its MPD, and a Manifest that paints it.
 mkdirSync(join(app, "streams"), { recursive: true });
@@ -171,16 +241,134 @@ writeFileSync(
     ],
   }),
 );
-for (const [name, { react: code, markup }] of Object.entries(PAGES)) {
+// The Manifest to print: everything the view places, sizes or links.
+mkdirSync(join(app, "pictures"), { recursive: true });
+copyFileSync(
+  join(pkg, "mcp/plugin/icon.png"),
+  join(app, "pictures/picture.png"),
+);
+const square = {
+  id: `${PICTURES}/picture.png`,
+  type: "Image",
+  format: "image/png",
+  width: 128,
+  height: 128,
+};
+writeFileSync(
+  join(app, "pictures/manifest.json"),
+  JSON.stringify({
+    "@context": "http://iiif.io/api/presentation/3/context.json",
+    id: PICTURED,
+    type: "Manifest",
+    label: { en: ["A picture"] },
+    metadata: [{ label: { en: ["Kind"] }, value: { en: ["<b>An icon</b>"] } }],
+    rights: "http://creativecommons.org/publicdomain/mark/1.0/",
+    provider: [
+      {
+        id: PICTURES,
+        type: "Agent",
+        label: { en: ["Clover"] },
+        logo: [square],
+      },
+    ],
+    items: [
+      {
+        id: `${PICTURES}/canvas`,
+        type: "Canvas",
+        width: 1280,
+        height: 1280,
+        items: [
+          {
+            id: `${PICTURES}/canvas/page`,
+            type: "AnnotationPage",
+            items: [
+              {
+                id: `${PICTURES}/canvas/painting`,
+                type: "Annotation",
+                motivation: "painting",
+                body: square,
+                target: `${PICTURES}/canvas`,
+              },
+            ],
+          },
+        ],
+        annotations: [
+          {
+            id: `${PICTURES}/canvas/text`,
+            type: "AnnotationPage",
+            items: [
+              {
+                id: `${PICTURES}/canvas/text/line`,
+                type: "Annotation",
+                motivation: "supplementing",
+                body: { type: "TextualBody", value: "Clover", language: "en" },
+                target: `${PICTURES}/canvas#xywh=100,100,800,200`,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }),
+);
+mkdirSync(join(app, "pdfs"), { recursive: true });
+for (const id of [TAGGED, JBIG2, JPEG2000]) {
+  const name = basename(id, ".json");
+  copyFileSync(
+    join(pkg, `src/fixtures/pdf/${name}.pdf`),
+    join(app, `pdfs/${name}.pdf`),
+  );
+  const canvas = `${PDFS}/${name}/canvas`;
+  writeFileSync(
+    join(app, `pdfs/${name}.json`),
+    JSON.stringify({
+      "@context": "http://iiif.io/api/presentation/3/context.json",
+      id,
+      type: "Manifest",
+      label: { en: [name] },
+      items: [
+        {
+          id: canvas,
+          type: "Canvas",
+          width: 595,
+          height: 842,
+          items: [
+            {
+              id: `${canvas}/page`,
+              type: "AnnotationPage",
+              items: [
+                {
+                  id: `${canvas}/painting`,
+                  type: "Annotation",
+                  motivation: "painting",
+                  body: {
+                    id: `${PDFS}/${name}.pdf`,
+                    type: "Text",
+                    format: "application/pdf",
+                  },
+                  target: canvas,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+  );
+}
+for (const [name, { react: code, markup, before = "" }] of Object.entries(
+  PAGES,
+)) {
   if (only && name !== only) continue;
   const out = join(app, slug(name));
   if (markup) {
     mkdirSync(out, { recursive: true });
+    writeFileSync(join(out, "before.mjs"), before);
     writeFileSync(
       join(out, "index.html"),
       page(
         name,
-        `<script type="module" src="/elements/index.mjs"></script>`,
+        `<script type="module" src="./before.mjs"></script><script type="module" src="/elements/index.mjs"></script>`,
         markup,
       ),
     );
@@ -220,19 +408,25 @@ const TYPES = {
   ".mpd": "application/dash+xml",
   ".mp4": "video/mp4",
   ".m4s": "video/iso.segment",
+  ".png": "image/png",
+  ".pdf": "application/pdf",
 };
 let policy = "";
+/** The policy goes with every file, not the page alone: a worker from an address takes its own answer's. */
+let everywhere = false;
 const server = createServer((request, response) => {
   const { pathname } = new URL(request.url, "http://localhost");
   const file = pathname.startsWith("/elements/")
     ? join(pkg, "dist/web-components", pathname.slice(10))
     : pathname.startsWith("/maplibre/")
       ? join(maplibre, pathname.slice(10))
-      : join(
-          app,
-          decodeURIComponent(pathname),
-          pathname.endsWith("/") ? "index.html" : "",
-        );
+      : pathname.startsWith("/clover/")
+        ? join(pkg, "dist", pathname.slice(8))
+        : join(
+            app,
+            decodeURIComponent(pathname),
+            pathname.endsWith("/") ? "index.html" : "",
+          );
   if (!existsSync(file)) {
     response.writeHead(404);
     return response.end();
@@ -240,7 +434,7 @@ const server = createServer((request, response) => {
   const headers = {
     "content-type": TYPES[extname(file)] ?? "application/octet-stream",
   };
-  if (extname(file) === ".html" && policy)
+  if ((everywhere || extname(file) === ".html") && policy)
     headers["content-security-policy"] = policy;
   response.writeHead(200, headers);
   response.end(readFileSync(file));
@@ -253,8 +447,84 @@ const browser = await playwright[engine].launch(
 );
 const failures = [];
 
-/** A page as served with a policy: what it violated, and what it shows. */
-async function visit(name, policyName) {
+/** Every element a selector finds, as the browser styles it. */
+const stylesOf = (tab, selector) =>
+  tab.evaluate(
+    (selector) =>
+      [...document.querySelectorAll(selector)].map((element) => {
+        const style = getComputedStyle(element);
+        const values = [];
+        for (let i = 0; i < style.length; i++)
+          if (!/^(--|transition|animation)/.test(style[i]))
+            values.push(`${style[i]}:${style.getPropertyValue(style[i])}`);
+        return values.join("|");
+      }),
+    selector,
+  );
+
+/** Presses Print, and gives its view as styled, once it has asked the browser to print. */
+async function print(tab) {
+  await tab.getByRole("button", { name: "Download", exact: true }).click();
+  const opened = tab.waitForEvent("popup");
+  await tab.getByRole("button", { name: "Print", exact: true }).click();
+  const view = await opened;
+  await tab.waitForFunction(() => window.__asked);
+  const styles = await stylesOf(view, "body *");
+  await view.close();
+  return styles;
+}
+
+/**
+ * Each PDF once its first page is painted, or the view says why not: its status, how much
+ * of its picture is dark, and its words.
+ */
+async function readPdfs(tab) {
+  const read = () =>
+    tab.evaluate(
+      () =>
+        new Promise((resolve) =>
+          // WebKit gives what it has painted so far to a read outside a frame.
+          requestAnimationFrame(() =>
+            resolve(
+              [...document.querySelectorAll(".clover-pdf")].map((figure) => {
+                const canvas = figure.querySelector(".clover-pdf-page canvas");
+                const { data } = canvas?.width
+                  ? canvas
+                      .getContext("2d")
+                      .getImageData(0, 0, canvas.width, canvas.height)
+                  : { data: [] };
+                let ink = 0;
+                for (let at = 0; at < data.length; at += 4)
+                  if (data[at + 3] && data[at + 1] < 128) ink += 1;
+                return {
+                  status: figure.dataset.status,
+                  ink,
+                  words:
+                    figure.querySelector(".clover-pdf-text")?.textContent ?? "",
+                };
+              }),
+            ),
+          ),
+        ),
+    );
+  for (let wait = 0; wait < 240; wait++) {
+    const pdfs = await read();
+    if (
+      pdfs.length === 3 &&
+      pdfs.every(({ status, ink }) => status === "error" || ink) &&
+      (pdfs[0].status === "error" || pdfs[0].words)
+    )
+      return pdfs;
+    await tab.waitForTimeout(500);
+  }
+  return read();
+}
+
+/**
+ * A page as served with a policy: what it violated, and what it shows. Its media has `patience`
+ * to play, as it comes from the network.
+ */
+async function visit(name, policyName, patience = 15_000) {
   policy = Object.entries(PAGES[name].allow ?? {}).reduce(
     (written, [directive, source]) =>
       written.replace(
@@ -263,6 +533,7 @@ async function visit(name, policyName) {
       ),
     POLICIES[policyName],
   );
+  everywhere = Boolean(PAGES[name].pdf);
   const tab = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const warnings = [];
   tab.on("console", (message) => {
@@ -278,43 +549,61 @@ async function visit(name, policyName) {
       return play.call(this);
     };
     window.__violations = [];
-    document.addEventListener("securitypolicyviolation", (event) =>
+    const note = (event) =>
       window.__violations.push(
         `${event.effectiveDirective} ${String(event.blockedURI).replace(/^(blob|data):.*/, "$1")}`,
-      ),
-    );
+      );
+    document.addEventListener("securitypolicyviolation", note);
+    // The tab Print opens: what is refused there, and no print dialog.
+    const open = window.open;
+    window.open = (...args) => {
+      const view = open.apply(window, args);
+      view.document.addEventListener("securitypolicyviolation", note);
+      view.print = () => (window.__asked = true);
+      return view;
+    };
   });
-  await tab.route(`${MOCKS}/**`, (route) => {
-    const path = new URL(route.request().url()).pathname.slice(
-      "/mocks/".length,
-    );
-    const file = join(site, "public/mocks", decodeURIComponent(path));
-    return existsSync(file)
-      ? route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          headers: { "access-control-allow-origin": "*" },
-          body: readFileSync(file),
-        })
-      : route.fulfill({ status: 404 });
-  });
+  // No route where a tab is opened: with one, Playwright's Chromium holds its pictures back.
+  if (!PAGES[name].print)
+    await tab.route(`${MOCKS}/**`, (route) => {
+      const path = new URL(route.request().url()).pathname.slice(
+        "/mocks/".length,
+      );
+      const file = join(site, "public/mocks", decodeURIComponent(path));
+      return existsSync(file)
+        ? route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            headers: { "access-control-allow-origin": "*" },
+            body: readFileSync(file),
+          })
+        : route.fulfill({ status: 404 });
+    });
   await tab.goto(`http://localhost:4330/${slug(name)}/`);
-  await tab.waitForTimeout(6000);
+  const pdfs = PAGES[name].pdf ? await readPdfs(tab) : [];
+  if (!pdfs.length) await tab.waitForTimeout(6000);
   // The Map tab, where there is one, so its map draws.
   await tab.evaluate(() =>
     [...document.querySelectorAll("button, [role=tab]")]
       .find((button) => /^Map$/.test(button.textContent.trim()))
       ?.click(),
   );
-  await tab.waitForTimeout(4000);
+  await tab.waitForTimeout(pdfs.length ? 500 : 4000);
   // A recording, played a little (muted).
   if (PAGES[name].stream) {
     await tab
       .getByRole("button", { name: "Play", exact: true })
       .first()
       .click();
-    await tab.waitForTimeout(6000);
+    await tab
+      .waitForFunction(() => window.__media?.currentTime > 0, null, {
+        timeout: patience,
+      })
+      .catch(() => {});
+    await tab.waitForTimeout(1000);
   }
+  const printed = PAGES[name].print && (await print(tab));
+  const styles = await stylesOf(tab, "#app *");
   const shown = await tab.evaluate(() => {
     const video = document.querySelector("video");
     for (const track of video?.textTracks ?? [])
@@ -332,27 +621,30 @@ async function visit(name, policyName) {
         (element) => !element.closest(".clover-geomap"),
       ).length,
       map: document.querySelector(".clover-geomap")?.dataset.status,
-      styles: [...document.querySelectorAll("#app *")].map((element) => {
-        const style = getComputedStyle(element);
-        const values = [];
-        for (let i = 0; i < style.length; i++)
-          if (!/^(--|transition|animation)/.test(style[i]))
-            values.push(`${style[i]}:${style.getPropertyValue(style[i])}`);
-        return values.join("|");
-      }),
       violations: [...new Set(window.__violations)],
     };
   });
   await tab.close();
-  return { ...shown, warnings };
+  return { ...shown, styles, printed, warnings, pdfs };
 }
 
 for (const [name, expected] of Object.entries(PAGES)) {
   if (only && name !== only) continue;
   const open = await visit(name, "none");
   for (const policyName of ["strict", "trusted types"]) {
-    const seen = await visit(name, policyName);
+    // What plays with no policy is waited for: some engines have no codec for it at all.
+    const seen = await visit(name, policyName, open.played ? 30_000 : 6000);
     const fail = (what) => failures.push(`${name}, ${policyName}: ${what}`);
+    const compare = (seen, open, where) => {
+      const differ = seen.filter((style, i) => style !== open[i]).length;
+      if (differ || seen.length !== open.length)
+        fail(`${differ} of ${open.length} nodes styled otherwise${where}`);
+    };
+    // Clover's own worker for PDFs is an address too, so Trusted Types refuse it.
+    const workerless =
+      expected.pdf === "refused by Trusted Types" &&
+      policyName === "trusted types" &&
+      seen.pdfs.some(({ status }) => status === "error");
     const allowed = new Set([
       // The elements' first `<style>`, refused: they adopt their sheets.
       ...(expected.markup ? ["style-src-elem inline"] : []),
@@ -364,6 +656,11 @@ for (const [name, expected] of Object.entries(PAGES)) {
       ...(expected.map && policyName === "trusted types"
         ? ["require-trusted-types-for trusted-types-sink"]
         : []),
+      // WebAssembly, asked for once by starting a module of nothing.
+      ...(expected.pdf && !expected.allow?.["script-src"]
+        ? ["script-src wasm-eval"]
+        : []),
+      ...(workerless ? ["require-trusted-types-for trusted-types-sink"] : []),
     ]);
     for (const violation of seen.violations)
       if (!allowed.has(violation)) fail(`refused ${violation}`);
@@ -375,13 +672,10 @@ for (const [name, expected] of Object.entries(PAGES)) {
     // MapLibre makes its worker and reads its credits from strings, which Trusted Types
     // refuse but where the page's own default policy lets them through: no map to check.
     const mapless = expected.map && policyName === "trusted types";
-    if (expected.compare && !mapless) {
-      const differ = seen.styles.filter(
-        (style, i) => style !== open.styles[i],
-      ).length;
-      if (differ || seen.styles.length !== open.styles.length)
-        fail(`${differ} of ${open.styles.length} nodes styled otherwise`);
-    }
+    if (expected.compare && !mapless && !workerless)
+      compare(seen.styles, open.styles, "");
+    if (expected.print)
+      compare(seen.printed, open.printed, " in the view it prints");
     if (expected.map && policyName === "strict" && seen.map !== "ready")
       fail(`its map is ${seen.map}, on a worker of the page's own`);
     if (name === "viewer" && seen.map) {
@@ -390,8 +684,24 @@ for (const [name, expected] of Object.entries(PAGES)) {
       if (!seen.warnings.some((warning) => warning.includes("setMapWorkerUrl")))
         fail("its console never names setMapWorkerUrl");
     }
+    for (const [at, { status, ink, words }] of seen.pdfs.entries()) {
+      const free = open.pdfs[at];
+      const which = `its PDF ${at + 1} of ${open.pdfs.length}`;
+      if (workerless) {
+        if (status !== "error")
+          fail(`${which} is ${status}, its worker refused`);
+      } else if (status !== "ready") fail(`${which} is ${status}`);
+      else if (!free.ink || Math.abs(ink / free.ink - 1) > 0.01)
+        fail(`${which} has ${ink} dots of ink, and ${free.ink} with no policy`);
+      else if (words !== free.words) fail(`${which} has other words`);
+    }
+    if (
+      workerless &&
+      !seen.warnings.some((warning) => warning.includes("setPdfWorkerUrl"))
+    )
+      fail("its console never names setPdfWorkerUrl");
     console.log(
-      `${engine} ${name}, ${policyName}: ${seen.violations.length ? seen.violations.join("; ") : "no violations"}; cues ${seen.cues}, HTML ${seen.html}, played ${seen.played}${seen.map ? `, map ${seen.map}` : ""}`,
+      `${engine} ${name}, ${policyName}: ${seen.violations.length ? seen.violations.join("; ") : "no violations"}; cues ${seen.cues}, HTML ${seen.html}, played ${seen.played}${seen.map ? `, map ${seen.map}` : ""}${seen.printed ? `, printed ${seen.printed.length} nodes` : ""}${seen.pdfs.map(({ status, ink }) => `, PDF ${status} ${ink}`).join("")}`,
     );
   }
 }

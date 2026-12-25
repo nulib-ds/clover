@@ -1,6 +1,4 @@
 import React, {
-  Suspense,
-  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -8,11 +6,12 @@ import React, {
   useState,
 } from "react";
 
-import { BodyAlert } from "./BodyAlert";
+import { NoView, unloadable } from "./BodyAlert";
 import { type BodyRenderer, paintingBodies, pickRenderer } from "./renderers";
 import ConnectedCanvas from "../Canvas/Connected";
 import type { CloverCanvasProps } from "../Canvas/Canvas.types";
 import { rendererSurface } from "../Canvas/rendererSurface";
+import { pdfOfView } from "../../core/pdf";
 import { useContainerName } from "../../i18n/useContainerName";
 import { join } from "../../lib/classnames";
 import { useClover, useCloverSelector } from "../../react/context";
@@ -25,21 +24,29 @@ import {
 } from "../../react/hooks";
 import { useRootContentState } from "../../react/useContentStateOutput";
 import { Loading } from "../../ui/Loading";
-import { CanvasPending } from "./Pending";
 import { useHostControls } from "./useHostControls";
 import { useIsomorphicLayoutEffect } from "../../hooks/useIsomorphicLayoutEffect";
+import {
+  giveFocus,
+  hasFocus,
+  useKeptFocus,
+  viewIn,
+} from "../../hooks/useKeptFocus";
+import { useLoaded } from "../../hooks/useLoaded";
+import { useRootFocus } from "../../hooks/useRootFocus";
 import { FloatToggles } from "../Split/FloatToggles";
 import { useFloatsChain } from "../Split/useFloats";
 
 /*
  * Presentation 4's other containers, each drawn by its own part, loaded the first time a
  * view of one shows: a page that never shows a Timeline or a Scene carries neither. Until
- * it arrives, the box shows the loading mark along its top, never nothing.
+ * it arrives, the box shows the loading mark along its top, never nothing; if it cannot, an
+ * alert there says so.
  */
-const ConnectedTimeline = lazy(() => import("../Timeline/Connected"));
+const loadTimeline = () => import("../Timeline/Connected").catch(unloadable);
+const loadScene = () => import("../Scene/Connected").catch(unloadable);
 /** Each Root's Bodies in sight, by its `body` channel, the last told as its box. */
 const boxesOf = new WeakMap<object, HTMLElement[]>();
-const ConnectedScene = lazy(() => import("../Scene/Connected"));
 /** What a control is called: its name, else its words. */
 const nameOf = (control: Element) =>
   control.getAttribute("aria-label") ?? control.textContent;
@@ -91,11 +98,23 @@ export function Body({
     bodies,
   });
   const Renderer = renderer?.component;
-  // The view's container: a Scene or a Timeline is drawn by its own part.
-  const kind =
-    canvases.find(({ type }) => type === "Scene" || type === "Timeline")
-      ?.type ?? "Canvas";
-  const busy = useCloverSelector((state) => state.status === "loading");
+  // What draws it: that renderer, else its container's own part, once its code is here.
+  const kind = Renderer
+    ? "custom"
+    : (canvases.find(({ type }) => type === "Scene" || type === "Timeline")
+        ?.type ?? "Canvas");
+  const timeline = useLoaded(loadTimeline, kind === "Timeline");
+  const scene = useLoaded(loadScene, kind === "Scene");
+  const Part: React.ElementType | undefined =
+    Renderer ??
+    (kind === "Timeline"
+      ? timeline?.default
+      : kind === "Scene"
+        ? scene?.default
+        : ConnectedCanvas);
+  // Nothing of the next view to show yet: its resource is on its way, or its part's code.
+  const status = useCloverSelector((state) => state.status);
+  const busy = status === "loading" || !Part;
   /*
    * Its box, told to its Root (`clover.body`): what lies over its view goes in it, in the
    * box its renderer draws in (an `Inset` whose `container` is `"body"`).
@@ -108,7 +127,9 @@ export function Body({
    * A view that a renderer of the page's shows is a group named as a Canvas names its own,
    * by its label, and takes focus where a Canvas's would (below, and from a link, the
    * Panel or Document's pages). What it shows may have no stop, or be a frame, which keeps
-   * every key pressed in it (WCAG 2.1.1, N71). Never a stop of its own.
+   * every key pressed in it (WCAG 2.1.1, N71). Never a stop of its own. So too while no
+   * view shows in it, named by the one to come where that is known: focus that was on the
+   * last waits there for it, or stays, where the Manifest has none.
    */
   const t = useT();
   const langOf = useLangOf();
@@ -118,32 +139,27 @@ export function Body({
       typeof useLocalized
     >[0],
   );
+  const generic = busy ? "statusLoading" : "canvasImage";
   const name = useContainerName(
-    label.text || t("canvasImage"),
-    label.text ? label.lang : langOf("canvasImage"),
+    label.text || t(generic),
+    label.text ? label.lang : langOf(generic),
   );
+  const holds = Renderer || busy || (manifest && !canvases.length);
   /*
    * What the Root could not load, said in the Body, its code always there: loaded only
    * as loading fails, it would fail too where the network has gone, the very failure it
-   * says, and take the Root with it (WCAG 4.1.3). As it comes, focus anywhere in the Root
-   * on what goes with the failure (the view, a hotspot, a Panel with nothing left to show)
-   * goes to it, so it is never left on the page (2.4.3). So too as one view follows
-   * another, for focus in the Body on what goes with the last (a Canvas's view, where a
-   * renderer of the page's shows the next): it goes to the next one's. Where focus was is
-   * read as the render that brings either begins, while all of that is still there.
+   * says, and take the Root with it (WCAG 4.1.3). Focus in the Body on what goes, as that
+   * comes or as one view follows another, goes to it or to the next view, waiting on the
+   * Body until that shows, and never to the page (2.4.3, N85).
    */
-  const view = failed ?? canvases;
-  const shown = useRef(view);
-  const refocus = useRef<Element | boolean | null>(false);
-  if (shown.current !== view) {
-    shown.current = view;
-    const own = box.current;
-    refocus.current = Boolean(
-      (failed ? own?.closest(".clover-root") : own)?.contains(
-        own!.ownerDocument.activeElement,
-      ),
-    );
-  }
+  useKeptFocus(
+    [failed ?? canvases, Part, busy],
+    hasFocus(box.current),
+    () => viewIn(box.current),
+    true,
+  );
+  // So does focus elsewhere in its Root, on what goes with the resource.
+  useRootFocus(root.clover, box, true);
   /*
    * Over a view that a renderer of the page's shows, the controls it does not place are the
    * Body's to show. Focus on one goes with it, from one place to the other: which had it is
@@ -151,39 +167,27 @@ export function Body({
    * host gives no more has none, and is the host's to follow (a template's toggle, to its
    * Panel's edge).
    */
+  const moved = useRef<Element | null>(null);
   const moving = useCallback(() => {
     const own = box.current;
     const active = own?.ownerDocument.activeElement ?? null;
-    if (active !== own && own?.contains(active)) refocus.current ||= active;
+    if (active !== own && own?.contains(active)) moved.current ??= active;
   }, []);
   const { given, placed, unplaced } = useHostControls(
     Renderer && children,
     moving,
   );
-  useEffect(() => {
-    const was = refocus.current;
-    if (!was) return;
-    refocus.current = false;
-    const own = box.current;
-    const { activeElement, body } = own?.ownerDocument ?? document;
-    // Focus the reader put somewhere of their own meanwhile stays there.
-    if (
-      activeElement &&
-      activeElement !== body &&
-      activeElement !== own &&
-      activeElement.isConnected
-    )
-      return;
-    const next =
-      was === true
-        ? (own?.querySelector<HTMLElement>(
-            ".clover-body-alert, .clover-canvas-viewport",
-          ) ?? own)
-        : Array.from(
-            own?.querySelectorAll<HTMLElement>("a, button") ?? [],
-          ).find((control) => nameOf(control) === nameOf(was));
-    next?.focus({ preventScroll: true });
-  }, [view, placed]);
+  useIsomorphicLayoutEffect(() => {
+    const was = moved.current;
+    moved.current = null;
+    if (was)
+      giveFocus(
+        Array.from(
+          box.current?.querySelectorAll<HTMLElement>("a, button") ?? [],
+        ).find((control) => nameOf(control) === nameOf(was)),
+        true,
+      );
+  }, [placed]);
   useEffect(() => {
     const own = box.current;
     if (!own) return;
@@ -269,9 +273,12 @@ export function Body({
     <div
       ref={box}
       aria-busy={busy}
-      {...(Renderer && { role: "group", tabIndex: -1, ...name.props })}
+      {...(holds && { role: "group", tabIndex: -1, ...name.props })}
       className={join("clover-body", className)}
-      data-renderer={Renderer ? "custom" : kind.toLowerCase()}
+      data-renderer={
+        // A PDF's view is a Canvas's own, for a Canvas that paints nothing else.
+        kind === "Canvas" && pdfOfView(canvases) ? "pdf" : kind.toLowerCase()
+      }
       style={{
         position: "relative",
         height: "var(--clover-body-height, 60vh)",
@@ -280,9 +287,7 @@ export function Body({
       }}
     >
       {failed ? (
-        <CanvasPending>
-          <BodyAlert error={failed} focusable />
-        </CanvasPending>
+        <NoView error={failed} />
       ) : Renderer ? (
         <>
           {over && (
@@ -296,26 +301,20 @@ export function Body({
           <Renderer canvases={canvases} bodies={bodies}>
             {given}
           </Renderer>
-          {name.node}
         </>
-      ) : kind === "Scene" ? (
-        <Suspense fallback={<Loading overlay />}>
-          <ConnectedScene {...canvas}>{controls}</ConnectedScene>
-        </Suspense>
-      ) : kind === "Timeline" ? (
-        <Suspense fallback={<Loading overlay />}>
-          <ConnectedTimeline {...canvas}>{controls}</ConnectedTimeline>
-        </Suspense>
       ) : (
-        // Canvas's alone: a Timeline's and a Scene's controls are their own (as yet).
-        <ConnectedCanvas
-          {...canvas}
-          collapseControls={collapseControls}
-          surface={rendererSurface}
-        >
-          {controls}
-        </ConnectedCanvas>
+        Part && (
+          <Part
+            {...canvas}
+            // Canvas's alone: a Timeline's and a Scene's controls are their own (as yet).
+            collapseControls={kind === "Canvas" ? collapseControls : undefined}
+            surface={rendererSurface}
+          >
+            {controls}
+          </Part>
+        )
       )}
+      {holds && name.node}
       {busy && <Loading overlay />}
     </div>
   );

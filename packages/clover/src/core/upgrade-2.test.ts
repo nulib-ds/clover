@@ -44,6 +44,48 @@ const collection = (extra: Record<string, unknown>) => ({
 const read = (resource: unknown) =>
   toPresentation4<Record<string, any>>(resource);
 
+describe("Presentation 2's images", () => {
+  // The reader types a body by its format first: a PDF's page, given its file's, was text.
+  it("are images, though their server gives a PDF's format", async () => {
+    const image = {
+      "@id": "https://example.org/iiif/report.pdf/full/full/0/default.jpg",
+      "@type": "dctypes:Image",
+      format: "application/pdf",
+      service: {
+        "@context": "http://iiif.io/api/image/2/context.json",
+        "@id": "https://example.org/iiif/report.pdf",
+        profile: "http://iiif.io/api/image/2/level2.json",
+      },
+    };
+    const painted = async (resource: object) => {
+      const images = [
+        {
+          "@type": "oa:Annotation",
+          motivation: "sc:painting",
+          on: CANVAS,
+          resource,
+        },
+      ];
+      const canvases = [canvas({ images })];
+      const sequences = [{ "@type": "sc:Sequence", canvases }];
+      const { items } = await read(manifest({ sequences }));
+      return [items[0].items[0].items[0].body].flat()[0];
+    };
+    expect(await painted(image)).toMatchObject({
+      id: image["@id"],
+      type: "Image",
+    });
+    const choice = { "@type": "oa:Choice", default: image, item: [image] };
+    expect((await painted(choice)).items).toMatchObject([
+      { type: "Image" },
+      { type: "Image" },
+    ]);
+    // The file itself is no image.
+    const file = { ...image, service: undefined };
+    expect(await painted(file)).toMatchObject({ format: "application/pdf" });
+  });
+});
+
 describe("Presentation 2's within, as partOf", () => {
   it("keeps a Manifest's Collection named by its address", async () => {
     expect((await read(manifest({ within: BOOKS }))).partOf).toEqual([

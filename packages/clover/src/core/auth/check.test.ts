@@ -351,9 +351,47 @@ describe("pictures of images no Body shows", () => {
     accept();
     const first = watch(probe("page-1"));
     await vi.waitFor(() => expect(first.last().kind).toBe("granted"));
-    awaitAccess(PAGE_2, [probe("page-2")]);
-    await vi.waitFor(() => expect(accessTo(PAGE_2)?.granted).toBe(true));
+    // Told once each has been, for one that waits on the answer (`Download/print.ts`).
+    await awaitAccess(PAGE_2, [probe("page-2")]);
+    expect(accessTo(PAGE_2)?.granted).toBe(true);
     expect(requestToken).toHaveBeenCalledTimes(1);
+  });
+
+  it("tell each that waits as the answer under way comes, asked once", async () => {
+    accept();
+    const first = watch(probe("page-1"));
+    await vi.waitFor(() => expect(first.last().kind).toBe("granted"));
+    let answer: (result: { status: number }) => void = () => undefined;
+    vi.mocked(runProbe).mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    void awaitAccess(PAGE_2, [probe("page-2")]);
+    const second = awaitAccess(PAGE_2, [probe("page-2")]);
+    answer({ status: 200 });
+    await second;
+    expect(accessTo(PAGE_2)?.granted).toBe(true);
+    expect(askedOf("page-2")).toHaveLength(1);
+  });
+
+  it("tell one that waits as they are asked again with a token just had", async () => {
+    // A still that asked before the user was let in, then Print pressed as they are.
+    await awaitAccess(PAGE_2, [probe("page-2")]);
+    const first = watch(probe("page-1"));
+    await vi.waitFor(() => expect(first.last().kind).toBe("prompt"));
+    accept();
+    let answer: (result: { status: number }) => void = () => undefined;
+    vi.mocked(runProbe).mockImplementation((id) =>
+      id === probe("page-2").id
+        ? new Promise((resolve) => (answer = resolve))
+        : Promise.resolve({ status: 200 }),
+    );
+    confirm(probe("page-1").id);
+    await vi.waitFor(() => expect(first.last().kind).toBe("granted"));
+    expect(accessTo(PAGE_2)?.granted).toBe(false);
+    const waiting = awaitAccess(PAGE_2, [probe("page-2")]);
+    answer({ status: 200 });
+    await waiting;
+    expect(accessTo(PAGE_2)?.granted).toBe(true);
   });
 
   it("never open an access service's page, nor ask its token service, a kiosk's neither", async () => {

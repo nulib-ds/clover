@@ -28,6 +28,16 @@
   z-index: 4;
 }
 
+/*
+ * Where `:has()` is not read, while the pointer or focus is on any of it: an open menu's
+ * button or an option has one or the other as it opens.
+ */
+@supports not selector(:has(*)) {
+  .clover-canvas-media:is(:hover, :focus-within) {
+    z-index: 4;
+  }
+}
+
 /* ── captions ────────────────────────────────────────────────────────────── */
 
 /*

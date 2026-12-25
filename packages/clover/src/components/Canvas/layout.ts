@@ -1,7 +1,13 @@
 import { isSound, parseAnnotationTarget } from "../../core/annotations";
-import { bodiesOf, imageApiSelector, isPainting } from "../../core/painting";
+import {
+  bodiesOf,
+  imageApiSelector,
+  isPainting,
+  paintingsOf,
+} from "../../core/painting";
 import type { Rect, SceneImage } from "../../lib/renderer";
 import { findImageServiceId } from "../../lib/renderer/sources/imageService";
+import { isPdf } from "../../core/pdf";
 import { probesOf } from "../../core/auth/probes";
 import { parseTime } from "../../lib/time";
 import { choiceKey as keyOf } from "../../core/choice-key";
@@ -11,8 +17,15 @@ import { asArray } from "../../lib/asArray";
 import { startingLanguage } from "../../i18n/languages";
 import { isDash, playsDash } from "../../lib/dash";
 import { isHls } from "../../lib/hls";
+import { type CaptionTrack, canvasTimedText } from "./textFiles";
 
 export { type ViewingDirection, resolveDirection };
+export {
+  type TextTranscript,
+  type TimedText,
+  canvasTextTranscripts,
+  canvasTimedText,
+} from "./textFiles";
 
 /**
  * What `Canvas` draws: the IIIF Canvases it is handed, each with the images, video and
@@ -67,7 +80,8 @@ export interface ChoiceGroup {
   label?: unknown;
   /**
    * Each item, and a small picture of it where its menu shows one (a frame's); its
-   * `type` and `format`, by which a recording's first playable item is found.
+   * `type` and `format`, by which a recording's first playable item is found; and its
+   * `service`, by which an image that its server draws is told from a PDF (`isPdf`).
    */
   items: Array<{
     label?: unknown;
@@ -75,6 +89,7 @@ export interface ChoiceGroup {
     image?: string;
     type?: string;
     format?: string;
+    service?: unknown;
     /** The language it is in, where it gives one: the visitor's starts (`startingChoices`). */
     language?: string;
   }>;
@@ -117,20 +132,6 @@ export interface MediaSegment {
   start: number;
   /** Its own length, as its body or its target gives it. */
   duration?: number;
-}
-
-/** A WebVTT file supplementing a Canvas: captions or subtitles. */
-export interface CaptionTrack {
-  id: string;
-  label?: unknown;
-  language?: string;
-  /** What it is for, as its annotation `provides` it (`timedTextKind`): a track's kind. */
-  kind: "captions" | "subtitles";
-}
-
-/** A WebVTT file supplementing a Canvas: a caption track, or a transcript alone. */
-export interface TimedText extends Omit<CaptionTrack, "kind"> {
-  kind: CaptionTrack["kind"] | "transcript";
 }
 
 /** The media of the Canvases handed in, placed in the world. */
@@ -257,15 +258,25 @@ export function findChoices(canvases: IIIFCanvas[]): ChoiceGroup[] {
           key,
           canvasId: canvas.id,
           label: body.label,
-          items: items.map((item) => ({
-            label: item.label,
-            id: item.id,
-            ...(typeof item.type === "string" ? { type: item.type } : {}),
-            ...(typeof item.format === "string" ? { format: item.format } : {}),
-            ...(typeof asArray(item.language)[0] === "string"
-              ? { language: asArray(item.language)[0] as string }
-              : {}),
-          })),
+          items: items.map(({ label, ...given }) => {
+            // One in a SpecificResource is what its source is, under its own label first.
+            const item: Record<string, any> =
+              given.type === "SpecificResource" && given.source?.id
+                ? given.source
+                : given;
+            return {
+              label: label ?? item.label,
+              id: item.id,
+              ...(typeof item.type === "string" ? { type: item.type } : {}),
+              ...(typeof item.format === "string"
+                ? { format: item.format }
+                : {}),
+              ...(typeof asArray(item.language)[0] === "string"
+                ? { language: asArray(item.language)[0] as string }
+                : {}),
+              ...(item.service ? { service: item.service } : {}),
+            };
+          }),
         });
       }
     });
@@ -296,26 +307,33 @@ export function playsHere(item: ChoiceGroup["items"][number]): boolean {
   return tester.canPlayType(item.format) !== "";
 }
 
+/** What a Canvas offers of a Choice: what plays here, and never a PDF, which it paints none of. */
+export const canvasOffers = (item: ChoiceGroup["items"][number]) =>
+  playsHere(item) && !isPdf(item);
+
 /**
- * Which item of each Choice starts: of those it offers (`playsHere`), where they are in
+ * Which item of each Choice starts: of those it offers (`offers`), where they are in
  * two or more languages, the one in the visitor's, by the rule every choice of language
  * starts by (`startingLanguage`, the Root's `language` where it has one; Mat, 2026-11-05:
  * "all language derived properties ... lean to the end user's language"); else its first,
  * as the Choice orders them, or, where that one is disabled, the next that is not,
  * walking the menu down (Cookbook 0434; Mat, 2026-10-29). Only those not the first, by
- * key; none where every item is disabled.
+ * key; none where every item is disabled. A view says what it offers where that is not a
+ * Canvas's (`canvasOffers`), to this and to its menu (`ChoiceMenu`): a PDF's, each of its
+ * PDFs (Mat, 2026-12-21).
  */
 export function startingChoices(
   groups: ChoiceGroup[],
   language?: string,
+  offers: (item: ChoiceGroup["items"][number]) => boolean = canvasOffers,
 ): ChoiceSelections {
   const chosen: ChoiceSelections = {};
   for (const group of groups) {
-    const offered = group.items.filter(playsHere);
+    const offered = group.items.filter(offers);
     const tags = [...new Set(offered.flatMap((item) => item.language ?? []))];
     const tag = tags.length > 1 ? startingLanguage(tags, language) : undefined;
     const first = group.items.findIndex(
-      (item) => playsHere(item) && (!tag || item.language === tag),
+      (item) => offers(item) && (!tag || item.language === tag),
     );
     if (first > 0) chosen[group.key] = first;
   }
@@ -359,17 +377,14 @@ export function animationFrames(canvas: IIIFCanvas): AnimationFrame[] {
   const cached = framesOf.get(canvas);
   if (cached) return cached;
   const frames: AnimationFrame[] = [];
-  for (const page of canvas.items ?? []) {
-    for (const annotation of page.items ?? []) {
-      if (!isPainting(annotation)) continue;
-      const t = annotation.target
-        ? parseAnnotationTarget(annotation.target as any)?.t
-        : undefined;
-      if (!t) continue;
-      const [start, end] = t.split(",").map(Number);
-      if (!Number.isFinite(start)) continue;
-      frames.push({ annotation, start, end: Number.isFinite(end) ? end : NaN });
-    }
+  for (const annotation of paintingsOf(canvas)) {
+    const t = annotation?.target
+      ? parseAnnotationTarget(annotation.target as any)?.t
+      : undefined;
+    if (!t) continue;
+    const [start, end] = t.split(",").map(Number);
+    if (!Number.isFinite(start)) continue;
+    frames.push({ annotation, start, end: Number.isFinite(end) ? end : NaN });
   }
   if (frames.every((frame) => paintsMedia(frame.annotation))) {
     framesOf.set(canvas, NO_FRAMES);
@@ -402,8 +417,8 @@ function eachPaintingBody(
   canvas: IIIFCanvas,
   visit: (body: unknown, key: string, annotation: IIIFAnnotation) => void,
 ) {
-  (canvas.items ?? []).forEach((page, p) => {
-    (page.items ?? []).forEach((annotation, a) => {
+  asArray(canvas.items).forEach((page, p) => {
+    asArray(page?.items).forEach((annotation, a) => {
       if (!isPainting(annotation)) return;
       bodiesOf(annotation as Record<string, any>).forEach((body, b) =>
         visit(body, choiceKey(canvas, annotation, p, a, b), annotation),
@@ -578,98 +593,6 @@ export function canvasCaptions(canvas: IIIFCanvas): CaptionTrack[] {
   return canvasTimedText(canvas).filter(
     (each): each is CaptionTrack => each.kind !== "transcript",
   );
-}
-
-/**
- * What a WebVTT file is for, as its annotation `provides` it (Presentation 4: clients
- * "should process" it): `subtitles` (or `translation`), what is said, in a language, for
- * a reader who hears it; `closedCaptions`, what is heard, for one who does not, speech
- * and the sounds that carry meaning; `transcript` alone, the words without those sounds,
- * read in the Transcript and never offered as captions, which they are not. Where it
- * provides nothing (Presentation 3), or only what timed text is not (`audioDescription`),
- * captions, as before.
- */
-function timedTextKind(annotation: Record<string, any>): TimedText["kind"] {
-  const provides = asArray(annotation.provides);
-  if (provides.includes("closedCaptions")) return "captions";
-  if (provides.includes("subtitles") || provides.includes("translation"))
-    return "subtitles";
-  if (provides.includes("transcript")) return "transcript";
-  return "captions";
-}
-
-/**
- * The WebVTT files supplementing a Canvas, from its `annotations` (and, leniently, its
- * `items`), each with what it is for (`timedTextKind`). A `Choice` of files, one per
- * language, offers them all.
- */
-export function canvasTimedText(canvas: IIIFCanvas): TimedText[] {
-  const tracks: TimedText[] = [];
-  const pages = [...(canvas.annotations ?? []), ...(canvas.items ?? [])];
-  for (const page of pages) {
-    for (const annotation of page.items ?? []) {
-      if (!asArray(annotation.motivation).includes("supplementing")) continue;
-      for (const raw of asArray(annotation.body)) {
-        const body = raw as Record<string, any>;
-        const bodies = body?.type === "Choice" ? asArray(body.items) : [body];
-        for (const candidate of bodies as Array<Record<string, any>>) {
-          const id = candidate?.id;
-          const isVtt =
-            candidate?.format === "text/vtt" ||
-            (typeof id === "string" && /\.vtt(\?|$)/i.test(id));
-          if (!isVtt || typeof id !== "string") continue;
-          tracks.push({
-            id,
-            label: candidate.label,
-            language: asArray(candidate.language)[0] as string | undefined,
-            kind: timedTextKind(annotation),
-          });
-        }
-      }
-    }
-  }
-  return tracks;
-}
-
-/** A transcript of a Canvas as plain text, untimed: a file of the words, in a language. */
-export interface TextTranscript {
-  id: string;
-  label?: unknown;
-  language?: string;
-}
-
-/**
- * A Canvas's transcripts as plain text (`text/plain`), in order: from its `supplementing`
- * annotations (Presentation 4's `provides: transcript`, Cookbook 0253), then its
- * `rendering` (Cookbook 0017). Each file once. Of a recording, what is said; of an
- * image, what is written on it (a page's OCR, a letter's transcription).
- */
-export function canvasTextTranscripts(canvas: IIIFCanvas): TextTranscript[] {
-  const found: TextTranscript[] = [];
-  const add = (raw: unknown) => {
-    const candidate = raw as Record<string, any> | undefined;
-    const id = candidate?.id;
-    if (typeof id !== "string" || found.some((each) => each.id === id)) return;
-    const format = candidate?.format;
-    if (format ? format !== "text/plain" : !/\.txt(\?|$)/i.test(id)) return;
-    found.push({
-      id,
-      label: candidate?.label,
-      language: asArray(candidate?.language)[0] as string | undefined,
-    });
-  };
-  const pages = [...(canvas.annotations ?? []), ...(canvas.items ?? [])];
-  for (const page of pages) {
-    for (const annotation of page.items ?? []) {
-      if (!asArray(annotation.motivation).includes("supplementing")) continue;
-      for (const raw of asArray(annotation.body)) {
-        const body = raw as Record<string, any>;
-        (body?.type === "Choice" ? asArray(body.items) : [body]).forEach(add);
-      }
-    }
-  }
-  asArray(canvas.rendering).forEach(add);
-  return found;
 }
 
 /** A painting body, as painted: the resource, and the part of it shown and how turned. */

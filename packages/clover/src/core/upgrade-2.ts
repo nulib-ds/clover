@@ -31,11 +31,21 @@ export const forReader = (resource: unknown) =>
     ? { ...(resource as object), "@context": PRESENTATION_2 }
     : resource;
 
-/** A copy, as the reader of 2 changes what it is given. */
+/**
+ * A copy, as the reader of 2 changes what it is given. An image that a service draws goes
+ * without a format that is no image's, its file's (a PDF's), which the reader would type
+ * it by, as text.
+ */
 const copy = (value: unknown) =>
-  typeof structuredClone < "u"
-    ? structuredClone(value)
-    : JSON.parse(JSON.stringify(value));
+  JSON.parse(JSON.stringify(value), (_, each) => {
+    if (
+      each?.["@type"] === "dctypes:Image" &&
+      each.service &&
+      !/^image\//.test(each.format)
+    )
+      delete each.format;
+    return each;
+  });
 
 /**
  * `resource`, Presentation 2, read as 3, on a copy, so the caller's object is never

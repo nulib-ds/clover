@@ -36,7 +36,7 @@
  * Over what follows, and open, the count and steps over their popup: the pager is its
  * own stacking context, the popup at its foot, the count and steps a layer up.
  */
-.clover-pager:has(> .clover-pager-count) {
+.clover-pager[data-menu] {
   position: relative;
   z-index: 5;
 }
@@ -45,7 +45,7 @@
   position: relative;
 }
 
-.clover-pager:has(> .clover-pager-count) > button,
+.clover-pager[data-menu] > button,
 .clover-pager-count > .clover-pager-count-button {
   position: relative;
   z-index: 1;
@@ -217,7 +217,7 @@
 
 /* Open, its chevron points up, to close it. */
 .clover-pager-count-button[aria-expanded="true"] svg {
-  rotate: 180deg;
+  transform: rotate(180deg);
 }
 
 /*

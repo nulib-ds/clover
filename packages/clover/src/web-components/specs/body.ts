@@ -17,6 +17,7 @@ export const body: ElementSpec = {
     "collapse-controls": { prop: "collapseControls", type: ["auto", "always"] },
     navigator: { prop: "navigator", type: "boolean" },
     placeholder: { prop: "placeholder", type: "boolean" },
+    "heading-level": { prop: "headingLevel", type: "number", min: 1 },
     "animate-annotations": { prop: "animateAnnotations", type: "boolean" },
   },
   properties: ["controls", "options", "controlButtons", "renderers"],
@@ -32,7 +33,7 @@ export const body: ElementSpec = {
 export const bodyDocs: ElementDocs = {
   name: "CloverBodyElement",
   description:
-    "The view of the clover-root it is in, drawn as Body draws it: images, video and sound, or a renderer of yours. It is the Body's box, its height from --clover-body-height (60vh by default) or its own style. A clover-panel-toggle, and a button of yours, in it are among its controls.",
+    "The view of the clover-root it is in, drawn as Body draws it: images, video, sound, 3D models and PDFs, or by a renderer of yours. It is the Body's box, its height from --clover-body-height (60vh by default) or its own style. A clover-panel-toggle, and a button of yours, in it are among its controls.",
   attributes: {
     controls: {
       description: '"false" leaves out the controls over the Body.',
@@ -44,6 +45,7 @@ export const bodyDocs: ElementDocs = {
       default: "false",
     },
     placeholder: canvasDocs.attributes.placeholder,
+    "heading-level": canvasDocs.attributes["heading-level"],
     "animate-annotations": canvasDocs.attributes["animate-annotations"],
   },
   properties: {

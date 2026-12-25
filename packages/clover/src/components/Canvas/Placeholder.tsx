@@ -6,6 +6,7 @@ import Button from "../../ui/Button";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
 import type { CloverRequest } from "../../core/request";
 import type { ThumbnailSource } from "../../core/thumbnail";
+import type { LocalizedValue } from "../../core/value";
 import { STILL_SIZE } from "./layout";
 import { languageProps } from "../../i18n/direction";
 
@@ -113,6 +114,7 @@ export function PlaceholderToggle({
   active,
   onToggle,
   more = false,
+  name,
 }: Pick<PlaceholderProps, "instance" | "media" | "active" | "onToggle"> & {
   /**
    * An image's that is More, opening and closing the view's controls with the view: named
@@ -120,6 +122,8 @@ export function PlaceholderToggle({
    * offers none, it opens and closes the image viewer alone, and says so.
    */
   more?: boolean;
+  /** What it opens, in place of "View image", where it isn't one: a PDF's title. */
+  name?: LocalizedValue;
 }) {
   const { t, langOf } = useCloverTranslation();
   const id = `placeholder-${instance}`;
@@ -132,32 +136,46 @@ export function PlaceholderToggle({
       : active
         ? "imageViewerOpen"
         : "imageViewerClose";
+  /*
+   * As it comes, focus that waits on the view it holds back goes to it: the last view's,
+   * which had it (`giveFocus`; WCAG 2.4.3).
+   */
+  useEffect(() => {
+    const toggle = document.getElementById(id);
+    const view = toggle
+      ?.closest(".clover-canvas")
+      ?.querySelector(".clover-canvas-viewport");
+    if (active && view && view === document.activeElement)
+      toggle!.focus({ preventScroll: true });
+  }, [active, id]);
   return (
     <Button
       className="clover-canvas-placeholder-toggle"
       id={id}
-      label={t(toggleKey)}
-      lang={langOf(toggleKey)}
+      label={name?.text ?? t(toggleKey)}
+      lang={name ? name.lang : langOf(toggleKey)}
       /*
        * As More, a disclosure as More is (WCAG 4.1.2; DESIGN.md §0, one thing alike
        * wherever it shows): expanded while the view, and its tray of controls, are open.
        */
-      expanded={more && !media ? !active : undefined}
+      expanded={(more && !media) || name ? !active : undefined}
       controls={more && !media ? `more-${instance}-list` : undefined}
       onClick={(event) => {
         const focused = document.activeElement === event.currentTarget;
         const figure = event.currentTarget.closest(".clover-canvas");
         onToggle();
-        if (focused)
-          requestAnimationFrame(() =>
-            (
-              document.getElementById(id) ??
-              figure?.querySelector<HTMLElement>(
-                '.clover-canvas-transport :is([data-button="pause"], [data-button="play"])',
-              ) ??
-              figure?.querySelector<HTMLElement>(".clover-canvas-viewport")
-            )?.focus(),
-          );
+        if (!focused) return;
+        const follow = () =>
+          (
+            document.getElementById(id) ??
+            figure?.querySelector<HTMLElement>(
+              '.clover-canvas-transport :is([data-button="pause"], [data-button="play"])',
+            ) ??
+            figure?.querySelector<HTMLElement>(".clover-canvas-viewport")
+          )?.focus();
+        // At once, as every part has rendered, and again as a transport comes.
+        queueMicrotask(follow);
+        requestAnimationFrame(follow);
       }}
     >
       {/* A video's opens as play; an image's opens and closes with a magnifier. */}

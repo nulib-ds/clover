@@ -15,6 +15,7 @@ export const root: ElementSpec = {
     "annotation-pages": { prop: "annotationPages", type: ["view", "all"] },
     "annotation-numbers": { prop: "annotationNumbers", type: "boolean" },
     "annotations-shown": { prop: "defaultAnnotationsShown", type: "boolean" },
+    print: { prop: "print", type: "boolean" },
     lang: { prop: "lang", type: "string" },
     "aria-label": { prop: "aria-label", type: "string" },
     "aria-labelledby": { prop: "aria-labelledby", type: "string" },
@@ -42,6 +43,7 @@ export const root: ElementSpec = {
       detail: "first",
     },
     "clover-search-change": { prop: "onSearchChange", detail: ["query"] },
+    "clover-print": { prop: "onPrint", detail: ["canvases"], cancelable: true },
   },
 };
 
@@ -93,6 +95,11 @@ export const rootDocs: ElementDocs = {
       description:
         "Whether annotations start shown on the Body. \"false\" starts each annotation set hidden, and its toggle in Annotations or the Canvas's annotations menu shows it. The Ranges' regions start hidden too, shown as one is picked in Contents. A search's results and a content state's own annotation still show.",
       default: "true",
+    },
+    print: {
+      description:
+        "Offers Print in Download, after the files: a view of the images the Canvases paint, under the resource's own words, in a new tab, for the browser to print, or to save as a PDF. In This page, the Canvases in view; in All pages, the Manifest's. Clover reads no license, so turn it on only for what may be copied.",
+      default: "false",
     },
     lang: {
       description:
@@ -166,6 +173,11 @@ export const rootDocs: ElementDocs = {
       detail: "{ query: string }",
       description:
         'The search\'s query changed: a search run, from search-query or the Search field, and "" as it is cleared or another Manifest opens.',
+    },
+    "clover-print": {
+      detail: "{ canvases: CloverResource[] }",
+      description:
+        "Print was pressed, for these Canvases, before Clover opens anything. Cancel it (preventDefault) to keep its view closed, for a page that makes the PDF itself.",
     },
   },
 };

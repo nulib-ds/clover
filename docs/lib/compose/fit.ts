@@ -157,6 +157,7 @@ export const LACKS: Readonly<Record<string, string>> = {
   video: "video",
   audio: "sound",
   "3d": "3D models",
+  pdf: "PDFs painted on a Canvas",
   paged: "paged views",
   navigation: "more than one view",
   annotations: "annotations",
@@ -267,6 +268,13 @@ const noWords = ({ sampled, annotations }: Structure) =>
     : WORDS_UNREAD;
 
 /**
+ * What a PDF is said to have where its text is asked for and nothing but the PDF gives it:
+ * its own words, which the Body shows on its pages and nothing here reads.
+ */
+export const WORDS_IN_PDF =
+  "A PDF's words, where it has them, are on its own pages, to select, copy and find in the Body: there is no transcript to read beside it.";
+
+/**
  * What a need is answered with where it asks for words no resource has, the page's own: a
  * story that moves its picture, or an introduction. A layout is fitted to what a resource
  * has, so it never has them, and says so, however much else of the need it meets.
@@ -327,7 +335,7 @@ const partNames = (nodes: readonly LayoutNode[]) =>
 const PANES = ["Split", "SplitPane", "SplitHandle"];
 
 /** What the Body shows by, as it turns to a view of each kind. */
-const BODY_SHOWS = ["Canvas", "Timeline", "Scene"];
+const BODY_SHOWS = ["Canvas", "Timeline", "Scene", "Pdf"];
 
 /** What a Panel shows, where the resource has it: its sections, and its tabs and toggle. */
 const PANEL_SHOWS = [
@@ -499,6 +507,16 @@ export function fit({
          */
         const page =
           given === "transcripts" && structures.every((each) => isStill(each));
+        // Text asked for, of a PDF: it is in the PDF, where nothing else gives it.
+        if (
+          (page || given === "text") &&
+          structures.every(
+            (each) => each.painting.pdf > 0 && textSide(each) === undefined,
+          )
+        ) {
+          check(false, WORDS_IN_PDF);
+          continue;
+        }
         const wordless = page
           ? structures.find(
               ({ captions, transcripts, texts, ocr }) =>
@@ -575,6 +593,8 @@ export function fit({
             "Comparing is two to four resources side by side, or places in one: give the resources as a list, or the places to compare.",
           );
         else if (LACKS[name]) checkHas(name);
+        // Print is of a resource's images.
+        else if (name === "print") checkHas("image");
         else met = true;
       } else met = true;
     }
@@ -645,6 +665,12 @@ export function fit({
           : `The Manifest its annotations are on is read only as it opens, so ${asked} ${verb} not known to be met here: Clover shows what it has as it opens.`,
     );
   }
+  /** What a need means that the resource has none of, which no part of a layout shows. */
+  const lacked = (meaning: Meaning) =>
+    "capability" in meaning &&
+    LACKS[meaning.capability] !== undefined &&
+    !has(meaning.capability) &&
+    !unread(meaning.capability);
   // Parts asked for that a layout of parts does not place, each said: never a box left out quietly.
   const unplaced = (rule: FitRule, layout: Layout) => {
     if (isViewer(layout)) return;
@@ -656,7 +682,10 @@ export function fit({
     for (const { need, meanings } of meant) {
       if (unmet.some((each) => each.need === need) || worded.has(need))
         continue;
-      const parts = meanings.map(partsOf);
+      // Of a need that means several things, what the resource has: a PDF it only offers
+      // to download is Download's to list, and no PDF for the Body to show.
+      const held = meanings.filter((meaning) => !lacked(meaning));
+      const parts = (held.length ? held : meanings).map(partsOf);
       if (parts.some((each) => !each || each.some((part) => shown.has(part))))
         continue;
       const named = [...new Set(parts.flat())] as string[];

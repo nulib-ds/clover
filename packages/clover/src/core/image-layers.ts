@@ -35,14 +35,14 @@ function readLayers(canvas: Json, byId: Map<string, AnnotationSet>): void {
   (asArray(canvas.items) as Json[]).forEach((page, p) =>
     (asArray(page?.items) as Json[]).forEach((painting, a) => {
       if (!isPainting(painting)) return;
-      const at = parseAnnotationTarget(asArray(painting.target)[0] as any)
+      const at = parseAnnotationTarget(asArray(painting?.target)[0] as any)
         .rect ?? {
         x: 0,
         y: 0,
         w: Number(canvas.width) || 0,
         h: Number(canvas.height) || 0,
       };
-      (asArray(painting.body) as Json[]).forEach((body, b) => {
+      (asArray(painting?.body) as Json[]).forEach((body, b) => {
         const choice = body?.type === "Choice";
         const items = (choice ? asArray(body.items) : [body]) as Json[];
         items.forEach((image, i) => {

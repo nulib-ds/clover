@@ -4,6 +4,7 @@ import type { CloverStatus } from "../../core/clover";
 import type { AnnotationsInput } from "../../core/annotation-collection";
 import type { ContentStateOutput } from "../../core/content-state";
 import type { IIIFContent } from "../../core/load";
+import type { Container } from "../../core/presentation";
 import {
   highContrastProps,
   useHighContrast,
@@ -108,6 +109,22 @@ export interface RootProps
    * place, and only when it changed.
    */
   onContentStateChange?: (state: ContentStateOutput) => void;
+  /**
+   * Offer Print in every Download inside, after the files: a view of the images its
+   * Canvases paint, under the resource's own words, in a new tab, for the browser to
+   * print, or to save as a PDF. In This page, the Canvases in view; in All pages, the
+   * Manifest's. Clover reads no license, so turn it on only for what may be copied.
+   * Default `false`.
+   */
+  print?: boolean;
+  /**
+   * Print was pressed, for these Canvases, before Clover opens anything.
+   * `event.preventDefault()` keeps its view closed, for a page that makes the PDF itself.
+   */
+  onPrint?: (
+    canvases: Container[],
+    event: React.MouseEvent<HTMLElement>,
+  ) => void;
   /** The element to render. Default `div`. */
   as?: React.ElementType;
   children?: React.ReactNode;

@@ -275,6 +275,11 @@ light palette, whatever the app's theme.
 The tool answers before the app is on screen, so the app tells the conversation what
 loaded, or that it could not show what it was given.
 
+The app does not show a PDF's pages. Where a Canvas paints a PDF, it says that the PDF
+could not be loaded, with Open beside it, which the host opens in a browser, and the
+answer tells the model so. On a web page, a page you export among them, the same layout
+shows the PDF.
+
 The answer gives the model the layout on screen, as `layout`, wherever it is not the one
 the model gave: fitted to a question, opened at a place, or with annotations in it. So
 the files `clover_export_layout` writes are of what you see, and a change you ask for
@@ -594,9 +599,11 @@ what it declares: the read of the web that the package's own server gives its ap
   where the frame is narrow. A Manifest opens in Clover's Default template; a
   Collection opens on its first Manifest, with the Collection to move through. An image,
   a video, a sound and a 3D model each open in the Body, and a work with a
-  `placeholderCanvas` opens on its still, as Clover does anywhere. A Canvas or an image
-  service given by itself is shown as it is, and annotations open the Manifest their
-  Canvas is part of.
+  `placeholderCanvas` opens on its still, as Clover does anywhere. A PDF does not: PDF.js,
+  which shows one, is left out of the app, whose one page holds every file it runs, so the
+  Body says that the PDF could not be loaded, with Open beside it for the host to open. A
+  Canvas or an image service given by itself is shown as it is, and annotations open the
+  Manifest their Canvas is part of.
 - **Follows the host's theme, background and font, and takes the host's size.** In a
   light host the page is Clover's colors, and in a dark one Clover's dark palette, each
   on the host's own background, which shows through where Clover's colors keep WCAG 2.2
@@ -615,7 +622,7 @@ what it declares: the read of the web that the package's own server gives its ap
   it holds, it asks for the height it needs; in one of a fixed height, the Viewer
   fills it. It tells the host it is shown inline alone, so no host makes it full
   screen, and no view offers Full screen among its controls: not the Viewer in any
-  template, the Gallery's lightbox among them, nor a layout's Body, Canvas, Scene or
+  template, the Gallery's lightbox among them, nor a layout's Body, Canvas, Pdf, Scene or
   Timeline (their `controls`, `{ fullPage: false }`).
 - **Leaves links and files to the host.** A frame may neither open a window nor save a
   file, so a link out is opened by the host, and a file from Clover's Download is saved

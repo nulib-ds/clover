@@ -32,7 +32,7 @@ it("loads every locale file, under its own name", () => {
  */
 const PROPER_NAMES = [
   /^(?:Collection|Manifest|Canvas|Range)(?:e?s)?$/,
-  /^(?:Shift\+)?(?:[A-Z]|Escape|Shift|Space|Enter|Tab|Home|End)$/,
+  /^(?:Shift\+)?(?:[A-Z]|Escape|Shift|Space|Enter|Tab|Home|End|Page(?:Up|Down))$/,
   /^[A-Z0-9]{2,}$/,
   // Allmaps Viewer, where the Map's `allmaps` link goes.
   /^Allmaps$/,
@@ -42,7 +42,10 @@ const PROPER_NAMES = [
 
 it("writes English in sentence case: a capital opens a sentence or a proper name", () => {
   const capitalized = Object.entries(english).flatMap(([key, value]) => {
-    const text = value.replace(/\{\{\w+\}\}/g, "x");
+    // Page Up and Page Down are each one key's name.
+    const text = value
+      .replace(/\{\{\w+\}\}/g, "x")
+      .replace(/\bPage (?=Up\b|Down\b)/g, "Page");
     return [...text.matchAll(/(?<![\w’'+-])[A-Z][\w’'+-]*/g)]
       .filter((match) => {
         const before = text.slice(0, match.index ?? 0).trimEnd();

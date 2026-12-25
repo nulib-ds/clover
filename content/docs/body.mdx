@@ -1,6 +1,6 @@
 ---
 title: Body
-description: "Body shows the active items of a Manifest with the Canvas, Timeline, or Scene component. Use it as the main view of a layout."
+description: "Body shows the active items of a Manifest, PDFs among them, with the Canvas, Timeline, or Scene component. Use it as the main view of a layout."
 ---
 
 import { PartDemo } from "docs/components/Clover4/PartDemo";
@@ -19,7 +19,7 @@ import { LivePart } from "docs/components/Clover4/LiveExample";
 
 <div className="docs-lede">
   The active items of the relative manifest. Items may be a spread of images,
-  audio, video, or a 3D object. Wraps the Canvas, Timeline, and Scene
+  audio, video, a PDF, or a 3D object. Wraps the Canvas, Timeline, and Scene
   components. Use it as the main view of a layout, so each item shows in the
   component made for it.
 </div>
@@ -40,7 +40,8 @@ Draws the Root's current view with [`Canvas`](/docs/canvas), or with a renderer 
 that claims it, in a box as tall as `--clover-body-height`, `60vh` by default. It works
 only inside a `Root`. Its other props are [Canvas's](/docs/canvas#api-reference), and go to
 the Canvas, but for what to draw, which comes from the Root; its label, annotations,
-chapters and language do too, unless you pass your own.
+chapters and language do too, unless you pass your own. A Canvas that paints a PDF shows its
+pages, in the view that [`Pdf`](/docs/pdf) shows by itself.
 
 While the Root loads, it is `aria-busy` and shows Clover's loading mark along its top
 edge; `<Clover.Status loading={false} />` announces it. If the Root cannot load its
@@ -54,6 +55,7 @@ leaves the alert to it. The table of contents is [`Contents`](/docs/contents).
 | ---------------------- | ------------------------------------ | ------------------ | --------------------------------------------------------------------------------------------- |
 | `renderers`            | `BodyRenderer[]`                     | The Root's         | Components of yours that draw the views they claim.                                           |
 | `label`                | language map or `string`             | The Canvas's label | The viewport's accessible name.                                                               |
+| `headingLevel`         | `number`                             | `3`                | The level of a PDF's first headings: one below the heading over it.                           |
 | `onContentStateChange` | `(state: { json, encoded }) => void` | —                  | The Root's view, as a [content state](/docs/content-state), as it changes, whatever draws it. |
 | `style`                | `React.CSSProperties`                | —                  | On its box, merged over its inline `height`.                                                  |
 | `className`            | `string`                             | —                  | Added to `clover-body`.                                                                       |
@@ -83,7 +85,7 @@ a height of its own.
 ### Controls
 
 Use `controls` to choose Clover's controls: `false` for none, or an object that leaves some
-out.
+out. One of them, `open`, is for a PDF alone: it opens the file in a new tab.
 
 <Example>
 <PartDemo
@@ -166,8 +168,9 @@ const renderers = [{ format: ["model/gltf-binary"], component: ModelViewer }];
 ### Cooperative gestures
 
 On a touch screen, one finger's drag scrolls the page past the Body, and two fingers move
-the view, whichever it shows. Set `cooperative` to `false` in its `options` for one finger
-to move the view, a Canvas or a Scene alike
+the view, whichever it shows, but for a PDF, whose pages one finger scrolls. Set
+`cooperative` to `false` in its `options` for one finger to move the view, a Canvas or a
+Scene alike
 ([turn cooperative gestures off](/docs/canvas#turn-cooperative-gestures-off)).
 
 ```jsx

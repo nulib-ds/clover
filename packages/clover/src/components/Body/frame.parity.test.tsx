@@ -9,14 +9,16 @@ import React from "react";
 
 import bookJson from "../../fixtures/iiif-cookbook/0009-book-1.json";
 import modelJson from "../../fixtures/iiif-cookbook/0608-mvm-3d-v4.json";
+import pdfJson from "../../fixtures/mocks/pdf/manifest.json";
 import { stubViewport } from "../Canvas/testing/viewport";
+import { fakePdf, stubColumn } from "../Pdf/testing/pdf";
 import { initCloverI18n } from "../../i18n";
 import * as Clover from "../../index";
 
 /*
- * Canvas (and so Timeline) and Scene each write the Body's frame themselves: on a page,
- * only one of them loads, so a shared frame component would add its props to every page
- * and take no copy away (measured 2026-10-27). This holds the two frames to
+ * Canvas (and so Timeline), Scene and a PDF's view each write the Body's frame themselves:
+ * on a page, only one of them loads, so a shared frame component would add its props to
+ * every page and take no copy away (measured 2026-10-27). This holds the frames to
  * one another instead: the figure, the viewport's name, role, keys and focus, the way
  * out of full screen, whose focus goes on to the Full screen control as it goes
  * (`useFullscreenExit`), and the caption, last, closed by Escape where focus is. Not their
@@ -54,6 +56,15 @@ const engine = vi.hoisted(() => ({
   dispose: vi.fn(),
 }));
 vi.mock("../Scene/cloverEngine", () => ({ createEngine: () => engine }));
+vi.mock("../Pdf/engine", () => ({
+  openPdf: vi.fn(async () => fakePdf([[595, 842]]).doc),
+}));
+/** Its pages' words are no part of its frame. */
+vi.mock("../Pdf/text/PageWords", () => ({
+  carry: () => new Map(),
+  pageId: ({ id }: { id: string }, index: number) => `${id}-page-${index + 1}`,
+  PageWords: () => null,
+}));
 
 const summary = { en: ["What it shows."] };
 const VIEWS = {
@@ -67,15 +78,25 @@ const VIEWS = {
       scene={{ ...(modelJson.items[0] as object), summary } as never}
     />
   ),
+  PDF: () => (
+    <Clover.Canvas
+      canvases={[{ ...(pdfJson.items[0] as object), summary } as never]}
+    />
+  ),
 };
 
 let viewport: ReturnType<typeof stubViewport>;
+let column: ReturnType<typeof stubColumn>;
 beforeEach(() => {
   initCloverI18n({ lng: "en" });
   viewport = stubViewport();
+  column = stubColumn();
   engine.load.mockResolvedValue({ center: [0, 1, 0], radius: 1 });
 });
-afterEach(() => viewport.restore());
+afterEach(() => {
+  column.restore();
+  viewport.restore();
+});
 
 /** As the browser does: the full-screen element changes, then the event says so. */
 function fullScreen(element: Element | null) {
@@ -86,13 +107,23 @@ function fullScreen(element: Element | null) {
   act(() => void document.dispatchEvent(new Event("fullscreenchange")));
 }
 
+/** A view, once it says what it is: a PDF's does as its pages come. */
+async function shown(View: () => React.ReactElement) {
+  const { unmount } = render(<View />);
+  const [figure, view] = await waitFor(() => {
+    const figure = screen.getByRole("figure");
+    const view = figure.querySelector<HTMLElement>(
+      ":scope > .clover-canvas-viewport",
+    )!;
+    expect(view).toHaveAttribute("aria-roledescription");
+    return [figure, view];
+  });
+  return { figure, view, unmount };
+}
+
 /** What the frame of the view drawn holds, for comparing one view's with the other's. */
 async function frameOf(View: () => React.ReactElement) {
-  const { unmount } = render(<View />);
-  const figure = (await screen.findByRole("figure")) as HTMLElement;
-  const view = figure.querySelector<HTMLElement>(
-    ":scope > .clover-canvas-viewport",
-  )!;
+  const { figure, view, unmount } = await shown(View);
   const described = document.getElementById(
     view.getAttribute("aria-describedby") ?? "",
   );
@@ -157,8 +188,7 @@ async function frameOf(View: () => React.ReactElement) {
 
 /** The controls a view draws, by what each is (`data-button`): what a reader meets. */
 async function controlsOf(View: () => React.ReactElement) {
-  const { unmount } = render(<View />);
-  const figure = (await screen.findByRole("figure")) as HTMLElement;
+  const { figure, unmount } = await shown(View);
   const found: Record<string, unknown> = {};
   for (const button of figure.querySelectorAll<HTMLButtonElement>(
     "button.clover-canvas-button",
@@ -227,9 +257,24 @@ describe("the controls a Canvas and a Scene both draw", () => {
       expanded: "false",
     });
   });
+
+  it("are the same in a PDF's view, but for its turns, which it has none of", async () => {
+    const canvas = await controlsOf(VIEWS.Canvas);
+    const pdf = await controlsOf(VIEWS.PDF);
+    expect(Object.keys(pdf).sort()).toEqual(
+      Object.keys(canvas)
+        .filter((kind) => !kind.startsWith("rotate"))
+        .sort(),
+    );
+    for (const kind of Object.keys(pdf))
+      expect(pdf[kind], kind).toEqual(canvas[kind]);
+  });
 });
 
-describe("the Body's frame, written by Canvas and by Scene", () => {
+/** None with any of Clover's stylesheets: with none, room for the browser's own focus ring. */
+const RING_ROOM = "var(--clover-ring-room, 6px)";
+
+describe("the Body's frame, written by Canvas, by Scene and by a PDF's view", () => {
   it("is the same frame in each", async () => {
     const canvas = await frameOf(VIEWS.Canvas);
     const scene = await frameOf(VIEWS.Scene);
@@ -241,7 +286,7 @@ describe("the Body's frame, written by Canvas and by Scene", () => {
       roleDescription: true,
       keys: true,
       describedInWords: true,
-      style: ["absolute", "0", "hidden", "-1"],
+      style: ["absolute", RING_ROOM, "hidden", "-1"],
     });
     expect(canvas.exit).toEqual({
       shown: true,
@@ -253,6 +298,20 @@ describe("the Body's frame, written by Canvas and by Scene", () => {
       labelledBy: true,
       closed: true,
       focusKept: true,
+    });
+  });
+
+  // It scrolls its pages, where the others move what they draw: a finger and the arrow
+  // keys are the browser's own there.
+  it("is the same for a PDF, but that its view scrolls and is not moved", async () => {
+    const canvas = await frameOf(VIEWS.Canvas);
+    expect(await frameOf(VIEWS.PDF)).toEqual({
+      ...canvas,
+      figure: { ...canvas.figure, navigable: "false" },
+      viewport: {
+        ...canvas.viewport,
+        style: ["absolute", RING_ROOM, "auto", "-1"],
+      },
     });
   });
 });
