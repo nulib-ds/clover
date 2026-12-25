@@ -15,7 +15,7 @@ import { useCloverTranslation } from "../i18n/useCloverTranslation";
  * that may show one loads it as it does (`lazy`), the writing with it (`dates-format.ts`),
  * deciding first by `readDate` whether there is a date at all.
  */
-export function NavDate({
+export default function NavDate({
   value,
   className,
   within,

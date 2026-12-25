@@ -12,6 +12,8 @@ import bookJson from "../../fixtures/iiif-cookbook/0009-book-1.json";
 import rtlJson from "../../fixtures/iiif-cookbook/0010-book-2-viewing-direction-rtl.json";
 import operaJson from "../../fixtures/iiif-cookbook/0065-opera-multiple-canvases.json";
 import { initCloverI18n } from "../../i18n";
+import { standIn } from "../../lib/inertStandIn";
+import { withoutInert } from "../../lib/testing/withoutInert";
 import { useClover } from "../../react/context";
 import { stubViewport } from "../Canvas/testing/viewport";
 import * as Clover from "../../index";
@@ -28,6 +30,8 @@ vi.mock("../../lib/renderer", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/renderer")>()),
   CanvasRenderer: vi.fn().mockImplementation(() => renderer),
 }));
+
+vi.mock("../../lib/inertStandIn", () => ({ standIn: vi.fn() }));
 
 let viewport: ReturnType<typeof stubViewport>;
 beforeEach(() => {
@@ -87,6 +91,24 @@ describe("Clover.Root and its parts", () => {
     );
     await waitFor(() => expect(renderer.setImages).toHaveBeenCalled());
     expect(shownCanvases()).toEqual([canvasIds[0]]);
+  });
+
+  // Written in place with no `id`, it was another content at each render of the page.
+  it("keeps content with no id while it says the same, and goes on where it does not", async () => {
+    const page = (name: string) => (
+      <Clover.Root
+        iiifContent={{ ...bookJson, id: undefined, label: { en: [name] } }}
+      >
+        <Clover.Label as="h1" />
+      </Clover.Root>
+    );
+    const { rerender } = render(page("The book"));
+    const title = await screen.findByRole("heading", { name: "The book" });
+    rerender(page("The book"));
+    expect(title).toBeInTheDocument();
+    rerender(page("Another"));
+    expect(title).not.toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Another" });
   });
 
   // Mat, 2026-11-06: "flush the old … the first thing. even before the load of the new resource".
@@ -246,6 +268,21 @@ describe("Clover.Root and its parts", () => {
     expect(status).toHaveAttribute("aria-atomic", "true");
   });
 
+  it("announces no place where the next resource has nothing to show (WCAG 4.1.3)", async () => {
+    const page = (content: object) => (
+      <Clover.Root iiifContent={content as never}>
+        <Clover.Items layout="pager" />
+      </Clover.Root>
+    );
+    const { container, rerender } = render(page(bookJson));
+    const said = () => container.querySelector(".clover-announcer");
+    fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+    await waitFor(() => expect(said()).toHaveTextContent(/Item 2 of/));
+    // It said "Item 1 of 0".
+    rerender(page({ ...bookJson, id: "https://example.org/none", items: [] }));
+    await waitFor(() => expect(said()).toBeEmptyDOMElement());
+  });
+
   it("points the arrows the way a right-to-left book reads", async () => {
     render(
       <Clover.Root iiifContent={rtlJson}>
@@ -370,6 +407,46 @@ describe("Clover.Root and its parts", () => {
     expect(second.currentTime).toBe(30);
     expect(play).toHaveBeenCalled();
     play.mockRestore();
+  });
+
+  // The view it left, with nothing to play, took the time for its own and let it go.
+  it("keeps a target's time for its Canvas where a host goes there in its own time", async () => {
+    let clover: ReturnType<typeof useClover>["clover"] | null = null;
+    function Spy() {
+      clover = useClover().clover;
+      return null;
+    }
+    const mixed = {
+      ...operaJson,
+      id: "https://example.org/mixed",
+      items: [bookJson.items[0], operaJson.items[1]],
+    };
+    let go = () => {};
+    /** A host that moves once the page it goes to is ready, as a router does. */
+    function Host() {
+      const [canvasId, setCanvasId] = useState<string>(canvasIds[0]);
+      return (
+        <Clover.Root
+          iiifContent={mixed as never}
+          canvasId={canvasId}
+          onCanvasChange={(id) => (go = () => setCanvasId(id))}
+        >
+          <Spy />
+          <Clover.Body />
+        </Clover.Root>
+      );
+    }
+    render(<Host />);
+    await waitFor(() => expect(renderer.setImages).toHaveBeenCalled());
+    act(() => clover!.goTo(operaJson.items[1].id, { time: 30 }));
+    expect(clover!.store.get().canvasId).toBe(canvasIds[0]);
+    act(() => go());
+    const element = await waitFor(() => {
+      expect(clover!.media.get()).not.toBeNull();
+      return clover!.media.get()!;
+    });
+    act(() => void element.dispatchEvent(new Event("loadedmetadata")));
+    expect(element.currentTime).toBe(30);
   });
 
   it("sends viewport updates through a channel, writing nothing to the store", async () => {
@@ -627,4 +704,16 @@ describe("Clover.Root and its parts", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect(() => render(<Clover.Previous />)).toThrow(/<Clover.Root>/);
   });
+});
+
+// Of what a pane or a lightbox in its layout covers (`lib/needStandIns.ts`; WCAG 2.4.3, 2.4.11).
+it("asks for what stands in for `inert` in a browser with none, and no other", async () => {
+  const { unmount } = render(<Clover.Root iiifContent={bookJson as never} />);
+  await act(() => vi.dynamicImportSettled());
+  expect(standIn).not.toHaveBeenCalled();
+  unmount();
+  withoutInert();
+  render(<Clover.Root iiifContent={bookJson as never} />);
+  await act(() => vi.dynamicImportSettled());
+  expect(standIn).toHaveBeenCalledOnce();
 });

@@ -125,6 +125,80 @@ describe("following", () => {
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 
+  // As its layout is drawn, before the Root gives the lost focus to its view.
+  it("gives focus to the control at once where it has moved, waiting no frame", () => {
+    const old = button("Hide");
+    old.focus();
+    let shown: HTMLElement = old;
+    const follow = following();
+    follow.to(() => shown);
+    old.remove();
+    shown = button("Show");
+    follow.now();
+    expect(document.activeElement).toBe(shown);
+    expect(frames.size).toBe(0);
+
+    // Done: a later draw asks for nothing.
+    shown.blur();
+    follow.now();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("waits, as the layout is drawn, for a control that has not moved or cannot take focus yet", () => {
+    const old = button("Hide");
+    let shown: HTMLElement | null = old;
+    const follow = following();
+    follow.now();
+    // Safari gives a button no focus as it is pressed.
+    follow.to(() => shown);
+    follow.now();
+    expect(document.activeElement).toBe(document.body);
+
+    old.remove();
+    shown = null;
+    follow.now();
+    expect(document.activeElement).toBe(document.body);
+
+    const moved = button("Show");
+    moved.disabled = true;
+    shown = moved;
+    follow.now();
+    frame();
+    expect(document.activeElement).toBe(document.body);
+    moved.disabled = false;
+    frame();
+    expect(document.activeElement).toBe(moved);
+  });
+
+  it("leaves focus to another where the control never comes, but for a person's own", () => {
+    const elsewhere = button("The view");
+    const follow = following();
+    const otherwise = vi.fn(() => elsewhere.focus());
+    follow.to(() => null, otherwise);
+    frame(20);
+    expect(otherwise).not.toHaveBeenCalled();
+    frame(20);
+    expect(document.activeElement).toBe(elsewhere);
+
+    const mine = button("Mine");
+    for (const put of [
+      () => mine.focus(),
+      // A press on what takes no focus, which leaves it on the page.
+      () => window.dispatchEvent(new Event("pointerdown")),
+    ]) {
+      elsewhere.blur();
+      follow.to(() => null, otherwise);
+      put();
+      frame(40);
+      mine.blur();
+    }
+    // Nor where a later follow, or the layout, takes over.
+    follow.to(() => null, otherwise);
+    follow.cancel();
+    frame(40);
+    expect(otherwise).toHaveBeenCalledTimes(1);
+  });
+
   it("listens for a press only while it waits", () => {
     const listening = new Set<unknown>();
     vi.spyOn(window, "addEventListener").mockImplementation((_, listener) => {

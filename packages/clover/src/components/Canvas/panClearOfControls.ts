@@ -62,9 +62,9 @@ export function panClearOfControls(
   ).flatMap((piece) => {
     if (piece.closest(".clover-canvas") !== figure) return [];
     // Where it comes to rest: controls shown by the focus may still be sliding in.
-    const [tx = 0, ty = 0] = (getComputedStyle(piece).translate || "")
-      .split(" ")
-      .map((length) => parseFloat(length) || 0);
+    const [, , , , tx = 0, ty = 0] = (getComputedStyle(piece).transform || "")
+      .split(",")
+      .map((part) => parseFloat(part) || 0);
     const moving = piece.getBoundingClientRect();
     const top = moving.top - ty;
     const right = moving.right - tx;

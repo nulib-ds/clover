@@ -144,10 +144,14 @@ function stubCanvas(tainted = false, drawn: unknown[] = []) {
     });
 }
 
-/** A logo that has loaded, `width` by `height`. */
-function loaded(width = 240, height = 60) {
+/** A logo that has loaded, `width` by `height`: another site's, but where one is given. */
+function loaded(
+  width = 240,
+  height = 60,
+  address = "https://example.org/logo.png",
+) {
   const image = document.createElement("img");
-  image.src = "https://example.org/logo.png";
+  image.src = address;
   Object.defineProperties(image, {
     complete: { value: true },
     naturalWidth: { value: width },
@@ -177,7 +181,22 @@ describe("paperNow", () => {
 
   it("reads a logo from its own pixels as it loads", () => {
     stubCanvas();
-    expect(paperNow(loaded())).toEqual([255, 255, 255]);
+    for (const address of ["/logo.png", "data:image/png;base64,iVBORw0KGgo="])
+      expect(paperNow(loaded(240, 60, address)), address).toEqual([
+        255, 255, 255,
+      ]);
+    // One the page asked for with CORS, and has.
+    const asked = loaded();
+    asked.crossOrigin = "anonymous";
+    expect(paperNow(asked)).toEqual([255, 255, 255]);
+  });
+
+  // WebKit says so in the console each time a page does, though it is caught.
+  it("asks for no pixels of another site's logo, which the page may not read", () => {
+    const drawn: unknown[] = [];
+    stubCanvas(true, drawn);
+    expect(paperNow(loaded())).toBe("closed");
+    expect(drawn).toEqual([]);
   });
 
   it("reads nothing of a logo that has not loaded", () => {

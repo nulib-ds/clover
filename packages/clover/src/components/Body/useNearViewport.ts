@@ -10,7 +10,8 @@ export const NEAR_VIEWPORT_MARGIN = "50%";
  * A Canvas uses it to fetch nothing — no `info.json`, tiles, video, sound or captions —
  * until a reader could see it, so a page of many stays cheap until scrolled. Anything
  * hidden (`display: none`, a closed tab) never intersects, so it waits until shown.
- * Without IntersectionObserver, everything loads at once, as before.
+ * Without IntersectionObserver, everything loads at once, as before; a server says no, as
+ * the browser's first draw does, or React would find that its page doesn't match.
  *
  * `root` measures it against a box that scrolls it instead (a slider), the margin ahead
  * of that box's edges: against the screen, the box clips what it holds, and its next
@@ -22,7 +23,9 @@ export function useNearViewport(
   root: Element | null = null,
 ): boolean {
   const [near, setNear] = useState(
-    () => typeof IntersectionObserver === "undefined",
+    () =>
+      typeof window !== "undefined" &&
+      typeof IntersectionObserver === "undefined",
   );
 
   useEffect(() => {

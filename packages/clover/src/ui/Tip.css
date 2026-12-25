@@ -16,8 +16,11 @@
  * dismissed by Escape (`data-tip-hidden`), and kept until the pointer or focus leaves.
  */
 
-/* No specificity: a control positioned already (the thumbnails' arrows) stays so. */
-:where(:has(> .clover-tip)) {
+/*
+ * What holds one (`ui/Tip.tsx`). No specificity: a control positioned already (the
+ * thumbnails' arrows) stays so.
+ */
+:where([data-clover-tip]) {
   position: relative;
 }
 
@@ -26,7 +29,11 @@
   z-index: 4;
   bottom: calc(100% + var(--clover-space-xs));
   left: 50%;
-  translate: -50% 0;
+  /*
+   * Placed and moved in from an edge by one `transform`: a family placed another way gives
+   * the whole of it, its place and `--clover-tip-shift`.
+   */
+  transform: translateX(calc(-50% + var(--clover-tip-shift, 0px)));
   display: block;
   padding: var(--clover-space-2xs) var(--clover-space-xs);
   border-radius: var(--clover-radius, 3px);
@@ -40,14 +47,28 @@
   max-width: var(--clover-tip-room, none);
   white-space: normal;
   overflow-wrap: anywhere;
-  /* On top of its family's `translate`, whatever that is. */
-  transform: translateX(var(--clover-tip-shift, 0px));
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
   transition:
     opacity 120ms ease,
     visibility 0s linear 120ms;
+}
+
+/*
+ * Out of sight it has no size, once it has faded: laid out past the window's edge, from a
+ * control beside it, it would make the page scroll across (WCAG 1.4.10). Over the place
+ * its family gives it (`!important`), and gone at once as its control is pointed at or
+ * focused, or its hotspot is the active one, as it is then measured (`ui/Tip.tsx`). By its
+ * corner, which is by its control: Safari on an iPhone scrolls to the point it is, too.
+ */
+:where(:not(:hover, :focus-within, [data-active="true"])) > .clover-tip {
+  transform: scale(0) !important;
+  transform-origin: 0 0;
+  transition:
+    opacity 120ms ease,
+    visibility 0s linear 120ms,
+    transform 0s 120ms;
 }
 
 /*
@@ -190,7 +211,7 @@ button.clover-canvas-more-step[data-step="prev"] > .clover-tip,
   > [data-button="panel"][data-side="start"]
   > .clover-tip {
   inset-inline: 0 auto;
-  translate: none;
+  transform: translateX(var(--clover-tip-shift, 0px));
 }
 
 /* …and at its end (the media transport's end is its own group, the bar's last). */
@@ -210,7 +231,7 @@ button.clover-canvas-placeholder-toggle > .clover-tip,
 .clover-transcript-languages > .clover-transcript-language > .clover-tip,
 button.clover-contents-toggle > .clover-tip {
   inset-inline: auto 0;
-  translate: none;
+  transform: translateX(var(--clover-tip-shift, 0px));
 }
 
 /*
@@ -236,7 +257,7 @@ button.clover-contents-toggle > .clover-tip {
   top: 50%;
   bottom: auto;
   inset-inline: calc(100% + var(--clover-space-xs)) auto;
-  translate: 0 -50%;
+  transform: translate(var(--clover-tip-shift, 0px), -50%);
   cursor: default;
 }
 

@@ -152,27 +152,31 @@ describe("paintedImages", () => {
   });
 
   it("crops a SpecificResource to its Image API region", () => {
-    const canvas: IIIFCanvas = {
-      id: "c",
-      width: 1000,
-      height: 1000,
-      items: [
-        {
-          items: [
-            {
-              motivation: "painting",
-              body: {
-                type: "SpecificResource",
-                source: { id: "https://example.org/i.jpg", type: "Image" },
-                selector: { type: "ImageApiSelector", region: "0,0,500,500" },
+    const regionOf = (region: unknown) =>
+      paintedImages({
+        id: "c",
+        width: 1000,
+        height: 1000,
+        items: [
+          {
+            items: [
+              {
+                motivation: "painting",
+                body: {
+                  type: "SpecificResource",
+                  source: { id: "https://example.org/i.jpg", type: "Image" },
+                  selector: { type: "ImageApiSelector", region },
+                },
+                target: "c",
               },
-              target: "c",
-            },
-          ],
-        },
-      ],
-    };
-    expect(paintedImages(canvas)[0].region).toBe("0,0,500,500");
+            ],
+          },
+        ],
+      })[0].region;
+    expect(regionOf("0,0,500,500")).toBe("0,0,500,500");
+    // What is no text names no region: all of the image, never a view that broke.
+    for (const region of [5, [0, 0, 500, 500], { x: 0 }])
+      expect(regionOf(region)).toBeUndefined();
   });
 
   it("turns an image as its Image API selector's rotation says (Cookbook 0040)", () => {
@@ -584,5 +588,27 @@ describe("startingChoices", () => {
   it("leaves it on its first where every item is disabled", () => {
     canPlay.mockImplementation(() => "");
     expect(startingChoices(findChoices(items(choiceAv)))).toEqual({});
+  });
+
+  // A Canvas offers no PDF, and a PDF's view each of its own (Mat, 2026-12-21).
+  it("starts on what its view offers, where the view says", () => {
+    const group = {
+      key: "k",
+      canvasId: "c",
+      items: [
+        { type: "Text", format: "application/pdf", language: "it" },
+        { type: "Image", format: "image/jpeg", language: "en" },
+        { type: "Text", format: "application/pdf", language: "en" },
+      ],
+    };
+    const image = (item: { type?: string }) => item.type === "Image";
+    expect(startingChoices([group], undefined, image)).toEqual({ k: 1 });
+    // A language only what is not offered is in decides nothing.
+    expect(startingChoices([group], "it", image)).toEqual({ k: 1 });
+    expect(startingChoices([group], "it", () => true)).toEqual({});
+    expect(startingChoices([group], "en", () => true)).toEqual({ k: 1 });
+    // The one a view does not offer is never where it starts.
+    const pdf = (item: { type?: string }) => item.type === "Text";
+    expect(startingChoices([group], "en", pdf)).toEqual({ k: 2 });
   });
 });

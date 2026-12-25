@@ -28,6 +28,7 @@ import {
 import { useLandmarkName } from "../../i18n/useContainerName";
 import { languageProps } from "../../i18n/direction";
 import { useIsomorphicLayoutEffect } from "../../hooks/useIsomorphicLayoutEffect";
+import { hasFocus, useKeptFocus, viewIn } from "../../hooks/useKeptFocus";
 import { useFloatsChain } from "../Split/useFloats";
 
 /*
@@ -436,17 +437,46 @@ export const Panel = forwardRef<HTMLElement, PanelProps>(function Panel(
    * them, its close button and Escape put its own pane away, as a template's panel does.
    */
   const chain = useFloatsChain(element);
-  const shows = tabs.length > 0;
+  /*
+   * Open over the others, with none of its sections, it keeps its close button while the
+   * next resource loads, which may have some again: what holds it is never open and empty,
+   * with nothing in it to take focus or to put it away by (WCAG 2.1.1, 2.4.3).
+   */
+  const loading = useCloverSelector((state) => state.status === "loading");
+  const shows =
+    tabs.length > 0 ||
+    (loading &&
+      Boolean(
+        element.current?.closest('[data-float="over"][data-open="true"]'),
+      ));
+  const floater = chain[0]?.floats.floaters.get(chain[0].pane);
   useIsomorphicLayoutEffect(() => {
-    if (!shows) return;
+    /*
+     * With none left, and none to come, the pane a Split floats for it goes with them, where
+     * it holds nothing else: open, it would keep the Body out of reach for nothing.
+     */
+    if (!shows) return floater?.leave(clover.body.get());
     const stops = chain.flatMap(({ floats, pane }, index) => [
       floats.hold(pane, "panel"),
       // Its own pane's close button is the Panel's.
       ...(index ? [] : [floats.hold(pane, "closer")]),
     ]);
     return () => stops.forEach((stop) => stop());
+    // `floater` as they go: the pane it was in, which it finds no more once they have.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chain, shows]);
-  const floating = chain[0]?.floats.floaters.get(chain[0].pane)?.close;
+  /*
+   * As the last of its sections goes, focus in it goes to the Root's Body, never to the page
+   * (WCAG 2.4.3). With the resource, the Body would see to it (`useRootFocus`); a section may
+   * go with its view too, or as its annotations turn out to be none.
+   */
+  useKeptFocus(
+    [shows],
+    hasFocus(element.current),
+    () => viewIn(clover.body.get()),
+    true,
+  );
+  const floating = floater?.close;
   /*
    * A page's `onClose` is told first, and the pane put away after it, unless it answers
    * `false`, as `<clover-panel>` does where the page cancels its `clover-close`.
@@ -459,7 +489,7 @@ export const Panel = forwardRef<HTMLElement, PanelProps>(function Panel(
       : (onClose ?? floating);
   const escapes = closeOnEscape || Boolean(floating);
 
-  if (!tabs.length) return null;
+  if (!shows) return null;
 
   const close = () => {
     const panel = element.current;
@@ -517,22 +547,24 @@ export const Panel = forwardRef<HTMLElement, PanelProps>(function Panel(
           <Tip label={t("informationPanelClose")} />
         </button>
       )}
-      <InPanelContext.Provider
-        value={tabs.some((section) => section.value === "about")}
-      >
-        <Sections
-          items={tabs}
-          layout={layout}
-          value={value !== undefined ? value : own}
-          onValueChange={(next) => {
-            if (value === undefined) setOwn(next);
-            onValueChange?.(next);
-          }}
-          label={t("informationPanelTabs")}
-          labelLang={langOf("informationPanelTabs")}
-          headingLevel={headingLevel}
-        />
-      </InPanelContext.Provider>
+      {tabs.length > 0 && (
+        <InPanelContext.Provider
+          value={tabs.some((section) => section.value === "about")}
+        >
+          <Sections
+            items={tabs}
+            layout={layout}
+            value={value !== undefined ? value : own}
+            onValueChange={(next) => {
+              if (value === undefined) setOwn(next);
+              onValueChange?.(next);
+            }}
+            label={t("informationPanelTabs")}
+            labelLang={langOf("informationPanelTabs")}
+            headingLevel={headingLevel}
+          />
+        </InPanelContext.Provider>
+      )}
     </Tag>
   );
 });

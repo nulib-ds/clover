@@ -55,7 +55,9 @@ schedule excuses a failure.
   level from the part around them and never skip one. No heading is ever past `h6`, and
   none is capped there either: a title that would be an `h7` is no heading, and names the
   group it heads instead (`ui/heading.ts`; Mat, 2026-10-21), since an `aria-level` past 6
-  reads as 2 in JAWS, and in TalkBack with Chrome.
+  reads as 2 in JAWS, and in TalkBack with Chrome. The headings a PDF is tagged with go by
+  the `headingLevel` of what shows it (a Body, a Canvas, a `Pdf`), its first level there, and
+  by the same rule past `h6` (2026-12-24).
 - Mark each word of Clover's interface language (its control labels, section titles and
   announcements), never a container (3.1.2). An element that shows one, or is named by one, carries `lang={langOf(key)}`. A container's name in
   another language is a hidden element's, reached through `aria-labelledby`
@@ -91,9 +93,13 @@ schedule excuses a failure.
   (`build/browsers.mjs`): a hidden input lies over its control and draws the ring itself,
   and what a row or a code shows by its look is a `data-*` state on it, never found
   through `:has()` (`AGENTS.md`, "Focus never needs `:has()`"). A view's ring lies over
-  its picture, in forced colors too ("A view's ring lies over what it shows"). Every
-  radio's arrow keys are Clover's (`ui/radioKeys.ts`), as Safari shows no focus its own
-  arrow keys move (`AGENTS.md`, "Radios that choose").
+  its picture, in forced colors too ("A view's ring lies over what it shows"). A ring is
+  behavior, not look, so base.css alone, which has none of Clover's look, keeps each one
+  whole (2026-12-23): where a box would cut the browser's own, inside its edge, a dark edge
+  and a light band in the page's two colors (`CanvasText`, `Canvas`), never the accent
+  (`FOCUSED_VIEWS`, `build/tiers.mjs`). Every radio's arrow keys are Clover's
+  (`ui/radioKeys.ts`), as Safari shows no focus its own arrow keys move (`AGENTS.md`,
+  "Radios that choose").
 - A box that scrolls is no Tab stop where it always holds stops of its own, and is one
   while it scrolls where it may hold words alone, with a role, a name and the focus ring
   (2.1.1, 2.4.7): browsers disagree on which boxes are stops by themselves (`AGENTS.md`, "A
@@ -118,14 +124,14 @@ schedule excuses a failure.
   enlarges text enlarges Clover with it.
 - **Controls inherit too.** Browsers give buttons, inputs, selects and textareas their own
   font. One rule in `src/styles/scale.css` hands them the page's inside a Root, Canvas,
-  Timeline, Scene, Items or Map
+  Timeline, Scene, `Pdf`, Items or Map
   (`:where(...) :where(button, input, select, textarea) { font: inherit }`). A ReadMore
   on its own, or a Summary on its own that runs long, is outside it, so its button keeps
   the browser's font. The rule is type, so it ships in styles.css alone: with base.css,
   controls take whatever font the page gives them. It has no specificity, so any part's
   own size wins.
 - **A root is never wider than what holds it.** A Root (a template's too), and a Canvas,
-  Timeline, Scene, Items or Map by itself, takes `min-inline-size: 0`
+  Timeline, Scene, `Pdf`, Items or Map by itself, takes `min-inline-size: 0`
   (`src/styles/scale.css`, no specificity, so a page's own minimum wins), and so does its
   element (`ELEMENT_CSS`, `src/web-components/base.ts`): in a page's grid track or flex
   row it is as wide as the track, never as wide as what it holds, so a narrow page never
@@ -171,7 +177,13 @@ schedule excuses a failure.
   its Bodies sit on). What covers other content is on Clover's background,
   `--clover-color-secondary`, which a page sets to its own ground: a drawer over the
   rest, a menu or popup, the map laid over Document's pages, and what holds in view over
-  a scrolling list (an accordion's headings, Search's and the Transcript's find fields).
+  a scrolling list (an accordion's headings, Search's and the Transcript's find fields). A
+  PDF's pages are white on a page of any colors, as the file has them; in forced colors, one
+  that has words takes the system's (WCAG 1.4.3).
+- **What Print makes is paper** (2026-12-23). Its view is a document of its own, in a tab of
+  its own, and takes nothing from the page's theme: black on white, in light and dark alike,
+  sans-serif, at the browser's own size, its spaces the scale's, written out, as none of
+  Clover's stylesheets is in it (`Download/print.ts`).
 - **No shadow root.** Clover's web components render into their own children, light DOM,
   as its React parts render into the page: the page's CSS reaches every part, its font,
   size and custom properties with it, Clover's rules stay in `@layer clover` under the
@@ -239,8 +251,10 @@ from it (§3). No part or template gives it a value of its own (`scale.test.ts`)
 
 - "Below the cluster": `calc(var(--clover-canvas-controls-inset) + var(--clover-control) + var(--clover-space-s))`.
   That is the cluster's inset, one control and the gap after it. The caption box, the
-  place box and the menus the cluster opens sit there, or beside it on a short Body. In
-  full screen the navigator sits as far down, under the way out of it.
+  place box and the menus the cluster opens sit there, or beside it on a short Body. A PDF's
+  first page starts there, by the cluster's own height, measured
+  (`--clover-canvas-controls-height`). In full screen the navigator sits as far down, under
+  the way out of it.
 - `--clover-transport-room` (`Canvas.css`, on `.clover-canvas`) is what the media bar
   takes up: the bar (one control, or its measured height once it wraps,
   `--clover-transport-bar-height`), the seek row (`l`), `xs` between them, the bar's
@@ -301,7 +315,18 @@ Worked examples, from the top of the Viewer down:
   (`--clover-canvas-controls-inset`, `m` on a small screen), with its buttons `xs` apart.
   Each is one `--clover-control`. An image's placeholder toggle takes a control's place in
   the cluster, `xs` from the next; a recording's is Play, `2xl` across, in the middle of
-  its still.
+  its still. A PDF's cluster starts with the page's place ("3 / 137"), on the controls' own
+  fill: as tall as they are, and as wide as its widest, so nothing beside it moves as the
+  pages pass. A row with no room for it leaves it out whole.
+- **A PDF**: its pages in one column, `s` apart, each as wide as the Body until it is zoomed.
+  They start under the taller of its own row of controls and what the layout has at the
+  view's top start, and in Document's full viewer end above the way back and the pager,
+  `s` clear of each. Clover gives a page no look of its own: a link in it looks as the PDF
+  has it, its border or none, and a selection is the accent at 35%, the page's own words
+  showing through, as over the text in a picture. A picture that can't be read, or a page
+  that can't be painted, is said in the look of a Body's own note
+  (`BodyUnloadable`), `xs` under its page or, where the picture was the whole page, over it, in
+  the middle of what is in view.
 - **The media bar**: `l` in from the Body's sides and bottom
   (`--clover-canvas-controls-inset`, `m` on a small screen), with `xl` of scrim above.
   The seek row is `xs` over the bar, since they are one control. The bar's controls are
@@ -395,7 +420,7 @@ The stylesheet's size is part of the design.
 
   | Family               | Where              | Members                                                                                                                           |
   | -------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-  | Round controls       | `ui/Button.css`    | the Canvas's cluster, the media transport, Items' arrows, `Previous` and `Next` (Items' pager), the Panel's close                 |
+  | Round controls       | `ui/Button.css`    | the Canvas's cluster and a PDF's, the media transport, Items' arrows, `Previous` and `Next` (Items' pager), the Panel's close     |
   | Field pills          | `ui/FieldPill.css` | Search's and the Transcript's find: the pill, what its query found, Clear and the submit                                          |
   | Rows and their lists | `Panel.css`        | annotations, Ranges, cues, search hits, places on the map (a Range's toggle takes their tint under the pointer)                   |
   | Disclosures          | `ui/Chevron.css`   | a section's button (a tab, or a box's heading), a Contents entry's toggle: their chevron and focus ring                           |
@@ -426,8 +451,8 @@ The stylesheet's size is part of the design.
   of the controls from them, and captions lift by the same number. Never repeat the
   state's selector per piece.
 - **The controls wait as long for a finger as for a mouse** (WCAG 2.2.1). A picture's
-  controls stay in sight (Mat, 2026-11-01), and so do a sound's; a video's and a Scene's
-  come and go. A mouse, or a pen that hovers, shows those by moving, and they fade after
+  controls stay in sight (Mat, 2026-11-01), and so do a sound's and a PDF's; a video's and a
+  Scene's come and go. A mouse, or a pen that hovers, shows those by moving, and they fade after
   `hideDelay`. Resting on one of them holds them (`:hover`, WCAG 1.4.13), only where a
   pointer hovers (`@media (hover: hover)`), as Safari on iOS keeps `:hover` on what a
   finger last pressed. A finger, or a pen that does not hover, has the same wait, 3
@@ -443,7 +468,7 @@ The stylesheet's size is part of the design.
   zoom back out: at the largest zoom, a click, a double click or a double tap goes home
   (WCAG 2.5.1).
 - **The viewport lies beneath everything else in the figure**: `z-index: -1` in an
-  isolated figure, inline, never in the stylesheet (`CanvasView`, `SceneView`). The
+  isolated figure, inline, never in the stylesheet (`CanvasView`, `SceneView`, `PdfView`). The
   controls, in the flow or positioned, then take their own presses with or without the
   stylesheet (WCAG 2.5.8).
 - **A hotspot is as large as its region**, however small: a line of OCR can be a few
@@ -466,7 +491,10 @@ The stylesheet's size is part of the design.
   struck through while the page is hidden. Any new toggle takes the bar, or a glyph whose
   shape changes with its state.
 - **`button.x`, not `.x`.** One class ties with a reset's `[type="button"]`. The element
-  type breaks the tie whichever stylesheet loads last.
+  type breaks the tie whichever stylesheet loads last. A PDF's Open is a link among the
+  buttons, `a.clover-canvas-button`, and looks as they do: its glyph takes the controls'
+  color itself, as a page's own color for its links comes before the one it would inherit
+  (WCAG 1.4.11).
 - **Everything is in `@layer clover`**, so a page's own unlayered rules win, a reset's
   included (but for the Map's `!important` ones, a filled window's place and size and an
   open ReadMore's text, §1). Where a reset removes a look that
@@ -480,12 +508,16 @@ Some values are not space between things, and stay as they are:
 
 - **Dimensions**: the Body's height (`--clover-body-height`), panel widths and their
   bounds, thumbnail heights, menu widths, and a target's minimum size (24px, in CSS px
-  as WCAG 2.5.8 measures it, such as the link lists' `min-block-size`). Use the scale
+  as WCAG 2.5.8 measures it, such as the link lists' `min-block-size`, and that of Print, a
+  button that looks as the files beside it in Download's list do). Use the scale
   where a dimension is really a space; the navigator, for example, is a golden
   rectangle, `2xl + xl` by `2xl`.
 - **Hairlines**: a border or outline that shows, and each band of a focus ring, at most
-  4px. A ring of several bands runs deeper: the viewport's, the player's and the map's
-  are 7px. A slider's thumb is 12px (`--clover-transport-thumb`), and its rail `xs` tall
+  4px. A ring of several bands runs deeper: the viewport's, the player's, the map's and a
+  PDF's column's are 7px. A link in a PDF is ringed outside its box, round each line it
+  runs over, in the same three colors but 4px in all, so none of it covers the link's
+  words, and as wide however far in the page is (`.clover-pdf-link-ring`). A slider's
+  thumb is 12px (`--clover-transport-thumb`), and its rail `xs` tall
   (`--clover-transport-track`; Mat, 2026-10-28), a size on the scale.
 - **Motion**: the controls leave on `--clover-controls-leave` (180ms, accelerating
   away), tucked `--clover-controls-tuck` (`s`) toward their edges, and come back on
@@ -500,8 +532,9 @@ Some values are not space between things, and stay as they are:
   the Body go by the Body, not the window: container queries on it
   (`.clover-canvas-media`), or, for a Scene's tools and pad, its size as the Scene
   measures it (`data-compact`, under 32rem wide or 24rem tall, gives them smaller cells). An
-  inset that steps on a small screen goes by the window instead (`width < 31rem`, once,
-  on `:root`, §2), so every part, and a template's pieces beside them, step at once (Mat,
+  inset that steps on a small screen goes by the window instead (under 31rem, once, on
+  `:root`, §2; `not all and (min-width: 31rem)`, as Clover's oldest browsers read no range in
+  a media query), so every part, and a template's pieces beside them, step at once (Mat,
   2026-10-31: "at smaller viewports"). So does About's thumbnail, over its label rather
   than beside it under a 24rem window (Mat, 2026-12-05), as About's width there is a
   phone's less a floating pane's strip.
@@ -522,8 +555,8 @@ Some values are not space between things, and stay as they are:
 5. A control that shows an icon alone gets a popover (§7).
 6. Each declaration lands in a tier of its own (`build/tiers.mjs`): base.css, the
    structure; spacing.css, the margins, paddings and gaps; the rest is the look, in
-   styles.css and templates.css, and for a recording, a Scene, a map or a vertical slider
-   in the sheet that loads with its code. A new property goes in its tier's list.
+   styles.css and templates.css, and for a recording, a Scene, a PDF, a map or a vertical
+   slider in the sheet that loads with its code. A new property goes in its tier's list.
    Something positioned over other content and filled is a surface (`SURFACES`), or
    needs none (`UNDERLAID`); something over the picture that lets it show through is
    `SEE_THROUGH`; a bar a press drags shows in the text's color, and keeps the room

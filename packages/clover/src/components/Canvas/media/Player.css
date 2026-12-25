@@ -39,7 +39,7 @@
 
 .clover-canvas[data-player] > .clover-canvas-controls > * {
   opacity: 1;
-  translate: none;
+  transform: none;
 }
 
 /*
@@ -93,7 +93,10 @@
   /* The artwork's height: what the room leaves it, up to its widest (12rem). */
   --clover-player-art-height: max(
     0px,
-    calc(100cqb - var(--clover-player-top) - var(--clover-player-bottom))
+    calc(
+      var(--clover-box-height, 100cqb) - var(--clover-player-top) -
+        var(--clover-player-bottom)
+    )
   );
   position: absolute;
   inset: 0;
@@ -146,15 +149,24 @@
     var(--clover-player-dark) 61.8%,
     #0000
   );
+  --clover-player-tint: color-mix(
+    in srgb,
+    var(--clover-color-accent, #0065c3) 23.6%,
+    var(--clover-player-dark)
+  );
   position: absolute;
   inset: 0;
   z-index: -1;
   overflow: hidden;
   isolation: isolate;
-  background-color: color-mix(
-    in srgb,
-    var(--clover-color-accent, #0065c3) 23.6%,
-    var(--clover-player-dark)
+  /*
+   * Mixed colors are laid over the player's dark here and below, not in place of it, so a
+   * browser without `color-mix()` keeps a ground its white words show on (WCAG 1.4.3).
+   */
+  background-color: var(--clover-player-dark);
+  background-image: linear-gradient(
+    var(--clover-player-tint),
+    var(--clover-player-tint)
   );
 }
 
@@ -196,7 +208,8 @@
   position: absolute;
   inset: 0;
   z-index: 2;
-  background:
+  background-color: var(--clover-player-dark);
+  background-image:
     radial-gradient(
       61.8% 76.4% at 0% 100%,
       var(--clover-player-shade),
@@ -207,7 +220,7 @@
       var(--clover-player-shade),
       #0000 100%
     ),
-    var(--clover-player-depth);
+    linear-gradient(var(--clover-player-depth), var(--clover-player-depth));
   mix-blend-mode: multiply;
 }
 
@@ -238,7 +251,7 @@
   overflow: hidden;
   width: min(
     calc(var(--clover-player-art-height) * var(--clover-player-art-ratio, 1)),
-    40cqi,
+    0.4 * var(--clover-box-width, 100cqi),
     12rem
   );
   aspect-ratio: var(--clover-player-art-ratio, 1);
@@ -344,7 +357,7 @@
 @container (max-height: 24rem) {
   .clover-canvas-player {
     --clover-player-room: calc(
-      100cqb - 2 * var(--clover-canvas-controls-inset)
+      var(--clover-box-height, 100cqb) - 2 * var(--clover-canvas-controls-inset)
     );
     --clover-player-art-height: clamp(
       var(--clover-player-art-least, 7.416rem),
@@ -372,7 +385,7 @@
     align-self: end;
     width: min(
       calc(var(--clover-player-art-height) * var(--clover-player-art-ratio, 1)),
-      38.2cqi,
+      0.382 * var(--clover-box-width, 100cqi),
       12rem
     );
   }
@@ -448,6 +461,14 @@
       .clover-canvas-transport-bar:has([aria-expanded="true"], :focus-visible)
     ) {
     z-index: 4;
+  }
+
+  /* Where `:has()` is not read (`Transport.css`). */
+  @supports not selector(:has(*)) {
+    .clover-canvas-player
+      .clover-canvas-transport-bar:is(:hover, :focus-within) {
+      z-index: 4;
+    }
   }
 
   .clover-canvas-player-title,

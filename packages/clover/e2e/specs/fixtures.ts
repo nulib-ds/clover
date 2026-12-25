@@ -17,6 +17,9 @@ const FIXTURES = resolve(__dirname, "../../src/fixtures/iiif-cookbook");
 const MOCKS = resolve(__dirname, "../../src/fixtures/mocks");
 const MOCKS_URL = "https://clover.iiif.library.northwestern.edu/mocks/";
 
+/** The package's test PDFs, as `https://fixtures.test/pdf/<name>.pdf`. */
+const PDFS = resolve(__dirname, "../../src/fixtures");
+
 /**
  * A 64 × 64 gray PNG, for every image any part asks for. Whole and valid: Firefox found
  * the one before corrupt ("Image corrupt or truncated."), and sent an `error` for it now
@@ -26,6 +29,22 @@ const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAS0lEQVR42u3PMQ0AAAwDoEqv9ErYvQQckD4XAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAYHLAB8+AWnmfUycAAAAAElFTkSuQmCC",
   "base64",
 );
+
+/** Once nothing is easing: words that fade in as they first show have their own color by then. */
+export const eased = (page: Page) =>
+  page.evaluate(async () => {
+    // Never what turns for good, or goes by a scroll.
+    const easing = () =>
+      document
+        .getAnimations()
+        .filter(
+          ({ playState, effect }) =>
+            playState === "running" &&
+            Number.isFinite(effect?.getComputedTiming().endTime),
+        );
+    while (easing().length)
+      await Promise.allSettled(easing().map(({ finished }) => finished));
+  });
 
 /**
  * A Manifest of `count` image Canvases, each with its own (routed) image service; and on
@@ -103,7 +122,53 @@ export function manifestOf(count: number, commented: number[] = []) {
 }
 
 /**
- * Serve the page's IIIF entirely from disk: fixtures by name, any image service's
+ * A Manifest of the views `names` gives, in their order, as
+ * `https://fixtures.test/views/page,tagged,page.json`: `page` a picture of `manifestOf`'s,
+ * and any other a PDF by its file's name (`src/fixtures/pdf`), its Canvas named by it and
+ * the size of an A4 sheet in points, as the `pdf` mock's is.
+ */
+export function viewsOf(names: string[]) {
+  const pictures = manifestOf(names.length);
+  return {
+    ...pictures,
+    id: `https://fixtures.test/views/${names.join(",")}.json`,
+    label: { en: [`Views: ${names.join(", ")}`] },
+    items: pictures.items.map((picture, index) => {
+      const name = names[index];
+      if (name === "page") return picture;
+      const canvas = `https://fixtures.test/views/${name}/canvas`;
+      return {
+        id: canvas,
+        type: "Canvas",
+        label: { en: [name] },
+        width: 595,
+        height: 842,
+        items: [
+          {
+            id: `${canvas}/page`,
+            type: "AnnotationPage",
+            items: [
+              {
+                id: `${canvas}/page/1`,
+                type: "Annotation",
+                motivation: "painting",
+                body: {
+                  id: `https://fixtures.test/pdf/${name}.pdf`,
+                  type: "Text",
+                  format: "application/pdf",
+                },
+                target: canvas,
+              },
+            ],
+          },
+        ],
+      };
+    }),
+  };
+}
+
+/**
+ * Serve the page's IIIF entirely from disk: fixtures and PDFs by name, any image service's
  * `info.json` as a tiled level 0 service of 4096 × 4096 (so there is room to zoom, as
  * with a real image), and every image and tile as a small PNG. Returns the requests
  * made, to look at their headers.
@@ -113,12 +178,14 @@ export async function serveIIIF(page: Page): Promise<Request[]> {
   await page.route("https://fixtures.test/**", async (route) => {
     requests.push(route.request());
     const name = new URL(route.request().url()).pathname.slice(1);
+    const isPdf = name.endsWith(".pdf");
     const generated = /^generated\/(\d+)(?:-commented-([\d,]+))?\.json$/.exec(
       name,
     );
+    const views = /^views\/([\w,-]+)\.json$/.exec(name);
     await route.fulfill({
       status: 200,
-      contentType: "application/json",
+      contentType: isPdf ? "application/pdf" : "application/json",
       headers: {
         // The harness's own origin (React 18 and 19 run on different ports).
         "Access-Control-Allow-Origin":
@@ -133,7 +200,9 @@ export async function serveIIIF(page: Page): Promise<Request[]> {
               generated[2]?.split(",").map(Number) ?? [],
             ),
           )
-        : readFileSync(resolve(FIXTURES, name), "utf8"),
+        : views
+          ? JSON.stringify(viewsOf(views[1].split(",")))
+          : readFileSync(resolve(isPdf ? PDFS : FIXTURES, name)),
     });
   });
   await page.route(/^https?:\/\/(?!localhost)[^/]+\/.*/, async (route) => {

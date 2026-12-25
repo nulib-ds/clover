@@ -21,6 +21,7 @@ export { handleMethodDocs as HANDLE } from "./canvas";
 import { body, bodyDocs } from "./body";
 import { items, itemsDocs } from "./items";
 import { label, labelDocs } from "./label";
+import { pdf, pdfDocs } from "./pdf";
 import {
   homepage,
   homepageDocs,
@@ -129,6 +130,7 @@ const ALL: [ElementSpec, ElementDocs][] = [
   [canvas, canvasDocs],
   [timeline, timelineDocs],
   [scene, sceneDocs],
+  [pdf, pdfDocs],
   [tip, tipDocs],
   [readMore, readMoreDocs],
   [inset, insetDocs],
@@ -178,6 +180,7 @@ export const SPECS: readonly ElementSpec[] = [
   canvas,
   timeline,
   scene,
+  pdf,
   tip,
   readMore,
   inset,

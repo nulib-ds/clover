@@ -38,10 +38,10 @@ import { type Blend, READ_WAIT, blendCode, loadBlend } from "./loadBlend";
  */
 
 /**
- * Told once a logo drawn for a provider has failed to load and left the page, so the
- * provider can see whether it still shows anything (`ProviderItem`).
+ * Told where a provider has no logo to draw, and once one drawn for it has failed to load,
+ * so `Provider` can see whether it shows anything.
  */
-const LogoFailed = createContext<(() => void) | null>(null);
+const NoLogo = createContext<((lacks: true) => void) | null>(null);
 
 /** Whether an element shows anything: words, or a picture of some kind. */
 const showsAnything = (element: Element) =>
@@ -56,9 +56,14 @@ const isAgent = (value: unknown): value is Json =>
     (key) => asArray((value as Json)[key]).length > 0,
   );
 
-/** A logo worth drawing: an image with an address. */
-const isImage = (value: unknown): value is Json =>
-  Boolean(value) && typeof (value as Json).id === "string";
+/**
+ * A logo worth drawing: an image with an address, never a script's or an empty one, which
+ * React warns of and no browser loads.
+ */
+const isImage = (value: unknown): value is Json => {
+  const id = (value as Json | null)?.id;
+  return typeof id === "string" && !/^\s*((java|vb)script:|$)/i.test(id);
+};
 
 /**
  * An Agent's homepage: the first by an address Clover follows (`followable`), and its
@@ -121,12 +126,34 @@ export function Provider({
     undefined,
   );
   const language = useOptionalClover()?.language;
+  const list = useRef<HTMLUListElement>(null);
+  // Whether a logo is missing. From then on a provider that shows nothing is hidden, never
+  // an empty link, a tab stop with no name (WCAG 2.4.4, 4.1.2), and so is a list of none
+  // (`Provider.css`); judged again as what it holds changes, or comes late.
+  const [lacks, setLacks] = useState(false);
+  useIsomorphicLayoutEffect(() => {
+    const element = lacks && list.current;
+    if (!element) return;
+    const look = () => {
+      for (const item of element.children as HTMLCollectionOf<HTMLElement>)
+        item.style.display = showsAnything(item) ? "" : "none";
+      element.toggleAttribute("data-empty", !showsAnything(element));
+    };
+    look();
+    const watching = new MutationObserver(look);
+    watching.observe(element, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    return () => watching.disconnect();
+  });
   const agents = asArray(value !== undefined ? value : fromRoot).filter(
     isAgent,
   );
   if (!agents.length) return null;
   return (
-    <ul className={join("clover-provider", className)} {...rest}>
+    <ul ref={list} className={join("clover-provider", className)} {...rest}>
       {agents.map((agent, index) => {
         const homepage = link ? homepageOf(agent) : undefined;
         // Its name beside its logo names it, so the logo is then drawn only.
@@ -138,66 +165,29 @@ export function Provider({
           </>
         );
         return (
-          <ProviderItem
-            key={agent.id ?? index}
-            agent={agent}
-            homepage={homepage}
-          >
-            {drawn}
-          </ProviderItem>
+          <li key={agent.id ?? index} className="clover-provider-agent">
+            <ProviderContext.Provider value={agent}>
+              <NoLogo.Provider value={setLacks}>
+                {homepage ? (
+                  <a
+                    href={homepage.id}
+                    // In a tab of its own, as the other links away from the viewer open.
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    hrefLang={homepage.hrefLang}
+                    className="clover-provider-link"
+                  >
+                    {drawn}
+                  </a>
+                ) : (
+                  <span className="clover-provider-content">{drawn}</span>
+                )}
+              </NoLogo.Provider>
+            </ProviderContext.Provider>
+          </li>
         );
       })}
     </ul>
-  );
-}
-
-/**
- * One provider: what `Provider` draws for it, linked to its homepage when it has one. A
- * logo in it that fails to load draws nothing (`LogoImage`); if nothing is left to show,
- * the provider draws nothing either, never an empty link, a tab stop with no name (WCAG
- * 2.4.4, 4.1.2), and a list left with none is hidden (`Provider.css`).
- */
-function ProviderItem({
-  agent,
-  homepage,
-  children,
-}: {
-  agent: Json;
-  homepage: { id: string; hrefLang?: string } | undefined;
-  children: React.ReactNode;
-}) {
-  // Its link, or its span where it has no homepage.
-  const content = useRef<HTMLAnchorElement & HTMLSpanElement>(null);
-  // The provider it was emptied for: another, given in its place, is drawn afresh.
-  const [emptied, setEmptied] = useState<Json | null>(null);
-  const failed = useCallback(() => {
-    if (content.current && !showsAnything(content.current)) setEmptied(agent);
-  }, [agent]);
-  if (emptied === agent) return null;
-  return (
-    <li className="clover-provider-agent">
-      <ProviderContext.Provider value={agent}>
-        <LogoFailed.Provider value={failed}>
-          {homepage ? (
-            <a
-              ref={content}
-              href={homepage.id}
-              // In a tab of its own, as the other links away from the viewer open.
-              target="_blank"
-              rel="noopener noreferrer"
-              hrefLang={homepage.hrefLang}
-              className="clover-provider-link"
-            >
-              {children}
-            </a>
-          ) : (
-            <span ref={content} className="clover-provider-content">
-              {children}
-            </span>
-          )}
-        </LogoFailed.Provider>
-      </ProviderContext.Provider>
-    </li>
   );
 }
 
@@ -256,7 +246,12 @@ export function Logo({
       return image ? [{ image, agent }] : [];
     },
   );
-  if (!logos.length) return null;
+  const noLogo = useContext(NoLogo);
+  const none = !logos.length;
+  useIsomorphicLayoutEffect(() => {
+    if (none) noLogo?.(true);
+  }, [none, noLogo]);
+  if (none) return null;
   return (
     <>
       {logos.map(({ image, agent }, index) => {
@@ -364,7 +359,7 @@ const no = () => false;
 /**
  * One logo's picture. One that fails to load draws nothing, as a provider without a logo
  * does, never the browser's broken picture with its alt text in it, and tells the provider
- * it is drawn for (`LogoFailed`). Blended, its filter follows it, out of the layout.
+ * it is drawn for (`NoLogo`). Blended, its filter follows it, out of the layout.
  */
 function LogoImage({
   alt,
@@ -373,7 +368,7 @@ function LogoImage({
   onLoad,
   ...rest
 }: React.ImgHTMLAttributes<HTMLImageElement> & { blend: boolean }) {
-  const failedFor = useContext(LogoFailed);
+  const failedFor = useContext(NoLogo);
   const [failed, setFailed] = useState(false);
   const fail = useCallback(() => setFailed(true), []);
   const blended = useBlend(blend);
@@ -383,7 +378,7 @@ function LogoImage({
   const [drawnHere] = useState(fresh);
   // Told once the picture is gone from the page, so the provider sees what is left.
   useIsomorphicLayoutEffect(() => {
-    if (failed) failedFor?.();
+    if (failed) failedFor?.(true);
   }, [failed, failedFor]);
   /*
    * One that failed before this script could listen (a page drawn on the server) is told

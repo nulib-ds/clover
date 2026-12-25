@@ -140,7 +140,7 @@ export const download: ElementSpec = {
 export const downloadDocs: ElementDocs = {
   name: "CloverDownloadElement",
   description:
-    "The renderings of the page in view and of the Manifest (a PDF, a text, a full-size file), as links in two groups, This page and All pages. Nothing while there are none.",
+    "The renderings of the page in view and of the Manifest (a PDF, a text, a full-size file), as links in two groups, This page and All pages. Where the clover-root's print is on, each group with an image to print ends in Print. Nothing while there is nothing to download or print.",
   attributes: headingLevelDocs("its groups' titles"),
 };
 

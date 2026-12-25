@@ -213,8 +213,8 @@ export function LiveLines({ react, html }: { react: Line[]; html: Line[] }) {
 }
 
 /**
- * The parts Body draws with, Canvas, Timeline and Scene, which a live example shows alone,
- * each loading what it draws (`iiifContent`).
+ * The parts Body draws with, Canvas, Timeline, Scene and Pdf, which a live example shows
+ * alone, each loading what it draws (`iiifContent`).
  */
 const BODY_PARTS = {
   Canvas: dynamic(
@@ -226,6 +226,9 @@ const BODY_PARTS = {
     { ssr: false },
   ),
   Scene: dynamic(() => import("@nulib/clover").then((clover) => clover.Scene), {
+    ssr: false,
+  }),
+  Pdf: dynamic(() => import("@nulib/clover").then((clover) => clover.Pdf), {
     ssr: false,
   }),
 };
@@ -252,7 +255,7 @@ export interface LiveDemo {
   /** A box of this height around the part, which scrolls. */
   box?: string;
   beside?: LiveBeside;
-  /** The height of the box around Canvas, Timeline or Scene. */
+  /** The height of the box around Canvas, Timeline, Scene or Pdf. */
   height?: number;
   /** The parts its Root holds before it, fixed (`LivePart`'s `before`). */
   before?: { part: PartName; props?: Record<string, unknown> }[];

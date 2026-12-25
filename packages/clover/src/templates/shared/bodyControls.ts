@@ -9,6 +9,7 @@ const EVERY: Required<CanvasControlsConfig> = {
   annotations: true,
   information: true,
   map: true,
+  open: true,
 };
 
 /**
@@ -21,11 +22,12 @@ const EVERY: Required<CanvasControlsConfig> = {
  */
 export const bodyControls = (
   controls: boolean | CanvasControlsConfig | undefined,
-  own?: Required<CanvasControlsConfig>,
+  own?: Required<Omit<CanvasControlsConfig, "open">> & { open?: boolean },
 ): boolean | CanvasControlsConfig | undefined => {
   if (controls === undefined || controls === true) return own ?? controls;
   return Object.fromEntries(
-    Object.entries(own ?? EVERY).map(([key, on]) => [
+    // A template that names no `open` has it, as a Body does.
+    Object.entries({ ...EVERY, ...own }).map(([key, on]) => [
       key,
       on &&
         controls !== false &&

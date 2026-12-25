@@ -1,8 +1,10 @@
 import { followable } from "../../core/followable";
-import { selectVisibleCanvases } from "../../core/selectors";
+import type { Container } from "../../core/presentation";
+import { selectSequence, selectVisibleCanvases } from "../../core/selectors";
 import { type LanguageMapLike, hrefLangOf, localize } from "../../core/value";
 import { asArray } from "../../lib/asArray";
 import { useClover, useCloverSelector } from "../../react/context";
+import { printable } from "./printable";
 
 /*
  * What there is to download, read apart from how the links are drawn (`Download.tsx`),
@@ -51,16 +53,23 @@ function renderingsOf(
 
 /**
  * What there is to download: the `rendering` of the Canvases in view (`page`) and of the
- * Manifest (`all`), each once, labeled in the reader's language.
+ * Manifest (`all`), each once, labeled in the reader's language. And while the Root's
+ * `print` is on, the Canvases to print of each (`printPage`, `printAll`), none where Print
+ * can make a page of none of them; nor of the page in view where that is all there is.
  */
 export function useDownloads() {
-  const { language } = useClover("Download");
+  const { language, print } = useClover("Download");
   const manifest = useCloverSelector((state) => state.manifest);
   const shown = useCloverSelector((state) =>
     selectVisibleCanvases(state.manifest, state.canvasId),
   );
+  const { canvases, views } = selectSequence(manifest);
+  const printed = (scope: Container[]) =>
+    print && scope.some(printable) ? scope : [];
   return {
     page: renderingsOf(shown as never, language),
     all: renderingsOf([manifest as never], language),
+    printPage: views.length > 1 ? printed(shown) : [],
+    printAll: printed(canvases),
   };
 }

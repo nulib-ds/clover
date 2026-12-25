@@ -80,6 +80,7 @@ const GROUNDED = new Set([
   "CollectionSelect",
   "Map",
   "PanelToggle",
+  "Pdf",
   "Scene",
   "Timeline",
 ]);

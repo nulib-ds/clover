@@ -1,16 +1,17 @@
 import { parseAnnotationTarget } from "./annotations";
 import { followable } from "./followable";
-import { bodiesOf } from "./painting";
+import { bodiesOf, isContainer } from "./painting";
 import { asArray } from "../lib/asArray";
 
 /**
  * Where a `linking` annotation leads (Cookbook 0022): its first body that is a
- * `SpecificResource` with a `source` by address. A Canvas, with the Manifest its
- * `partOf` names; a Manifest or Collection; or a web page.
+ * `SpecificResource` with a `source` by address. A Canvas, a Timeline or a Scene, with the
+ * Manifest its `partOf` names; a Manifest or Collection; or a web page.
  */
 export interface AnnotationLink {
   /** Its address: the Canvas's or Manifest's id, or the page's. */
   id: string;
+  /** The Canvas's, the Timeline's or the Scene's. */
   canvasId?: string;
   manifestId?: string;
 }
@@ -23,8 +24,8 @@ export function readLink(
     const found = sourceOf(body);
     if (!found) continue;
     const { id, source } = found;
-    if (source?.type === "Canvas") {
-      const part = asArray(source.partOf).find(
+    if (isContainer(source)) {
+      const part = asArray(source!.partOf).find(
         (each: any) => each?.id && (!each.type || each.type === "Manifest"),
       ) as { id: string } | undefined;
       const canvasId = parseAnnotationTarget(id).id;

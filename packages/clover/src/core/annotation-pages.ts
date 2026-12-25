@@ -26,7 +26,7 @@ export function selectAnnotationPages(
         .map((page) => ({
           id: String(page.id),
           canvasId: String(canvas.id),
-          fetched: Array.isArray(page.items),
+          fetched: Boolean(page.items),
         })),
     );
     manifestPages.set(manifest, pages);

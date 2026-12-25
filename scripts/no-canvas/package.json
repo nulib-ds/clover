@@ -1,0 +1,6 @@
+{
+  "name": "@napi-rs/canvas",
+  "version": "1.999.0",
+  "private": true,
+  "description": "Nothing, in place of @napi-rs/canvas (about 30 MB for each platform), which PDF.js asks for to paint pages in Node, as Clover never does. Its version is one that PDF.js's range allows. An npm override would say the same, but npm 11 reads none for a workspace's dependency."
+}

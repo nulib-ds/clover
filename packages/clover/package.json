@@ -13,6 +13,7 @@
     "audio",
     "video",
     "3d",
+    "pdf",
     "map",
     "accessibility",
     "mcp",
@@ -80,6 +81,11 @@
       "import": "./dist/scene/index.mjs",
       "default": "./dist/scene/index.mjs"
     },
+    "./pdf": {
+      "types": "./dist/pdf/index.d.mts",
+      "import": "./dist/pdf/index.mjs",
+      "default": "./dist/pdf/index.mjs"
+    },
     "./items": {
       "types": "./dist/items/index.d.mts",
       "import": "./dist/items/index.mjs",
@@ -112,6 +118,8 @@
       "import": "./dist/mcp/index.mjs",
       "default": "./dist/mcp/index.mjs"
     },
+    "./pdf-worker.js": "./dist/pdf-worker.js",
+    "./pdf-decoders.js": "./dist/pdf-decoders.js",
     "./styles.css": "./dist/styles.css",
     "./styles/*.css": "./dist/styles/*.css",
     "./templates.css": "./dist/templates.css",
@@ -137,11 +145,14 @@
   "scripts": {
     "prepublishOnly": "npm run build && npm run test:build",
     "clean": "rimraf dist llms.txt",
+    "prebuild": "npm run build:pdfjs",
     "build": "npm run clean && vite build && node build/styles.mjs && npm run build:types && npm run build:web-components && npm run build:sizes && npm run build:mcp && npm run build:guide",
     "test": "vitest",
     "test:ci": "vitest run && vitest run --config vitest.preact.config.mjs && vitest run --config mcp/vitest.config.mjs",
     "test:build": "node --test build/*.test.mjs mcp/build/*.test.mjs",
+    "pretypecheck": "npm run build:pdfjs",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p mcp/tsconfig.json",
+    "build:pdfjs": "node build/pdfjs.mjs",
     "build:types": "dts-bundle-generator --project tsconfig.json --out-file dist/index.d.mts src/index.ts --no-check && dts-bundle-generator --project tsconfig.json --out-file dist/templates/index.d.mts src/templates/index.ts --no-check && dts-bundle-generator --project tsconfig.json --out-file dist/map/index.d.mts src/map/index.ts --no-check && dts-bundle-generator --project tsconfig.json --out-file dist/three/index.d.mts src/three/index.ts --no-check && dts-bundle-generator --project tsconfig.json --out-file dist/helpers/index.d.mts src/helpers/index.ts --no-check && node build/entry-types.mjs",
     "build:web-components": "vite build --config build/web-components.config.mjs && cp build/web-components-loader.js dist/web-components/index.umd.js && vite build --config build/web-components-viewer.config.mjs && node build/dedupe-viewer.mjs && cp build/web-components-loader.js dist/web-components/viewer/index.umd.js && node build/custom-elements.mjs",
     "build:sizes": "node build/sizes.mjs",
@@ -149,7 +160,9 @@
     "build:skills": "node mcp/build/skills.mjs",
     "build:guide": "node ../../scripts/build-package-guide.mjs",
     "check:first-view": "node build/first-view.mjs",
+    "check:pdf-floor": "node e2e/pdf-floor.mjs",
     "budgets": "node build/budgets.mjs",
+    "pree2e": "npm run build:pdfjs",
     "e2e": "playwright test --config=e2e/playwright.config.ts",
     "e2e:mcp": "npm run build:mcp && playwright test --config=mcp/e2e/playwright.config.ts",
     "e2e:mcp:hosted": "npm run build:mcp && MCP_SERVER=hosted playwright test --config=mcp/e2e/playwright.config.ts",
@@ -182,6 +195,7 @@
     "@modelcontextprotocol/ext-apps": "2.0.4",
     "@modelcontextprotocol/server": "2.5.0",
     "@types/three": "^0.186.0",
+    "pdfjs-dist": "6.5.438",
     "preact": "^10.27.3",
     "systemjs": "6.15.1",
     "three": "^0.186.1",

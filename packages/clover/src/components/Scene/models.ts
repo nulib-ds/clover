@@ -117,8 +117,8 @@ export function sceneModels(scene: IIIFScene): SceneModel[] {
   const cached = read.get(scene);
   if (cached) return cached;
   const models: SceneModel[] = [];
-  for (const page of scene.items ?? []) {
-    for (const annotation of page?.items ?? []) {
+  for (const page of asArray(scene.items)) {
+    for (const annotation of asArray(page?.items)) {
       if (!isPainting(annotation)) continue;
       for (let body of bodiesOf(annotation)) {
         if (body?.type === "Choice")

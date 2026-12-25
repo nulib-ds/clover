@@ -15,6 +15,7 @@ import { SHEETS, rulesOf } from "./clover-sheets.mjs";
 import {
   BARS,
   FOCUSED_ENTRIES,
+  FOCUSED_MAP_WITHOUT_HAS,
   FOCUSED_VIEWS,
   MARK,
   SEE_THROUGH,
@@ -177,23 +178,45 @@ test("base.css holds the structure of styles.css, and of the rest only what is s
       `spacing.css takes back the room base.css keeps beside .${name}`,
     );
   // Focus only the look draws, drawn by base.css in the page's own colors (WCAG 2.4.7).
-  const focused = base.filter(
-    ({ rule }) =>
-      rule.prelude.startsWith(`:where(${FOCUSED_VIEWS[0]}`) ||
-      rule.prelude.startsWith(`:where(${FOCUSED_ENTRIES[0]}`),
+  const lists = [FOCUSED_VIEWS.join(","), FOCUSED_MAP_WITHOUT_HAS];
+  const [views, map] = lists.map((list) => `:where(${list})::after`);
+  const entries = `:where(${FOCUSED_ENTRIES.join(",")})`;
+  const focused = base.filter(({ rule }) =>
+    [views, map, entries].includes(rule.prelude),
   );
+  const inside = (prelude, conditions = "") => [
+    ...[
+      'content:""',
+      "position:absolute",
+      "inset:0",
+      "z-index:1",
+      "pointer-events:none",
+      "border-radius:inherit",
+      "box-shadow:inset 0 0 0 2px CanvasText,inset 0 0 0 4px Canvas",
+    ].map((each) => `${conditions}${prelude}{${each}}`),
+    ...[
+      "border:5px solid Canvas",
+      "outline:3px solid CanvasText",
+      "outline-offset:-3px",
+    ].map(
+      (each) =>
+        `${conditions}@media (forced-colors:active)|${prelude}{${each}}`,
+    ),
+  ];
   assert.deepEqual(
     focused.map(key),
     [
-      `:where(${FOCUSED_VIEWS.join(",")})::after{box-shadow:inset 0 0 0 2px CanvasText,inset 0 0 0 4px Canvas}`,
-      `:where(${FOCUSED_ENTRIES.join(",")}){outline:2px solid CanvasText}`,
-      `:where(${FOCUSED_ENTRIES.join(",")}){outline-offset:1px}`,
-      `@media (forced-colors:active)|:where(${FOCUSED_VIEWS.join(",")})::after{border:5px solid Canvas}`,
-      `@media (forced-colors:active)|:where(${FOCUSED_VIEWS.join(",")})::after{outline:3px solid CanvasText}`,
-      `@media (forced-colors:active)|:where(${FOCUSED_VIEWS.join(",")})::after{outline-offset:-3px}`,
+      ...inside(views),
+      `${entries}{outline:2px solid CanvasText}`,
+      `${entries}{outline-offset:1px}`,
+      ...inside(map, "@supports not selector(:has(*))|"),
     ],
-    "base.css rings the viewport and an Annotations entry, which only the look draws",
+    "base.css rings what the browser's own ring cannot show on",
   );
+  // Each names what Clover's stylesheets do, so one renamed there is found here.
+  for (const list of [...FOCUSED_VIEWS, ...FOCUSED_ENTRIES])
+    for (const [, name] of list.matchAll(/\.(clover-[\w-]+)/g))
+      assert.ok(FULL.includes(`.${name}`), `${name} is in no stylesheet`);
   const own = base
     .filter(
       (each) =>
@@ -224,7 +247,7 @@ test("base.css holds the structure of styles.css, and of the rest only what is s
       assert.equal(custom.get(property) ?? "base", "base", property);
 });
 
-test("base.css keeps Items' zero margins, a hotspot's see-through ground and every cursor", () => {
+test("base.css keeps Items' zero margins, a hotspot's see-through ground, unseen words from the page's rules and every cursor", () => {
   const nodes = parseCss(FULL);
   const base = declarationsIn(parseCss(TIERED.base));
   const kept = (pattern, property, value) =>
@@ -263,6 +286,19 @@ test("base.css keeps Items' zero margins, a hotspot's see-through ground and eve
     structural("background", "none", room, "button.clover-sections-button"),
     false,
   );
+  // What a page gives every element, kept from the words over a picture and a PDF.
+  for (const words of [".clover-canvas-text", ".clover-pdf-text"]) {
+    const guard = (found) =>
+      found
+        .filter(
+          ({ rule, value }) =>
+            rule.prelude.startsWith(words) &&
+            value.trim().endsWith("!important"),
+        )
+        .map(key);
+    assert.ok(guard(base).some((each) => each.includes("color")));
+    assert.deepEqual(guard(base), guard(declarationsIn(nodes)));
+  }
   // Every cursor of styles.css, but in a rule base.css leaves to the browser.
   const cursors = (found) =>
     found

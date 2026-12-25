@@ -72,12 +72,16 @@
  * around them, so a strip's edge never cuts a ring and the pictures still line up with
  * what is beside them. Items snap to that same edge (`scroll-padding`), not to the
  * viewport's own, so a track at rest has not scrolled by the room.
+ *
+ * Two quick presses are two here as well, and no double tap, as on the arrows over it
+ * (`ui/Button.css`): one at its end lets a press through to the item under it.
  */
 .clover-items-viewport {
   margin: calc(-1 * var(--clover-items-ring-room));
   padding: var(--clover-items-ring-room);
   scroll-padding-inline: var(--clover-items-ring-room);
   scrollbar-width: none;
+  touch-action: manipulation;
 }
 
 .clover-items[data-layout="slider"] .clover-items-viewport {
@@ -422,7 +426,7 @@
 .clover-items[data-per-view] {
   --clover-items-picture-height: calc(
     (
-        100cqi - 2 * var(--clover-items-inset, 0px) -
+        var(--clover-box-width, 100cqi) - 2 * var(--clover-items-inset, 0px) -
           (var(--clover-items-per-view) - 1) *
           var(--clover-items-gap, var(--clover-space-m))
       ) /
@@ -451,8 +455,13 @@
   grid-template-columns: repeat(var(--parts, 1), 1fr);
 }
 
+/*
+ * Its row the cell's height, said: Safari 15.4 takes no height from an `aspect-ratio` for
+ * what is inside, and a tall picture was cut off at the cell's foot.
+ */
 .clover-items:is([data-layout="grid"], [data-layout="masonry"])
   .clover-items-pictures {
+  grid-template-rows: minmax(0, 1fr);
   aspect-ratio: 1;
   overflow: hidden;
 }
@@ -638,7 +647,7 @@
   top: calc(var(--clover-items-picture-height) / 2);
   /* Over the shadows at the track's ends. */
   z-index: 2;
-  translate: 0 -50%;
+  transform: translateY(-50%);
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
 }
 

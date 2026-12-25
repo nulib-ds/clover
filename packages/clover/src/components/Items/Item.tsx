@@ -19,9 +19,7 @@ import { formatTime } from "../../lib/time";
 import { visuallyHidden } from "../../ui/visuallyHidden";
 // A member's date, written only where one has a date (Cookbook 0318), so a strip never
 // carries its writing.
-const NavDate = lazy(() =>
-  import("../../ui/NavDate").then(({ NavDate }) => ({ default: NavDate })),
-);
+const NavDate = lazy(() => import("../../ui/NavDate"));
 
 /**
  * A part's thumbnail URL: the image itself, or its service's once its `info.json` is read,

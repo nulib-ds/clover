@@ -46,6 +46,8 @@ export default function LightboxView({
   annotations: boolean;
 }) {
   const panes = useRef<HTMLElement>(null);
+  // A level under the lightbox's title: the panel's sections, and a PDF's own headings.
+  const underTitle = (headingLevel ?? 3) + 1;
   /*
    * Arriving after the lightbox opened (its code still loading as the reader pressed),
    * focus waits on Close: it goes on to the view shown in the strip, as at once it would,
@@ -106,6 +108,7 @@ export default function LightboxView({
           className="clover-template-lightbox-body"
           collapseControls={collapseControls}
           controls={bodyControls(controls)}
+          headingLevel={underTitle}
           options={canvasOptions}
           placeholder={placeholder}
         >
@@ -135,8 +138,7 @@ export default function LightboxView({
           download={download}
           languages={languages}
           interfaceLanguages={interfaceLanguages}
-          // A level under the lightbox's title.
-          headingLevel={(headingLevel ?? 3) + 1}
+          headingLevel={underTitle}
         />
       )}
     </Clover.Split>

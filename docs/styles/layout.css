@@ -487,8 +487,11 @@ html:not(.dark) .nextra-callout :not(pre) > code {
   margin-top: 0;
 }
 
-/* The first in a flavor's box follows what is over the box (`ApiReference.tsx`). */
-[data-code-flavor] > .docs-table:first-child {
+/*
+ * The first in a flavor's box follows what is over the box (`ApiReference.tsx`), so it keeps
+ * the space that Nextra gives a paragraph only where it isn't the first in its own.
+ */
+[data-code-flavor] > :is(p, .docs-table):first-child {
   margin-top: 1.25em;
 }
 

@@ -3,6 +3,7 @@ import React from "react";
 import type { TimelineProps } from "./Timeline";
 import { playerSurface } from "./playerSurface";
 import ConnectedCanvas from "../Canvas/Connected";
+import type { ViewHost } from "../../hooks/useKeptFocus";
 import { join } from "../../lib/classnames";
 import { useVisibleCanvases } from "../../react/hooks";
 
@@ -16,9 +17,10 @@ import { useVisibleCanvases } from "../../react/hooks";
 export default function ConnectedTimeline({
   className,
   ...props
-}: Omit<TimelineProps, "timeline">) {
+}: Omit<TimelineProps, "timeline"> & { host?: ViewHost }) {
   const view = useVisibleCanvases();
-  if (!view.some((container) => container.type === "Timeline")) return null;
+  // None while the Root loads the next: the view up stays, empty, as a Canvas's does.
+  if (view.length && !view.some(({ type }) => type === "Timeline")) return null;
   return (
     <ConnectedCanvas
       {...props}

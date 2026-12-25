@@ -198,6 +198,21 @@ const sizeOf = (image: HTMLImageElement) => ({
 });
 
 /**
+ * Whether a picture is another site's, asked for as an `img` asks, without CORS. Told from
+ * its address, before it is read: WebKit writes an error in the console each time a page
+ * reads what it may not, though it is caught.
+ */
+function isAnothers(image: HTMLImageElement) {
+  const address = image.currentSrc || image.src;
+  const { origin, protocol } = new URL(address, image.baseURI);
+  return (
+    image.crossOrigin === null &&
+    protocol !== "data:" &&
+    origin !== image.ownerDocument.defaultView?.origin
+  );
+}
+
+/**
  * A logo's paper, from its own pixels, as it has loaded: `"closed"` where the page may
  * not read them, a picture from another site sent without CORS, as a picture an `img`
  * asks for is.
@@ -205,6 +220,7 @@ const sizeOf = (image: HTMLImageElement) => ({
 export function paperNow(image: HTMLImageElement): Rgb | "closed" | null {
   // A picture that has not loaded (or a test's, which never does) has nothing to read.
   if (!image.naturalWidth && !image.complete) return null;
+  if (isAnothers(image)) return "closed";
   const { width, height } = sizeOf(image);
   const read = pixelsOf(image, width, height, image.ownerDocument);
   return read === "closed" || read === null ? read : paperOf(read);

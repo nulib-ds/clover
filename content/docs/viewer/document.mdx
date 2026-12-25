@@ -40,7 +40,7 @@ import { TemplateHead } from "docs/components/Clover4/PartHead";
 
 The toolbar holds the title, and at its end the provider's logo, then the A 文 glyph for the
 languages where the resource comes in several, a button for each section the resource has,
-Download where there is a `rendering`, and Search. A section's button opens it alone in an
+Download where there is a `rendering` or, with `print`, an image to print, and Search. A section's button opens it alone in an
 aside beside the pages, with its own bar, where there is room for both, and over them
 where there is not. A button carries a dot where the page in view has something of its own
 there: About where it describes itself or has a place, which About then shows, Contents
@@ -64,8 +64,10 @@ then Previous and Next (over its top left for a video or a
 sound, whose player's controls are at its foot); the button, or Escape, closes it. Opened
 on purpose, it takes one finger's drag on a touch screen, as full screen does, where the
 pages leave it to the column. A video or a sound waits as its still on black, with a play button over it, until it
-is pressed into. A resource of one page has its thumbnail too, put away to start, unless
-`singleItem={false}` leaves it out.
+is pressed into. A PDF waits as its first page and scrolls in the full viewer, where PageUp
+and PageDown move through the PDF's own pages ([`Pdf`](/docs/pdf)). A work that is one PDF
+opens in the full viewer from the start. A resource of one page has its thumbnail too, put
+away to start, unless `singleItem={false}` leaves it out.
 
 The thumbnails' toggle sits on the bar between them and the pages; drag the bar, or use
 the arrow keys on it, to widen or narrow them. Drag the bar on past their narrowest, and
@@ -86,7 +88,7 @@ page, and choosing one puts them away. Size it with `--clover-template-document-
 | `panelSections`           | `PanelSection[]`                  | All but the Map              | Which sections the toolbar offers; each still only where the resource has data for it.                                                                                                                                                               |
 | `partOfCollection`        | `boolean`                         | `false`                      | The panel's Collection section for the Collection the Manifest is `partOf`, fetched as it opens. Without it, only a Collection the Viewer was reached through has the section.                                                                       |
 | `panelLabels`             | `PanelSectionLabels`              | —                            | What a section's button and the aside call it, in place of its word in Clover's interface language: text, or text by language tag.                                                                                                                   |
-| `download`                | `boolean`                         | `true`                       | The Download button, its links in a menu under it, where there is a `rendering`.                                                                                                                                                                     |
+| `download`                | `boolean`                         | `true`                       | The Download button, its links in a menu under it, where there is a `rendering` or, with `print`, an image to print.                                                                                                                                 |
 | `languages`               | `boolean`                         | `true`                       | The A 文 glyph among the toolbar's controls, where the resource comes in several languages, that sets the one it reads in; `false` leaves it out.                                                                                                    |
 | `interfaceLanguages`      | `boolean`                         | `true`                       | The A 文 glyph also offers Clover's interface languages (its control labels, section titles and announcements) that the resource has none of, the visitor's and your site's, where they differ; `false` leaves them out.                             |
 | `headingLevel`            | `number`                          | `2`                          | The title's level; the aside's name a level below, and its section's headings a level below that.                                                                                                                                                    |

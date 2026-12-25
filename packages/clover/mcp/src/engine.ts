@@ -44,6 +44,7 @@ export {
   structureRead,
   wholeOf,
 } from "docs/lib/compose/read-resource";
+export { structureOf } from "docs/lib/compose/structure";
 export {
   type EngineTool,
   ENGINE_TOOLS,

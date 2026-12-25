@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineProject } from "vitest/config";
+import { withoutPdfJs } from "../build/pdfjs-stub.mjs";
 
 const versionOf = (path) =>
   JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")).version;
@@ -26,6 +27,7 @@ export default defineProject({
     __APP_ICON__: JSON.stringify(icon),
     __CLOVER_VERSION__: JSON.stringify(versionOf("../package.json")),
   },
+  plugins: [withoutPdfJs()],
   resolve: {
     alias: [
       { find: /^@nulib\/clover\/mcp$/, replacement: from("./src/index.ts") },

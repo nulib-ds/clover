@@ -80,18 +80,17 @@ export function Fits({
         (parseFloat(style.paddingLeft) || 0) -
         (parseFloat(style.paddingRight) || 0);
       let unit = 0;
-      for (const id of ids) {
-        const width = page.getElementById(id)?.offsetWidth;
+      const own = [...ids, more].map((id) => page.getElementById(id));
+      ids.forEach((id, at) => {
+        const width = own[at]?.offsetWidth;
         if (width) widths.current.set(id, width);
         unit = Math.max(unit, widths.current.get(id) ?? 0);
-      }
+      });
       // The page's own controls keep their places in the row, after the Canvas's.
       for (const child of Array.from(cluster.children)) {
         if (
           !(child instanceof HTMLElement) ||
-          ids.includes(child.id) ||
-          child.id === more ||
-          child.classList.contains("clover-canvas-more") ||
+          own.some((control) => child.contains(control)) ||
           !child.offsetWidth ||
           getComputedStyle(child).position === "absolute"
         )

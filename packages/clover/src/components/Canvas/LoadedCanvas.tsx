@@ -6,7 +6,7 @@ import CanvasView, { type CanvasViewProps } from "./CanvasView";
 import { applyTarget, useRangeChapters } from "./fromManifest";
 import { type IIIFCanvas, paintedMedia } from "./layout";
 import { CanvasPending } from "../Body/Pending";
-import { BodyAlert } from "../Body/BodyAlert";
+import { NoView } from "../Body/BodyAlert";
 import { loadAnnotationSets } from "../../core/annotation-collection";
 import {
   type AnnotationSet,
@@ -15,9 +15,12 @@ import {
 } from "../../core/annotation-sets";
 import type { Target } from "../../core/content-state";
 import type { AnnotationLink } from "../../core/link";
-import { type Loaded, loadContent } from "../../core/load";
-import type { CloverRequest } from "../../core/request";
+import { type Loaded, contentKey, loadContent } from "../../core/load";
+import { pdfOfView } from "../../core/pdf";
+import { type CloverRequest, requestKey } from "../../core/request";
 import { useLoaded } from "../../hooks/useLoaded";
+import { asArray } from "../../lib/asArray";
+import { join } from "../../lib/classnames";
 
 // The Ranges' reader, loaded only for a Canvas that plays: a still image has no chapters.
 const loadRanges = () => import("../../core/ranges");
@@ -25,10 +28,16 @@ const loadRanges = () => import("../../core/ranges");
 /** No Canvas to draw, the same each render. */
 const NONE: IIIFCanvas[] = [];
 
+/** The Manifest's items this can show: those of its type, or any but a Scene. */
+const shownOf = ({ manifest }: Loaded, of?: "Canvas" | "Timeline") =>
+  ((manifest.items ?? []) as IIIFCanvas[]).filter((each) =>
+    of ? each.type === of : each.type !== "Scene",
+  );
+
 type View =
-  | { state: "loading" }
-  /** `next` while what a link leads to loads, the last one cleared meanwhile. */
-  | { state: "ready"; content: Loaded; canvas: IIIFCanvas; next?: boolean }
+  /** `next` where something was up already: a view stands, empty, until this one comes. */
+  | { state: "loading"; next?: boolean }
+  | { state: "ready"; content: Loaded; canvas: IIIFCanvas }
   | { state: "error"; error: Error };
 
 /**
@@ -50,6 +59,7 @@ type View =
  */
 export default function LoadedCanvas({
   iiifContent,
+  className,
   onAnnotationLink,
   onReady,
   onMediaElement,
@@ -60,13 +70,12 @@ export default function LoadedCanvas({
   /** Only containers of this type: a `Timeline`'s. Any a Canvas draws, by default. */
   of?: "Canvas" | "Timeline";
 }) {
+  // By which a Root it is in knows the view for another resource's (`useRootFocus`).
+  const classes = join(className, "clover-loaded");
   const [view, setView] = useState<View>({ state: "loading" });
   const request = props.options?.request;
-  // An object is known by its `id`, as a Root's content is: a new one alike does not reload.
-  const key =
-    typeof iiifContent === "string"
-      ? iiifContent
-      : String((iiifContent as Record<string, unknown> | undefined)?.id ?? "");
+  // As a Root knows its content: a new object alike does not reload.
+  const key = contentKey(iiifContent);
   // A link followed to another Manifest, shown in place of the content until it changes.
   const [followed, setFollowed] = useState<
     (AnnotationLink & { key: string; manifestId: string }) | null
@@ -76,18 +85,17 @@ export default function LoadedCanvas({
   /*
    * Another content, or a link to another Manifest: the last one goes in this very render
    * (Mat, 2026-11-06: "flush the old … the first thing. even before the load of the new
-   * resource"). Its view stays, empty, while the next loads, so focus on it keeps its
-   * place (WCAG 2.4.3).
+   * resource"). A view stays, empty, while the next loads, so focus on the last, or on the
+   * alert that said why it had none, keeps its place (WCAG 2.4.3).
    */
   const wanted = `${key}\n${link?.manifestId ?? ""}\n${link?.canvasId ?? ""}`;
   const [loadingFor, setLoadingFor] = useState(wanted);
   if (loadingFor !== wanted) {
     setLoadingFor(wanted);
-    setView((current) =>
-      current.state === "ready"
-        ? { ...current, next: true }
-        : { state: "loading" },
-    );
+    setView((current) => ({
+      state: "loading",
+      next: current.state !== "loading" || current.next,
+    }));
   }
 
   useEffect(() => {
@@ -96,9 +104,7 @@ export default function LoadedCanvas({
       const content = await loadContent(link?.manifestId ?? iiifContent!, {
         request,
       });
-      const canvases = ((content.manifest.items ?? []) as IIIFCanvas[]).filter(
-        (each) => (of ? each.type === of : each.type !== "Scene"),
-      );
+      const canvases = shownOf(content, of);
       const wanted = link?.canvasId ?? content.target?.canvasId;
       const canvas = canvases.find((each) => each.id === wanted) ?? canvases[0];
       if (!canvas) throw new Error(`It has no ${of ?? "Canvas"} to show.`);
@@ -113,12 +119,12 @@ export default function LoadedCanvas({
     return () => {
       live = false;
     };
-    // `key` stands in for the content, whose identity may change on every render.
+    // Each key stands in for what may be a new object on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, link?.manifestId, link?.canvasId, request, of]);
+  }, [key, link?.manifestId, link?.canvasId, requestKey(request), of]);
 
   // The Canvas's own annotations, once it shows: they never hold it back.
-  const ready = view.state === "ready" && !view.next ? view : null;
+  const ready = view.state === "ready" ? view : null;
   const [annotations, setAnnotations] = useState<CanvasAnnotation[]>([]);
   const given = Boolean(props.annotations);
   useEffect(() => {
@@ -135,7 +141,7 @@ export default function LoadedCanvas({
     };
     // The Canvas and what it came with, not the view's other changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready?.canvas, ready?.content, request, given]);
+  }, [ready?.canvas, ready?.content, requestKey(request), given]);
 
   /*
    * A link to another of the Manifest's Canvases shows it at once; to another Manifest,
@@ -144,7 +150,7 @@ export default function LoadedCanvas({
   const follow = (target: AnnotationLink) => {
     if (!ready) return;
     const { manifest } = ready.content;
-    const here = (manifest.items as IIIFCanvas[] | undefined)?.find(
+    const here = shownOf(ready.content, of).find(
       (canvas) => canvas.id === target.canvasId,
     );
     if (here) setView({ ...ready, canvas: here });
@@ -206,29 +212,21 @@ export default function LoadedCanvas({
     ranges?.chaptersOf ?? null,
   );
 
-  // The next on its way: nothing of the last one, its label and annotations included.
-  if (view.state === "ready" && view.next)
-    return (
-      <CanvasView
-        {...props}
-        manifestId="loading"
-        canvases={NONE}
-        placeholder={placeholder}
-        onReady={handleReady}
-        onMediaElement={handleMediaElement}
-      />
-    );
   if (view.state === "ready")
     return (
       <CanvasView
         {...props}
+        className={classes}
         manifestId={view.content.manifest.id}
         canvases={[view.canvas]}
-        // Named as a Root's Canvas is: its own label, else its Manifest's.
+        // Named as a Root's Canvas is: its own label, else its Manifest's; but a PDF, first
+        // by its own title.
         label={
           props.label ??
-          (view.canvas.label as CloverCanvasProps["label"]) ??
-          (view.content.manifest.label as CloverCanvasProps["label"])
+          (pdfOfView([view.canvas])
+            ? undefined
+            : ((view.canvas.label as CloverCanvasProps["label"]) ??
+              (view.content.manifest.label as CloverCanvasProps["label"])))
         }
         partOf={
           props.partOf ??
@@ -247,13 +245,27 @@ export default function LoadedCanvas({
         onMediaElement={handleMediaElement}
       />
     );
-  if (view.state === "error")
-    return (
-      <CanvasPending>
-        <BodyAlert error={view.error} />
-      </CanvasPending>
-    );
-  return <CanvasPending />;
+  if (view.state === "loading" && !view.next)
+    return <CanvasPending host={props.host} />;
+  // The next on its way: nothing of the last one, its label and annotations included.
+  return (
+    <CanvasView
+      {...props}
+      className={classes}
+      manifestId="loading"
+      canvases={NONE}
+      placeholder={placeholder}
+      onReady={handleReady}
+      onMediaElement={handleMediaElement}
+      instead={
+        view.state === "error"
+          ? (host) => (
+              <NoView error={view.error} className={classes} host={host} />
+            )
+          : undefined
+      }
+    />
+  );
 }
 
 /**
@@ -266,17 +278,15 @@ async function annotationsOf(
   content: Loaded,
   request: CloverRequest | undefined,
 ): Promise<CanvasAnnotation[]> {
-  const pages = (canvas.annotations ?? []) as Array<Record<string, any>>;
+  const pages = asArray<Record<string, any>>(canvas.annotations).filter(
+    Boolean,
+  );
   // A page the Canvas names twice is read once, embedded where either is.
   const ids = new Set<string>();
   const once = (page: Record<string, any>) =>
-    !page?.id || (!ids.has(page.id) && Boolean(ids.add(page.id)));
-  const embedded = pages
-    .filter((page) => Array.isArray(page?.items))
-    .filter(once);
-  const referenced = pages
-    .filter((page) => !Array.isArray(page?.items))
-    .filter(once);
+    !page.id || (!ids.has(page.id) && Boolean(ids.add(page.id)));
+  const embedded = pages.filter((page) => page.items).filter(once);
+  const referenced = pages.filter((page) => !page.items).filter(once);
   // Each with its page's label, which the menu and a recording's cues show, and its id,
   // by which the menu hides it.
   const sets: Array<Pick<AnnotationSet, "id" | "label" | "entries">> = [

@@ -104,7 +104,7 @@ const LOOK = [
   /^(color|accent-color|caret-color|flood-color|color-scheme|forced-color-adjust)$/,
   /^(background|border|outline|mask|fill|stroke)(-|$)/,
   /^(box-shadow|text-shadow|filter|backdrop-filter|mix-blend-mode)$/,
-  /^(font|text-decoration|text-underline|text-emphasis)(-|$)/,
+  /^(font|text-decoration|text-underline|text-emphasis|text-fill)(-|$)/,
   /^(line-height|letter-spacing|word-spacing|text-transform|tab-size)$/,
   /^(appearance|tap-highlight-color|font-smoothing|image-rendering)$/,
   /^(transition|animation|scroll-timeline|view-timeline)(-|$)/,
@@ -165,6 +165,12 @@ export const SURFACES = [
   "clover-gesture-hint-text",
   // An annotation's number, over the picture (`Canvas/numbers`).
   "clover-canvas-annotation-number",
+  // A PDF's place and its Open, among the controls over its pages (Open is a link, which the
+  // browser gives no ground of its own as it does a button; WCAG 1.4.11), and its word for a
+  // page it can't read.
+  "clover-pdf-place",
+  "clover-pdf-open",
+  "clover-pdf-unread",
 ];
 
 /**
@@ -207,13 +213,14 @@ export const UNDERLAID = [
 ];
 
 /**
- * What is a surface only in a state, by its selector: a pane its Split floats over the
- * others (`Split.css`), whatever it holds, and a root or a Canvas filling the window
- * where full screen is missing (`ExitFullscreen.css`). Otherwise the page shows through
- * it, as it does through every part.
+ * What is a surface only in a state, by its selector: a pane its Split, or a layout of
+ * the page's own, floats over the others (`Split.css`), whatever it holds, and a root or
+ * a Canvas filling the window where full screen is missing (`ExitFullscreen.css`).
+ * Otherwise the page shows through it, as it does through every part.
  */
 export const FLOATING = [
   '.clover-split-pane[data-float="over"]',
+  '.clover-template-panes[data-panel="over"]>.clover-template-drawer',
   ".clover-root[data-fill-screen]",
   ".clover-canvas[data-fill-screen]",
 ];
@@ -238,28 +245,56 @@ export const BARS = ["clover-split-handle"];
 const BAR_RULE = `:where(${BARS.map((name) => `.${name}`).join(",")}){background-color:currentColor;margin-inline:calc(var(--clover-bar-reach-start,0px) + var(--clover-bar-shift,0px)) calc(var(--clover-bar-reach-end,0px) - var(--clover-bar-shift,0px))}`;
 
 /**
- * Focus that only the look draws, where the browser's own ring cannot show (WCAG 2.4.7):
- * the view's, which fills a box that clips what lies outside it (a Canvas's viewport, or
- * the Body where a renderer of the page's own shows it, and the button over its preview
- * among Document's pages; a recording's player over the viewport draws it again), and an
- * entry's in Annotations, whose radio is out of sight.
- * Base.css draws each in the page's own colors, a dark edge and a light band
- * inside it, so one keeps 3:1 over any picture (1.4.11, C40), and the same two in forced
- * colors, where no shadow is drawn, as an outline over a border, over the picture too. A
- * page's look draws its own.
+ * Focus that only the look draws, where the browser's own ring cannot show whole (WCAG
+ * 2.4.7). Base.css draws each in the page's own colors; a page's look draws its own.
+ *
+ * `FOCUSED_VIEWS` are ringed inside their edge, on an `::after` over what they hold: a
+ * dark edge and a light band, so one keeps 3:1 over any picture (1.4.11, C40), and the
+ * same two in forced colors, where no shadow is drawn, as an outline over a border. An
+ * entry is the element the ring lies in, any that is positioned, while focus is where it
+ * should show. `:where()` forgives, so a browser that reads no `:has()` drops only the
+ * entries that need it.
  */
 export const FOCUSED_VIEWS = [
+  // Views, whose box clips what lies outside it: a Canvas's viewport, the Body where a
+  // renderer of the page's own shows it, the button over its preview in Document.
   ":is(.clover-canvas-viewport,.clover-body,.clover-template-document-live-open):focus-visible",
-  ".clover-canvas[data-player]:has(>.clover-canvas-viewport:focus-visible)>.clover-canvas-media",
+  // A recording's player, over its viewport.
+  ".clover-canvas[data-player]>.clover-canvas-viewport:focus-visible~.clover-canvas-media",
+  // An item, whose ring a slider's scrolling box cuts.
+  ':is(.clover-items-item[role="option"],.clover-items-link):focus-visible',
+  // A map's box, which clips its ring, and the map's controls, whose outline MapLibre's
+  // stylesheet takes away.
+  ".clover-geomap>div:has(.maplibregl-canvas:focus-visible)",
+  ".clover-geomap :is(.maplibregl-ctrl-group :is(button,a),.maplibregl-ctrl-attrib-button):focus-visible",
+  // A PDF's column, whose own would scroll away with its pages, and a page a link goes to.
+  ".clover-canvas-viewport:focus-visible~.clover-pdf-ring",
+  ".clover-pdf-page:focus-visible>.clover-pdf-paper",
 ];
+/**
+ * What is ringed round its edge, on the page's own ground: an Annotations entry, whose
+ * radio is out of sight, and a recording's sliders, whose own ring WebKit does not paint.
+ */
 export const FOCUSED_ENTRIES = [
   ".clover-annotations-entry:has(>input:focus-visible)",
+  '.clover-canvas-transport input[type="range"]:focus-visible',
 ];
 
+/**
+ * A map where `:has()` is not read: ringed while focus is anywhere in what holds its
+ * canvas, after a press too, as `:focus-visible` has no `-within`.
+ */
+export const FOCUSED_MAP_WITHOUT_HAS =
+  ".clover-geomap .maplibregl-canvas-container:focus-within";
+
+const ringInside = (views) =>
+  `:where(${views})::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 2px CanvasText,inset 0 0 0 4px Canvas}` +
+  `@media (forced-colors:active){:where(${views})::after{border:5px solid Canvas;outline:3px solid CanvasText;outline-offset:-3px}}`;
+
 const FOCUS_RULE =
-  `:where(${FOCUSED_VIEWS.join(",")})::after{box-shadow:inset 0 0 0 2px CanvasText,inset 0 0 0 4px Canvas}` +
+  ringInside(FOCUSED_VIEWS.join(",")) +
   `:where(${FOCUSED_ENTRIES.join(",")}){outline:2px solid CanvasText;outline-offset:1px}` +
-  `@media (forced-colors:active){:where(${FOCUSED_VIEWS.join(",")})::after{border:5px solid Canvas;outline:3px solid CanvasText;outline-offset:-3px}}`;
+  `@supports not selector(:has(*)){${ringInside(FOCUSED_MAP_WITHOUT_HAS)}}`;
 
 /**
  * Base.css says it is in the page, for the sheets that load with their parts' code (a
@@ -429,6 +464,11 @@ const styles = (prelude, pattern) =>
   splitTop(prelude, ",").every((selector) => pattern.test(subjectOf(selector)));
 const ITEMS_OWN = /^\.clover-items(?!\w)/;
 const SEE_THROUGH_OWN = new RegExp(`^\\.(${SEE_THROUGH.join("|")})(?![\\w-])`);
+/** Whether a rule is for the unseen words over a picture or a PDF alone. */
+const isForWords = (prelude) =>
+  splitTop(prelude, ",").every((selector) =>
+    /^\.clover-(canvas|pdf)-text(?![\w-])/.test(selector.trim()),
+  );
 
 /**
  * Spacing and paint that are structure too, which base.css keeps a copy of: an `auto`
@@ -437,11 +477,14 @@ const SEE_THROUGH_OWN = new RegExp(`^\\.(${SEE_THROUGH.join("|")})(?![\\w-])`);
  * figure's 40px each side), so an item is as wide as its pictures; a glyph's paint in the
  * text's own color, or none (`fill` and `stroke`, as Clover's icons take theirs from the
  * stylesheet), which draws its shape, and says where a hotspot's outline takes a press
- * (`transparent`), never a color of Clover's; and the see-through ground of what lies over
- * the picture (`SEE_THROUGH`). `prelude` is the rule's selector list.
+ * (`transparent`), never a color of Clover's; the see-through ground of what lies over
+ * the picture (`SEE_THROUGH`); and what keeps the words over a picture or a PDF unseen, and
+ * in their place, whatever a page gives every element (`!important`). `prelude` is the
+ * rule's selector list.
  */
 export function structural(property, value, room, prelude = "") {
   const plain = value.trim();
+  if (/!important$/.test(plain) && isForWords(prelude)) return true;
   if (/^(fill|stroke)$/.test(property))
     return /^(currentcolor|none|transparent)$/i.test(plain);
   if (/^background(-color)?$/.test(property))

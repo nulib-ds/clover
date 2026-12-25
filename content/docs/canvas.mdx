@@ -46,7 +46,8 @@ import { LivePart, LiveRecipe } from "docs/components/Clover4/LiveExample";
 
 Draws the Canvases you hand it, or loads one itself (`iiifContent`), with
 WebGL2, else Canvas2D. Inside a `Root`, given nothing to draw, it shows the Root's current
-view.
+view. Either way, a Canvas that paints a PDF shows its pages, in the same view as
+[`Pdf`](/docs/pdf).
 
 <div data-code-flavor="react">
 
@@ -81,6 +82,7 @@ unless `options.gestures.scrollToZoom` is on.
 | `language`     | `string`                            | The Root's, or the page's | The language to read labels, Choices and annotations in.                                                                                                                                                               |
 | `highContrast` | `boolean`                           | `false`                   | Clover's higher-contrast mode: the accent kept to rings, outlines and marks, never under words or a glyph. Inside a `Root`, the Root's too; on wherever the system asks for more contrast.                             |
 | `placeholder`  | `boolean`                           | `true`                    | Open on the Canvas's `placeholderContainer`, where it has one.                                                                                                                                                         |
+| `headingLevel` | `number`                            | `3`                       | The level of a PDF's first headings: one below the heading over it.                                                                                                                                                    |
 | `viewportKeys` | `{ shortcuts, description, lang? }` | The camera's              | Keys a layout around the Canvas takes while its viewport has focus, in place of the camera's: `shortcuts` as `aria-keyshortcuts` spells them, `description` in words, in `lang`. Document's pages step by Up and Down. |
 | `navPlace`     | `object`                            | —                         | Where it is, the Manifest's `navPlace`, which its Map control shows where its Canvases have none. In a `Root`, the Root's Manifest's.                                                                                  |
 
@@ -99,12 +101,12 @@ unless `options.gestures.scrollToZoom` is on.
 
 ### Controls
 
-| Prop               | Type                                                                            | Default  | Description                                                                                                                                                                                                                                     |
-| ------------------ | ------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `controls`         | `boolean \| { zoom, fullPage, rotation, reset, annotations, information, map }` | `true`   | All of Clover's controls, none, or all but those set `false`.                                                                                                                                                                                   |
-| `collapseControls` | `"auto" \| "always"`                                                            | `"auto"` | When the view's controls (zoom, rotation, reset, full screen) collapse behind one button, at the end of the controls' one row: only where the row cannot hold them all, or always, leaving the media more room.                                 |
-| `controlButtons`   | `object`                                                                        | —        | Components of your own for `zoomIn`, `zoomOut`, `fullPage`, `rotateRight`, `rotateLeft`, `reset`, `choice`. Spread `buttonProps`: it carries `aria-disabled` while zoom, or reset, would do nothing. One that returns `null` hides its control. |
-| `children`         | `ReactNode`                                                                     | —        | Your own controls, after Clover's.                                                                                                                                                                                                              |
+| Prop               | Type                                                                                  | Default  | Description                                                                                                                                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `controls`         | `boolean \| { zoom, fullPage, rotation, reset, annotations, information, map, open }` | `true`   | All of Clover's controls, none, or all but those set `false`. `open` is a PDF's, and opens its file in a new tab.                                                                                                                               |
+| `collapseControls` | `"auto" \| "always"`                                                                  | `"auto"` | When the view's controls (zoom, rotation, reset, full screen) collapse behind one button, at the end of the controls' one row: only where the row cannot hold them all, or always, leaving the media more room.                                 |
+| `controlButtons`   | `object`                                                                              | —        | Components of your own for `zoomIn`, `zoomOut`, `fullPage`, `rotateRight`, `rotateLeft`, `reset`, `choice`. Spread `buttonProps`: it carries `aria-disabled` while zoom, or reset, would do nothing. One that returns `null` hides its control. |
+| `children`         | `ReactNode`                                                                           | —        | Your own controls, after Clover's.                                                                                                                                                                                                              |
 
 ### Annotations
 
@@ -259,7 +261,10 @@ them, is yours. `groupViews` reads a Manifest's `behavior` as the Viewer does, a
 ### Painting multiple Canvases
 
 Hand it more than one Canvas, and it paints them side by side, in their order along
-`viewingDirection`: here the catalog's Page 1 and Page 2.
+
+<span data-code-flavor="react">`viewingDirection`</span>
+<span data-code-flavor="web-components">`viewing-direction`</span>: here the
+catalog's Page 1 and Page 2.
 
 <LiveRecipe
   recipe={{
@@ -592,8 +597,8 @@ export default function MapControls() {
 ### Canvas or Body
 
 In a layout, place [`Body`](/docs/body) rather than `Canvas`: it draws the Root's
-view with this Canvas, and adds a height, your renderers, and the loading mark while the
-Root loads. A `Canvas` alone in a `Root` shows the same view, without them.
+view with this Canvas, at a height of its own, with your renderers, and the loading mark
+while the Root loads. A `Canvas` alone in a `Root` shows the same view, without them.
 
 ```jsx
 <Clover.Root iiifContent={url}>
@@ -686,7 +691,7 @@ picture, and two fingers pinch to zoom and pan, following 1:1. A double tap zoom
 two fingers' tap zooms out. In full screen, with no page to scroll, one finger pans and a
 plain wheel zooms. In the [Document template](/docs/viewer/document)'s full viewer and
 the [Gallery template](/docs/viewer/gallery)'s lightbox, each opened on purpose, one
-finger pans too.
+finger pans too. Over a PDF, one finger or a plain wheel scrolls its pages.
 
 | Option                    | Type      | Default | Description                                                                                                                                                                                                                                                                                                                                                         |
 | ------------------------- | --------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -846,6 +851,8 @@ one as it is reached. Space, Enter or a press picks an annotation, and follows t
 one that links to a Canvas or a Manifest. The keys in the table work from an annotation
 too, except the arrow keys. An annotation that links to a web page is a link, and a tab
 stop of its own.
+
+A PDF's view has keys of its own, which [`Pdf`](/docs/pdf#api-reference) lists.
 
 ### Hiding the controls
 

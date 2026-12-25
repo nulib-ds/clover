@@ -5,7 +5,11 @@ import {
   getFullscreenElement,
   toggleFullscreen,
 } from "./fullscreen";
+import { standIn } from "./inertStandIn";
+import { withoutInert } from "./testing/withoutInert";
 import { enterNativeFullscreen } from "./videoFullscreen";
+
+vi.mock("./inertStandIn", () => ({ standIn: vi.fn() }));
 
 /** iPhone Safari: no element full screen, and a video that has its own. */
 function iphone() {
@@ -119,6 +123,20 @@ describe("toggleFullscreen on iPhone", () => {
     await toggleFullscreen(button);
     expect(page).not.toHaveAttribute("inert");
     expect(already).toHaveAttribute("inert");
+  });
+
+  it("keeps it so in a browser with no `inert` too, for a Canvas in no Root", async () => {
+    const { button } = iphone();
+    await toggleFullscreen(button);
+    await vi.dynamicImportSettled();
+    expect(standIn).not.toHaveBeenCalled();
+    await toggleFullscreen(button);
+
+    withoutInert();
+    await toggleFullscreen(button);
+    await vi.dynamicImportSettled();
+    expect(standIn).toHaveBeenCalledOnce();
+    await toggleFullscreen(button);
   });
 
   it("gives the page back when the root is taken off it", async () => {

@@ -21,6 +21,7 @@ import {
   PAGE,
   PICTURES_TITLE,
   PLACE,
+  REPORT,
   SERVICE,
   SHEET,
   SHELF,
@@ -763,6 +764,15 @@ const STATES: State[] = [
     asked: { content: `${FIXTURES}/0608-mvm-3d-v4.json` },
     ready: (page) =>
       expect(app(page).getByTestId("clover-scene")).toBeVisible(),
+  },
+  {
+    name: "a PDF, which the app has no PDF.js to show",
+    asked: { content: REPORT },
+    answers: others,
+    ready: (page) =>
+      expect(
+        app(page).getByText("This PDF could not be loaded."),
+      ).toBeVisible(),
   },
   {
     name: "a result with nothing to show",

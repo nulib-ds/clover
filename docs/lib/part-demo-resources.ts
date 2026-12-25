@@ -53,6 +53,11 @@ export const RESOURCES = {
    */
   model: "https://iiif.io/api/cookbook/recipe/0608-mvm-3d/v4/manifest.json",
   /**
+   * The Wellcome Collection's _Science and the public_, a report of 137 pages that its
+   * Canvas paints as one PDF, for `Pdf`.
+   */
+  pdf: "pdf/manifest.json",
+  /**
    * The IIIF Cookbook's recipe 0006 (not a mock): a Manifest saying everything of itself
    * in English and French, for the languages About's heading offers.
    */

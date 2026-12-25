@@ -1,0 +1,164 @@
+/*
+ * A painted PDF (`PdfView.tsx`): its pages in a column that scrolls, on Canvas's Body. Its
+ * figure is a `clover-canvas` too, so the Body's ground, controls, caption and full screen
+ * are Canvas's (`Canvas.css`); this sheet has only what a PDF adds, and loads with its view.
+ * What its pages are laid out by is inline (`PdfPages.tsx`), so they lie so without it.
+ */
+
+/*
+ * The view fills its figure, whose ring here is Clover's own, inside its edge: said by this
+ * sheet too, as it loads with the view on a page that has no other of Clover's.
+ */
+.clover-pdf {
+  --clover-ring-room: 0;
+}
+
+/* They arrive as the first is read. Not the figure, which was up before them. */
+.clover-pdf-pages {
+  animation: var(--clover-arrive);
+}
+
+/* A drag selects its words, where on a Canvas it moves the picture. */
+.clover-pdf > .clover-canvas-viewport {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.clover-pdf-page {
+  position: relative;
+}
+
+.clover-pdf-page + .clover-pdf-page {
+  margin-block-start: var(--clover-space-s);
+}
+
+/*
+ * Focus, as a Canvas's viewport shows it (`Canvas.css`), but on an element beside the
+ * column, which would scroll its own away with the pages; and the same on a page a link has
+ * gone to, inside its edge, as the column cuts off what lies past it (WCAG 2.4.7, 1.4.11).
+ */
+.clover-pdf > .clover-canvas-viewport:focus-visible::after {
+  content: none;
+}
+
+.clover-pdf-page {
+  outline: none;
+}
+
+.clover-canvas-viewport:focus-visible ~ .clover-pdf-ring::after,
+.clover-pdf-page:focus-visible > .clover-pdf-paper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 2px var(--clover-color-primary, #1a1d1e),
+    inset 0 0 0 5px var(--clover-color-accent, #0065c3),
+    inset 0 0 0 7px var(--clover-color-secondary, #fff);
+}
+
+@media (forced-colors: active) {
+  .clover-canvas-viewport:focus-visible ~ .clover-pdf-ring::after,
+  .clover-pdf-page:focus-visible > .clover-pdf-paper::after {
+    border: 5px solid Canvas;
+    outline: 3px solid CanvasText;
+    outline-offset: -3px;
+  }
+}
+
+/*
+ * The page's place, first in the controls' row and as tall as they are: "3 / 137", in the
+ * room of its widest, unseen in the same cell, so nothing beside it moves. A row with no
+ * room for it leaves it out whole: it wraps past its box's empty first line, and is cut.
+ */
+.clover-pdf-place-room {
+  display: flex;
+  flex: 0 1000 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  height: var(--clover-control);
+  overflow: hidden;
+}
+
+.clover-pdf-place-room::before {
+  content: "";
+  height: 100%;
+}
+
+.clover-pdf-place {
+  display: grid;
+  align-content: center;
+  height: 100%;
+  box-sizing: border-box;
+  padding-inline: var(--clover-space-s);
+  border-radius: var(--clover-radius-pill, 2rem);
+  background-color: var(--clover-color-control, #1a1d1e);
+  color: var(--clover-color-control-glyph, #fff);
+  font-size: var(--clover-text-s);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.clover-pdf-place > span {
+  grid-area: 1 / 1;
+  text-align: center;
+}
+
+.clover-pdf-place > [hidden] {
+  display: block;
+  visibility: hidden;
+}
+
+/* Last in the row, its name lines up with its outer edge, as a button's there does (`ui/Tip.css`). */
+.clover-canvas-controls > a.clover-pdf-open:last-child > .clover-tip {
+  inset-inline: auto 0;
+  transform: translateX(var(--clover-tip-shift, 0px));
+}
+
+/* Its ring is round its own circle, as a button's is: Chromium takes a link's round its Tip. */
+a.clover-pdf-open:focus-visible {
+  outline: none;
+}
+
+a.clover-pdf-open:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  outline: auto;
+  outline: -webkit-focus-ring-color auto 1px;
+  outline-offset: inherit;
+}
+
+/* Open beside what says the PDF could not be loaded. */
+.clover-pdf > .clover-body-unloadable {
+  gap: var(--clover-space-xs);
+}
+
+/*
+ * A picture in the PDF that can't be read, said as a Body says what it could not load: under
+ * its page or, where the picture was the page, over it, in the middle of what is in view.
+ */
+.clover-pdf-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-block-start: var(--clover-space-xs);
+}
+
+.clover-pdf-note[data-over] {
+  position: sticky;
+  bottom: 50%;
+  height: 0;
+  margin: 0;
+}
+
+.clover-pdf-unread {
+  margin: 0;
+  padding: var(--clover-space-xs) var(--clover-space-s);
+  border-radius: var(--clover-radius-pill, 2rem);
+  background-color: var(--clover-color-secondary, #fff);
+  color: var(--clover-color-primary-muted, #26292b);
+  font-size: var(--clover-text-s);
+}

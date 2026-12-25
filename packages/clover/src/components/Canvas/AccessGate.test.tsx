@@ -14,7 +14,7 @@ import AccessGate from "./AccessGate";
 import { Root } from "../Root/Root";
 import { p4 } from "../../fixtures/presentation4";
 import { AccessError, accessTo, resetAccess } from "../../core/auth/access";
-import { resetChecks } from "../../core/auth/check";
+import { resetChecks, watchProbe } from "../../core/auth/check";
 import {
   openAccess,
   openLogout,
@@ -37,6 +37,12 @@ vi.mock("../../core/auth/flow", async (importOriginal) => ({
   untilBack: vi.fn(),
   openLogout: vi.fn(),
 }));
+
+// The rest is its own: only how often the gate begins to watch is counted.
+vi.mock("../../core/auth/check", async (importOriginal) => {
+  const own = await importOriginal<typeof import("../../core/auth/check")>();
+  return { ...own, watchProbe: vi.fn(own.watchProbe) };
+});
 
 const TOKEN_ID = "https://example.org/auth/token";
 const ACCESS_ID = "https://example.org/auth/clickthrough";
@@ -163,6 +169,24 @@ describe("AccessGate", () => {
     expect(onShown).toHaveBeenLastCalledWith(true);
     // Nothing opens before the press.
     expect(openAccess).not.toHaveBeenCalled();
+  });
+
+  it("watches a probe once where the page writes its request in place", async () => {
+    const given = (token: string) => ({
+      guarded: guarded("page-1"),
+      shown: true,
+      request: { headers: { "X-Token": token } },
+      onShown: vi.fn(),
+      onGranted: vi.fn(),
+      onLogOuts: vi.fn(),
+    });
+    const { rerender } = render(<AccessGate {...given("one")} />);
+    await screen.findByRole("group", { name: "Restricted material" });
+    rerender(<AccessGate {...given("one")} />);
+    expect(watchProbe).toHaveBeenCalledTimes(1);
+
+    rerender(<AccessGate {...given("two")} />);
+    expect(watchProbe).toHaveBeenCalledTimes(2);
   });
 
   it("opens the access service in a new tab, and grants each resource it serves with one press", async () => {
@@ -484,7 +508,7 @@ describe("Canvas, under a probe", () => {
     expect(document.querySelector(".clover-loading")).toBeNull();
     expect(screen.queryByRole("button", { name: "Zoom in" })).toBeNull();
     expect(
-      document.querySelector(".clover-body-unloadable"),
+      document.querySelector(".clover-body-unloadable [role=status]"),
     ).toBeEmptyDOMElement();
 
     button.focus();

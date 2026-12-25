@@ -689,8 +689,18 @@ export default function Layout() {
     zoomIn: () => {
       const button = document.createElement("button");
       button.className = "clover-canvas-button";
-      button.innerHTML =
-        '<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M12 5v14M5 12h14" /></svg>';
+      const icon = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "svg",
+      );
+      icon.setAttribute("aria-hidden", "true");
+      icon.setAttribute("viewBox", "0 0 24 24");
+      icon.setAttribute("width", "16");
+      icon.setAttribute("height", "16");
+      const path = document.createElementNS(icon.namespaceURI, "path");
+      path.setAttribute("d", "M12 5v14M5 12h14");
+      icon.append(path);
+      button.append(icon);
       return button;
     },
   };
@@ -723,8 +733,9 @@ import * as Clover from "@nulib/clover";
 
 ### Custom renderer
 
-Draw a view your own way with `renderers`. Here a PDF viewer draws a Canvas that paints a
-PDF:
+Show a view your own way with `renderers`. Clover shows a PDF that a Canvas paints, as
+[`Pdf`](/docs/pdf) does, and a renderer for `application/pdf` replaces that view with a PDF
+viewer of yours:
 
 ```jsx
 import { useState } from "react";
@@ -743,8 +754,10 @@ function PdfViewer({ bodies }) {
   const [pages, setPages] = useState(0);
   return (
     <div
-      style={{ position: "absolute", inset: 0, overflow: "auto" }}
+      role="region"
+      aria-label="PDF pages"
       tabIndex={0}
+      style={{ position: "absolute", inset: 0, overflow: "auto" }}
     >
       <Document
         file={bodies[0].id}
@@ -776,6 +789,7 @@ function PdfViewer({ bodies }) {
   import "@nulib/clover/web-components";
   import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
   import { EventBus, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
+  import "pdfjs-dist/web/pdf_viewer.css";
 
   // pdf.js's own viewer stands in for the PDF viewer of your choice.
   GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
@@ -786,15 +800,19 @@ function PdfViewer({ bodies }) {
       render(container, { bodies }) {
         // pdf.js scrolls its pages in a box placed absolutely, and they go in .pdfViewer.
         const box = document.createElement("div");
-        box.style.cssText = "position: absolute; inset: 0; overflow: auto";
+        box.setAttribute("role", "region");
+        box.setAttribute("aria-label", "PDF pages");
         box.tabIndex = 0;
-        box.innerHTML = '<div class="pdfViewer"></div>';
+        box.style.cssText = "position: absolute; inset: 0; overflow: auto";
+        const pages = document.createElement("div");
+        pages.className = "pdfViewer";
+        box.append(pages);
         container.append(box);
         const viewer = new PDFViewer({
           container: box,
           eventBus: new EventBus(),
         });
-        const loading = getDocument(bodies[0].id);
+        const loading = getDocument({ url: bodies[0].id });
         loading.promise.then((pdf) => viewer.setDocument(pdf));
         return () => loading.destroy();
       },
@@ -809,7 +827,7 @@ As web components, a renderer's `render` draws the view into the box it is given
 
 </div>
 
-A renderer gets the view's `canvases` and their painting `bodies`.
+A renderer gets the view's <span data-code-flavor="both">`canvases`</span> and their painting `bodies`.
 
 Controls in the `Body` show over the view, as they do over a Canvas: your own, and the
 button a template puts there for its Panel.
@@ -822,9 +840,9 @@ shows only those it leaves out.
 </div>
 
 The `Body` around what a renderer shows is a group named by the view's label, and it takes
-focus where a Canvas would. <span data-code-flavor="both">`Tab`</span> goes on from there,
-so give anything that scrolls or can be pressed a stop of its own, as the PDF's box has
-above.
+focus where a Canvas would. <span data-code-flavor="both">`Tab`</span> goes on from there, so
+give anything that scrolls or can be pressed a stop of its own, with a role and a name, as
+the PDF's box has above.
 
 In the Document template, a view that a renderer shows is a preview among the pages. A press
 on it, or `Enter`, opens it in the full viewer, where it can be scrolled and pressed. A
@@ -833,6 +851,8 @@ resource of one page can be used at once.
 An `<iframe>` keeps the keys pressed in it, so `Escape` there does not close the full viewer,
 or a picture opened from a Gallery. <span data-code-flavor="both">`Tab`</span> leads out of
 the frame to the control that does.
+
+<div data-code-flavor="both">
 
 | 3.x `customDisplays`         | 4.x `renderers`                                     |
 | ---------------------------- | --------------------------------------------------- |
@@ -843,6 +863,8 @@ the frame to the control that does.
 | `display.componentProps`     | close over them: `component: (p) => <X {...p} a />` |
 | `id`, `annotationBody` props | `canvases`, `bodies` props                          |
 | `hooks` prop                 | Clover's hooks, called in the component             |
+
+</div>
 
 ### Helpers
 

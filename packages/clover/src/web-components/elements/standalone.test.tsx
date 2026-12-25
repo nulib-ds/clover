@@ -1,8 +1,8 @@
 /*
  * The standalone elements and the viewer's templates (AGENTS.md, "Standalone, and the
- * templates"), under Preact as they ship: a Canvas alone or in a root, Items and a Map
- * alone, and a `<clover-viewer>` in the template it names, its stylesheet loading beside
- * it.
+ * templates"), under Preact as they ship: a Canvas or a PDF alone or in a root, Items and a
+ * Map alone, and a `<clover-viewer>` in the template it names, its stylesheet loading
+ * beside it.
  */
 import { fireEvent, waitFor, within } from "@testing-library/dom";
 
@@ -43,6 +43,17 @@ vi.mock("../../components/Scene/cloverEngine", () => ({
     resize: vi.fn(),
     dispose: vi.fn(),
   }),
+}));
+
+/** A PDF of one page, painted at once, as the view's own tests stand it in, no words on it. */
+vi.mock("../../components/Pdf/engine", async () => {
+  const { fakePdf } = await import("../../components/Pdf/testing/pdf");
+  return { openPdf: async () => fakePdf([[600, 800]]).doc };
+});
+vi.mock("../../components/Pdf/text/PageWords", () => ({
+  carry: () => new Map(),
+  pageId: () => "page",
+  PageWords: () => null,
 }));
 
 /** MapLibre, as the Map's own tests stand it in: a map that loads at once. */
@@ -232,6 +243,109 @@ describe("A Timeline and a Scene, as elements", () => {
         { timeout: 4000 },
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe("A PDF, as an element", () => {
+  type Given = HTMLElement & Record<string, unknown>;
+  const paints = (name: string, body: object) => ({
+    id: `https://example.org/${name}`,
+    type: "Canvas",
+    label: { en: [name] },
+    items: [
+      {
+        type: "AnnotationPage",
+        items: [
+          {
+            type: "Annotation",
+            motivation: "painting",
+            target: `https://example.org/${name}`,
+            body: { id: `https://example.org/${name}/file`, ...body },
+          },
+        ],
+      },
+    ],
+  });
+  const PDF = { type: "Text", format: "application/pdf" };
+  const records = {
+    "@context": "http://iiif.io/api/presentation/3/context.json",
+    id: "https://example.org/records",
+    type: "Manifest",
+    label: { en: ["Records"] },
+    items: [
+      paints("A picture", { type: "Image", format: "image/jpeg" }),
+      paints("A report", PDF),
+      paints("A letter", PDF),
+    ],
+  };
+  const view = (element: Element, name: string) =>
+    within(element as HTMLElement).findByRole(
+      "group",
+      { name },
+      { timeout: 4000 },
+    );
+
+  it("shows what it is given, alone: a Manifest's first Canvas to paint one, by URL", async () => {
+    serve(records);
+    document.body.innerHTML = `<clover-pdf iiif-content="https://example.org/records"></clover-pdf>`;
+    const element = document.querySelector("clover-pdf") as Given;
+    const heard = vi.fn();
+    element.addEventListener("clover-content-state-change", heard);
+    const shown = await view(element, "A report");
+    expect(shown.closest("figure")).toHaveClass("clover-canvas", "clover-pdf");
+    await waitFor(() => expect(heard).toHaveBeenCalled());
+    expect(heard.mock.lastCall![0].detail.json.target).toMatchObject({
+      id: "https://example.org/A report",
+    });
+  });
+
+  it("shows a Canvas handed to it, with the page's own buttons among its controls", async () => {
+    const element = document.createElement("clover-pdf") as unknown as Given;
+    element.canvas = records.items[2];
+    element.controlButtons = {
+      zoomIn: () => {
+        const button = document.createElement("button");
+        button.textContent = "Mine";
+        return button;
+      },
+    };
+    document.body.append(element);
+    await view(element, "A letter");
+    expect(
+      await within(element).findByRole("button", { name: "Zoom in" }),
+    ).toHaveTextContent("Mine");
+  });
+
+  it("shows its root's PDF inside a clover-root, and nothing for any other view", async () => {
+    const root = document.createElement("clover-root") as unknown as Given;
+    root.innerHTML = `<clover-pdf></clover-pdf><clover-next></clover-next><clover-previous></clover-previous>`;
+    root.iiifContent = records;
+    document.body.append(root);
+    const element = root.querySelector("clover-pdf")!;
+    // Each button is another element, drawn a moment before or after the view.
+    const press = async (name: string) => {
+      const button = await within(root).findByRole("button", { name });
+      await waitFor(() => expect(button).not.toHaveAttribute("aria-disabled"));
+      fireEvent.click(button);
+    };
+    await within(root).findByRole("button", { name: "Next" });
+    expect(element).toBeEmptyDOMElement();
+    await press("Next");
+    await view(element, "A report");
+    await press("Previous");
+    await waitFor(() => expect(element).toBeEmptyDOMElement());
+  });
+
+  // It waits for its code twice there: once for its root's view, then for its own.
+  it("shows what it is given in place of its root's view", async () => {
+    const root = document.createElement("clover-root") as unknown as Given;
+    root.innerHTML = `<clover-pdf></clover-pdf>`;
+    root.iiifContent = { ...records, items: [records.items[1]] };
+    document.body.append(root);
+    const element = root.querySelector("clover-pdf") as Given;
+    await view(element, "A report");
+    element.iiifContent = { ...records, items: [records.items[2]] };
+    await view(element, "A letter");
   });
 });
 

@@ -1,0 +1,246 @@
+{
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  "id": "https://clover.iiif.library.northwestern.edu/mocks/pdf/manifest.json",
+  "type": "Manifest",
+  "label": {
+    "en": [
+      "Science and the public : a review of science communication and public attitudes to science in Britain : a joint report / by the Office of Science and Technology and the Wellcome Trust."
+    ]
+  },
+  "thumbnail": [
+    {
+      "id": "https://iiif.wellcomecollection.org/thumb/b17502792",
+      "type": "Image",
+      "format": "image/jpeg"
+    }
+  ],
+  "homepage": [
+    {
+      "id": "https://wellcomecollection.org/works/vzxpj24q",
+      "type": "Text",
+      "label": {
+        "en": [
+          "Science and the public : a review of science communication and public attitudes to science in Britain : a joint report / by the Office of Science and Technology and the Wellcome Trust."
+        ]
+      },
+      "format": "text/html",
+      "language": ["en"]
+    }
+  ],
+  "metadata": [
+    {
+      "label": {
+        "en": ["Publication/creation"]
+      },
+      "value": {
+        "none": ["London : Wellcome Trust, 2000."]
+      }
+    },
+    {
+      "label": {
+        "en": ["Physical description"]
+      },
+      "value": {
+        "en": ["1 online resource."]
+      }
+    },
+    {
+      "label": {
+        "en": ["Contributors"]
+      },
+      "value": {
+        "none": ["Wellcome Trust (London, England)"]
+      }
+    },
+    {
+      "label": {
+        "en": ["Type/technique"]
+      },
+      "value": {
+        "en": ["Electronic books"]
+      }
+    },
+    {
+      "label": {
+        "en": ["Subjects"]
+      },
+      "value": {
+        "en": ["Communication in science"]
+      }
+    },
+    {
+      "label": {
+        "en": ["Attribution and usage"]
+      },
+      "value": {
+        "en": [
+          "Wellcome Collection",
+          "<span>You have permission to make copies of this work under a <a target=\"_top\" href=\"http://creativecommons.org/licenses/by/4.0/\">Creative Commons, Attribution license</a>.<br/><br/>This licence permits unrestricted use, distribution, and reproduction in any medium, provided the original author and source are credited. See the <a target=\"_top\" href=\"http://creativecommons.org/licenses/by/4.0/legalcode\">Legal Code</a> for further information.<br/><br/>Image source should be attributed as specified in the full catalogue record. If no source is given the image should be attributed to Wellcome Collection.</span>"
+        ]
+      }
+    },
+    {
+      "label": {
+        "en": ["Number of pages"]
+      },
+      "value": {
+        "none": ["137"]
+      }
+    }
+  ],
+  "rights": "http://creativecommons.org/licenses/by/4.0/",
+  "provider": [
+    {
+      "id": "https://wellcomecollection.org",
+      "type": "Agent",
+      "label": {
+        "en": [
+          "Wellcome Collection",
+          "183 Euston Road",
+          "London NW1 2BE UK",
+          "T +44 (0)20 7611 8722",
+          "E library@wellcomecollection.org",
+          "https://wellcomecollection.org"
+        ]
+      },
+      "homepage": [
+        {
+          "id": "https://wellcomecollection.org/works",
+          "type": "Text",
+          "label": {
+            "en": ["Explore our collections"]
+          },
+          "format": "text/html"
+        }
+      ],
+      "logo": [
+        {
+          "id": "https://iiif.wellcomecollection.org/logos/wellcome-collection-black.png",
+          "type": "Image",
+          "format": "image/png"
+        }
+      ]
+    }
+  ],
+  "seeAlso": [
+    {
+      "id": "https://api.wellcomecollection.org/catalogue/v2/works/vzxpj24q",
+      "type": "Dataset",
+      "profile": "https://api.wellcomecollection.org/catalogue/v2/context.json",
+      "label": {
+        "en": ["Wellcome Collection Catalogue API"]
+      },
+      "format": "application/json"
+    }
+  ],
+  "services": [
+    {
+      "id": "https://iiif.wellcomecollection.org/presentation/b17502792#tracking",
+      "type": "Text",
+      "profile": "http://universalviewer.io/tracking-extensions-profile",
+      "label": {
+        "en": [
+          "Format: Monograph, Institution: n/a, Identifier: b17502792, Digicode: digwtrust, Collection code: n/a"
+        ]
+      }
+    },
+    {
+      "id": "https://iiif.wellcomecollection.org/presentation/b17502792#timestamp",
+      "type": "Text",
+      "profile": "https://github.com/wellcomecollection/iiif-builder/build-timestamp",
+      "label": {
+        "none": ["2021-04-30T16:04:44.5381380Z"]
+      }
+    },
+    {
+      "id": "https://iiif.wellcomecollection.org/presentation/b17502792#accesscontrolhints",
+      "type": "Text",
+      "profile": "http://wellcomelibrary.org/ld/iiif-ext/access-control-hints",
+      "label": {
+        "en": ["open"]
+      }
+    }
+  ],
+  "partOf": [
+    {
+      "id": "https://iiif.wellcomecollection.org/presentation/collections/contributors/fbjf2p9m",
+      "type": "Collection",
+      "label": {
+        "en": ["Contributor: Wellcome Trust (London, England)"]
+      }
+    },
+    {
+      "id": "https://iiif.wellcomecollection.org/presentation/collections/subjects/ct8hr684",
+      "type": "Collection",
+      "label": {
+        "en": ["Subject: Communication in science"]
+      }
+    },
+    {
+      "id": "https://iiif.wellcomecollection.org/presentation/collections/genres/Electronic_books",
+      "type": "Collection",
+      "label": {
+        "en": ["Genre: Electronic books"]
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "https://clover.iiif.library.northwestern.edu/mocks/pdf/canvas/1",
+      "type": "Canvas",
+      "label": {
+        "en": [
+          "Science and the public : a review of science communication and public attitudes to science in Britain : a joint report / by the Office of Science and Technology and the Wellcome Trust."
+        ]
+      },
+      "width": 595,
+      "height": 842,
+      "metadata": [
+        {
+          "label": {
+            "en": ["Number of pages"]
+          },
+          "value": {
+            "none": ["137"]
+          }
+        }
+      ],
+      "rendering": [
+        {
+          "id": "https://fixtures.test/pdf/tagged.pdf",
+          "type": "Text",
+          "label": {
+            "en": [
+              "Science and the public : a review of science communication and public attitudes to science in Britain : a joint report / by the Office of Science and Technology and the Wellcome Trust."
+            ]
+          },
+          "format": "application/pdf"
+        }
+      ],
+      "items": [
+        {
+          "id": "https://clover.iiif.library.northwestern.edu/mocks/pdf/canvas/1/page",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://clover.iiif.library.northwestern.edu/mocks/pdf/canvas/1/page/1",
+              "type": "Annotation",
+              "motivation": "painting",
+              "body": {
+                "id": "https://fixtures.test/pdf/tagged.pdf",
+                "type": "Text",
+                "label": {
+                  "en": [
+                    "Science and the public : a review of science communication and public attitudes to science in Britain : a joint report / by the Office of Science and Technology and the Wellcome Trust."
+                  ]
+                },
+                "format": "application/pdf"
+              },
+              "target": "https://clover.iiif.library.northwestern.edu/mocks/pdf/canvas/1"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

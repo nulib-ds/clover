@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 
 import { expect, type Page, test } from "@playwright/test";
 
-import { serveIIIF } from "./fixtures";
+import { eased, serveIIIF } from "./fixtures";
 
 const axePath = createRequire(__filename).resolve("axe-core/axe.min.js");
 
@@ -253,6 +253,7 @@ test('header="collection": the Collection\'s line alone, stepped by keyboard', a
   await expect(next).toBeFocused();
 
   await page.addScriptTag({ path: axePath });
+  await eased(page);
   const violations = await page.evaluate(async () => {
     const result = await (window as any).axe.run(document, {
       resultTypes: ["violations"],

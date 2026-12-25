@@ -180,11 +180,14 @@ export function Lightbox({
    * rather than each thing in it, which may be drawn again while it is open (the Status,
    * as a member chosen loads), and by script rather than `:has()`, which Chrome before
    * 105 and Firefox before 121 do not read. Before the page paints, so the layout never
-   * shows through the panel for a frame: Preact's effects run after it.
+   * shows through the panel for a frame: Preact's effects run after it. What opened it is
+   * read first: Safari 15.4 lets go of focus on what goes out of sight as it paints.
    */
+  const opener = useRef<HTMLElement | null>(null);
   useLayout(() => {
     const root = layer.current?.parentElement;
     if (!open || !root) return;
+    opener.current ??= root.ownerDocument.activeElement as HTMLElement | null;
     root.setAttribute("data-lightbox", grounded ? "over" : "open");
     return () => root.removeAttribute("data-lightbox");
   }, [open, grounded]);
@@ -193,19 +196,19 @@ export function Lightbox({
     const element = layer.current;
     const root = element?.parentElement;
     if (!open || !element || !root) return;
-    const opener = element.ownerDocument.activeElement as HTMLElement | null;
     /*
      * Modal within the layout: the rest of the Root is out of reach (WCAG 2.4.3), but
      * not what speaks: the Root's announcer, which tells of each move, and the Status,
      * which tells that a member chosen in the lightbox is loading (4.1.3).
      */
     const others = Array.from(root.children).filter(
-      (child): child is HTMLElement =>
+      (child) =>
         child !== element &&
         !child.classList.contains("clover-announcer") &&
         !child.classList.contains("clover-status"),
     );
-    others.forEach((child) => (child.inert = true));
+    // By its attribute, which a browser with no `inert` of its own keeps too.
+    others.forEach((child) => child.setAttribute("inert", ""));
     // The whole panel in the window (it may open partly past its edge), then focus.
     panel.current?.scrollIntoView?.({ block: "nearest" });
     /*
@@ -217,17 +220,19 @@ export function Lightbox({
     );
     (chosen ?? close.current)?.focus({ preventScroll: true });
     return () => {
-      others.forEach((child) => (child.inert = false));
+      others.forEach((child) => child.removeAttribute("inert"));
       /*
        * Back to the view now shown, in the grid that opened it (the strip may have
        * stepped on from the one opened), else to what opened it, brought into sight: the
        * grid may have scrolled its box to keep the shown view's cell in view (2.4.3,
        * 2.4.11).
        */
-      const shown = opener
+      const from = opener.current;
+      opener.current = null;
+      const shown = from
         ?.closest('[role="listbox"]')
         ?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]');
-      const back = shown ?? opener;
+      const back = shown ?? from;
       if (!back?.isConnected) return;
       back.focus({ preventScroll: true });
       back.scrollIntoView?.({ block: "nearest" });
@@ -375,14 +380,19 @@ export function Lightbox({
 const STOPS =
   'a[href], button, input, select, textarea, summary, iframe, [tabindex]:not([tabindex="-1"], [aria-hidden="true"])';
 
-/** The dialog's stops, in their order. */
+/**
+ * The dialog's stops, in their order. A browser with no `checkVisibility` (Chromium before
+ * 105, Firefox before 106, Safari before 17.4) goes by the style, or the last would be the
+ * Close of an About box that waits out of sight after the view.
+ */
 const stopsOf = (dialog: HTMLElement) =>
   Array.from(dialog.querySelectorAll<HTMLElement>(STOPS)).filter(
     (stop) =>
       stop.tabIndex >= 0 &&
       !stop.matches(":disabled") &&
       !stop.closest("[inert]") &&
-      (stop.checkVisibility?.({ visibilityProperty: true }) ?? true),
+      (stop.checkVisibility?.({ visibilityProperty: true }) ??
+        getComputedStyle(stop).visibility === "visible"),
   );
 
 /**

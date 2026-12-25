@@ -337,9 +337,9 @@ deadline.
     2026-12-02: "for each component at the top, write a use case", "it should be short. 1
     paragraph 3-5 lines.", "make 4 lines now.", then "not every description needs 4
     lines. that's just the max."). A use case never limits a component to one setting:
-    one that works by itself (Canvas, Timeline, Scene, Items, Map, Value) says "by itself
-    or within a wider interface", and one in a Root says what it is for, not where it must
-    sit ("components can be used by themself OR in wider interfaces. do not limit this. be
+    one that works by itself (Canvas, Timeline, Scene, Pdf, Items, Map, Value) says
+    "by itself or within a wider interface", and one in a Root says what it is for, not where
+    it must sit ("components can be used by themself OR in wider interfaces. do not limit this. be
     sure others account for this too."). Each page's `description` carries its use case
     too, and the agent tools answer with it (`docs/lib/compose/use-cases.ts`, held to the
     ledes by its test; "make sure we incoprorate this into meta description and webmcp").
@@ -396,9 +396,13 @@ deadline.
     "What's next", hints of what is planned. They are official: nothing on them calls them
     a prototype or experimental (Mat, 2026-10-23). They are on no homepage tile (Body's
     covers them), so `DOCS` has no entry for them. A part Body draws with (`BODY_PARTS` in
-    `LiveExample.tsx` and `LiveCode.tsx`: Canvas, Timeline, Scene) shows alone in a
-    `LivePart`, loading its `iiifContent`; their resources are the `hindenburg` mock and the
-    Cookbook's recipe 0608 (`audio`, `model` in `part-demo-resources.ts`, 0608 an
+    `LiveExample.tsx` and `LiveCode.tsx`: Canvas, Timeline, Scene, Pdf) shows alone in a
+    `LivePart`, loading its `iiifContent`. Its height is on the `div` around it in React,
+    whose part fills what holds it, and on the element itself in HTML, which has one of its
+    own, `--clover-body-height`, whatever is around it (`SIZED`, `docs/lib/live-code.ts`;
+    2026-12-23: in a shorter box, it lay over what followed). Their resources are the
+    `hindenburg` mock and the Cookbook's recipe 0608 (`audio`, `model` in
+    `part-demo-resources.ts`, 0608 an
     address): `hindenburg` is the homepage's Recording, Northwestern's Hindenburg
     broadcast with its reel's box as its accompanying Canvas, which Timeline's page uses
     throughout (Mat, 2026-10-24), shown as Timeline's player, its artwork the box. A size in a page's prose is `<Measured size="…" />`
@@ -412,6 +416,9 @@ deadline.
     caption's words (WCAG 2.5.3). "Scene or Body" says Body handles every container the
     Presentation API defines, switching between Canvas, Timeline and Scene as the reader
     moves (Mat, 2026-10-23).
+  - Pdf (2026-12-24) has its page after Scene's (`pdf.mdx`), built as theirs are, and
+    after its examples: Formats, Accessibility, PDF.js's worker (what a page's policy
+    needs, and `setPdfWorkerUrl()`), Size and What's next.
   - Canvas's page has an Interaction section after its examples (Mat, 2026-11-03: "a
     section below for configuration of canvas interaction UX"): a playground of its
     `options` first ("a jsx playground that allows someone to dial this options around"),
@@ -1195,7 +1202,7 @@ deadline.
     no figure for the Viewer before its template. It is what loads to the first view
     (Mat, 2026-10-27: "to first view", never "from", which sells a used car), on the
     plainest resource of its kind (an image for the Viewer): React and the engines others
-    make that load on demand (MapLibre and its worker, hls.js, three.js) never counted;
+    make that load on demand (MapLibre and its worker, hls.js, three.js, PDF.js) never counted;
     the upgrader and, in React, the stylesheets counted for a template only, a part's
     React figure its script alone, with the styles its code adopts (a recording's, a
     Scene's, a map's) (`build/sizes.mjs`, held to a browser by
@@ -1804,7 +1811,14 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
     (a stylesheet's import). Write a new example so it turns, or give it its twin. Words
     in prose that only look like a prop (an attribute's values, `timeline`, `scene`) go in
     `<span data-code-flavor="both">`, which the turning skips and both flavors show (Mat,
-    2026-10-23: values bare, never quoted). After
+    2026-10-23: values bare, never quoted). So do a key of the keyboard (`Tab` read
+    `<clover-tab>` until 2026-12-23) and an object's keys (`canvasId`, 3.x's `options`), and
+    a table that gives both flavors' names already goes in a `<div data-code-flavor="both">`.
+    IIIF's own properties that are props too (`navPlace`, `viewingDirection`) are never
+    turned where bare (`IIIF_PROPERTIES`, `docs/lib/inline-names.mjs`): where one means the
+    prop, write both flavors' spans by hand. `docs/lib/example-pages.test.ts` compiles every
+    Clover 4 page, and fails on a `Tab` turned outside a Panel's words, a table's row that
+    names one event twice, and a view's element whose height is on a box around it. After
     changing those helpers, restart `npm run dev`: Node keeps the modules the loader
     first loaded. A page compiled between the change and the restart keeps what the old ones
     made (Turbopack caches it against the new files): clear `.next/dev` as you restart. A component's "API reference" wraps its React tables in
@@ -2293,6 +2307,22 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   gitignored and regenerated by `prebuild:docs`, `predev` and `pretypecheck`. Run
   `npm run build:maplibre-worker` by hand after bumping maplibre-gl.
 
+## PDF.js (docs)
+
+- The docs run the PDF.js the package carries (2026-12-23), from the package's source, where
+  it is compiled and never kept in Git (`packages/clover/AGENTS.md`, "PDF.js"):
+  `npm run build:pdfjs -w @nulib/clover`, a second or two, and nothing where nothing it reads
+  has changed. `npm run dev` and `npm run typecheck` run that first, and `npm run build:docs`
+  does through the package's build. A checkout that has none of it yet can't find
+  `components/Pdf/pdfjs/…`: run it by hand.
+- The docs set no worker of their own for it, as they do for MapLibre: its worker is text in
+  a module, started from a `blob:`, which no bundler rewrites.
+- The docs' unit tests leave it out, as the package's do (`withoutPdfJs()`,
+  `vitest.config.mjs`), since PDF.js takes jsdom for Node.
+- `scripts/no-canvas` is an empty package in the place of `@napi-rs/canvas`, which PDF.js
+  asks for to paint pages in Node, as Clover never does: about 30 MB for each platform. The
+  root names it in `devDependencies`, as npm reads no override for a workspace's dependency.
+
 ## Packages
 
 - `packages/clover` is `@nulib/clover`, the composable 4.x Clover, as an npm workspace.
@@ -2401,8 +2431,12 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   betas have none. `prepublishOnly`
   builds from clean and runs `test:build`, so no stale `dist/` ships, and `files` leaves
   out the build's chunk maps (`.vite/`) and names `llms.txt`, the guide for coding agents
-  the build writes last ("What agents and crawlers read"). Its README (`packages/clover/README.md`) is the
-  npm page, its links absolute; its `LICENSE` is a copy of the root's, kept the same.
+  the build writes last ("What agents and crawlers read"). Its `exports` name PDF.js's worker
+  and its decoders too (`./pdf-worker.js`, `./pdf-decoders.js`), for a page whose policy
+  allows no worker from a `blob:`, which copies them to its own site (`setPdfWorkerUrl()`),
+  and `dist/THIRD-PARTY-NOTICES.txt` has the licenses of all it carries of PDF.js, whole. Its
+  README (`packages/clover/README.md`) is the npm page, its links absolute; its `LICENSE` is
+  a copy of the root's, kept the same.
 - Releasing (Mat, 2026-12-05: "look into how Canopy handles automated releases. let's do
   something the same here"): a release is a version of the package on `main` that npm
   does not have. A person sets it: `npm run version:packages` (a patch; `-- --minor`,
@@ -2754,7 +2788,15 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   and its probe in full until the way in's cookie is set, then fetch the tiles from
   Northwestern; its services described once in the Manifest's `services` and named by
   each probe, as Wellcome Collection's are, its thumbnails open (`app/api/mocks/auth/`,
-  walked by `e2e/specs/access.spec.ts`). The package's tests use copies of `page-transcript`, `paged`,
+  walked by `e2e/specs/access.spec.ts`); `pdf` (2026-12-23), a report painted as one PDF,
+  Wellcome Collection's record of _Science and the public_ (2000, 137 pages; `b17502792`),
+  as its API gave it on November 19, 2026 (`source.json`), with five changes: its ids are
+  the mock's; the PDF is painted, as the Universal Viewer reads one, where Wellcome has it
+  `supplementing` a Canvas that paints nothing; that Canvas has a size, its pages' own, A4;
+  it gives the same file as its `rendering`; and it has the file's label and metadata, its
+  own label being "-". The PDF (1.5 MB, CC BY 4.0) is linked, never copied: Wellcome's server
+  lets any site read it and answers ranges, but exposes no header that says so, so PDF.js
+  takes it whole (static). The package's tests use copies of `page-transcript`, `paged`,
   `rudolf-hess-nuremberg`, `sanborn` and `transcripts`, in
   `packages/clover/src/fixtures/mocks/<name>/`.
 
@@ -2779,9 +2821,9 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   immediately aware of capability", "both about composability but also domain focused
   research and comparison of documents/annotations", "ready to go comprehensive modality
   -- image, audio, video, models, text"): the formats it shows with nothing to set up
-  (images, video, sound, 3D models and text), then what it has for research (annotations
-  and their layers, comparing, transcripts, search, contents, maps, a view to cite), then
-  the rest. It is said in that order in the first tool's description, in the words its
+  (images, video, sound, 3D models, PDFs and text), then what it has for research
+  (annotations and their layers, comparing, transcripts, search, contents, maps, a view to
+  cite), then the rest. It is said in that order in the first tool's description, in the words its
   `needs` gives as examples (`needWords`), in what that tool answers given nothing
   (`overview`: `modalities`, `research`, `more`, each IIIF property with its primitive,
   and the Viewer's templates) and in `llms.txt` ("What Clover handles", `handlesGuide`),
@@ -3382,7 +3424,8 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   `AgentTools.tsx` keeps out of sight says as a preview comes and goes (4.1.3), and a
   layout that throws as it is drawn says so rather than taking the page with it. Its
   titles, the Viewer's too, take the level one below the heading its frame sits under
-  (`levelUnder`), as the docs' demos take theirs (1.3.1), and the answer says which.
+  (`levelUnder`), as the docs' demos take theirs (1.3.1), and the answer says which; so
+  does a Body, for the headings of a PDF it may show (2026-12-24).
   The tool answers once the page shows what it says (2026-12-06; Chrome's best practices:
   "Only resolve a tool execution with success when the output matches the application
   state"): `showPreview` gives a promise the frame settles (`previewDrawn`) in the effect
@@ -3448,8 +3491,8 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
     root:" where it is read in one place only. A prop only code can give (a function) goes
     in the spec's `properties`, and a layout leaves it out with a note. A callback's event
     names what React's is given, in its spec's `detail`; where React's is handed more
-    (Items' `onSelect`, the event to cancel) or the part has no such callback, `IN_REACT`
-    (`catalog.ts`) says so, and `catalog.test.ts` reads each from its part's own props
+    (Items' `onSelect` and a Root's `onPrint`, the event to cancel) or the part has no such
+    callback, `IN_REACT` (`catalog.ts`) says so, and `catalog.test.ts` reads each from its part's own props
     (`DECLARED_IN`, where a new element with an event gets its part's source). A prop
     that says where a part opens, which its part holds as given with a `defaultX` beside
     it (a Panel's `value`), goes in `OPENS_AT` (`catalog.ts`), so React's code writes
@@ -3522,12 +3565,16 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
     it: bounded, with a test that gives it the longest or the deepest and times it, as one
     layout, color or paragraph made for it could hold the server for everyone
     (`color.test.ts`, `words.test.ts`, `nodes.test.ts`, `structure.test.ts`; 2026-12-23).
-  - A new part's place among its neighbors: its line in `KINDS` (`space.ts`), if it is
+  - A new part's place among its neighbors: its line in `KINDS` (`nodes.ts`), if it is
     words, a picture, a view, a record's facts or its links; a region of its own
     otherwise, which `space.test.ts` names. One that fills what it is in, with no size of
     its own in React, goes in `FILLS` (`catalog.ts`), which `catalog.test.ts` reads from
-    the elements' styles; one whose element is a box around what it shows, which a layout
-    may give a height, in `FITTED` (`space.ts`), with its rule in `MARKED_RULES`
+    the elements' styles, and in `SIZED` (`docs/lib/live-code.ts`), which the same test holds
+    to it. One that Body shows a view with goes in four more lists, as `Pdf` did (2026-12-24),
+    which no test asks for: `BODY_DRAWS` (`catalog.ts`), `BODY_SHOWS` (`fit.ts`), `GROUNDED`
+    (`contrast.ts`) and `VIEWS` (`nodes.ts`, and by its element in `stylesheet.ts`). One whose
+    element is a box around what it shows, which a layout may give a height, goes in
+    `FITTED` (`space.ts`), with its rule in `MARKED_RULES`
     (`sheet.ts`). What its words look like in a layout, if not
     as Clover has them, is a rule in `sheet.ts`, never a style written into a layout.
   - A new thing a look can say: its name in `STYLING_TAKES` and its schema in

@@ -22,6 +22,12 @@ const COPIED_MS = 2000;
 
 type Elements = { element: HTMLElement; unit: TextUnit }[];
 
+/** Sets a run's letters this tall, on lines no taller, whatever a web page gives every line of text. */
+const setIn = ({ style }: HTMLElement, size: number) => {
+  style.fontSize = `${size}px`;
+  style.setProperty("line-height", `${size}px`, "important");
+};
+
 /** The selection's range, where it is over `layer`'s text. */
 const rangeOver = (layer: HTMLElement | null) => {
   const selection = document.getSelection();
@@ -95,6 +101,11 @@ export function TextLayer({
       webkitUserSelect: "text",
       forcedColorAdjust: "none",
       whiteSpace: "pre",
+      // Nor is there any mark of what a web page gives all its text.
+      textIndent: "0",
+      textShadow: "none",
+      webkitTextFillColor: "transparent",
+      webkitTextStroke: "0",
     });
     const elements: Elements = units.map((unit) => {
       const element = document.createElement("span");
@@ -104,15 +115,16 @@ export function TextLayer({
       if (dir) element.dir = dir;
       const { x, y, height } = unit.world;
       Object.assign(element.style, {
+        // On each, as a page may give every `span` a color.
+        color: "transparent",
         position: "absolute",
         left: `${x}px`,
         top: `${y}px`,
         height: `${height}px`,
-        fontSize: `${height}px`,
-        lineHeight: `${height}px`,
         transformOrigin: "0 0",
         pointerEvents: "auto",
       });
+      setIn(element, height);
       layer.appendChild(element);
       return { element, unit };
     });
@@ -139,14 +151,12 @@ export function TextLayer({
           (!unit.granularity && measured > 3 * width)
         ) {
           element.dataset.wraps = "";
-          const size = Math.sqrt((height * width * height) / measured);
           Object.assign(element.style, {
             whiteSpace: "normal",
             width: `${width}px`,
-            fontSize: `${size}px`,
-            lineHeight: `${size}px`,
             transform: "",
           });
+          setIn(element, Math.sqrt((height * width * height) / measured));
         } else {
           element.style.transform = `scaleX(${width / measured})`;
         }
@@ -160,12 +170,8 @@ export function TextLayer({
       elements.forEach(({ element, unit }) => {
         if (element.dataset.wraps !== undefined) {
           delete element.dataset.wraps;
-          Object.assign(element.style, {
-            whiteSpace: "",
-            width: "",
-            fontSize: `${unit.world.height}px`,
-            lineHeight: `${unit.world.height}px`,
-          });
+          Object.assign(element.style, { whiteSpace: "", width: "" });
+          setIn(element, unit.world.height);
         }
         element.style.transform = "";
       });

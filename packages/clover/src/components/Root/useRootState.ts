@@ -1,3 +1,4 @@
+import type React from "react";
 import {
   useCallback,
   useEffect,
@@ -15,7 +16,8 @@ import {
 } from "../../core/clover";
 import type { AnnotationsInput } from "../../core/annotation-collection";
 import type { ContentStateOutput } from "../../core/content-state";
-import type { IIIFContent } from "../../core/load";
+import { type IIIFContent, contentKey } from "../../core/load";
+import type { Container } from "../../core/presentation";
 import { type CloverRequest, requestKey } from "../../core/request";
 import { cloverI18n } from "../../i18n/config";
 import type { CloverContextValue } from "../../react/context";
@@ -51,6 +53,11 @@ export interface RootStateOptions {
   annotationNumbers?: boolean;
   defaultAnnotationsShown?: boolean;
   onContentStateChange?: (state: ContentStateOutput) => void;
+  print?: boolean;
+  onPrint?: (
+    canvases: Container[],
+    event: React.MouseEvent<HTMLElement>,
+  ) => void;
 }
 
 /**
@@ -82,6 +89,8 @@ export function useRootState<Props extends RootStateOptions>({
   annotationNumbers,
   defaultAnnotationsShown = true,
   onContentStateChange,
+  print,
+  onPrint,
   ...rest
 }: Props): [
   context: CloverContextValue,
@@ -103,6 +112,7 @@ export function useRootState<Props extends RootStateOptions>({
       onStatusChange: NonNullable<typeof onStatusChange>;
       onManifestChange: NonNullable<typeof onManifestChange>;
       onSearchChange: NonNullable<typeof onSearchChange>;
+      onPrint: NonNullable<typeof onPrint>;
     },
   );
   latest.current = {
@@ -112,6 +122,7 @@ export function useRootState<Props extends RootStateOptions>({
     onStatusChange: onStatusChange ?? noop,
     onManifestChange: onManifestChange ?? noop,
     onSearchChange: onSearchChange ?? noop,
+    onPrint: onPrint ?? noop,
   };
 
   const [clover] = useState<Clover>(() =>
@@ -281,13 +292,16 @@ export function useRootState<Props extends RootStateOptions>({
     return () => setToggles((count) => count - 1);
   }, []);
   const toggleDrawn = toggles > 0;
-  const context = useMemo(
+  const context = useMemo<CloverContextValue>(
     () => ({
       clover,
       language: reading,
       renderers: stableRenderers,
       gestures: stableGestures,
       annotationNumbers,
+      print,
+      // By way of `latest`, so one written inline never draws the parts again.
+      onPrint: (canvases, event) => latest.current.onPrint(canvases, event),
       chooseLanguage,
       toggleDrawn,
       drawsToggle,
@@ -298,6 +312,7 @@ export function useRootState<Props extends RootStateOptions>({
       stableRenderers,
       stableGestures,
       annotationNumbers,
+      print,
       chooseLanguage,
       toggleDrawn,
       drawsToggle,
@@ -318,27 +333,8 @@ function useCloverStoreValue<T>(
   );
 }
 
-/** What identifies added annotations: URLs as they are, objects by id. */
+/** What identifies added annotations, each as content is. */
 function annotationsInputKey(input: AnnotationsInput | undefined): string {
   const items = Array.isArray(input) ? input : input ? [input] : [];
-  return JSON.stringify(
-    items.map((item) =>
-      typeof item === "string"
-        ? item
-        : ((item as { id?: string })?.id ?? "object"),
-    ),
-  );
-}
-
-/**
- * What identifies the content: a string as it is, an object by its id. An object written
- * inline is a new object on every render, and must not reload each time.
- */
-function contentKey(content: IIIFContent): unknown {
-  if (typeof content === "string") return content;
-  return (
-    (content as { id?: unknown }).id ??
-    (content as { "@id"?: unknown })["@id"] ??
-    content
-  );
+  return JSON.stringify(items.map((item) => contentKey(item as IIIFContent)));
 }

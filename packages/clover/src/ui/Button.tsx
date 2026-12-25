@@ -21,6 +21,8 @@ interface ButtonProps {
   unavailable?: boolean;
   /** The side what it opens is on (the panel's toggle): `data-side`, for its corner. */
   side?: "start" | "end";
+  /** Its element, for what places it (the panel's toggle, in its corner). */
+  buttonRef?: React.Ref<HTMLButtonElement>;
   /** As it is pointed at, focused or pressed, before it is used: to load what it opens. */
   onPrepare?: () => void;
 }
@@ -37,6 +39,7 @@ const Button: React.FC<ButtonProps> = ({
   lang,
   unavailable,
   side,
+  buttonRef,
   onPrepare,
 }) => {
   // Extract button type from id (e.g., "rotateLeft-abc123" → "rotate-left")
@@ -48,6 +51,7 @@ const Button: React.FC<ButtonProps> = ({
     .replace(/^-/, "");
   return (
     <button
+      ref={buttonRef}
       id={id}
       className={join("clover-canvas-button", className)}
       data-testid="clover-canvas-button"

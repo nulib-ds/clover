@@ -1,7 +1,7 @@
 import type { AnnotationSet } from "./annotation-sets";
 import { parseAnnotationTarget } from "./annotations";
 import { GEOREFERENCED_CONTENT, isGeoreferencing } from "./geo-detect";
-import { bodiesOf, isPainting } from "./painting";
+import { bodiesOf, isContainer, isPainting } from "./painting";
 import type { Presentation4Collection, Manifest } from "./presentation";
 import { selectSequence } from "./selectors";
 import { toPlainText } from "./text";
@@ -164,7 +164,8 @@ interface Owner {
  * What a place's picture is made from, as little of its owner as that needs, read only as
  * the place is named (`components/Map/placePicture.ts`), so a map carries nothing of it
  * up front: its `thumbnail`; else, for a Canvas, what it paints (and its placeholder's or
- * accompanying Canvas's); for a loaded Manifest, its first Canvas's; for a member not yet
+ * accompanying Canvas's, all that a Timeline or a Scene has to show); for a loaded
+ * Manifest, its first Canvas's; for a member not yet
  * loaded, its id, to be loaded then. None for an annotation's place, which names a part
  * of its Canvas.
  */
@@ -172,7 +173,7 @@ export function pictureOf(resource: unknown): Json | null {
   const value = resource as Json | undefined;
   if (!value) return null;
   if (asArray(value.thumbnail).length) return { thumbnail: value.thumbnail };
-  if (value.type === "Canvas") {
+  if (isContainer(value)) {
     const { items, placeholderContainer, accompanyingContainer } = value;
     return {
       type: "Canvas",
@@ -230,9 +231,9 @@ function flatten(
 
 /** The annotations on a Canvas's pages that are loaded. */
 function annotationsOf(canvas: Json): Json[] {
-  return (asArray(canvas.annotations) as Json[]).flatMap(
-    (page) => asArray(page?.items) as Json[],
-  );
+  return (asArray(canvas.annotations) as Json[])
+    .flatMap((page) => asArray(page?.items) as Json[])
+    .filter(Boolean);
 }
 
 const navPlaces = new WeakMap<object, Map<string, MapFeatureCollection>>();

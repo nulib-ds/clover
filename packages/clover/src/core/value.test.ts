@@ -9,6 +9,12 @@ describe("localize", () => {
     // `none` carries no tag: the text takes the page's language.
     expect(localize({ none: ["1896"] }, "fr")).toEqual({ text: "1896" });
   });
+
+  it("reads only the text among a language's values", () => {
+    const values = ["Book", null, { en: ["Livre"] }, 1896];
+    expect(localize({ en: values as string[] }).text).toBe("Book, 1896");
+    expect(localize({ en: [{}] as unknown as string[] }).text).toBe("");
+  });
 });
 
 describe("hrefLangOf", () => {

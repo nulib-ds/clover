@@ -65,6 +65,7 @@ const OWN_CONTROLS = {
   annotations: false,
   information: false,
   map: false,
+  open: false,
 } as const;
 /*
  * A video's: its full screen its player's own, at its lower right after its captions and
@@ -83,6 +84,7 @@ const VIEW_CONTROLS = {
   fullPage: true,
   rotation: true,
   reset: true,
+  open: true,
 } as const;
 
 /* A moving image's frames' own Play and Pause, by their states (Styling's Classes). */
@@ -104,10 +106,17 @@ const ratioOf = (canvas: Canvas) => {
   return width > 0 && height > 0 ? width / height : undefined;
 };
 
+/** Whether focus can be on `element`: in sight, and not put out of reach. */
+const inReach = (element?: Element | null) =>
+  !!element &&
+  !element.closest("[inert]") &&
+  getComputedStyle(element).visibility !== "hidden";
+
 export function Sheets({
   collapseControls,
   controls,
   canvasOptions,
+  headingLevel,
   expanded = false,
   onExpandedChange,
   onClose,
@@ -120,6 +129,8 @@ export function Sheets({
   /** Which of its own controls the Body shows (`bodyControls`): the Viewer's `controls`. */
   controls?: boolean | Clover.CanvasControlsConfig;
   canvasOptions?: Clover.CloverCanvasOptions;
+  /** The level a page's own headings sit at, a PDF's: one below the title. */
+  headingLevel?: number;
   /**
    * The full viewer: the live Canvas over the whole of the column's view, the sheets
    * under it held where they are until it closes (`Document.tsx` holds it, for its
@@ -152,9 +163,9 @@ export function Sheets({
   const inLive = (selector: string) =>
     live.current?.querySelector<HTMLElement>(selector);
   /*
-   * The page's view: its Canvas; a sound's player, its own Play or Pause; or the Body,
-   * where a renderer of the page's own shows it, which alone gives it a `tabindex`. None
-   * while a Scene's or a Timeline's code loads.
+   * The page's view: its Canvas or its PDF; a sound's player, its own Play or Pause; or the
+   * Body, which has a `tabindex` where a renderer of the page's own shows it, or while a
+   * Scene's or a Timeline's code loads, whose view it then gives its focus.
    */
   const pageView = () =>
     inLive(".clover-canvas-viewport") ??
@@ -212,8 +223,11 @@ export function Sheets({
   const anchor = useRef({ index: 0, share: 0 });
   /* Stops a reveal still waiting for the Canvas to draw. */
   const stopReveal = useRef<() => void>(() => undefined);
-  /* A scroll of ours that is no reader's: the column only keeps its sheet at the top. */
-  const quiet = useRef(false);
+  /*
+   * Where the column was put as it kept its sheet in place (`pin`): the scroll that lands
+   * there is no reader's, and any other is, one made in the same moment too.
+   */
+  const pinned = useRef<number | null>(null);
 
   const sheetAt = (index: number) =>
     sheetsBox.current?.children[index] as HTMLElement | undefined;
@@ -365,70 +379,27 @@ export function Sheets({
             element.scrollHeight - element.clientHeight,
           )
         : 0;
-    if (Math.abs(element.scrollTop - to) <= 1) return cut();
-    quiet.current = true;
-    element.scrollTop = to;
+    if (Math.abs(element.scrollTop - to) > 1) element.scrollTop = to;
+    pinned.current = element.scrollTop;
     cut();
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => (quiet.current = false)),
-    );
   }
 
   useLayout(place);
 
-  /*
-   * Stepped to by the keyboard: focus goes to that page's own stop, its Canvas or its
-   * Play, once it is there, and its place is said, as focus stays put or moves to a stop
-   * of the same name.
-   */
-  const stepped = useRef(false);
-  // The page in words: its labels, each in its own language, then its place.
-  const words = {
-    labels: (sheets[position]?.canvases ?? [])
-      .map((canvas) => Clover.localize(canvas?.label as never, language))
-      .filter((label) => Boolean(label.text)),
-    place: t("canvasPosition", {
-      index: position + 1,
-      total: navigation.total,
-    }),
-  };
-  const [said, setSaid] = useState<typeof words | null>(null);
-  /*
-   * Moved on some other way with focus in the view (PageUp and PageDown), focus goes there
-   * too where it was lost with the last page's, as a renderer's button or view goes for a
-   * Canvas (WCAG 2.4.3). Where it was is read before the render that takes it.
-   */
-  const inView = useRef(false);
-  inView.current = Boolean(live.current?.contains(document.activeElement));
   useEffect(() => {
-    const step = stepped.current;
-    stepped.current = false;
-    if (step) setSaid(words);
-    else if (!inView.current) return;
-    let frames = 60;
-    let frame = 0;
-    const land = () => {
-      const { activeElement } = document;
-      if (
-        !step &&
-        activeElement !== document.body &&
-        !activeElement?.closest("[inert]")
-      )
-        return;
-      const stop = pageStop();
-      if (stop && getComputedStyle(stop).visibility !== "hidden") {
-        if (activeElement !== stop) stop.focus({ preventScroll: true });
-        return;
-      }
-      if (frames-- > 0) frame = requestAnimationFrame(land);
-    };
-    frame = requestAnimationFrame(land);
-    return () => cancelAnimationFrame(frame);
-    // `words` follow `position`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [position]);
-  useEffect(() => {
+    /*
+     * The sheets size by the column: in px where the browser has no units for that. Here,
+     * and not where every other such box is given its size (`ui/sizeBox.ts`), whose code
+     * comes when it comes: the column goes to the page it opens at by the sheets' heights,
+     * and stayed at its top where they had none yet, that page out of sight.
+     */
+    const units = globalThis.CSS?.supports?.("width", "1cqw") ?? true;
     const resized = new ResizeObserver(() => {
+      const box = column.current;
+      if (box && !units) {
+        box.style.setProperty("--clover-box-width", `${box.clientWidth}px`);
+        box.style.setProperty("--clover-box-height", `${box.clientHeight}px`);
+      }
       // The full viewer holds the column still under it: nothing to keep.
       if (!open.current) pin();
       place();
@@ -703,7 +674,12 @@ export function Sheets({
     };
 
     const onScroll = () => {
-      if (quiet.current) return;
+      if (
+        pinned.current !== null &&
+        Math.abs(element.scrollTop - pinned.current) < 1
+      )
+        return;
+      pinned.current = null;
       // The full viewer holds the column's view, wherever the column is.
       if (open.current) return place();
       // The Canvas's controls hold at the column's top as it scrolls, frame by frame.
@@ -798,12 +774,8 @@ export function Sheets({
        * zoomed to), it lands at once, so the viewer opens where the column comes to rest.
        */
       if (aiming.current !== null) {
-        quiet.current = true;
         element.scrollTo({ top: placeOf(aiming.current), behavior: "instant" });
         aiming.current = null;
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => (quiet.current = false)),
-        );
       }
       openedOn.current = latest.current.position;
       stopReveal.current();
@@ -838,7 +810,7 @@ export function Sheets({
   }, [expanded]);
 
   /*
-   * Opened by a press, the full viewer takes focus on its Canvas, as the press was into
+   * Opened by a press, the full viewer takes focus on its view, as the press was into
    * it, so its keys (zoom, PageUp and PageDown, Escape) work at once (WCAG 2.4.3).
    */
   const openHere = () => {
@@ -846,23 +818,21 @@ export function Sheets({
     // Its view hidden while the Canvas opens from its placeholder: focus waits for it,
     // so long as focus is still nowhere else.
     const layer = live.current;
+    const pressed = document.activeElement;
     let frames = Math.round(REVEAL_MS / 16);
     const focus = () => {
       const view = pageView();
       if (!layer || !view) return;
       const active = layer.ownerDocument.activeElement;
-      // Focus taken elsewhere meanwhile (not the page itself, nor in the Canvas): left.
+      // Focus put elsewhere meanwhile, on a control of the view's too: left. Not what was
+      // pressed, nor what goes with it.
       const free =
         !active ||
         active === layer.ownerDocument.body ||
-        layer.contains(active);
+        (layer.contains(active) && (active === pressed || !inReach(active)));
       if (!free || active === view) return;
       // A renderer's once it has opened, a preview until then.
-      if (
-        !view.closest("[inert]") &&
-        getComputedStyle(view).visibility !== "hidden"
-      )
-        return view.focus({ preventScroll: true });
+      if (inReach(view)) return view.focus({ preventScroll: true });
       if (frames-- > 0) requestAnimationFrame(focus);
     };
     focus();
@@ -906,6 +876,62 @@ export function Sheets({
     body?.toggleAttribute("inert", now);
     setPreview(now);
   });
+
+  /*
+   * Stepped to by the keyboard: focus goes to that page's own stop, its view or its
+   * Play, once it is there, and its place is said, as focus stays put or moves to a stop
+   * of the same name.
+   */
+  const stepped = useRef(false);
+  // The page in words: its labels, each in its own language, then its place.
+  const words = {
+    labels: (sheets[position]?.canvases ?? [])
+      .map((canvas) => Clover.localize(canvas?.label as never, language))
+      .filter((label) => Boolean(label.text)),
+    place: t("canvasPosition", {
+      index: position + 1,
+      total: navigation.total,
+    }),
+  };
+  const [said, setSaid] = useState<typeof words | null>(null);
+  /*
+   * Moved on some other way with focus in the view (PageUp and PageDown, another resource),
+   * focus goes there too where it was lost with the last page's: a renderer's button, a
+   * Play or a view goes, or is put out of sight, for the next (WCAG 2.4.3). Where it was is
+   * read before the render that takes it, a preview's button in the one after its page's.
+   * So too with focus elsewhere in the Root, on what goes with the last page (a link of its
+   * own in the aside). After every part has drawn, in the same turn: a drawer's toggle takes
+   * it first, and the Root gives it to the view, which a page that plays has out of sight.
+   */
+  const inRoot = live.current
+    ?.closest(".clover-root")
+    ?.contains(document.activeElement);
+  useLayout(() => {
+    const step = stepped.current;
+    stepped.current = false;
+    if (step) setSaid(words);
+    else if (!inRoot) return;
+    let frames = 60;
+    let frame = 0;
+    let gone = false;
+    const land = () => {
+      if (gone) return;
+      const { activeElement, body } = document;
+      if (!step && activeElement !== body && inReach(activeElement)) return;
+      const stop = pageStop();
+      if (inReach(stop)) {
+        if (activeElement !== stop) stop!.focus({ preventScroll: true });
+      } else if (frames-- > 0) frame = requestAnimationFrame(land);
+    };
+    if (step) land();
+    else queueMicrotask(land);
+    return () => {
+      gone = true;
+      cancelAnimationFrame(frame);
+    };
+    // `words` follow `position`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [position, sheetKeys, preview]);
   const keysId = Clover.useUniqueId();
 
   const playOn = (here: boolean) => {
@@ -944,7 +970,9 @@ export function Sheets({
    * its presses its own.
    * Not a press that stops the column's scroll, or comes as it settles: a finger that
    * stops a fling only stops it (Mat, 2026-11-11: "inadvertant clicks bring you into a
-   * canvas spread causing a clunky UI"); nor a finger held, which asks for more.
+   * canvas spread causing a clunky UI"); nor a finger held, which asks for more. A click
+   * that no pointer began (`detail` 0) is a screen reader's, asking for just this (WCAG
+   * 2.1.1).
    */
   const pressed = useRef<{ x: number; y: number; at: number } | null>(null);
   const press = (event: React.PointerEvent) => {
@@ -960,9 +988,13 @@ export function Sheets({
   const into = (event: React.MouseEvent) => {
     const from = pressed.current;
     pressed.current = null;
-    if (open.current || !from) return;
-    if (Math.hypot(event.clientX - from.x, event.clientY - from.y) > 6) return;
-    if (event.timeStamp - from.at > HELD_MS) return;
+    if (open.current) return;
+    if (event.detail) {
+      if (!from) return;
+      if (Math.hypot(event.clientX - from.x, event.clientY - from.y) > 6)
+        return;
+      if (event.timeStamp - from.at > HELD_MS) return;
+    }
     if (
       (event.target as Element).closest?.(
         "button:not(.clover-template-document-live-open), a, input, select, textarea, [role='button'], [role='menu'], .clover-canvas-controls, .clover-body[data-renderer='custom']",
@@ -999,14 +1031,15 @@ export function Sheets({
   return (
     /*
      * The column, a region named by the resource's title, its one stop for the keyboard
-     * the page in view: its Canvas, or its button. From there, among the pages, Up and Down
+     * the page in view: its Canvas, its PDF or its button. From there, among the pages, Up and Down
      * go to the previous page and the next, and Home and End to the first and last, as
      * the thumbnails' list steps, focus going with it to that page's own stop and its
      * place said, and Enter opens it (Mat, 2026-11-10: "it would tab to the active item ... then you could
      * arrow up down. similar to the items manipulation"; WCAG 2.1.1). Taken before the
      * Canvas, whose arrows would move about the page. PageUp and PageDown go a page at a
-     * time too, in the full viewer as among the pages. The pages' stills stay out of the
-     * tree: the page in view is its Canvas.
+     * time too, in the full viewer as among the pages, but for a PDF's own there, which
+     * scroll its pages. The pages' stills stay out of the tree: the page in view is its
+     * Canvas, or its PDF.
      */
     <div
       ref={column}
@@ -1029,7 +1062,7 @@ export function Sheets({
           )
         )
           return;
-        // Enter on the page's Canvas opens it as the full viewer (Mat, 2026-11-10:
+        // Enter on the page's view opens it as the full viewer (Mat, 2026-11-10:
         // "hitting enter on the focused item in the scroller should expand it"); on its
         // button, a press of it.
         if (
@@ -1232,6 +1265,7 @@ export function Sheets({
                   : OWN_CONTROLS,
             )}
             placeholder={false}
+            headingLevel={headingLevel}
             options={canvasOptions}
             /*
              * Among the pages the column takes the viewport's arrows, Home, End and Enter

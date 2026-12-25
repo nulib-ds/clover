@@ -1,26 +1,46 @@
 /*
- * The text read from the picture (`TextLayer.tsx`), loaded with it, never painted: a mouse or a pen
- * selects it, so the cursor is the text's, and the selection is the accent's, see-through,
- * so the picture's own words show through it. Forced colors give it the system's, the
- * words selected shown in its text color over it.
+ * The text read from the picture (`TextLayer.tsx`), loaded with it, never painted, nor out of place
+ * by what a web page gives every element (many a sheet for print makes all text black): a mouse or
+ * a pen selects it, so the cursor is the text's, and the selection is the accent's, see-through,
+ * so the picture's own words show through it, whatever colors a page gives its own. Forced colors
+ * give it the system's, the words selected shown in its text color over it.
  */
 .clover-canvas-text > span {
+  min-width: initial !important;
+  max-width: none !important;
+  margin: initial !important;
+  padding: initial !important;
+  border: initial !important;
+  text-indent: initial !important;
+  letter-spacing: initial !important;
+  word-spacing: initial !important;
+  color: transparent !important;
+  background: none !important;
+  box-shadow: initial !important;
+  transition: initial !important;
   cursor: text;
 }
+.clover-canvas-text > span:not([data-wraps]) {
+  white-space: inherit !important;
+}
 
-.clover-canvas-text ::selection {
-  color: transparent;
-  background-color: color-mix(
-    in srgb,
-    var(--clover-color-accent, #0065c3) 35%,
-    transparent
-  );
+/* A browser that can't mix it keeps its own selection, which shows. */
+@supports (color: color-mix(in srgb, red, red)) {
+  .clover-canvas-text ::selection {
+    color: transparent !important;
+    background-color: color-mix(
+      in srgb,
+      var(--clover-color-accent, #0065c3) 35%,
+      transparent
+    ) !important;
+  }
 }
 
 @media (forced-colors: active) {
   .clover-canvas-text ::selection {
-    color: HighlightText;
-    background-color: Highlight;
+    color: HighlightText !important;
+    -webkit-text-fill-color: HighlightText !important;
+    background-color: Highlight !important;
   }
 }
 

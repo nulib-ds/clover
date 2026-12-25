@@ -189,6 +189,7 @@ const VIEWS = new Set([
   "clover-canvas",
   "clover-timeline",
   "clover-scene",
+  "clover-pdf",
 ]);
 
 /**

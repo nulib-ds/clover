@@ -330,6 +330,49 @@ describe("Timeline", () => {
     );
   });
 
+  // N85: the alert took the view's place and no focus, which was left on the page.
+  it("gives focus on its view to what says the next content has none, and that to the next view", async () => {
+    const { rerender } = render(
+      <Clover.Timeline iiifContent={audioV4Json as never} />,
+    );
+    const view = () => screen.getByTestId("clover-canvas-viewport");
+    await screen.findByRole("button", { name: "Play" });
+    act(() => view().focus());
+    rerender(<Clover.Timeline iiifContent={bookJson as never} />);
+    expect(document.body).not.toHaveFocus();
+    expect(await screen.findByRole("alert")).toHaveFocus();
+    rerender(<Clover.Timeline iiifContent={audioV4Json as never} />);
+    expect(document.body).not.toHaveFocus();
+    await screen.findByRole("button", { name: "Play" });
+    expect(view()).toHaveFocus();
+  });
+
+  // N85: its view went as its Root loaded the next resource, and focus on it to the page.
+  it("keeps focus on its view as its Root shows another resource", async () => {
+    const page = (iiifContent: unknown) => (
+      <Clover.Root iiifContent={iiifContent as never}>
+        <Clover.Timeline />
+      </Clover.Root>
+    );
+    const { rerender } = render(page(audioV4Json));
+    await screen.findByRole("button", { name: "Play" });
+    const view = screen.getByTestId("clover-canvas-viewport");
+    act(() => view.focus());
+    rerender(page({ ...audioV4Json, id: "https://example.org/next" }));
+    expect(view).toHaveFocus();
+    // Its view is kept, empty, as the next loads: nothing of the last one plays on.
+    expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
+    const play = await screen.findByRole("button", { name: "Play" });
+    expect(view).toHaveFocus();
+    // So too from a control, which goes with the recording it is for.
+    act(() => play.focus());
+    rerender(page(audioV4Json));
+    expect(play).not.toBeInTheDocument();
+    expect(view).toHaveFocus();
+    await screen.findByRole("button", { name: "Play" });
+    expect(view).toHaveFocus();
+  });
+
   it("plays a Root's Timeline view, and nothing for a Canvas", async () => {
     const { unmount } = render(
       <Clover.Root iiifContent={audioV4Json as never}>

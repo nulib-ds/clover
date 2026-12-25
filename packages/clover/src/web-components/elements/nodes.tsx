@@ -121,6 +121,14 @@ export function Moved({
   return <div ref={box} style={{ display: "contents" }} />;
 }
 
+/** The page's own nodes, moved: focus on one, or in it, goes with it (WCAG 2.4.3). */
+function carry(nodes: ChildNode[], move: () => void) {
+  const { activeElement } = document;
+  move();
+  if (nodes.some((node) => node.contains(activeElement)))
+    (activeElement as HTMLElement).focus({ preventScroll: true });
+}
+
 /**
  * The children of the page's that `picks` chooses (a Body's own buttons), moved to right
  * after a hidden mark where the part draws this, so they sit among the part's own nodes
@@ -144,7 +152,7 @@ export function Placed({
       if (!nodes.length) return;
       // After the last still there: the page may have taken one away.
       placed = placed.filter((node) => node.parentNode === at.parentNode);
-      (placed.at(-1) ?? at).after(...nodes);
+      carry(nodes, () => (placed.at(-1) ?? at).after(...nodes));
       placed.push(...nodes);
     };
     place();
@@ -152,8 +160,8 @@ export function Placed({
     observer.observe(from, { childList: true });
     return () => {
       observer.disconnect();
-      for (const node of placed)
-        if (node.parentNode === at.parentNode) from.append(node);
+      const back = placed.filter((node) => node.parentNode === at.parentNode);
+      carry(back, () => from.append(...back));
     };
   }, [from, picks]);
   return <span ref={mark} hidden />;

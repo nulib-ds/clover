@@ -37,6 +37,7 @@ import { localize } from "../../core/value";
 import useFullscreen from "../../hooks/useFullscreen";
 import useWithinFullscreen from "../../hooks/useWithinFullscreen";
 import useFullscreenExit from "../../hooks/useFullscreenExit";
+import { useKeptView, type ViewHost } from "../../hooks/useKeptFocus";
 import {
   highContrastProps,
   useHighContrast,
@@ -154,6 +155,17 @@ export interface SceneProps {
   children?: React.ReactNode;
 }
 
+/** What a Scene that loads itself (`Loaded.tsx`) hands the view besides. */
+export interface SceneViewProps extends SceneProps {
+  /** What shows in the view's place: why there is none (`NoView`). */
+  instead?: (host: ViewHost) => React.ReactNode;
+  /** What takes focus where it shows, as whatever a part shows there does (`useKeptPart`). */
+  host?: ViewHost;
+}
+
+/** No Scene: the last one put away, the next on its way. */
+const NONE: IIIFScene = { id: "" };
+
 const ALL_CONTROLS: Required<SceneControlsConfig> = {
   zoom: true,
   fullPage: true,
@@ -196,17 +208,30 @@ type Status =
  * and zoomed by pointer, key or control. Standalone use renders this directly; inside a
  * `Root`, `Connected.tsx` hands it the current view.
  */
-export function SceneView(props: SceneProps) {
-  if (!props.scene) return null;
+export function SceneView(props: SceneViewProps) {
+  const { instead, scene } = props;
+  // One thing shows here at a time, and focus on it goes to what takes its place, as a
+  // Canvas's does (`CanvasView`; WCAG 2.4.3, N85).
+  const own: ViewHost = useRef(null);
+  const host = props.host ?? own;
+  useKeptView([instead, scene], host);
+  // Nothing to show renders nothing, but what is up stays, empty, while the next loads.
+  const isUp = useRef(false);
+  isUp.current = Boolean(
+    scene || instead || (isUp.current && props.manifestId === "loading"),
+  );
   return (
-    <ErrorBoundary>
-      <SceneBody {...props} scene={props.scene} />
-    </ErrorBoundary>
+    instead?.(host) ??
+    (isUp.current ? (
+      <ErrorBoundary shown={scene} host={host}>
+        <SceneBody {...props} host={host} />
+      </ErrorBoundary>
+    ) : null)
   );
 }
 
 function SceneBody({
-  scene,
+  scene = NONE,
   label,
   language,
   highContrast,
@@ -218,7 +243,8 @@ function SceneBody({
   engine: drawWith = "clover",
   onContentStateChange,
   children,
-}: SceneProps & { scene: IIIFScene }) {
+  host: hostRef,
+}: SceneProps & { host: ViewHost }) {
   const { t } = useCloverTranslation();
   // The Scene shown, within its Manifest; nothing while the next Manifest loads.
   const contentStateChanged = useContentStateOutput(
@@ -237,7 +263,6 @@ function SceneBody({
   const root = useRootLanguage(setWrapper as React.RefCallback<HTMLElement>);
   // Standalone, the higher-contrast mode is the Scene's own: the page's, or the reader's.
   const contrast = useHighContrast(highContrast);
-  const hostRef = useRef<HTMLDivElement>(null);
   const isFullscreen = useFullscreen(wrapper);
   // The way out shown at its top left: full screen itself, or first in its Root that is.
   const exitShown = useFullscreenExit(wrapper);
@@ -310,7 +335,7 @@ function SceneBody({
     const aspect =
       host && host.clientHeight ? host.clientWidth / host.clientHeight : 1;
     return bounds.current ? homeOrbit(bounds.current, aspect) : null;
-  }, []);
+  }, [hostRef]);
 
   const move = useCallback(
     (next: (current: Orbit, home: Orbit) => Orbit) => {
@@ -343,7 +368,10 @@ function SceneBody({
     [move],
   );
   // The height a drag is measured against, the pad's disc's as the view's own.
-  const viewHeight = useCallback(() => hostRef.current?.clientHeight ?? 0, []);
+  const viewHeight = useCallback(
+    () => hostRef.current?.clientHeight ?? 0,
+    [hostRef],
+  );
   const reset = useCallback(() => {
     home.current = homeFor();
     orbit.current = home.current;
@@ -449,7 +477,7 @@ function SceneBody({
     });
     observer.observe(host);
     return () => observer.disconnect();
-  }, []);
+  }, [hostRef]);
 
   // The Body resized: the surface follows, and a camera at home keeps the models fitted.
   useEffect(() => {
@@ -478,7 +506,7 @@ function SceneBody({
     });
     observer.observe(host);
     return () => observer.disconnect();
-  }, [homeFor]);
+  }, [hostRef, homeFor]);
 
   /*
    * A double tap or double click: a step nearer, or home from as near as it comes, so one
@@ -516,7 +544,16 @@ function SceneBody({
       { turn, zoom, step, hint: showHint },
       { cooperative, scrollToZoom },
     );
-  }, [status.state, turn, zoom, step, showHint, cooperative, scrollToZoom]);
+  }, [
+    hostRef,
+    status.state,
+    turn,
+    zoom,
+    step,
+    showHint,
+    cooperative,
+    scrollToZoom,
+  ]);
 
   const onViewportKey = (event: React.KeyboardEvent) => {
     if (event.target !== event.currentTarget) return;
@@ -805,7 +842,7 @@ function SceneBody({
           // Geometry inline, beneath the rest of the figure, as a Canvas's viewport is.
           style={{
             position: "absolute",
-            inset: 0,
+            inset: "var(--clover-ring-room, 6px)",
             overflow: "hidden",
             zIndex: -1,
             ...(background ? { backgroundColor: background } : {}),

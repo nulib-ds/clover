@@ -256,6 +256,7 @@ describe("catalog", () => {
     "clover-canvas": "components/Canvas/Canvas.types.ts",
     "clover-timeline": "components/Canvas/Canvas.types.ts",
     "clover-scene": "components/Scene/SceneView.tsx",
+    "clover-pdf": "components/Pdf/PdfView.tsx",
     "clover-items": "components/Items/Items.tsx",
     "clover-collection-select":
       "components/CollectionSelect/CollectionSelect.tsx",
@@ -562,12 +563,12 @@ describe("capabilities", () => {
     for (const [name, capability] of all)
       if (capability.group)
         expect(GROUPS, name).toHaveProperty(capability.group);
-    // The formats Clover shows: images, video, sound, 3D models and text.
+    // The formats Clover shows: images, video, sound, 3D models, PDFs and text.
     expect(
       all
         .filter(([, capability]) => capability.group === "modality")
         .map(([name]) => name),
-    ).toEqual(["image", "video", "audio", "3d", "text"]);
+    ).toEqual(["image", "video", "audio", "3d", "pdf", "text"]);
   });
 
   it("names, for what only code gives a capability's parts, props those parts have", () => {

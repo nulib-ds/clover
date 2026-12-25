@@ -962,11 +962,13 @@ function FollowLink({ annotation }: { annotation: Record<string, any> }) {
       onClick={(event) => {
         const root = event.currentTarget.closest(".clover-root");
         if (!showLink(clover, link)) return;
-        root
-          ?.querySelector<HTMLElement>(
-            ".clover-canvas-viewport, .clover-body[tabindex]",
-          )
-          ?.focus({ preventScroll: true });
+        const find = (selector: string) =>
+          root?.querySelector<HTMLElement>(selector);
+        // Behind a still its view is out of sight, and the still's toggle takes focus.
+        (
+          find('[data-placeholder="true"] .clover-canvas-placeholder-toggle') ??
+          find(".clover-canvas-viewport, .clover-body[tabindex]")
+        )?.focus({ preventScroll: true });
       }}
     >
       {text}

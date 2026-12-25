@@ -2,8 +2,9 @@
  * What a Body was to draw could not be loaded (`BodyUnloadable`): a small note in the
  * middle of the Body, on the page's own ground in its muted text, so it reads on the
  * Body's tint in either mode, clear of the transport where there is one (`data-room`).
- * It takes no pointer, and its live region, always there, takes no room while it says
- * nothing. A Canvas that paints nothing names itself in the same note (`BodyNote`).
+ * It takes no pointer, and is never `display: none` while it says nothing, or a screen
+ * reader would meet its live region only as the words come, and not say them (WCAG 4.1.3).
+ * A Canvas that paints nothing names itself in the same note (`BodyNote`).
  */
 .clover-body-unloadable,
 .clover-body-note {
@@ -21,11 +22,7 @@
   inset-block-end: var(--clover-transport-room, 0);
 }
 
-.clover-body-unloadable:empty {
-  display: none;
-}
-
-.clover-body-unloadable > p,
+.clover-body-unloadable p,
 .clover-body-note > p {
   margin: 0;
   padding: var(--clover-space-xs) var(--clover-space-s);

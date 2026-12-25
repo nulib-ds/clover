@@ -15,29 +15,42 @@ type Awaiting = (
   address: string,
   probes: ProbeEntry[],
   request?: CloverRequest,
-) => void;
+) => Promise<void> | void;
 
 const awaiting = new Map<string, Parameters<Awaiting>>();
+/** What each was last asked, which settles as its answer comes. */
+const answers = new Map<string, Promise<void> | void>();
 let ask: Awaiting | undefined;
 
-/** A picture of `address` waits for access to it, to be asked about quietly. */
+/**
+ * A picture of `address` waits for access to it, to be asked about quietly, once for all
+ * that wait. Where a flow is under way, what it returns settles as the answer comes.
+ */
 export function awaitAccess(
   address: string,
   probes: ProbeEntry[],
   request?: CloverRequest,
-): void {
-  if (awaiting.has(address)) return;
-  awaiting.set(address, [address, probes, request]);
-  ask?.(address, probes, request);
+): Promise<void> | void {
+  if (!awaiting.has(address)) {
+    awaiting.set(address, [address, probes, request]);
+    answers.set(address, ask?.(address, probes, request));
+  }
+  return answers.get(address);
+}
+
+/** The flow asks about `address` again, as a token is had: that answer, for all that wait. */
+export function askedAgain(address: string, answer: Promise<void>): void {
+  answers.set(address, answer);
 }
 
 /** The flow, as it begins: told of each picture waiting, and of each that comes. */
 export function askAwaiting(asker: Awaiting): void {
   ask = asker;
-  for (const each of awaiting.values()) asker(...each);
+  for (const each of awaiting.values()) answers.set(each[0], asker(...each));
 }
 
 /** Test seam: forget the pictures waiting. */
 export function resetAwaiting(): void {
   awaiting.clear();
+  answers.clear();
 }

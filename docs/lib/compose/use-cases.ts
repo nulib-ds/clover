@@ -29,6 +29,7 @@ export const USE_CASES: Record<string, string> = {
     "Use it by itself or within a wider interface, for oral histories, radio broadcasts, and other recordings.",
   Scene:
     "Use it by itself or within a wider interface, for scanned sculptures, artifacts, and other objects in 3D.",
+  Pdf: "Use it by itself or within a wider interface, for reports, finding aids, theses, and other documents.",
   Items:
     "Use it by itself or within a wider interface, to move between views or to link to a Collection's members.",
   Panel: "Use it as a viewer's information panel or anywhere else on a page.",

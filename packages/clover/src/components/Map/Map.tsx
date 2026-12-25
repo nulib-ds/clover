@@ -1,5 +1,6 @@
 import React, { Suspense, forwardRef, lazy } from "react";
 
+import { unloadablePart } from "../Body/BodyAlert";
 import { MapList } from "./MapList";
 import { ConnectedMap } from "./ConnectedMap";
 import { GivenMap, type MapProps } from "./MapView";
@@ -10,7 +11,7 @@ import { join } from "../../lib/classnames";
  * A map that loads its own resource, in a Root of its own: its own chunk, so a map handed
  * its places, or inside a Root, never carries the Root's loader.
  */
-const LoadedMap = lazy(() => import("./LoadedMap"));
+const LoadedMap = lazy(() => import("./LoadedMap").catch(unloadablePart));
 
 export type { MapProps } from "./MapView";
 export { useMapPutAway } from "./MapView";

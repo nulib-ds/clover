@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 const loaded = new WeakMap<() => Promise<unknown>, unknown>();
+const never = () => () => undefined;
+const none = () => null;
 
 /**
  * A module loaded on demand: null until `needed` first holds and the module arrives, then
@@ -9,7 +11,8 @@ const loaded = new WeakMap<() => Promise<unknown>, unknown>();
  * before it is used, and what it draws is drawn without a wait. A menu only its control
  * opens may ask as the control is pointed at, focused or pressed (`Button`'s
  * `onPrepare`), where asking sooner would load it on every page that never opens it: the
- * annotations menu (Mat, 2026-11-20).
+ * annotations menu (Mat, 2026-11-20). A part a server drew has none as it is taken up, as
+ * no server loads one, though it is here already: React compares what it draws with the page.
  *
  * `load` must be one function for the module (a constant, `() => import("./Menu")`): it is
  * what the loaded module is kept under.
@@ -18,16 +21,19 @@ export function useLoaded<T>(
   load: () => Promise<T>,
   needed: boolean,
 ): T | null {
-  const [module, setModule] = useState<T | null>(
+  const [, setCame] = useState(false);
+  const came = useSyncExternalStore(
+    never,
     () => (loaded.get(load) as T | undefined) ?? null,
+    none,
   );
   useEffect(() => {
-    if (!needed || module) return;
+    if (!needed || came) return;
     let live = true;
     load().then(
       (arrived) => {
         loaded.set(load, arrived);
-        if (live) setModule(() => arrived);
+        if (live) setCame(true);
       },
       // Unreachable (offline, a blocked chunk): what it would draw stays undrawn.
       () => undefined,
@@ -35,6 +41,6 @@ export function useLoaded<T>(
     return () => {
       live = false;
     };
-  }, [load, needed, module]);
-  return module;
+  }, [load, needed, came]);
+  return came;
 }

@@ -9,8 +9,10 @@ import { fireEvent, waitFor, within } from "@testing-library/dom";
 
 import { defineCloverElements } from "../define";
 import bookJson from "../../fixtures/iiif-cookbook/0009-book-1.json";
+import tocJson from "../../fixtures/iiif-cookbook/0024-book-4-toc.json";
 import { stubViewport } from "../../components/Canvas/testing/viewport";
 import { floatsOf } from "../../components/Split/floats";
+import { heedInert } from "../../components/Split/testing/inert";
 import { initCloverI18n } from "../../i18n";
 import { LOADING, loadCode } from "../testing/loadCode";
 
@@ -778,5 +780,111 @@ describe("a clover-split with Clover's parts in its panes", () => {
       "end",
     );
     expect(toggle.closest(".clover-body")).toBeNull();
+  });
+});
+
+/*
+ * With no section left, the panel went and its pane stayed open over the Body, which was out
+ * of reach with nothing over it, its alert unheard (WCAG 2.1.1, 2.4.3, 4.1.3).
+ */
+describe("a floating clover-split-pane whose clover-panel has nothing left to show", () => {
+  let jsdoms: () => void;
+  beforeEach(() => {
+    jsdoms = heedInert();
+  });
+  afterEach(() => jsdoms());
+
+  type Rooted = HTMLElement & { iiifContent: unknown; request: unknown };
+  /** A Body and a sized pane that holds a panel, over the next resource as `fetch` gives it. */
+  const layout = (
+    fetch: () => Promise<Response>,
+    { sections, beside = "" }: { sections?: string; beside?: string } = {},
+  ) => {
+    const element = document.createElement("clover-root") as Rooted;
+    element.innerHTML = `<clover-split>
+      <clover-split-pane id="main" min="16rem"><clover-body></clover-body></clover-split-pane>
+      <clover-split-handle></clover-split-handle>
+      <clover-split-pane id="side" size="24rem">
+        <!-- What the page says of it. -->${beside}
+        <div><clover-panel${attribute("sections", sections)}></clover-panel></div>
+      </clover-split-pane>
+    </clover-split>`;
+    element.request = { fetch };
+    return element;
+  };
+  const body = () => document.querySelector<HTMLElement>(".clover-body")!;
+  const close = () =>
+    within(side()).getByRole("button", { name: "Close information panel" });
+  /** The pane open over the Body, focus in the panel. */
+  const opened = async () => {
+    await floated();
+    await waitFor(() =>
+      expect(side().querySelector(".clover-panel")).not.toBeNull(),
+    );
+    await open();
+    await waitFor(() =>
+      expect(side().querySelector(".clover-panel")).toContainElement(
+        activeElement(),
+      ),
+    );
+    expect(body().closest("[inert]")).not.toBeNull();
+  };
+  const answer = (json: object, id: string) =>
+    new Response(JSON.stringify({ ...json, id }));
+
+  it("closes where the next resource fails, focus on the Body's alert", async () => {
+    const root = layout(async () => new Response("", { status: 404 }));
+    root.iiifContent = bookJson;
+    document.body.append(root);
+    await opened();
+    root.iiifContent = "https://example.org/missing.json";
+    const alert = await within(document.body).findByRole("alert");
+    await waitFor(() => expect(alert).toHaveFocus());
+    expect(alert.closest("[inert]")).toBeNull();
+    await shut();
+  });
+
+  it("stays while the next one loads, focus in it, and closes where that has none of its sections", async () => {
+    let come: (response: Response) => void = () => {};
+    const root = layout(() => new Promise<Response>((go) => (come = go)), {
+      sections: "[&quot;contents&quot;]",
+    });
+    root.iiifContent = tocJson;
+    document.body.append(root);
+    await opened();
+    root.iiifContent = "https://example.org/toc.json";
+    await waitFor(() => expect(body()).toHaveAttribute("aria-busy", "true"));
+    expect(side()).toHaveAttribute("data-open", "true");
+    await waitFor(() => expect(close()).toHaveFocus());
+    // One close button, the panel's, all the while, and no list of tabs with none in it.
+    expect(side().querySelector(".clover-split-close")).toBeNull();
+    expect(within(side()).queryByRole("tablist")).toBeNull();
+    come(answer(tocJson, "https://example.org/toc.json"));
+    await within(side()).findByRole("tab", { name: "Contents" });
+    expect(close()).toHaveFocus();
+
+    root.iiifContent = "https://example.org/book.json";
+    await waitFor(() => expect(body()).toHaveAttribute("aria-busy", "true"));
+    come(answer(bookJson, "https://example.org/book.json"));
+    await waitFor(() => expect(body()).toHaveAttribute("aria-busy", "false"));
+    await waitFor(() => expect(body()).toContainElement(activeElement()));
+    expect(body().closest("[inert]")).toBeNull();
+    await shut();
+  });
+
+  it("stays, with a close button of its own, where it holds something else of the page's", async () => {
+    const root = layout(async () => new Response("", { status: 404 }), {
+      beside: "<p>Hours: 9 to 5</p>",
+    });
+    root.iiifContent = bookJson;
+    document.body.append(root);
+    await opened();
+    root.iiifContent = "https://example.org/missing.json";
+    const own = await within(side()).findByRole("button", { name: "Close" });
+    expect(side()).toHaveAttribute("data-open", "true");
+    expect(side()).toContainElement(activeElement());
+    fireEvent.click(own);
+    await shut();
+    expect(await within(document.body).findByRole("alert")).toBeVisible();
   });
 });

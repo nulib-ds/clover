@@ -111,6 +111,43 @@ describe("ChoiceMenu", () => {
       expect(img).toHaveAttribute("alt", "");
   });
 
+  // The same rule its view started by (`startingChoices`; Mat, 2026-12-21).
+  it("lists what its view does not offer, disabled", () => {
+    const onSelect = vi.fn();
+    const mixed = {
+      ...group,
+      items: [
+        { label: { en: ["Report"] }, format: "application/pdf" },
+        { label: { en: ["Cover"] }, type: "Image", format: "image/jpeg" },
+      ],
+    };
+    const menu = (offers?: (item: { format?: string }) => boolean) => (
+      <ChoiceMenu
+        id="choice"
+        triggerId="choice-trigger"
+        label="Views"
+        choices={[mixed]}
+        selections={{ choice: 1 }}
+        offers={offers}
+        onSelect={onSelect}
+        onClose={() => {}}
+      />
+    );
+    // By itself the menu is a Canvas's, which paints no PDF.
+    const { rerender } = render(menu());
+    const report = () => screen.getByRole("radio", { name: "Report" });
+    expect(report()).toBeDisabled();
+    expect(report().closest("label")).toHaveAttribute("data-disabled", "true");
+    expect(screen.getByRole("radio", { name: "Cover" })).toBeEnabled();
+
+    // A view that offers other items says so.
+    rerender(menu((item) => item.format !== "image/jpeg"));
+    expect(screen.getByRole("radio", { name: "Cover" })).toBeDisabled();
+    expect(report()).toBeEnabled();
+    fireEvent.click(report());
+    expect(onSelect).toHaveBeenCalledWith("choice", 0);
+  });
+
   /*
    * WCAG 2.4.11, as every menu of the Canvas's (`ControlMenu`): its radios are plain, so
    * the browser's own arrow keys move them, and WebKit shows no focus they move.

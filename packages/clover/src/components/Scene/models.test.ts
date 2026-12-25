@@ -93,6 +93,20 @@ describe("sceneModels", () => {
     ).toEqual([]);
   });
 
+  // Presentation 4 is read as it comes, whatever its lists hold.
+  it("passes over what is no page or no annotation", () => {
+    const [page] = recipe.items!;
+    const [painting] = page.items!;
+    const given = (items: unknown) => ({ ...recipe, items }) as IIIFScene;
+    for (const items of [
+      [null, { items: [null, painting] }],
+      [{ items: painting }],
+      page,
+    ])
+      expect(sceneModels(given(items))).toEqual(sceneModels(recipe));
+    expect(sceneModels(given([{ items: "none" }]))).toEqual([]);
+  });
+
   it("returns the same list for the same Scene", () => {
     expect(sceneModels(recipe)).toBe(sceneModels(recipe));
   });

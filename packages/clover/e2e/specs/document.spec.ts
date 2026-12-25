@@ -1,4 +1,4 @@
-import { type Page, expect, test } from "@playwright/test";
+import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import { manifestOf, serveIIIF } from "./fixtures";
 import { ELEMENTS_URL } from "./split-reader";
@@ -215,9 +215,20 @@ async function full(page: Page) {
 const scrollBy = async (page: Page, share: number) => {
   const { sheets: all } = await read(page);
   await column(page).evaluate(
-    (element, by) => element.scrollBy(0, by),
+    (element, by) =>
+      // Until the column has heard of it, and is on its way.
+      new Promise<void>((heard) => {
+        element.addEventListener("scroll", () => heard(), { once: true });
+        element.scrollBy(0, by);
+      }),
     Math.round(all[0].height * share),
   );
+};
+
+/** How far down a sheet the column was left, from where it rests at the top: a share of it. */
+const leftAt = async (page: Page, index: number) => {
+  const { scrollTop, gap, sheets: all } = await read(page);
+  return (scrollTop - (all[index].top - gap)) / all[index].height;
 };
 
 test("the thumbnails' toggle sits on their spine while they show, its far end over the page, and over the page's top left once put away", async ({
@@ -867,24 +878,54 @@ test("the column holds where it rests as it resizes", async ({ page }) => {
 
   // Left a third of the way down the sheet, it stays a third of the way down it, from
   // where it rests at the top, the gap over it.
-  const before = (await read(page)).sheets[3];
-  const { gap } = await read(page);
   await scrollBy(page, 0.3);
   expect(await rested(page, (await read(page)).scrollTop)).toBe(3);
-  const share =
-    ((await read(page)).scrollTop - (before.top - gap)) / before.height;
+  await holds(page, 3);
+});
+
+/** Left where it is, the column is as far down the sheet once its window is smaller. */
+async function holds(page: Page, index: number) {
+  const share = await leftAt(page, index);
+  expect(share).toBeGreaterThan(0.1);
   await page.setViewportSize({ width: 900, height: 640 });
   await expect
-    .poll(async () => {
-      const now = await read(page);
-      const sheet = now.sheets[3];
-      return (
-        now.active === 3 &&
-        Math.abs(now.scrollTop - (sheet.top - now.gap + share * sheet.height)) <
-          3
+    .poll(async () => ({
+      active: (await read(page)).active,
+      moved: Math.abs((await leftAt(page, index)) - share) > 0.01,
+    }))
+    .toEqual({ active: index, moved: false });
+}
+
+/*
+ * Found on 4.17.1 (2026-12-25). As the column kept its page in place through a resize, it
+ * took every scroll of the next two frames for its own: one made in that moment was not
+ * heard, and the next resize brought its page back to the top.
+ */
+test("a scroll made in the moment the column resizes is kept through the next", async ({
+  page,
+}) => {
+  await open(page);
+  await thumbnails(page).nth(3).click();
+  await settled(page, 3);
+  await column(page).evaluate((element) => {
+    const { clientWidth } = element;
+    // Called after the column's own, its page back in place.
+    const sizes = new ResizeObserver(() => {
+      if (element.clientWidth === clientWidth) return;
+      sizes.disconnect();
+      element.addEventListener(
+        "scroll",
+        () => element.setAttribute("data-heard", ""),
+        { once: true },
       );
-    })
-    .toBe(true);
+      element.scrollBy(0, 100);
+    });
+    sizes.observe(element);
+  });
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await expect(column(page)).toHaveAttribute("data-heard");
+  expect(await rested(page, (await read(page)).scrollTop)).toBe(3);
+  await holds(page, 3);
 });
 
 test("for less motion, a sheet chosen comes to the top at once", async ({
@@ -1613,3 +1654,249 @@ test("Next in the full viewer keeps focus as its controls move, a moving page to
       .getByRole("button", { name: "Next" }),
   ).toBeFocused();
 });
+
+/*
+ * PDFs (`views/…`, `viewsOf`): one among the pages, held still on its sheet as they are,
+ * and one that is the whole of the work, which opens in the full viewer at once.
+ */
+const PDF = "https://fixtures.test/views/tagged.json";
+const OTHER_PDF = "https://fixtures.test/views/mixed-sizes.json";
+const AMONG = "https://fixtures.test/views/page,tagged,page.json";
+
+/** The PDF's view, its pages laid out. */
+const pdf = (page: Page) =>
+  page.locator('.clover-pdf[data-status="ready"] > .clover-canvas-viewport');
+/** How far down its pages it is. */
+const down = (page: Page) => viewport(page).evaluate((view) => view.scrollTop);
+const wayBack = (page: Page) => page.getByRole("button", { name: /^Back to / });
+
+for (const element of [false, true])
+  test(`a PDF among the pages is held still on its sheet; Enter or a press opens it, Escape or the way back holds it again${element ? ", as an element" : ""}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "a keyboard's keys");
+    await serveIIIF(page);
+    await go(page, AMONG, element);
+    const before = await read(page);
+    await viewport(page).focus();
+    await page.keyboard.press("ArrowDown");
+    await pdf(page).waitFor();
+    await settled(page, 1);
+
+    // One picture among the pages, focus on it, its first page where its sheet is, and
+    // no sheet nor the column a pixel taller for the pages under it.
+    const isHeld = async () => {
+      await settled(page, 1);
+      await expect(viewport(page)).toHaveRole("img");
+      await expect(viewport(page)).toBeFocused();
+      expect(await down(page)).toBe(0);
+      const now = await read(page);
+      expect(now.sheets).toEqual(before.sheets);
+      expect(now.places).toEqual(before.places);
+      const sheet = (await sheets(page)
+        .nth(1)
+        .locator(".clover-template-document-frame")
+        .boundingBox())!;
+      const first = (await page
+        .locator(".clover-pdf-paper")
+        .first()
+        .boundingBox())!;
+      for (const side of ["x", "y", "width", "height"] as const)
+        expect(Math.abs(first[side] - sheet[side]), side).toBeLessThan(3);
+    };
+    await isHeld();
+    // The column's keys go on through the pages, the PDF's among them.
+    await page.keyboard.press("PageDown");
+    await settled(page, 2);
+    await page.keyboard.press("ArrowUp");
+    await pdf(page).waitFor();
+    await isHeld();
+
+    // Open, its keys are its own, and never go on to another page of the document.
+    await page.keyboard.press("Enter");
+    await full(page);
+    await expect(viewport(page)).toHaveRole("group");
+    await expect(viewport(page)).toBeFocused();
+    await page.keyboard.press("PageDown");
+    await expect.poll(() => down(page)).toBeGreaterThan(200);
+    // As Page Down's own scroll goes on, which Safari and Firefox take a while over.
+    await page.keyboard.press("End");
+    // Its last page ends clear of the way back, over the view's foot.
+    const back = (await wayBack(page).boundingBox())!;
+    await expect
+      .poll(async () => {
+        const last = (await page
+          .locator(".clover-pdf-page")
+          .last()
+          .boundingBox())!;
+        return last.y + last.height;
+      })
+      .toBeLessThan(back.y);
+    const end = await down(page);
+    await page.keyboard.press("PageDown");
+    await page.waitForTimeout(300);
+    expect(await down(page)).toBe(end);
+    expect(await selected(page)).toBe(1);
+    await page.keyboard.press("Home");
+    await page.keyboard.press("PageUp");
+    await page.waitForTimeout(300);
+    expect(await selected(page)).toBe(1);
+    await expect(column(page)).toHaveAttribute("data-expanded");
+
+    await page.keyboard.press("Escape");
+    await expect(column(page)).not.toHaveAttribute("data-expanded");
+    await isHeld();
+    // Pressed, it opens too, and the way back holds it again.
+    await viewport(page).click();
+    await full(page);
+    await expect(viewport(page)).toBeFocused();
+    await wayBack(page).click();
+    await expect(column(page)).not.toHaveAttribute("data-expanded");
+    await isHeld();
+  });
+
+test("a press on a PDF held still opens it though its page is painted again meanwhile", async ({
+  page,
+}) => {
+  await serveIIIF(page);
+  await go(page, AMONG);
+  await scrollBy(page, 1);
+  await pdf(page).waitFor();
+  await rested(page, (await read(page)).scrollTop);
+  const heard = page.evaluate(
+    () =>
+      new Promise((is) =>
+        addEventListener("click", () => is(true), { once: true }),
+      ),
+  );
+  const canvas = page.locator(".clover-pdf-paper canvas").first();
+  const before = (await canvas.elementHandle())!;
+  const { x, y, width, height } = (await viewport(page).boundingBox())!;
+  await page.mouse.move(x + width / 2, y + height / 3);
+  await page.mouse.down();
+  await page.setViewportSize({ width: 1000, height: 760 });
+  await expect
+    .poll(() => before.evaluate((element) => element.isConnected))
+    .toBe(false);
+  await page.mouse.up();
+  expect(await Promise.race([heard, page.waitForTimeout(1000)])).toBe(true);
+});
+
+/*
+ * On a narrow page the thumbnails' toggle and the page layout's control are one over the
+ * other at the view's top start. A link at a line's start, a note's number, is smaller
+ * than either, so the pages keep clear of both (WCAG 2.4.11).
+ */
+test("on a phone, a PDF's first page and a link in it that takes focus are clear of every control over them", async ({
+  page,
+}) => {
+  await serveIIIF(page);
+  await go(page, AMONG);
+  await page.setViewportSize({ width: 390, height: 700 });
+  await settled(page, 0);
+  await scrollBy(page, 1);
+  await pdf(page).waitFor();
+  await rested(page, (await read(page)).scrollTop);
+  // A press in the middle of it, whichever of its layers is there.
+  const { x, y, width, height } = (await viewport(page).boundingBox())!;
+  await page.mouse.click(x + width / 2, y + height / 2);
+  await full(page);
+  const clear = async (what: Locator) => {
+    const { y } = (await what.boundingBox())!;
+    for (const over of [
+      page.locator(".clover-template-document-lead"),
+      page.locator(".clover-pdf > .clover-canvas-controls"),
+    ]) {
+      const box = (await over.boundingBox())!;
+      expect(y).toBeGreaterThanOrEqual(box.y + box.height);
+    }
+  };
+  await expect(
+    page.getByRole("button", { name: "Page layout" }).first(),
+  ).toBeVisible();
+  await clear(page.locator(".clover-pdf-page").first());
+  // Further down, a link over the view's top comes in under them as it takes focus.
+  const link = page
+    .locator(".clover-pdf")
+    .getByRole("link", { name: "Sheets" });
+  await viewport(page).evaluate((view) => {
+    view.scrollTop = 400;
+  });
+  await link.focus();
+  await expect
+    .poll(async () => (await link.boundingBox())!.y, { timeout: 2000 })
+    .toBeGreaterThan(0);
+  await page.waitForTimeout(300);
+  await clear(link);
+});
+
+/** A page that has focus before the document loads, and keeps it as it does. */
+const focusFirst = (page: Page) =>
+  page.addInitScript(() =>
+    addEventListener("DOMContentLoaded", () => {
+      const button = document.createElement("button");
+      button.textContent = "Before";
+      document.body.prepend(button);
+      button.focus();
+    }),
+  );
+/** Another resource, given to the document on the page. */
+const give = (page: Page, content: string) =>
+  page.evaluate((url) => {
+    const element = document.querySelector("clover-viewer");
+    if (element) element.setAttribute("iiif-content", url);
+    else dispatchEvent(new CustomEvent("content", { detail: url }));
+  }, content);
+
+for (const element of [false, true])
+  test(`a work that is one PDF opens in the full viewer at once, focus left where it was; closed, it stays closed till another comes${element ? ", as an element" : ""}`, async ({
+    page,
+  }) => {
+    await serveIIIF(page);
+    await focusFirst(page);
+    // Its pages laid out behind it, so only the full viewer is waited for.
+    await page.setViewportSize({ width: 1100, height: 760 });
+    if (element)
+      await page.addInitScript(
+        (html) =>
+          addEventListener("DOMContentLoaded", () => {
+            document.querySelector("main")!.innerHTML = html;
+          }),
+        `<clover-viewer template="document" iiif-content="${PDF}"></clover-viewer>`,
+      );
+    await page.goto(element ? ELEMENTS_URL : `/?scene=document&content=${PDF}`);
+    await pdf(page).waitFor();
+    await full(page);
+    await expect(viewport(page)).toHaveRole("group");
+    await expect(page.getByRole("button", { name: "Before" })).toBeFocused();
+
+    // Closed, focus is on its page, which opens again when asked.
+    await viewport(page).focus();
+    await page.keyboard.press("Escape");
+    await settled(page, 0);
+    await expect(column(page)).not.toHaveAttribute("data-expanded");
+    await expect(viewport(page)).toHaveRole("img");
+    await expect(viewport(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await full(page);
+    await wayBack(page).click();
+    await settled(page, 0);
+    await expect(column(page)).not.toHaveAttribute("data-expanded");
+    await expect(viewport(page)).toBeFocused();
+
+    // Another PDF opens at once too, focus kept in the view; and a book does not.
+    await give(page, OTHER_PDF);
+    await expect(
+      page.getByRole("heading", { name: "Views: mixed-sizes" }),
+    ).toBeVisible();
+    await pdf(page).waitFor();
+    await full(page);
+    await expect(viewport(page)).toBeFocused();
+    await give(page, PAGES);
+    await expect(
+      page.getByRole("heading", { name: "12 Canvases" }),
+    ).toBeVisible();
+    await settled(page, 0);
+    await expect(column(page)).not.toHaveAttribute("data-expanded");
+  });

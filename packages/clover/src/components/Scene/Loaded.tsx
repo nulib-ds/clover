@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from "react";
 
 import type { IIIFScene } from "./models";
-import { SceneView, type SceneProps } from "./SceneView";
+import { SceneView, type SceneViewProps } from "./SceneView";
 import { CanvasPending } from "../Body/Pending";
-import { BodyAlert } from "../Body/BodyAlert";
-import { loadContent } from "../../core/load";
+import { NoView } from "../Body/BodyAlert";
+import { contentKey, loadContent } from "../../core/load";
+import { requestKey } from "../../core/request";
+import { join } from "../../lib/classnames";
 
 type View =
-  | { state: "loading" }
+  /** `next` where something was up already: a view stands, empty, until this one comes. */
+  | { state: "loading"; next?: boolean }
   | { state: "ready"; scene: IIIFScene; manifest: Record<string, unknown> }
   | { state: "error"; error: Error };
 
@@ -18,23 +21,30 @@ type View =
  * loading mark; if it will not load, an alert with the reason. Loaded on demand, so a
  * Scene handed its Scene never carries it.
  */
-export default function LoadedScene({ iiifContent, ...props }: SceneProps) {
+export default function LoadedScene({
+  iiifContent,
+  className,
+  ...props
+}: SceneViewProps) {
+  // By which a Root it is in knows the view for another resource's (`useRootFocus`).
+  const classes = join(className, "clover-loaded");
   const [view, setView] = useState<View>({ state: "loading" });
   const request = props.options?.request;
-  // An object is known by its `id`, as a Root's content is: a new one alike does not reload.
-  const key =
-    typeof iiifContent === "string"
-      ? iiifContent
-      : String((iiifContent as Record<string, unknown> | undefined)?.id ?? "");
+  // As a Root knows its content: a new object alike does not reload.
+  const key = contentKey(iiifContent);
 
   /*
    * Another content: the last one goes in this very render, before the next is asked for
-   * (Mat, 2026-11-06), its Body's background and the loading mark meanwhile.
+   * (Mat, 2026-11-06). A view stays, empty, while it loads, so focus on the last, or on the
+   * alert that said why it had none, keeps its place (WCAG 2.4.3), as a Canvas's does.
    */
   const [loadingFor, setLoadingFor] = useState(key);
   if (loadingFor !== key) {
     setLoadingFor(key);
-    setView({ state: "loading" });
+    setView((current) => ({
+      state: "loading",
+      next: current.state !== "loading" || current.next,
+    }));
   }
 
   useEffect(() => {
@@ -63,25 +73,35 @@ export default function LoadedScene({ iiifContent, ...props }: SceneProps) {
     return () => {
       live = false;
     };
-    // `key` stands in for the content, whose identity may change on every render.
+    // Each key stands in for what may be a new object on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, request]);
+  }, [key, requestKey(request)]);
 
   if (view.state === "ready")
     return (
       <SceneView
         {...props}
+        className={classes}
         scene={view.scene}
         manifestId={String(view.manifest.id ?? "")}
         // Named as a Root's Scene is: its own label, else its Manifest's.
         label={props.label ?? view.scene.label ?? view.manifest.label}
       />
     );
-  if (view.state === "error")
-    return (
-      <CanvasPending>
-        <BodyAlert error={view.error} />
-      </CanvasPending>
-    );
-  return <CanvasPending />;
+  if (view.state === "loading" && !view.next)
+    return <CanvasPending host={props.host} />;
+  return (
+    <SceneView
+      {...props}
+      className={classes}
+      manifestId="loading"
+      instead={
+        view.state === "error"
+          ? (host) => (
+              <NoView error={view.error} className={classes} host={host} />
+            )
+          : undefined
+      }
+    />
+  );
 }

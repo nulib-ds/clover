@@ -4,9 +4,9 @@ import { paintedBodies } from "../../core/painted-bodies";
 import type { Container } from "../../core/presentation";
 
 /**
- * Renderers of your own for some views, drawn by `Body` in place of `Canvas`: a 3D
- * model, a PDF, a map, anything a Canvas paints that Clover does not draw, or draws
- * differently than you want. The successor to 3.x's `customDisplays`.
+ * Renderers of your own for some views, drawn by `Body` in place of `Canvas`: a model in
+ * STL, a map, anything a Canvas paints that Clover does not draw, or draws differently
+ * than you want, a PDF say. The successor to 3.x's `customDisplays`.
  */
 
 export interface BodyRendererProps {
@@ -27,7 +27,10 @@ export interface BodyRendererProps {
 export interface BodyRenderer {
   /** Draws a view showing one of these Canvases… */
   canvasId?: string[];
-  /** …or painting a body of one of these formats (`model/gltf-binary`, `application/pdf`)… */
+  /**
+   * …or painting a body of one of these formats (`model/gltf-binary`, `application/pdf`),
+   * in any case, whatever parameters follow it…
+   */
   format?: string[];
   /** …or any view this says yes to. */
   match?: (view: Omit<BodyRendererProps, "children">) => boolean;
@@ -47,6 +50,10 @@ export function paintingBodies(
   );
 }
 
+/** A format without its parameters, in lower case: neither says what the file is. */
+const mediaType = (format: unknown) =>
+  String(format).split(";")[0].trim().toLowerCase();
+
 /** The first renderer that draws this view, or null for `Canvas` to draw it. */
 export function pickRenderer(
   renderers: BodyRenderer[] | undefined,
@@ -54,12 +61,17 @@ export function pickRenderer(
 ): BodyRenderer | null {
   if (!renderers?.length || !view.canvases.length) return null;
   const ids = view.canvases.map((canvas) => canvas.id);
-  const formats = view.bodies.map((body) => body?.format).filter(Boolean);
+  const formats = view.bodies
+    .map((body) => body?.format)
+    .filter(Boolean)
+    .map(mediaType);
   return (
     renderers.find(
       (renderer) =>
         renderer.canvasId?.some((id) => ids.includes(id)) ||
-        renderer.format?.some((format) => formats.includes(format)) ||
+        renderer.format?.some((format) =>
+          formats.includes(mediaType(format)),
+        ) ||
         Boolean(renderer.match?.(view)),
     ) ?? null
   );

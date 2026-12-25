@@ -218,3 +218,10 @@ export function LanguageChoice({
     </>
   );
 }
+
+/** About's, which folds as it would reach the section's label (`Panel/LanguageToggle.tsx`). */
+export default function LanguageChoiceBesideHeading(
+  props: React.ComponentProps<typeof LanguageChoice>,
+) {
+  return <LanguageChoice {...props} fit={besideHeading} />;
+}

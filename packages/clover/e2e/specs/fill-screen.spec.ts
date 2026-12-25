@@ -9,6 +9,7 @@ import { ELEMENTS_URL } from "./split-reader";
  * (`fillWindow`, `lib/fullscreen.ts`), in React and as elements.
  */
 const BOOK = "https://fixtures.test/0009-book-1.json";
+const PDF = "https://fixtures.test/views/tagged.json";
 
 const noFullscreenApi = (page: Page) =>
   page.addInitScript(() => {
@@ -234,6 +235,40 @@ const FILLS: {
       await elements(
         page,
         `<clover-root iiif-content="${BOOK}"><clover-label as="h2"></clover-label><clover-body style="height: 60vh"></clover-body><clover-items></clover-items></clover-root>`,
+      );
+      return page.locator("clover-root.clover-root");
+    },
+  },
+  {
+    what: "a Pdf by itself in React",
+    open: async (page) => {
+      await page.goto(`/?scene=pdf&content=${PDF}`);
+      return page.locator(".clover-canvas");
+    },
+  },
+  {
+    what: "a <clover-pdf> by itself",
+    open: async (page) => {
+      await elements(
+        page,
+        `<div style="height: 60vh"><clover-pdf iiif-content="${PDF}"></clover-pdf></div>`,
+      );
+      return page.locator("clover-pdf .clover-canvas");
+    },
+  },
+  {
+    what: "a Root of parts in React, over a PDF",
+    open: async (page) => {
+      await page.goto(`/?scene=composed&content=${PDF}`);
+      return page.locator(".clover-root");
+    },
+  },
+  {
+    what: "a <clover-root> of parts, over a PDF",
+    open: async (page) => {
+      await elements(
+        page,
+        `<clover-root iiif-content="${PDF}"><clover-label as="h2"></clover-label><clover-body style="height: 60vh"></clover-body><clover-items></clover-items></clover-root>`,
       );
       return page.locator("clover-root.clover-root");
     },

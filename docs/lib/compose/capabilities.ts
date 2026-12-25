@@ -20,8 +20,8 @@ import type { PartDemoResource } from "docs/lib/part-demo-resources";
  *
  * Two groups lead what an agent is told first (`overview` in `suggest.ts`, and
  * `llms.txt`): the formats Clover shows with nothing to set up (`modality`: images, video,
- * sound, 3D models and text), and what it has for research (`research`: annotations and
- * their layers, comparing, transcripts, search, contents, maps, a view to cite). A word
+ * sound, 3D models, PDFs and text), and what it has for research (`research`: annotations
+ * and their layers, comparing, transcripts, search, contents, maps, a view to cite). A word
  * may be in several entries, where a kind of material means several things (a newspaper
  * is pages, their text, a search and its articles): a need by that word gets them all.
  * Its order is kept: a part's own sample is its first entry's (`sampleOfPart`), so a new
@@ -386,6 +386,39 @@ export const CAPABILITIES = {
     ],
     parts: ["Body", "Scene"],
     resource: "model",
+    group: "modality",
+  },
+  pdf: {
+    says: "PDFs that a Canvas paints: their pages in one column to scroll and zoom, the words they have to select, copy and find, and a link that opens the file.",
+    page: "A PDF with no IIIF resource goes in a Manifest the page makes, as JSON: one Canvas, painted with a body whose `format` is `application/pdf`.",
+    words: ["pdf viewer", "pdf reader", "pdf document viewer", "tagged pdf"],
+    // What a library has as a PDF as often as not.
+    passing: [
+      "thesis",
+      "theses",
+      "dissertation",
+      "etd",
+      "finding aid",
+      "collection guide",
+      "reports",
+      "annual report",
+      "technical report",
+      "white paper",
+      "meeting minutes",
+      "born digital document",
+    ],
+    together: [
+      // "A document viewer for our PDFs" names no template, as "in the Document viewer" does.
+      {
+        say: ["document viewer"],
+        with: ["pdf"],
+        without: ["in document viewer"],
+      },
+      // Where its Open opens it, and no tab of a Panel's.
+      { say: ["new tab"], with: ["pdf"] },
+    ],
+    parts: ["Body", "Pdf"],
+    resource: "pdf",
     group: "modality",
   },
   navigation: {
@@ -921,6 +954,28 @@ export const CAPABILITIES = {
     parts: ["Download", "Rendering"],
     resource: "page-transcript",
   },
+  print: {
+    says: "Print, or a PDF made by the browser: with the Root's `print`, or the Viewer's, Download offers a resource's images under its own words, a page each, to print or save. Clover reads no license, so turn it on only for images the page may redistribute.",
+    // Never "print" inside a need, as a print is a picture (`ALONE`), nor "printing", a trade.
+    words: [
+      "print to pdf",
+      "print as pdf",
+      "print as a pdf",
+      "save as pdf",
+      "save as a pdf",
+      "it as a pdf",
+      "make a pdf",
+      "printable",
+      "printout",
+      "print it out",
+      "print button",
+      "print the images",
+      "print the pages",
+    ],
+    root: { print: true },
+    parts: ["Download"],
+    resource: "search",
+  },
   record: {
     says: "What a work's record says of it, as text beside the view: its summary, its metadata a row each, its credit line, its rights and its page at the library.",
     words: [
@@ -1106,7 +1161,7 @@ export const CAPABILITIES = {
         with: ["sideways", "upright", "upside down", "right way", "degree"],
       },
     ],
-    parts: ["Body", "Canvas", "Scene", "Timeline"],
+    parts: ["Body", "Canvas", "Pdf", "Scene", "Timeline"],
     resource: "paged",
   },
   values: {

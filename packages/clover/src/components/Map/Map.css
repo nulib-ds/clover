@@ -68,11 +68,10 @@
  * filling the Body, Document's map over its pages, a layout's own), and waits out of sight
  * until its map has drawn, what it covers still there, its map's loading bar showing over
  * its place; then it comes in, fading. What it covers it puts away once it has (the
- * Canvas, `Body/Caption.css`; Document's pages).
+ * Canvas, `Body/Caption.css`; Document's pages). That it has, or failed, the map says on
+ * both (`data-map-in`, `useMapHost.ts`), so it holds in a browser that reads no `:has()`.
  */
-[data-map-host]:not(
-  :has(.clover-geomap:is([data-status="ready"], [data-status="error"]))
-) {
+[data-map-host]:not([data-map-in]) {
   visibility: hidden;
 }
 
@@ -80,7 +79,7 @@
   visibility: visible;
 }
 
-[data-map-host]:has(.clover-geomap[data-status="ready"]) {
+[data-map-host][data-map-in="ready"] {
   animation: var(--clover-arrive);
 }
 
@@ -397,7 +396,7 @@
  * 1.4.11). The accent under the pointer or focused, as theirs; the credits' words keep
  * clear of it (`--clover-map-controls-start`).
  */
-.clover-geomap:has(.clover-geomap-allmaps) {
+.clover-geomap[data-allmaps] {
   --clover-map-controls-start: calc(
     var(--clover-control) + var(--clover-space-s)
   );
@@ -486,7 +485,7 @@
   box-sizing: border-box !important;
   min-height: 0 !important;
   max-width: calc(
-    100cqi - 2 * var(--clover-map-controls-inset) -
+    var(--clover-box-width, 100cqi) - 2 * var(--clover-map-controls-inset) -
       var(--clover-map-controls-start)
   );
   margin: 0 !important;
@@ -580,7 +579,7 @@
   min-width: 0;
   max-height: max(
     calc(
-      100cqb - 2 * var(--clover-map-controls-inset) -
+      var(--clover-box-height, 100cqb) - 2 * var(--clover-map-controls-inset) -
         var(--clover-map-controls-top)
     ),
     calc(2lh + 2 * var(--clover-space-2xs))
@@ -685,7 +684,10 @@
 }
 
 .clover-geomap-popup .maplibregl-popup-content {
-  max-width: min(18rem, 100cqi - 2 * var(--clover-space-xs));
+  max-width: min(
+    18rem,
+    var(--clover-box-width, 100cqi) - 2 * var(--clover-space-xs)
+  );
 }
 
 /*

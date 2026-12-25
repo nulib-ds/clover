@@ -1,8 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 
+import { giveFocus, viewIn } from "../../hooks/useKeptFocus";
+import { neighbors } from "./splitting";
 import { useDragToClose } from "./useDragToClose";
 import type { useFollowFocus } from "./useFollowFocus";
 import { panelFocus, useIsomorphicLayoutEffect, useSlide } from "./useSlide";
+
+// For a panel's pane that goes, its drawer and all (`PanelPane`).
+export { useKeptFocus, viewIn } from "../../hooks/useKeptFocus";
 
 export interface DrawerOptions {
   /** The pane's `id`, which its toggle's `aria-controls` names. */
@@ -100,20 +105,39 @@ export function useDrawer({
     document.querySelector<HTMLElement>(`button[aria-controls~="${id}"]`);
   /*
    * Focus follows the toggle to its new place; where it has none (a panel open beside the
-   * page with no toggle there, Default's `panelToggle`), into the pane while it shows.
+   * page with no toggle there, Default's `panelToggle`), into the pane while it shows; and
+   * where it is still to come, among the controls of a view whose code is on its way or
+   * never came, to the Body, which gives it to that view.
    */
   const follow = () =>
     followFocus(
       () =>
         toggle() ??
         (pane.current && !pane.current.hidden ? focus(pane.current) : null),
+      () => {
+        for (const element of covered())
+          giveFocus(
+            viewIn(element.querySelector<HTMLElement>(".clover-body")),
+            true,
+          );
+      },
     );
-  // Focus in the pane as it goes is handed to its toggle, never left on what is hidden.
-  const handBack = () => {
-    if (!pane.current?.contains(document.activeElement)) return;
-    for (const element of covered()) element.removeAttribute("inert");
-    toggle()?.focus();
-    follow();
+  /*
+   * Focus in the pane as it goes is handed to its toggle, never left on what is hidden; or,
+   * where that has gone with what the pane showed, to the view in the Body (`body`), or the
+   * Body itself while it loads the next. What it covered is back in reach first, for focus
+   * to go there.
+   */
+  const handBack = (to?: HTMLElement | null, body?: HTMLElement | null) => {
+    if (over) for (const element of covered()) element.removeAttribute("inert");
+    const active = document.activeElement as HTMLElement | null;
+    if (!pane.current?.contains(active)) return;
+    if (to || !body) {
+      to?.focus();
+      return follow();
+    }
+    active!.blur();
+    giveFocus(viewIn(body), true);
   };
   /*
    * Opening over the page, the pane takes focus, as an overlay should: the reader's next
@@ -129,19 +153,33 @@ export function useDrawer({
     setOpenBeside(next);
   };
   const close = () => {
-    handBack();
+    handBack(
+      toggle(),
+      main.current?.querySelector<HTMLElement>(".clover-body"),
+    );
     setOpen(false);
+  };
+  /*
+   * With nothing left to show (a resource that failed, or one without its sections), it
+   * goes from over the page, never left open and empty over what it keeps out of reach
+   * (WCAG 2.1.1, 2.4.3, 4.1.3). Beside the page it is as the reader left it, for what comes.
+   */
+  const leave = (body: HTMLElement | null) => {
+    if (!over || !openOver) return;
+    tries.current = 0;
+    handBack(null, body);
+    setOpenOver(false);
   };
 
   /*
-   * Narrowed under it open beside the page: focus in the pane, or on its toggle, goes to
-   * the toggle in its new place, before paint. Widened, focus on its toggle follows it
-   * there (onto its spine, or into the pane where none is drawn beside the page); focus
-   * in the pane stays where it is, unless what it was on went with the drawer (its close
-   * button), and then it is followed as the toggle's is, never left on the page (WCAG
-   * 2.4.3). Where focus was is read as the render begins, while the toggle is still where
-   * it was: the commit takes it away, and focus with it, and another drawer's toggle may
-   * have had it.
+   * Narrowed under it open beside the page: focus in the pane, on a bar beside it, which
+   * goes with it, or on its toggle goes to the toggle in its new place, before paint.
+   * Widened, focus on its toggle follows it there (onto its spine, or into the pane where
+   * none is drawn beside the page); focus in the pane stays where it is, unless what it was
+   * on went with the drawer (its close button), and then it is followed as the toggle's is,
+   * never left on the page (WCAG 2.4.3). Where focus was is read as the render begins, while
+   * the toggle is still where it was: the commit takes it away, and focus with it, and
+   * another drawer's toggle may have had it.
    */
   const was = useRef(measured);
   const held = useRef(false);
@@ -152,7 +190,13 @@ export function useDrawer({
     was.current !== measured
   ) {
     const active = document.activeElement;
-    const within = Boolean(active && pane.current?.contains(active));
+    const bar = active?.closest<HTMLElement>(".clover-split-handle");
+    const within = Boolean(
+      active &&
+        pane.current &&
+        (pane.current.contains(active) ||
+          (bar && Object.values(neighbors(bar)).includes(pane.current))),
+    );
     held.current = Boolean(
       active && (toggle()?.contains(active) || (!measured && within)),
     );
@@ -192,7 +236,8 @@ export function useDrawer({
     if (!tries.current || !pane.current) return;
     tries.current -= 1;
     const target = focus(pane.current);
-    target?.focus({ preventScroll: true });
+    // One that slides in comes from out of the window, which is not to be scrolled to it.
+    target?.focus({ preventScroll: slides });
     if (target && document.activeElement === target) tries.current = 0;
   });
   useDragToClose(pane, {
@@ -219,6 +264,8 @@ export function useDrawer({
     opened,
     setOpen,
     close,
+    /** Puts it away from over the page as it has nothing left to show: focus to the Body. */
+    leave,
     /** For the layout's `onKeyDown`: Escape anywhere puts it away over the page. */
     onKeyDown: (event: React.KeyboardEvent) => {
       if (over && open && event.key === "Escape" && !event.defaultPrevented) {

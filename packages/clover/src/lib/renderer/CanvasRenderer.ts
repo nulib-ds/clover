@@ -1229,9 +1229,9 @@ export class CanvasRenderer implements GestureTarget {
     if (this.dom) this.dom.sync(domItems);
     else if (domItems.length && !this.domAsked) {
       this.domAsked = true;
-      void import("./backends/dom/DomLayers").then(({ DomLayers }) => {
+      void import("./backends/dom/DomLayers").then((module) => {
         if (this.disposed) return;
-        const dom = new DomLayers(this.host);
+        const dom = new module.DomLayers(this.host);
         // Over the canvas, under the world layer and the hotspots.
         const over = this.world?.container ?? this.overlays?.container;
         if (over) this.host.insertBefore(dom.container, over);

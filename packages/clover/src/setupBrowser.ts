@@ -38,6 +38,17 @@ if (typeof window !== "undefined") {
     value: true,
   });
 
+  // A browser's `inert`, which jsdom leaves out: its attribute, read and written.
+  Object.defineProperty(HTMLElement.prototype, "inert", {
+    configurable: true,
+    get(this: HTMLElement) {
+      return this.hasAttribute("inert");
+    },
+    set(this: HTMLElement, value: boolean) {
+      this.toggleAttribute("inert", Boolean(value));
+    },
+  });
+
   // Mock HTML video element: jsdom plays nothing, and says so for `play`.
   HTMLMediaElement.prototype.load = () => {};
   HTMLMediaElement.prototype.play = () => Promise.resolve();

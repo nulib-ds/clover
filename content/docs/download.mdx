@@ -1,6 +1,6 @@
 ---
 title: Download
-description: "Download lists the files a resource offers, such as a PDF or a full-size image, as links. Use it in a viewer or anywhere else a page offers those files."
+description: "Download lists the files a resource offers and, with the Root's print, prints its images. Use it in a viewer or anywhere else a page offers those files."
 ---
 
 import { PartDemo } from "docs/components/Clover4/PartDemo";
@@ -17,10 +17,10 @@ import { PartHead } from "docs/components/Clover4/PartHead";
 </div>
 
 <div className="docs-lede">
-  Lists the files a resource offers for download, such as a PDF, a text file, or
-  a full-size image. Its links are grouped under This page, for the Canvases in
-  view, and All pages, for the whole Manifest. Use it in a viewer or anywhere
-  else a page offers those files.
+  Lists the files a resource offers, such as a PDF or a full-size image, for the
+  Canvases in view and for the whole Manifest, and prints its images where the
+  `Root`'s `print` is on. Use it in a viewer or anywhere else a page offers
+  those files.
 </div>
 
 <Example>
@@ -46,7 +46,13 @@ Inside a `Root`, it lists the `rendering` of the Canvases in view, under "This p
 of the Manifest, under "All pages", as links, each with its format. It lists only a file
 at an `http:`, `https:` or `mailto:` address. Pressed, a link saves
 its file rather than opening it, where its server lets the file be fetched, and opens it
-in a new tab where not. With neither, it renders nothing: in a layout of your own, ask
+in a new tab where not.
+
+Where the `Root`'s `print` is on, each group with an image to print ends in
+[Print](#print), which lays those images out in a new tab for the browser to print, or to
+save as a PDF.
+
+With nothing to download or print, it renders nothing: in a layout of your own, ask
 [`useHasDownloads`](/docs/composing/helpers#usehasdownloads) first, and leave out the
 button or heading that would hold it. Its other props go to the `div` around its groups;
 it takes no `as` or `ref`.
@@ -80,6 +86,70 @@ the heading it sits under, here `4` under an `h3`.
 ```
 
 </Example>
+
+### Print
+
+Set `print` on the `Root`, or on the Viewer, and Print follows the files. It opens a new
+tab with a cover, then a page for each Canvas with an image, and asks the browser to print
+them. For a PDF, choose to save one in the print dialog.
+
+<Example>
+<PartDemo
+  part="Download"
+  resource="search"
+  rootProps={{ print: true }}
+  body
+  props={{ headingLevel: 4 }}
+/>
+
+```jsx {1}
+<Clover.Root iiifContent={url} print>
+  <Clover.Body />
+  <Clover.Download headingLevel={4} />
+</Clover.Root>
+```
+
+</Example>
+
+Print is off until you turn it on, as Clover reads no license. Turn it on only for images
+you may redistribute.
+
+### Make the PDF yourself
+
+`onPrint` gives you the Canvases as Print is pressed, before anything opens. Prevent the
+event's default, and nothing does: here, `makePdf` is a function of your own.
+
+```jsx {4-7}
+<Clover.Root
+  iiifContent={url}
+  print
+  onPrint={(canvases, event) => {
+    event.preventDefault();
+    makePdf(canvases.map((canvas) => canvas.id));
+  }}
+>
+  <Clover.Body />
+  <Clover.Download />
+</Clover.Root>
+```
+
+```html twin {11-14}
+<clover-root
+  iiif-content="https://clover.iiif.library.northwestern.edu/mocks/content-search/manifest.json"
+  print
+>
+  <clover-body></clover-body>
+  <clover-download></clover-download>
+</clover-root>
+
+<script type="module">
+  const root = document.querySelector("clover-root");
+  root.addEventListener("clover-print", (event) => {
+    event.preventDefault();
+    makePdf(event.detail.canvases.map((canvas) => canvas.id));
+  });
+</script>
+```
 
 ### In the templates
 
@@ -118,6 +188,51 @@ For one resource's `rendering` alone, as a plain list of links, use
 ```
 
 </Example>
+
+## What Print makes
+
+The cover has the resource's label, summary, metadata, required statement, rights, and
+provider. After it, each Canvas whose image can be printed has a page of its own, under
+its label. Where annotations place a page's text on the image, line by line, as OCR does,
+the words lie under the image, out of sight, so a PDF of it can be searched and read
+aloud. A transcription of the page as a whole, with no place on it, isn't in the PDF.
+
+The cover lists, as not included, each Canvas with no image, such as a film, a 3D model,
+or a PDF, and any whose image did not load. An image with no image service prints only
+where its `width` and `height` are given and neither is over 1,600 pixels. Print never
+asks for a larger one whole, so the cover lists that page too. Where no Canvas has an
+image that can be printed, Print isn't offered.
+
+The browser writes the PDF, so what else it holds is the browser's to say. In December
+2026, on macOS:
+
+- **Chrome and Edge** tag it, so a screen reader finds its headings, its table, and each
+  image's name, and write its title and its language.
+- **Firefox** 163 tags it, and writes its title and an outline of its headings, but not
+  its language. Its file is larger, as it compresses each JPEG again. It writes Arabic and
+  Hebrew letter by letter, which some PDF readers can't search.
+- **Safari** isn't known to tag it.
+
+For a PDF that carries its language, or one in Arabic or Hebrew, save it from Chrome or
+Edge. No browser writes page labels or makes it PDF/UA, and Chrome writes no outline.
+
+Paper size and orientation are chosen in the print dialog. A landscape page prints smaller
+on portrait paper.
+
+## Where Print is refused
+
+Print needs a new tab, and a print dialog in it. Your page or a visitor's browser may
+refuse either:
+
+- **A pop-up blocker** refuses the tab. Clover says so beside Print, and how to allow it.
+- **An `iframe` with a `sandbox`** refuses the tab without `allow-popups`. The tab takes the
+  frame's `sandbox` with it, which refuses the dialog without `allow-modals`, and keeps
+  Clover from putting the pages in it without `allow-same-origin`. A visitor can't change
+  that, so add `allow-popups` and `allow-popups-to-escape-sandbox`, which leaves the
+  `sandbox` out of the tab.
+- **A Content Security Policy** goes with the tab. Where your `img-src` allows your own
+  images only by `'self'`, name your site's origin too: some versions of Firefox don't
+  match `'self'` there, and every page is listed as not included.
 
 ## Previous versions
 
