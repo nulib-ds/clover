@@ -426,6 +426,60 @@ test("held over its words, the picture leaves the passage being read in sight", 
   }
 });
 
+/*
+ * A page says how much its picture covers with the passage's `scroll-margin-top`, and what
+ * takes the keyboard's focus in one is clear of it too (WCAG 2.4.11): no browser looks at
+ * that for a link in it, and Chromium moves nothing for one under the picture. A press, a
+ * field's too, moves nothing under the pointer.
+ */
+for (const flavor of ["react", "elements"])
+  test(`${flavor}: a link the keyboard goes back to is clear of the picture over the words`, async ({
+    page,
+    browserName,
+  }, info) => {
+    test.skip(
+      flavor === "elements" && info.project.name === "react19",
+      "the elements, checked once",
+    );
+    await page.setViewportSize({ width: 390, height: 800 });
+    await open(page, flavor, "page");
+    await shows(page, 0);
+    const links = page.locator(".clover-passage a");
+    const under = (at: number) =>
+      links
+        .nth(at)
+        .evaluate(
+          (link) =>
+            document
+              .querySelector(".clover-canvas-viewport")!
+              .getBoundingClientRect().bottom -
+            link.getBoundingClientRect().top,
+        );
+    // Safari takes Tab to a link with Option alone.
+    const back = browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab";
+    await links.nth(4).focus();
+    for (const at of [3, 2, 1, 0]) {
+      await page.keyboard.press(back);
+      await expect(links.nth(at)).toBeFocused();
+      await expect.poll(() => under(at)).toBeLessThanOrEqual(1);
+      await expect(links.nth(at)).toBeInViewport({ ratio: 1 });
+    }
+
+    // Half under the picture, and pressed where it shows: it stays there.
+    await links.nth(2).evaluate((link) => {
+      const { top, height } = link.getBoundingClientRect();
+      const { bottom } = document
+        .querySelector(".clover-canvas-viewport")!
+        .getBoundingClientRect();
+      link.addEventListener("click", (event) => event.preventDefault());
+      scrollBy({ top: top + height / 2 - bottom, behavior: "instant" });
+    });
+    const box = (await links.nth(2).boundingBox())!;
+    await page.mouse.click(box.x + 10, box.y + box.height - 3);
+    await page.waitForTimeout(100);
+    expect((await links.nth(2).boundingBox())!.y).toBeCloseTo(box.y, 0);
+  });
+
 test("a fling past several passages goes to the last alone", async ({
   page,
 }) => {

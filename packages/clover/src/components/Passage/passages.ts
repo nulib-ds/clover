@@ -10,8 +10,9 @@ import { scrollerOf } from "../../ui/bringIntoView";
  * A story that moves the view as it is read: each Passage is some of the page's own words
  * and the place they are about, and as it comes to where a reader's eyes are, about the
  * middle of what scrolls, the view goes there. The scroll is watched and never altered, but
- * as full screen begins and ends, when the words being read are kept in place (`turned`);
- * focus stays where it is (WCAG 2.4.3); nothing starts to play, and a recording that is
+ * as full screen begins and ends, when the words being read are kept in place (`turned`),
+ * and as the keyboard's focus lands under what is held over the words (`keepClear`); focus
+ * stays where it is (WCAG 2.4.3); nothing starts to play, and a recording that is
  * playing is left alone (2.2.2). The view glides there, or goes at once where the reader
  * asks for less motion.
  */
@@ -149,7 +150,7 @@ function sightOf(passages: Iterable<HTMLElement>) {
     // CSS's own word for it: how far from the edge what is scrolled to stops.
     covered: parseFloat(getComputedStyle(shown[0]).scrollMarginTop) || 0,
   };
-  return { scroller: box ?? page, stretches, sight };
+  return { scroller: box ?? page, edge, stretches, sight };
 }
 
 /** Where a story is being read: a passage, and how far down it, from 0 to 1. */
@@ -177,6 +178,21 @@ function bringBack({ passage, down }: Spot, passages: Iterable<HTMLElement>) {
     top: scrollFor(at.top + down * (at.bottom - at.top), seen.sight),
     behavior: "instant",
   });
+}
+
+/**
+ * What takes the keyboard's focus in a passage comes to rest clear of what covers the top of
+ * what scrolls, the picture over its words, by its own scroll margin or, where it has none,
+ * the passage's (WCAG 2.4.11). A browser takes a link under the picture for one in sight:
+ * Chromium moves nothing for it whatever its margins say, and none looks at its passage's.
+ */
+function keepClear(passage: HTMLElement, target: Element) {
+  target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  const seen = sightOf([passage]);
+  if (!seen) return;
+  const { scroller, edge, sight } = seen;
+  const under = sight.covered! - (target.getBoundingClientRect().top - edge);
+  if (under >= 1) scroller.scrollBy({ top: -under, behavior: "instant" });
 }
 
 /**
@@ -353,6 +369,16 @@ function begin(clover: Clover): Story {
     // Once the Root has told its host of the Canvas it opened on, so this one is the last.
     if (ours || coming === null) queueMicrotask(go);
   });
+  // A press moves nothing under the pointer, though a field it focuses shows its focus.
+  let pressed = false;
+  const press = ({ type }: Event) => {
+    pressed = type === "pointerdown";
+  };
+  const focused = ({ currentTarget, target }: Event) => {
+    if (!pressed) keepClear(currentTarget as HTMLElement, target as Element);
+  };
+  document.addEventListener("pointerdown", press, true);
+  document.addEventListener("keydown", press, true);
   // What scrolls is the page or a box in it, whose scroll never bubbles: heard on its way down.
   const heard = { capture: true, passive: true };
   document.addEventListener("scroll", soon, heard);
@@ -363,15 +389,19 @@ function begin(clover: Clover): Story {
   return {
     add(passage, about) {
       passages.set(passage, about);
+      passage.addEventListener("focusin", focused);
       soon();
     },
     drop(passage) {
       passages.delete(passage);
+      passage.removeEventListener("focusin", focused);
       if (passage === current) mark(null);
       if (passages.size) return false;
       cancelAnimationFrame(frame);
       for (const timer of [settling, resizing, keeping]) clearTimeout(timer);
       unsubscribe();
+      document.removeEventListener("pointerdown", press, true);
+      document.removeEventListener("keydown", press, true);
       document.removeEventListener("scroll", soon, heard);
       window.removeEventListener("resize", resized);
       document.removeEventListener("fullscreenchange", turned);
