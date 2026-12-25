@@ -176,6 +176,42 @@ describe("a pane its toggle shuts", () => {
     expect(made).toEqual([]);
     expect(panel).not.toHaveAttribute("data-split-leaving");
   });
+
+  // Kept in the layout and out of reach, it lay over the page, and opened there it could
+  // not take focus (WCAG 2.4.3).
+  it("is out of sight at once, and in reach, as its layout floats it over the others", async () => {
+    const made = animating();
+    const { split, panel, toggle } = setup();
+    watch(split);
+    press(toggle, panel, true);
+    await seen();
+    expect(panel.inert).toBe(true);
+    // However long the press was before.
+    const later = performance.now() + 5000;
+    const now = vi.spyOn(performance, "now").mockReturnValue(later);
+    panel.dataset.float = "over";
+    await seen();
+    now.mockRestore();
+    expect(made[0].cancel).toHaveBeenCalled();
+    expect(panel).not.toHaveAttribute("data-split-leaving");
+    expect(panel).not.toHaveAttribute("data-shutting");
+    expect(split).not.toHaveAttribute("data-shutting");
+    expect(panel.style.getPropertyValue("display")).toBe("");
+    expect(panel.inert).toBe(false);
+    expect(panel.hidden).toBe(true);
+  });
+
+  it("stays as it is where its layout only says it is beside the others again", async () => {
+    const made = animating();
+    const { split, panel, toggle } = setup({ float: "over" });
+    panel.hidden = true;
+    watch(split);
+    toggle.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    panel.dataset.float = "beside";
+    await seen();
+    expect(made).toEqual([]);
+    expect(panel).not.toHaveAttribute("data-split-leaving");
+  });
 });
 
 describe("a pane its toggle opens", () => {

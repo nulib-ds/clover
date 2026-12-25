@@ -42,6 +42,22 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Gallery, and the composed page 117,400. `Passage` is 0.2 kB larger, 2.2 kB in React and
   4.8 kB as an element.
 
+- **A pane opened over the page takes focus every time.** Where a pane was put away and the
+  layout narrowed before it had slid out, as when a tablet is turned, the pane stayed in
+  sight over the page until its slide ended. Opened again at once, it could not take
+  focus: that stayed on its button, or in a `Split` of your own was lost to the page. The
+  pane is out of sight as soon as the layout floats it now, and takes focus when it opens
+  (WCAG 2.4.3). It is so in the Default and Document templates, the Gallery's Lightbox and
+  a `Split`, and as elements. Nothing to change.
+- **Focus stays where it went as a view's controls fold away.** Where a narrower Body moves
+  its controls behind one button, focus that had been on one of them was taken back once
+  that button's code had loaded, even from an item or a panel it had moved on to since. It
+  is handed on now only where it was lost (WCAG 2.4.3). Nothing to change.
+
+  Budgets raised to the next 50 B over what is measured (`build/size-budget.json`), for
+  this and the pane above: the Default template 91,900 B gzip and Document 95,950, to first
+  view 108,100 and 116,450; and the Viewer's own entry as an element 119,400.
+
 ## [4.17.1] - 2026-12-24
 
 ### Fixed

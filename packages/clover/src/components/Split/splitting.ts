@@ -302,7 +302,10 @@ export const animatesPanes = (value: unknown) => value !== false;
  * or hides by itself (Document's thumbnails as a Manifest loads) shows and hides at once,
  * and never loads the slide's code. That code loads as a pointer or focus comes to such
  * a control; until it has, a pane shows and hides at once, as it does where the page
- * asks for less motion. `Split` and `<clover-split>` both run it.
+ * asks for less motion. A pane still sliding out as the layout narrows and floats it
+ * over the others (`data-float`) is out of sight at once: kept in the layout, and
+ * `inert`, it lay over the page, and opened there it could not take focus (WCAG 2.4.3).
+ * `Split` and `<clover-split>` both run it.
  */
 export function watchToggles(
   split: HTMLElement,
@@ -316,7 +319,13 @@ export function watchToggles(
   const pressed = new WeakMap<HTMLElement, number>();
   const watch = new MutationObserver((records) => {
     if (!animates()) return;
-    const panes = new Set(records.map(({ target }) => target).filter(isPane));
+    const panes = new Set<HTMLElement>();
+    for (const { target, attributeName } of records) {
+      if (!isPane(target)) continue;
+      // Over the others now: a slide it was on beside them ends at once.
+      if (target.dataset.float === "over") shutModule?.slideToggled(target);
+      else if (attributeName === "hidden") panes.add(target);
+    }
     for (const pane of panes) {
       const at = pressed.get(pane);
       if (at === undefined || performance.now() - at >= PRESSED_MS) continue;
@@ -330,7 +339,7 @@ export function watchToggles(
   watch.observe(split, {
     attributes: true,
     subtree: true,
-    attributeFilter: ["hidden"],
+    attributeFilter: ["hidden", "data-float"],
   });
   // The panes an event is for: named by the control it is in (`aria-controls`), or
   // holding it (a close button).

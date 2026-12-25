@@ -127,15 +127,17 @@ export function Fits({
   /*
    * Once the row has changed: the first time the controls stop fitting, the tray's code
    * arrives a commit after `fits` says so, and only then is the focused control moved
-   * into it, out of sight, so the focus it had waits until then.
+   * into it, out of sight, so the focus it had waits until then. Handed on only where it
+   * was lost: focus put elsewhere meanwhile, as in a panel opened over the view, stays
+   * there (WCAG 2.4.3).
    */
   useLayoutEffect(() => {
     if (!settled) return;
     const id = moved.current;
     moved.current = null;
     if (id === null) return;
-    const active = cluster.ownerDocument.activeElement;
-    if (!active || !cluster.contains(active) || active.closest("[hidden]"))
+    const { activeElement: active, body } = cluster.ownerDocument;
+    if (!active || active === body || active.closest("[hidden]"))
       refocus(cluster, id, more);
   }, [fits, settled, cluster, more]);
 
