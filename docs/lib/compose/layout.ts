@@ -1906,7 +1906,7 @@ export function layoutSchema() {
       },
       root: {
         description:
-          "The Root's props; false for parts drawn alone, with no Root (Canvas, Timeline, Scene, Map, Value).",
+          "The Root's props; false for parts drawn alone, with no Root (Canvas, Timeline, Scene, Pdf, Map, Value).",
         oneOf: [props, { const: false }],
       },
       styling: {

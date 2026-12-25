@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import { useUniqueId } from "../../ui/useUniqueId";
 
+import type { Container } from "../../core/presentation";
 import type { CloverRequest } from "../../core/request";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
 import { join } from "../../lib/classnames";
@@ -45,6 +46,88 @@ function save(url: string, request: CloverRequest | undefined) {
     });
 }
 
+/**
+ * A tab for Print's view, opened in the press itself, or the browser takes it for a
+ * pop-up. Empty, not `about:blank`, which Firefox loads over what is built in it meanwhile.
+ * None where the browser blocks it (Firefox throws, in a sandboxed frame), or gives the
+ * page no way into it, as from a sandboxed frame, whose tab has an origin of its own.
+ */
+function openTab(): Window | null {
+  let view: Window | null = null;
+  try {
+    view = window.open("");
+    if (view?.document) return view;
+  } catch {
+    // Refused, or another origin's: closed below, never left there empty.
+  }
+  view?.close();
+  return null;
+}
+
+/**
+ * Print, last in a group: a button that builds a view of these Canvases' images in a tab
+ * of its own (`print.ts`, loaded by the press) for the browser to print, or save as a PDF.
+ * The page hears of the press first (`onPrint`), and may cancel it to print its own way.
+ */
+function Print({ canvases }: { canvases: Container[] }) {
+  const { clover, language, onPrint } = useClover("Download");
+  const { t, langOf, hostLanguage } = useCloverTranslation();
+  const id = useUniqueId();
+  // Why there is no view, by its string, and the press it was of: said again each time.
+  const [said, setSaid] = useState({ key: "", press: 0 });
+  const say = (key: string) =>
+    setSaid(({ press }) => ({ key, press: press + 1 }));
+  return (
+    <li>
+      <button
+        type="button"
+        className="clover-download-link clover-download-print"
+        aria-describedby={id}
+        {...languageProps(langOf("downloadPrint"))}
+        onClick={(event) => {
+          onPrint?.(canvases, event);
+          if (event.defaultPrevented) return;
+          const view = openTab();
+          say(view ? "" : "accessBlocked");
+          if (!view) return;
+          const { manifest, addedSets } = clover.store.get();
+          void import("./print")
+            .then(({ print }) =>
+              print(view, {
+                manifest,
+                canvases,
+                addedSets,
+                language,
+                hostLanguage,
+                request: clover.request,
+              }),
+            )
+            // Its code never came, or it could not build the view: no tab left half built,
+            // and why it went is said here, but not of one already closed.
+            .catch(() => {
+              if (view.closed) return;
+              view.close();
+              say("statusError");
+            });
+        }}
+      >
+        {t("downloadPrint")}
+      </button>
+      <span id={id} hidden lang={langOf("accessNewTab")}>
+        {t("accessNewTab")}
+      </span>
+      {/* There before its words, so they are said as they come (WCAG 4.1.3). */}
+      <p role="status" className="clover-download-status">
+        {said.key && (
+          <span key={said.press} {...languageProps(langOf(said.key))}>
+            {t(said.key)}
+          </span>
+        )}
+      </p>
+    </li>
+  );
+}
+
 export interface DownloadGroupsProps {
   /** The level of each group's title ("This page", "All pages"). Default 3. */
   headingLevel?: number;
@@ -58,20 +141,26 @@ export interface DownloadGroupsProps {
 
 /**
  * The downloads as links, grouped "This page" and "All pages", each group only when it
- * has one: what Download's panel lists, and what About shows in its own section.
+ * has one: what Download's panel lists, and what About shows in its own section. After
+ * them, where the Root's `print` is on, Print.
  */
 export function DownloadGroups({
   headingLevel = 3,
   inPopover = false,
 }: DownloadGroupsProps) {
-  const { page, all } = useDownloads();
+  const { page, all, printPage, printAll } = useDownloads();
   const { t, langOf } = useCloverTranslation();
   const { clover } = useClover("Download");
   const id = useUniqueId();
   // Past 6 not a heading (`ui/heading.ts`): each group is named by it either way.
   const Heading = (inPopover ? "span" : titleTag(headingLevel)) as "h3";
-  const list = (titleKey: string, items: Rendering[], key: string) =>
-    items.length > 0 && (
+  const list = (
+    titleKey: string,
+    items: Rendering[],
+    printed: Container[],
+    key: string,
+  ) =>
+    items.length + printed.length > 0 && (
       <div
         className="clover-download-group"
         // A group named by its title, as each Canvas's annotations are (Mat,
@@ -124,13 +213,14 @@ export function DownloadGroups({
               </a>
             </li>
           ))}
+          {printed.length > 0 && <Print canvases={printed} />}
         </ul>
       </div>
     );
   return (
     <div className="clover-download-groups">
-      {list("downloadPage", page, "page")}
-      {list("downloadAll", all, "all")}
+      {list("downloadPage", page, printPage, "page")}
+      {list("downloadAll", all, printAll, "all")}
     </div>
   );
 }
@@ -141,16 +231,18 @@ export function DownloadGroups({
  * each a link, as Homepage lists a resource's pages (Mat, 2026-10-21: links, not a
  * button that opens them). Pressed, a link saves its file rather than opening it, where
  * its server lets the file be fetched (`saveFile`), and opens it in a new tab where not.
- * Renders nothing when there is nothing to download.
+ * Where the Root's `print` is on, each group with an image Print can ask for ends in it
+ * (`print.ts`). Renders nothing when there is nothing to download or print.
  */
 export function Download({
   className,
   headingLevel = 3,
   ...rest
 }: DownloadProps) {
-  // Its own list's, as it draws the links anyway: no check of its own to load.
-  const { page, all } = useDownloads();
-  if (!page.length && !all.length) return null;
+  // Its own list's, as it draws the links anyway: no check of its own to load. Where a
+  // page in view has a Print, All pages has one too.
+  const { page, all, printAll } = useDownloads();
+  if (!page.length && !all.length && !printAll.length) return null;
   return (
     <div {...rest} className={join("clover-download", className)}>
       <DownloadGroups headingLevel={headingLevel} />

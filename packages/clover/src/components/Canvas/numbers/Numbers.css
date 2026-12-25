@@ -91,8 +91,8 @@
   > span.clover-tip {
   --clover-tip-edge: calc(var(--clover-space-xs) - var(--clover-number-gap));
   --clover-tip-after: calc(
-    100cqw - var(--clover-tip-edge) - var(--clover-number-x) -
-      var(--clover-number-wide)
+    var(--clover-box-width, 100cqw) - var(--clover-tip-edge) -
+      var(--clover-number-x) - var(--clover-number-wide)
   );
   --clover-tip-before: calc(var(--clover-number-x) - var(--clover-tip-edge));
   --clover-tip-turn: calc(
@@ -108,7 +108,8 @@
       var(--clover-overlay-top, 50cqh)
   );
   --clover-tip-most: calc(
-    100cqh + var(--clover-number-gap) - 1px - var(--clover-overlay-top, 50cqh)
+    var(--clover-box-height, 100cqh) + var(--clover-number-gap) - 1px -
+      var(--clover-overlay-top, 50cqh)
   );
   --clover-tip-down: min(
     clamp(
@@ -134,7 +135,7 @@
   );
   max-width: min(
     18rem + 2 * var(--clover-number-gap),
-    100cqw - 2 * var(--clover-tip-edge),
+    var(--clover-box-width, 100cqw) - 2 * var(--clover-tip-edge),
     var(--clover-tip-after) +
       clamp(
         0px,
@@ -143,12 +144,15 @@
       )
   );
   border-width: var(--clover-number-gap);
-  translate: clamp(
-      var(--clover-tip-after) + 2 * var(--clover-tip-edge) - 100cqw,
+  transform: translate(
+    clamp(
+      var(--clover-tip-after) + 2 * var(--clover-tip-edge) -
+        var(--clover-box-width, 100cqw),
       -1 * clamp(0px, var(--clover-tip-turn), 100% + var(--clover-number-wide)),
       var(--clover-tip-after) - 100%
-    )
-    var(--clover-tip-down);
+    ),
+    var(--clover-tip-down)
+  );
 }
 
 :is(label, a).clover-canvas-annotation[data-number-at="left"]
@@ -166,7 +170,7 @@
   left: auto;
   max-width: min(
     18rem + 2 * var(--clover-number-gap),
-    100cqw - 2 * var(--clover-tip-edge),
+    var(--clover-box-width, 100cqw) - 2 * var(--clover-tip-edge),
     var(--clover-tip-before) +
       clamp(
         0px,
@@ -174,12 +178,14 @@
         var(--clover-tip-after) - var(--clover-tip-before)
       )
   );
-  translate: clamp(
+  transform: translate(
+    clamp(
       100% - var(--clover-tip-before),
       clamp(0px, var(--clover-tip-turn), 100% + var(--clover-number-wide)),
       var(--clover-tip-after) + var(--clover-number-wide)
-    )
-    var(--clover-tip-down);
+    ),
+    var(--clover-tip-down)
+  );
 }
 
 :is(label, a).clover-canvas-annotation[data-number-at="under"]
@@ -190,7 +196,7 @@
       var(--clover-overlay-bottom, 50cqh)
   );
   --clover-tip-most: calc(
-    100cqh + var(--clover-number-gap) + 1px - 100% -
+    var(--clover-box-height, 100cqh) + var(--clover-number-gap) + 1px - 100% -
       var(--clover-overlay-bottom, 50cqh)
   );
   --clover-tip-foot: calc(var(--clover-tip-most) - var(--clover-tip-bottom));
@@ -225,7 +231,7 @@
   --clover-tip-level: calc(
     var(--clover-number-box) / 2 + var(--clover-number-gap) - 1px
   );
-  --clover-tip-over: 100cqh;
+  --clover-tip-over: var(--clover-box-height, 100cqh);
   left: calc(50% - 3px + var(--clover-number-wide));
 }
 
@@ -438,7 +444,7 @@
   left: 50%;
   width: max(100%, 24px);
   height: max(100%, 24px);
-  translate: -50% -50%;
+  transform: translate(-50%, -50%);
   content: "";
 }
 
@@ -659,8 +665,8 @@ button.clover-canvas-annotation-joined-number:focus-visible {
   top: calc(100% + var(--clover-space-xs));
   left: 0;
   width: max-content;
-  min-width: min(12rem, 100cqw);
-  max-width: min(18rem, 100cqw);
+  min-width: min(12rem, var(--clover-box-width, 100cqw));
+  max-width: min(18rem, var(--clover-box-width, 100cqw));
   pointer-events: auto;
 }
 

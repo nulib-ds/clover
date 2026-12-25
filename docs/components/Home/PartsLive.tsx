@@ -736,7 +736,12 @@ function Exploded({
       '[data-part="items"] button.clover-items-scroll-next:not([aria-disabled="true"])',
     );
     next?.setAttribute("data-hovered", "");
-    return () => next?.removeAttribute("data-hovered");
+    // Clover gives a name no size but on what is pointed at, focused or active (`ui/Tip.css`).
+    next?.setAttribute("data-active", "true");
+    return () => {
+      next?.removeAttribute("data-hovered");
+      next?.removeAttribute("data-active");
+    };
   }, [branding]);
   useEffect(() => () => endPageThemePreview(), []);
 

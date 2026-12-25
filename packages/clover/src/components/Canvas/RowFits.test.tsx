@@ -20,11 +20,54 @@ describe("fitsRow", () => {
   });
 });
 
+describe("Fits", () => {
+  /** Each element as wide as its `data-width` says, which jsdom lays out none of. */
+  beforeEach(() => {
+    const width = function (this: Element) {
+      return Number((this as HTMLElement).dataset.width ?? 0);
+    };
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(
+      width,
+    );
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(width);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  /** What it says of a row `room` wide: a control in a wrapper, one not, and a page's own. */
+  const says = (room: number) => {
+    const cluster = document.createElement("div");
+    cluster.dataset.width = String(room);
+    cluster.innerHTML = `
+      <span data-width="50"><span id="place" data-width="50"></span></span>
+      <button id="zoom" data-width="30"></button>
+      <button data-width="20"></button>`;
+    document.body.append(cluster);
+    const onFits = vi.fn();
+    render(
+      <Fits
+        cluster={cluster}
+        ids={["place", "zoom"]}
+        more="more"
+        fits
+        settled
+        onFits={onFits}
+      />,
+    );
+    cluster.remove();
+    return onFits.mock.calls.flat();
+  };
+
+  it("counts a control of its own once, in a wrapper or not, and a page's beside them", () => {
+    expect(says(100)).toEqual([]);
+    expect(says(99)).toEqual([false]);
+  });
+});
+
 /*
  * jsdom lays nothing out: two controls of 80px each in a row 200px wide, narrowed to 100,
  * where they stop fitting. The tray's code comes when the test says (`settled`).
  */
-describe("Fits", () => {
+describe("Fits, as its row narrows", () => {
   const wide = (element: HTMLElement, name: string, px: number) =>
     Object.defineProperty(element, name, { configurable: true, value: px });
   /** What the row does as it is resized. */

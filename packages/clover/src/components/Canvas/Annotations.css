@@ -330,22 +330,32 @@
   --clover-tip-x: clamp(
     var(--clover-space-xs) - var(--clover-overlay-x, 50cqw),
     -50%,
-    100cqw - var(--clover-space-xs) - var(--clover-overlay-x, 50cqw) - 100%
+    var(--clover-box-width, 100cqw) - var(--clover-space-xs) -
+      var(--clover-overlay-x, 50cqw) - 100%
   );
   top: 100%;
   bottom: auto;
-  max-width: min(18rem, 100cqw - 2 * var(--clover-space-xs));
+  max-width: min(
+    18rem,
+    var(--clover-box-width, 100cqw) - 2 * var(--clover-space-xs)
+  );
   max-height: max(
-    100cqh - var(--clover-tip-top) - var(--clover-tip-bottom),
-    min(2 * var(--clover-space-2xl), 100cqh - 2 * var(--clover-space-xs))
+    var(--clover-box-height, 100cqh) - var(--clover-tip-top) -
+      var(--clover-tip-bottom),
+    min(
+      2 * var(--clover-space-2xl),
+      var(--clover-box-height, 100cqh) - 2 * var(--clover-space-xs)
+    )
   );
   overflow-y: auto;
   border: solid transparent;
   border-width: var(--clover-space-xs) 0 0;
   background-clip: padding-box;
-  translate: var(--clover-tip-x) 0;
-  /* Kept inside here, as the view moves under it, not where it was when it showed. */
-  transform: none;
+  /*
+   * Kept inside here, as the view moves under it, not where it was when it showed
+   * (`Tip`'s own `--clover-tip-shift`).
+   */
+  transform: translateX(var(--clover-tip-x));
 }
 
 :is(label, a).clover-canvas-annotation > .clover-tip::before {
@@ -389,16 +399,20 @@
 :is(label, a).clover-canvas-annotation[data-overlay-room="below"]
   > span.clover-tip {
   top: 100%;
-  translate: var(--clover-tip-x)
+  transform: translate(
+    var(--clover-tip-x),
     min(
       clamp(
         var(--clover-tip-top) - var(--clover-space-xs) -
           var(--clover-overlay-bottom),
         0px,
-        100cqh - var(--clover-overlay-bottom) - var(--clover-tip-bottom) - 100%
+        var(--clover-box-height, 100cqh) - var(--clover-overlay-bottom) -
+          var(--clover-tip-bottom) - 100%
       ),
-      100cqh - var(--clover-space-xs) - var(--clover-overlay-bottom) - 100%
-    );
+      var(--clover-box-height, 100cqh) - var(--clover-space-xs) -
+        var(--clover-overlay-bottom) - 100%
+    )
+  );
 }
 
 :is(label, a).clover-canvas-annotation[data-overlay-room="above"]
@@ -406,16 +420,18 @@
   top: auto;
   bottom: 100%;
   border-width: 0 0 var(--clover-space-xs);
-  translate: var(--clover-tip-x)
+  transform: translate(
+    var(--clover-tip-x),
     min(
       clamp(
         100% + var(--clover-tip-top) - var(--clover-overlay-top),
         0px,
-        100cqh + var(--clover-space-xs) - var(--clover-tip-bottom) -
-          var(--clover-overlay-top)
+        var(--clover-box-height, 100cqh) + var(--clover-space-xs) -
+          var(--clover-tip-bottom) - var(--clover-overlay-top)
       ),
-      100cqh - var(--clover-overlay-top)
-    );
+      var(--clover-box-height, 100cqh) - var(--clover-overlay-top)
+    )
+  );
 }
 
 /*

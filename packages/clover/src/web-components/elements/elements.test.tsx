@@ -535,8 +535,9 @@ describe("Clover's elements", () => {
     expect(css).toMatch(
       /:is\(clover-label,[^)]*\):not\(\[hidden\],clover-read-more>\*\)\{display:contents\}/,
     );
-    // A root (a root or a Viewer, or a Canvas, Timeline, Scene, Items or Map by itself) is
-    // never wider than a page's grid track or flex row that holds it (WCAG 1.4.10).
+    // A root (a root or a Viewer, or a Canvas, Timeline, Scene, PDF, Items or Map by
+    // itself) is never wider than a page's grid track or flex row that holds it (WCAG
+    // 1.4.10).
     expect(
       css
         .match(/:is\(([^)]*)\)\{min-inline-size:0\}/)?.[1]
@@ -546,6 +547,7 @@ describe("Clover's elements", () => {
       "clover-canvas",
       "clover-items",
       "clover-map",
+      "clover-pdf",
       "clover-root",
       "clover-scene",
       "clover-timeline",

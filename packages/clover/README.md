@@ -96,23 +96,25 @@ If you serve Clover's files yourself, copy the whole `dist/web-components` folde
 
 ## Entry points
 
-| Import                                | What it is                                                                                                                                            |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@nulib/clover`                       | The Viewer (the default export), and every part, hook and helper (named).                                                                             |
-| `@nulib/clover/templates`             | The templates: `Default`, `Document` and `Gallery`.                                                                                                   |
-| `@nulib/clover/map`                   | `Map` and its helpers, as `@nulib/clover` exports them (`Clover.Map`).                                                                                |
-| `@nulib/clover/three`                 | `registerThreeEngine`, to draw a Scene with three.js, which you install.                                                                              |
-| `@nulib/clover/helpers`               | The helpers that read IIIF, without React, for a server, a build script or a worker.                                                                  |
-| `@nulib/clover/<part>`                | One part on its own, `viewer`, `canvas`, `timeline`, `scene`, `items` or `primitives`, for a bundler that counts re-exports as used, as esbuild does. |
-| `@nulib/clover/web-components`        | `<clover-viewer>`, and every part as an element.                                                                                                      |
-| `@nulib/clover/web-components/viewer` | `<clover-viewer>` alone, for a page that shows a Viewer and nothing else of Clover's.                                                                 |
-| `@nulib/clover/web-components/three`  | three.js for the elements' Scene, bundled.                                                                                                            |
-| `@nulib/clover/mcp`                   | Clover's Viewer as an MCP App, for an MCP server of your own (below).                                                                                 |
-| `@nulib/clover/styles.css`            | Every part's styles, and the `Default` template's.                                                                                                    |
-| `@nulib/clover/templates.css`         | The other templates' styles.                                                                                                                          |
-| `@nulib/clover/base.css`              | For a look of your own, in place of both: the structure of every part and template.                                                                   |
-| `@nulib/clover/spacing.css`           | Clover's margins, paddings and gaps, after `base.css`.                                                                                                |
-| `@nulib/clover/llms.txt`              | A guide for coding agents, for the version installed (below).                                                                                         |
+| Import                                | What it is                                                                                                                                                      |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@nulib/clover`                       | The Viewer (the default export), and every part, hook and helper (named).                                                                                       |
+| `@nulib/clover/templates`             | The templates: `Default`, `Document` and `Gallery`.                                                                                                             |
+| `@nulib/clover/map`                   | `Map` and its helpers, as `@nulib/clover` exports them (`Clover.Map`).                                                                                          |
+| `@nulib/clover/three`                 | `registerThreeEngine`, to draw a Scene with three.js, which you install.                                                                                        |
+| `@nulib/clover/helpers`               | The helpers that read IIIF, without React, for a server, a build script or a worker.                                                                            |
+| `@nulib/clover/<part>`                | One part on its own, `viewer`, `canvas`, `timeline`, `scene`, `pdf`, `items` or `primitives`, for a bundler that counts re-exports as used, as esbuild does.    |
+| `@nulib/clover/web-components`        | `<clover-viewer>`, and every part as an element.                                                                                                                |
+| `@nulib/clover/web-components/viewer` | `<clover-viewer>` alone, for a page that shows a Viewer and nothing else of Clover's.                                                                           |
+| `@nulib/clover/web-components/three`  | three.js for the elements' Scene, bundled.                                                                                                                      |
+| `@nulib/clover/mcp`                   | Clover's Viewer as an MCP App, for an MCP server of your own (below).                                                                                           |
+| `@nulib/clover/pdf-worker.js`         | PDF.js's worker, for a site whose Content Security Policy refuses the one Clover starts to show a PDF: serve a copy, and give its address to `setPdfWorkerUrl`. |
+| `@nulib/clover/pdf-decoders.js`       | PDF.js's image decoders, served beside that worker. Keep both names, and copy both again at each upgrade.                                                       |
+| `@nulib/clover/styles.css`            | Every part's styles, and the `Default` template's.                                                                                                              |
+| `@nulib/clover/templates.css`         | The other templates' styles.                                                                                                                                    |
+| `@nulib/clover/base.css`              | For a look of your own, in place of both: the structure of every part and template.                                                                             |
+| `@nulib/clover/spacing.css`           | Clover's margins, paddings and gaps, after `base.css`.                                                                                                          |
+| `@nulib/clover/llms.txt`              | A guide for coding agents, for the version installed (below).                                                                                                   |
 
 ## Build with an agent
 
@@ -162,6 +164,12 @@ kept on the same site, under
 
 MIT, © 2026 Northwestern University Libraries. See
 [LICENSE](https://github.com/nulib-ds/clover/blob/main/LICENSE).
+
+To show PDFs, the package carries [PDF.js](https://github.com/mozilla/pdf.js) (Apache-2.0),
+changed and compiled for Clover's browsers, with what it uses of PDFium, Foxit's Symbol and
+Dingbats fonts among it (BSD-3-Clause and Apache-2.0), OpenJPEG (BSD-2-Clause), Brotli and
+qcms (MIT), and Adobe's character maps (BSD-3-Clause). Each license is in
+`dist/THIRD-PARTY-NOTICES.txt`, whole.
 
 ## Credits
 

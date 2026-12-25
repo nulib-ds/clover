@@ -778,6 +778,40 @@ describe("The sections a panel has", () => {
     expect(tabs()).toEqual([]);
   });
 
+  // WCAG 2.4.3: its last section gone with the view, the Panel goes, and focus went too.
+  it("hands focus in it to the Body's view as the last of them goes", async () => {
+    let clover: Clover.Clover | undefined;
+    const Spy = () => {
+      clover = Clover.useClover("Spy").clover;
+      return null;
+    };
+    const [first] = manifest.items;
+    const text = {
+      id: "https://example.org/page-1.txt",
+      type: "Text",
+      format: "text/plain",
+    };
+    const second = { ...first, id: "https://example.org/canvas/2" };
+    render(
+      <Clover.Root
+        iiifContent={{
+          ...manifest,
+          items: [{ ...first, rendering: [text] }, second],
+        }}
+        request={{ fetch: vi.fn(async () => new Response("The first page.")) }}
+      >
+        <Clover.Panel sections={["transcript"]} />
+        <Clover.Body />
+        <Spy />
+      </Clover.Root>,
+    );
+    const tab = await screen.findByRole("tab", { name: "Transcript" });
+    act(() => tab.focus());
+    act(() => clover!.goTo(second.id));
+    expect(tab).not.toBeInTheDocument();
+    expect(screen.getByTestId("clover-canvas-viewport")).toHaveFocus();
+  });
+
   it("lets Tabs of your own win over it", async () => {
     render(
       <Clover.Root iiifContent={several}>
@@ -938,7 +972,8 @@ describe("Viewer panel", () => {
     render(<Clover.Viewer iiifContent={manifest} items={false} />);
     const toggle = () =>
       screen.getByRole("button", { name: "More information" });
-    await screen.findByRole("button", { name: "More information" });
+    // The Canvas shows, whose controls take the toggle once the panel closes.
+    await screen.findByTestId("clover-canvas-viewport");
     const panel = document.getElementById(
       toggle().getAttribute("aria-controls")!,
     )!;

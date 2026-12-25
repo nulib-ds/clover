@@ -17,6 +17,7 @@ import {
   selectUnlistedSets,
 } from "../../core/annotation-sets";
 import type { AnnotationLink } from "../../core/link";
+import { pdfOfView } from "../../core/pdf";
 import { searchServiceOf } from "../../core/search-service";
 import { showLink } from "../../core/show-link";
 import { chaptersOf } from "../../core/ranges";
@@ -168,6 +169,7 @@ const ConnectedCanvas: React.FC<CanvasViewProps> = ({
   );
 
   const canvasKey = canvases.map((canvas) => canvas.id).join("|");
+  const paintsPdf = Boolean(pdfOfView(canvases));
   /*
    * Every set's annotations on the Canvases shown, as hotspots, each with its set as its
    * page: those of a hidden set are not drawn (`hiddenPages`), but stay in the menu, where
@@ -244,13 +246,18 @@ const ConnectedCanvas: React.FC<CanvasViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rootLanguage, mediaCanvasId, clover]);
 
+  const view = useRef(canvases);
+  view.current = canvases;
   /** Apply what can be applied of the pending target; consume it once all of it is. */
   const applyTarget = useCallback(() => {
     const pending = clover.store.get().target;
-    if (!pending) return;
-    const visible = clover.store.get().canvasId;
-    if (!visible) return;
-    if (!apply(pending, handle.current, media.current, hasMediaRef.current))
+    // One for another Canvas waits for it: a host may take a moment to go there.
+    if (!view.current.some(({ id }) => id === pending?.canvasId)) return;
+    if (
+      // A PDF's view frames no region and seeks no time: gone to, all of it is applied.
+      !pdfOfView(view.current) &&
+      !apply(pending!, handle.current, media.current, hasMediaRef.current)
+    )
       return; // The next `change`, or the media element, tries again.
     clover.consumeTarget();
   }, [clover]);
@@ -365,9 +372,12 @@ const ConnectedCanvas: React.FC<CanvasViewProps> = ({
       viewingDirection={direction}
       language={language}
       label={
+        // A PDF's own title comes before these, though after the page's own label.
         label ??
-        (active?.label as CloverCanvasProps["label"]) ??
-        (manifest?.label as CloverCanvasProps["label"])
+        (paintsPdf
+          ? undefined
+          : ((active?.label as CloverCanvasProps["label"]) ??
+            (manifest?.label as CloverCanvasProps["label"])))
       }
       partOf={partOf ?? (manifest?.label as CloverCanvasProps["partOf"])}
       options={connectedOptions}

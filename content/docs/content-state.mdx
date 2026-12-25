@@ -256,6 +256,7 @@ Every part that shows a view reports back its current content state:
 | [`Canvas`](/docs/canvas)     | Its Canvas within its Manifest, and the region in view or the time: on its own (`iiifContent`, or Canvases handed to it) or in a Root. Given only `src` or `body`, it has none. |
 | [`Timeline`](/docs/timeline) | Its Timeline within its Manifest, and the time once it pauses or seeks.                                                                                                         |
 | [`Scene`](/docs/scene)       | Its Scene within its Manifest. A content state carries no camera, so turning the models leaves it as it is.                                                                     |
+| [`Pdf`](/docs/pdf)           | Its Canvas within its Manifest, but not the page in view: on its own (`iiifContent`, or a Canvas handed to it) or in a Root.                                                    |
 
 Of several Canvases shown together, a spread say, each names the one filling most of the
 view.
@@ -384,8 +385,8 @@ own [homepage](/) among them.
 ## Opening one
 
 Give a content state as `iiifContent`, as JSON or encoded, to the Viewer, a `Root`, or a
-`Canvas`, `Timeline` or `Scene` on its own, and it opens there: the Manifest it is part
-of, at the Canvas it names, framed on its region or at its time.
+`Canvas`, `Timeline`, `Scene` or `Pdf` on its own, and it opens there: the Manifest it is
+part of, at the Canvas it names, framed on its region or at its time.
 [Opening at a place](/docs/viewer#opening-at-a-place) shows one.
 
 `buildContentState`, `encodeContentState` and `decodeContentState` make, encode and read

@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { expect, type Page, test } from "@playwright/test";
 
 import { manifestOf, openPanel, serveIIIF } from "./fixtures";
+import { ELEMENTS_URL } from "./split-reader";
 
 /*
  * A Markdown annotation in the Viewer's panel (WCAG 1.3.1): its lists are lists and its
@@ -188,3 +189,50 @@ test("Chromium's own accessibility tree reads the note's headings and lists", as
     nodes.filter((node) => node.role?.value === "list").length,
   ).toBeGreaterThanOrEqual(3);
 });
+
+/*
+ * A PDF's headings, by its tags (WCAG 1.3.1): under the title they are read below, at the
+ * level a page gives its Body, or the Pdf by itself, in React and as an element.
+ */
+const PDF = "https://fixtures.test/views/tagged.json";
+for (const [where, markup, first] of [
+  ["Default, in React", "", 3],
+  [
+    "a <clover-body> under an h1",
+    `<clover-root iiif-content="${PDF}"><clover-label as="h1"></clover-label><clover-body heading-level="2" style="height: 60vh"></clover-body></clover-root>`,
+    2,
+  ],
+  [
+    "a <clover-pdf> under an h3",
+    `<h3>A report</h3><div style="height: 60vh"><clover-pdf heading-level="4" iiif-content="${PDF}"></clover-pdf></div>`,
+    4,
+  ],
+] as const)
+  test(`a PDF's headings are under the page's: ${where}`, async ({ page }) => {
+    await serveIIIF(page);
+    if (markup)
+      await page.addInitScript(
+        (html) =>
+          addEventListener("DOMContentLoaded", () => {
+            document.querySelector("main")!.innerHTML = html;
+          }),
+        markup,
+      );
+    await page.goto(markup ? ELEMENTS_URL : `/?content=${PDF}`);
+    const pages = page.locator(".clover-pdf-pages");
+    for (const [name, below] of [
+      ["Paper and pages", 0],
+      ["Contents", 1],
+      ["Sheets", 1],
+      ["Folding a sheet", 2],
+      ["Sizes of paper", 2],
+      ["Pictures", 1],
+    ] as const)
+      await expect(
+        pages.getByRole("heading", {
+          name,
+          exact: true,
+          level: first + below,
+        }),
+      ).toHaveCount(1);
+  });

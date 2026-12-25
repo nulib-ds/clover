@@ -1,0 +1,2 @@
+# Bytes, never text: a changed line ending would break a PDF.
+*.pdf binary

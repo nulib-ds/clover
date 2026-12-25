@@ -496,7 +496,7 @@ describe("codeLines", () => {
       ],
     });
 
-    it.each(["clover-canvas", "clover-timeline", "clover-scene"])(
+    it.each(["clover-canvas", "clover-timeline", "clover-scene", "clover-pdf"])(
       "is <%s>'s own in HTML, as the element has a height already",
       (html) => {
         expect(code(boxed(html), knobs)).toEqual({

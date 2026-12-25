@@ -1,4 +1,4 @@
-import { bodiesOf, imageApiSelector, isPainting } from "./painting";
+import { bodiesOf, imageApiSelector, paintingsOf } from "./painting";
 import { asArray } from "../lib/asArray";
 
 type Json = Record<string, any>;
@@ -21,23 +21,20 @@ export function paintedBodies(
   container: Json | undefined,
 ): Array<{ body: Json; annotation: Json; region?: string }> {
   const painted: Array<{ body: Json; annotation: Json; region?: string }> = [];
-  for (const page of asArray(container?.items) as Json[])
-    for (const annotation of asArray(page?.items) as Json[]) {
-      if (!isPainting(annotation)) continue;
-      for (let body of bodiesOf(annotation)) {
-        if (body?.type === "Choice") body = asArray(body.items)[0] as Json;
-        let region: string | undefined;
-        if (body?.type === "SpecificResource") {
-          region = imageApiSelector(body)?.region;
-          body =
-            typeof body.source === "string" ? { id: body.source } : body.source;
-        }
-        if (!body) continue;
-        if (!region && typeof body.region === "string") region = body.region;
-        painted.push(
-          region ? { body, annotation, region } : { body, annotation },
-        );
+  for (const annotation of paintingsOf(container))
+    for (let body of bodiesOf(annotation)) {
+      if (body?.type === "Choice") body = asArray(body.items)[0] as Json;
+      let region: string | undefined;
+      if (body?.type === "SpecificResource") {
+        region = imageApiSelector(body)?.region;
+        body =
+          typeof body.source === "string" ? { id: body.source } : body.source;
       }
+      if (!body) continue;
+      if (!region && typeof body.region === "string") region = body.region;
+      painted.push(
+        region ? { body, annotation, region } : { body, annotation },
+      );
     }
   return painted;
 }

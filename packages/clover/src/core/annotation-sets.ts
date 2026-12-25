@@ -225,7 +225,7 @@ export function selectManifestSets(manifest: Manifest | null): AnnotationSet[] {
     const byId = new Map<string, AnnotationSet>();
     for (const canvas of selectSequence(manifest).canvases as Json[]) {
       for (const page of asArray(canvas.annotations) as Json[]) {
-        if (!Array.isArray(page?.items)) continue; // Not fetched yet.
+        if (!page?.items) continue; // Not fetched yet.
         const id = page.id ?? `${canvas.id}#annotations`;
         let set = byId.get(id);
         if (!set) {
@@ -322,7 +322,7 @@ function manifestCollection(
           pages: own.map(({ page, canvas }) => ({
             id: String(page.id),
             canvasId: String(canvas.id),
-            fetched: Array.isArray(page.items),
+            fetched: Boolean(page.items),
           })),
           // In the pages' order: a page's set is listed where a Canvas first names it.
           entries: [...new Set(own.map(({ page }) => page.id))].flatMap(

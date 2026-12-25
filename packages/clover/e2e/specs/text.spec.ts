@@ -76,7 +76,7 @@ const selected = (page: Page) =>
   page.evaluate(() => document.getSelection()?.toString() ?? "");
 
 /** The page of text on its Canvas, in a window so tall, and its lines over the picture. */
-const open = async (page: Page, height: number) => {
+const open = async (page: Page, height: number, more = "") => {
   await serveIIIF(page);
   await page.route("https://ocr.test/manifest.json", (route) =>
     route.fulfill({
@@ -87,7 +87,9 @@ const open = async (page: Page, height: number) => {
     }),
   );
   await page.setViewportSize({ width: 1100, height });
-  await page.goto("/?scene=composed&content=https://ocr.test/manifest.json");
+  await page.goto(
+    `/?scene=composed${more}&content=https://ocr.test/manifest.json`,
+  );
   const lines = page.locator(".clover-canvas-text span");
   await expect(lines.first()).toBeAttached({ timeout: 15_000 });
   await page.waitForTimeout(800);
@@ -135,6 +137,67 @@ test("on a Canvas's text, a click zooms, a drag selects, and a double click take
   await page.mouse.dblclick(twice.x, twice.y);
   await page.waitForTimeout(300);
   expect(await selected(page)).toBe("");
+});
+
+test("a Canvas's text stays unseen and in its place, selected too, whatever the page gives its own", async ({
+  page,
+}) => {
+  // Base.css, which is in Clover's layer here, so a page's own rules are over it.
+  const line = (await open(page, 900, "&css=base")).first();
+  const viewport = page.locator(".clover-canvas-viewport").first();
+  /** Where it is over its picture, wherever the page has that. */
+  const placeOf = async () => {
+    const [run, view] = [
+      (await line.boundingBox())!,
+      (await viewport.boundingBox())!,
+    ];
+    return [run.x - view.x, run.y - view.y, run.width, run.height].map(
+      Math.round,
+    );
+  };
+  const place = await placeOf();
+  const look = async (visibility = "") => {
+    await page
+      .locator(".clover-canvas-text")
+      .evaluate((layer: HTMLElement, visibility) => {
+        layer.style.visibility = visibility;
+      }, visibility);
+    return page.screenshot({
+      clip: (await line.boundingBox())!,
+      animations: "disabled",
+    });
+  };
+  /*
+   * As many a sheet for print has it, for ink, and in a layer before Clover's; one that keeps every
+   * element in its column; what a page gives all its text, or every `span`; and a visitor's own
+   * spacing (WCAG 1.4.12).
+   */
+  const sheet = await page.addStyleTag({
+    content: `* { color: #000 !important; background: transparent !important }
+      * { max-width: 100% }
+      body { text-shadow: 0 0 2px red; -webkit-text-stroke: 1px red; -webkit-text-fill-color: red; text-indent: 2em }
+      span { border-bottom: 1px solid red; box-shadow: 0 0 3px red; margin: 0 4px; padding: 4px 8px; min-width: 3000px; white-space: normal; text-indent: 2em }
+      span { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }`,
+  });
+  await page.evaluate(() => {
+    const style = document.createElement("style");
+    style.textContent =
+      "@layer base, clover; @layer base { * { color: #000 !important } }";
+    document.head.prepend(style);
+  });
+  await expect.poll(placeOf).toEqual(place);
+  expect((await look()).equals(await look("hidden"))).toBe(true);
+  await sheet.evaluate((each: Element) => each.remove());
+  await look();
+  await line.evaluate((run) => getSelection()!.selectAllChildren(run));
+  await expect(page.locator(".clover-canvas-text-copy")).toHaveAttribute(
+    "data-shown",
+  );
+  const picked = await look();
+  await page.addStyleTag({
+    content: "::selection { background: #b3d4fc; color: #000 }",
+  });
+  expect((await look()).equals(picked)).toBe(true);
 });
 
 /*

@@ -22,6 +22,7 @@ import fullCanvasJson from "../../fixtures/iiif-cookbook/0266-full-canvas-annota
 import navPlaceJson from "../../fixtures/iiif-cookbook/0154-geo-extension.json";
 import { DC_CANVAS_ID, evanston } from "../../fixtures/georef";
 import missingImageJson from "../../fixtures/iiif-cookbook/0283-missing-image.json";
+import modelJson from "../../fixtures/iiif-cookbook/0608-mvm-3d-v4.json";
 import { initCloverI18n } from "../../i18n";
 import { IdPrefixContext } from "../../ui/useUniqueId";
 import { CanvasRenderer } from "../../lib/renderer";
@@ -30,6 +31,7 @@ import { Root } from "../Root/Root";
 import { Body } from "../Body/Body";
 import { Annotations } from "../Annotations/Annotations";
 import { useClover } from "../../react/context";
+import { useActiveCanvas } from "../../react/hooks";
 import { decodeContentState } from "../../core/content-state-reader";
 import { stubViewport } from "./testing/viewport";
 
@@ -239,12 +241,13 @@ describe("Canvas", () => {
   it("says in the middle of the Body when its image could not be loaded", async () => {
     render(<Canvas iiifContent={book as never} />);
     const status = await waitFor(() => {
-      const region = document.querySelector(".clover-body-unloadable");
+      const region = document.querySelector(
+        ".clover-body-unloadable [role=status]",
+      );
       expect(region).not.toBeNull();
       return region!;
     });
     // Always there, so its words are announced as they come.
-    expect(status).toHaveAttribute("role", "status");
     expect(status).toBeEmptyDOMElement();
     act(() => listeners.unloadable(true));
     expect(status).toHaveTextContent("This image could not be loaded.");
@@ -422,6 +425,32 @@ describe("Canvas", () => {
     await waitFor(() => expect(hotspot("A tag")).toBeInTheDocument());
   });
 
+  // Presentation 4 is read as it comes: one `null` among the pages lost all of them.
+  it("draws them beside what is no page and no annotation", async () => {
+    const canvas = book.items[1];
+    const tag = {
+      id: "https://example.org/tags/1",
+      type: "Annotation",
+      motivation: ["tagging"],
+      body: { type: "TextualBody", value: "A tag", format: "text/plain" },
+      target: { id: `${canvas.id}#xywh=10,20,30,40`, type: "Canvas" },
+    };
+    const page = { id: "https://example.org/tags", type: "AnnotationPage" };
+    render(
+      <Canvas
+        iiifContent={{
+          ...book,
+          items: [
+            { ...canvas, annotations: [null, { ...page, items: [null, tag] }] },
+          ],
+        }}
+      />,
+    );
+    await screen.findByTestId("clover-canvas-viewport");
+    await open();
+    await waitFor(() => expect(hotspot("A tag")).toBeInTheDocument());
+  });
+
   it("draws an annotation once where the Canvas names its page twice", async () => {
     const page = {
       id: "https://example.org/tags",
@@ -476,6 +505,240 @@ describe("Canvas", () => {
       "data-status",
       "error",
     );
+  });
+
+  // A new object that says the same asked for it all again, and went back to its first Canvas.
+  it("asks for its resource and its annotations once, its request written in place", async () => {
+    const [canvas] = bookJson.items;
+    const notes = "https://example.org/notes";
+    const book = {
+      ...bookJson,
+      items: [
+        { ...canvas, annotations: [{ id: notes, type: "AnnotationPage" }] },
+      ],
+    };
+    const fetch = vi.fn(
+      async (url: string) =>
+        new Response(
+          JSON.stringify(
+            url === notes ? { id: notes, type: "AnnotationPage" } : book,
+          ),
+        ),
+    );
+    const page = () => (
+      <Canvas
+        iiifContent={book.id}
+        options={{ request: { credentials: "include", fetch } }}
+      />
+    );
+    const { rerender } = render(page());
+    rerender(page());
+    await screen.findByTestId("clover-canvas-viewport", {}, { timeout: 3000 });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    rerender(page());
+    await act(async () => {});
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([book.id, notes]);
+  });
+
+  it("goes from one Presentation 2 object to another", async () => {
+    const older = (name: string) => ({
+      "@context": "http://iiif.io/api/presentation/2/context.json",
+      "@id": `https://example.org/${name}`,
+      "@type": "sc:Manifest",
+      label: name,
+      sequences: [
+        {
+          "@type": "sc:Sequence",
+          canvases: [
+            {
+              "@id": `https://example.org/${name}/canvas`,
+              "@type": "sc:Canvas",
+              label: name,
+              width: 600,
+              height: 800,
+              images: [],
+            },
+          ],
+        },
+      ],
+    });
+    const { rerender } = render(<Canvas iiifContent={older("Atlas")} />);
+    const shows = (name: string) =>
+      waitFor(
+        () =>
+          expect(
+            screen.getByTestId("clover-canvas-viewport"),
+          ).toHaveAccessibleName(name),
+        { timeout: 3000 },
+      );
+    await shows("Atlas");
+    rerender(<Canvas iiifContent={older("Gazetteer")} />);
+    await shows("Gazetteer");
+  });
+
+  // N85: the alert took the view's place and no focus, which was left on the page.
+  describe("given another content", () => {
+    const nothing = { ...bookJson, id: "https://example.org/none", items: [] };
+    const page = (iiifContent: unknown) => (
+      <>
+        <Canvas iiifContent={iiifContent as never} />
+        <button type="button">Outside</button>
+      </>
+    );
+    const view = () =>
+      screen.findByTestId("clover-canvas-viewport", {}, { timeout: 3000 });
+
+    it("gives focus on its view to what says why it has none, and that to the next view", async () => {
+      const { rerender } = render(page(bookJson));
+      (await view()).focus();
+      rerender(page(nothing));
+      expect(document.body).not.toHaveFocus();
+      expect(await screen.findByRole("alert")).toHaveFocus();
+      rerender(page(bookJson));
+      expect(document.body).not.toHaveFocus();
+      expect(await view()).toHaveFocus();
+    });
+
+    it("leaves focus where it was put meanwhile, and on the page where no view had it", async () => {
+      const { rerender } = render(page(bookJson));
+      (await view()).focus();
+      rerender(page(nothing));
+      const outside = screen.getByRole("button", { name: "Outside" });
+      act(() => outside.focus());
+      await screen.findByRole("alert");
+      expect(outside).toHaveFocus();
+      act(() => outside.blur());
+      rerender(page(bookJson));
+      await view();
+      expect(document.body).toHaveFocus();
+      rerender(page(nothing));
+      await screen.findByRole("alert");
+      expect(document.body).toHaveFocus();
+    });
+  });
+
+  // It goes with its Canvas: focus on it was left on the page where no Body kept it.
+  describe("a hotspot with focus, as another Canvas shows", () => {
+    /** The book, a note on each of its first two pages. */
+    const noted = {
+      ...bookJson,
+      id: "https://example.org/noted",
+      items: bookJson.items.slice(0, 2).map((canvas, index) => ({
+        ...canvas,
+        annotations: [
+          {
+            id: `https://example.org/noted/page/${index}`,
+            type: "AnnotationPage",
+            items: [
+              {
+                id: `https://example.org/noted/${index}`,
+                type: "Annotation",
+                motivation: "commenting",
+                body: { type: "TextualBody", value: `Note ${index + 1}` },
+                target: `${canvas.id}#xywh=10,10,200,200`,
+              },
+            ],
+          },
+        ],
+      })),
+    };
+    const pages = p4(noted).items as any[];
+    const focusOnNote = async () => {
+      await open();
+      // The renderer's own, in the view.
+      screen
+        .getByTestId("clover-canvas-viewport")
+        .append(renderer.overlays.container);
+      const note = await within(renderer.overlays.container).findByRole(
+        "radio",
+        { name: "Note 1" },
+      );
+      act(() => note.focus());
+      expect(note).toHaveFocus();
+    };
+
+    it("goes to the view of the Canvas handed to it next", async () => {
+      const page = (index: number) => (
+        <Canvas
+          canvases={[pages[index]]}
+          annotations={[
+            {
+              annotation: pages[index].annotations[0].items[0],
+              targetIndex: 0,
+            },
+          ]}
+        />
+      );
+      const { rerender } = render(page(0));
+      await focusOnNote();
+      rerender(page(1));
+      expect(screen.getByTestId("clover-canvas-viewport")).toHaveFocus();
+    });
+
+    it("goes to the view of its Root's next Canvas, with no Body around it", async () => {
+      let clover: ReturnType<typeof useClover>["clover"];
+      const Spy = () => {
+        clover = useClover().clover;
+        return null;
+      };
+      render(
+        <Root iiifContent={noted as never}>
+          <Canvas />
+          <Spy />
+        </Root>,
+      );
+      await screen.findByTestId("clover-canvas-viewport");
+      await focusOnNote();
+      act(() => clover.next());
+      expect(screen.getByTestId("clover-canvas-viewport")).toHaveFocus();
+    });
+
+    it("goes to the view of the image shown in place of its own", async () => {
+      const [annotation] = pages[0].annotations[0].items;
+      const image = (src: string, annotations = [annotation]) => (
+        <Canvas
+          src={src}
+          annotations={annotations.map((annotation) => ({
+            annotation,
+            targetIndex: 0,
+          }))}
+        />
+      );
+      const { rerender } = render(image("https://example.org/1.jpg"));
+      await focusOnNote();
+      rerender(image("https://example.org/2.jpg", []));
+      expect(screen.getByTestId("clover-canvas-viewport")).toHaveFocus();
+    });
+  });
+
+  // What said so took no focus, and stood in place of every Canvas after it.
+  it("gives focus to what says its view broke, and that to the next Canvas's", async () => {
+    // React says each error it catches on the console too.
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    let clover: ReturnType<typeof useClover>["clover"];
+    /** A page's own control, which breaks on the second Canvas. */
+    const Control = () => {
+      clover = useClover().clover;
+      if (useActiveCanvas()?.id === p4(bookJson).items[1].id)
+        throw new Error("It broke");
+      return <button type="button">Host control</button>;
+    };
+    render(
+      <Root iiifContent={bookJson as never}>
+        <Canvas>
+          <Control />
+        </Canvas>
+      </Root>,
+    );
+    await open();
+    act(() => screen.getByRole("button", { name: "Host control" }).focus());
+    act(() => clover.next());
+    expect(screen.getByRole("alert")).toHaveTextContent("It broke");
+    expect(screen.getByRole("alert")).toHaveFocus();
+    act(() => clover.next());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByTestId("clover-canvas-viewport")).toHaveFocus();
+    said.mockRestore();
   });
 
   it("loads the Canvas a content state names, its annotation drawn there", async () => {
@@ -555,6 +818,33 @@ describe("Canvas", () => {
       ),
     );
     expect(screen.getByTestId("clover-canvas-viewport")).toHaveFocus();
+  });
+
+  // A Scene is a Root's to show, by the Body it is in: a Canvas alone has none for it.
+  it("keeps its Canvas where a link leads to a Scene of what it loaded", async () => {
+    const manifest = p4(hotspotJson);
+    const [first, linked] = manifest.items;
+    const [{ body: words }] = first.annotations[0].items;
+    words.items.find(({ source }: any) => source).source.type = "Scene";
+    render(
+      <Canvas
+        iiifContent={{
+          ...manifest,
+          items: [first, { ...modelJson.items[0], id: linked.id }],
+        }}
+      />,
+    );
+    await screen.findByTestId("clover-canvas-viewport");
+    await open();
+    const link = await within(renderer.overlays.container).findByRole("radio", {
+      name: "A link to a close up of Gänseliesel-Brunnen fountain.",
+    });
+    renderer.setImages.mockClear();
+    fireEvent.click(link);
+    await act(async () => undefined);
+    expect(screen.getByTestId("clover-canvas-viewport")).toHaveFocus();
+    expect(renderer.setImages).not.toHaveBeenCalled();
+    expect(link).toBeInTheDocument();
   });
 
   // Cookbook 0266: a comment on the whole Canvas has no region; the caption shows it.
@@ -1285,23 +1575,27 @@ describe("Canvas", () => {
           <Canvas canvases={[missingImage.items[1]]} instanceId="x" />
         </div>,
       );
+      const fullScreen = (element: Element | null) =>
+        act(() => {
+          shown = element;
+          document.dispatchEvent(new Event("fullscreenchange"));
+        });
       // Full screen on another page, then on to the missing one: still full screen.
-      act(() => {
-        shown = container.querySelector("#viewer");
-        document.dispatchEvent(new Event("fullscreenchange"));
-      });
+      fullScreen(container.querySelector("#viewer"));
       const exit = screen.getByRole("button", { name: "Exit full screen" });
       expect(exit).toHaveAttribute("data-button", "full-page");
       // Left, by its control: no way back in here, and focus on the Canvas, not lost.
       exit.focus();
-      act(() => {
-        shown = null;
-        document.dispatchEvent(new Event("fullscreenchange"));
-      });
+      fullScreen(null);
       expect(screen.queryByRole("button", { name: /full screen/i })).toBeNull();
       expect(document.activeElement).toBe(
         screen.getByTestId("clover-canvas-viewport"),
       );
+      // Focus that was not on it is left where it was.
+      screen.getByTestId("clover-canvas-viewport").blur();
+      fullScreen(container.querySelector("#viewer"));
+      fullScreen(null);
+      expect(document.body).toHaveFocus();
     } finally {
       Object.defineProperty(document, "fullscreenElement", {
         configurable: true,
@@ -1471,6 +1765,21 @@ describe("Canvas", () => {
       width: 3,
       height: 4,
     });
+  });
+
+  it("frames no region through a handle whose view has gone", async () => {
+    const onReady = vi.fn();
+    const page = book.items[0];
+    const { rerender } = render(<Canvas canvases={[page]} onReady={onReady} />);
+    await open();
+    const handle = onReady.mock.calls[0][0];
+    const region = { x: 1, y: 2, width: 3, height: 4 };
+    expect(handle.fitCanvasRect(page.id, region)).toBe(true);
+    // Nothing to show, so its renderer goes: a region waits for the next one's handle.
+    rerender(<Canvas canvases={[]} onReady={onReady} />);
+    expect(renderer.dispose).toHaveBeenCalled();
+    expect(handle.fitCanvasRect(page.id, region)).toBe(false);
+    expect(handle.getCanvasRegion()).toBeNull();
   });
 
   it("renders a host's own controls in the cluster, after Clover's", () => {
@@ -2028,8 +2337,14 @@ describe("Canvas", () => {
         });
         // Unseen, and out of the accessibility tree: the view keeps its own name.
         expect(layer).toHaveAttribute("aria-hidden", "true");
-        expect(layer.style.color).toBe("transparent");
         const runs = [...layer.querySelectorAll("span")];
+        // Each word of it, though the page has a color for every `span`.
+        const styles = document.createElement("style");
+        styles.textContent = "span { color: red }";
+        document.head.append(styles);
+        for (const run of [layer, ...runs])
+          expect(getComputedStyle(run).color).toBe("rgba(0, 0, 0, 0)");
+        styles.remove();
         expect(runs.map((run) => run.textContent)).toEqual([
           "I. 54. Jahrgang",
           "Berliner Tageblatt",
@@ -3127,6 +3442,40 @@ describe("Canvas", () => {
       expect(screen.queryByRole("button", { name: "Zoom in" })).toBeNull();
     });
 
+    // The view is out of sight behind the still, where focus would be left on the page.
+    it("gives its toggle the focus the last Canvas's view had (WCAG 2.4.3)", async () => {
+      const { rerender } = render(<Canvas canvases={[book.items[1]]} />);
+      const view = screen.getByTestId("clover-canvas-viewport");
+      act(() => view.focus());
+      rerender(<Canvas canvases={[first]} />);
+      await waitFor(() => expect(openViewer()).toHaveFocus());
+      // Focus that was not on it is left where it is.
+      rerender(<Canvas canvases={[book.items[1]]} />);
+      await act(async () => {});
+      act(() => (document.activeElement as HTMLElement).blur());
+      rerender(<Canvas canvases={[first]} />);
+      await waitFor(() => expect(openViewer()).toBeInTheDocument());
+      expect(document.body).toHaveFocus();
+    });
+
+    // As a link to a region of it opens it, with no still to go back to.
+    it("hands focus on its toggle to the view, where that goes with the still (WCAG 2.4.3)", async () => {
+      const { rerender } = render(<Canvas canvases={[first]} />);
+      await loaded();
+      act(() => openViewer().focus());
+      rerender(<Canvas canvases={[first]} placeholder={false} />);
+      await waitFor(() =>
+        expect(screen.getByTestId("clover-canvas-viewport")).toHaveFocus(),
+      );
+      // Focus on something else is left there.
+      rerender(<Canvas canvases={[first]} />);
+      await loaded();
+      act(() => (document.activeElement as HTMLElement).blur());
+      rerender(<Canvas canvases={[first]} placeholder={false} />);
+      await loaded();
+      expect(document.body).toHaveFocus();
+    });
+
     // The reader asked to see it: a list beside the Canvas, or a link, picked it.
     it("opens past the still for a pick made outside it, once its annotation is in view", () => {
       const textual = {
@@ -3418,6 +3767,24 @@ describe("Canvas", () => {
       expect(screen.queryByRole("button", { name: "Close player" })).toBeNull();
       expect(document.querySelector('[data-button="placeholder"]')).toBeNull();
       play.mockRestore();
+    });
+
+    // It goes as the video opens, and its focus was on the page until the next frame.
+    it("gives the focus of a video's Play to its view as it opens (WCAG 2.4.3)", async () => {
+      const [video] = placeholderVideo.items as any[];
+      const plays = vi
+        .spyOn(HTMLMediaElement.prototype, "play")
+        .mockResolvedValue(undefined);
+      render(<Canvas canvases={[video]} />);
+      const play = await screen.findByRole("button", { name: "Play" });
+      act(() => play.focus());
+      fireEvent.click(play);
+      await act(async () => {});
+      expect(play).not.toBeInTheDocument();
+      expect(screen.getByTestId("clover-canvas")).toContainElement(
+        document.activeElement as HTMLElement,
+      );
+      plays.mockRestore();
     });
 
     it("holds back Choice and the hotspots, not the annotations menu", async () => {
@@ -3775,6 +4142,31 @@ describe("Canvas", () => {
       // Never disabled: Tab reaches it, and brings it clear.
       expect(controls[2]).not.toBeDisabled();
       expect(controls[2]).not.toHaveAttribute("aria-disabled");
+    });
+
+    it("says which arrow leads to what lies past each side, the way it runs", async () => {
+      render(<Canvas src="a.jpg" instanceId="x" />);
+      await loaded();
+      fireEvent.click(more());
+      const tray = screen.getByRole("group", { name: "Viewer controls" });
+      const rect = (left: number, right: number) =>
+        ({ left, right, width: right - left, top: 0, bottom: 0 }) as DOMRect;
+      tray.getBoundingClientRect = () => rect(0, 100);
+      const ends = [tray.firstElementChild, tray.lastElementChild];
+      const past = (left: number, right: number) => {
+        ends[0]!.getBoundingClientRect = () => rect(left, left + 36);
+        ends[1]!.getBoundingClientRect = () => rect(right - 36, right);
+        fireEvent.scroll(tray);
+        return tray.dataset.past;
+      };
+      expect(past(0, 100)).toBeUndefined();
+      expect(past(0, 300)).toBe("right next");
+      expect(past(-60, 240)).toBe("left prev right next");
+      // Right to left its first control is at the right, and what follows at the left.
+      tray.style.direction = "rtl";
+      ends.reverse();
+      expect(past(-200, 100)).toBe("left next");
+      expect(past(-140, 160)).toBe("left next right prev");
     });
 
     it("scrolls its tray across only, never up and down", async () => {

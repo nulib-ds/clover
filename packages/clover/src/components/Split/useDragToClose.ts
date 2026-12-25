@@ -39,10 +39,10 @@ export function preloadDrag() {
  * a third of its width, or flicked, it closes; short of that it springs back. A drag up or
  * down is left to scroll the pane, and a press that does not move is still a press.
  *
- * Light by design: it moves the pane by its own `translate`, set as the pointer moves,
- * never through React, so a drag renders nothing. The template's own slide (its
- * `transform`) carries on from wherever the drag let go. Mouse drags are left alone, to
- * select text as they always have.
+ * Light by design: it moves the pane by its `transform`, set as the pointer moves, never
+ * through React, so a drag renders nothing. The pane's own slide (its `transform` too)
+ * carries on from wherever the drag let go. Mouse drags are left alone, to select text as
+ * they always have.
  *
  * Its code (`dragToClose.ts`) loads the first time the pane can be dragged: on a wide
  * layout, never.

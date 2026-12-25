@@ -156,14 +156,14 @@ const url = (tag: string): CodeAttr => ({
  * The parts Body draws with, which a page shows alone, with what they draw loaded by their
  * `iiifContent`.
  */
-const BODY_PARTS = ["Canvas", "Timeline", "Scene"];
+const BODY_PARTS = ["Canvas", "Timeline", "Scene", "Pdf"];
 
 interface LivePartProps {
   /**
-   * The part, as `@nulib/clover` exports it; or, alone, Canvas, Timeline or Scene
+   * The part, as `@nulib/clover` exports it; or, alone, Canvas, Timeline, Scene or Pdf
    * (`BODY_PARTS`), or `Map`.
    */
-  part: PartName | "Canvas" | "Timeline" | "Scene" | "Map";
+  part: PartName | "Canvas" | "Timeline" | "Scene" | "Pdf" | "Map";
   /** The values the reader can change, in the order its code writes them. */
   knobs?: Knob[];
   /** Props its code writes, fixed: `of="canvas"`. */
@@ -235,7 +235,7 @@ export function LivePart({
     ],
     mark: !single && !before.some((each) => each.mark),
   };
-  // The box around it: Canvas, Timeline or Scene fills one with a height; a tall part
+  // The box around it: Canvas, Timeline, Scene or Pdf fills one with a height; a tall part
   // scrolls in one.
   const boxed = bodyPart || box;
   const wrapped: CodeNode = boxed

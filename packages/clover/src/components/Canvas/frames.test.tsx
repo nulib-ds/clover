@@ -24,7 +24,15 @@ import muybridgeJson from "../../fixtures/muybridge-626-annie-g-galloping.json";
 import stereoJson from "../../fixtures/iiif-cookbook/0688-stereogram-timeline.json";
 import multimediaJson from "../../fixtures/iiif-cookbook/0489-multimedia-canvas.json";
 import { p4 } from "../../fixtures/presentation4";
+import { resolveThumbnail } from "../../core/thumbnail";
 import { initCloverI18n } from "../../i18n";
+import { Root } from "../Root/Root";
+
+// Its own: only how often a picture is made is counted.
+vi.mock("../../core/thumbnail", async (importOriginal) => {
+  const own = await importOriginal<typeof import("../../core/thumbnail")>();
+  return { ...own, resolveThumbnail: vi.fn(own.resolveThumbnail) };
+});
 
 const stereo = () => (p4(stereoJson) as any).items[0] as IIIFCanvas;
 const multimedia = () => (p4(multimediaJson) as any).items[0] as IIIFCanvas;
@@ -371,6 +379,26 @@ describe("FrameControls", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
     expect(trigger).toHaveFocus();
+  });
+
+  it("makes the frames' pictures once where the page writes its request in place", async () => {
+    const canvas = (p4(muybridgeJson) as any).items[0] as IIIFCanvas;
+    const frames = animationFrames(canvas);
+    const inRoot = (token: string) => (
+      <Root iiifContent={muybridgeJson} request={{ headers: { token } }}>
+        <FrameControls frames={frames} animation={state(0, frames)} />
+      </Root>
+    );
+    vi.mocked(resolveThumbnail).mockClear();
+    const { rerender } = render(inRoot("one"));
+    await act(async () => {});
+    rerender(inRoot("one"));
+    await act(async () => {});
+    expect(resolveThumbnail).toHaveBeenCalledTimes(frames.length);
+
+    rerender(inRoot("two"));
+    await act(async () => {});
+    expect(resolveThumbnail).toHaveBeenCalledTimes(2 * frames.length);
   });
 
   it("offers no Repeat: an animation loops where its Manifest says `repeat`", () => {

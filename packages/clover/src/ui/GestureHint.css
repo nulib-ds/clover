@@ -75,14 +75,14 @@
 @keyframes clover-gesture-hint-in {
   from {
     opacity: 0;
-    translate: 0 var(--clover-space-xs);
+    transform: translateY(var(--clover-space-xs));
   }
 }
 
 @keyframes clover-gesture-hint-out {
   to {
     opacity: 0;
-    translate: 0 var(--clover-space-xs);
+    transform: translateY(var(--clover-space-xs));
   }
 }
 

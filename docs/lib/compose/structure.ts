@@ -59,6 +59,7 @@ export interface Structure {
     video: number;
     audio: number;
     model: number;
+    pdf: number;
     text: number;
     other: number;
   };
@@ -331,9 +332,30 @@ function serviceKinds(service: unknown): string[] {
   return kinds;
 }
 
-/** What a body paints: its kind, by its type, else its format's. */
+/** Whether a service draws its resource, as Clover finds one that does. */
+const isImages = (service: unknown) => {
+  if (!isObject(service) || !(service["@id"] ?? service.id)) return false;
+  const [type, profile] = [typeOf(service) ?? "", service.profile ?? ""];
+  return (
+    /ImageService/i.test(type) ||
+    /iiif\.io\/api\/image|^"level[012]"$/.test(JSON.stringify(profile)) ||
+    (!type && !profile)
+  );
+};
+
+/**
+ * What a body paints: its kind, by its type, else its format's. A PDF is told by its
+ * format first, as Clover tells one (`isPdf`, `core/pdf.ts`, which `structure.test.ts`
+ * holds this to): IIIF has no type for one, and publishers write Text or Dataset. An image
+ * that its image service draws is one, though, whatever its format says its file is.
+ */
 function kindOf(body: Json): keyof Structure["painting"] {
   const type = (typeOf(body) ?? "").toLowerCase();
+  if (
+    mediaType(body.format) === "application/pdf" &&
+    !(type === "image" && list(body.service).some(isImages))
+  )
+    return "pdf";
   if (type === "image") return "image";
   if (type === "video" || type === "movingimage") return "video";
   if (type === "sound" || type === "audio") return "audio";
@@ -541,7 +563,15 @@ export function structureOf(
     type,
     ...(version && { version }),
     containers: { Canvas: 0, Timeline: 0, Scene: 0 },
-    painting: { image: 0, video: 0, audio: 0, model: 0, text: 0, other: 0 },
+    painting: {
+      image: 0,
+      video: 0,
+      audio: 0,
+      model: 0,
+      pdf: 0,
+      text: 0,
+      other: 0,
+    },
     formats: [],
     services: [],
     annotations: { embedded: 0, referenced: 0, motivations: [] },

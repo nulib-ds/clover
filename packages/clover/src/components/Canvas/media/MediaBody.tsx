@@ -29,6 +29,7 @@ import { cueText } from "../../../core/vtt";
 import { type CanvasSurface, hasCamera } from "../surface";
 import type { Rect } from "../../../lib/renderer";
 import { containAspect } from "../../../lib/renderer/math/rect";
+import { hasFocus, useKeptFocus } from "../../../hooks/useKeptFocus";
 import { useOptionalClover } from "../../../react/context";
 import { BodyUnloadable } from "../../../ui/BodyUnloadable";
 import { languageProps } from "../../../i18n/direction";
@@ -473,6 +474,21 @@ const MediaBody: React.FC<MediaBodyProps> = ({
     </div>
   );
 
+  /*
+   * A player's transport is in another place than a video's, so from one to the other
+   * (auto-advance) it is made again: focus that was on it goes to its Play (WCAG 2.4.3).
+   */
+  const box = useRef<HTMLDivElement>(null);
+  useKeptFocus(
+    [!player],
+    hasFocus(box.current),
+    () =>
+      box.current?.querySelector<HTMLElement>(
+        ".clover-canvas-transport-bar button",
+      ),
+    true,
+  );
+
   if (player) {
     /*
      * In reading order, which is also the keyboard's: what it is, its cues, then the
@@ -482,6 +498,7 @@ const MediaBody: React.FC<MediaBodyProps> = ({
      */
     return (
       <div
+        ref={box}
         className="clover-canvas-media"
         data-kind={media.kind}
         data-player=""
@@ -516,6 +533,7 @@ const MediaBody: React.FC<MediaBodyProps> = ({
 
   return (
     <div
+      ref={box}
       className="clover-canvas-media"
       data-kind={media.kind}
       data-testid="clover-canvas-media"

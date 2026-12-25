@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { ExitFullScreenGlyph } from "./glyphs/ExitFullScreen";
 import { takeTabStop } from "./noTabStop";
 import { getFullscreenElement, toggleFullscreen } from "../lib/fullscreen";
+import { useIsomorphicLayoutEffect } from "../hooks/useIsomorphicLayoutEffect";
 import { useCloverTranslation } from "../i18n/useCloverTranslation";
 import { languageProps } from "../i18n/direction";
 
@@ -19,24 +20,30 @@ const ExitFullscreen: React.FC<{ hidden?: boolean }> = ({ hidden }) => {
   /*
    * Its width, on the Body it sits in, so the Canvas's row of controls starts clear of it
    * (`Canvas.css`): its label is as long as the language makes it, and on a phone the row
-   * reached under it.
+   * reached under it. Written as it comes, before the page is laid out. Left to the
+   * observer, it sized the row again once the row's own observers had been told, which
+   * Safari 15.4 gives the page as an error ("ResizeObserver loop…").
    */
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const button = ref.current;
     const host = button?.parentElement;
-    if (!button || !host || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
+    if (hidden || !button || !host) return;
+    const write = () =>
       host.style.setProperty(
         "--clover-canvas-exit-width",
         `${button.offsetWidth}px`,
       );
-    });
-    observer.observe(button);
+    write();
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? undefined
+        : new ResizeObserver(write);
+    observer?.observe(button);
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       host.style.removeProperty("--clover-canvas-exit-width");
     };
-  }, []);
+  }, [hidden]);
 
   /*
    * A Root in full screen scrolls where the screen is too short for what it holds

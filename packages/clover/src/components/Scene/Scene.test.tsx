@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import React from "react";
 
+import bookJson from "../../fixtures/iiif-cookbook/0009-book-1.json";
 import modelJson from "../../fixtures/iiif-cookbook/0608-mvm-3d-v4.json";
 import { stubViewport } from "../Canvas/testing/viewport";
 import { initCloverI18n } from "../../i18n";
@@ -234,6 +235,126 @@ describe("Scene", () => {
       await screen.findByRole("img", { name: "A Scene" }),
     ).toBeInTheDocument();
     await waitFor(() => expect(engine.draw).toHaveBeenCalled());
+  });
+
+  it("asks for its resource once, its request written in place", async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify(modelJson)));
+    const page = () => (
+      <Clover.Scene
+        iiifContent={modelJson.id}
+        options={{ request: { credentials: "include", fetch } }}
+      />
+    );
+    const { rerender } = render(page());
+    rerender(page());
+    const view = await screen.findByRole("img", { name: "A Scene" });
+    rerender(page());
+    expect(view).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes from one object with no id to another", async () => {
+    const named = (name: string) => ({
+      ...modelJson,
+      id: undefined,
+      items: [{ ...modelJson.items[0], label: { en: [name] } }],
+    });
+    const { rerender } = render(
+      <Clover.Scene iiifContent={named("Vase") as never} />,
+    );
+    await screen.findByRole("img", { name: "Vase" });
+    rerender(<Clover.Scene iiifContent={named("Bowl") as never} />);
+    await screen.findByRole("img", { name: "Bowl" });
+  });
+
+  // N85: its view went as the next loaded, and focus on it was left on the page.
+  describe.each([
+    [
+      "by itself",
+      (iiifContent: unknown) => (
+        <Clover.Scene iiifContent={iiifContent as never} />
+      ),
+    ],
+    [
+      "in a Root",
+      (iiifContent: unknown) => (
+        <Clover.Root iiifContent={iiifContent as never}>
+          <Clover.Scene />
+        </Clover.Root>
+      ),
+    ],
+  ])("%s, given another resource", (_, page) => {
+    const next = { ...modelJson, id: "https://example.org/next" };
+
+    it("keeps focus on its view, empty while the next loads", async () => {
+      const { rerender } = render(page(modelJson));
+      const view = await screen.findByRole("img", { name: "A Scene" });
+      await waitFor(() => expect(engine.draw).toHaveBeenCalled());
+      act(() => view.focus());
+      rerender(page(next));
+      expect(view).toHaveFocus();
+      expect(view).toHaveAttribute("aria-busy", "true");
+      // Nothing of the last one: its models put away, and its name.
+      expect(engine.dispose).toHaveBeenCalled();
+      expect(view).toHaveAccessibleName("3D model");
+      await waitFor(() => expect(view).toHaveAccessibleName("A Scene"));
+      await waitFor(() => expect(view).toHaveAttribute("aria-busy", "false"));
+      expect(view).toHaveFocus();
+      // So too on a control, which stays for the models to come.
+      const zoomIn = screen.getByRole("button", { name: "Zoom in" });
+      act(() => zoomIn.focus());
+      rerender(page(modelJson));
+      expect(view).toHaveAttribute("aria-busy", "true");
+      expect(zoomIn).toHaveFocus();
+      await waitFor(() => expect(view).toHaveAttribute("aria-busy", "false"));
+      expect(zoomIn).toHaveFocus();
+    });
+  });
+
+  // N85: the alert took the view's place and no focus, which was left on the page.
+  it("gives focus on its view to what says the next content has none, and that to the next view", async () => {
+    const { rerender } = render(
+      <Clover.Scene iiifContent={modelJson as never} />,
+    );
+    const view = () => screen.findByRole("img", { name: "A Scene" });
+    const first = await view();
+    act(() => first.focus());
+    rerender(<Clover.Scene iiifContent={bookJson as never} />);
+    expect(document.body).not.toHaveFocus();
+    expect(await screen.findByRole("alert")).toHaveFocus();
+    rerender(<Clover.Scene iiifContent={modelJson as never} />);
+    expect(document.body).not.toHaveFocus();
+    expect(await view()).toHaveFocus();
+  });
+
+  // What said so took no focus, and stood in place of every Scene after it.
+  it("gives focus to what says its view broke, and that to the next Scene's", async () => {
+    // React says each error it catches on the console too.
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    const Breaks = (): React.ReactElement => {
+      throw new Error("It broke");
+    };
+    const { rerender } = render(
+      <Clover.Scene iiifContent={modelJson as never} />,
+    );
+    const view = () => screen.findByRole("img", { name: "A Scene" });
+    const first = await view();
+    act(() => first.focus());
+    rerender(
+      <Clover.Scene iiifContent={modelJson as never}>
+        <Breaks />
+      </Clover.Scene>,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("It broke");
+    expect(screen.getByRole("alert")).toHaveFocus();
+    rerender(
+      <Clover.Scene
+        iiifContent={{ ...modelJson, id: "https://example.org/next" } as never}
+      />,
+    );
+    expect(await view()).toHaveFocus();
+    expect(screen.queryByRole("alert")).toBeNull();
+    said.mockRestore();
   });
 
   // A content state carries no camera: the Scene within its Manifest, as the Scene shows.

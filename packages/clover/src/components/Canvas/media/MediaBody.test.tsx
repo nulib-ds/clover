@@ -1393,6 +1393,28 @@ describe("Canvas media", () => {
     clearInfoCache();
   });
 
+  // As auto-advance has it: the bar is in another place in a player, and was made again.
+  it("keeps focus on its transport from a video to lone sound, and back", async () => {
+    const { rerender } = render(<Canvas canvases={video.items as any} />);
+    await transport();
+    const play = () => screen.getByRole("button", { name: "Play" });
+    for (const [{ items }, from] of [
+      [audio, screen.getByRole("slider", { name: "Seek" })],
+      [video, play],
+    ] as const) {
+      const last = typeof from === "function" ? from() : from;
+      act(() => last.focus());
+      rerender(<Canvas canvases={items as any} />);
+      expect(last).not.toBeInTheDocument();
+      expect(play()).toHaveFocus();
+    }
+    // Anywhere else, it stays there.
+    act(() => play().blur());
+    rerender(<Canvas canvases={audio.items as any} />);
+    expect(screen.getByTestId("clover-canvas")).toHaveAttribute("data-player");
+    expect(document.body).toHaveFocus();
+  });
+
   // Mat, 2026-11-01: "remove this chapter control here. we should just have the regular one".
   it("gives a player's chapters to its Chapters control alone, listing none under it", async () => {
     render(

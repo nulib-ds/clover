@@ -116,7 +116,7 @@ async function layout(page: Page) {
     const pieces = [...element.children] as HTMLElement[];
     pieces.forEach((piece) => {
       piece.style.transition = "none";
-      piece.style.translate = "none";
+      piece.style.transform = "none";
     });
     const box = (node: Element) => node.getBoundingClientRect();
     const controls = [
@@ -162,7 +162,7 @@ async function layout(page: Page) {
       height: box(element).height,
     };
     pieces.forEach((piece) => {
-      piece.style.translate = "";
+      piece.style.transform = "";
       piece.style.transition = "";
     });
     return measured;

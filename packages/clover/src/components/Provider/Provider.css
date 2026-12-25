@@ -12,8 +12,8 @@
   list-style: none;
 }
 
-/* Every provider left out, as its logo alone failed to load (`ProviderItem`): no list. */
-.clover-provider:empty {
+/* Every provider with nothing to show, as it has no logo, or none that loads: no list. */
+.clover-provider[data-empty] {
   display: none;
 }
 

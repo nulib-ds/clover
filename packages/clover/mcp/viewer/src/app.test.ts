@@ -2107,9 +2107,13 @@ describe("the viewer app", () => {
       const { app, asApp } = host();
       await start(asApp, { fetcher });
       const offering = (attrs?: Record<string, string>) =>
-        ["clover-body", "clover-canvas", "clover-scene", "clover-timeline"].map(
-          (tag) => ({ tag, ...(attrs && { attrs }) }),
-        );
+        [
+          "clover-body",
+          "clover-canvas",
+          "clover-pdf",
+          "clover-scene",
+          "clover-timeline",
+        ].map((tag) => ({ tag, ...(attrs && { attrs }) }));
 
       app.ontoolresult!(
         drawn(
@@ -2128,7 +2132,12 @@ describe("the viewer app", () => {
           (each) => (each as HTMLElement & { controls?: unknown }).controls,
         );
       // Each keeps every control but Full screen, its controls asked for or not.
-      for (const tag of ["clover-canvas", "clover-scene", "clover-timeline"])
+      for (const tag of [
+        "clover-canvas",
+        "clover-pdf",
+        "clover-scene",
+        "clover-timeline",
+      ])
         expect(told(tag), tag).toEqual([IN_A_FRAME, IN_A_FRAME, IN_A_FRAME]);
       // A Body given none keeps none: the property would give it the rest back.
       expect(told("clover-body")).toEqual([

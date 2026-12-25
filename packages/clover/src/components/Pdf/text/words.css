@@ -1,0 +1,177 @@
+/*
+ * A PDF page's words and links (`PageWords.tsx`), over its picture. The words are unseen, by what
+ * is inline (`layer.ts`), so a selection is the accent's, see-through, and the page's own words
+ * show through it, as over a picture's text (`Canvas/text/TextLayer.css`), whatever colors a web
+ * page gives its own.
+ */
+.clover-pdf-text ::selection {
+  color: transparent !important;
+  background-color: rgba(0, 101, 195, 0.35) !important;
+}
+
+/*
+ * In the page's own accent where a browser can mix it. Asked first, as one that can't (Chrome
+ * before 111, Safari before 16.2) takes a value with `var()` in it for a color, and shows none.
+ */
+@supports (color: color-mix(in srgb, red, red)) {
+  .clover-pdf-text ::selection {
+    background-color: color-mix(
+      in srgb,
+      var(--clover-color-accent, #0065c3) 35%,
+      transparent
+    ) !important;
+  }
+}
+
+/*
+ * What a web page gives every element, or every `span`, link or line break, is not for these: it
+ * would show the words over their picture (many a sheet for print makes all text black), put an
+ * icon there, cut them off, run a copy's lines together, or move those far from view, so a find
+ * would bring no one to them. What each needs of its own is inline (`layer.ts`, `links.ts`), and
+ * the rest is as it begins: by any other word for it, a `0` or a `none`, Firefox keeps one for each
+ * of a scan's tens of thousands of runs.
+ */
+.clover-pdf-text,
+.clover-pdf-text * {
+  background: initial !important;
+  transition: initial !important;
+}
+.clover-pdf-text,
+.clover-pdf-text :not(.clover-pdf-link, .clover-pdf-link-box) {
+  color: transparent !important;
+  box-shadow: initial !important;
+}
+.clover-pdf-text br {
+  display: initial !important;
+}
+/* Nor is a link moved off its words, or made fainter, as a web page may its own once pointed at. */
+.clover-pdf-text .clover-pdf-link {
+  transform: initial !important;
+  opacity: initial !important;
+}
+/* Nor a line of one, or its ring, hidden with what the page has in its links, as a tip is. */
+.clover-pdf-text .clover-pdf-link-box,
+.clover-pdf-text .clover-pdf-link-ring {
+  opacity: initial !important;
+  visibility: inherit !important;
+}
+/*
+ * A link holds none of the words. One with the keyboard's focus is marked as the page marks its
+ * own, by a shadow, a line in its text's color or an `::after`: base.css has no ring but the page's
+ * (WCAG 2.4.7).
+ */
+.clover-pdf-text .clover-pdf-link:not(:focus-visible),
+.clover-pdf-text .clover-pdf-link:not(:focus-visible) > .clover-pdf-link-box {
+  box-shadow: initial !important;
+}
+.clover-pdf-link:not(:focus-visible)::before,
+.clover-pdf-link:not(:focus-visible)::after {
+  content: initial !important;
+}
+.clover-pdf-text,
+.clover-pdf-text :not([data-unseen]) {
+  float: initial !important;
+  overflow: initial !important;
+  min-width: initial !important;
+  max-width: initial !important;
+  min-height: initial !important;
+  max-height: initial !important;
+}
+.clover-pdf-text span:not([data-unseen], .clover-pdf-link-box) {
+  direction: inherit !important;
+  unicode-bidi: isolate !important;
+  text-align: inherit !important;
+  text-indent: inherit !important;
+  text-transform: inherit !important;
+  white-space: inherit !important;
+  letter-spacing: inherit !important;
+  word-spacing: inherit !important;
+  padding: initial !important;
+  border: initial !important;
+}
+.clover-pdf-text span[dir="rtl"] {
+  direction: rtl !important;
+}
+/*
+ * Their lines start at the page's left, and are as tall as their glyphs: in a web page that has all
+ * its text go from the right, too, and for a visitor who spaces it out (WCAG 1.4.12).
+ */
+.clover-pdf-text {
+  direction: ltr !important;
+  text-align: initial !important;
+  text-indent: initial !important;
+  text-transform: initial !important;
+  white-space: pre !important;
+  letter-spacing: initial !important;
+  word-spacing: initial !important;
+  font-size: 0 !important;
+  line-height: 1 !important;
+}
+/* What a note typed on the page has, or hidden words, is their own. */
+.clover-pdf-text :not([data-typed], [data-unseen]) {
+  line-height: inherit !important;
+}
+/* And what is round the runs, or between them, takes no room, nor holds a link, but for the blank
+   a selection stops at (`selection.ts`). */
+.clover-pdf-text
+  :not(
+    [data-typed],
+    [data-unseen],
+    span[role="presentation"],
+    [role="img"],
+    a,
+    a *,
+    div
+  ) {
+  position: initial !important;
+  margin: initial !important;
+  font-size: inherit !important;
+}
+
+/* The page's scale, which its words are kept from (`layer.ts`), where a link's ring is measured by it. */
+.clover-pdf-text:focus-within {
+  --clover-pdf-scale: inherit !important;
+}
+
+/*
+ * Focus on a link: round each of its boxes, the bands of the column's own ring (`Pdf.css`), but
+ * thinner and outside, so they cover none of its words, and one keeps 3:1 against the page
+ * whatever is there (WCAG 2.4.7, 1.4.11). As wide however far in the page is, each on an element of
+ * its own (`links.ts`), and there in place of a shadow a web page has for its links' lines. They go
+ * by a class: by `span`, Chromium styles every word of the PDF again as focus comes to its pages, a
+ * second over 200 of a scan's.
+ */
+.clover-pdf-link:focus-visible,
+.clover-pdf-link:focus-visible > .clover-pdf-link-box {
+  outline: none;
+  box-shadow: none !important;
+}
+.clover-pdf-link:focus-visible .clover-pdf-link-ring {
+  display: block !important;
+  box-shadow:
+    0 0 0 1px var(--clover-color-secondary, #fff),
+    0 0 0 3px var(--clover-color-accent, #0065c3),
+    0 0 0 4px var(--clover-color-primary, #1a1d1e) !important;
+}
+/* The page's own there is not seen, an icon more often than a ring: by a property of the look's, as
+   base.css has none of this. */
+.clover-pdf-link:focus-visible::before,
+.clover-pdf-link:focus-visible::after {
+  filter: opacity(0) !important;
+}
+
+@media (forced-colors: active) {
+  .clover-pdf-text ::selection {
+    color: HighlightText !important;
+    -webkit-text-fill-color: HighlightText !important;
+    background-color: Highlight !important;
+  }
+
+  /* The words keep to colors of their own (`forced-color-adjust`), so the shadow shows. */
+  .clover-pdf-link:focus-visible .clover-pdf-link-ring {
+    box-shadow:
+      0 0 0 1px Canvas,
+      0 0 0 3px CanvasText,
+      0 0 0 4px Canvas !important;
+  }
+}

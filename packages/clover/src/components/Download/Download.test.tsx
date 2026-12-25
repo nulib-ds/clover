@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -7,8 +8,11 @@ import {
 } from "@testing-library/react";
 import React from "react";
 
+import soundJson from "../../fixtures/iiif-cookbook/0002-mvm-audio.json";
+import imageJson from "../../fixtures/iiif-cookbook/0004-canvas-size.json";
 import bookJson from "../../fixtures/iiif-cookbook/0009-book-1.json";
 import renderingJson from "../../fixtures/iiif-cookbook/0046-rendering.json";
+import largeJson from "../../fixtures/iiif-cookbook/0540-link-for-opening-multiple-canvases-manifest.json";
 import { initCloverI18n } from "../../i18n";
 import * as Clover from "../../index";
 
@@ -265,6 +269,319 @@ describe("Download", () => {
       // From then on, the link opens it itself.
       expect(fireEvent.click(pdf)).toBe(true);
       expect(fetch).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  /*
+   * Print: the images of the Canvases, for the browser's own print, whose Save as PDF
+   * writes the file. Off unless the Root's `print` is on (Mat, 2026-12-21).
+   */
+  describe("Print", () => {
+    afterEach(() => vi.restoreAllMocks());
+    /** The browser's own: a tab it opens, or none where it blocks one. */
+    const opens = (view: unknown) =>
+      vi.spyOn(window, "open").mockImplementation(() => view as Window);
+    const prints = (scope: HTMLElement) =>
+      within(scope).queryByRole("button", { name: "Print" });
+
+    it("is offered only where the Root's `print` is on", async () => {
+      const { rerender } = render(
+        <Clover.Root iiifContent={renderingJson}>
+          <Clover.Download />
+        </Clover.Root>,
+      );
+      const all = await screen.findByRole("group", { name: "All pages" });
+      expect(prints(all)).toBeNull();
+      expect(screen.queryByRole("group", { name: "This page" })).toBeNull();
+      rerender(
+        <Clover.Root iiifContent={renderingJson} print>
+          <Clover.Download />
+        </Clover.Root>,
+      );
+      expect(prints(all)).toBeInTheDocument();
+      // Nothing of it lands on the Root's element.
+      const root = document.querySelector(".clover-root")!;
+      expect(root).not.toHaveAttribute("print");
+    });
+
+    it("comes after the files, in This page and All pages", async () => {
+      render(
+        <Clover.Root iiifContent={withPage} print>
+          <Clover.Download />
+        </Clover.Root>,
+      );
+      for (const name of ["This page", "All pages"]) {
+        const group = await screen.findByRole("group", { name });
+        const rows = within(group).getAllByRole("listitem");
+        expect(rows).toHaveLength(2);
+        expect(within(rows[0]).getByRole("link")).toBeInTheDocument();
+        const print = within(rows[1]).getByRole("button", { name: "Print" });
+        expect(print).toHaveClass("clover-download-print");
+        expect(print).toHaveAttribute("type", "button");
+        // Said before it is pressed (WCAG 3.2.2's advice), as an access prompt says it.
+        expect(print).toHaveAccessibleDescription("Opens in a new tab.");
+      }
+    });
+
+    it("prints an image resource with no file, by Download's own rule", async () => {
+      render(
+        <Clover.Root iiifContent={bookJson} print>
+          <Clover.Download />
+        </Clover.Root>,
+      );
+      const page = await screen.findByRole("group", { name: "This page" });
+      expect(prints(page)).toBeInTheDocument();
+      expect(
+        prints(screen.getByRole("group", { name: "All pages" })),
+      ).toBeInTheDocument();
+    });
+
+    it("leaves This page out where there is one view", async () => {
+      render(
+        <Clover.Root iiifContent={imageJson} print>
+          <Clover.Download />
+        </Clover.Root>,
+      );
+      const all = await screen.findByRole("group", { name: "All pages" });
+      expect(prints(all)).toBeInTheDocument();
+      expect(screen.queryByRole("group", { name: "This page" })).toBeNull();
+    });
+
+    it.each([
+      ["there is no image", soundJson],
+      // Two images with no service, each too large for Print to ask for whole (D21).
+      ["there is none it can ask for (Cookbook 0540)", largeJson],
+    ])("is not offered where %s", async (_, json) => {
+      const told: boolean[] = [];
+      const Asks = () => {
+        told.push(Clover.useHasDownloads());
+        return null;
+      };
+      const { container } = render(
+        <Clover.Root iiifContent={json} print>
+          <Clover.Label as="h1" />
+          <Asks />
+          <Clover.Download />
+        </Clover.Root>,
+      );
+      await screen.findByRole("heading", { level: 1 });
+      await act(() => new Promise((done) => setTimeout(done, 50)));
+      // Nor for a moment: a button that goes takes focus with it (WCAG 2.4.3).
+      expect(told).not.toContain(true);
+      expect(container.querySelector(".clover-download")).toBeNull();
+    });
+
+    it("counts for useHasDownloads, only while it is on", async () => {
+      const Asks = () => <p>{Clover.useHasDownloads() ? "files" : "none"}</p>;
+      const layout = (print: boolean) => (
+        <Clover.Root iiifContent={bookJson} print={print}>
+          <Clover.Label as="h1" />
+          <Asks />
+        </Clover.Root>
+      );
+      const { rerender } = render(layout(false));
+      await screen.findByRole("heading", { level: 1 });
+      expect(screen.getByText(/files|none/)).toHaveTextContent("none");
+      // At once, so nothing comes in late beside what is there.
+      rerender(layout(true));
+      expect(screen.getByText(/files|none/)).toHaveTextContent("files");
+      rerender(layout(false));
+      expect(screen.getByText(/files|none/)).toHaveTextContent("none");
+    });
+
+    it("is offered in This page only while a page in view has an image", async () => {
+      const [first, ...rest] = bookJson.items;
+      const mixed = {
+        ...bookJson,
+        behavior: ["individuals"],
+        items: [
+          first,
+          { ...rest[0], items: soundJson.items[0].items },
+          ...rest.slice(1),
+        ],
+      };
+      render(
+        <Clover.Root iiifContent={mixed} print>
+          <Clover.Download />
+          <Clover.Next />
+        </Clover.Root>,
+      );
+      expect(
+        await screen.findByRole("group", { name: "This page" }),
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("group", { name: "This page" })).toBeNull(),
+      );
+      expect(
+        prints(screen.getByRole("group", { name: "All pages" })),
+      ).toBeInTheDocument();
+    });
+
+    it("tells the page first, which may print its own way", async () => {
+      const open = opens(null);
+      const told: Array<[string[], string]> = [];
+      render(
+        <Clover.Root
+          iiifContent={bookJson}
+          print
+          onPrint={(canvases, event) => {
+            told.push([canvases.map(({ id }) => id), event.type]);
+            event.preventDefault();
+          }}
+        >
+          <Clover.Download />
+        </Clover.Root>,
+      );
+      const page = await screen.findByRole("group", { name: "This page" });
+      const all = screen.getByRole("group", { name: "All pages" });
+      fireEvent.click(prints(page)!);
+      fireEvent.click(prints(all)!);
+      const ids = bookJson.items.map(({ id }) => id);
+      expect(told).toEqual([
+        [ids.slice(0, 1), "click"],
+        [ids, "click"],
+      ]);
+      // Canceled, Clover opens nothing, and says nothing.
+      expect(open).not.toHaveBeenCalled();
+      expect(screen.queryByText(/blocked/)).toBeNull();
+    });
+
+    it("says where the browser blocks its tab, in a status there before the words", async () => {
+      const open = opens(null);
+      const onPrint = vi.fn();
+      render(
+        <Clover.Root iiifContent={bookJson} print onPrint={onPrint}>
+          <Clover.Download />
+        </Clover.Root>,
+      );
+      const all = await screen.findByRole("group", { name: "All pages" });
+      const status = within(all).getByRole("status");
+      expect(status).toBeEmptyDOMElement();
+      const print = prints(all)!;
+      fireEvent.click(print);
+      // The press itself opens it, with nothing to load over what Clover builds in it.
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(open).toHaveBeenCalledWith("");
+      expect(onPrint).toHaveBeenCalledTimes(1);
+      const words = "Your browser blocked the new tab.";
+      expect(status).toHaveTextContent(words);
+      expect(within(all).getByRole("status")).toBe(status);
+      // Beside the button pressed alone.
+      const page = screen.getByRole("group", { name: "This page" });
+      expect(within(page).getByRole("status")).toBeEmptyDOMElement();
+      // Pressed again, it is said again: new words, not the same ones left there.
+      const said = status.firstElementChild;
+      fireEvent.click(print);
+      expect(status).toHaveTextContent(words);
+      expect(status.firstElementChild).not.toBe(said);
+    });
+
+    /** What is said beside Print, pressed once in All pages, and the tab it closed. */
+    const pressed = async (view: object) => {
+      const open = opens(view);
+      render(
+        <Clover.Root iiifContent={bookJson} print>
+          <Clover.Download />
+        </Clover.Root>,
+      );
+      const all = await screen.findByRole("group", { name: "All pages" });
+      fireEvent.click(prints(all)!);
+      expect(open).toHaveBeenCalledTimes(1);
+      return within(all).getByRole("status");
+    };
+
+    it("leaves no tab open that the page may not build in, and says so", async () => {
+      // A sandboxed frame's, with no `allow-same-origin`: a document of another origin.
+      const close = vi.fn();
+      const status = await pressed({
+        closed: false,
+        close,
+        get document() {
+          throw new DOMException("Blocked a frame", "SecurityError");
+        },
+      });
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(status).toHaveTextContent("Your browser blocked the new tab.");
+    });
+
+    it("says so where opening a tab is itself refused, as Firefox does in a sandbox", async () => {
+      vi.spyOn(window, "open").mockImplementation(() => {
+        throw new DOMException("Not supported", "InvalidAccessError");
+      });
+      render(
+        <Clover.Root iiifContent={bookJson} print>
+          <Clover.Download />
+        </Clover.Root>,
+      );
+      const all = await screen.findByRole("group", { name: "All pages" });
+      fireEvent.click(prints(all)!);
+      expect(within(all).getByRole("status")).toHaveTextContent(
+        "Your browser blocked the new tab.",
+      );
+    });
+
+    it("leaves no tab half built, where its view cannot be, and says so", async () => {
+      const close = vi.fn();
+      const status = await pressed({ closed: false, close, document: {} });
+      expect(status).toBeEmptyDOMElement();
+      await waitFor(() =>
+        expect(status).toHaveTextContent("Error loading resource."),
+      );
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+
+    it("says nothing of a tab closed before its view was built", async () => {
+      const close = vi.fn();
+      const gone = vi.fn();
+      const view = {
+        closed: false,
+        close,
+        document,
+        addEventListener: () => {
+          view.closed = true;
+          gone();
+          throw new Error("Gone");
+        },
+      };
+      const status = await pressed(view);
+      await waitFor(() => expect(gone).toHaveBeenCalled());
+      await act(async () => {});
+      expect(status).toBeEmptyDOMElement();
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it("marks its words where they are in another language than the page", async () => {
+      await initCloverI18n().chooseInterfaceLanguage("fr");
+      opens(null);
+      document.documentElement.lang = "en";
+      render(
+        <Clover.Root iiifContent={imageJson} print>
+          <Clover.Download />
+        </Clover.Root>,
+      );
+      const print = await screen.findByRole("button", { name: "Imprimer" });
+      expect(print).toHaveAttribute("lang", "fr");
+      fireEvent.click(print);
+      expect(screen.getByText(/Votre navigateur/)).toHaveAttribute(
+        "lang",
+        "fr",
+      );
+      document.documentElement.removeAttribute("lang");
+    });
+
+    it("is the same button in About", async () => {
+      render(
+        <Clover.Root iiifContent={imageJson} print>
+          <Clover.About />
+        </Clover.Root>,
+      );
+      const heading = await screen.findByRole("heading", { name: "Download" });
+      expect(
+        await within(heading.closest("section")!).findByRole("button", {
+          name: "Print",
+        }),
+      ).toHaveClass("clover-download-print");
     });
   });
 });

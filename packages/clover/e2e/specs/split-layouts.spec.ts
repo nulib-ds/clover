@@ -11,6 +11,7 @@ import {
   layoutOf,
   panesOf,
 } from "../split-layouts";
+import { eased } from "./fixtures";
 import {
   type Flavor,
   type PageState,
@@ -312,18 +313,8 @@ async function pressWash(page: Page, id: string) {
 async function axe(page: Page) {
   if (!(await page.evaluate(() => "axe" in window)))
     await page.addScriptTag({ path: axePath });
+  await eased(page);
   return page.evaluate(async () => {
-    // Text fades in as it first shows: its color is read once it has, not partway.
-    const fading = () =>
-      document
-        .getAnimations()
-        .filter(
-          (animation) =>
-            animation.playState === "running" &&
-            animation.effect?.getComputedTiming().endTime !== Infinity,
-        );
-    while (fading().length)
-      await Promise.allSettled(fading().map((animation) => animation.finished));
     const result = await (window as any).axe.run(document, {
       resultTypes: ["violations"],
     });

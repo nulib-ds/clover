@@ -114,6 +114,41 @@ describe("Provider", () => {
     expect(container.querySelector(`[href^="javascript"]`)).toBeNull();
   });
 
+  // React would warn of it, and the browser fail to load it.
+  it("shows the first logo with a picture's address, never a script's", () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const scripts = [
+      "javascript:alert(document.domain)",
+      " JavaScript:alert(1)",
+      "vbscript:x",
+      "",
+    ].map((id) => ({ id, type: "Image" }));
+    const { container, rerender } = render(
+      <Clover.Provider value={{ ...library, logo: scripts }} />,
+    );
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByRole("link")).toHaveTextContent(
+      "Bibliothèque d'exemple",
+    );
+    for (const id of [
+      "https://example.org/logo.png",
+      "data:image/png;base64,iVBORw0KGgo=",
+      "blob:https://example.org/1",
+      "/logos/ours:1.png",
+      "//example.org/logo.png",
+      "logo.png",
+    ]) {
+      rerender(
+        <Clover.Provider
+          value={{ ...library, logo: [...scripts, { id, type: "Image" }] }}
+        />,
+      );
+      expect(container.querySelector("img")).toHaveAttribute("src", id);
+    }
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
   it("names a provider with no name of its own by its homepage", () => {
     render(<Clover.Provider value={unnamed} />);
     expect(screen.getByRole("link", { name: "The press" })).toHaveAttribute(
@@ -168,7 +203,7 @@ describe("Provider", () => {
     ).toHaveAttribute("href", "https://example.org/");
   });
 
-  it("drops a provider whose logo it drew alone once that logo fails to load", () => {
+  it("drops a provider whose logo it drew alone once that logo fails to load", async () => {
     const { container } = render(
       <Clover.Provider value={[library, unnamed]}>
         <Clover.Logo />
@@ -183,8 +218,170 @@ describe("Provider", () => {
     fireEvent.error(
       screen.getByRole("img", { name: "Bibliothèque d'exemple" }),
     );
-    // No provider left: an empty list, which its stylesheet hides.
-    expect(container.querySelector(".clover-provider")).toBeEmptyDOMElement();
+    // No provider left: a list of none, which its stylesheet hides.
+    await waitFor(() => expect(screen.queryByRole("link")).toBeNull());
+    expect(container.querySelector(".clover-provider")).toHaveAttribute(
+      "data-empty",
+    );
+  });
+
+  it("shows nothing of a provider with no logo where it draws logos alone", () => {
+    const logoless = { ...library, logo: [] };
+    const { container, rerender } = render(
+      <Clover.Provider value={[logoless, unnamed]}>
+        <Clover.Logo />
+      </Clover.Provider>,
+    );
+    // No empty link, a tab stop with no name; the provider with a logo stays.
+    expect(
+      screen.getAllByRole("link").map((link) => link.getAttribute("href")),
+    ).toEqual(["https://example.org/press/"]);
+    rerender(
+      <Clover.Provider value={[logoless]}>
+        <Clover.Logo />
+      </Clover.Provider>,
+    );
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(container.querySelector(".clover-provider")).toHaveAttribute(
+      "data-empty",
+    );
+    // The same provider, given a logo.
+    rerender(
+      <Clover.Provider value={[library]}>
+        <Clover.Logo />
+      </Clover.Provider>,
+    );
+    expect(
+      screen.getByRole("link", { name: "Bibliothèque d'exemple" }),
+    ).toHaveAttribute("href", "https://example.org/");
+  });
+
+  it("keeps what else a provider with no logo shows, however late it comes", async () => {
+    const logoless = { ...library, logo: [] };
+    render(<Clover.Provider value={[logoless]} />);
+    expect(
+      screen.getByRole("link", { name: "Bibliothèque d'exemple" }),
+    ).toHaveAttribute("href", "https://example.org/");
+    // A page's own picture, there only once it has come.
+    const Late = () => {
+      const [come, setCome] = React.useState(false);
+      React.useEffect(() => {
+        const timer = setTimeout(() => setCome(true));
+        return () => clearTimeout(timer);
+      }, []);
+      return come ? <img src="/own.png" alt="Our own mark" /> : null;
+    };
+    render(
+      <Clover.Provider value={[logoless]}>
+        <Late />
+      </Clover.Provider>,
+    );
+    expect(
+      await screen.findByRole("link", { name: "Our own mark" }),
+    ).toHaveAttribute("href", "https://example.org/");
+  });
+
+  /* What a provider holds may change, or come late: it is judged again as it does. */
+  describe("with nothing to show for now", () => {
+    const logoless = [{ ...library, logo: [] }];
+    const named = () =>
+      screen.queryByRole("link", { name: "Bibliothèque d'exemple" });
+    /** No link, a tab stop with no name, and no list left in the layout. */
+    const nothing = (container: HTMLElement) => {
+      expect(screen.queryByRole("link")).toBeNull();
+      expect(screen.queryByRole("listitem")).toBeNull();
+      expect(container.querySelector(".clover-provider")).toHaveAttribute(
+        "data-empty",
+      );
+    };
+
+    it("is there again as what it draws changes", () => {
+      // A header that shows logos alone where it is narrow, else Clover's own drawing.
+      const header = (narrow: boolean) => (
+        <Clover.Provider value={logoless}>
+          {narrow ? <Clover.Logo /> : undefined}
+        </Clover.Provider>
+      );
+      const { container, rerender } = render(header(true));
+      for (let again = 0; again < 2; again++) {
+        nothing(container);
+        rerender(header(false));
+        expect(named()).toHaveAttribute("href", "https://example.org/");
+        expect(screen.getByRole("list")).not.toHaveAttribute("data-empty");
+        rerender(header(true));
+      }
+      nothing(container);
+    });
+
+    it.each([
+      ["with no logo", logoless],
+      ["whose logo failed", [library]],
+    ])("comes and goes with the name of one %s", (_, value) => {
+      const header = (names: boolean) => (
+        <Clover.Provider value={value}>
+          <Clover.Logo alt="" />
+          {names && <Clover.Label />}
+        </Clover.Provider>
+      );
+      const { container, rerender } = render(header(true));
+      const logo = container.querySelector("img");
+      if (logo) fireEvent.error(logo);
+      expect(named()).toBeInTheDocument();
+      rerender(header(false));
+      nothing(container);
+      rerender(header(true));
+      expect(named()).toBeInTheDocument();
+      // Never asked for again.
+      expect(container.querySelector("img")).toBeNull();
+    });
+
+    it("shows a part of the page's own that comes late, beside no logo", async () => {
+      let come = () => {};
+      const Late = () => {
+        const [here, setHere] = React.useState(false);
+        come = () => setHere(true);
+        return here ? <img src="/own.png" alt="Our own mark" /> : null;
+      };
+      const { container } = render(
+        <Clover.Provider value={logoless}>
+          <Clover.Logo />
+          <Late />
+        </Clover.Provider>,
+      );
+      nothing(container);
+      act(() => come());
+      expect(
+        await screen.findByRole("link", { name: "Our own mark" }),
+      ).toHaveAttribute("href", "https://example.org/");
+    });
+
+    it("asks no more for a logo that failed, drawn again", () => {
+      const header = () => (
+        <Clover.Provider value={[library]}>
+          <Clover.Logo />
+        </Clover.Provider>
+      );
+      const { container, rerender } = render(header());
+      fireEvent.error(screen.getByRole("img"));
+      nothing(container);
+      rerender(header());
+      nothing(container);
+      expect(container.querySelector("img")).toBeNull();
+    });
+
+    it("shows its list again as another provider joins it", () => {
+      const header = (value: unknown) => (
+        <Clover.Provider value={value}>
+          <Clover.Logo />
+        </Clover.Provider>
+      );
+      const { container, rerender } = render(header(logoless));
+      nothing(container);
+      rerender(header([...logoless, unnamed]));
+      expect(screen.getAllByRole("listitem")).toHaveLength(1);
+      expect(screen.getByRole("list")).not.toHaveAttribute("data-empty");
+      expect(screen.getByRole("link", { name: "The press" })).toBeVisible();
+    });
   });
 
   it("keeps a provider's name, linked, when the logo beside it fails to load", () => {
@@ -324,6 +521,12 @@ describe("Logo's blend", () => {
     vi.useRealTimers();
   });
 
+  /** Its logos kept on the page's own site, where it may read their pixels. */
+  const own = (agent: typeof unnamed) => ({
+    ...agent,
+    logo: [{ ...agent.logo[0], id: "/logo.png" }],
+  });
+
   /** Pixels of a white box with black ink in it, or refused where an `img` is tainted. */
   function stubCanvas(tainted = false) {
     let source: unknown;
@@ -364,7 +567,9 @@ describe("Logo's blend", () => {
 
   it("gives each logo a filter of its own, out of the accessibility tree", () => {
     stubCanvas();
-    const { container } = render(<Clover.Logo value={[library, unnamed]} />);
+    const { container } = render(
+      <Clover.Logo value={[own(library), own(unnamed)]} />,
+    );
     const boxes = [...container.querySelectorAll("svg.clover-logo-blend")];
     expect(boxes).toHaveLength(2);
     expect(boxes[0]).toHaveAttribute("aria-hidden", "true");
@@ -379,7 +584,7 @@ describe("Logo's blend", () => {
     vi.resetModules();
     const { Logo } = await import("./Provider");
     stubCanvas();
-    const { container } = render(<Logo value={library} />);
+    const { container } = render(<Logo value={own(library)} />);
     const image = screen.getByRole("img");
     load(image);
     expect(image).toHaveAttribute("data-blend", "reading");
@@ -390,7 +595,7 @@ describe("Logo's blend", () => {
 
   it("draws a logo through its filter once it has read what it is printed on", () => {
     stubCanvas();
-    const { container } = render(<Clover.Logo value={library} />);
+    const { container } = render(<Clover.Logo value={own(library)} />);
     const image = screen.getByRole("img", { name: "Bibliothèque d'exemple" });
     // Nothing until it is read: a filter not there yet would hide it in Firefox.
     expect(blended(image)).toBe("");
@@ -407,15 +612,17 @@ describe("Logo's blend", () => {
 
   it("shows each logo as published with blend={false}, and again when turned off", () => {
     stubCanvas();
-    const { container, rerender } = render(<Clover.Logo value={library} />);
+    const { container, rerender } = render(
+      <Clover.Logo value={own(library)} />,
+    );
     const image = screen.getByRole("img");
     load(image);
     expect(blended(image)).not.toBe("");
-    rerender(<Clover.Logo value={library} blend={false} />);
+    rerender(<Clover.Logo value={own(library)} blend={false} />);
     expect(blended(image)).toBe("");
     expect(container.querySelector("svg")).toBeNull();
     // Turned on again, read again.
-    rerender(<Clover.Logo value={library} />);
+    rerender(<Clover.Logo value={own(library)} />);
     expect(blended(image)).toBe(
       `url("#${container.querySelector("filter")!.id}")`,
     );

@@ -14,7 +14,7 @@ import type { CanvasAnnotation } from "./Annotations";
 import type { AnnotationModel } from "./AnnotationState";
 import Caption, { captionLabelId, hasInformation } from "../Body/Caption";
 import type {
-  CanvasControlsConfig,
+  CanvasControlSet,
   CanvasHandle,
   CloverCanvasOptions,
   CloverCanvasProps,
@@ -35,11 +35,18 @@ import {
   resolveDirection,
   paintedType,
 } from "./layout";
+import type { PdfViewProps } from "../Pdf/PdfView";
 import ExitFullscreen from "../../ui/ExitFullscreen";
 import { useNearViewport } from "../Body/useNearViewport";
 import useFullscreen from "../../hooks/useFullscreen";
 import useWithinFullscreen from "../../hooks/useWithinFullscreen";
 import useFullscreenExit from "../../hooks/useFullscreenExit";
+import {
+  hasFocus,
+  useKeptFocus,
+  useKeptView,
+  type ViewHost,
+} from "../../hooks/useKeptFocus";
 import { useLoaded } from "../../hooks/useLoaded";
 import { useIsomorphicLayoutEffect } from "../../hooks/useIsomorphicLayoutEffect";
 import {
@@ -53,6 +60,7 @@ import { useUniqueId } from "../../ui/useUniqueId";
 import { visuallyHidden } from "../../ui/visuallyHidden";
 import { join } from "../../lib/classnames";
 import { type LanguageMapLike, localize } from "../../core/value";
+import { pdfOfView } from "../../core/pdf";
 import {
   accessTo,
   isAccessError,
@@ -151,8 +159,8 @@ const ControlsFade = lazy(() => import("./ControlsFade"));
 // Where controls stay in sight: a picture's.
 const inSight = () => true;
 const PlaceholderToggle = lazy(() =>
-  import("./Placeholder").then(({ PlaceholderToggle }) => ({
-    default: PlaceholderToggle,
+  import("./Placeholder").then((module) => ({
+    default: module.PlaceholderToggle,
   })),
 );
 /*
@@ -165,7 +173,7 @@ type Found = Guarded & { image?: string };
 const NO_FOUND: Found[] = [];
 const NO_LOG_OUTS: LogOutControl[] = [];
 
-const ALL_CONTROLS: Required<CanvasControlsConfig> = {
+const ALL_CONTROLS: CanvasControlSet = {
   zoom: true,
   fullPage: true,
   rotation: true,
@@ -176,7 +184,7 @@ const ALL_CONTROLS: Required<CanvasControlsConfig> = {
 };
 
 /** None of Clover's own: the row holds a placeholder's toggle alone. */
-const NO_CONTROLS: Required<CanvasControlsConfig> = {
+const NO_CONTROLS: CanvasControlSet = {
   zoom: false,
   fullPage: false,
   rotation: false,
@@ -256,35 +264,90 @@ export type CanvasViewProps = CloverCanvasProps & {
    * described once for every resource that uses it (IIIF Authorization Flow 2.0).
    */
   services?: unknown;
+  /** What shows in the view's place: why there is none (`NoView`). */
+  instead?: (host: ViewHost) => React.ReactNode;
+  /** What takes focus where it shows, as whatever a part shows there does (`useKeptPart`). */
+  host?: ViewHost;
 };
+
+/** What takes focus while a PDF's view is on its way: named by what it is, as that is. */
+const PdfPending = ({
+  className,
+  host,
+}: Pick<PdfViewProps, "className" | "host">) => (
+  <div
+    className={join("clover-canvas", className)}
+    data-status="loading"
+    data-navigable="false"
+  >
+    <div
+      ref={host}
+      className="clover-canvas-viewport"
+      role="group"
+      aria-label="PDF"
+      aria-busy="true"
+      tabIndex={0}
+      style={{ position: "absolute", inset: 0 }}
+    />
+    <Loading overlay />
+  </div>
+);
+/*
+ * A painted PDF's view, loaded for a Canvas that shows one (`pdfOfView`). Where its code
+ * can't be loaded, what stands for it throws why, for the boundary below to say in its
+ * place, and waits while the next resource loads.
+ */
+const loadPdfView = () =>
+  import("../Pdf/PdfView").catch((error: Error) => ({
+    default: ({ canvas, host }: PdfViewProps) => {
+      if (canvas) throw error;
+      return <PdfPending host={host} />;
+    },
+  }));
 
 /**
  * `Canvas` drawing exactly what it is handed — IIIF Canvases, or plain images — knowing
  * nothing of the Manifest around them. Standalone use renders this directly; inside a
- * `Root`, `Connected.tsx` hands it the current view.
+ * `Root`, `Connected.tsx` hands it the current view. One Canvas that paints a PDF and
+ * nothing else is shown by the PDF's own view.
  */
 const CanvasView: React.FC<CanvasViewProps> = (props) => {
-  // Nothing to show renders nothing, as `Image` does.
-  const hasSource =
-    Boolean(props.canvases?.length) ||
-    toSceneImages(props.body, props.src).length > 0;
+  const { instead, canvases } = props;
   /*
-   * But one that has shown something stays, empty, while the next Manifest loads
-   * (`manifestId="loading"`, its Root's put away at once): focus on it keeps its place
-   * (WCAG 2.4.3), and its surface is kept for the next.
+   * One thing shows here at a time, and focus on it goes to what takes its place, never to
+   * the page (WCAG 2.4.3, N85): the next view, or the alert that says why there is none.
    */
-  const [kept, setKept] = useState(false);
-  const keep = hasSource || (kept && props.manifestId === "loading");
-  if (keep !== kept) setKept(keep);
-  if (!keep) return null;
+  const own: ViewHost = useRef(null);
+  const host = props.host ?? own;
+  const shown = canvases?.[0] ?? toSceneImages(props.body, props.src)[0]?.id;
+  /*
+   * Nothing to show renders nothing, as `Image` does. But what is up stays, empty, while the
+   * next Manifest loads (`manifestId="loading"`, its Root's put away at once): focus on it
+   * keeps its place, and its surface is kept for the next.
+   */
+  const isUp = useRef(false);
+  isUp.current = Boolean(
+    shown || instead || (isUp.current && props.manifestId === "loading"),
+  );
+  // By a PDF's own view, or its renderer: the one that is up, while the next loads.
+  const paintsPdf = useRef(false);
+  if (shown) paintsPdf.current = Boolean(pdfOfView(canvases));
+  const PdfView =
+    useLoaded(loadPdfView, paintsPdf.current)?.default ?? PdfPending;
+  const View: React.ElementType = paintsPdf.current ? PdfView : CanvasBody;
+  // A still's toggle goes too where a link opens past it, to a region (`Connected`).
+  useKeptView([instead, shown, View, props.placeholder], host);
   return (
-    <ErrorBoundary>
-      <CanvasBody {...props} />
-    </ErrorBoundary>
+    instead?.(host) ??
+    (isUp.current ? (
+      <ErrorBoundary shown={shown} host={host}>
+        <View {...props} canvas={canvases?.[0]} host={host} />
+      </ErrorBoundary>
+    ) : null)
   );
 };
 
-const CanvasBody: React.FC<CanvasViewProps> = (props) => {
+const CanvasBody: React.FC<CanvasViewProps & { host: ViewHost }> = (props) => {
   const {
     surface: makeSurface,
     manifestId,
@@ -319,10 +382,10 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
     placeholder = true,
     ahead,
     services,
+    host: hostRef,
     children,
   } = props;
   const { t } = useCloverTranslation();
-  const hostRef = useRef<HTMLDivElement>(null);
   const [hint, showHint] = useGestureHint();
   const [wrapperElement, setWrapperElement] = useState<HTMLElement | null>(
     null,
@@ -370,7 +433,7 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
   const renderer = hasCamera(surface) ? surface : null;
   const [navigatorElement, setNavigatorElement] =
     useState<HTMLDivElement | null>(null);
-  const controlsConfig: Required<CanvasControlsConfig> | null =
+  const controlsConfig: CanvasControlSet | null =
     controls === false
       ? null
       : controls === true
@@ -722,7 +785,7 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
     () => false,
   );
   // Granted, focus the gate had goes to the view it opened (WCAG 2.4.3).
-  const focusView = useCallback(() => hostRef.current?.focus(), []);
+  const focusView = useCallback(() => hostRef.current?.focus(), [hostRef]);
   /*
    * A lone video or sound Canvas is a player, not a picture to explore: it is always
    * fitted to the Body, the camera stays put, and only full screen is offered from the
@@ -845,9 +908,9 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
    * (Mat, 2026-10-29).
    */
   const onlyInformation = (
-    config: Required<CanvasControlsConfig>,
+    config: CanvasControlSet,
     { annotations = false, fullPage = false } = {},
-  ): Required<CanvasControlsConfig> => ({
+  ): CanvasControlSet => ({
     ...config,
     zoom: false,
     rotation: false,
@@ -1226,12 +1289,15 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
       offHint();
       surface.dispose();
       surfaceRef.current = null;
+      // The handle a host keeps says no more of it, nor takes a region for the next view.
+      drawnScene.current = null;
       setSurface(null);
     };
     // A new instanceId is a new viewer; nothing else remounts the surface
-    // (`makeSurface` is a module's, and `releaseAnnotation`, `markDrawn`, `showHint` and
-    // `contentStateChanged` are stable).
+    // (`makeSurface` is a module's, and `hostRef`, `releaseAnnotation`, `markDrawn`,
+    // `showHint` and `contentStateChanged` are stable).
   }, [
+    hostRef,
     instanceId,
     makeSurface,
     releaseAnnotation,
@@ -1253,17 +1319,32 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
   }, [surface, empty]);
 
   /*
-   * Its way out goes with full screen: had it focus, focus moves to the viewport rather
-   * than to the page's body (WCAG 2.4.3).
+   * Its way out goes with full screen: focus on it goes to the viewport, never to the page
+   * (WCAG 2.4.3).
    */
-  const exitFocused = useRef(false);
-  useEffect(() => {
-    if (fullscreenExit) return;
-    const lost =
-      !document.activeElement || document.activeElement === document.body;
-    if (exitFocused.current && lost) hostRef.current?.focus();
-    exitFocused.current = false;
-  }, [fullscreenExit]);
+  useKeptFocus(
+    [fullscreenExit],
+    !fullscreenExit &&
+      hasFocus(
+        hostRef.current?.ownerDocument.getElementById(`fullPage-${instance}`),
+      ),
+    () => hostRef.current,
+  );
+  /*
+   * A recording's Chapters go with them, or with the whole row where the next has nothing
+   * else it would show: focus on its control goes to Play, as the transport's own controls
+   * hand it on (WCAG 2.4.3).
+   */
+  useKeptFocus(
+    [media && chapters?.length],
+    hasFocus(
+      hostRef.current?.ownerDocument.getElementById(`chapters-${instance}`),
+    ),
+    () =>
+      hostRef.current?.parentElement?.querySelector<HTMLElement>(
+        '.clover-canvas-transport :is([data-button="play"], [data-button="pause"])',
+      ),
+  );
 
   /*
    * Another view: the last one's pictures go at once, before the next one's are asked for
@@ -1384,10 +1465,6 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
           stills.length && !player ? showPlaceholder : undefined
         }
         ref={root.ref}
-        onFocus={(event) => {
-          exitFocused.current =
-            fullscreenExit && event.target.id === `fullPage-${instance}`;
-        }}
         onKeyDown={(event) => {
           /*
            * Escape closes the open caption from anywhere in the figure, leaving focus
@@ -1536,11 +1613,13 @@ const CanvasBody: React.FC<CanvasViewProps> = (props) => {
           /*
            * Geometry inline, so the Body holds its size without the stylesheet. Beneath
            * the rest of the figure, so without it the controls, laid out in the flow
-           * over the picture, still take their presses (WCAG 2.5.8).
+           * over the picture, still take their presses (WCAG 2.5.8). Nor does the figure
+           * cut off the browser's own focus ring there (WCAG 2.4.7): `--clover-ring-room`,
+           * nothing with any of Clover's stylesheets (`scale.css`), whose ring lies inside.
            */
           style={{
             position: "absolute",
-            inset: 0,
+            inset: "var(--clover-ring-room, 6px)",
             overflow: "hidden",
             zIndex: -1,
           }}

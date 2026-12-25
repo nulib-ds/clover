@@ -125,7 +125,7 @@
   gap: var(--clover-space-xs);
 }
 
-/* Right to left, its glyph points to the bottom end. */
-.clover-inset-actions:dir(rtl) > button:first-child svg {
-  scale: -1 1;
+/* Its glyph points to the bottom end, right to left too. */
+.clover-inset-actions > button:first-child svg {
+  transform: scaleX(var(--clover-dir, 1));
 }

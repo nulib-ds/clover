@@ -57,8 +57,9 @@ export interface ThumbnailSource {
 type Json = Record<string, any>;
 
 /**
- * A painted body (`paintedBodies`) as a source, where it is an image (`Image`, or a bare
- * address with no type): all of it, or only the region of it the painting shows (an
+ * A painted body (`paintedBodies`) as a source, where it is an image (`Image`, or, with no
+ * type, one whose `format` does not say it is something else, a PDF or a video, which would
+ * show as a broken picture): all of it, or only the region of it the painting shows (an
  * `ImageApiSelector`'s, Cookbook 0299), as the Canvas cuts it. A server that cannot cut
  * the region gives the whole image at a size it lists (`orWhole`), never nothing.
  */
@@ -69,7 +70,12 @@ export function paintedImage({
   body: Json;
   region?: string;
 }): ThumbnailSource | null {
-  if (body.type ? body.type !== "Image" : !body.id) return null;
+  if (
+    body.type
+      ? body.type !== "Image"
+      : !body.id || !/^image\//i.test(body.format || "image/")
+  )
+    return null;
   const source = imageSource(body, region);
   return source?.region === undefined ? source : { ...source, orWhole: true };
 }
@@ -85,17 +91,19 @@ function paintedSource(container: Json | undefined): ThumbnailSource | null {
 
 /**
  * A region in Image API syntax (`x,y,w,h` in the image's pixels, or `pct:`) as shares of
- * an image this size. Null for one it cannot read (`square`).
+ * an image this size. Null for one it cannot read (`square`, `1.2.3,0,9,9`).
  */
 function regionShare(
   region: string,
   { width, height }: { width: number; height: number },
 ): RegionShare | null {
   if (region === "full") return { x: 0, y: 0, width: 1, height: 1 };
-  const match = /^(pct:)?([\d.]+),([\d.]+),([\d.]+),([\d.]+)$/.exec(region);
-  if (!match) return null;
-  const [x, y, w, h] = match.slice(2).map(Number);
-  const [across, down] = match[1] ? [100, 100] : [width, height];
+  const [, percent, ...parts] =
+    /^(pct:)?([\d.]+),([\d.]+),([\d.]+),([\d.]+)$/.exec(region) ?? [];
+  const [x, y, w, h] = parts.map(Number);
+  // `NaN` where one is missing, or is no number.
+  if (Number.isNaN(x + y + w + h)) return null;
+  const [across, down] = percent ? [100, 100] : [width, height];
   return { x: x / across, y: y / down, width: w / across, height: h / down };
 }
 

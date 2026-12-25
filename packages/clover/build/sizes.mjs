@@ -161,10 +161,10 @@ const gzip = (file) => gzipSync(readFileSync(file), { level: 9 }).length;
 
 /*
  * What a page loads to its first view, on the plainest resource of its kind (an image,
- * MP4 audio, a model, a navPlace point), for the figures the site states (Mat,
+ * MP4 audio, a model, a PDF, a navPlace point), for the figures the site states (Mat,
  * 2026-10-27: "to first view"). React is the page's own, never counted, nor the engines
- * others make that load on demand (MapLibre and its worker, hls.js, three.js). A template
- * counts the upgrader, which reads every Presentation 2 and 3 resource, and its
+ * others make that load on demand (MapLibre and its worker, hls.js, three.js, PDF.js). A
+ * template counts the upgrader, which reads every Presentation 2 and 3 resource, and its
  * stylesheets; a part counts neither, a Presentation 4 resource needing no upgrader and
  * `styles.css` being every part's at once. `build/first-view.mjs` checks each against
  * what a browser fetches.
@@ -186,6 +186,8 @@ const FIRST_VIEW = {
     /\/core\/thumbnail\.mjs$/,
   ],
   Scene: [/\/components\/Scene\/Loaded\.mjs$/, /\/Scene\/cloverEngine\.mjs$/],
+  // Its view, with its pages' words and what opens it; PDF.js is weighed by itself (`PDFJS`).
+  Pdf: [/\/components\/Pdf\/Loaded\.mjs$/],
   // Its list too, drawn by Items as the map shows anything to list (`MapItems`), and what
   // keeps its places clear of its controls (`room`).
   Map: [
@@ -202,9 +204,10 @@ const DASH_CAPTIONS = /\/components\/Canvas\/media\/dash\/(text|cea608)\.mjs$/;
 /** What is measured: `[name, budget key, exports, entry, options]`. */
 const BUNDLES = [
   ["Canvas initial JS", "canvasInitialGzip", "Canvas"],
-  // Presentation 4's Timeline and Scene, each on a page by itself.
+  // Presentation 4's Timeline and Scene, and a PDF, each on a page by itself.
   ["Timeline initial JS", "timelineInitialGzip", "Timeline"],
   ["Scene initial JS", "sceneInitialGzip", "Scene"],
+  ["Pdf initial JS", "pdfInitialGzip", "Pdf"],
   // What a Scene loads when it first draws: its drawing, three.js with it, or Clover's own.
   [
     "three.js, on a Scene",
@@ -297,6 +300,7 @@ const BUNDLES = [
     ["Canvas", "canvasFirstViewGzip", "index.mjs"],
     ["Timeline", "timelineFirstViewGzip", "index.mjs"],
     ["Scene", "sceneFirstViewGzip", "index.mjs"],
+    ["Pdf", "pdfFirstViewGzip", "index.mjs"],
     ["Map", "mapFirstViewGzip", "map/index.mjs"],
   ].map(([part, key, entry]) => [
     `${part}, to first view`,
@@ -306,6 +310,19 @@ const BUNDLES = [
     { draws: FIRST_VIEW[part] },
   ]),
   ["Map, before MapLibre", "mapInitialGzip", "Map", "map/index.mjs"],
+  // What a press of Print loads to build its view: what builds it, the reader of a page's
+  // text, and what blends a provider's logo. Download has come already, its button there.
+  [
+    "Print's view, on a press",
+    "printOnDemandGzip",
+    "default",
+    "index.mjs",
+    {
+      onDemand: /\/components\/Download\/print\.mjs$/,
+      after: /\/components\/Download\/Download\.mjs$/,
+      also: ["Default", "templates/index.mjs"],
+    },
+  ],
   /*
    * Clover's translator, with the English it bundles (`i18n/config.ts`), for the i18n
    * page's head (Mat, 2026-11-05: "add a little tag in top right for size"). Every other
@@ -323,6 +340,24 @@ const BUNDLES = [
       also: ["Default", "templates/index.mjs"],
     },
   ],
+];
+
+/*
+ * PDF.js, which a page loads as it first opens a PDF: its display code and its worker for
+ * every PDF, and the rest only for one that needs it, so each has a figure of its own. By
+ * the start of each file's name (`build/pdfjs.mjs`); the character maps come in some two
+ * dozen chunks, of which an older PDF in Chinese, Japanese or Korean loads one or two, so
+ * theirs is the largest.
+ */
+const PDFJS = [
+  ["PDF.js, on a PDF", "pdfOnDemandGzip", "display"],
+  ["PDF.js's worker, on a PDF", "pdfWorkerGzip", "worker-text"],
+  ["PDF.js's decoders, no WebAssembly", "pdfDecodersGzip", "decoders-text"],
+  ["PDF.js's JBIG2 and fax decoder", "pdfJbig2Gzip", "jbig2"],
+  ["PDF.js's JPEG 2000 decoder", "pdfJpeg2000Gzip", "openjpeg"],
+  ["PDF.js's Symbol font", "pdfSymbolGzip", "symbol"],
+  ["PDF.js's Dingbats font", "pdfDingbatsGzip", "dingbats"],
+  ["PDF.js's character maps, most", "pdfCharacterMapsGzip", "cmaps-"],
 ];
 
 /*
@@ -361,8 +396,8 @@ const PARTS = [
 /*
  * The parts a page holds with no `Root` (their docs' examples do): what a page with the
  * part alone loads to its first view, its JS (`FIRST_VIEW`). `Canvas`, `Timeline`,
- * `Scene` and `Map` are already measured so (`BUNDLES`); `Value`, which loads nothing as
- * it draws, is measured here. Recorded as `partsAlone`, and as elements
+ * `Scene`, `Pdf` and `Map` are already measured so (`BUNDLES`); `Value`, which loads
+ * nothing as it draws, is measured here. Recorded as `partsAlone`, and as elements
  * `elementPartsAlone`, each element with the modules it loads as it draws, its sheets
  * among them: the same ones as its part (`FIRST_VIEW`), found by their keys in the
  * elements' chunk map (`lazyKeys`, `build/element-size.mjs`). A list kept by hand for
@@ -372,6 +407,7 @@ const ALONE = [
   ["Canvas", "canvasFirstViewGzip", "canvasElementGzip"],
   ["Timeline", "timelineFirstViewGzip"],
   ["Scene", "sceneFirstViewGzip"],
+  ["Pdf", "pdfFirstViewGzip"],
   ["Map", "mapFirstViewGzip"],
   ["Value"],
 ];
@@ -401,6 +437,18 @@ export async function measure() {
     if (options?.template) {
       pages.push([options.template, split(bundle, size), size]);
     }
+  }
+  const { chunks } = await bundleAsConsumer(
+    `export { openPdf } from ${JSON.stringify(resolve(dist, "components/Pdf/engine.mjs"))};`,
+  );
+  for (const [name, key, file] of PDFJS) {
+    const found = [...chunks.values()].filter((chunk) =>
+      chunk.facadeModuleId?.includes(`/pdfjs/pdfjs-${file}`),
+    );
+    if (!found.length) throw new Error(`No chunk of PDF.js's is ${file}`);
+    const size = Math.max(...found.map(({ code }) => gzipSize(code)));
+    sizes[key] = size;
+    rows.push([name, key, size]);
   }
   for (const [name, key, file] of STYLES) {
     const size = gzip(resolve(dist, file));

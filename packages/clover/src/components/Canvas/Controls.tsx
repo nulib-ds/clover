@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 
-import type { CanvasControlsConfig } from "./Canvas.types";
+import type { CanvasControlSet } from "./Canvas.types";
 import type { ListedAnnotation } from "./Annotations";
 import { ChaptersGlyph as Chapters } from "../../ui/glyphs/Chapters";
 import { CommentGlyph as Comment } from "../../ui/glyphs/Comment";
@@ -20,6 +20,7 @@ import { ExitFullScreenGlyph } from "../../ui/glyphs/ExitFullScreen";
 import { FullScreenGlyph } from "../../ui/glyphs/FullScreen";
 import type { ControlButtons } from "../../ui/controlButtons";
 import { useCloverTranslation } from "../../i18n/useCloverTranslation";
+import { hasFocus, useKeptFocus } from "../../hooks/useKeptFocus";
 import { type LanguageMapLike, localize } from "../../core/value";
 import { toggleFullscreen } from "../../lib/fullscreen";
 import useWithinFullscreen from "../../hooks/useWithinFullscreen";
@@ -89,7 +90,7 @@ interface CanvasControlsProps {
   /** The camera the zoom, rotation and reset controls move; none offers them. */
   renderer: CanvasRenderer | null;
   instance: string;
-  config: Required<CanvasControlsConfig>;
+  config: CanvasControlSet;
   controlButtons?: ControlButtons;
   /** Which of zoom in, zoom out and reset would do nothing now: shown unavailable. */
   limits: ViewLimits;
@@ -243,36 +244,6 @@ const Controls: React.FC<CanvasControlsProps> = ({
   const chaptersId = `chapters-${instance}`;
   const chaptersMenuId = `${chaptersId}-menu`;
   const showChapters = chapters.length > 0;
-  /*
-   * Its control gone while it had focus (the next recording has no chapters, or nothing
-   * the row would show, so the row goes too): focus goes to the transport's Play, as the
-   * transport's own controls hand it on, never to the page (WCAG 2.4.3).
-   */
-  const chaptersFocused = useRef(false);
-  const figure = useRef<Element | null>(null);
-  useEffect(() => {
-    const follow = () => {
-      chaptersFocused.current = document.activeElement?.id === chaptersId;
-    };
-    document.addEventListener("focusin", follow);
-    return () => document.removeEventListener("focusin", follow);
-  }, [chaptersId]);
-  const handOn = useCallback(() => {
-    if (!chaptersFocused.current) return;
-    chaptersFocused.current = false;
-    const active = document.activeElement;
-    if (active && active !== document.body) return;
-    figure.current
-      ?.querySelector<HTMLElement>(
-        '.clover-canvas-transport :is([data-button="play"], [data-button="pause"])',
-      )
-      ?.focus();
-  }, []);
-  useEffect(() => {
-    if (!showChapters) handOn();
-  }, [showChapters, handOn]);
-  // The row itself gone: after it is, so focus is no longer on its control.
-  useEffect(() => () => handOn(), [handOn]);
   const closeChapters = useCallback(
     (restoreFocus: boolean) => {
       setChaptersOpen(false);
@@ -317,9 +288,6 @@ const Controls: React.FC<CanvasControlsProps> = ({
   );
 
   const [cluster, setCluster] = useState<HTMLDivElement | null>(null);
-  useEffect(() => {
-    figure.current = cluster?.closest(".clover-canvas") ?? null;
-  }, [cluster]);
   /*
    * Whether these controls are inside whatever is full screen, so the full-screen control
    * names and draws the way out: the Viewer's element, or the Canvas's own.
@@ -562,7 +530,8 @@ const Controls: React.FC<CanvasControlsProps> = ({
    * The toggle stays in the tray while the view is closed too, the tray shut and empty,
    * so it is the same button either side of a press. Moved between the row and the tray,
    * React drew a new one each time: its popover went, to come back named the other way,
-   * and the pointer over it lost its hover.
+   * and the pointer over it lost its hover. It moves there once, as the tray's code comes,
+   * and focus on it goes with it (WCAG 2.4.3).
    */
   const always = moreWhen === "always" || placeholderIsMore;
   const ImageControls = useLoaded(
@@ -577,6 +546,10 @@ const Controls: React.FC<CanvasControlsProps> = ({
       : items.filter((item) => item.view);
   const deck =
     placeholderIsMore && Boolean(placeholder) && Boolean(ImageControls);
+  // So does focus on a control that More takes the place of, where it always does.
+  useKeptFocus([deck, tucked.length > 0], hasFocus(cluster), () =>
+    document.getElementById(`${deck ? "placeholder" : "more"}-${instance}`),
+  );
   // Nothing behind it any more: it closes, so it comes back closed.
   useEffect(() => {
     if (!tucked.length) setMoreOpen(false);
@@ -594,7 +567,11 @@ const Controls: React.FC<CanvasControlsProps> = ({
 
   return (
     <>
-      <ControlCluster fit={fit} clusterRef={setCluster}>
+      <ControlCluster
+        fit={fit}
+        annotations={showAnnotations}
+        clusterRef={setCluster}
+      >
         {/*
           The view's, or More in their place, its tray running left from it as it opens,
           the others kept in sight beside it ("make it so the other controls are still

@@ -146,15 +146,15 @@
   flex: 0 1 auto;
   align-items: center;
   min-width: 0;
-  border: 1px solid
-    var(
-      --clover-field-edge,
-      color-mix(
-        in srgb,
-        var(--clover-color-primary-muted, #26292b) 80%,
-        var(--clover-color-secondary, #fff)
-      )
-    );
+  border: 1px solid;
+  border-color: var(
+    --clover-field-edge,
+    color-mix(
+      in srgb,
+      var(--clover-color-primary-muted, #26292b) 80%,
+      var(--clover-color-secondary, #fff)
+    )
+  );
   border-radius: var(--clover-radius-pill, 2rem);
   background-color: var(--clover-color-control, #1a1d1e);
   box-shadow:
@@ -649,6 +649,10 @@ button.clover-template-document-download-button[aria-expanded="true"]
   padding: var(--clover-space-xs) var(--clover-space-s) 0;
 }
 
+.clover-template-document-download-menu .clover-download-status {
+  padding-inline: var(--clover-space-s);
+}
+
 .clover-template-document-download-menu .clover-download-link {
   display: block;
   padding: var(--clover-space-xs) var(--clover-space-s);
@@ -734,13 +738,17 @@ button.clover-template-document-sidebar-toggle:focus-visible {
 }
 
 /* Full screen, the template fills the screen. */
-.clover-template-document:is(:fullscreen, [data-fill-screen]) {
+.clover-template-document:is(
+  :fullscreen,
+  :-webkit-full-screen,
+  [data-fill-screen]
+) {
   height: 100%;
 }
 
 /* Right to left, the thumbnails' pane is on the right, and the glyph draws it there. */
-button.clover-template-document-sidebar-toggle svg:dir(rtl) {
-  scale: -1 1;
+button.clover-template-document-sidebar-toggle svg {
+  transform: scaleX(var(--clover-dir, 1));
 }
 
 /* ---------- panes ---------- */
@@ -927,7 +935,7 @@ button.clover-template-document-sidebar-toggle svg:dir(rtl) {
   bottom: var(--clover-inset);
   left: 50%;
   z-index: 3;
-  translate: -50% 0;
+  transform: translateX(-50%);
 }
 
 /*
@@ -946,7 +954,7 @@ button.clover-template-document-sidebar-toggle svg:dir(rtl) {
 
 .clover-template-document-lead > :first-child > :first-child > .clover-tip {
   inset-inline: 0 auto;
-  translate: none;
+  transform: translateX(var(--clover-tip-shift, 0px));
 }
 
 .clover-template-document-sidebar[hidden] {
@@ -1088,10 +1096,14 @@ button.clover-template-document-sidebar-toggle svg:dir(rtl) {
   justify-content: center;
   box-sizing: border-box;
   height: min(
-    100cqh - var(--clover-template-document-gap) -
+    var(--clover-box-height, 100cqh) - var(--clover-template-document-gap) -
       var(--clover-template-document-between) -
       var(--clover-template-document-tease),
-    (100cqw - 2 * var(--clover-template-document-gap)) / var(--ratio)
+    (
+        var(--clover-box-width, 100cqw) - 2 *
+          var(--clover-template-document-gap)
+      ) /
+      var(--ratio)
   );
   padding-inline: var(--clover-template-document-gap);
 }
@@ -1102,7 +1114,7 @@ button.clover-template-document-sidebar-toggle svg:dir(rtl) {
  */
 .clover-template-document-sheet[data-fill] {
   height: calc(
-    100cqh - var(--clover-template-document-gap) -
+    var(--clover-box-height, 100cqh) - var(--clover-template-document-gap) -
       var(--clover-template-document-between) -
       var(--clover-template-document-tease)
   );
@@ -1321,7 +1333,9 @@ button.clover-template-document-live-play:focus-visible {
   > .clover-template-document-sheet {
   --clover-template-document-tease: 0px;
   align-items: center;
-  height: calc(100cqh - 2 * var(--clover-template-document-gap));
+  height: calc(
+    var(--clover-box-height, 100cqh) - 2 * var(--clover-template-document-gap)
+  );
 }
 
 .clover-template-document-sheets[data-single]
@@ -1329,7 +1343,11 @@ button.clover-template-document-live-play:focus-visible {
   > .clover-template-document-frame {
   height: min(
     100%,
-    (100cqw - 2 * var(--clover-template-document-gap)) / var(--ratio)
+    (
+        var(--clover-box-width, 100cqw) - 2 *
+          var(--clover-template-document-gap)
+      ) /
+      var(--ratio)
   );
 }
 
@@ -1379,14 +1397,19 @@ button.clover-template-document-live-play:focus-visible {
  * ring is, on the page's gray
  * ground, against which it keeps 3:1 and more on both sides (WCAG 1.4.11, 2.4.7), in
  * place of the Canvas's own ring inside its edge, a shadow, and in forced colors a border
- * and an outline. Opened as the full viewer, the view is the whole column, and the Canvas's
- * ring is its own again. The ring round the pictures needs `:has()`, so where a browser does
- * not read it (Chromium before 105, Firefox before 121), the Canvas keeps its own (N70).
+ * and an outline, or a PDF's, the same beside its pages (`Pdf.css`). Opened as the full
+ * viewer, the view is the whole column, and the Canvas's ring is its own again. The ring
+ * round the pictures needs `:has()`, so where a browser does not read it (Chromium before
+ * 105, Firefox before 121), the Canvas keeps its own (N70).
  */
 @supports selector(:has(*)) {
   .clover-template-document-column:not([data-expanded])
     .clover-template-document-live
-    .clover-canvas-viewport:focus-visible::after {
+    .clover-canvas-viewport:focus-visible::after,
+  .clover-template-document-column:not([data-expanded])
+    .clover-template-document-live
+    .clover-canvas-viewport:focus-visible
+    ~ .clover-pdf-ring::after {
     border: 0;
     outline: none;
     box-shadow: none;
@@ -1419,6 +1442,16 @@ button.clover-template-document-live-play:focus-visible {
   display: block;
   height: 100%;
   min-width: 0;
+}
+
+/*
+ * As wide as its pages' own shapes, said on the frame too: an older browser gives it no
+ * width for a page that is no one picture (several images on it, or none), whose shape is
+ * its `aspect-ratio` alone, and so showed nothing there. A sound's holds a small picture.
+ */
+.clover-template-document-sheet:not([data-fill], [data-media="sound"])
+  > .clover-template-document-frame {
+  aspect-ratio: var(--ratio);
 }
 
 /*
@@ -1483,9 +1516,11 @@ button.clover-template-document-live-play:focus-visible {
   flex: none;
   width: auto;
   height: auto;
-  max-width: calc(100cqw - 2 * var(--clover-template-document-gap));
+  max-width: calc(
+    var(--clover-box-width, 100cqw) - 2 * var(--clover-template-document-gap)
+  );
   max-height: calc(
-    100cqh - 2 * var(--clover-template-document-gap) -
+    var(--clover-box-height, 100cqh) - 2 * var(--clover-template-document-gap) -
       var(--clover-template-document-tease)
   );
 }
@@ -1529,19 +1564,19 @@ button.clover-template-document-live-play:focus-visible {
 }
 
 /*
- * Among the pages, the Canvas's own controls (its information, where a Canvas has some)
- * at the column's top start, after the template's, and the boxes they open hanging from
- * there (Mat, 2026-11-09: "put this on the left"): from where the template's end
- * (`--clover-template-document-lead-end`, measured by `Document.tsx`), else the
- * Canvas's inset. Right to left, mirrored. In the full viewer they are where the Canvas
- * puts them, at its top end, the view's among them, as in Default (Mat, 2026-11-10:
- * "don't try it different than how we align it in default viewer").
+ * Among the pages, the Canvas's own controls at the column's top start, after the
+ * template's, and the menus they open hanging from there (Mat, 2026-11-09: "put this on
+ * the left"): from where the template's end (`--clover-template-document-lead-end`,
+ * measured by `Document.tsx`), else the Canvas's inset. Right to left, mirrored. In the
+ * full viewer they are where the Canvas puts them, at its top end, the view's among them,
+ * as in Default (Mat, 2026-11-10: "don't try it different than how we align it in default
+ * viewer").
  */
 .clover-template-document-column:not([data-expanded])
   .clover-template-document-body
   .clover-canvas
   > .clover-canvas-controls[data-fit] {
-  left: var(
+  inset-inline-start: var(
     --clover-template-document-lead-end,
     var(--clover-canvas-controls-inset)
   );
@@ -1551,34 +1586,12 @@ button.clover-template-document-live-play:focus-visible {
 .clover-template-document-column:not([data-expanded])
   .clover-template-document-body
   .clover-canvas
-  > :is(.clover-canvas-caption, .clover-canvas-menu) {
-  right: auto;
-  left: var(
-    --clover-template-document-lead-end,
-    var(--clover-canvas-controls-inset)
-  );
-}
-
-.clover-template-document-column:not([data-expanded])
-  .clover-template-document-body
-  .clover-canvas
-  > .clover-canvas-controls[data-fit]:dir(rtl) {
-  right: var(
-    --clover-template-document-lead-end,
-    var(--clover-canvas-controls-inset)
-  );
-  left: var(--clover-canvas-controls-inset);
-}
-
-.clover-template-document-column:not([data-expanded])
-  .clover-template-document-body
-  .clover-canvas
-  > :is(.clover-canvas-caption, .clover-canvas-menu):dir(rtl) {
-  right: var(
-    --clover-template-document-lead-end,
-    var(--clover-canvas-controls-inset)
-  );
-  left: auto;
+  > .clover-canvas-menu {
+  inset-inline: var(
+      --clover-template-document-lead-end,
+      var(--clover-canvas-controls-inset)
+    )
+    auto;
 }
 
 /*
@@ -1592,21 +1605,10 @@ button.clover-template-document-live-play:focus-visible {
   .clover-template-document-body
   .clover-canvas
   > .clover-canvas-controls[data-fit] {
-  left: var(
+  inset-inline-start: var(
     --clover-template-document-lead-end,
     var(--clover-canvas-controls-inset)
   );
-}
-
-.clover-template-document-column[data-expanded]
-  .clover-template-document-body
-  .clover-canvas
-  > .clover-canvas-controls[data-fit]:dir(rtl) {
-  right: var(
-    --clover-template-document-lead-end,
-    var(--clover-canvas-controls-inset)
-  );
-  left: var(--clover-canvas-controls-inset);
 }
 
 /*
@@ -1627,19 +1629,14 @@ button.clover-template-document-live-play:focus-visible {
   position: absolute;
   z-index: 3;
   top: var(--clover-inset);
-  right: var(--clover-inset);
+  inset-inline-end: var(--clover-inset);
   display: flex;
   gap: var(--clover-space-xs);
 }
 
-.clover-template-document-map-actions:dir(rtl) {
-  right: auto;
-  left: var(--clover-inset);
-}
-
 /* Right to left, the aside is at the start: the glyphs point the other way. */
-.clover-template-document-map-actions:dir(rtl) svg {
-  scale: -1 1;
+.clover-template-document-map-actions svg {
+  transform: scaleX(var(--clover-dir, 1));
 }
 
 /*
@@ -1756,22 +1753,11 @@ button.clover-template-document-live-play:focus-visible {
  * the Canvas, or in the Body where a renderer of the page's shows the view, all else in
  * the Body under it.
  */
-.clover-template-document-main[data-map]:has(
-    > .clover-inset-host
-      > .clover-template-document-map
-      > .clover-geomap:is([data-status="ready"], [data-status="error"])
-  )
-  .clover-template-document-column,
-.clover-template-document-main[data-map]:has(
-    .clover-geomap:is([data-status="ready"], [data-status="error"])
-  )
+.clover-template-document-main[data-map][data-map-in]
+  .clover-template-document-column:not([data-expanded]),
+.clover-template-document-main[data-map][data-map-in]
   .clover-template-document-view,
-.clover-template-document-main[data-map]:has(
-    :is(.clover-canvas, .clover-body)
-      > .clover-inset-host
-      > .clover-template-document-map
-      > .clover-geomap:is([data-status="ready"], [data-status="error"])
-  )
+.clover-template-document-main[data-map][data-map-in]
   .clover-template-document-live
   .clover-body {
   visibility: hidden;
@@ -1779,7 +1765,7 @@ button.clover-template-document-live-play:focus-visible {
 }
 
 /* The map in sight in what it covers (`Map.css` holds it out of sight until it has come in). */
-.clover-inset-host > .clover-template-document-map {
+.clover-inset-host > .clover-template-document-map[data-map-in] {
   visibility: visible;
 }
 
@@ -1824,25 +1810,26 @@ button.clover-template-document-live-play:focus-visible {
  * and wherever it sits (Mat, 2026-11-09: "this should always just stay here. do not move
  * it to other items"), by how far the column's top is from the Canvas's
  * (`--clover-template-document-cut`, set at rest by `Sheets`), and with them what hangs
- * from them (its menus, its information and the place), and a navigator: so the Canvas
+ * from them (its menus and the place), and a navigator: so the Canvas
  * draws past its own box there, which its viewport, clipped itself, never does. The
  * figure clips in its own inline style, which only `!important` outweighs. Full
- * screen, the whole screen.
+ * screen, the whole screen (in an `:is()`, for Safari before 16.4: `Canvas.css`).
  */
 .clover-template-document-body
-  .clover-canvas:not(:fullscreen, [data-fill-screen]) {
+  .clover-canvas:not(
+    :is(:fullscreen, :-webkit-full-screen, [data-fill-screen])
+  ) {
   overflow: visible !important;
 }
 
 .clover-template-document-body
-  .clover-canvas:not(:fullscreen, [data-fill-screen])
+  .clover-canvas:not(:is(:fullscreen, :-webkit-full-screen, [data-fill-screen]))
   > :is(
     .clover-canvas-controls,
     .clover-canvas-navigator,
-    .clover-canvas-menu,
-    .clover-canvas-caption
+    .clover-canvas-menu
   ) {
-  translate: 0 var(--clover-template-document-cut, 0px);
+  transform: translateY(var(--clover-template-document-cut, 0px));
 }
 
 /*
@@ -1852,15 +1839,22 @@ button.clover-template-document-live-play:focus-visible {
  * should extend overlay over other adjacent canvases"), the column clipping it. Its
  * viewport and hotspots' layer clip in their own inline styles, which only `!important`
  * outweighs. The full viewer keeps them clipped, so focus on a hotspot out of view
- * never scrolls the column under it.
+ * never scrolls the column under it. A PDF's view clips always: its pages scroll in it, and
+ * none of them is to run down over the sheets below.
  */
 .clover-template-document-column:not([data-expanded])
   .clover-template-document-body
-  .clover-canvas:not(:fullscreen, [data-fill-screen])
+  .clover-canvas:not(
+    .clover-pdf,
+    :is(:fullscreen, :-webkit-full-screen, [data-fill-screen])
+  )
   > .clover-canvas-viewport,
 .clover-template-document-column:not([data-expanded])
   .clover-template-document-body
-  .clover-canvas:not(:fullscreen, [data-fill-screen])
+  .clover-canvas:not(
+    .clover-pdf,
+    :is(:fullscreen, :-webkit-full-screen, [data-fill-screen])
+  )
   > .clover-canvas-viewport
   > .clover-canvas-overlays {
   overflow: visible !important;
@@ -1879,6 +1873,21 @@ button.clover-template-document-live-play:focus-visible {
 .clover-template-document-column[data-expanded] .clover-template-document-live {
   z-index: 2;
   background-color: var(--clover-color-secondary-muted, #e6e8eb);
+}
+
+/*
+ * A PDF's last page ends clear of the way back and the pager over the view's foot, as its
+ * first starts clear of the controls over its top (`PdfView`), and a link in it that takes
+ * focus is never under them (WCAG 2.4.11).
+ */
+.clover-template-document-column[data-expanded]
+  .clover-pdf
+  > .clover-canvas-viewport {
+  --clover-template-document-foot: calc(
+    var(--clover-inset) + var(--clover-control) + var(--clover-space-s)
+  );
+  padding-block-end: var(--clover-template-document-foot);
+  scroll-padding-block-end: var(--clover-template-document-foot);
 }
 
 /*
@@ -1915,7 +1924,7 @@ button.clover-template-document-live-play:focus-visible {
  */
 .clover-template-document-live[data-moved]:not(:focus-within)
   .clover-canvas
-  > :not(.clover-canvas-controls, .clover-canvas-menu, .clover-canvas-caption) {
+  > :not(.clover-canvas-controls, .clover-canvas-menu) {
   opacity: 0;
   pointer-events: none;
 }
@@ -2012,17 +2021,13 @@ button.clover-template-document-live-play:focus-visible {
   position: absolute;
   top: var(--clover-inset);
   inset-inline-start: -1.5px;
-  translate: -50%;
-}
-
-.clover-template-document-spine:dir(rtl) > * {
-  translate: 50%;
+  transform: translateX(calc(-50% * var(--clover-dir, 1)));
 }
 
 /* Its far end, as round as the control is tall, past the bar's middle. */
 .clover-template-document-spine[data-for="sidebar"] > * {
   inset-inline: auto calc(1.5px - var(--clover-control) / 2);
-  translate: none;
+  transform: none;
 }
 
 /*
@@ -2093,7 +2098,7 @@ button.clover-template-document-live-play:focus-visible {
   top: 50%;
   bottom: auto;
   inset-inline: calc(100% + var(--clover-space-xs)) auto;
-  translate: 0 -50%;
+  transform: translate(var(--clover-tip-shift, 0px), -50%);
 }
 
 .clover-template-document
@@ -2128,7 +2133,7 @@ button.clover-template-document-live-play:focus-visible {
   z-index: 4;
   bottom: calc(100% + var(--clover-space-xs));
   left: 50%;
-  translate: -50% 0;
+  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   gap: var(--clover-space-2xs);

@@ -52,6 +52,7 @@ const meta: MetaRecord = {
   canvas: "Canvas",
   timeline: "Timeline",
   scene: "Scene",
+  pdf: "Pdf",
   items: "Items",
   panel: "Panel",
   annotations: "Annotations",

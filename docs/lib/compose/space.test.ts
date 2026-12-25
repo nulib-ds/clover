@@ -1309,7 +1309,7 @@ describe("spaced", () => {
       const held = laid({ parts: [title, node] }).parts.at(-1)!;
       return heightOf(held.children![0]);
     };
-    for (const name of ["Body", "Canvas", "Timeline", "Scene"])
+    for (const name of ["Body", "Canvas", "Timeline", "Scene", "Pdf"])
       for (const height of [500, "500px", "70vh", "min(70vh, 40rem)"])
         expect(heightIn(box({ height }, part(name))), name).toBe("100%");
     const view = part("Canvas");

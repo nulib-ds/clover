@@ -9,6 +9,13 @@ type Json = Record<string, any>;
  * annotations.
  */
 
+/**
+ * Whether a resource is one Clover shows as a view, an item of its Manifest that others
+ * paint on: a Canvas, or Presentation 4's Timeline or Scene.
+ */
+export const isContainer = (resource: Json | null | undefined): boolean =>
+  ["Canvas", "Timeline", "Scene"].includes(resource?.type);
+
 /** Presentation 4's groups of several targets (or bodies), each item one of its own. */
 export const GROUPS = ["Independents", "Composite", "List"];
 
@@ -32,14 +39,24 @@ export function isPainting(annotation: Json | undefined): boolean {
   );
 }
 
+/** The annotations that paint a container, page by page, in painting order. */
+export const paintingsOf = (container: Json | null | undefined): Json[] =>
+  (asArray(container?.items) as Json[])
+    .flatMap((page) => asArray(page?.items) as Json[])
+    .filter(isPainting);
+
 /**
  * A `SpecificResource`'s `ImageApiSelector`: the part of its source it shows (`region`,
- * Cookbook 0299) and how it is turned (`rotation`, 0040), as the Image API writes them.
+ * Cookbook 0299) and how it is turned (`rotation`, 0040), as the Image API writes them. A
+ * `region` that is no text names no part, so all of the source is shown.
  */
 export function imageApiSelector(
   body: Json | undefined,
 ): { region?: string; rotation?: string | number } | undefined {
-  return (asArray(body?.selector) as Json[]).find(
+  const selector = (asArray(body?.selector) as Json[]).find(
     (each) => each?.type === "ImageApiSelector",
   );
+  return selector && typeof selector.region !== "string"
+    ? { rotation: selector.rotation }
+    : selector;
 }

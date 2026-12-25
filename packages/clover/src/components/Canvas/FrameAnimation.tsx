@@ -27,7 +27,7 @@ import { Tip } from "../../ui/Tip";
 import { visuallyHidden } from "../../ui/visuallyHidden";
 import { useBarHeight } from "./media/useBarHeight";
 import { imageSource, resolveThumbnail } from "../../core/thumbnail";
-import type { CloverRequest } from "../../core/request";
+import { type CloverRequest, requestKey } from "../../core/request";
 import { useOptionalClover } from "../../react/context";
 import { TransportButton } from "./media/TransportButton";
 import type { CanvasRenderer } from "../../lib/renderer";
@@ -152,7 +152,9 @@ function useFrameImages(
     return () => {
       live = false;
     };
-  }, [frames, request]);
+    // By what the request says, as a page may write it anew at every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frames, requestKey(request)]);
   return images;
 }
 

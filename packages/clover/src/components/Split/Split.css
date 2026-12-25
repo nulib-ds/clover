@@ -68,17 +68,19 @@
 /*
  * By its margin as far as its width and the bars beside it, where the pane across has
  * all the room it will have and the pane is out of sight; what hangs over its edge goes
- * the rest of the way by its own `translate` (`--clover-split-beyond`), so the pane
- * across never grows past that room and back as it shuts (`slide`, `shutting.ts`). Never
- * the pane's: a `translate` would make it a stacking context, and the bar would paint
- * over what hangs (Mat, 2026-12-12: "it should stay on top").
+ * the rest of the way by its own `transform` (`--clover-split-beyond`), before any a page
+ * gave it (`--clover-split-own`), so the pane across never grows past that room and back
+ * as it shuts (`slide`, `shutting.ts`). Never the pane's: a `transform` would make it a
+ * stacking context, and the bar would paint over what hangs (Mat, 2026-12-12: "it should
+ * stay on top").
  */
 .clover-split-pane[data-shutting="right"] {
   margin-right: calc(-1 * var(--clover-split-past, 0px));
 }
 
 .clover-split-pane[data-shutting="right"] > [data-split-hangs] {
-  translate: var(--clover-split-beyond, 0px) 0;
+  transform: translateX(var(--clover-split-beyond, 0px))
+    var(--clover-split-own,);
 }
 
 .clover-split-pane[data-shutting="left"] {
@@ -86,7 +88,8 @@
 }
 
 .clover-split-pane[data-shutting="left"] > [data-split-hangs] {
-  translate: calc(-1 * var(--clover-split-beyond, 0px)) 0;
+  transform: translateX(calc(-1 * var(--clover-split-beyond, 0px)))
+    var(--clover-split-own,);
 }
 
 /*
@@ -94,14 +97,15 @@
  * measures its own width), with no side pane left to float over the others, they share
  * its width, each in proportion to the room it needs (`--clover-split-share`, inline),
  * so none runs past the Split and none is left with nothing. Their minimums are given up
- * (inline), and the bars go, with no size left to set. A Split never stacks its panes.
+ * (inline), and the bars go, with no size left to set, one that has focus once it has moved
+ * on (WCAG 2.4.3). A Split never stacks its panes.
  */
 .clover-split[data-tight] > .clover-split-pane:not([data-float="over"]) {
   flex: var(--clover-split-share, 1) 1 0%;
   max-width: none;
 }
 
-.clover-split[data-tight] > .clover-split-handle {
+.clover-split[data-tight] > .clover-split-handle:not(:focus) {
   display: none;
 }
 
@@ -139,10 +143,10 @@
  * dragged back off (`useDragToClose`), 3px wide and as tall as a control (Mat,
  * 2026-10-31: the close button's height), and its shadow falls on what it covers. A
  * sideways drag is its own, not the page's; up and down still scroll it. Which edge is
- * inner its side says, and the page's direction: `--clover-split-inner` (`left` or
- * `right`), and its shadow's way along the row, `--clover-split-toward` (-1 or 1). Where
- * it waits, off its edge, `xl` past it (`--clover-split-out`), so its close button and its
- * shadow go out of sight with it; a drag let go goes there too (`dragToClose.ts`).
+ * inner its side says, and the page's direction: the way to what it covers, for the grip
+ * and the shadow, is `--clover-split-toward` (-1 or 1). Where it waits, off its edge, `xl`
+ * past it (`--clover-split-out`), so its close button and its shadow go out of sight with
+ * it; a drag let go goes there too (`dragToClose.ts`).
  * Never wider than the Split less a strip of what it covers (Mat, 2026-11-11: "the right
  * panel seems to overtake the full container"), the strip as wide as a control the inset
  * in from that edge (Document's thumbnails' toggle, a Body's controls) and, `xs` clear of
@@ -151,9 +155,10 @@
  */
 .clover-split-pane[data-float="over"],
 .clover-template-panes[data-panel="over"] > .clover-template-drawer {
-  --clover-split-inner: left;
-  --clover-split-toward: -1;
-  --clover-split-out: translateX(calc(100% + var(--clover-space-xl)));
+  --clover-split-toward: calc(-1 * var(--clover-dir, 1));
+  --clover-split-out: translateX(
+    calc(-1 * var(--clover-split-toward) * (100% + var(--clover-space-xl)))
+  );
   --clover-grip: color-mix(
     in srgb,
     var(--clover-color-primary-muted, #26292b) 30%,
@@ -173,11 +178,16 @@
   max-width: none;
   max-height: none;
   border-inline-start: 1px solid var(--clover-color-secondary-muted, #e6e8eb);
-  background:
-    linear-gradient(var(--clover-grip), var(--clover-grip)) no-repeat
-      var(--clover-split-inner) var(--clover-space-2xs) center / 3px
-      var(--clover-control),
-    var(--clover-color-secondary, #fff);
+  /* `2xs` in from its inner edge. */
+  background: linear-gradient(var(--clover-grip), var(--clover-grip)) no-repeat
+    calc(50% + var(--clover-split-toward) * (50% - var(--clover-space-2xs)))
+    center / 3px var(--clover-control);
+  /*
+   * Its ground, by itself: a browser that can't mix the grip's color (`color-mix()`:
+   * Chrome's from 111, Firefox's from 113, Safari's from 16.2) drops the grip, and with it
+   * would the ground, the pane's words then over what it covers (WCAG 1.4.3).
+   */
+  background-color: var(--clover-color-secondary, #fff);
   box-shadow: calc(var(--clover-split-toward) * var(--clover-space-s)) 0
     var(--clover-space-l) rgb(0 0 0 / 0.12);
   touch-action: pan-y;
@@ -196,31 +206,14 @@
   overflow-y: auto;
 }
 
-.clover-split-pane[data-float="over"]:dir(rtl),
-.clover-template-panes[data-panel="over"] > .clover-template-drawer:dir(rtl) {
-  --clover-split-inner: right;
-  --clover-split-toward: 1;
-  --clover-split-out: translateX(calc(-100% - var(--clover-space-xl)));
-}
-
 /* From the start: its inner edge on the right, the left right to left. */
 .clover-split-pane[data-float="over"][data-side="start"],
 .clover-template-panes[data-panel="over"]
   > .clover-template-drawer[data-side="start"] {
-  --clover-split-inner: right;
-  --clover-split-toward: 1;
-  --clover-split-out: translateX(calc(-100% - var(--clover-space-xl)));
+  --clover-split-toward: var(--clover-dir, 1);
   inset-inline: 0 auto;
   border-inline-start: 0;
   border-inline-end: 1px solid var(--clover-color-secondary-muted, #e6e8eb);
-}
-
-.clover-split-pane[data-float="over"][data-side="start"]:dir(rtl),
-.clover-template-panes[data-panel="over"]
-  > .clover-template-drawer[data-side="start"]:dir(rtl) {
-  --clover-split-inner: left;
-  --clover-split-toward: -1;
-  --clover-split-out: translateX(calc(100% + var(--clover-space-xl)));
 }
 
 .clover-split-pane[data-float="over"][data-open="true"],
@@ -300,7 +293,7 @@
   top: calc(100% + var(--clover-space-xs));
   bottom: auto;
   inset-inline: 0 auto;
-  translate: none;
+  transform: translateX(var(--clover-tip-shift, 0px));
 }
 
 .clover-split-edge > button > .clover-tip::before,
@@ -379,7 +372,8 @@
  * script has caught up (the second where `:has()` is read). Where its pane has no room
  * to give or take, or neither pane beside it has a size (`data-still`), it keeps its
  * place in the row, so the panes never shift as it comes and goes, out of sight and out
- * of reach of a pointer, the keyboard and assistive technology.
+ * of reach of a pointer, the keyboard and assistive technology: once focus on it has moved
+ * on, as it would fall to the page (WCAG 2.4.3).
  */
 .clover-split-pane:is([hidden], [data-float="over"]) + .clover-split-handle {
   display: none;
@@ -391,7 +385,7 @@
   display: none;
 }
 
-.clover-split-handle[data-still] {
+.clover-split-handle[data-still]:not(:focus) {
   visibility: hidden;
 }
 
@@ -409,7 +403,7 @@
   inset-inline: -1.5px;
   top: 50%;
   height: var(--clover-space-xl);
-  translate: 0 -50%;
+  transform: translateY(-50%);
   border-radius: var(--clover-radius, 3px);
   background-color: var(--clover-color-primary-muted, #26292b);
   transition: background-color 150ms;

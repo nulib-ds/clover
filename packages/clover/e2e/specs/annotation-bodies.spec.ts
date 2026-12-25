@@ -180,7 +180,9 @@ for (const how of ["react", "element"] as const) {
     await open(page, how);
     const canvas = page.locator("figure.clover-canvas");
     const spot = canvas.locator(".clover-canvas-annotation").first();
-    if (!isMobile) await spot.hover();
+    // On a phone, where no pointer rests on it, as a keyboard shows it.
+    if (isMobile) await spot.locator("input").focus();
+    else await spot.hover();
     await evenly(spot.locator("> .clover-tip"));
     await canvas.getByRole("button", { name: "Annotations" }).click();
     await evenly(

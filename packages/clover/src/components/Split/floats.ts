@@ -6,6 +6,7 @@
  * themselves, so a Body or a Panel outside a Split carries no more than this, and a
  * Split handed a layout's own drawers loads no rules at all (`ownFloating.ts`).
  */
+import type { following } from "./useFollowFocus";
 
 /**
  * What a pane says of floating (`SplitPane`'s `float`): `true` where the panes do not fit
@@ -38,6 +39,8 @@ export interface Floater {
   panel: boolean;
   setOpen(open: boolean): void;
   close(): void;
+  /** Its Panel has nothing left to show: it goes, where it holds nothing else, focus to the Body. */
+  leave(body: HTMLElement | null): void;
   /** The wash beside it: its element, for the drag that fades it. */
   scrim: { current: HTMLDivElement | null };
 }
@@ -103,7 +106,7 @@ export class Floats {
   /** Measures again, once a Split has attached (`floating.ts`). */
   arrange: (() => void) | null = null;
   /** One follow for all its drawers (`useFollowFocus`): a later one takes over. */
-  follow: ((find: () => HTMLElement | null | undefined) => void) | null = null;
+  follow: ReturnType<typeof following>["to"] | null = null;
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);

@@ -11,6 +11,7 @@ export {
   coveredBy,
   handOver,
   into,
+  isBare,
   keepClearOfBar,
   onOwnClose,
 } from "./floating";

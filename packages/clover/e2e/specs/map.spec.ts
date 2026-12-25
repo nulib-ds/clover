@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 
 import { expect, type Page, test } from "@playwright/test";
 
-import { manifestOf, openPanel, serveIIIF } from "./fixtures";
+import { eased, manifestOf, openPanel, serveIIIF } from "./fixtures";
 
 const axePath = createRequire(__filename).resolve("axe-core/axe.min.js");
 
@@ -139,6 +139,7 @@ test("axe: no serious or critical violations on a map and its places", async ({
 }) => {
   await open(page, `/?scene=map&content=${PLACES}`);
   await page.addScriptTag({ path: axePath });
+  await eased(page);
   const violations = await page.evaluate(async () => {
     const result = await (window as any).axe.run(document, {
       resultTypes: ["violations"],
@@ -301,6 +302,7 @@ test("in the Viewer, a place pressed in About opens the map in its box over the 
   await expect(box.locator(".clover-geomap-popup")).toHaveCount(0);
   // About's places and the map over the Body: no serious or critical violations.
   await page.addScriptTag({ path: axePath });
+  await eased(page);
   const violations = await page.evaluate(async () => {
     const result = await (window as any).axe.run(
       { include: [[".clover-about-places"], ['[id^="place-asked-"]']] },
@@ -476,6 +478,7 @@ test("in Document, a place pressed in About shows the map over the pages, and gi
   expect(box.y - (zoomRow.y + zoomRow.height)).toBeLessThan(20);
   // About's places and the map over the pages: no serious or critical violations.
   await page.addScriptTag({ path: axePath });
+  await eased(page);
   const violations = await page.evaluate(async () => {
     const result = await (window as any).axe.run(
       {

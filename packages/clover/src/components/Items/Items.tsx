@@ -9,6 +9,7 @@ import React, {
 import { Caret } from "../../ui/Caret";
 import { useUniqueId } from "../../ui/useUniqueId";
 
+import { unloadablePart } from "../Body/BodyAlert";
 import { ItemFigure, type ItemSecondary } from "./Item";
 import type { Steps } from "./Position";
 import type { PagerProps } from "./PagerLayout";
@@ -45,6 +46,7 @@ import {
   highContrastProps,
   useHighContrast,
 } from "../../hooks/useHighContrast";
+import { hasFocus, useKeptFocus } from "../../hooks/useKeptFocus";
 
 /**
  * A scrolling row of thumbnails (`slider`), a column, a wrapping grid, a grid whose
@@ -192,7 +194,9 @@ export type Forwarded = { forwardedRef: React.ForwardedRef<HTMLElement> };
  * Items of a resource it loads itself, or of a list it is handed, outside a Root: its own
  * chunk, so the templates, whose Items are always in one, never carry it.
  */
-const StandaloneItems = lazy(() => import("./StandaloneItems"));
+const StandaloneItems = lazy(() =>
+  import("./StandaloneItems").catch(unloadablePart),
+);
 
 /**
  * Inside a Root: its views, its Collection's members, a content state's targets, or an
@@ -575,8 +579,8 @@ function DrawnItems({
     if (!masonry || !box) return;
     let release: (() => void) | undefined;
     let live = true;
-    void import("./masonry").then(({ attachMasonry }) => {
-      if (live) release = attachMasonry(box);
+    void import("./masonry").then((module) => {
+      if (live) release = module.attachMasonry(box);
     });
     return () => {
       live = false;
@@ -617,28 +621,15 @@ function DrawnItems({
 
   /*
    * New items replace the options, and the one in focus goes with them: entering a nested
-   * Collection lists its members. Whether focus is among the options is read as each
-   * render begins, while the old ones are still there. If it was, and focus has fallen to
-   * the page, it goes to the new tab stop: the selected option, else the first
-   * (WCAG 2.4.3).
+   * Collection lists its members. Focus that was among them goes to the new tab stop: the
+   * selected option, else the first (WCAG 2.4.3). Only new items: a new selection among the
+   * same ones keeps focus where it is.
    */
-  const hadFocus = useRef(false);
-  hadFocus.current = Boolean(
-    listRef.current?.contains(listRef.current.ownerDocument.activeElement),
+  useKeptFocus([items], hasFocus(listRef.current), () =>
+    listRef.current?.querySelector<HTMLElement>(
+      `[data-track-index="${Math.max(0, selected)}"]`,
+    ),
   );
-  useEffect(() => {
-    const list = listRef.current;
-    if (!list || !hadFocus.current) return;
-    const { activeElement, body } = list.ownerDocument;
-    if (activeElement && activeElement !== body) return;
-    list
-      .querySelector<HTMLElement>(
-        `[data-track-index="${Math.max(0, selected)}"]`,
-      )
-      ?.focus();
-    // Only new items: a new selection among the same ones keeps focus where it is.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items]);
 
   /*
    * Keep the selection in view: at once on arrival, smoothly after. A slider's scrolling
@@ -722,7 +713,8 @@ function DrawnItems({
             ? "column"
             : undefined,
         margin: 0,
-        padding: 0,
+        // The strip's edge would cut off the browser's own focus ring (WCAG 2.4.7).
+        padding: "var(--clover-ring-room, 6px)",
         listStyle: "none",
       }
     : undefined;

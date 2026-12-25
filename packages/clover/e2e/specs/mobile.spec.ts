@@ -113,7 +113,7 @@ test("the transport's bar wraps onto two rows, every control in the Body", async
     // Where the layout puts each piece, not its tuck while faded (`Canvas.css`).
     shown.forEach((child) => {
       child.style.transition = "none";
-      child.style.translate = "none";
+      child.style.transform = "none";
     });
     // A row's parts are centered on one line.
     const rows = new Set(
@@ -166,7 +166,11 @@ async function slowFingerDrag(page: Page, selector: string, dx: number) {
   );
   const cdp = await page.context().newCDPSession(page);
   const moved = () =>
-    pane.evaluate((node) => Math.abs(parseFloat(node.style.translate) || 0));
+    pane.evaluate((node) =>
+      Math.abs(
+        parseFloat(node.style.transform.replace("translateX(", "")) || 0,
+      ),
+    );
   // About 175px a second, slow enough that a browser takes the gesture if it may.
   const STEPS = 20;
   let farthest = 0;

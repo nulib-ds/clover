@@ -1,4 +1,4 @@
-import { useLayoutEffect } from "react";
+import { useIsomorphicLayoutEffect } from "../hooks/useIsomorphicLayoutEffect";
 
 /** Below the cluster, the least height a popup is put in: a few lines to read. */
 const BELOW_MIN = 112;
@@ -20,7 +20,7 @@ const BESIDE_MIN = 128;
  * beside it, from the top (`data-popups="beside"` on the Canvas).
  */
 export function useClusterReach(cluster: HTMLElement | null) {
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const canvas = cluster?.closest<HTMLElement>(".clover-canvas");
     if (!cluster || !canvas) return;
     // The playback controls, as last measured.
@@ -30,6 +30,8 @@ export function useClusterReach(cluster: HTMLElement | null) {
         ":scope > .clover-canvas-media > .clover-canvas-transport",
       );
     const write = (gone = false) => {
+      // That it has one, for what keeps clear of it (`Canvas.css`).
+      canvas.toggleAttribute("data-cluster", !gone);
       let start = cluster.offsetWidth;
       let bottom = 0;
       for (const control of gone ? [] : Array.from(cluster.children)) {

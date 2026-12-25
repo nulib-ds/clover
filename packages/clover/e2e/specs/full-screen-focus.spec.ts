@@ -15,6 +15,7 @@ import { ELEMENTS_URL } from "./split-reader";
 const BOOK = "https://fixtures.test/0009-book-1.json";
 const MODEL = "https://fixtures.test/0608-mvm-3d-v4.json";
 const SOUND = "https://fixtures.test/0002-mvm-audio.json";
+const PDF = "https://fixtures.test/views/tagged.json";
 // Cookbook 0283: its second Canvas paints nothing.
 const MISSING = "https://fixtures.test/0283-missing-image.json";
 // The docs' mock of a catalog, whose cover opens on a still.
@@ -124,6 +125,16 @@ const PLACES: Record<string, (page: Page) => Promise<unknown>> = {
       page,
       boxed(`<clover-scene iiif-content="${MODEL}"></clover-scene>`),
     ),
+  "a PDF in a Body in React": (page) =>
+    page.goto(`/?scene=composed&content=${PDF}`),
+  "a PDF in a <clover-body>": (page) =>
+    elements(
+      page,
+      `<clover-root iiif-content="${PDF}"><clover-body style="height: 60vh"></clover-body></clover-root>`,
+    ),
+  "a Pdf by itself in React": (page) => page.goto(`/?scene=pdf&content=${PDF}`),
+  "a <clover-pdf> by itself": (page) =>
+    elements(page, boxed(`<clover-pdf iiif-content="${PDF}"></clover-pdf>`)),
 };
 
 // The elements are one build, whichever React the harness has.
@@ -156,6 +167,18 @@ for (const screen of SCREENS) {
           await expect(exit(page)).toBeHidden();
           await expect(control(page)).toBeFocused();
         });
+
+      // A PDF says which page a key has gone to: in full screen, what is said outside it is not heard (4.1.3).
+      if (!/pdf/i.test(where)) return;
+      await enter(page);
+      await view(page).focus();
+      await page.keyboard.press("End");
+      await expect(
+        page
+          .locator('.clover-pdf > [role="status"]')
+          .and(page.locator(":is(:fullscreen, [data-fill-screen]) *")),
+      ).toHaveText("3 / 3");
+      await expect(view(page)).toBeFocused();
     });
   }
 

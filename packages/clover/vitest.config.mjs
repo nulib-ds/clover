@@ -1,4 +1,5 @@
 import { defineProject } from "vitest/config";
+import { withoutPdfJs } from "./build/pdfjs-stub.mjs";
 
 /**
  * The @nulib/clover test project: jsdom, relative imports only (no `src/*` alias). The
@@ -6,6 +7,7 @@ import { defineProject } from "vitest/config";
  */
 export default defineProject({
   esbuild: { jsx: "automatic" },
+  plugins: [withoutPdfJs()],
   test: {
     name: "clover",
     environment: "jsdom",

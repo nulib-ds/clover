@@ -125,6 +125,7 @@ describe("llms.txt's account of what Clover handles", () => {
       "video",
       "audio",
       "3d",
+      "pdf",
       "text",
     ]);
   });
@@ -339,6 +340,9 @@ describe("the guide the package carries", () => {
   const LEFT_OUT: Record<string, string> = {
     "./web-components/three":
       "a script with no types of its own: the README says when to load it",
+    "./pdf-worker.js":
+      "a script a page copies only where its policy refuses Clover's own: the README says so",
+    "./pdf-decoders.js": "copied with ./pdf-worker.js, which loads it",
     "./styles/*.css": "each part's own sheet, which its code loads",
     "./llms.txt": "the guide itself",
     "./package.json": "the package's own record",

@@ -10,6 +10,7 @@ const all = (on: boolean) => ({
   annotations: on,
   information: on,
   map: on,
+  open: on,
 });
 
 /** A template that keeps fewer, as Document's full viewer does: the view's alone. */
@@ -38,6 +39,27 @@ describe("bodyControls", () => {
     expect(bodyControls({ fullPage: false, map: true }, VIEW)).toEqual({
       ...VIEW,
       fullPage: false,
+    });
+  });
+
+  it("reads a PDF's Open as on where a template's own say nothing of it", () => {
+    const older = {
+      zoom: true,
+      fullPage: true,
+      rotation: true,
+      reset: true,
+      annotations: false,
+      information: false,
+      map: false,
+    };
+    expect(bodyControls({ fullPage: false }, older)).toEqual({
+      ...older,
+      fullPage: false,
+      open: true,
+    });
+    expect(bodyControls({ open: false }, older)).toEqual({
+      ...older,
+      open: false,
     });
   });
 

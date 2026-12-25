@@ -1,0 +1,379 @@
+---
+title: Pdf
+description: "Pdf shows a PDF's pages in one column. Use it by itself or within a wider interface, for reports, finding aids, theses, and other documents."
+---
+
+import { ViewerExample } from "docs/components/Clover4/ViewerDocs";
+import { ApiReference } from "docs/components/Clover4/ApiReference";
+import { PartHead } from "docs/components/Clover4/PartHead";
+import { LivePart } from "docs/components/Clover4/LiveExample";
+import { Measured } from "docs/components/Clover4/Measured";
+
+<div className="docs-title-row">
+
+# Pdf
+
+<PartHead part="Pdf" />
+
+</div>
+
+<div className="docs-lede">
+  Shows a PDF's pages in one column to scroll and zoom, with its words to
+  select, copy, and find. Use it by itself or within a wider interface, for
+  reports, finding aids, theses, and other documents.
+</div>
+
+<LivePart
+  part="Pdf"
+  resource="pdf"
+  knobs={[
+    {
+      prop: "style.height",
+      on: "box",
+      value: 560,
+      min: 240,
+      max: 800,
+      label: "Pdf height, in pixels",
+    },
+    { prop: "controls", value: true },
+    { prop: "collapseControls", value: "auto", options: ["auto", "always"] },
+  ]}
+  props={{ headingLevel: 2 }}
+/>
+
+## API reference
+
+Shows the PDF that a IIIF Canvas paints: the Canvas you hand it (`canvas`), or one it
+loads itself (`iiifContent`: a Manifest gives its first Canvas that paints a PDF). Inside a
+`Root`, given neither, it shows the Root's view when that is a PDF, and nothing when it
+isn't. [`Body`](/docs/body) and [`Canvas`](/docs/canvas) show a PDF in this view too.
+
+Give it a IIIF resource, never a PDF's own address. A PDF that a resource names in its
+`rendering` stays a link, which [`Download`](/docs/download) lists.
+
+<div data-code-flavor="react">
+
+It fills its parent, so give the parent a height.
+
+</div>
+
+<div data-code-flavor="web-components">
+
+It is as tall as `--clover-body-height`, `60vh` by default. Its `style` can give it another
+height.
+
+</div>
+
+Its pages open as wide as the view, one under another, and scroll with a wheel, one finger
+or the keys. With the view focused, the arrow keys, Page Up, Page Down, Home, End and Space
+scroll them, plus and minus zoom, and 0 resets the zoom.
+
+Its controls are in a row over the top of the pages: the page in view ("3 / 137"), zoom,
+Reset zoom and full screen, then Open and, where the Canvas has a summary or metadata,
+About. Open opens the PDF itself in a new tab, where the browser can save it, print it and
+fill in its forms.
+
+PDF.js, which reads the file, loads the first time a PDF comes near the window. Where the
+file's server [answers in ranges](#formats), the first page shows before the rest has come.
+Where the request has a `fetch` of your own, or its `credentials` are `"omit"`, the PDF shows
+once the whole file has. A PDF that can't be loaded shows a note that says so, with Open
+beside it.
+
+<ApiReference elements="clover-pdf">
+
+| Prop                   | Type                                                      | Default                      | Description                                                                                                                                                                                |
+| ---------------------- | --------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `iiifContent`          | `string \| object`                                        | —                            | A Canvas that paints a PDF, a Manifest, which gives its first, or a content state that names one: URL or JSON.                                                                             |
+| `canvas`               | `object`                                                  | The Root's view              | A Presentation 4 Canvas that paints a PDF, in place of `iiifContent`; [`toPresentation4()`](/docs/composing/helpers#iiif-resources) upgrades older ones.                                   |
+| `manifestId`           | `string`                                                  | —                            | The Manifest `canvas` is in, for `onContentStateChange` to name.                                                                                                                           |
+| `label`                | language map or `string`                                  | The PDF's title              | The view's accessible name. The PDF's title is its own label, else its Canvas's, its Manifest's or its file's name.                                                                        |
+| `language`             | `string`                                                  | The Root's, or the browser's | The language to read labels, summary and metadata in.                                                                                                                                      |
+| `headingLevel`         | `number`                                                  | `3`                          | The level of the PDF's first headings: one below the heading over it.                                                                                                                      |
+| `highContrast`         | `boolean`                                                 | `false`                      | Clover's higher-contrast mode: the accent kept to rings, outlines and marks, never under words or a glyph. Inside a `Root`, the Root's too; on wherever the system asks for more contrast. |
+| `placeholder`          | `boolean`                                                 | `true`                       | Open on the Canvas's `placeholderContainer`, where it has one.                                                                                                                             |
+| `controls`             | `boolean \| { zoom, fullPage, reset, information, open }` | `true`                       | All of Clover's controls, none, or all but those set `false`.                                                                                                                              |
+| `collapseControls`     | `"auto" \| "always"`                                      | `"auto"`                     | When zoom, Reset zoom and full screen collapse behind one button: only where the row can't hold them all, or always.                                                                       |
+| `controlButtons`       | `object`                                                  | —                            | Components of your own for `zoomIn`, `zoomOut`, `reset`, `fullPage`, `choice`, as [Canvas](/docs/canvas) takes them.                                                                       |
+| `options`              | `{ request? }`                                            | The Root's                   | `request`: credentials, headers and a `fetch` of your own, for the resource and its PDF.                                                                                                   |
+| `onContentStateChange` | `(state: { json, encoded }) => void`                      | —                            | The Canvas shown, within its Manifest, as a [content state](/docs/content-state). It carries no page, so scrolling leaves it as it is.                                                     |
+| `className`            | `string`                                                  | —                            | Added to `clover-canvas clover-pdf`, on its `figure`.                                                                                                                                      |
+| `children`             | `ReactNode`                                               | —                            | Your own controls, after Clover's.                                                                                                                                                         |
+
+</ApiReference>
+
+## Examples
+
+### In a Viewer
+
+The Viewer shows a Canvas that paints a PDF in this view.
+
+<ViewerExample
+  resource="/mocks/pdf/manifest.json"
+  height="30rem"
+  headingLevel={4}
+>
+
+```jsx
+<Viewer iiifContent="https://clover.iiif.library.northwestern.edu/mocks/pdf/manifest.json" />
+```
+
+</ViewerExample>
+
+### Under a heading
+
+A tagged PDF brings its headings with it. Set `headingLevel` one below the heading the view
+sits under, so the page's outline runs on into the PDF's.
+
+```jsx {4}
+<h1>Science and the public</h1>
+<div style={{ height: "40rem" }}>
+  <Clover.Pdf
+    headingLevel={2}
+    iiifContent="https://clover.iiif.library.northwestern.edu/mocks/pdf/manifest.json"
+  />
+</div>
+```
+
+```html twin {3}
+<h1>Science and the public</h1>
+<clover-pdf
+  heading-level="2"
+  iiif-content="https://clover.iiif.library.northwestern.edu/mocks/pdf/manifest.json"
+  style="height: 40rem"
+></clover-pdf>
+```
+
+### Choosing its controls
+
+Give `controls` an object to leave some of them out, Open here.
+
+```jsx {4}
+<div style={{ height: "40rem" }}>
+  <Clover.Pdf
+    iiifContent="https://clover.iiif.library.northwestern.edu/mocks/pdf/manifest.json"
+    controls={{ open: false }}
+  />
+</div>
+```
+
+```html twin {8}
+<clover-pdf
+  iiif-content="https://clover.iiif.library.northwestern.edu/mocks/pdf/manifest.json"
+  style="height: 40rem"
+></clover-pdf>
+
+<script type="module">
+  const pdf = document.querySelector("clover-pdf");
+  pdf.controls = { open: false };
+</script>
+```
+
+### Pdf or Body
+
+In a layout, place [`Body`](/docs/body). It shows whatever the Root's view is, and a PDF in
+this same view. It also has a height of its own, takes your renderers, and shows that the
+resource is loading.
+
+A `Pdf` in a `Root` shows nothing while the view isn't a PDF, nor while the first resource
+loads. Where a layout is only for PDFs, place
+[`Status`](/docs/composing/glossary#ui-components) with it, which says that the resource
+is loading, or what went wrong.
+
+```jsx
+<Clover.Root iiifContent="https://clover.iiif.library.northwestern.edu/mocks/pdf/manifest.json">
+  <Clover.Label as="h2" />
+  <Clover.Status />
+  <div style={{ height: "40rem" }}>
+    <Clover.Pdf />
+  </div>
+</Clover.Root>
+```
+
+```html twin
+<clover-root
+  iiif-content="https://clover.iiif.library.northwestern.edu/mocks/pdf/manifest.json"
+>
+  <clover-label as="h2"></clover-label>
+  <clover-status></clover-status>
+  <clover-pdf style="height: 40rem"></clover-pdf>
+</clover-root>
+```
+
+## Formats
+
+Clover knows a PDF by its `format`, `application/pdf`. IIIF has no `type` for one, so a
+publisher's own choice will do, as `Text` does here:
+
+```json {15-19}
+{
+  "id": "https://example.org/report/canvas/1",
+  "type": "Canvas",
+  "width": 595,
+  "height": 842,
+  "items": [
+    {
+      "id": "https://example.org/report/canvas/1/page",
+      "type": "AnnotationPage",
+      "items": [
+        {
+          "id": "https://example.org/report/canvas/1/painting",
+          "type": "Annotation",
+          "motivation": "painting",
+          "body": {
+            "id": "https://example.org/report.pdf",
+            "type": "Text",
+            "format": "application/pdf"
+          },
+          "target": "https://example.org/report/canvas/1"
+        }
+      ]
+    }
+  ]
+}
+```
+
+Give a PDF a Canvas of its own. Beside an image on one Canvas, or in a `Choice` with one,
+the image shows and the PDF doesn't, and neither does a PDF in a `paged` Manifest's spread
+or in a `continuous` run of Canvases.
+
+A Canvas can offer a `Choice` of PDFs, a report in two languages say. A menu among the
+controls switches between them, and the view opens on the one in the language being read.
+The same menu offers each PDF where one Canvas paints several, a report and its appendix.
+
+[PDF.js](https://mozilla.github.io/pdf.js/) comes with Clover and reads the file in every
+browser Clover supports. A form shows as it was filled in, and can't be filled in here. A
+PDF that asks for a password isn't shown. Open takes either to the browser's own viewer. A
+font the PDF doesn't carry is the nearest one on the visitor's system.
+
+The PDF's server has to let your site read the file, by CORS. For a long PDF's first page to
+show before the rest has come, it also has to answer in ranges, let your site ask for them,
+and tell it that it can:
+
+```txt
+Access-Control-Allow-Origin: *
+Access-Control-Allow-Headers: Range
+Access-Control-Expose-Headers: Accept-Ranges
+Accept-Ranges: bytes
+```
+
+`Range` is allowed for older browsers, such as Firefox 97 and Safari 15.4, which ask the
+server before they request part of a file. Without it, a page waits there for the file to
+come that far.
+
+Where the connection drops, or the server is too busy to answer, Clover asks again for the
+part of the file that it lost. A page whose part still doesn't come says so, and shows once
+it does: Clover asks for it again as other pages come into view, and as the browser is back
+online.
+
+## Accessibility
+
+The view is announced as a PDF, by its title, and its description lists its keys. Each page
+is named by its place, "3 / 137", after its own number where it has one ("iii 3 / 137"). A
+status says that a PDF is loading, the page a key has moved to, and that a page or a picture
+can't be shown. Scrolling and zooming need no pointer, as the keys and the buttons do both.
+
+A PDF's words lie over its pages, to select and copy, for the browser's Find, and for a
+screen reader. In a long PDF, only the pages nearest the view have theirs: about 120 pages of
+a scanned book, where OCR places each word by itself, and many more of most others. A link to
+a page of the PDF goes to that page, and one to an address opens in a new tab.
+
+What a screen reader can say depends on the file. A tagged PDF gives it headings, from
+`headingLevel` down, paragraphs, lists, tables with their headers, figures with their
+alternative text and captions, links, and the language of each passage. Clover can't add
+what a file leaves out:
+
+- **A PDF without tags has no headings**, lists or tables. Its words are read in the order
+  its pages paint them.
+- **A scan without OCR has no words.** Each page is a picture, with its place for a name.
+- **Words painted in pieces are read in pieces**, unless the pieces touch.
+- **A page keeps its layout.** Its lines never wrap to fit the view, so an enlarged page
+  scrolls both ways.
+
+So tag a PDF, and run OCR on its scans, before you put it on a page.
+
+## PDF.js's worker
+
+PDF.js reads a file in a worker, so a long PDF doesn't hold up the page. Clover brings the
+worker, with nothing to set up.
+
+<div data-code-flavor="react">
+
+It starts from a `blob:` URL, which works in any bundler.
+
+</div>
+
+<div data-code-flavor="web-components">
+
+It starts from a file beside the elements' modules, which `worker-src 'self'` allows. Where
+those come from another origin, as from a CDN, it starts from a `blob:` URL that loads that
+file.
+
+</div>
+
+A page with a strict Content Security Policy has to allow it:
+
+```txt
+worker-src 'self' blob:;
+connect-src 'self' https://pdfs.example.org;
+script-src 'self' 'wasm-unsafe-eval';
+```
+
+- **`worker-src`** lets the worker start. Safari before 15.5 reads `child-src` in its place,
+  which governs frames too where there is no `frame-src`.
+- **`connect-src`** names the hosts your PDFs are on.
+- **`'wasm-unsafe-eval'`** lets PDF.js read scans by WebAssembly. Without it, decoders in
+  JavaScript load with the worker instead, <Measured size="pdfDecodersGzip" /> more.
+
+If your policy refuses `blob:` workers, or requires Trusted Types, serve the worker yourself
+and tell Clover where it is, once for every PDF. Until then, the view says that the PDF could
+not be loaded, and the console says how to fix it.
+
+<div data-code-flavor="react">
+
+```js
+import { setPdfWorkerUrl } from "@nulib/clover";
+
+// pdf-worker.js and pdf-decoders.js, copied together from
+// node_modules/@nulib/clover/dist/ to a folder you serve.
+setPdfWorkerUrl("/static/pdf-worker.js");
+```
+
+</div>
+
+<div data-code-flavor="web-components">
+
+```html
+<script type="module">
+  import { setPdfWorkerUrl } from "@nulib/clover/web-components";
+
+  // pdf-worker.js and pdf-decoders.js, copied together from
+  // node_modules/@nulib/clover/dist/ to a folder you serve.
+  setPdfWorkerUrl("/static/pdf-worker.js");
+</script>
+```
+
+</div>
+
+Keep the two files side by side, under those names, and copy both again each time you
+upgrade Clover: an earlier version's worker shows no PDF, which the console says. Where the
+page requires Trusted Types, give `setPdfWorkerUrl()` a `TrustedScriptURL` from a policy of
+your own, and allow that policy beside Clover's (`trusted-types clover app`).
+
+In a sandboxed `iframe`, Open needs `allow-popups`.
+
+## Size
+
+The figure beside the title is what a page with a `Pdf` alone loads to its first view, with
+PDF.js left out. PDF.js loads as a PDF comes near the window, <Measured size="pdfOnDemandGzip" /> for itself
+and <Measured size="pdfWorkerGzip" /> for its worker, gzipped. A few PDFs need more of it, which loads with them:
+
+- The decoders for scans: <Measured size="pdfJbig2Gzip" /> for JBIG2 and fax, and <Measured size="pdfJpeg2000Gzip" /> for JPEG 2000.
+- The Symbol and Dingbats fonts, where the PDF doesn't carry its own: <Measured size="pdfSymbolGzip" /> and <Measured size="pdfDingbatsGzip" />.
+- The character maps for older PDFs in Chinese, Japanese or Korean: <Measured size="pdfCharacterMapsGzip" /> at the most for each.
+
+A page without a PDF loads none of this. The Default template is <Measured size="defaultTemplateFirstViewGzip" /> to first view.
+
+## What's next
+
+- PDFs behind [IIIF Authorization](/docs/authorization), which show a note and Open for now.
+- The page in view kept in a content state, so a link opens the PDF there.

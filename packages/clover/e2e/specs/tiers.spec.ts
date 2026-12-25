@@ -1,5 +1,6 @@
-import { type Page, expect, test } from "@playwright/test";
+import { type Locator, type Page, expect, test } from "@playwright/test";
 
+import { RINGED, RINGED_ON_DARK, type Side, edge } from "./edge";
 import { serveIIIF } from "./fixtures";
 
 /*
@@ -8,6 +9,20 @@ import { serveIIIF } from "./fixtures";
  * space it as styles.css does.
  */
 const BOOK = "content=https://fixtures.test/0009-book-1.json";
+
+/** A basemap of one light ground, served in place of the harness's. */
+const ANY_ORIGIN = { "Access-Control-Allow-Origin": "*" };
+const MAP_STYLE = {
+  version: 8,
+  sources: {},
+  layers: [
+    {
+      id: "ground",
+      type: "background",
+      paint: { "background-color": "#e6e8eb" },
+    },
+  ],
+};
 
 const open = async (page: Page, css: string) => {
   await serveIIIF(page);
@@ -114,6 +129,114 @@ test("with base.css alone, the focused viewport is ringed in the page's own colo
     ),
   ).toMatch(/inset.*inset/);
 });
+
+/*
+ * N82 (2026-12-22). With base.css alone the browser rings an item outside its edge, where
+ * a slider's scrolling box cuts it; a map's clips what passes its own, and MapLibre takes
+ * its zoom buttons' outline away for a glow, too faint on its ground and gone in forced
+ * colors. Each is ringed inside its edge in the page's own two colors, so it is whole and
+ * one of them shows over any picture (WCAG 2.4.7, 1.4.11).
+ */
+const SIDES: Side[] = ["top", "right", "bottom", "left"];
+const NAVPLACE = "https://fixtures.test/0240-navPlace-on-canvases.json";
+for (const mode of ["light", "dark", "forced colors"] as const) {
+  const lit = mode === "dark" ? RINGED_ON_DARK : RINGED;
+  const setUp = async (page: Page, address: string) => {
+    await page.emulateMedia({
+      colorScheme: mode === "dark" ? "dark" : "light",
+      forcedColors: mode === "forced colors" ? "active" : "none",
+    });
+    await serveIIIF(page);
+    await page.route("https://fixtures.test/map-style.json", (route) =>
+      route.fulfill({ json: MAP_STYLE, headers: ANY_ORIGIN }),
+    );
+    await page.goto(`/?css=base&${address}`);
+    // The page's own colors, as a page that follows the visitor's has them.
+    await page.addStyleTag({ content: ":root { color-scheme: light dark; }" });
+  };
+  /** Focused by the keyboard, it is ringed on every side, and not once focus leaves. */
+  const ringed = async (page: Page, target: Locator) => {
+    const all = (pattern: RegExp) => async () =>
+      (
+        await Promise.all(
+          SIDES.map(async (side) => [side, await edge(page, target, { side })]),
+        )
+      )
+        .filter(([, tones]) => pattern.test(tones))
+        .map(([side]) => side);
+    await target.focus();
+    await page.keyboard.press("Shift");
+    await expect.poll(all(lit)).toEqual(SIDES);
+    await target.evaluate((element) => element.blur());
+    await expect.poll(all(lit)).not.toEqual(SIDES);
+  };
+  const noForcedColors = "WebKit answers the query, and forces no color";
+
+  for (const [what, address, target] of [
+    [
+      "an item in Items' slider",
+      "scene=items&perView=2&content=https://fixtures.test/generated/6.json",
+      ".clover-items-item[aria-selected='true']",
+    ],
+    [
+      "an item of a page's own",
+      "scene=items&own=1&perView=2&content=https://fixtures.test/generated/6.json",
+      ".clover-items-item[aria-selected='true']",
+    ],
+    ["a map", `scene=map&content=${NAVPLACE}`, ".maplibregl-canvas"],
+    [
+      "a map's Zoom in",
+      `scene=map&content=${NAVPLACE}`,
+      ".maplibregl-ctrl-zoom-in",
+    ],
+  ] as const)
+    test(`with base.css alone, focus on ${what} shows whole (${mode}, WCAG 2.4.7, 1.4.11)`, async ({
+      page,
+      browserName,
+      isMobile,
+    }) => {
+      test.skip(isMobile, "a keyboard's focus");
+      test.skip(
+        mode === "forced colors" && browserName === "webkit",
+        noForcedColors,
+      );
+      // Tall enough for a whole item of the slider's.
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await setUp(page, address);
+      if (address.includes("scene=map"))
+        await expect(page.locator(".clover-geomap")).toHaveAttribute(
+          "data-status",
+          "ready",
+          { timeout: 30_000 },
+        );
+      await ringed(page, page.locator(target).first());
+    });
+
+  test(`with base.css alone, focus on a recording's sliders shows (${mode}, WCAG 2.4.7)`, async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "a keyboard's focus");
+    test.skip(
+      mode === "forced colors" && browserName === "webkit",
+      noForcedColors,
+    );
+    await setUp(page, "content=https://fixtures.test/0002-mvm-audio.json");
+    for (const name of ["Seek", "Volume"]) {
+      const slider = page.getByRole("slider", { name });
+      await slider.focus();
+      await page.keyboard.press("Shift");
+      // WebKit gives a slider a ring of its own, and paints none.
+      await expect(slider).toHaveCSS("outline-style", "solid");
+      const { x, y, width, height } = (await slider.boundingBox())!;
+      const clip = { x: x - 4, y: y - 4, width: width + 8, height: height + 8 };
+      const shown = await page.screenshot({ clip });
+      await slider.evaluate((element) => element.blur());
+      expect(shown.equals(await page.screenshot({ clip }))).toBe(false);
+    }
+  });
+}
 
 test("base.css then spacing.css space the Viewer as styles.css does", async ({
   page,

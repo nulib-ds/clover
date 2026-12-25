@@ -259,6 +259,7 @@ test("each part sheet loaded with its code is its file's, adopted where it draws
     "media",
     "numbers",
     "pager",
+    "pdf",
     "placeholder",
     "rows",
     "scene",
@@ -670,6 +671,8 @@ function tied(early, late, settledBy = []) {
 const DRAWN_APART = [
   // A Canvas has `data-player` only while a recording's player, media's, draws in it.
   /\[data-player\]/,
+  // Nor `data-marks` but while its seek bar has annotations, whose code says so (`SeekMarks`).
+  /\[data-marks\]/,
   /*
    * Items run down the page only once their vertical slider's sheet is in (`ItemsView`
    * loads it before it draws so), which every rule of that sheet names: the pager, which
@@ -821,6 +824,7 @@ const PARTS_DRAWN_ALONE = [
   "Canvas",
   "Timeline",
   "Scene",
+  "Pdf",
   "Items",
   "Position",
   "Status",

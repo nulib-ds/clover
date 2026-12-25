@@ -410,6 +410,15 @@ describe("annotation sets", () => {
     expect(entry.layer?.image).toMatch(/dee-xray/);
   });
 
+  it("reads an image's own beside a null among what its Canvas paints", () => {
+    const manifest = p4(layersJson);
+    const [canvas] = manifest.items;
+    const [page] = canvas.items;
+    const items = [null, { ...page, items: [null, ...page.items] }];
+    const [set] = imageLayers({ ...manifest, items: [{ ...canvas, items }] });
+    expect(set.entries).toHaveLength(1);
+  });
+
   it("are read by the Root, beside its own, once a Manifest whose images carry some is shown", async () => {
     const clover = createClover();
     await clover.load(layersJson as never);

@@ -193,6 +193,8 @@ export function Default({
   // The Collection's line alone (`"collection"`), or the whole header with the title.
   const lineOnly = header === "collection";
   const titled = Boolean(header) && !lineOnly;
+  // What is under the title in the outline: with none, it takes the title's own level.
+  const underTitle = titled ? below(headingLevel) : headingLevel;
   return (
     <Clover.Root
       className={["clover-template-default", className]
@@ -255,6 +257,7 @@ export function Default({
                 className="clover-template-default-body"
                 collapseControls={collapseControls}
                 controls={bodyControls(controls)}
+                headingLevel={underTitle}
                 options={canvasOptions}
               >
                 {panel && !docked && pane.toggle}
@@ -274,8 +277,7 @@ export function Default({
             download={download}
             languages={languages}
             interfaceLanguages={interfaceLanguages}
-            // With no title over them, the sections take its place in the outline.
-            headingLevel={titled ? below(headingLevel) : headingLevel}
+            headingLevel={underTitle}
           />
         )}
       </Clover.Split>
@@ -303,8 +305,13 @@ function TitledHeader({
     (state) => (state.targets?.items.length ?? 0) > 1,
   );
   if (failed && !lines && !targets) return null;
+  // What it holds, for its layout (`Default.css`).
   return (
-    <header className="clover-template-default-header">
+    <header
+      className="clover-template-default-header"
+      data-lines={lines ? "" : undefined}
+      data-targets={targets ? "" : undefined}
+    >
       <HeaderTitle title={title} lines={lines} />
       {children}
     </header>
@@ -348,7 +355,9 @@ function HeaderTitle({
 function CollectionHeader() {
   const lines = useCollectionLines();
   return lines ? (
-    <header className="clover-template-default-header">{lines}</header>
+    <header className="clover-template-default-header" data-lines="">
+      {lines}
+    </header>
   ) : null;
 }
 

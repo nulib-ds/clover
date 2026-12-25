@@ -163,10 +163,10 @@ first at the foot, Next at the top and the up arrow key stepping forward.
 ```jsx
 <Clover.Root
   iiifContent={url}
-  style={{ display: "grid", gridTemplateColumns: "8rem 1fr", height: 480 }}
+  style={{ display: "grid", gridTemplate: "480px / 8rem 1fr" }}
 >
   <Clover.Items orientation="vertical" labels={false} />
-  <Clover.Body />
+  <Clover.Body style={{ height: "100%" }} />
 </Clover.Root>
 ```
 

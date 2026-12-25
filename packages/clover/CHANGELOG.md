@@ -11,7 +11,402 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- **Clover shows PDFs.** Where a Canvas paints a PDF and nothing else, a `Viewer`, a `Body`
+  and a `Canvas` show its pages, in every browser Clover supports, with nothing to install.
+  Such a Canvas was empty before. Where one paints several PDFs, or a `Choice` of them, the
+  Views menu among its controls offers each. The pages scroll in one column, with a
+  Canvas's zoom, reset, full screen and About, the page's place ("3 / 137"), and Open,
+  which opens the file in a new tab, where the browser's own viewer can save it, print it
+  and fill in its forms. The browser's keys scroll the pages, and plus, minus and 0 zoom
+  them.
+
+  `Pdf` shows one by itself, or in a layout of your own: a Manifest's first Canvas that
+  paints a PDF, the Canvas a content state names, or one you hand it (`canvas`). In a `Root`,
+  given nothing, it shows the Root's view where that is a PDF, and nothing where it is not,
+  so a layout whose views vary takes `Body`.
+
+  ```jsx
+  import { Pdf } from "@nulib/clover";
+  import "@nulib/clover/styles.css";
+
+  <div style={{ height: "80vh" }}>
+    <Pdf iiifContent="https://example.org/report/manifest.json" />
+  </div>;
+  ```
+
+  ```html
+  <clover-pdf
+    iiif-content="https://example.org/report/manifest.json"
+  ></clover-pdf>
+  ```
+
+  In React it is as tall as the box that holds it. `<clover-pdf>` is `--clover-body-height`
+  tall, `60vh`, or as its own style says.
+  - **Its words** can be selected, copied, and found with the browser's own Find. A drag
+    goes by the words nearest to the pointer, so one that begins beside a line, or goes
+    down a margin, takes the lines it passes. The words lie unseen over the page's
+    picture, whatever colors, borders or spacing your own CSS gives your text. A screen
+    reader reads them as the PDF's tags say: headings, lists, tables with their headers,
+    figures with their alternative text, notes and quotations, each passage in its own
+    language. A PDF with no tags is read in the order its pages paint it, but for a line
+    of Hebrew or Arabic, which is read from its right. Words a PDF paints twice in one
+    place, for a bolder look, are read, found and copied once. What is typed in a form or
+    noted on a page is read after its label, as is whether a box is ticked. Nothing can be
+    filled in here.
+  - **Its links** open an address in a new tab, and go to a page of the PDF within it. One
+    that does anything else, an attachment, a script or a form's reset, is left as words.
+  - **In Document, a work that is one PDF opens ready to read**, in the full viewer, with
+    focus left where it was. Closed, it stays closed until another resource comes. A PDF
+    among other pages is held still, its first page showing, until Enter or a press opens
+    it.
+  - **What stays as it was.** A renderer of your own for `application/pdf` still goes
+    first: take it out to have Clover's. A Canvas that paints a PDF beside something else,
+    or offers one in a Choice with a picture, shows its pictures alone, and so do several
+    Canvases in one view. An image with an image service is still that service's picture,
+    though its `format` is its file's `application/pdf`. A PDF given as a `rendering` is
+    still a link in `Download`.
+  - **To set and to style.** `headingLevel`, on `Pdf`, `Body` and `Canvas` (`heading-level`
+    on their elements), is the level of a PDF's first headings, 3 by default: give it the
+    level below the heading over it, as you do the `Viewer`, whose templates give it the
+    level under their own title. `open` joins `controls`' keys, so
+    `controls={{ open: false }}` leaves Open out. A `Body` that shows a PDF has
+    `data-renderer="pdf"`; its view is `.clover-pdf`, its column of pages
+    `.clover-pdf-pages`, each page `.clover-pdf-page`, a page's words `.clover-pdf-text`, a
+    link in them `.clover-pdf-link`, and Open is `.clover-canvas-button` with
+    `data-button="pdf-open"`. A server's page that imports Clover's sheets one at a time
+    takes `styles/pdf.css`.
+  - **Its server** needs a CORS header, `Access-Control-Allow-Origin`, as a Manifest's
+    does. Without it the view says that the PDF could not be loaded, with Open beside it. A
+    long PDF shows its first page before the rest has come where the server also answers
+    `Range` requests, and lets your page see that it does. These four headers are all it
+    takes:
+
+    ```http
+    Access-Control-Allow-Origin: *
+    Access-Control-Allow-Headers: Range
+    Access-Control-Expose-Headers: Accept-Ranges
+    Accept-Ranges: bytes
+    ```
+
+    Otherwise it shows once the whole file has come, as it does where your `request` has a
+    `fetch` of its own or `credentials: "omit"`. Where a request fails, or the server is
+    too busy to answer (`429`, or an error of `500` or more), Clover asks again for the
+    part of the file it lost, a few times, and the rest of the PDF stays as it is
+    meanwhile. A page whose part still doesn't come says that it could not be loaded, and
+    shows once it does: it is asked for again as other pages come into view, and as the
+    browser is back online.
+
+  - **A strict Content Security Policy** allows the PDF's host in `connect-src`, and
+    `blob:` in `worker-src` for the worker that reads it (in `child-src` too, for Safari
+    before 15.5). Web components start that worker from a file beside their own, so from
+    your own site they need only `'self'` there. `'wasm-unsafe-eval'` in `script-src` lets
+    WebAssembly decode scanned pages; without it Clover brings decoders in JavaScript, 131
+    kB gzip more to load. To allow no `blob:`, or where your page asks for Trusted Types,
+    serve `@nulib/clover/pdf-worker.js` and `@nulib/clover/pdf-decoders.js` from your own
+    site, side by side and by those names, and say where the first is. Copy both again at
+    each upgrade: an earlier version's worker shows no PDF, and the console says so.
+
+    ```js
+    import { setPdfWorkerUrl } from "@nulib/clover/pdf";
+
+    setPdfWorkerUrl("/scripts/pdf-worker.js"); // or a TrustedScriptURL of your policy's
+    ```
+
+  - **What it loads.** Clover carries PDF.js (6.5.438) and loads it only as a PDF opens: 64
+    kB gzip, its worker 383 kB, then an image decoder, a font or a character map where the
+    PDF needs one. Before that, `Pdf` by itself loads 53 kB to first view, and
+    `<clover-pdf>` 103 kB. The package is 10 MB larger, unpacked, and an app that bundles
+    Clover finds PDF.js, its worker, its decoders, its fonts and its character maps among
+    its own build's files, each loaded only as a PDF needs it. The licenses of PDF.js and
+    of what it carries are in `dist/THIRD-PARTY-NOTICES.txt`. Clover's MCP server leaves
+    PDF.js out, so in a conversation a view of a PDF says that it could not be loaded, with
+    Open beside it.
+
+  `Pdf` and `setPdfWorkerUrl()` are in `@nulib/clover`, and in an entry of their own,
+  `@nulib/clover/pdf`.
+
+- **Print.** With `print`, Download ends in Print. It opens the resource in a new tab, laid
+  out for paper, and the browser prints it, or saves it as a PDF. A cover has the
+  resource's own words, its rights and who provided it. A page follows for each Canvas
+  whose image can be printed. Where a Canvas's text is placed on its image, line by line,
+  as OCR is, the words lie under the image, out of sight, so the PDF can be searched and
+  read aloud. A transcription of the page as a whole isn't in it. Give it to a `Viewer` in
+  any template, or to a `Root`.
+
+  ```jsx
+  <Viewer iiifContent={url} print />
+  ```
+
+  ```html
+  <clover-viewer
+    iiif-content="https://example.org/manifest.json"
+    print
+  ></clover-viewer>
+  ```
+
+  In This page it prints the Canvases in view, and in All pages the whole Manifest. The
+  cover lists under "Not included" what has no image to print, a film or a 3D model, and
+  any page whose image did not load. An image with no image service prints only where its
+  `width` and `height` are given and neither is over 1,600 pixels. Where no image can be
+  printed, Print isn't offered. Images behind a sign-in print once someone is let in to
+  them. It is off unless you ask for it: Clover reads no license, so turn it on only for
+  what may be copied.
+
+  `onPrint(canvases, event)` tells you of each press first, and `event.preventDefault()`
+  keeps Clover's view closed, for a page that makes its own PDF. From the elements it is
+  `clover-print`, an event you can cancel. `useHasDownloads()` counts Print too. The agent
+  tools give it where a need asks for it: "a print button", "save as PDF".
+
+  The new tab keeps your page's Content Security Policy. If `img-src` allows your own images
+  only by `'self'`, name your origin as well: some versions of Firefox (148, not 163) refuse
+  them there otherwise.
+
+  In an `iframe` with a `sandbox`, give it `allow-popups` and
+  `allow-popups-to-escape-sandbox`. Where the new tab can't be opened, or its pages can't
+  be put in it, Clover closes it and says so beside Print.
+
+  Its code is 8 kB gzip, and loads as Print is pressed. `Download` is 0.8 kB larger for it.
+
 ### Fixed
+
+- **Focus goes on to the next view.** Where focus was on the view, a link followed to a
+  recording or a Scene, or another `iiifContent`, could leave it on the page, so the next
+  Tab began again from the top (WCAG 2.4.3). It goes on to what takes the view's place now,
+  the next view or the alert that says why there is none, and waits on the Body until that
+  comes. So does focus on what goes with its resource, a thumbnail, a link or a section in
+  the Panel, a control in Document's toolbar, and on a placeholder's button, where a link
+  or your own code (`clover.goTo()`, with a region) opens the view behind it. Focus you
+  move elsewhere meanwhile stays there, and a view never takes focus that was not on the
+  last one. It is so in every template, in a layout of your own, for a Canvas, a Timeline
+  or a Scene by itself, and as web components. It is so too where the view changes by
+  itself, as a recording plays on into the next Canvas, and where a Canvas, a Timeline or a
+  Scene in a `Root` is given an `iiifContent` of its own, or has it taken away. In a Root
+  with no Body, a list or a Timeline alone, it waits on the Root's own element, which has a
+  `tabindex` only while it holds focus. It never goes to another resource's view inside
+  that Root. Nothing to change.
+
+- **A control of your own in a `<clover-body>` keeps focus as the view changes.** The element
+  moves it into the view's controls and back, and focus on it was left on the page (WCAG
+  2.4.3). Nothing to change.
+
+- **A placeholder's button, and Document's Next and Previous, keep focus as they are
+  pressed.** A placeholder's button as an element, or as its film opened, and Next and
+  Previous in Document's full viewer, left focus on the page for a moment. The first left
+  it there for good where the controls' tray had yet to load (WCAG 2.4.3). It goes with the
+  button now. So does focus on a control as More takes its place, where
+  `collapseControls="always"` has it. Nothing to change.
+
+- **Focus stays on a recording's controls from a video to a sound.** Where one follows the
+  other in one Canvas, as each ends, say, focus on its controls went to the page. It goes
+  to the next one's Play now (WCAG 2.4.3). Nothing to change.
+
+- **In Document, focus on a page's own control stays there as the full viewer opens.** The
+  page took it back from the control, a map's button, say, as it came into sight (WCAG
+  2.4.3). Nothing to change.
+
+- **The Panel's drawer closes with its last section.** On a page too narrow for the Panel
+  beside the Body, it stayed open with nothing in it where another resource failed to load,
+  or a view had none of its sections, and kept the Body out of reach under it (WCAG 2.1.1,
+  2.4.3). Nor does it open on nothing now, where the Panel's code comes after the resource
+  has failed. While the next resource loads it stays, with its close button. So in Default,
+  in Document, in the Gallery's full viewer, and in a `Split` of your own whose pane holds
+  nothing but a `Panel`. As a Panel goes from beside a view that broke, focus in it goes to
+  the alert that says so. Nothing to change.
+
+- **What a drawer, a lightbox or a filled window covers is out of reach in browsers with no
+  `inert`.** In Chrome and Edge before 102, Firefox before 112 and Safari before 15.5, Tab
+  went on into the page under it, and a screen reader read that page (WCAG 2.4.3, 2.4.11,
+  4.1.2). Those browsers alone load what does the same. Nothing to change.
+
+- **The Gallery's full viewer keeps the keyboard in older browsers.** With no panel
+  (`panel={false}`), in Chrome and Edge before 105, Firefox before 106 and Safari before
+  17.4, Tab past its last control, or Shift+Tab before its first, came to a stop with no
+  name and nothing to see (WCAG 2.4.3, 2.4.7). And in Safari 15.4, closing it left focus on
+  the page. Nothing to change.
+
+- **In Document, a screen reader's press on a page opens it.** A press that no pointer
+  began, as a screen reader's is, did nothing on a page's picture (WCAG 2.1.1). Nothing to
+  change.
+
+- **A view that can't load says so to a screen reader.** "This image could not be loaded.",
+  and a recording's or a Scene's words like it, were in a live region that was hidden until
+  then, so a screen reader could miss them (WCAG 4.1.3). The region is always there now,
+  empty until there is something to say. Its words are in a `[role="status"]` inside
+  `.clover-body-unloadable`, where that box was the status itself: change a selector or a
+  test of yours that looks for the role on the box.
+
+- **A view whose code cannot be loaded says so.** Where the network failed as a Body asked
+  for a Timeline's code or a Scene's, or as a `Canvas`, a `Timeline`, a `Scene`, a `Map` or
+  `Items` by itself asked for its own, the error went through the page, and took what it
+  renders around the view too. An alert stands in the view's place now, as for a resource
+  that could not be loaded. Nothing to change.
+
+- **A view that breaks does not stand in the way of the next.** Once a Canvas or a Scene had
+  failed as it rendered, its error stayed in place of every one after it. The next one shows
+  now, and focus that was on the one that broke goes to its alert (WCAG 2.4.3). Nothing to
+  change.
+
+- **A Manifest with nothing to show is not announced as "Item 1 of 0".** A Root given one in
+  place of another said so to a screen reader (WCAG 4.1.3). It says no place now. Nothing to
+  change.
+
+- **A provider with no logo leaves no empty link.** In the Default and Document templates'
+  headers, and anywhere a `Provider` holds a `Logo` alone, one with a homepage and no logo
+  was a Tab stop with no name and nothing to see (WCAG 2.4.4, 4.1.2). It is left out there
+  now, and About still names it. What a `Provider` holds is judged again as it changes: its
+  name beside a missing logo may come and go, and a part of your own may come late. Nothing
+  to change.
+
+- **A link back into a Canvas frames its region.** From a picture to a recording, say, and
+  back by a link to a part of the picture, the region could go to the view that had gone, and
+  the picture opened whole. It waits for the next one now. The handle `onReady` gives you says
+  so too: once its view has gone, `fitCanvasRect()` is `false` and `getCanvasRegion()` is
+  `null`.
+
+- **A link to a moment in a recording starts there.** Where your page moves the Canvas itself
+  (`onCanvasChange`) and takes a moment to, as a router does, the link's time went to the
+  view still showing, and the recording began at its start. It waits for the Canvas it names
+  now. Nothing to change.
+
+- **What a server rendered is taken up as it is.** React rendered some parts again in the
+  browser, and logged "Hydration failed because the server rendered HTML didn't match the
+  client": a `Canvas` given its Canvases, a part in a `Root` whose server already had its
+  code, and, on React 18 with a server that waits for its parts, as Next.js does, one whose
+  code came after its Root had loaded. A `Split`'s handle could log "Maximum update depth
+  exceeded". Both sides say the same now. Nothing to change.
+
+- **A map no longer waits without end for its worker.** Where a browser neither started a
+  worker from a `blob:` URL nor refused it, a map stayed loading. After half a minute it says
+  that it could not be shown, and the next map asks again. Nothing to change.
+
+- **A Canvas that paints a PDF is never asked for as a picture.** A body with a `format` that
+  is no image's (`application/pdf`) and no `type` was taken for an image, so its thumbnail
+  was a request for the PDF and a broken picture. It is passed over now, as one typed `Text`
+  was, and a thumbnail the Canvas gives still shows. Nothing to change.
+
+- **A Presentation 2 image whose `format` is its source file's shows.** An image service's
+  picture of a PDF's page, under `application/pdf`, was read as text, and the Canvas was
+  empty. Nothing to change.
+
+- **A link to a `Timeline` or a `Scene` opens it in the viewer.** A `linking` annotation to
+  one, typed as Presentation 4 types them, opened its `id` as a page in a new tab. It goes
+  there now, from the Canvas and from the Annotations list, as a link to a Canvas does. A
+  place on the map that belongs to one shows its accompanying Canvas's picture. Nothing to
+  change.
+
+- **A `null` in a Presentation 4 resource no longer takes the viewer down.** With one among
+  a Canvas's annotation pages, or among a page's annotations, or with a single one of
+  either where a list goes, the viewer broke as that Canvas came into view. The rest of the
+  resource shows now. `Metadata` passes over a `null` among its pairs too. Nothing to
+  change.
+
+- **A `Choice`'s items inside a `SpecificResource` are named and played.** Each was listed
+  by its number alone unless the `SpecificResource` had a label, and one this browser can't
+  play could be the one a Canvas started on. Nothing to change.
+
+- **A resource given as an object with no `id` is told from the next.** A Presentation 2
+  object (its id is `@id`), or one with none, was taken for the one before it, so a
+  `Canvas`, a `Timeline`, a `Scene`, `Items` or a `Root`'s `annotations` went on showing
+  the first. A `Root` given one with no id loaded it again at each render. Nothing to
+  change.
+
+- **Request settings written in place ask once.** Where the JSX has
+  `request={{ headers }}`, or `options={{ request: { … } }}`, a `Canvas`, a `Timeline` or a
+  `Scene` by itself asked for its resource again each time the page around it rendered, and
+  a `Map` that rendered again while a georeferenced image was on its way never laid it.
+  Clover goes by the request's `credentials` and `headers` now, as a `Root` does. A new
+  `fetch` alone asks for nothing again: to load a resource again once someone signs in,
+  change either of those, or give the component another `key`.
+
+- **Captions stay clear of the annotations on a seek bar.** Where a recording's length is
+  known only once its file has come, its captions sat right against the points on its seek
+  bar (WCAG 2.4.11), and points at one place were not joined into one (2.5.8). Nothing to
+  change.
+
+- **A renderer's `format` matches as a media type does.** `Application/PDF`, or
+  `application/pdf; version=1.7`, in the resource or in the renderer, was no match for
+  `application/pdf`, and the view showed as if there were no renderer. Case and parameters no
+  longer count, in React and on the elements. If you listed a format more than once to catch
+  each way it is written, once is enough.
+
+- **What was out of place, cut off or hard to read in the oldest browsers Clover supports is
+  put right.** Those are Chrome and Edge 99, Firefox 97 and Safari 15.4, and Clover was tried
+  in the engines of all three. In today's browsers nothing moves. There is nothing to change,
+  but for a `transform` of your own, as the first of these says.
+  - Popovers, arrows and controls sit where they should in Chrome and Edge 99 to 103, which
+    read no `translate`, `rotate` or `scale` as properties. A control's popover lay half its
+    width to the right of it, Items' Previous and Next were low, the Panel's toggle was past
+    the Body's edge, and Rotate left had Rotate right's arrow (WCAG 1.4.13, 2.4.11, 2.5.8).
+    Clover's stylesheets move things by `transform` now. If your own CSS gives a `transform`
+    to one that Clover moves (Items' arrows, a popover, a control's glyph), it replaces
+    Clover's, where the two added up before: give both in yours, or set `translate`,
+    `rotate` or `scale`, which still add to Clover's.
+  - Controls keep clear of one another where `:has()` is not read (Chrome and Edge before 105,
+    Firefox before 121). The Panel's toggle lay over the last of a Canvas's controls, a map
+    opened over the Body, or over Document's pages, had the Canvas's own controls over it, a
+    Collection's list opened under the Body, a control's name showed by another control, and
+    About's words ran under its thumbnail (WCAG 1.4.10, 1.4.13, 2.4.7, 2.4.11).
+  - What takes its size from the Body has it where there are no container units (Chrome and
+    Edge before 105, Firefox before 110, Safari before 16). A long annotation's popover ran
+    off the Body on one line, a sound's picture filled its player, a slider with `perView`
+    shared nothing out, and in Document a page with a film or several images on it showed
+    nothing (WCAG 1.4.10, 1.4.13).
+  - Grounds, edges and words keep their colors where `color-mix()` is not read (Chrome and
+    Edge before 111, Firefox before 113, Safari before 16.2). The Panel over a phone's page
+    was see-through, a chapter's name over a film was dark on black, and a field had no edge
+    (WCAG 1.4.3, 1.4.11).
+  - Arrows, fades, the Panel's toggle and a pane that slides turn with a right-to-left page
+    where `:dir()` is not read (Chrome and Edge before 120, Safari before 16.4), and a
+    Canvas's controls stay at the Body's right there, beside the popups they open.
+  - Full screen fills the screen in Safari before 16.4, and in Safari 15.4 a long chapter
+    title wraps in its menu and a grid shows each picture whole, the Gallery's too (WCAG
+    1.4.10). A picture or a model that goes full screen there no longer gives your page a
+    `ResizeObserver` error.
+
+  No class or attribute is renamed or removed.
+
+- **Right to left, a row of the Canvas's controls longer than its room scrolls.** It never
+  did, in any browser, so on a phone it ran under the close and annotations buttons and off
+  the Body's edge (WCAG 1.4.10, 2.4.11, 2.5.8). Nothing to change.
+
+- **On a page written right to left, the Default template's strip has Previous at its start
+  and Next at its end.** For a left-to-right book both were at its start, Next over Previous,
+  and a right-to-left book's Next was past the strip's end (WCAG 2.5.8). Nothing to change.
+
+- **In Safari, a film's page in Document is as wide as it was once a section beside it
+  closes.** It could keep the narrower width it had beside the section, its sides cut.
+  Nothing to change.
+
+- **Focus shows whole with `base.css` alone.** Without `styles.css`, the browser's own ring
+  was cut round an item in Items' slider and round a map, was not there on a map's zoom
+  buttons, and did not show on a recording's sliders in Safari (WCAG 2.4.7, 1.4.11).
+  `base.css` now rings the first three inside their edge, a dark edge and a light band in the
+  page's own colors (`CanvasText` and `Canvas`), whole over any picture and in a contrast
+  theme, and the sliders round theirs. Nothing to change: a page with `styles.css` looks as it
+  did.
+
+- **Focus shows with none of Clover's stylesheets.** A Canvas, a Scene and Items' tiles cut
+  off the browser's own ring on a page that loads none (WCAG 2.4.7). Nothing to change:
+  with any of them, nothing looks different.
+
+- **A control's name takes no room while it is out of sight.** A popover beside the
+  window's edge, as a set's Hide in Annotations and the last of About's languages have,
+  made the page scroll sideways by 5px or more (WCAG 1.4.10). So could a `Tip` of your own.
+  Nothing to change.
+
+- **A picture's own words stay unseen over it, and in their place.** Laid there to be
+  selected and copied, they showed on a page that gives every `span` a color or an edge,
+  or all its text a shadow or a stroke, on paper where a page prints all its text in
+  black, and over the picture's own where a page colors what is selected (`::selection`).
+  A page that lets no element be wider than its box, or gives every `span` room, moved
+  them off their lines, as a visitor's own line height did, or their space between letters
+  or words (WCAG 1.4.12). Nothing to change.
+
+- **With `base.css` alone, a drawer in a layout of your own has a ground.** Over the page, a
+  `clover-template-drawer` showed the page through its words (WCAG 1.4.3). It has a ground
+  now, as a Split's floating pane has. Nothing to change.
 
 - **A story keeps its picture over a long credit.** In a layout Clover's MCP server
   composes, a story's credit under its picture could be long enough to take all of the
@@ -37,11 +432,6 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   does. Hotspots over a picture still may there, as their popovers are sized by one: Safari
   26.5 has the fix.
 
-  Budgets raised to the next 50 B over what is measured (`build/size-budget.json`):
-  `base.css` 19,350 B gzip; and, as elements, `<clover-viewer>` 144,900, 148,500 in the
-  Gallery, and the composed page 117,400. `Passage` is 0.2 kB larger, 2.2 kB in React and
-  4.8 kB as an element.
-
 - **A pane opened over the page takes focus every time.** Where a pane was put away and the
   layout narrowed before it had slid out, as when a tablet is turned, the pane stayed in
   sight over the page until its slide ended. Opened again at once, it could not take
@@ -49,14 +439,58 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   pane is out of sight as soon as the layout floats it now, and takes focus when it opens
   (WCAG 2.4.3). It is so in the Default and Document templates, the Gallery's Lightbox and
   a `Split`, and as elements. Nothing to change.
+
 - **Focus stays where it went as a view's controls fold away.** Where a narrower Body moves
   its controls behind one button, focus that had been on one of them was taken back once
   that button's code had loaded, even from an item or a panel it had moved on to since. It
   is handed on now only where it was lost (WCAG 2.4.3). Nothing to change.
 
-  Budgets raised to the next 50 B over what is measured (`build/size-budget.json`), for
-  this and the pane above: the Default template 91,900 B gzip and Document 95,950, to first
-  view 108,100 and 116,450; and the Viewer's own entry as an element 119,400.
+- **Focus on the bar between two panes stays with them.** Where the layout narrowed and one
+  pane went over the other, or the bar was left with nothing to move, the bar went and focus
+  on it was left on the page (WCAG 2.4.3). It goes to the pane's toggle now, and a bar with
+  nothing to move stays until focus has moved on. So in the templates, in a `Split` of your
+  own and as elements. Nothing to change.
+
+- **A panel shut while its view is still loading leaves focus on the Body.** Its toggle goes
+  to the view's controls, and a recording's or a Scene's view has none until its code has
+  come, so focus was left on the page (WCAG 2.4.3). The Body gives it to the view, or to
+  what says why there is none. Nothing to change.
+
+- **A view that has gone isn't kept in memory.** The last one a page took away, with all
+  its Body held, stayed there until another had loaded. It is let go of as it goes.
+  Nothing to change.
+
+- **In Document, a scroll made just as its pages resize is kept.** One made in the moment
+  a panel opened beside them, or the window changed size, wasn't heard, and the next
+  resize took the column back to the top of its page. Nothing to change.
+
+- **Document's thumbnails scroll to the one that takes focus.** Opened over the page on a
+  narrow screen, far into a book, they put focus past the end of the list, out of sight
+  (WCAG 2.4.7). Nothing to change.
+
+  With all that is new here, PDFs and Print too, a page loads more to first view, gzipped:
+  1.7 kB in the Default template, 2.2 kB in Document, 1.0 kB in the Gallery, 1.3 kB with a
+  `Canvas` by itself, 1.4 kB with a `Timeline`, 1.0 kB with a `Scene`, 1.2 kB with a
+  `Map`, and 1.9 kB with a `<clover-viewer>`. `Passage` is 2.2 kB in React and 6.3 kB as
+  an element. The page Clover's MCP server loads in a conversation is 44 kB larger, 1,124
+  kB. Budgets raised to the next 50 B over what is measured (`build/size-budget.json`),
+  among them, to first view, the Default template 109,850 B gzip, Document 118,650, the
+  Gallery 58,700 and a `Canvas` by itself 55,950; `base.css` 20,300; and, as elements,
+  `<clover-viewer>` 146,800, 150,450 in the Gallery, and the composed page 118,700.
+
+### Documentation
+
+- The renderer on [Customizing](https://clover.iiif.library.northwestern.edu/docs/composing/customizing)
+  that shows a PDF with a viewer of your own works with the current pdf.js: its
+  `getDocument` takes an object, its stylesheet is loaded, and its box is built without
+  `innerHTML`, which a page under Trusted Types refuses. The box has a role and a name (WCAG
+  4.1.2). If you copied it, copy it again.
+- The vertical slider's example for `Items` keeps to its 480px, in React and as web
+  components.
+- As web components, the docs write the `Tab` key, an object's keys and IIIF's own properties
+  as they are, where some read as elements and attributes.
+- On the docs site, what takes the keyboard's focus is never left under the header as a
+  page scrolls, as the Panel's tabs and a code block's Copy could be (WCAG 2.4.11).
 
 ## [4.17.1] - 2026-12-24
 

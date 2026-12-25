@@ -422,7 +422,7 @@
 .clover-items[data-per-view] {
   --clover-items-picture-height: calc(
     (
-        100cqi - 2 * var(--clover-items-inset, 0px) -
+        var(--clover-box-width, 100cqi) - 2 * var(--clover-items-inset, 0px) -
           (var(--clover-items-per-view) - 1) *
           var(--clover-items-gap, var(--clover-space-m))
       ) /
@@ -451,8 +451,13 @@
   grid-template-columns: repeat(var(--parts, 1), 1fr);
 }
 
+/*
+ * Its row the cell's height, said: Safari 15.4 takes no height from an `aspect-ratio` for
+ * what is inside, and a tall picture was cut off at the cell's foot.
+ */
 .clover-items:is([data-layout="grid"], [data-layout="masonry"])
   .clover-items-pictures {
+  grid-template-rows: minmax(0, 1fr);
   aspect-ratio: 1;
   overflow: hidden;
 }
@@ -638,7 +643,7 @@
   top: calc(var(--clover-items-picture-height) / 2);
   /* Over the shadows at the track's ends. */
   z-index: 2;
-  translate: 0 -50%;
+  transform: translateY(-50%);
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
 }
 

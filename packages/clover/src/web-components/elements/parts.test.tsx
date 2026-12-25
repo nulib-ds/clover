@@ -9,8 +9,11 @@ import { defineCloverElements } from "../define";
 import bookJson from "../../fixtures/iiif-cookbook/0009-book-1.json";
 import renderingJson from "../../fixtures/iiif-cookbook/0046-rendering.json";
 import shapeJson from "../../fixtures/iiif-cookbook/0261-non-rectangular-commenting.json";
+import largeJson from "../../fixtures/iiif-cookbook/0540-link-for-opening-multiple-canvases-manifest.json";
 import pagedJson from "../../fixtures/mocks/paged/manifest.json";
+import pdfJson from "../../fixtures/mocks/pdf/manifest.json";
 import { stubViewport } from "../../components/Canvas/testing/viewport";
+import { fakePdf, stubColumn } from "../../components/Pdf/testing/pdf";
 import { initCloverI18n } from "../../i18n";
 import { LOADING, loadCode } from "../testing/loadCode";
 
@@ -33,6 +36,23 @@ vi.mock("../../lib/renderer", async (importOriginal) => ({
     on: () => () => undefined,
   })),
 }));
+
+/** A PDF, opened without PDF.js, a page's words a heading at the level its view gives. */
+vi.mock("../../components/Pdf/engine", () => ({
+  openPdf: vi.fn(async () => fakePdf([[595, 842]]).doc),
+}));
+vi.mock("../../components/Pdf/text/PageWords", async () => {
+  const { createElement, useEffect } = await import("react");
+  return {
+    carry: () => new Map(),
+    pageId: ({ id }: { id: string }, index: number) =>
+      `${id}-page-${index + 1}`,
+    PageWords: ({ page, headingLevel, onWords }: any) => {
+      useEffect(() => onWords(true), [onWords]);
+      return createElement(`h${headingLevel}`, null, `On ${page.pageNumber}`);
+    },
+  };
+});
 
 const ASSETS = {};
 
@@ -180,6 +200,41 @@ describe("The parts that read a root's state, as elements", () => {
     );
   });
 
+  it("shows nothing of a provider with no logo where it draws logos alone", async () => {
+    const element = root(`
+      <clover-provider data-test="whole"></clover-provider>
+      <clover-provider data-test="logos"><clover-logo></clover-logo></clover-provider>
+    `);
+    const part = (name: string) =>
+      element.querySelector<HTMLElement>(`[data-test="${name}"]`)!;
+    const agent = { ...paged.provider[0], logo: undefined };
+    Object.assign(part("whole"), { value: [agent] });
+    Object.assign(part("logos"), { value: [agent] });
+    await waitFor(() =>
+      expect(
+        within(part("whole")).getByRole("link", {
+          name: "Northwestern University Libraries",
+        }),
+      ).toHaveAttribute("href", agent.homepage[0].id),
+    );
+    expect(part("whole").querySelector("img")).toBeNull();
+    // No empty link, a tab stop with no name: a list of none, which its stylesheet hides.
+    const list = () => part("logos").querySelector(".clover-provider");
+    await waitFor(() => expect(list()).toHaveAttribute("data-empty"));
+    expect(within(part("logos")).queryByRole("link")).toBeNull();
+    // Its name, once it holds no clover-logo, and gone again with one.
+    const logo = part("logos").querySelector("clover-logo")!;
+    logo.remove();
+    expect(
+      await within(part("logos")).findByRole("link", {
+        name: "Northwestern University Libraries",
+      }),
+    ).toHaveAttribute("href", agent.homepage[0].id);
+    expect(list()).not.toHaveAttribute("data-empty");
+    part("logos").append(logo);
+    await waitFor(() => expect(list()).toHaveAttribute("data-empty"));
+  });
+
   it("blends each logo into the page, but where its clover-logo says blend=false", async () => {
     const element = root(`
       <clover-provider data-test="logos"><clover-logo blend="false"></clover-logo></clover-provider>
@@ -225,9 +280,9 @@ describe("The parts that read a root's state, as elements", () => {
     );
     fireEvent.error(part("logos").querySelector("img")!);
     fireEvent.error(part("whole").querySelector("img")!);
-    // The logo alone: no picture and no empty link, an empty list its stylesheet hides.
+    // The logo alone: no picture and no empty link, a list of none its stylesheet hides.
     await waitFor(() =>
-      expect(part("logos").querySelector("ul")).toBeEmptyDOMElement(),
+      expect(part("logos").querySelector("ul")).toHaveAttribute("data-empty"),
     );
     // The logo beside the name: the name, still linked.
     await waitFor(() => expect(part("whole").querySelector("img")).toBeNull());
@@ -367,6 +422,92 @@ describe("The parts that read a root's state, as elements", () => {
         "Gänseliesel-Brunnen",
       ),
     );
+  });
+
+  it.each(["clover-body", "clover-canvas"])(
+    "gives a PDF in a %s its heading level and its controls",
+    async (tag) => {
+      const layout = stubColumn();
+      const element = root(`<${tag} heading-level="5"></${tag}>`, pdfJson);
+      const part = element.querySelector(tag) as HTMLElement & {
+        controls: unknown;
+      };
+      expect(
+        await within(part).findByRole("heading", { name: "On 1", level: 5 }),
+      ).toBeInTheDocument();
+      expect(within(part).getByRole("link", { name: /^Open/ })).toBeVisible();
+      part.controls = { open: false };
+      await waitFor(() =>
+        expect(within(part).queryByRole("link", { name: /^Open/ })).toBeNull(),
+      );
+      expect(
+        within(part).getByRole("button", { name: "Zoom in" }),
+      ).toBeVisible();
+      layout.restore();
+    },
+  );
+
+  it("offers Print with the root's print, and tells the page before it opens its tab", async () => {
+    const open = vi.fn(() => null);
+    vi.stubGlobal("open", open);
+    // The book has no file to download: nothing is listed until its images may be printed.
+    const element = root(`<clover-download></clover-download>`, bookJson);
+    await waitFor(() =>
+      expect(element).toHaveAttribute("data-status", "ready"),
+    );
+    expect(within(element).queryByRole("group")).toBeNull();
+
+    element.setAttribute("print", "");
+    const page = await within(element).findByRole("group", {
+      name: "This page",
+    });
+    const all = within(element).getByRole("group", { name: "All pages" });
+    const press = (group: HTMLElement) =>
+      fireEvent.click(within(group).getByRole("button", { name: "Print" }));
+
+    const heard = vi.fn((event: Event) => event.preventDefault());
+    element.addEventListener("clover-print", heard);
+    press(page);
+    press(all);
+    const ids = bookJson.items.map(({ id }) => id);
+    expect(
+      heard.mock.calls.map(([event]) =>
+        (event as CustomEvent).detail.canvases.map(
+          ({ id }: { id: string }) => id,
+        ),
+      ),
+    ).toEqual([ids.slice(0, 1), ids]);
+    // Canceled by the page, which prints its own way, Clover opens nothing.
+    expect(open).not.toHaveBeenCalled();
+
+    element.removeEventListener("clover-print", heard);
+    press(all);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledWith("");
+
+    element.setAttribute("print", "false");
+    await waitFor(() =>
+      expect(within(element).queryByRole("group")).toBeNull(),
+    );
+  });
+
+  it("offers no Print where there is no image it can ask for (Cookbook 0540)", async () => {
+    const file = {
+      id: "https://example.org/ruins.pdf",
+      type: "Text",
+      label: { en: ["Both views"] },
+      format: "application/pdf",
+    };
+    const element = root(`<clover-download></clover-download>`, {
+      ...largeJson,
+      rendering: [file],
+    });
+    element.setAttribute("print", "");
+    const all = await within(element).findByRole("group", {
+      name: "All pages",
+    });
+    expect(within(all).getByRole("link")).toHaveAttribute("href", file.id);
+    expect(within(all).queryByRole("button", { name: "Print" })).toBeNull();
   });
 
   it("offers the languages to read in, folded into the A 文 glyph with menu", async () => {

@@ -97,7 +97,7 @@
   :is(button.clover-items-scroll-prev, button.clover-items-scroll-next) {
   inset-inline: auto;
   left: 50%;
-  translate: -50% 0;
+  transform: translateX(-50%);
 }
 
 /*

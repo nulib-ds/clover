@@ -194,3 +194,139 @@ for (const flavor of ["react", "elements"])
     await page.waitForTimeout(100);
     await expect(item).toBeFocused();
   });
+
+/*
+ * The bar beside a pane goes with it as the layout narrows under it: focus on it goes where
+ * focus in the pane does, to the pane's toggle in its new place (WCAG 2.4.3).
+ */
+for (const flavor of ["react", "elements"])
+  for (const each of PANES)
+    test(`${each.name}, put away as the layout narrows, takes focus on its bar to its toggle (${flavor})`, async ({
+      page,
+    }) => {
+      await open(page, flavor, each);
+      const pane = page.locator(each.pane);
+      await expect(async () => {
+        const toggle = await toggleOf(page, each);
+        if ((await toggle.getAttribute("aria-expanded")) === "false")
+          await toggle.click();
+        await expect(pane).toBeVisible({ timeout: 1000 });
+      }).toPass();
+      // The nearest to it, whichever side it is on, past the wash some panes come with.
+      const bar = pane.locator(
+        "xpath=following-sibling::*[@role='separator'][1] | preceding-sibling::*[@role='separator'][1]",
+      );
+      await bar.focus();
+      await expect(bar).toBeFocused();
+
+      await page.setViewportSize({ width: 375, height: 700 });
+      await expect(pane).toBeHidden();
+      await expect(await toggleOf(page, each)).toBeFocused();
+      await expect(await toggleOf(page, each)).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
+    });
+
+/*
+ * One that stays while its panes do, but has nothing left to move, is not shown: never while
+ * it has focus, which would fall to the page.
+ */
+for (const flavor of ["react", "elements"])
+  test(`a bar with nothing left to move keeps focus until it moves on (${flavor})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await serveIIIF(page);
+    const query = `layout=never&content=${BOOK}`;
+    await page.goto(
+      flavor === "react"
+        ? `/?scene=split&${query}`
+        : `${ELEMENTS_URL}/split.html?${query}`,
+    );
+    const bar = page.getByRole("separator");
+    await bar.focus();
+    await page.setViewportSize({ width: 320, height: 700 });
+    await expect(bar).toHaveAttribute("data-still", "");
+    await expect(bar).toBeFocused();
+    await page.waitForTimeout(100);
+    await expect(bar).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.locator(":focus")).toHaveCount(1);
+    // Out of sight and out of reach from then.
+    await expect(page.getByRole("separator")).toHaveCount(0);
+  });
+
+/*
+ * Its toggle over the view is among the view's controls: where the view's code is still to
+ * come (a recording's here) there is none, and focus waits on the Body, for the view.
+ */
+for (const flavor of ["react", "elements"])
+  test(`a panel put away before its view has come leaves focus on the Body, for the view (${flavor})`, async ({
+    page,
+  }) => {
+    let arrive = () => undefined as void;
+    const held = new Promise<void>((done) => (arrive = done));
+    await page.route(/Timeline\/Connected\.tsx/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await serveIIIF(page);
+    const content = "https://fixtures.test/0002-mvm-audio.json";
+    if (flavor === "react")
+      await page.goto(`/?scene=viewer&content=${content}`);
+    else {
+      await page.addInitScript(
+        (html) =>
+          addEventListener("DOMContentLoaded", () => {
+            document.querySelector("main")!.innerHTML = html;
+          }),
+        `<clover-viewer iiif-content="${content}"></clover-viewer>`,
+      );
+      await page.goto(ELEMENTS_URL);
+    }
+    const toggle = page.locator(
+      ".clover-template-spine button[data-button='panel']",
+    );
+    await expect(toggle).toBeVisible();
+    // It goes once its press is heard, which may be a moment after it is there.
+    await expect(async () => {
+      if (await toggle.count()) {
+        await toggle.focus();
+        await page.keyboard.press("Enter");
+      }
+      await expect(toggle).toHaveCount(0, { timeout: 500 });
+    }).toPass();
+    await expect(page.locator(".clover-body")).toBeFocused();
+    arrive();
+    await expect(
+      page.locator(".clover-body .clover-canvas-viewport"),
+    ).toBeFocused();
+  });
+
+/*
+ * Opened over the page, the thumbnails take focus at the page they are on, which may be far
+ * down their list: they scroll to it, as focus is always in sight (WCAG 2.4.7).
+ */
+for (const flavor of ["react", "elements"])
+  test(`Document's thumbnails, opened over the last page, show the one that takes focus (${flavor})`, async ({
+    page,
+  }) => {
+    const thumbnails = PANES[0];
+    await open(page, flavor, thumbnails);
+    await page.setViewportSize({ width: 320, height: 640 });
+    const pane = page.locator(thumbnails.pane);
+    await expect(pane).toBeHidden();
+    await page.locator(".clover-canvas-viewport").first().focus();
+    await page.keyboard.press("End");
+    await expect(
+      page.locator(".clover-template-document-column > [role='status']"),
+    ).toHaveText("Page 12, Item 12 of 12");
+    const toggle = await toggleOf(page, thumbnails);
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    const last = pane.getByRole("option").last();
+    await expect(last).toBeFocused();
+    await expect(last).toBeInViewport({ ratio: 0.5 });
+  });

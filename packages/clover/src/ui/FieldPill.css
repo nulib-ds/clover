@@ -14,15 +14,15 @@
   box-sizing: border-box;
   padding: var(--clover-space-3xs);
   padding-inline-start: var(--clover-space-s);
-  border: 1px solid
-    var(
-      --clover-field-edge,
-      color-mix(
-        in srgb,
-        var(--clover-color-primary-muted, #26292b) 80%,
-        var(--clover-color-secondary, #fff)
-      )
-    );
+  border: 1px solid;
+  border-color: var(
+    --clover-field-edge,
+    color-mix(
+      in srgb,
+      var(--clover-color-primary-muted, #26292b) 80%,
+      var(--clover-color-secondary, #fff)
+    )
+  );
   /* The submit's corner and what lies around it, so the two nest at any radius. */
   border-radius: calc(
     var(--clover-radius-pill, 2rem) + var(--clover-space-3xs) + 1px
@@ -170,7 +170,7 @@ button.clover-field-pill-submit {
 button.clover-field-pill-submit svg {
   width: 1rem;
   height: 1rem;
-  transition: scale 120ms;
+  transition: transform 120ms;
 }
 
 /* `size="small"`: the submit `l`, its glyph and the query's room less. */
@@ -188,15 +188,18 @@ button.clover-field-pill-submit svg {
   padding-block: 0;
 }
 
-button.clover-field-pill-submit:is(:hover, :focus-visible) {
-  background-color: var(
-    --clover-accent-fill,
-    color-mix(
-      in srgb,
-      var(--clover-color-accent, #0065c3) 85%,
-      var(--clover-color-primary, #1a1d1e)
-    )
-  );
+/* Where the browser mixes colors: another keeps the fill, never a glyph on no ground. */
+@supports (color: color-mix(in srgb, red, red)) {
+  button.clover-field-pill-submit:is(:hover, :focus-visible) {
+    background-color: var(
+      --clover-accent-fill,
+      color-mix(
+        in srgb,
+        var(--clover-color-accent, #0065c3) 85%,
+        var(--clover-color-primary, #1a1d1e)
+      )
+    );
+  }
 }
 
 /*
@@ -216,7 +219,7 @@ button.clover-field-pill-submit:is(:hover, :focus-visible) {
 }
 
 button.clover-field-pill-submit:is(:hover, :focus-visible) svg {
-  scale: 1.1;
+  transform: scale(1.1);
 }
 
 button.clover-field-pill-submit:focus-visible {

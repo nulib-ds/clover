@@ -308,6 +308,27 @@ const SETTLE_WITHIN = 1500;
 const CONTROLS =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** What shows with no words of its own. */
+const WORDLESS = `${CONTROLS}, img, svg, canvas, video, audio, iframe`;
+
+/**
+ * Whether a pane has nothing in it but the close button a Split gives it, as its Panel has
+ * nothing to show: with something else of the page's in it, it stays the page's to read.
+ */
+export const isBare = (pane: HTMLElement) =>
+  Array.from(pane.childNodes).every((node) => {
+    if (!(node instanceof Element))
+      return node.nodeType === Node.COMMENT_NODE || !node.textContent?.trim();
+    return (
+      node.matches(".clover-split-close") ||
+      !(
+        node.textContent?.trim() ||
+        node.matches(WORDLESS) ||
+        node.querySelector(WORDLESS)
+      )
+    );
+  });
+
 /** The pane itself, for as long as focus is on it: nothing in it takes focus. */
 function itself(pane: HTMLElement) {
   if (!pane.hasAttribute("tabindex")) {
