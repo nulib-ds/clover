@@ -195,6 +195,45 @@ describe("a story's works", () => {
   });
 });
 
+describe("what takes focus in a story", () => {
+  it("comes to rest under what covers its words by the keyboard, and stays for a press", async () => {
+    const clover = createClover({ request: { fetch } });
+    await clover.load(`${AT}/first`);
+    const passages = told(clover, [{}, {}, {}, {}]);
+    scroller.scrollBy = (({ top }: { top: number }) => {
+      scroller.scrollTop += top;
+    }) as Element["scrollBy"];
+    // The picture over the words, as a page says it on each passage, and a field in one.
+    const COVERED = 300;
+    const field = document.createElement("input");
+    passages[2].style.scrollMarginTop = `${COVERED}px`;
+    passages[2].append(field);
+    field.getBoundingClientRect = () =>
+      ({ top: 2 * PASSAGE + 20 - scroller.scrollTop }) as DOMRect;
+    const top = () => field.getBoundingClientRect().top;
+
+    // Under it, and pressed where some of it shows.
+    scroller.scrollTop = 2 * PASSAGE - COVERED + 40;
+    const was = scroller.scrollTop;
+    field.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    field.focus();
+    expect(scroller.scrollTop).toBe(was);
+
+    field.blur();
+    document.dispatchEvent(new Event("keydown"));
+    field.focus();
+    expect(top()).toBe(COVERED);
+    expect(document.activeElement).toBe(field);
+
+    // In sight already, nothing moves.
+    field.blur();
+    scroller.scrollTop -= 100;
+    field.focus();
+    expect(top()).toBe(COVERED + 100);
+    delete (scroller as Partial<Element>).scrollBy;
+  });
+});
+
 describe("what a story scrolls in", () => {
   const story = async () => {
     const clover = createClover({ request: { fetch } });
