@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.18.0] - 2026-12-27
+
 ### Added
 
 - **Clover shows PDFs.** Where a Canvas paints a PDF and nothing else, a `Viewer`, a `Body`
