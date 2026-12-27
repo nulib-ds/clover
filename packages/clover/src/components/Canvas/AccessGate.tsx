@@ -9,7 +9,7 @@ import {
 } from "../../core/auth/check";
 import type { AccessService } from "../../core/auth/describe";
 import type { ProbeEntry } from "../../core/auth/probes";
-import type { CloverRequest } from "../../core/request";
+import { type CloverRequest, requestKey } from "../../core/request";
 import { toPlainText } from "../../core/text";
 import { type LanguageMapLike, localize } from "../../core/value";
 import { languageProps } from "../../i18n/direction";
@@ -120,7 +120,9 @@ export default function AccessGate({
       return [watchProbe(entry, { services, request, address }, listener)];
     });
     return () => stops.forEach((stop) => stop());
-  }, [watched, services, request]);
+    // By what the request says, as a page may write it anew at every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watched, services, requestKey(request)]);
 
   // A prompt for each access service, the probe furthest along standing for the rest.
   const prompts = new Map<string, { probeId: string; state: Prompt }>();

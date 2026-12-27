@@ -56,6 +56,41 @@ describe("thumbnailSource", () => {
     );
   });
 
+  // A body with no type that says it is no image: asked for as one, it is a broken picture.
+  it("takes a body with no type for a picture only where its format does not say otherwise", () => {
+    const painting = (body: Record<string, unknown>) =>
+      thumbnailSource({
+        type: "Canvas",
+        items: [
+          {
+            type: "AnnotationPage",
+            items: [{ type: "Annotation", motivation: "painting", body }],
+          },
+        ],
+      });
+    // As this record paints its PDF (the docs' `custom-displays/pdf.json`).
+    expect(
+      painting({
+        id: "https://example.org/report.pdf",
+        format: "application/pdf",
+        width: 1192,
+        height: 1686,
+      }),
+    ).toBeNull();
+    expect(
+      painting({ id: "https://example.org/film.mp4", format: "video/mp4" }),
+    ).toBeNull();
+    for (const image of [
+      { id: "https://example.org/page.jpg", format: "image/jpeg" },
+      { id: "https://example.org/page.jpg", format: "Image/JPEG" },
+      { id: "https://example.org/page.jpg" },
+    ])
+      expect(painting(image)).toEqual({ src: "https://example.org/page.jpg" });
+    expect(
+      painting({ id: "https://example.org/page.jpg", type: "Text" }),
+    ).toBeNull();
+  });
+
   it("keeps the image as a fallback for a service", () => {
     expect(
       thumbnailSource({
@@ -459,12 +494,19 @@ describe("a painting that shows a region of its image", () => {
   });
 
   it("gives the whole image, sized, for a region it cannot read, as the Canvas does", async () => {
-    // `square` is the Image API's own, but names no part of the image by itself.
-    expect(
-      await resolveThumbnail(thumbnailSource(canvas("square"))!, 200, {
-        fetch: serving(level2(SERVICE, 3536, 4999)),
-      }),
-    ).toBe(`${SERVICE}/full/141,200/0/default.jpg`);
+    // `square` is the Image API's own, but names no part of the image by itself. What is
+    // no text, or no numbers, once made an address of `NaN`s.
+    for (const region of ["square", "1.2.3,0,9,9", 5, [0, 0, 9, 9], { x: 0 }])
+      expect(
+        await resolveThumbnail(
+          thumbnailSource(canvas(region as string))!,
+          200,
+          {
+            fetch: serving(level2(SERVICE, 3536, 4999)),
+          },
+        ),
+        JSON.stringify(region),
+      ).toBe(`${SERVICE}/full/141,200/0/default.jpg`);
   });
 });
 

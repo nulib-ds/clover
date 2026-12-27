@@ -46,3 +46,24 @@
   color: var(--clover-color-primary-muted, #26292b);
   font-size: var(--clover-text-s);
 }
+
+/*
+ * Print, among the files: a row of the list as they are, but a button, so its own look is
+ * put away. At least 24px tall whatever the page's text (WCAG 2.5.8).
+ */
+button.clover-download-print {
+  width: 100%;
+  min-height: 24px;
+  margin: 0;
+  border: 0;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* Why nothing opened, under it: no room of its own until there are words. */
+.clover-download-status {
+  margin: 0;
+  color: var(--clover-color-primary-muted, #26292b);
+  font-size: var(--clover-text-s);
+}

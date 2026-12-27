@@ -136,7 +136,7 @@ describe("a pane its toggle shuts", () => {
     expect(panel.hidden).toBe(true);
   });
 
-  it("takes what hangs over its edge out of sight too, by its own translate, the pane's margin never past its width and the bar", async () => {
+  it("takes what hangs over its edge out of sight too, by its own transform, the pane's margin never past its width and the bar", async () => {
     const made = animating();
     const { split, panel } = setup({ hangs: 22 });
     const close = panel.querySelector("button")!;
@@ -159,12 +159,39 @@ describe("a pane its toggle shuts", () => {
     // stacking context of its own, and the bar would paint over the close button.
     expect(moved.element).toBe(close);
     expect(moved.frames).toEqual([
-      { translate: "0px 0" },
-      { translate: "0px 0", offset: knot },
-      { translate: `${travel - flush}px 0` },
+      { transform: "translateX(0px) var(--clover-split-own,)" },
+      { transform: "translateX(0px) var(--clover-split-own,)", offset: knot },
+      {
+        transform: `translateX(${travel - flush}px) var(--clover-split-own,)`,
+      },
     ]);
     expect(made).toHaveLength(3);
     expect(close).toHaveAttribute("data-split-hangs");
+  });
+
+  it("keeps the place a page's own transform gives what hangs, as it slides", async () => {
+    const made = animating();
+    const { split, panel, toggle } = setup({ hangs: 22 });
+    const close = panel.querySelector("button")!;
+    close.style.transform = "matrix(1, 0, 0, 1, 18, -18)";
+    const own = () => close.style.getPropertyValue("--clover-split-own");
+    watch(split);
+    press(toggle, panel, true);
+    await seen();
+    // Under the slide's own, in its rule and its motion alike.
+    expect(own()).toBe("matrix(1, 0, 0, 1, 18, -18)");
+    // Turned back 6px past its flush: how far it is moved is less its own 18.
+    panel.style.marginRight = "-303px";
+    close.style.transform = "matrix(1, 0, 0, 1, 24, -18)";
+    press(toggle, panel, false);
+    await seen();
+    const back = made.filter(({ element }) => element === close).pop()!;
+    expect(back.frames[0]).toEqual({
+      transform: "translateX(6px) var(--clover-split-own,)",
+    });
+    made.forEach(({ finish }) => finish());
+    await seen();
+    expect(own()).toBe("");
   });
 
   it("leaves a pane over the others to its own slide", async () => {

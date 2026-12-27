@@ -31,6 +31,7 @@ import {
   nextStop,
   ownLength,
   paneElements,
+  NO_SIZES,
   readSizes,
   shutBeside,
   toPixels,
@@ -168,7 +169,7 @@ export const Split = forwardRef<HTMLElement, SplitProps>(function Split(
 ) {
   const element = useRef<HTMLElement | null>(null);
   const specs = useRef<Record<string, PaneSpec>>({});
-  const [sizes, setSizes] = useState<Record<string, number>>({});
+  const [sizes, setSizes] = useState(NO_SIZES);
   /*
    * A layout's own drawers: the Split floats none of its own. So too where the layout
    * says where its drawer is (`data-panel`), as the helpers' drawers did before they were
@@ -182,7 +183,8 @@ export const Split = forwardRef<HTMLElement, SplitProps>(function Split(
     .filter((drawer): drawer is SplitDrawer => Boolean(drawer));
 
   // Stored sizes arrive after the first render, so the server's markup and the first
-  // client render agree.
+  // client render agree. With none before and none stored, nothing changes (`NO_SIZES`): React 18
+  // throws away what it has yet to take up of a server's page as a context round it changes.
   useEffect(() => setSizes(readSizes(storageKey)), [storageKey]);
 
   const setSize = useCallback(
@@ -299,22 +301,20 @@ export const Split = forwardRef<HTMLElement, SplitProps>(function Split(
    * following to the toggle. A pane with neither is left open: nothing would open it
    * again (WCAG 2.5.7: a press on a toggle shuts what a drag does).
    */
-  const handed = useRef(drawers);
-  handed.current = drawers;
-  const shutter = useCallback(
-    (pane: HTMLElement) => {
-      const drawer = handed.current.find((each) => each.pane?.current === pane);
-      const close = drawer?.setOpen;
-      if (close) return toggleOf(pane) ? () => close(false) : undefined;
-      const press = floats?.shutter(pane);
-      if (!floats || !press) return undefined;
-      return () => {
-        press();
-        (floats.follow ??= following().to)(() => toggleOf(pane));
-      };
-    },
-    [floats],
-  );
+  const handed = useRef({ drawers, floats });
+  handed.current = { drawers, floats };
+  const shutter = useCallback((pane: HTMLElement) => {
+    const { drawers, floats } = handed.current;
+    const drawer = drawers.find((each) => each.pane?.current === pane);
+    const close = drawer?.setOpen;
+    if (close) return toggleOf(pane) ? () => close(false) : undefined;
+    const press = floats?.shutter(pane);
+    if (!floats || !press) return undefined;
+    return () => {
+      press();
+      (floats.follow ??= following().to)(() => toggleOf(pane));
+    };
+  }, []);
 
   const value = useMemo(
     () => ({ sizes, setSize, specs, element, arranging, shutter }),
@@ -493,7 +493,8 @@ export const SplitPane = forwardRef<HTMLElement, SplitPaneProps>(
       side,
       // Each only while it floats, once the rules that float it have come.
       focus: (pane) => ownFloating()?.into(pane),
-      followFocus: (find) => floats && (floats.follow ??= following().to)(find),
+      followFocus: (...to) =>
+        floats && (floats.follow ??= following().to)(...to),
       cover: () =>
         (self.current && ownFloating()?.coveredBy(self.current)) || [],
     });
@@ -502,6 +503,10 @@ export const SplitPane = forwardRef<HTMLElement, SplitPaneProps>(
     const [steady] = useState(() => ({
       setOpen: (next: boolean) => latest.current.setOpen(next),
       close: () => latest.current.close(),
+      leave: (body: HTMLElement | null) => {
+        if (self.current && ownFloating()?.isBare(self.current))
+          latest.current.leave(body);
+      },
     }));
     // What the Split draws for it, and a Body: its wash, and its toggle.
     useIsomorphicLayoutEffect(() => {
@@ -683,11 +688,17 @@ export const SplitHandle = forwardRef<HTMLDivElement, SplitHandleProps>(
       const found = limits();
       setStill(isStill(found));
       if (!found) return;
-      const now = found.sized.getBoundingClientRect().width;
+      const { min, max } = found;
+      const next = { now: found.sized.getBoundingClientRect().width, min, max };
+      /*
+       * Made here, never in the update: React may run that again in each render, over a
+       * value it has put off (as a server's page is taken up), and one made there would be
+       * new each time, so this, run after each render, would never be done.
+       */
       setValue((was) =>
-        was && was.now === now && was.min === found.min && was.max === found.max
+        was?.now === next.now && was.min === min && was.max === max
           ? was
-          : { now, min: found.min, max: found.max },
+          : next,
       );
     }, [limits]);
     const latest = useRef(update);

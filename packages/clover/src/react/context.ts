@@ -1,7 +1,9 @@
+import type React from "react";
 import { createContext, useContext, useRef, useSyncExternalStore } from "react";
 
 import type { BodyRenderer } from "../components/Body/renderers";
 import type { Clover, CloverState } from "../core/clover";
+import type { Container } from "../core/presentation";
 import type { GestureOptions } from "../lib/renderer/input/GestureController";
 
 /**
@@ -36,6 +38,15 @@ export interface CloverContextValue {
    * Canvas inside that leaves it unset and in the Annotations list.
    */
   annotationNumbers?: boolean;
+  /**
+   * The Root's `print`: whether every Download inside offers Print, and what a press of
+   * one tells the page first, the Canvases it prints (`onPrint`).
+   */
+  print?: boolean;
+  onPrint?: (
+    canvases: Container[],
+    event: React.MouseEvent<HTMLElement>,
+  ) => void;
 }
 
 export const CloverContext = createContext<CloverContextValue | null>(null);
@@ -57,6 +68,10 @@ export function useClover(part = "This part"): CloverContextValue {
 /**
  * A value derived from the store, re-rendering only when it changes. Selectors should
  * return the same object for the same state (the core's are memoized), or pass `isEqual`.
+ *
+ * A part a server drew reads first what the server had, the state the store began with:
+ * the part's code may come once the Root has loaded, and React compares what it draws
+ * with the page.
  */
 export function useCloverSelector<Value>(
   selector: (state: CloverState) => Value,
@@ -65,15 +80,19 @@ export function useCloverSelector<Value>(
 ): Value {
   const { clover } = useClover(part);
   const cache = useRef<{ value: Value } | null>(null);
-  const read = () => {
-    const value = selector(clover.store.get());
+  const read = (state = clover.store.get()) => {
+    const value = selector(state);
     if (cache.current && isEqual(cache.current.value, value)) {
       return cache.current.value;
     }
     cache.current = { value };
     return value;
   };
-  return useSyncExternalStore(clover.store.subscribe, read, read);
+  return useSyncExternalStore(
+    clover.store.subscribe,
+    () => read(),
+    () => read(clover.store.initial),
+  );
 }
 
 const NO_STORE = {
@@ -90,10 +109,9 @@ export function useOptionalCloverSelector<Value>(
 ): Value {
   const context = useContext(CloverContext);
   const store = context?.clover.store;
-  const read = () => (store ? selector(store.get()) : fallback);
   return useSyncExternalStore(
     store ? store.subscribe : NO_STORE.subscribe,
-    read,
-    read,
+    () => (store ? selector(store.get()) : fallback),
+    () => (store ? selector(store.initial) : fallback),
   );
 }

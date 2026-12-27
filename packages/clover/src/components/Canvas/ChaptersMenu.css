@@ -13,11 +13,13 @@
  */
 .clover-canvas-menu .clover-canvas-chapters-item {
   position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  justify-items: start;
+  /*
+   * In a line, as every menu's rows are (`ControlMenu.css`), never a grid: in a menu as
+   * wide as its words, Safari 15.4 lays out what a grid lines up by its first line at its
+   * full width, and a long title was cut off at the menu's edge (WCAG 1.4.10).
+   */
   align-items: baseline;
-  gap: var(--clover-space-2xs) var(--clover-space-s);
+  gap: var(--clover-space-s);
   border-inline-start: 3px solid transparent;
 }
 

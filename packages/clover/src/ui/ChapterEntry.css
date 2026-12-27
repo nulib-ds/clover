@@ -2,7 +2,7 @@
  * A chapter with its captured thumbnail (`ui/ChapterEntry.tsx`), alike in Contents, the
  * chapters menu over the Body and the seek bar's popover: the thumbnail at the row's
  * start, then the label over its time, `s` apart, across the row wherever the row is a
- * grid (the menu's). The thumbnail is an entry's picture (`ui/EntryThumbnail.css`),
+ * grid (Contents'). The thumbnail is an entry's picture (`ui/EntryThumbnail.css`),
  * `2 × xl` wide at 16:9; a chapter without one keeps its room, empty, so the words line
  * up.
  */
@@ -23,9 +23,10 @@
   background: none;
 }
 
-/* The label over its time, one to a line. */
+/* The label over its time, one to a line (never a grid's: `Canvas/ChaptersMenu.css`). */
 .clover-chapter-words {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 

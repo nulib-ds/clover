@@ -36,6 +36,7 @@ const floater = (id: string, extra: Partial<Floater> = {}): Floater => ({
   panel: false,
   setOpen: () => undefined,
   close: () => undefined,
+  leave: () => undefined,
   scrim: { current: null },
   ...extra,
 });

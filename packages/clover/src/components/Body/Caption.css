@@ -149,17 +149,14 @@
 }
 
 /*
- * Put away once the map has come in over it (`data-map-host`, `Map.css`), the fade done
+ * Put away once the map has come in over it (`data-map-in`, `Map.css`), the fade done
  * first, never before: until the map has drawn, the Canvas stays (Mat, 2026-11-13: "it
  * still feel a little jarring … there should be a transition"), and then everything of its
  * own goes with it, its controls too, as under Document's (its notes, an image that could
  * not load, its name where it paints nothing), kept as it was, out of the tab order and
  * the accessibility tree.
  */
-.clover-canvas[data-place="swapped"]:has(
-    > .clover-canvas-place[data-swapped]
-      > .clover-geomap:is([data-status="ready"], [data-status="error"])
-  ) {
+.clover-canvas[data-place="swapped"][data-map-in] {
   visibility: hidden;
   transition: visibility 0s 200ms;
 }
@@ -185,27 +182,23 @@
 }
 
 /* A control in from the end, where the map's Image control is. */
-.clover-canvas[data-place="swapped"]:has(
-    > .clover-canvas-place[data-swapped] .clover-geomap-held
-  )
+.clover-canvas[data-place="swapped"][data-map-held]
   > .clover-canvas-controls
   > [data-button="annotations"] {
   margin-inline-end: calc(var(--clover-control) + var(--clover-space-xs));
 }
 
-.clover-canvas[data-place="swapped"]:has(
-    > .clover-canvas-controls > [data-button="annotations"]
-  )
-  > .clover-canvas-place[data-swapped]
+.clover-canvas[data-place="swapped"]
+  > .clover-canvas-controls[data-annotations]
+  ~ .clover-canvas-place[data-swapped]
   .clover-geomap-held {
   margin-inline-start: calc(var(--clover-control) + var(--clover-space-xs));
 }
 
 /* With no Image control, the map's zoom row ends a control before annotations. */
-.clover-canvas[data-place="swapped"]:has(
-    > .clover-canvas-controls > [data-button="annotations"]
-  ):not(:has(> .clover-canvas-place[data-swapped] .clover-geomap-held))
-  > .clover-canvas-place[data-swapped]
+.clover-canvas[data-place="swapped"]:not([data-map-held])
+  > .clover-canvas-controls[data-annotations]
+  ~ .clover-canvas-place[data-swapped]
   > .clover-geomap {
   --clover-map-controls-right: calc(
     var(--clover-canvas-controls-end, var(--clover-canvas-controls-inset)) +
@@ -231,10 +224,10 @@
 /*
  * The box in sight in it, as what it holds inherits it (hiding the Canvas, never every
  * child of it by a rule that every element on the page would be tested against: 45ms a
- * move through a book of a thousand pages, 2026-11-15). Until its map has come in,
- * `Map.css` holds it out of sight, by a rule that outweighs this.
+ * move through a book of a thousand pages, 2026-11-15), once its map has come in: until
+ * then `Map.css` holds it out of sight.
  */
-.clover-canvas-place[data-swapped] {
+.clover-canvas-place[data-swapped][data-map-in] {
   visibility: visible;
 }
 

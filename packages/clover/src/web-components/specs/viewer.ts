@@ -17,6 +17,7 @@ export const viewer: ElementSpec = {
     annotations: { prop: "annotations", type: "data" },
     "annotation-numbers": { prop: "annotationNumbers", type: "boolean" },
     "annotations-shown": { prop: "defaultAnnotationsShown", type: "boolean" },
+    print: { prop: "print", type: "boolean" },
     // Past 6 the titles name what they head instead (`ui/heading.ts`).
     "heading-level": { prop: "headingLevel", type: "number", min: 2 },
     items: {
@@ -80,13 +81,14 @@ export const viewer: ElementSpec = {
       detail: "first",
     },
     "clover-search-change": { prop: "onSearchChange", detail: ["query"] },
+    "clover-print": { prop: "onPrint", detail: ["canvases"], cancelable: true },
   },
 };
 
 export const viewerDocs: ElementDocs = {
   name: "CloverViewerElement",
   description:
-    "Clover's Viewer, in one of its templates: Default (the title over the Body, the thumbnails under it, the information panel beside them), Document (a PDF reader's pages, thumbnails beside them) or Gallery (a grid, each item opening in a lightbox). Each template loads when used, its styles with it.",
+    "Clover's Viewer, in one of its templates: Default (the title over the Body, the thumbnails under it, the information panel beside them), Document (a work's pages in one column that scrolls, thumbnails beside them) or Gallery (a grid, each item opening in a lightbox). Each template loads when used, its styles with it.",
   attributes: {
     template: {
       description:
@@ -123,6 +125,11 @@ export const viewerDocs: ElementDocs = {
     "annotations-shown": {
       description:
         'Whether annotations start shown on the Body. "false" starts each annotation set hidden, and its toggle in Annotations or the Canvas\'s annotations menu shows it. Default and Gallery show them by default; Document, unless it is given, shows them in its full viewer and not on its pages.',
+    },
+    print: {
+      description:
+        "Offers Print in its Download, after the files: a view of the images the Canvases paint, under the resource's own words, in a new tab, for the browser to print, or to save as a PDF. In This page, the Canvases in view; in All pages, the Manifest's. Clover reads no license, so turn it on only for what may be copied.",
+      default: "false",
     },
     "heading-level": {
       description:
@@ -289,7 +296,7 @@ export const viewerDocs: ElementDocs = {
     controls: {
       type: handleDocs.controls.type,
       description:
-        "Default, Document and Gallery: which of the Body's controls it shows, the Gallery's in its lightbox, in place of the attribute: false for none of them, or some ({ fullPage: false }). It leaves controls out, never adding one a template leaves out (Document's pages show none of the view's), and the panel's toggle stays.",
+        "Default, Document and Gallery: which of the Body's controls it shows, the Gallery's in its lightbox, in place of the attribute: false for none of them, or some ({ fullPage: false }). It leaves controls out, never adding one a template leaves out (Document's pages show none of the view's), and the panel's toggle stays. open is a PDF's: the link that opens its file in a new tab.",
     },
     iiifContent: {
       type: "string | Record<string, unknown> | null",
@@ -319,6 +326,11 @@ export const viewerDocs: ElementDocs = {
       detail: "{ query: string }",
       description:
         'The search\'s query changed: a search run, from search-query or the Search field, and "" as it is cleared or another Manifest opens.',
+    },
+    "clover-print": {
+      detail: "{ canvases: CloverResource[] }",
+      description:
+        "Print was pressed, for these Canvases, before Clover opens anything. Cancel it (preventDefault) to keep its view closed, for a page that makes the PDF itself.",
     },
   },
 };

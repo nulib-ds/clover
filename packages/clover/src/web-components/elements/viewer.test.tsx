@@ -7,7 +7,9 @@ import { fireEvent, waitFor, within } from "@testing-library/dom";
 import { defineCloverElements } from "../define";
 import bookJson from "../../fixtures/iiif-cookbook/0009-book-1.json";
 import renderingJson from "../../fixtures/iiif-cookbook/0046-rendering.json";
+import pdfJson from "../../fixtures/mocks/pdf/manifest.json";
 import { stubViewport } from "../../components/Canvas/testing/viewport";
+import { stubColumn } from "../../components/Pdf/testing/pdf";
 import { initCloverI18n } from "../../i18n";
 
 vi.mock("../../lib/renderer", async (importOriginal) => ({
@@ -28,6 +30,17 @@ vi.mock("../../lib/renderer", async (importOriginal) => ({
     overlays: { container: document.createElement("div"), add: vi.fn() },
     on: () => () => undefined,
   })),
+}));
+
+/** A PDF of one page, painted at once, as the view's own tests stand it in, no words on it. */
+vi.mock("../../components/Pdf/engine", async () => {
+  const { fakePdf } = await import("../../components/Pdf/testing/pdf");
+  return { openPdf: async () => fakePdf([[595, 842]]).doc };
+});
+vi.mock("../../components/Pdf/text/PageWords", () => ({
+  carry: () => new Map(),
+  pageId: () => "page",
+  PageWords: () => null,
 }));
 
 let viewport: ReturnType<typeof stubViewport>;
@@ -177,6 +190,28 @@ describe("<clover-viewer>", () => {
       within(element).queryByRole("button", { name: "Download" }),
     ).toBeNull();
     expect(within(element).queryByRole("link", { name: /PDF/ })).toBeNull();
+  });
+
+  it("print offers Print in its Download, a press of it an event the page can cancel", async () => {
+    const open = vi.fn(() => null);
+    vi.stubGlobal("open", open);
+    const element = mount({ print: "" });
+    fireEvent.click(
+      await within(element).findByRole("button", { name: "Download" }),
+    );
+    const print = within(
+      await within(element).findByRole("group", { name: "All pages" }),
+    ).getByRole("button", { name: "Print" });
+    const heard = vi.fn((event: Event) => event.preventDefault());
+    element.addEventListener("clover-print", heard, { once: true });
+    fireEvent.click(print);
+    expect(
+      (heard.mock.calls[0][0] as CustomEvent).detail.canvases,
+    ).toHaveLength(bookJson.items.length);
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(print);
+    expect(open).toHaveBeenCalledWith("");
+    vi.unstubAllGlobals();
   });
 
   it("takes items' layout in any case, and warns of one it doesn't know", async () => {
@@ -414,6 +449,44 @@ describe("<clover-viewer>", () => {
     element.remove();
     await Promise.resolve();
     await waitFor(() => expect(element.childNodes).toHaveLength(0));
+  });
+
+  // Held in React by the templates' own tests (`templates/pdf.test.tsx`).
+  it("in Document, opens a work that is one PDF at once, and once closed leaves it closed", async () => {
+    const layout = stubColumn();
+    const elsewhere = document.body.appendChild(
+      document.createElement("button"),
+    );
+    elsewhere.focus();
+    const element = mount({ template: "document" }, pdfJson);
+    const isOpen = () => element.querySelector("[data-expanded]") !== null;
+    /** The view of the PDF this names, once its first page shows. */
+    const shows = async (name: RegExp, role = "group") => {
+      const view = await within(element).findByRole(role, { name });
+      await waitFor(() =>
+        expect(view.closest("figure")).toHaveAttribute("data-status", "ready"),
+      );
+      return view;
+    };
+    const first = await shows(/^Science and the public/);
+    expect(isOpen()).toBe(true);
+    expect(elsewhere).toHaveFocus();
+
+    fireEvent.keyDown(first, { key: "Escape" });
+    await waitFor(() => expect(first).toHaveFocus());
+    expect(await shows(/^Science and the public/, "img")).toBe(first);
+    element.setAttribute("heading-level", "3");
+    await within(element).findByRole("heading", { level: 3 });
+    expect(isOpen()).toBe(false);
+
+    element.iiifContent = JSON.parse(
+      JSON.stringify(pdfJson)
+        .replaceAll("/mocks/pdf/", "/mocks/another/")
+        .replaceAll(pdfJson.items[0].label.en[0], "Another"),
+    );
+    await shows(/^Another$/);
+    expect(isOpen()).toBe(true);
+    layout.restore();
   });
 
   // Views side by side, each named by the page (Mat, 2026-12-18: "Number each view").

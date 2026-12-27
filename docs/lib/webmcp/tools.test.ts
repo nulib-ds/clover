@@ -120,6 +120,7 @@ describe("agentTools", () => {
       "video",
       "audio",
       "3D models",
+      "PDFs",
       "text",
       "annotations",
       "comparing",

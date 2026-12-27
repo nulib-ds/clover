@@ -161,7 +161,7 @@ function handleOf(methods) {
 export const VIEWER_TYPES =
   "/*\n * @nulib/clover/web-components/viewer: `<clover-viewer>` alone, built whole. Its types\n" +
   " * are the elements' (`../index.d.mts`), whose declarations come with them.\n */\n\n" +
-  'export { initCloverI18n } from "../index.mjs";\n' +
+  'export { initCloverI18n, setPdfWorkerUrl } from "../index.mjs";\n' +
   'export type { CloverI18nOptions, CloverViewerElement } from "../index.mjs";\n';
 
 export function typesOf(SPECS, DOCS, HANDLE = {}) {
@@ -189,6 +189,10 @@ export function typesOf(SPECS, DOCS, HANDLE = {}) {
       "Set the language of Clover's own words, or add strings, for every element on the page.",
     ) +
     "export declare function initCloverI18n(options?: CloverI18nOptions): Promise<unknown>;\n\n" +
+    comment(
+      "Serve PDF.js's worker from `url` for every PDF: a copy of `@nulib/clover/pdf-worker.js`, with one of `@nulib/clover/pdf-decoders.js` beside it, both by their own names and copied again at each upgrade. A page that asks for Trusted Types gives a `TrustedScriptURL` of its own.",
+    ) +
+    "export declare function setPdfWorkerUrl(url: string | { toJSON(): string } | undefined): void;\n\n" +
     comment(
       "Define Clover's elements: done for you on import; for a build of your own with its own assets.",
     ) +

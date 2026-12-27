@@ -82,6 +82,12 @@ const LAZY_MODULES = [
   // Clover's own glTF renderer, the Scene's other drawing.
   "/components/Scene/cloverEngine.ts",
   "/lib/gltf/renderer.ts",
+  // A PDF, in a Root or of its own: its view, what opens it, and its pages' words.
+  "/components/Pdf/Connected.tsx",
+  "/components/Pdf/Loaded.tsx",
+  "/components/Pdf/PdfView.tsx",
+  "/components/Pdf/engine.ts",
+  "/components/Pdf/text/PageWords.tsx",
   // Clover's own DASH player and its MPD's reader, loaded as a DASH stream plays, and
   // the readers of its own captions, loaded for a stream that has them.
   "/components/Canvas/media/dash/player.ts",
@@ -122,6 +128,8 @@ const LAZY_MODULES = [
   "/components/Split/FloatParts.tsx",
   // A logo blended into the page, loaded with the first logo to blend.
   "/components/Provider/blend.ts",
+  // Print's view, loaded as it is pressed (the Root's `print`).
+  "/components/Download/print.ts",
   // Every language but English, the first time Clover is to speak it.
   ...[
     "es",
@@ -179,6 +187,8 @@ function closure(chunks, start, dynamic = false) {
 
 /** Every entry's file, as `build/entries.mjs` names them. */
 const ENTRY_FILES = Object.keys(ENTRIES).map((name) => `${name}.mjs`);
+/** What opens a PDF, for the view of one. */
+const PDF_ENGINE = "components/Pdf/engine.mjs";
 
 /** React, as a module reaches it: the package, its client and its JSX runtime. */
 const REACT = /^react(-dom)?(\/|$)/;
@@ -224,7 +234,7 @@ test("the entries, only package source, externals within dependencies and peers"
   }
 });
 
-test("media, caption details, hotspots, the Canvas's menus, the navigator, languages, the sanitizer, hls.js, the upgrader, the Timeline's and Scene's views and three.js load only on demand", async () => {
+test("media, caption details, hotspots, the Canvas's menus, the navigator, languages, the sanitizer, hls.js, the upgrader, the Timeline's, Scene's and PDF's views and three.js load only on demand", async () => {
   const chunks = await emitted();
   const initial = closure(chunks, "index.mjs");
   const reachable = closure(chunks, "index.mjs", true);
@@ -288,6 +298,52 @@ test("MapLibre loads only on demand; a page reaches the map only lazily, unless 
     ),
     "the Map tab must be reachable from the parts, lazily",
   );
+});
+
+/*
+ * PDF.js loads as a PDF opens, never with the page or with the view of one: its display
+ * code and its worker by `import()`, and each file of its data as PDF.js asks for it. The
+ * page's question to its policy, which the map asks too, brings none of the map.
+ */
+test("PDF.js loads only as a PDF opens, its data only as one needs it, and nothing of MapLibre with it", async () => {
+  const chunks = await emitted();
+  const folder = "components/Pdf/pdfjs/pdfjs-";
+  for (const entry of [...ENTRY_FILES, PDF_ENGINE])
+    for (const fileName of closure(chunks, entry))
+      assert.ok(
+        !fileName.startsWith(folder),
+        `${entry} loads ${fileName} up front`,
+      );
+
+  const later = closure(chunks, PDF_ENGINE, true);
+  for (const file of ["display", "worker-text", "decoders-text", "data"])
+    assert.ok(later.has(`${folder}${file}.mjs`), `no PDF loads ${file}`);
+  // The rest of the folder is its data: a chunk for each, which its index alone names.
+  const data = [...later].filter(
+    (fileName) =>
+      fileName.startsWith(folder) &&
+      !/-(display|text|data)\.mjs$/.test(fileName),
+  );
+  assert.equal(data.length, 29);
+  for (const [fileName, { imports, dynamicImports }] of chunks) {
+    const named = [...imports, ...dynamicImports].filter((id) =>
+      data.includes(id),
+    );
+    if (fileName === `${folder}data.mjs`)
+      assert.deepEqual([dynamicImports.length, imports.length], [29, 0]);
+    else assert.deepEqual(named, [], `${fileName} names a file of its data`);
+  }
+
+  for (const fileName of later) {
+    const { imports, dynamicImports } = chunks.get(fileName);
+    assert.ok(
+      !fileName.startsWith("components/Map/") &&
+        ![...imports, ...dynamicImports].some(
+          (id) => packageName(id) === "maplibre-gl",
+        ),
+      `a PDF reaches the map by ${fileName}`,
+    );
+  }
 });
 
 /*

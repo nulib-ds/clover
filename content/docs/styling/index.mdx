@@ -72,8 +72,8 @@ comes first:
 @import "@nulib/clover/styles.css";
 ```
 
-A recording, a Scene, a map and a vertical slider load their styles with their code, so a
-page without them loads none. With `base.css`, they load none of Clover's.
+A recording, a Scene, a PDF, a map and a vertical slider load their styles with their code,
+so a page without them loads none. With `base.css`, they load none of Clover's.
 
 <div data-code-flavor="react">
 
@@ -110,6 +110,7 @@ import "@nulib/clover/styles/items.css";
 | `styles/transcript.css`        | `Transcript`                                                                                                |
 | `styles/media.css`             | Video, sound, a recording's chapters, `Timeline` and animations, in a `Body` or a `Canvas` too              |
 | `styles/scene.css`             | `Scene`, and a 3D model in a `Body`                                                                         |
+| `styles/pdf.css`               | `Pdf`, and a PDF in a `Body` or a `Canvas`                                                                  |
 | `styles/map.css`               | `Map`, the Panel's Map section, and the map a Canvas opens for a place                                      |
 | `styles/text.css`              | The text a `Body` or a `Canvas` reads from its picture, to select and copy                                  |
 | `styles/hotspots.css`          | The annotations a `Body` or a `Canvas` marks on its picture, and their popovers                             |
@@ -122,7 +123,7 @@ import "@nulib/clover/styles/items.css";
 
 For Document or Gallery, add `styles/default.css` and `templates.css`. The sheets that load
 with their code (`pager`, `items-vertical`, `annotations`, `contents`, `download`,
-`search`, `rows`, `codes`, `bodies`, `transcript`, `media`, `scene`, `map`, `text`,
+`search`, `rows`, `codes`, `bodies`, `transcript`, `media`, `scene`, `pdf`, `map`, `text`,
 `hotspots`, `numbers`, `placeholder`, `access` and `collection-select`) need importing
 only where a server renders their component, to style its first paint.
 

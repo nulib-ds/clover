@@ -858,6 +858,7 @@ export const SIZED: ReadonlySet<string> = new Set([
   "clover-canvas",
   "clover-timeline",
   "clover-scene",
+  "clover-pdf",
 ]);
 
 /**

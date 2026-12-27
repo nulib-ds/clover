@@ -119,3 +119,77 @@ for (const { what, width, height, text } of [
       page.getByRole("button", { name: "Close", exact: true }),
     ).toBeInViewport();
   });
+
+/*
+ * A PDF alone, with no panel after it: the last stop in the lightbox is in the PDF's pages.
+ * The About box waits out of sight after them, as it does after a Canvas, and its Close
+ * was taken for the last stop where a browser has no `checkVisibility` (Chromium before
+ * 105, Firefox before 106, Safari before 17.4), so focus stayed on the guard at the
+ * dialog's end, a stop with no name and nothing to see (WCAG 2.4.3, 2.4.7).
+ */
+for (const has of [true, false])
+  test(`Tab goes through a PDF alone in the lightbox and comes round, either way, and Escape goes back to its cell${has ? "" : ", in a browser with no checkVisibility"}`, async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "a keyboard's keys");
+    // WebKit's Tab passes over buttons and links; Option+Tab does not.
+    const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+    if (!has)
+      await page.addInitScript(() => {
+        delete (Element.prototype as Partial<Element>).checkVisibility;
+      });
+    await serveIIIF(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(
+      "/?scene=gallery&panel=none&content=https://clover.iiif.library.northwestern.edu/mocks/pdf/manifest.json",
+    );
+    const cell = page.getByRole("option");
+    await cell.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await dialog.locator('.clover-pdf[data-status="ready"]').waitFor();
+    const close = dialog.getByRole("button", { name: "Close" }).first();
+    await expect(close).toBeFocused();
+    // What each press comes to, in the dialog all the way, until it comes round.
+    const stops: string[] = [];
+    while (stops.at(-1) !== "Close" && stops.length < 24) {
+      await page.keyboard.press(tab);
+      stops.push(
+        await dialog.evaluate((node) => {
+          const active = document.activeElement!;
+          return node.contains(active)
+            ? active.getAttribute("aria-label") ||
+                active.getAttribute("role") ||
+                active.textContent!.trim()
+            : "the page";
+        }),
+      );
+    }
+    expect(stops.slice(-7)).toEqual([
+      "IIIF resources",
+      "Sheets 1",
+      "Folding a sheet 1",
+      "Sizes of paper 1",
+      "Pictures 2",
+      "Back to Science and the public : a review of science communication and public attitudes to science in Britain : a joint report / by the Office of Science and Technology and the Wellcome Trust.",
+      "Close",
+    ]);
+    const last = dialog.getByRole("link", { name: "Pictures" });
+    const first = dialog.getByRole("button", { name: /^Back to / });
+    await first.focus();
+    await page.keyboard.press(`Shift+${tab}`);
+    await expect(last).toBeFocused();
+    // Back in from the page after it, at its end.
+    await page.evaluate(() => {
+      const after = document.createElement("button");
+      document.body.append(after);
+      after.focus();
+    });
+    await page.keyboard.press(`Shift+${tab}`);
+    await expect(last).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(cell).toBeFocused();
+  });

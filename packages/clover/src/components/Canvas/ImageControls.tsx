@@ -57,16 +57,22 @@ interface ImageControlsProps {
  */
 /*
  * How far a tray's controls run past its box at either side: theirs, never what it can
- * scroll, which a control's Tip, hanging past them while it shows, adds to.
+ * scroll, which a control's Tip, hanging past them while it shows, adds to. Right to
+ * left, the first of them is the one at the right.
  */
 function overhang(list: HTMLElement) {
   const box = list.getBoundingClientRect();
-  const ring = parseFloat(getComputedStyle(list).paddingLeft) || 0;
-  const first = list.firstElementChild?.getBoundingClientRect();
-  const last = list.lastElementChild?.getBoundingClientRect();
+  const { paddingLeft, direction } = getComputedStyle(list);
+  const ring = parseFloat(paddingLeft) || 0;
+  const rtl = direction === "rtl";
+  const ends = [list.firstElementChild, list.lastElementChild].map((control) =>
+    control?.getBoundingClientRect(),
+  );
+  const [first, last] = rtl ? ends.reverse() : ends;
   return {
     box,
     ring,
+    rtl,
     left: first ? box.left - (first.left - ring) : 0,
     right: last ? last.right + ring - box.right : 0,
   };
@@ -117,15 +123,14 @@ export function ImageControls({
     const mark = () => {
       // Never up or down: only across (`Canvas.css`).
       if (list.scrollTop) list.scrollTop = 0;
-      const { box, left, right } = past();
+      const { box, rtl, left, right } = past();
       /*
        * Scrolling, never past the controls' ends, into a Tip's room: back to the last.
        * (Not while they slide in as it opens, offset from where they come to rest; nor
        * as a touch screen springs back from past an end, which it takes back itself.)
        */
-      const sprung =
-        list.scrollLeft < 0 ||
-        list.scrollLeft > list.scrollWidth - list.clientWidth;
+      const along = rtl ? -list.scrollLeft : list.scrollLeft;
+      const sprung = along < 0 || along > list.scrollWidth - list.clientWidth;
       if (list.dataset.past && !sprung && right < -0.5 && left > 0.5) {
         list.scrollLeft -= Math.min(-right, left);
         return;
@@ -134,7 +139,11 @@ export function ImageControls({
         list.scrollLeft += Math.min(-left, right);
         return;
       }
-      const ends = [left > 1 && "left", right > 1 && "right"]
+      // By side for the fades, and by the way its controls run for the arrows.
+      const ends = [
+        left > 1 && (rtl ? "left next" : "left prev"),
+        right > 1 && (rtl ? "right prev" : "right next"),
+      ]
         .filter(Boolean)
         .join(" ");
       if (ends) list.dataset.past = ends;
@@ -239,10 +248,10 @@ export function ImageControls({
   const page = (forward: boolean) => {
     const list = listRef.current;
     if (!list) return;
-    const { box, left, right } = overhang(list);
-    const style = getComputedStyle(list);
-    const most = box.width - 2 * (parseFloat(style.scrollPaddingLeft) || 0);
-    const rightward = forward !== (style.direction === "rtl");
+    const { box, rtl, left, right } = overhang(list);
+    const fade = parseFloat(getComputedStyle(list).scrollPaddingLeft) || 0;
+    const most = box.width - 2 * fade;
+    const rightward = forward !== rtl;
     list.scrollBy({
       left: rightward ? Math.min(most, right) : -Math.min(most, left),
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches

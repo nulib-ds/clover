@@ -6,6 +6,7 @@ import { BROWSERS } from "./build/browsers.mjs";
 import { lazySheets } from "./build/clover-sheets.mjs";
 import { ENTRIES } from "./build/entries.mjs";
 import { inlineMapLibreWorker } from "./build/maplibre-worker.mjs";
+import { pdfJsFiles } from "./build/pdfjs-files.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
@@ -72,10 +73,11 @@ export default defineConfig({
   root,
   publicDir: false,
   /*
-   * MapLibre's worker, bundled, so a consumer's bundler need not find it; and the part
-   * sheets styles.css leaves out, brought by the code that draws what they style.
+   * MapLibre's worker, bundled, so a consumer's bundler need not find it; the part sheets
+   * styles.css leaves out, brought by the code that draws what they style; and PDF.js's
+   * worker as a file, for a page that serves its own.
    */
-  plugins: [inlineMapLibreWorker(), lazySheets(), useClient()],
+  plugins: [inlineMapLibreWorker(), lazySheets(), pdfJsFiles(), useClient()],
   esbuild: { jsx: "automatic" },
   json: { stringify: true },
   build: {

@@ -2,7 +2,7 @@
  * The end-to-end harness: one scene of @nulib/clover, chosen by the query string, over
  * the package's source.
  *
- *   ?scene=viewer|items|document|gallery|composed|collection|map|panel|canvas|timeline|scene|search|edge|split|read-more|passage
+ *   ?scene=viewer|items|document|gallery|composed|collection|map|panel|canvas|timeline|scene|pdf|rooted|search|edge|split|read-more|passage
  *                                          what to render (default
  *                                          viewer, in its Default template; document
  *                                          and gallery are the Viewer in those
@@ -15,16 +15,19 @@
  *                                          links, in a narrow scrolling pane;
  *                                          `collection` is a Root's title, its
  *                                          CollectionSelect, its Status and the Canvas;
- *                                          `canvas`, `timeline` and `scene` are a
- *                                          Canvas, a Timeline and a Scene alone,
- *                                          loading the content themselves;
+ *                                          `canvas`, `timeline`, `scene` and `pdf` are
+ *                                          a Canvas, a Timeline, a Scene and a Pdf
+ *                                          alone, loading the content themselves;
+ *                                          `rooted` is one part in a Root (`&part=`)
+ *                                          that has no Body, or one after it (`&body=1`);
  *                                          `compare` is the Scene twice, drawn by
  *                                          three.js and by Clover's own renderer;
  *                                          `search` is a Root's Search by itself, its
  *                                          field held as the page scrolls its results;
  *                                          `edge` is a Root's Body, Thumbnail, Contents
  *                                          and Transcript on the page itself, nothing
- *                                          of the page's around them to clip them;
+ *                                          of the page's around them to clip them, or
+ *                                          one part (`&part=`) after a Body;
  *                                          `split` is one of the twenty layouts of a
  *                                          Split (`../split-layouts.ts`), as wide as
  *                                          the page; `read-more` is text cut short in a
@@ -33,13 +36,24 @@
  *   &layout=<key>                          (split) which layout: `end`, `both`, `never`…
  *   &cut=<key>                             (read-more) what cuts which text short:
  *                                          `clamp`, `label`… (`CUT`)
+ *   &part=Canvas|Timeline|Scene|Pdf|Rendering
+ *                                          (rooted) which part: a Rendering is of the
+ *                                          Canvas in view, a link of the view's own
+ *   &and=<url>                             (pdf) a second one, of this resource's own
  *   &of=works                              (passage) a story of two works
  *   &within=box                            (passage) the story in a box that scrolls,
  *                                          not in the page
  *   &engine=clover|three                   (scene) what draws the Scene's models
  *   &model=<glTF url>                      (scene, compare) a Scene of this one model
  *   &navigator=1                           (composed) show the Canvas's navigator
- *   &content=<url or content state>        its iiifContent
+ *   &content=<url or content state>        its iiifContent, until the page gives it
+ *                                          another (a `content` event on the window,
+ *                                          the next one its `detail`)
+ *   &body=1                                (rooted) a Body before the part, whose view
+ *                                          the page moves (a `view` event on the window,
+ *                                          the next Canvas's id its `detail`)
+ *                                          (rooted) an `own` event gives the part an
+ *                                          iiifContent of its own, or none
  *   &height=<length>                       (map) how tall the map is
  *   &inset=1                               (map) the map in an Inset, a thumb of itself
  *                                          till it is expanded
@@ -69,6 +83,8 @@
  *                                          window, which puts it away again too);
  *                                          the page has a button after the Viewer
  *   &canvas=<n>                            which Canvas it is for, from 1 (default 1)
+ *   &print=1                               (viewer, document, gallery) offer Print in
+ *                                          Download
  *   &header=false|collection               (viewer) Default's `header`: none, or the
  *                                          Collection's line alone
  *   &sections=about,map,…                  (viewer) the panel's sections it may have
@@ -106,6 +122,8 @@ if (host === "grid" || host === "flex")
 const perView = Number(params.get("perView")) || undefined;
 /** Whether a Root, a Viewer or a Canvas alone numbers its annotations (`&numbers=1`). */
 const numbered = params.get("numbers") === "1";
+/** Whether a Viewer offers Print (`&print=1`). */
+const printed = params.get("print") === "1";
 const headerParam = params.get("header");
 const header =
   headerParam === "false"
@@ -113,8 +131,7 @@ const header =
     : headerParam === "collection"
       ? "collection"
       : undefined;
-const content =
-  params.get("content") ?? "https://fixtures.test/0009-book-1.json";
+let content = params.get("content") ?? "https://fixtures.test/0009-book-1.json";
 const panelLayout = (["tabs", "accordion"] as const).find(
   (layout) => layout === params.get("panel"),
 );
@@ -214,6 +231,10 @@ const modelScene = (src: string) => ({
     },
   ],
 });
+/** The one part of the `rooted` scene. */
+const Part = Clover[
+  params.get("part") as "Canvas" | "Timeline" | "Scene" | "Pdf" | "Rendering"
+] as React.ComponentType<{ of?: "canvas"; iiifContent?: string }>;
 const model = params.get("model");
 const engine = params.get("engine") === "three" ? "three" : "clover";
 // three.js is opt-in, as a page opts in (`@nulib/clover/three`): the harness does.
@@ -409,6 +430,26 @@ function InsetMap() {
 }
 
 function Scene() {
+  const [, showAnother] = React.useReducer((count: number) => count + 1, 0);
+  const [moved, move] = React.useState<string>();
+  const [own, giveOwn] = React.useState<string>();
+  React.useEffect(() => {
+    const given = (event: Event) => {
+      content = (event as CustomEvent<string>).detail;
+      showAnother();
+    };
+    const view = (event: Event) => move((event as CustomEvent<string>).detail);
+    const part = (event: Event) =>
+      giveOwn((event as CustomEvent<string | null>).detail ?? undefined);
+    addEventListener("content", given);
+    addEventListener("view", view);
+    addEventListener("own", part);
+    return () => {
+      removeEventListener("content", given);
+      removeEventListener("view", view);
+      removeEventListener("own", part);
+    };
+  }, []);
   switch (scene) {
     case "items":
       return (
@@ -502,6 +543,13 @@ function Scene() {
       );
     case "edge":
       // On the page itself: what reaches past a part, the page scrolls, as nothing clips it.
+      if (Part)
+        return (
+          <Clover.Root iiifContent={content} request={request}>
+            <Clover.Body style={{ height: "20rem" }} />
+            <Part />
+          </Clover.Root>
+        );
       return (
         <Clover.Root iiifContent={content} request={request}>
           <Clover.Label as="h1" />
@@ -581,6 +629,36 @@ function Scene() {
           />
         </div>
       );
+    case "pdf":
+      return (
+        <>
+          {[content, params.get("and")].map(
+            (each, at) =>
+              each && (
+                <div key={at} style={{ height: "60vh" }}>
+                  <Clover.Pdf iiifContent={each} options={{ request }} />
+                </div>
+              ),
+          )}
+        </>
+      );
+    case "rooted":
+      return (
+        <Clover.Root
+          iiifContent={content}
+          request={request}
+          canvasId={moved}
+          style={{ height: "60vh" }}
+        >
+          {params.get("body") === "1" && (
+            <Clover.Body style={{ height: "30vh" }} />
+          )}
+          <Part
+            of={params.get("part") === "Rendering" ? "canvas" : undefined}
+            iiifContent={own}
+          />
+        </Clover.Root>
+      );
     case "compare":
       return <Compare />;
     case "gallery":
@@ -589,6 +667,7 @@ function Scene() {
           iiifContent={content}
           request={request}
           renderers={renderers}
+          print={printed}
           template={Templates.Gallery}
           annotationNumbers={numbered}
           panel={params.get("panel") !== "none"}
@@ -600,6 +679,7 @@ function Scene() {
           iiifContent={content}
           request={request}
           renderers={renderers}
+          print={printed}
           template={Templates.Document}
           annotationNumbers={numbered}
           panelLayout={panelLayout}
@@ -615,6 +695,7 @@ function Scene() {
           iiifContent={content}
           request={request}
           renderers={renderers}
+          print={printed}
           panelLayout={panelLayout}
           annotationNumbers={numbered}
           header={header}

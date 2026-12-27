@@ -308,8 +308,8 @@ export const shelved = Object.fromEntries(
 /*
  * The other kinds and versions of resource Clover opens, each at an address of its own:
  * a Presentation 2 Manifest and the Collection it is within, one of the book's Canvases
- * by itself, annotations made apart from the book, and an image service. A resource that
- * is not there, too.
+ * by itself, annotations made apart from the book, a report painted as a PDF, and an image
+ * service. A resource that is not there, too.
  */
 export const OLD_BOOK = "https://old.test/book/manifest.json";
 export const OLD_SHELF = "https://old.test/collection.json";
@@ -404,6 +404,44 @@ export const notes = {
   ],
 };
 
+/** A report painted as a PDF, which the app, with no PDF.js in it, gives a link to. */
+export const REPORT = "https://report.test/manifest.json";
+export const REPORT_TITLE = "The library's annual report";
+export const REPORT_FILE = `${FIXTURES}/pdf/tagged.pdf`;
+export const report = {
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  id: REPORT,
+  type: "Manifest",
+  label: { en: [REPORT_TITLE] },
+  items: [
+    {
+      id: "https://report.test/canvas/1",
+      type: "Canvas",
+      width: 595,
+      height: 842,
+      items: [
+        {
+          id: "https://report.test/canvas/1/page",
+          type: "AnnotationPage",
+          items: [
+            {
+              id: "https://report.test/canvas/1/painting",
+              type: "Annotation",
+              motivation: "painting",
+              body: {
+                id: REPORT_FILE,
+                type: "Text",
+                format: "application/pdf",
+              },
+              target: "https://report.test/canvas/1",
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
 /** An image service, whose `info.json` the fixtures answer for any address. */
 export const SERVICE = "https://images.test/iiif/3/sheet-1";
 
@@ -415,5 +453,6 @@ export const others = {
   [OLD_SHELF]: json(oldShelf),
   [PAGE]: json(page),
   [NOTES]: json(notes),
+  [REPORT]: json(report),
   [GONE]: missing,
 };

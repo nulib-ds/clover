@@ -21,6 +21,7 @@ export default tseslint.config(
       "**/*.d.ts",
       "**/*.umd.js",
       "docs/lib/maplibre-worker.generated.ts",
+      "packages/clover/src/components/Pdf/pdfjs/**",
     ],
   },
   ...nextCoreWebVitals,

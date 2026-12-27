@@ -22,6 +22,8 @@ label.clover-hide {
   border-radius: 50%;
   color: var(--clover-color-primary-muted, #26292b);
   cursor: pointer;
+  /* Off and on again quickly is no double tap (`Button.css`). */
+  touch-action: manipulation;
 }
 
 label.clover-hide svg {

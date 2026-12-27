@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { picture, type ThumbnailSource } from "../core/thumbnail";
+import { requestKey } from "../core/request";
 import { useClover } from "./context";
 
 /**
@@ -46,6 +47,8 @@ export function useThumbnail(
       live = false;
       stop?.();
     };
-  }, [key, size, request]);
+    // By what the request says, as a page may write it anew at every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, size, requestKey(request)]);
   return made?.key === key ? made.url : source?.src;
 }

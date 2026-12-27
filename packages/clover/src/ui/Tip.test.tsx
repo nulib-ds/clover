@@ -24,6 +24,8 @@ describe("Tip", () => {
     expect(button).toHaveAttribute("aria-keyshortcuts", "Plus");
     const tip = button.querySelector(".clover-tip")!;
     expect(tip).toHaveTextContent("Zoom in (+)");
+    // Placed by its button, in a browser that reads no `:has()` too (`Tip.css`).
+    expect(button).toHaveAttribute("data-clover-tip");
     // The button carries the name; the popover is not read a second time.
     expect(tip).toHaveAttribute("aria-hidden", "true");
     // No SVG <title>, which browsers would show as a tooltip of their own.
@@ -298,7 +300,7 @@ describe("Tip, kept inside what clips it", () => {
       () => 288 - 133 / 2 + (parseFloat(shift(tip)) || 0),
       () => 133,
     );
-    fireEvent.pointerEnter(button);
+    fireEvent.mouseEnter(button);
     expect(shift(tip)).toBe(`${294 - (288 + 133 / 2)}px`);
     expect(room(tip)).toBe("");
   });
@@ -321,7 +323,7 @@ describe("Tip, kept inside what clips it", () => {
       () => 98,
       () => 80,
     );
-    fireEvent.pointerEnter(button);
+    fireEvent.mouseEnter(button);
     expect(shift(tip)).toBe("");
     expect(room(tip)).toBe("");
   });
@@ -334,7 +336,7 @@ describe("Tip, kept inside what clips it", () => {
       () => 244 - (parseFloat(room(tip)) || 260),
       () => parseFloat(room(tip)) || 260,
     );
-    fireEvent.pointerEnter(button);
+    fireEvent.mouseEnter(button);
     expect(room(tip)).toBe("238px");
     expect(shift(tip)).toBe("");
   });
@@ -346,7 +348,7 @@ describe("Tip, kept inside what clips it", () => {
       () => 150 - (parseFloat(room(tip)) || 400) / 2,
       () => parseFloat(room(tip)) || 400,
     );
-    fireEvent.pointerEnter(button);
+    fireEvent.mouseEnter(button);
     expect(room(tip)).toBe("288px");
     expect(shift(tip)).toBe("");
   });
@@ -359,10 +361,10 @@ describe("Tip, kept inside what clips it", () => {
       () => 288 - width / 2 + (parseFloat(shift(tip)) || 0),
       () => width,
     );
-    fireEvent.pointerEnter(button);
+    fireEvent.mouseEnter(button);
     expect(shift(tip)).not.toBe("");
     width = 10;
-    fireEvent.pointerEnter(button);
+    fireEvent.mouseEnter(button);
     expect(shift(tip)).toBe("");
   });
 });

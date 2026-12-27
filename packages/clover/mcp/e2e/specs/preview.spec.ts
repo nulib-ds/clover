@@ -2405,15 +2405,17 @@ test.describe("a layout's own colors, sizes and places", () => {
     const mark = frame
       .locator(".clover-canvas-annotation, .clover-canvas-annotation-shape")
       .first();
-    await expect(mark).toBeAttached();
-    expect(
-      await mark.evaluate((element) => {
-        const styles = getComputedStyle(element);
-        return ["primary", "secondary"].map((name) =>
-          styles.getPropertyValue(`--clover-color-${name}`).trim(),
-        );
-      }),
-    ).toEqual(["#1a1d1e", "#fff"]);
+    // Asked again where it has just gone for another, which leaves it no styles.
+    await expect
+      .poll(() =>
+        mark.evaluate((element) => {
+          const styles = getComputedStyle(element);
+          return ["primary", "secondary"].map((name) =>
+            styles.getPropertyValue(`--clover-color-${name}`).trim(),
+          );
+        }),
+      )
+      .toEqual(["#1a1d1e", "#fff"]);
   });
 });
 

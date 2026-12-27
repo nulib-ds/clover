@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { cloverSheets, sheetChunk } from "./clover-sheets.mjs";
+import { pdfJsWorkerFiles } from "./pdfjs-files.mjs";
 import { preactAliases } from "./preact.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -44,7 +45,9 @@ function sharedChunk() {
      * What keeps a box that scrolls from being a Tab stop (`ui/noTabStop.ts`), a few lines
      * for a dozen parts, rides with their controls' popover, which each page with one of
      * them loads: alone, it was a chunk of its own on all of those, 168 B more in a
-     * `<clover-viewer>` (2026-12-22).
+     * `<clover-viewer>` (2026-12-22). Never what `<clover-root>` loads too, as what keeps
+     * focus where a view goes (`hooks/useKeptFocus.ts`): with it here, a page of labels
+     * loaded the popover, and most of the stylesheet with it, 15 kB (2026-12-24).
      */
     if (/\/src\/ui\/(Tip\.tsx|noTabStop\.ts)$/.test(id)) return "Tip";
     /*
@@ -53,8 +56,59 @@ function sharedChunk() {
      * some 60 B (2026-12-19): alone, it was a chunk of its own that nine chunks imported,
      * 0.15 to 0.2 kB more on each page with a link (`<clover-viewer>` 342 B, not 165),
      * and with `text`, a Download alone loaded that chunk too (747 B).
+     *
+     * So does what joins class names (`lib/classnames.ts`), which nearly every part imports.
      */
-    if (/\/src\/core\/followable\.ts$/.test(id)) return "shared";
+    if (/\/src\/(core\/followable|lib\/classnames)\.ts$/.test(id))
+      return "shared";
+    /*
+     * What lays a Canvas out (`Canvas/layout.ts`), and beside it two modules that others
+     * read a part of: how the Image API writes a region and a turn (`scene/regions.ts`),
+     * which Print's view reads too, and a Canvas's text files (`Canvas/textFiles.ts`), which
+     * the Panel does. Left to Rollup, each was a chunk of its own on every page with a
+     * Canvas, 0.4 kB more. The reader of image services stays apart: the property
+     * elements load it, and no layout.
+     *
+     * So do two that a PDF's view shares with a Canvas's: what tells that a view is a PDF's
+     * (`core/pdf.ts`), and what fits a view's controls in one row (`Canvas/RowFits.tsx`).
+     * In a chunk of their own, they cost each page with a Body, a Canvas or a Timeline
+     * 0.15 to 0.3 kB more; in `shared`, a page of labels 2 kB (2026-12-24).
+     */
+    if (
+      /\/src\/(components\/Canvas\/(layout\.ts|textFiles\.ts|RowFits\.tsx)|core\/pdf\.ts|lib\/renderer\/scene\/regions\.ts)$/.test(
+        id,
+      )
+    )
+      return "layout";
+    /*
+     * The zoom and full screen glyphs, full screen itself, and what reads a pointer over a
+     * view, in one chunk, as a Canvas, a Timeline, a Scene and a map each load all of it. A
+     * PDF's view loads all but the last, which left the two a chunk each on every one of
+     * their pages, 0.2 kB more (2026-12-24). A Passage asks what is full screen, and loads
+     * it too: so no module in it brings a sheet of its own (`OWNERS`, "ui/GestureHint").
+     */
+    if (
+      /\/src\/(ui\/(controlGlyphs|GestureHint)\.tsx|lib\/(fullscreen|pointer)\.ts|hooks\/useWithinFullscreen\.ts)$/.test(
+        id,
+      )
+    )
+      return "pointer";
+    /*
+     * A round button and the loading bar, which every view draws: apart, a chunk each, they
+     * cost each page with a view 0.15 kB more (2026-12-24).
+     */
+    if (/\/src\/ui\/(Button|Loading)\.tsx$/.test(id)) return "Button";
+    if (/\/src\/lib\/renderer\/sources\/imageService\.ts$/.test(id))
+      return "imageService";
+    /*
+     * What every view and Items load, in one chunk: the alert, and when a view is near.
+     * Apart, they and the class names cost a `<clover-viewer>` 0.6 kB more, and a view alone
+     * 0.4 kB (2026-12-24).
+     */
+    if (
+      /\/src\/components\/Body\/(BodyAlert\.tsx|useNearViewport\.ts)$/.test(id)
+    )
+      return "BodyAlert";
     if (!shared) {
       const reach = (from) => {
         const found = new Set();
@@ -116,7 +170,7 @@ export default defineConfig({
   // the element works from any path or CDN, not only from the site root.
   base: "./",
   resolve: { alias: preactAliases },
-  plugins: [cloverSheets(), minifyWhitespace()],
+  plugins: [cloverSheets(), pdfJsWorkerFiles(), minifyWhitespace()],
   esbuild: { jsx: "automatic", jsxImportSource: "preact" },
   json: { stringify: true },
   define: { "process.env.NODE_ENV": '"production"' },

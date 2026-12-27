@@ -50,6 +50,16 @@ const PACKAGE: Entry = {
       ),
     },
     {
+      name: "pdf",
+      note: (
+        <>
+          <Link href="/docs/pdf">{code("Pdf")}</Link> and its{" "}
+          <Link href="/docs/composing/helpers#pdfs">helper</Link>, as{" "}
+          {code("@nulib/clover")} exports them ({code("Clover.Pdf")}).
+        </>
+      ),
+    },
+    {
       name: "three",
       note: (
         <>
@@ -120,6 +130,19 @@ const PACKAGE: Entry = {
           note: "Each element's attributes, properties and events, for editors and tools.",
         },
       ],
+    },
+    {
+      name: "pdf-worker.js",
+      note: (
+        <>
+          PDF.js&apos;s worker, to serve from your own site where its policy
+          asks for that (<Link href="/docs/pdf#pdfjss-worker">Pdf</Link>).
+        </>
+      ),
+    },
+    {
+      name: "pdf-decoders.js",
+      note: "The decoders the worker loads from beside it, to copy with it.",
     },
     {
       name: "styles.css",

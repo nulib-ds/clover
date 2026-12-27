@@ -519,6 +519,34 @@ describe("Items standalone", () => {
     expect(screen.getAllByRole("option")[0]).toHaveFocus();
   });
 
+  it("goes from one Presentation 2 object to another", async () => {
+    const older = (name: string) => ({
+      "@context": "http://iiif.io/api/presentation/2/context.json",
+      "@id": `https://example.org/${name}`,
+      "@type": "sc:Manifest",
+      label: name,
+      sequences: [
+        {
+          "@type": "sc:Sequence",
+          canvases: [
+            {
+              "@id": `https://example.org/${name}/canvas`,
+              "@type": "sc:Canvas",
+              label: `${name}, page 1`,
+              width: 600,
+              height: 800,
+              images: [],
+            },
+          ],
+        },
+      ],
+    });
+    const { rerender } = render(<Clover.Items iiifContent={older("Atlas")} />);
+    await screen.findByRole("option", { name: /Atlas/ });
+    rerender(<Clover.Items iiifContent={older("Gazetteer")} />);
+    await screen.findByRole("option", { name: /Gazetteer/ });
+  });
+
   // Clover's own strings in a language written right to left, as a page may give it one.
   it("writes Clover's strings right to left in a language written so", async () => {
     void initCloverI18n({
@@ -527,7 +555,8 @@ describe("Items standalone", () => {
     const fetch = vi.fn(async () => new Response(JSON.stringify(collection)));
     render(<Clover.Items iiifContent={collection.id} request={{ fetch }} />);
     const all = await screen.findByRole("link", { name: "عرض الكل" });
-    expect(all).toHaveAttribute("lang", "ar");
+    // Once the page's own language is read, after the first render.
+    await waitFor(() => expect(all).toHaveAttribute("lang", "ar"));
     expect(all).toHaveAttribute("dir", "rtl");
   });
 

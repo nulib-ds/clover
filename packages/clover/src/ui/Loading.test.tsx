@@ -74,6 +74,30 @@ describe("the loading mark's one pass", () => {
     expect(elapsedOf(lines(container)[0])).toBe("400ms");
   });
 
+  it("lets go of a Body gone from the page once none has taken over from it", () => {
+    const { unmount } = render(<Body mark="body" />);
+    now = 1200;
+    unmount();
+    // By its own timer, whatever the time: held on to, all that Body held would be too.
+    vi.advanceTimersByTime(100);
+    const { container } = render(<Body mark="body" />);
+    expect(elapsedOf(lines(container)[0])).toBe("0ms");
+  });
+
+  it("goes on from the last Body gone, though the time of one before it is up", () => {
+    const [first, last] = [
+      render(<Body mark="body" />),
+      render(<Body mark="body" />),
+    ];
+    first.unmount();
+    vi.advanceTimersByTime(60);
+    now = 1200;
+    last.unmount();
+    vi.advanceTimersByTime(60);
+    const { container } = render(<Body mark="body" />);
+    expect(elapsedOf(lines(container)[0])).toBe("1200ms");
+  });
+
   it("never lends a pass to a Body that is still on the page", () => {
     const { container } = render(
       <>

@@ -8,8 +8,11 @@ import {
 } from "@testing-library/react";
 import React from "react";
 
+import audioJson from "../../fixtures/iiif-cookbook/0002-mvm-audio-v4.json";
 import imageJson from "../../fixtures/iiif-cookbook/0377-image-in-annotation.json";
 import hotspotJson from "../../fixtures/iiif-cookbook/0022-linking-with-a-hotspot.json";
+import modelJson from "../../fixtures/iiif-cookbook/0608-mvm-3d-v4.json";
+import { p4 } from "../../fixtures/presentation4";
 import { initCloverI18n } from "../../i18n";
 import * as Clover from "../../index";
 import { stubViewport } from "../Canvas/testing/viewport";
@@ -24,6 +27,15 @@ let renderer: Record<string, any>;
 vi.mock("../../lib/renderer", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/renderer")>()),
   CanvasRenderer: vi.fn().mockImplementation(() => renderer),
+}));
+/** A Scene's 3D drawing, without WebGL, as the Scene's own tests stand it in. */
+vi.mock("../Scene/cloverEngine", () => ({
+  createEngine: () => ({
+    load: vi.fn().mockResolvedValue({ center: [0, 1, 0], radius: 1 }),
+    draw: vi.fn(),
+    resize: vi.fn(),
+    dispose: vi.fn(),
+  }),
 }));
 
 import layersJson from "../../fixtures/iiif-cookbook/0326-annotating-image-layer.json";
@@ -185,6 +197,66 @@ describe("Annotations", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Open" }));
     const frame = await screen.findByTitle("A view of its own");
     expect(frame.closest(".clover-body")).toHaveFocus();
+  });
+
+  // N85: focus went to the Canvas about to go, and was left on the page with it.
+  it.each([
+    ["Timeline", audioJson.items[0]],
+    ["Scene", modelJson.items[0]],
+  ])(
+    "follows a linking annotation to a %s, focus going to its view",
+    async (kind, container) => {
+      const linking = p4(hotspotJson);
+      const [first, linked] = linking.items;
+      // Named by its own type, as Presentation 4 types what a link leads to.
+      const [{ body: words }] = first.annotations[0].items;
+      words.items.find(({ source }: any) => source).source.type = kind;
+      render(
+        <Clover.Root
+          iiifContent={{
+            ...linking,
+            items: [first, { ...container, id: linked.id }],
+          }}
+        >
+          <Clover.Body />
+          <Clover.Annotations scope="view" />
+        </Clover.Root>,
+      );
+      await waitFor(() => expect(renderer.setImages).toHaveBeenCalled());
+      emit("open");
+      const follow = await screen.findByRole("button", { name: "Open" });
+      act(() => follow.focus());
+      fireEvent.click(follow);
+      expect(document.body).not.toHaveFocus();
+      const body = document.querySelector(".clover-body")!;
+      expect(body).toHaveAttribute("data-renderer", kind.toLowerCase());
+      await waitFor(() =>
+        expect(body.querySelector(".clover-canvas-viewport")).toHaveFocus(),
+      );
+    },
+  );
+
+  // The view is out of sight behind its still, where nothing can take focus.
+  it("follows a linking annotation from behind a still, focus going to the still's toggle", async () => {
+    const linking = p4(hotspotJson);
+    const still = (canvas: any) => ({
+      ...canvas,
+      placeholderContainer: { ...canvas, id: `${canvas.id}/still` },
+    });
+    render(
+      <Clover.Root
+        iiifContent={{ ...linking, items: linking.items.map(still) }}
+      >
+        <Clover.Body />
+        <Clover.Annotations scope="view" />
+      </Clover.Root>,
+    );
+    const toggle = { name: "Expand viewer controls" };
+    await screen.findByRole("button", toggle);
+    const follow = await screen.findByRole("button", { name: "Open" });
+    act(() => follow.focus());
+    fireEvent.click(follow);
+    expect(screen.getByRole("button", toggle)).toHaveFocus();
   });
 
   it("opens a page on the web in a tab of its own, its glyph saying so", async () => {
@@ -500,6 +572,34 @@ describe("Annotations", () => {
    * WCAG 1.3.1: a Markdown body's lists are lists, and its headings headings, at the list's
    * level where no Canvas is named (its page's label names nothing in the list).
    */
+  // Known by its `id` alone, the first page stayed as the second was given.
+  it("goes from one page with no id that a Root is given to another", async () => {
+    const page = (value: string) => (
+      <Clover.Root
+        iiifContent={imageJson}
+        annotations={{
+          type: "AnnotationPage",
+          items: [
+            {
+              id: "https://example.org/added/1",
+              type: "Annotation",
+              motivation: "commenting",
+              body: { type: "TextualBody", format: "text/plain", value },
+              target: `${canvasId}#xywh=0,0,10,10`,
+            },
+          ],
+        }}
+      >
+        <Clover.Annotations scope="view" />
+      </Clover.Root>
+    );
+    const { rerender } = render(page("A crack"));
+    await screen.findByRole("radio", { name: "A crack" });
+    rerender(page("A repair"));
+    await screen.findByRole("radio", { name: "A repair" });
+    expect(screen.queryByRole("radio", { name: "A crack" })).toBeNull();
+  });
+
   it("reads a Markdown body's lists and headings, at the list's level", async () => {
     const pageOf = (label?: Record<string, string[]>) => ({
       "@context": "http://iiif.io/api/presentation/3/context.json",

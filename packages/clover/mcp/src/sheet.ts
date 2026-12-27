@@ -328,6 +328,7 @@ const HOLDS = [
   "clover-canvas",
   "clover-timeline",
   "clover-scene",
+  "clover-pdf",
 ].join(", ");
 
 /**

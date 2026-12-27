@@ -37,9 +37,10 @@ export function localize(
   // Falls back to `none`, then to the first language given, when nothing matches.
   const tag = languageToRead(tags, language)!;
 
-  // Each of its values, as `join` reads them (none for a missing one), without blank ends.
+  // Each of its values without blank ends; what is no text (`null`, an object) is none.
   const text = [value[tag]]
     .flat()
+    .filter((one) => typeof one !== "object")
     .map((one) => `${one ?? ""}`.replace(BLANK_ENDS, ""))
     .join(separator);
   // `none` (and Presentation 2's `@none`) is no language: the text takes the page's.

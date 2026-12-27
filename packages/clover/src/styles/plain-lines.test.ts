@@ -117,7 +117,7 @@ const KEPT = [
   [
     "a Canvas's name in a Body it paints nothing in, or why it cannot load",
     "ui/BodyUnloadable.css",
-    ".clover-body-unloadable > p, .clover-body-note > p",
+    ".clover-body-unloadable p, .clover-body-note > p",
   ],
   [
     "the label in the Canvas's information box",

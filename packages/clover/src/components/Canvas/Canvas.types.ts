@@ -47,7 +47,12 @@ export interface CanvasControlsConfig {
    * map in a box, as the information is. Shown only when one of them has a place.
    */
   map?: boolean;
+  /** A PDF's: a link that opens the file in a new tab. */
+  open?: boolean;
 }
+
+/** Those a Canvas has over what it draws itself: a PDF's own is its view's. */
+export type CanvasControlSet = Required<Omit<CanvasControlsConfig, "open">>;
 
 export interface CloverCanvasOptions {
   /** Which painter to use. `auto` (default) tries WebGL2, then Canvas2D. */
@@ -216,6 +221,11 @@ export interface CloverCanvasProps {
    * only the rest. Pressed, the button opens a tray of them beside the rest.
    */
   collapseControls?: "auto" | "always";
+  /**
+   * The level a PDF's own first headings take, one below what the Canvas sits under, so
+   * they come after the page's in its outline. Default `3`.
+   */
+  headingLevel?: number;
   /** Replace any control with your own component — the `Viewer`'s `controlButtons`. */
   controlButtons?: ControlButtons;
   /**

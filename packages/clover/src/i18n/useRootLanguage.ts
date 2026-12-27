@@ -1,6 +1,14 @@
 import type React from "react";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
+import { needStandIns } from "../lib/needStandIns";
 import { HostLanguageContext } from "./hostLanguage";
 import { useCloverTranslation } from "./useCloverTranslation";
 
@@ -43,14 +51,20 @@ export function useRootLanguage(
 
   /*
    * After every render: cheap, and the page may change its language. Setting the same
-   * value again renders nothing.
+   * value again renders nothing. As a transition, which waits for a part a server drew
+   * whose code is still on its way: React 18 throws away what it has yet to take up where
+   * a context around it changes, and says so.
    */
   const measure = () => {
     const parent = element.current?.parentElement;
     if (own !== undefined || outer !== undefined || !parent) return;
-    setMeasured(parent.closest("[lang]")?.getAttribute("lang") ?? "");
+    const language = parent.closest("[lang]")?.getAttribute("lang") ?? "";
+    startTransition(() => setMeasured(language));
   };
   useEffect(measure);
+
+  // Here, as every root of Clover's comes here, a part alone too: what its browser lacks.
+  useEffect(needStandIns, []);
 
   const hostLanguage = own ?? outer ?? measured;
   const { langOf } = useCloverTranslation(undefined, hostLanguage);

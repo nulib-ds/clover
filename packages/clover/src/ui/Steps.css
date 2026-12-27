@@ -12,6 +12,8 @@
   gap: var(--clover-space-2xs);
   font-size: var(--clover-text-xs);
   line-height: 1;
+  /* As its steps are (below): one at its end lets a press through to this. */
+  touch-action: manipulation;
 }
 
 .clover-steps-position {
@@ -53,6 +55,8 @@ button.clover-steps-step {
   background: none;
   color: var(--clover-color-primary-muted, #26292b);
   cursor: pointer;
+  /* Two quick presses are two, and no double tap, as on the round controls (`ui/Button.css`). */
+  touch-action: manipulation;
 }
 
 button.clover-steps-step:is(:hover, :focus-visible):not(

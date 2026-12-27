@@ -181,9 +181,9 @@ export function useMediaElement(
     } else if (isDash(media.src, media.format)) {
       // No browser plays DASH itself: where its player cannot load, nothing plays.
       void import("./dash/player").then(
-        ({ playDash }) => {
+        (module) => {
           if (canceled) return;
-          dash = playDash(video, media.src, {
+          dash = module.playDash(video, media.src, {
             request: () => requestRef.current,
             language: languageRef.current,
             captions: (track, url) =>
@@ -249,9 +249,9 @@ export function useMediaElement(
           isDash(segment.src, segment.format),
       )
     ) {
-      void import("./sequence").then(({ playInSequence }) => {
+      void import("./sequence").then((module) => {
         if (canceled) return;
-        undoSequence = playInSequence(video, segments, media.duration);
+        undoSequence = module.playInSequence(video, segments, media.duration);
         setElement(video);
       });
     } else {

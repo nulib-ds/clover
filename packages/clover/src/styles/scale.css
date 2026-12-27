@@ -55,6 +55,12 @@
    * Reduced motion draws it at once, and a page can set its own, or none.
    */
   --clover-arrive: clover-arrive 320ms cubic-bezier(0.16, 1, 0.3, 1);
+  /*
+   * How far in a view, or a strip of items, keeps from the edge that cuts it, for the
+   * browser's own focus ring: none, as Clover's lies inside. With none of its stylesheets
+   * there is no such ring, and the room is 6px, inline (WCAG 2.4.7).
+   */
+  --clover-ring-room: 0;
 }
 
 /*
@@ -65,7 +71,7 @@
  * 2026-12-05: "make it easy/automatic to align things from the composable level"). A
  * page's own inset, set anywhere, holds at every width.
  */
-@media (width < 31rem) {
+@media not all and (min-width: 31rem) {
   :root {
     --clover-inset: var(--clover-space-m);
   }
@@ -81,6 +87,20 @@
   from {
     opacity: 0;
   }
+}
+
+/*
+ * Which way a line runs, for what turns or moves with it (a caret, a fade, a toggle half
+ * over an edge): -1 right to left, else 1, which is read where nothing sets it. By the
+ * nearest `dir` around, as `:dir()` goes, which Chrome reads only from 120: a `dir` of
+ * `auto` alone still needs it.
+ */
+:where([dir="rtl"], [dir="auto"]:dir(rtl)) {
+  --clover-dir: -1;
+}
+
+:where([dir="ltr"], [dir="auto"]:dir(ltr)) {
+  --clover-dir: 1;
 }
 
 /*
@@ -131,20 +151,22 @@
  * Their edge (Mat, 2026-10-26: "how light can we go?"): the muted text mixed 80% into
  * the ground, as light as keeps 3:1 against it (WCAG 1.4.11) for any muted color that is
  * itself 4.5:1, as Clover's text asks (3.1:1 at the least; 3.8:1 on the docs' white).
- * `--clover-field-edge` to set your own, 3:1 or more. Search's pill shares it.
+ * `--clover-field-edge` to set your own, 3:1 or more. Search's pill shares it. A
+ * `border-color` of its own: a browser without `color-mix()` drops that alone, and the
+ * edge is then the text's color, never gone.
  */
 :where(.clover-field-pill-query, .clover-collection-select-control) {
   box-sizing: border-box;
   padding: var(--clover-space-xs) var(--clover-space-s);
-  border: 1px solid
-    var(
-      --clover-field-edge,
-      color-mix(
-        in srgb,
-        var(--clover-color-primary-muted, #26292b) 80%,
-        var(--clover-color-secondary, #fff)
-      )
-    );
+  border: 1px solid;
+  border-color: var(
+    --clover-field-edge,
+    color-mix(
+      in srgb,
+      var(--clover-color-primary-muted, #26292b) 80%,
+      var(--clover-color-secondary, #fff)
+    )
+  );
   border-radius: var(--clover-radius, 3px);
   background-color: var(--clover-color-secondary, #fff);
   color: var(--clover-color-primary, #1a1d1e);

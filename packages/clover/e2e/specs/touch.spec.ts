@@ -1,4 +1,4 @@
-import { type Page, expect, test } from "@playwright/test";
+import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import { serveIIIF } from "./fixtures";
 
@@ -64,6 +64,120 @@ test("a tap on the picture zooms nothing, and leaves its controls in sight", asy
   await page.waitForTimeout(500);
   expect((await area(page))! / before).toBeCloseTo(1, 3);
   await expect(zoomIn).toHaveCSS("opacity", "1");
+});
+
+/** What the styles say of a press in its middle, where that falls on what it lies over. */
+const touchAt = (control: Locator, over: string) =>
+  control.evaluate((element, over) => {
+    element.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const { x, y, width, height } = element.getBoundingClientRect();
+    let on = document.elementFromPoint(x + width / 2, y + height / 2);
+    while (on && getComputedStyle(on).touchAction === "auto")
+      on = on.parentElement;
+    return on?.matches(over) && getComputedStyle(on).touchAction;
+  }, over);
+
+/*
+ * An iPhone takes two quick presses for its double tap as well, and zooms the web page by them.
+ * No browser here does, so this is by what the styles say. A pinch is the page's over the controls
+ * too, as is a finger's drag (WCAG 1.4.4).
+ */
+test("two quick presses of a control are no double tap", async ({ page }) => {
+  await open(page);
+  // The small steps, a search's and a tab strip's, and an annotation set's eye, by their class:
+  // none is on this page.
+  await page.evaluate(() => {
+    for (const [tag, name] of [
+      ["button", "clover-steps-step"],
+      ["label", "clover-hide"],
+    ]) {
+      const control = document.createElement(tag);
+      control.className = name;
+      document.querySelector(".clover-root")!.append(control);
+    }
+  });
+  const areNone = async (controls: string, count: number) => {
+    const these = page.locator(controls);
+    // Some come by themselves, as the pager does.
+    await expect(these.nth(count - 1), controls).toBeAttached();
+    const said = await these.evaluateAll((all) =>
+      all.map((control) => getComputedStyle(control).touchAction),
+    );
+    expect([...new Set(said)], controls).toEqual(["manipulation"]);
+  };
+  await areNone(".clover-canvas-button", 4);
+  await areNone(".clover-pager-previous, .clover-pager-next", 2);
+  await areNone(".clover-steps-step", 1);
+  await areNone("label.clover-hide", 1);
+
+  // The templates' own, as round as those.
+  await page.goto(`/?scene=document&content=${BOOK}`);
+  await areNone(".clover-template-document-sidebar-toggle", 1);
+  await page.goto(
+    "/?scene=document&content=https://fixtures.test/0003-mvm-video.json",
+  );
+  await areNone(
+    ".clover-template-document-sheet[data-media], .clover-template-document-play",
+    2,
+  );
+  await page.goto(`/?scene=gallery&content=${BOOK}`);
+  await page.getByRole("option").first().tap();
+  await areNone(
+    ".clover-template-lightbox-back, .clover-template-lightbox-close",
+    2,
+  );
+});
+
+test("nor are two of a step with nowhere to go, which fall on what it lies over", async ({
+  page,
+}) => {
+  await open(page);
+  /** The first of these is at its end, and lets a press through to what it lies over. */
+  const isNone = async (steps: string, over: string) => {
+    const step = page.locator(steps).first();
+    await expect(step, steps).toHaveAttribute("aria-disabled", "true");
+    await expect.poll(() => touchAt(step, over), over).toBe("manipulation");
+  };
+  await isNone(".clover-pager-previous", ".clover-pager");
+  // A search's, by its class.
+  await page.evaluate(() => {
+    const steps = document.createElement("div");
+    steps.className = "clover-steps";
+    steps.innerHTML = `<button class="clover-steps-step" aria-disabled="true"></button>`;
+    document.querySelector(".clover-root")!.append(steps);
+  });
+  await isNone(".clover-steps-step", ".clover-steps");
+
+  // An animation's, frame by frame.
+  const frames = "https://fixtures.test/0688-stereogram-timeline.json";
+  await page.goto(`/?scene=composed&content=${frames}`);
+  await isNone(
+    '.clover-canvas-transport-button[aria-disabled="true"]',
+    ".clover-canvas-transport-bar",
+  );
+
+  // The Viewer's strip, which lies over its items; and its tabs, whose arrow is gone at the end.
+  await page.goto(`/?panel=tabs&content=${BOOK}`);
+  await isNone("button.clover-items-scroll-prev", ".clover-items-viewport");
+  const tabs = page.locator(".clover-sections-list");
+  await expect(tabs).toHaveCSS("touch-action", "manipulation");
+  // One that runs down the page, whose arrows have room of their own.
+  const down = "https://fixtures.test/0010-book-2-viewing-direction-ttb.json";
+  await page.goto(`/?content=${down}`);
+  await isNone(
+    '[data-orientation="vertical"] button.clover-items-scroll-prev',
+    ".clover-items-frame",
+  );
+
+  // Document's, in its full viewer.
+  await page.goto(`/?scene=document&content=${BOOK}`);
+  const view = page.locator(".clover-template-document-live .clover-canvas");
+  await expect(view).toHaveAttribute("data-status", "ready");
+  await view.locator(".clover-canvas-viewport").press("Enter");
+  await isNone(
+    ".clover-template-document-step button",
+    ".clover-template-document-step",
+  );
 });
 
 /**

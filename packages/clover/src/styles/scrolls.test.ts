@@ -28,7 +28,7 @@ const BOXES: [
 ][] = [
   [
     "ui/ExitFullscreen.css",
-    ".clover-root:fullscreen, .clover-root[data-fill-screen]",
+    ".clover-root:is(:fullscreen, :-webkit-full-screen, [data-fill-screen])",
     "never",
     ["ui/ExitFullscreen.tsx"],
   ],
@@ -171,6 +171,14 @@ const BOXES: [
     "never",
     ["components/Items/Items.tsx", "ui/Sections.tsx"],
   ],
+  // A PDF's pages, which scroll with no stylesheet too: a stop whether they do or not, as
+  // every view's viewport is.
+  [
+    "components/Pdf/PdfView.tsx",
+    "overflow",
+    "stop",
+    ["components/Pdf/PdfView.tsx"],
+  ],
 ];
 
 const read = (path: string) => readFileSync(resolve(SRC, path), "utf8");
@@ -226,11 +234,14 @@ describe("a box that scrolls", () => {
         .filter(({ declarations }) => scrolls(declarations))
         .map(({ selector }) => `${sheet}: ${selector}`),
     );
-    const inCode = files(SRC, /\.tsx?$/).filter((path) =>
-      /overflow[XY]?\s*[:=][^;,\n]*["'`](auto|scroll)/.test(read(path)),
-    );
+    const inCode = files(SRC, /\.tsx?$/).flatMap((path) => {
+      const set = /(overflow[XY]?)\s*[:=][^;,\n]*["'`](auto|scroll)/.exec(
+        read(path),
+      );
+      return set ? [`${path}: ${set[1]}`] : [];
+    });
     expect(
-      [...found, ...inCode.map((path) => `${path}: overflowX`)].sort(),
+      [...found, ...inCode].sort(),
       "a box that scrolls with nothing said of it in `BOXES` above (or a rule that has gone): spread `noTabStop` on it where it always holds stops of its own, else make it a stop while it scrolls, named and ringed; then say so there",
     ).toEqual(BOXES.map(([sheet, selector]) => `${sheet}: ${selector}`).sort());
   });
@@ -258,6 +269,19 @@ describe("a box that scrolls", () => {
     "%s is a stop while it scrolls, in %s, with a focus ring",
     (selector, path, sheet) => {
       expect(read(path)).toMatch(/tabIndex(=\{| = )[^;}]*\b0\b/);
+      if (sheet === path) {
+        // One that scrolls in code: its ring is an element beside it, which stays in place
+        // as its pages scroll, in the bands every view's has (`rings.test.ts`).
+        expect(read(path)).toContain('className="clover-pdf-ring"');
+        expect(
+          rulesOf("components/Pdf/Pdf.css").filter(
+            ({ selector, declarations }) =>
+              /:focus-visible ~ \.clover-pdf-ring::after/.test(selector) &&
+              /^inset 0 0 0 2px/.test(declarations["box-shadow"] ?? ""),
+          ),
+        ).not.toEqual([]);
+        return;
+      }
       const box = selector.match(/\.[\w-]+(?=[^.]*$)/)![0];
       expect(
         rulesOf(sheet).filter(

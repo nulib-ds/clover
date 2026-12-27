@@ -23,11 +23,15 @@
  *
  *   import { initCloverI18n } from ".../web-components/index.mjs";
  *   initCloverI18n({ languages: ["fr", "en"] });
+ *
+ * `setPdfWorkerUrl` serves the worker of PDF.js, which shows PDFs, from an address of the
+ * page's own, as one that asks for Trusted Types needs.
  */
 import { defineCloverElements } from "./define";
 import { initCloverI18n } from "./i18n";
 import { assets } from "./page-assets";
+import { setPdfWorkerUrl } from "../core/pdf-config";
 
 defineCloverElements(assets);
 
-export { defineCloverElements, initCloverI18n };
+export { defineCloverElements, initCloverI18n, setPdfWorkerUrl };

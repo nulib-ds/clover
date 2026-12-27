@@ -4,7 +4,9 @@ import type { CloverCanvasProps } from "../Canvas/Canvas.types";
 import CanvasView from "../Canvas/CanvasView";
 import type { IIIFCanvas } from "../Canvas/layout";
 import { playerSurface } from "./playerSurface";
+import { unloadable } from "../Body/BodyAlert";
 import { CanvasPending } from "../Body/Pending";
+import { useKeptPart } from "../../hooks/useKeptFocus";
 import { join } from "../../lib/classnames";
 import { useOptionalClover } from "../../react/context";
 
@@ -13,8 +15,10 @@ import { useOptionalClover } from "../../react/context";
  * `Body` loads it when the view is a Timeline. What a Timeline loads for itself
  * (`iiifContent`) is Canvas's loader, for one that is given that.
  */
-const ConnectedTimeline = lazy(() => import("./Connected"));
-const LoadedCanvas = lazy(() => import("../Canvas/LoadedCanvas"));
+const ConnectedTimeline = lazy(() => import("./Connected").catch(unloadable));
+const LoadedCanvas = lazy(() =>
+  import("../Canvas/LoadedCanvas").catch(unloadable),
+);
 
 export type TimelineProps = Omit<
   CloverCanvasProps,
@@ -25,6 +29,7 @@ export type TimelineProps = Omit<
   | "viewingDirection"
   | "navigator"
   | "collapseControls"
+  | "headingLevel"
   | "onViewportChange"
   | "onReady"
   | "animateAnnotations"
@@ -54,21 +59,24 @@ export type TimelineProps = Omit<
 export function Timeline({ timeline, className, ...props }: TimelineProps) {
   const root = useOptionalClover();
   const classes = join("clover-timeline", className);
-  if (props.iiifContent !== undefined && timeline === undefined)
+  const loads = props.iiifContent !== undefined && timeline === undefined;
+  const host = useKeptPart([loads, !timeline]);
+  if (loads)
     return (
-      <Suspense fallback={<CanvasPending />}>
+      <Suspense key="loads" fallback={<CanvasPending host={host} />}>
         <LoadedCanvas
           {...props}
           className={classes}
           of="Timeline"
           surface={playerSurface}
+          host={host}
         />
       </Suspense>
     );
   if (!timeline)
     return root ? (
-      <Suspense fallback={<CanvasPending />}>
-        <ConnectedTimeline {...props} className={className} />
+      <Suspense fallback={<CanvasPending host={host} />}>
+        <ConnectedTimeline {...props} className={className} host={host} />
       </Suspense>
     ) : null;
   return (
@@ -78,6 +86,7 @@ export function Timeline({ timeline, className, ...props }: TimelineProps) {
       canvases={[timeline]}
       navigator={false}
       surface={playerSurface}
+      host={host}
     />
   );
 }

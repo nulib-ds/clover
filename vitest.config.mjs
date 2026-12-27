@@ -2,9 +2,10 @@
 
 import { defineConfig } from "vitest/config";
 import tsconfigPaths from "vite-tsconfig-paths";
+import { withoutPdfJs } from "./packages/clover/build/pdfjs-stub.mjs";
 
 export default defineConfig({
-  plugins: [tsconfigPaths()],
+  plugins: [tsconfigPaths(), withoutPdfJs()],
   test: {
     coverage: {
       provider: "v8",

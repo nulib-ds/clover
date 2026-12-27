@@ -33,6 +33,13 @@ const HELPERS = {
   noTabStop: 'tabindex="-1"',
 };
 
+/**
+ * IIIF's own properties that an element takes one of too: in prose they are the resource's
+ * (`navPlace`, a Manifest's place), which web components write the same. Words of the
+ * element's give its attribute themselves, in a `<span data-code-flavor>` each.
+ */
+const IIIF_PROPERTIES = new Set(["navPlace", "viewingDirection"]);
+
 /** The elements' words, read once from their specs. */
 export function namesOf(specs) {
   const tags = new Map();
@@ -57,6 +64,7 @@ export function namesOf(specs) {
  */
 export function webNameOf(text, names) {
   const value = text.trim();
+  if (IIIF_PROPERTIES.has(value)) return null;
   // A part, however React writes it: `Clover.Label`, `<Clover.Label />`, `<Label>`, `Label`.
   const part = value.match(
     /^(?:<\/?)?(?:Clover\.)?([A-Z][A-Za-z]*)(?:\s*\/?>)?$/,

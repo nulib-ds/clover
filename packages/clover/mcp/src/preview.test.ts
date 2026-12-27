@@ -36,6 +36,7 @@ import {
   SEARCH_GOES,
   SHOWN,
   FIRST_VIEW_ALONE,
+  PDF_NOT_SHOWN,
   SHOWN_IN_LIGHT,
   STYLED_EACH_CALL,
   alikeSaid,
@@ -816,6 +817,94 @@ describe("a layout, shown in the conversation", () => {
   });
 });
 
+describe("a resource that paints a PDF", () => {
+  /** A report painted as its publisher types one, "Text": its format says what it is. */
+  const REPORT = {
+    "@context": "http://iiif.io/api/presentation/3/context.json",
+    id: ADDRESS,
+    type: "Manifest",
+    label: { en: ["A report"] },
+    items: [
+      {
+        id: PAGE,
+        type: "Canvas",
+        width: 595,
+        height: 842,
+        items: [
+          {
+            type: "AnnotationPage",
+            items: [
+              {
+                type: "Annotation",
+                motivation: "painting",
+                body: {
+                  id: "https://iiif.example.org/works/abc/report.pdf",
+                  type: "Text",
+                  format: "application/pdf",
+                },
+                target: PAGE,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const notesOf = async (
+    input: Record<string, unknown>,
+    { ask = shown, json = REPORT as object } = {},
+  ) => held(await ask(input, answering({ [ADDRESS]: json }))).answer.notes;
+
+  it("says that the app shows no PDF's pages, wherever the layout has a view of it", async () => {
+    for (const input of [
+      { resource: ADDRESS },
+      { resource: ADDRESS, needs: ["PDF"] },
+      { layout: { resource: ADDRESS, viewer: { template: "Document" } } },
+      { layout: { resource: ADDRESS, parts: [{ part: "Body" }] } },
+      {
+        layout: {
+          resource: ADDRESS,
+          parts: [{ element: "section", children: [{ part: "Pdf" }] }],
+        },
+      },
+      { resource: REPORT },
+    ])
+      expect(await notesOf(input), JSON.stringify(input)).toContain(
+        PDF_NOT_SHOWN,
+      );
+  });
+
+  it("says nothing of it where no view would show one, no PDF is painted, or code is given", async () => {
+    // Only what the record says of it.
+    expect(
+      await notesOf({
+        layout: {
+          resource: ADDRESS,
+          parts: [{ part: "Label" }, { part: "Metadata" }],
+        },
+      }),
+    ).not.toContain(PDF_NOT_SHOWN);
+    // A PDF to download beside pictures: Download has it, in a conversation too.
+    expect(
+      await notesOf(
+        { resource: ADDRESS },
+        {
+          json: {
+            ...MANIFEST,
+            rendering: [
+              { id: `${ADDRESS}.pdf`, type: "Text", format: "application/pdf" },
+            ],
+          },
+        },
+      ),
+    ).not.toContain(PDF_NOT_SHOWN);
+    // A client that shows nothing is given the code, for a page that shows the PDF.
+    expect(
+      (await notesOf({ resource: ADDRESS }, { ask: written })) ?? [],
+    ).not.toContain(PDF_NOT_SHOWN);
+  });
+});
+
 /**
  * A book of two pages whose first is tagged, with a Content Search service: what a
  * question about its tags, or its words, is fitted to.
@@ -1020,7 +1109,7 @@ describe("a layout fitted to the question", () => {
     );
     expect(previewed.answer.fitted).toEqual({
       rule: "look",
-      says: "The Viewer in its Document template (a PDF reader's pages, thumbnails beside them).",
+      says: "The Viewer in its Document template (a work's pages in one column that scrolls, thumbnails beside them).",
       unmet: [{ need: "map", says: "It has no navPlace or georeferencing." }],
     });
     expect(previewed.view?.elements[0].tag).toBe("clover-viewer");

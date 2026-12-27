@@ -73,6 +73,7 @@ describe("planPreview", () => {
               children: [
                 {
                   part: "Body",
+                  props: { headingLevel: 2 },
                   children: [
                     {
                       part: "PanelToggle",
@@ -100,7 +101,7 @@ describe("planPreview", () => {
     });
     expect(plan.sample).toBe("tagging");
     expect(plan.notes).toContain(
-      "Gave Annotations headingLevel 2: the preview sits under the page's title.",
+      "Gave Body and Annotations headingLevel 2: the preview sits under the page's title.",
     );
   });
 
@@ -118,6 +119,7 @@ describe("planPreview", () => {
               children: [
                 {
                   part: "Body",
+                  props: { headingLevel: 3 },
                   children: [
                     {
                       part: "PanelToggle",
@@ -144,7 +146,7 @@ describe("planPreview", () => {
       ],
     });
     expect(result.plan.notes).toContain(
-      "Gave Annotations headingLevel 3: the preview sits under the level 2 heading before its frame.",
+      "Gave Body and Annotations headingLevel 3: the preview sits under the level 2 heading before its frame.",
     );
     // The Viewer too, where its own 2 would not fit.
     const viewer = planPreview({}, "/docs/viewer", 4);
@@ -328,6 +330,8 @@ describe("planPreview", () => {
     // The check's own note gives way to what was done.
     expect(result.plan.notes).toEqual([
       "Gave Label `as` h3: a heading titles each resource, side by side, under the level 2 heading before its frame.",
+      // A PDF's own headings, if a Body shows one.
+      "Gave Body headingLevel 4: under the layout's title.",
     ]);
     expect(code(result.plan)).toContain('<Clover.Label as="h3" />');
     // In a frame of its own, a conversation's, the same, with no heading to sit under.
@@ -354,7 +358,10 @@ describe("planPreview", () => {
     expect(chosen.layout).toMatchObject({
       parts: [{ part: "Label", props: { as: "p" } }, { part: "Body" }],
     });
-    expect(chosen.notes).toEqual([`resources: ${TITLE_EACH}`]);
+    expect(chosen.notes).toEqual([
+      `resources: ${TITLE_EACH}`,
+      "Gave Body headingLevel 2: the preview sits under the page's title.",
+    ]);
     // One resource is titled too, so a layout says what it shows.
     const one = planned({
       layout: {
@@ -364,10 +371,14 @@ describe("planPreview", () => {
     });
     expect(one.layout).toEqual({
       resource: resources[0],
-      parts: [{ part: "Label", props: { as: "h2" } }, { part: "Body" }],
+      parts: [
+        { part: "Label", props: { as: "h2" } },
+        { part: "Body", props: { headingLevel: 3 } },
+      ],
     });
     expect(one.notes).toEqual([
       "Gave Label `as` h2: a heading titles what is shown, under the page's title.",
+      "Gave Body headingLevel 3: under the layout's title.",
     ]);
   });
 

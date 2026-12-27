@@ -3,9 +3,9 @@ import React, { useEffect, useRef, useState } from "react";
 import * as Clover from "../../parts";
 import type { PanelProps, PanelSection, PanelToggleProps } from "../../parts";
 import { preloadDrag } from "./useDragToClose";
-import { useDrawer } from "./useDrawer";
+import { useDrawer, useKeptFocus, viewIn } from "./useDrawer";
 import type { useFollowFocus } from "./useFollowFocus";
-import { PANEL_MIN } from "./useSlide";
+import { PANEL_MIN, useIsomorphicLayoutEffect } from "./useSlide";
 import { useSpineTop } from "./useSpine";
 import { useAwayForPlaces } from "./useAwayForPlaces";
 
@@ -190,9 +190,42 @@ export function PanelPane({
   const { id, over, docked, side, Part } = pane;
   // Its Collection section as the Panel's (`partOfCollection`).
   const offered = Clover.usePanelSections(panel.sections, panel);
+  // Open over the Body, it waits for the next resource, which may have some of them again.
+  const loading = Clover.useCloverSelector(
+    ({ status }) => status === "loading",
+  );
+  const shows = offered.length > 0 || (loading && over && pane.shown);
   useAwayForPlaces(pane);
-  useHandBack(id, offered.length > 0, pane.pane);
-  if (!offered.length) return null;
+  /*
+   * Its last section gone (a view with none of those the page offers, or a resource that
+   * failed, which About is not offered for), the pane and its toggle go: focus in the pane,
+   * or on its toggle, goes to the Body's view, or to what the Body says failed, never to the
+   * page (WCAG 2.4.3); to the Root's, in a layout of a page's own with no Body, read while
+   * the pane is still in it.
+   */
+  const { clover } = Clover.useClover();
+  const own = pane.pane.current;
+  const active = own?.ownerDocument.activeElement;
+  const root = own?.closest<HTMLElement>(".clover-root");
+  useKeptFocus(
+    [shows],
+    Boolean(
+      active &&
+        (own!.contains(active) || active.closest(`[aria-controls~="${id}"]`)),
+    ),
+    () => viewIn(clover.body.get() ?? root),
+    true,
+  );
+  /*
+   * With none, and none to come, its drawer goes with it, the Body back in reach; and one
+   * whose code came late, asked for before they went, opens on nothing and goes too.
+   */
+  useIsomorphicLayoutEffect(() => {
+    if (!shows && !loading) pane.leave(clover.body.get());
+    // As it goes: `pane` is new each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shows, loading, pane.open]);
+  if (!shows) return null;
   // Between the panel and the main pane: after the panel on the start side.
   const bar = docked && (
     <>
@@ -242,46 +275,4 @@ export function PanelPane({
       {side === "start" && bar}
     </>
   );
-}
-
-/**
- * Its last section gone (a view with none of those the page offers, or a resource that
- * failed, which About is not offered for), the pane and its toggle go: focus in the pane,
- * or on its toggle, goes to the Body's view, or to what the Body says failed, never to
- * the page (WCAG 2.4.3): a view that a renderer of the page's own shows is the Body
- * itself (N71). Where focus was is read as the render that takes them begins, while they
- * are still there; focus put somewhere of the reader's own meanwhile stays.
- */
-function useHandBack(
-  id: string,
-  shown: boolean,
-  pane: React.RefObject<HTMLElement | null>,
-) {
-  const was = useRef(shown);
-  const root = useRef<Element | null>(null);
-  if (was.current !== shown) {
-    was.current = shown;
-    const active =
-      typeof document === "undefined" ? null : document.activeElement;
-    root.current =
-      !shown &&
-      active &&
-      (pane.current?.contains(active) ||
-        active.closest(`[aria-controls~="${id}"]`))
-        ? active.closest(".clover-root")
-        : null;
-  }
-  useEffect(() => {
-    const within = root.current;
-    root.current = null;
-    if (!within) return;
-    const { activeElement, body } = within.ownerDocument;
-    if (activeElement && activeElement !== body && activeElement.isConnected)
-      return;
-    within
-      .querySelector<HTMLElement>(
-        ".clover-body-alert[tabindex], .clover-canvas-viewport, .clover-body[tabindex]",
-      )
-      ?.focus({ preventScroll: true });
-  }, [shown]);
 }

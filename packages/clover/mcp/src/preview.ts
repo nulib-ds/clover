@@ -90,6 +90,7 @@ import {
   resourceText,
   readsInLight,
   restyle,
+  structureOf,
   structureRead,
   treeOf,
   wholeOf,
@@ -543,6 +544,22 @@ const asksControls = (elements: ViewElement[]): boolean =>
         attrs?.controls !== undefined &&
         !noControls(attrs.controls)) ||
       asksControls(children ?? []),
+  );
+
+/**
+ * And where a resource shown paints a PDF. The app is one page that holds every module of
+ * Clover's, and PDF.js is left out of it (`build/build.mjs`), so in a conversation Clover
+ * says of a PDF what it says of one it cannot load, with Open beside it.
+ */
+export const PDF_NOT_SHOWN =
+  "The viewer app shows no PDF's pages: where a Canvas paints a PDF, it says that the PDF could not be loaded, with Open, which opens the file. On a web page, the same layout shows them.";
+
+/** Whether a view has somewhere to show a Canvas: each part that would is a full screen's. */
+const showsViews = (elements: ViewElement[]): boolean =>
+  elements.some(
+    ({ tag, children }) =>
+      (FULL_SCREEN_PARTS as readonly string[]).includes(tag) ||
+      showsViews(children ?? []),
   );
 
 /**
@@ -1369,6 +1386,9 @@ export async function preview(
 
   if (apps) {
     const { says, ...told } = back();
+    const paintsPdf = shownOf.some(
+      ({ json }) => structureOf(json)?.painting.pdf,
+    );
     return {
       ok: true,
       answer: {
@@ -1377,6 +1397,7 @@ export async function preview(
         shown: true,
         notes: [
           ...notes,
+          ...(paintsPdf && showsViews(view.elements) ? [PDF_NOT_SHOWN] : []),
           ...(asksControls(view.elements) ? [NO_FULL_SCREEN] : []),
           ...(says ? [says] : []),
           SHOWN,

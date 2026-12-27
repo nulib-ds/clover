@@ -29,6 +29,8 @@ import { initCloverI18n } from "../i18n";
 import { getCloverRoot } from "../lib/fullscreen";
 import * as Clover from "../parts";
 import { loadShutting } from "../components/Split/splitting";
+import { heedInert } from "../components/Split/testing/inert";
+import { withoutInert } from "../lib/testing/withoutInert";
 import * as Templates from "./index";
 import { SLIDE_MS } from "./shared/useSlide";
 
@@ -50,6 +52,28 @@ function sources(dir: string): string[] {
  */
 const HANDED_ON =
   /[\\/]shared[\\/](useDrawer|useDragToClose|useFollowFocus|useSlide)\.ts$/;
+
+/** A book whose first page alone names a place, which About offers to show on the map. */
+const withOwnPlace = {
+  ...bookJson,
+  items: bookJson.items.map((canvas, index) =>
+    index
+      ? canvas
+      : {
+          ...canvas,
+          navPlace: {
+            type: "FeatureCollection",
+            features: [
+              {
+                type: "Feature",
+                properties: { label: { en: ["Evanston"] } },
+                geometry: { type: "Point", coordinates: [-87.68, 42.05] },
+              },
+            ],
+          },
+        },
+  ),
+};
 
 describe("templates", () => {
   it("are built only from what @nulib/clover exports", () => {
@@ -183,6 +207,45 @@ describe("templates", () => {
     ).toBeInTheDocument();
     expect(panel.querySelector(".clover-about-thumbnail")).toBeNull();
   });
+
+  // A layout of a page's own may show its view by a Canvas, with no Body.
+  it.each([
+    ["Body", Clover.Body],
+    ["Canvas", Clover.Canvas],
+  ])(
+    "hand focus to the view of a layout's %s as its panel's last section goes",
+    async (_, View) => {
+      function Own({ sections }: { sections: Clover.PanelSection[] }) {
+        const pane = Templates.usePanelPane({
+          id: "own-panel",
+          side: "end",
+          beside: true,
+          defaultOpen: true,
+          followFocus: Templates.useFollowFocus(),
+        });
+        return (
+          <Clover.Root iiifContent={bookJson}>
+            <Clover.Split {...pane.splitProps}>
+              <Clover.SplitPane>
+                <View />
+              </Clover.SplitPane>
+              <Templates.PanelPane pane={pane} sections={sections} />
+            </Clover.Split>
+          </Clover.Root>
+        );
+      }
+      const { rerender } = render(<Own sections={["about"]} />);
+      await screen.findByRole("heading", { name: "Simple Manifest - Book" });
+      const toggle = document.querySelector<HTMLElement>(
+        '[aria-controls~="own-panel"]',
+      )!;
+      act(() => toggle.focus());
+      expect(toggle).toHaveFocus();
+      rerender(<Own sections={[]} />);
+      await waitFor(() => expect(toggle).not.toBeInTheDocument());
+      expect(document.querySelector(".clover-canvas-viewport")).toHaveFocus();
+    },
+  );
 
   it("Default: title, Body, strip with position and arrows, and the panel", async () => {
     render(<Templates.Default iiifContent={bookJson} />);
@@ -573,6 +636,29 @@ describe("templates", () => {
     );
   });
 
+  // What the Panel says of the view alone goes as the view moves on by itself.
+  it.each([
+    ["Default", Templates.Default],
+    ["Document", Templates.Document],
+  ])(
+    "%s: focus on a place of the view's own goes to the next view as the page moves it",
+    async (_, Template) => {
+      const viewer = (at: number) => (
+        <Template
+          iiifContent={withOwnPlace}
+          canvasId={withOwnPlace.items[at].id}
+          defaultPanelOpen
+        />
+      );
+      const { rerender } = render(viewer(0));
+      const place = await screen.findByRole("button", { name: /Evanston/ });
+      act(() => place.focus());
+      rerender(viewer(1));
+      await waitFor(() => expect(place).not.toBeInTheDocument());
+      expect(document.querySelector(".clover-canvas-viewport")).toHaveFocus();
+    },
+  );
+
   // N46 (audit of 2026-11-25): Document said a failure twice, under its toolbar and in its Body.
   it("Document: what failed to load said once, in its pages' column", async () => {
     const fetch = vi.fn(async () => new Response("nope", { status: 500 }));
@@ -589,6 +675,54 @@ describe("templates", () => {
     expect(
       container.querySelector(".clover-template-document-sheets"),
     ).toHaveAttribute("data-empty");
+  });
+
+  /*
+   * The full viewer's controls stand before a recording and after a picture, made again as
+   * it turns from one to the other: focus on the one pressed was on the page until a frame
+   * found it in its new place (WCAG 2.4.3).
+   */
+  it("Document: focus stays on Next as the full viewer turns to a recording, and to a picture", async () => {
+    render(
+      <Templates.Document
+        iiifContent={{
+          ...bookJson,
+          items: [
+            bookJson.items[0],
+            audioJson.items[0],
+            ...bookJson.items.slice(1),
+          ],
+        }}
+      />,
+    );
+    await waitFor(() =>
+      expect(
+        document.querySelector(".clover-template-document-sheet"),
+      ).not.toBeNull(),
+    );
+    fireEvent.click(document.querySelector(".clover-template-document-sheet")!);
+    const next = () =>
+      within(
+        document.querySelector<HTMLElement>(".clover-template-document-view")!,
+      ).getByRole("button", { name: "Next" });
+    await waitFor(() => expect(next()).toBeEnabled());
+    const lost = vi.fn();
+    const watch = new MutationObserver(
+      () => document.activeElement === document.body && lost(),
+    );
+    act(() => next().focus());
+    watch.observe(document.body, { childList: true, subtree: true });
+    for (let page = 0; page < 2; page++) {
+      const last = next();
+      fireEvent.click(last);
+      expect(last).not.toBeInTheDocument();
+      expect(next()).toHaveFocus();
+      // Nor once the next view's code has come.
+      await act(() => new Promise((shown) => setTimeout(shown, 50)));
+      expect(next()).toHaveFocus();
+    }
+    watch.disconnect();
+    expect(lost).not.toHaveBeenCalled();
   });
 
   it("Default: opened on a Collection, its title over the Manifest's and its members stepped in the header", async () => {
@@ -1012,6 +1146,20 @@ describe("templates", () => {
       expect(toggle).not.toBe(onSpine);
       expect(toggle).toHaveFocus();
     });
+    // So does focus on the bar between them, which goes with the panel (WCAG 2.4.3).
+    width.mockReturnValue(1280);
+    act(() => panes.forEach((measure) => measure()));
+    // A press ends the follow to its place on the spine, which would find it here too.
+    fireEvent.pointerDown(document.body);
+    screen.getByRole("separator").focus();
+    width.mockReturnValue(390);
+    act(() => panes.forEach((measure) => measure()));
+    expect(screen.queryByRole("separator")).toBeNull();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "More information" }),
+      ).toHaveFocus(),
+    );
     width.mockRestore();
     vi.unstubAllGlobals();
   });
@@ -1287,6 +1435,220 @@ describe("templates", () => {
         expect(screen.getByRole("button", { name: "About" })).toHaveFocus(),
       );
     });
+
+    /*
+     * With none of its sections left, the panel went and its drawer stayed open: the Body
+     * inert under the wash, its alert unheard, focus on the page (WCAG 2.1.1, 2.4.3, 4.1.3).
+     */
+    describe("as the panel has nothing left to show", () => {
+      let jsdoms: () => void;
+      beforeEach(() => {
+        jsdoms = heedInert();
+      });
+      afterEach(() => jsdoms());
+
+      const missing = "https://example.org/missing.json";
+      const wash = () => document.querySelector(".clover-split-scrim");
+      const body = () => document.querySelector<HTMLElement>(".clover-body")!;
+      const close = () =>
+        within(panel()).getByRole("button", {
+          name: "Close information panel",
+        });
+      /** The panel open over the Body, focus on the heading of its open section. */
+      const opened = async (section: string) => {
+        fireEvent.click(
+          await screen.findByRole("button", { name: "More information" }),
+        );
+        await waitFor(() =>
+          expect(panel()).toHaveAttribute("data-open", "true"),
+        );
+        await waitFor(() =>
+          expect(screen.getByRole("button", { name: section })).toHaveFocus(),
+        );
+        expect(body().closest("[inert]")).not.toBeNull();
+      };
+
+      it("closes where the next resource fails, focus on the Body's alert", async () => {
+        const fetch = async () => new Response("", { status: 404 });
+        const viewer = (iiifContent: Clover.IIIFContent) => (
+          <Templates.Default iiifContent={iiifContent} request={{ fetch }} />
+        );
+        const { rerender } = render(viewer(bookJson));
+        await opened("About");
+        rerender(viewer(missing));
+        const alert = await screen.findByRole("alert");
+        expect(alert.closest("[inert]")).toBeNull();
+        await waitFor(() => expect(wash()).toBeNull());
+        expect(alert).toHaveFocus();
+        // Closed for the next one too, which it would cover.
+        rerender(viewer(bookJson));
+        await drawn();
+        expect(toggle()).toHaveAttribute("aria-expanded", "false");
+        expect(wash()).toBeNull();
+      });
+
+      it("stays while the next one loads, focus in it, and closes where that has none of its sections", async () => {
+        let come: (response: Response) => void = () => {};
+        const fetch = () => new Promise<Response>((go) => (come = go));
+        const viewer = (iiifContent: Clover.IIIFContent) => (
+          <Templates.Default
+            iiifContent={iiifContent}
+            request={{ fetch }}
+            panelSections={["contents"]}
+          />
+        );
+        const { rerender } = render(viewer(tocJson));
+        await opened("Contents");
+        rerender(viewer(missing));
+        await waitFor(() =>
+          expect(body()).toHaveAttribute("aria-busy", "true"),
+        );
+        expect(screen.queryByRole("button", { name: "Contents" })).toBeNull();
+        expect(panel()).toHaveAttribute("data-open", "true");
+        expect(close()).toHaveFocus();
+        // One with Contents fills it again.
+        await act(async () =>
+          come(new Response(JSON.stringify({ ...tocJson, id: missing }))),
+        );
+        expect(
+          await screen.findByRole("button", { name: "Contents" }),
+        ).toBeVisible();
+        expect(panel()).toHaveAttribute("data-open", "true");
+        expect(close()).toHaveFocus();
+
+        rerender(viewer("https://example.org/book.json"));
+        await waitFor(() => expect(close()).toHaveFocus());
+        await act(async () =>
+          come(
+            new Response(
+              JSON.stringify({
+                ...bookJson,
+                id: "https://example.org/book.json",
+              }),
+            ),
+          ),
+        );
+        await screen.findByRole("heading", { name: "Simple Manifest - Book" });
+        expect(panel()).toBeNull();
+        expect(body().closest("[inert]")).toBeNull();
+        await waitFor(() => expect(wash()).toBeNull());
+        await waitFor(() =>
+          expect(body()).toContainElement(
+            document.activeElement as HTMLElement,
+          ),
+        );
+      });
+
+      it("keeps the focus of a place of the view's own, as the page moves the view, on its close button", async () => {
+        const viewer = (at: number) => (
+          <Templates.Default
+            iiifContent={withOwnPlace}
+            canvasId={withOwnPlace.items[at].id}
+          />
+        );
+        const { rerender } = render(viewer(0));
+        await opened("About");
+        const place = await screen.findByRole("button", { name: /Evanston/ });
+        act(() => place.focus());
+        rerender(viewer(1));
+        await waitFor(() => expect(place).not.toBeInTheDocument());
+        expect(panel()).toHaveAttribute("data-open", "true");
+        expect(close()).toHaveFocus();
+      });
+
+      it("puts itself away on Escape, empty, while the next one loads, focus on the Body", async () => {
+        const fetch = () => new Promise<Response>(() => {});
+        const viewer = (iiifContent: Clover.IIIFContent) => (
+          <Templates.Default
+            iiifContent={iiifContent}
+            request={{ fetch }}
+            panelSections={["contents"]}
+          />
+        );
+        const { rerender } = render(viewer(tocJson));
+        await opened("Contents");
+        rerender(viewer(missing));
+        await waitFor(() => expect(close()).toHaveFocus());
+        // The button's popover first, alone (WCAG 1.4.13), then the panel.
+        fireEvent.keyDown(close(), { key: "Escape" });
+        expect(body().closest("[inert]")).not.toBeNull();
+        fireEvent.keyDown(close(), { key: "Escape" });
+        expect(body().closest("[inert]")).toBeNull();
+        await waitFor(() => expect(panel()).toBeNull());
+        await waitFor(() => expect(body()).toHaveFocus());
+      });
+
+      it("closes where the next view has none of its sections, focus on the view", async () => {
+        const [first, ...others] = bookJson.items;
+        const transcribed = {
+          ...bookJson,
+          items: [
+            {
+              ...first,
+              rendering: [
+                {
+                  id: "https://example.org/page-1.txt",
+                  type: "Text",
+                  format: "text/plain",
+                  label: { en: ["Transcript"] },
+                },
+              ],
+            },
+            ...others,
+          ],
+        };
+        const fetch = async () => new Response("The first page.");
+        const viewer = (canvasId: string) => (
+          <Templates.Default
+            iiifContent={transcribed}
+            canvasId={canvasId}
+            request={{ fetch }}
+            panelSections={["transcript"]}
+          />
+        );
+        const { rerender } = render(viewer(first.id));
+        await opened("Transcript");
+        // The page moves the view.
+        rerender(viewer(others[0].id));
+        await waitFor(() => expect(panel()).toBeNull());
+        expect(body().closest("[inert]")).toBeNull();
+        await waitFor(() => expect(wash()).toBeNull());
+        await waitFor(() =>
+          expect(body()).toContainElement(
+            document.activeElement as HTMLElement,
+          ),
+        );
+        // Back on the first, it is there to open, closed.
+        rerender(viewer(first.id));
+        expect(
+          await screen.findByRole("button", { name: "More information" }),
+        ).toHaveAttribute("aria-expanded", "false");
+        expect(wash()).toBeNull();
+      });
+
+      it("the Gallery's lightbox: stays closed where its code comes once the next resource has none of its sections", async () => {
+        const viewer = (iiifContent: Clover.IIIFContent) => (
+          <Templates.Gallery
+            iiifContent={iiifContent}
+            defaultPanelOpen={false}
+            request={{ fetch: async () => new Response("", { status: 404 }) }}
+          />
+        );
+        const { rerender } = render(viewer(bookJson));
+        fireEvent.click((await screen.findAllByRole("option"))[0]);
+        const lightbox = within(screen.getByRole("dialog"));
+        // Pressed, and its code still to come as the resource goes.
+        fireEvent.click(
+          await lightbox.findByRole("button", { name: "More information" }),
+        );
+        expect(wash()).toBeNull();
+        rerender(viewer(missing));
+        await screen.findAllByRole("alert");
+        await act(() => new Promise((done) => setTimeout(done, SLIDE_MS + 60)));
+        expect(wash()).toBeNull();
+        expect(body().closest("[inert]")).toBeNull();
+      });
+    });
   });
 
   // WCAG 2.1.1, 2.4.7: the keyboard scrolls it where nothing in it takes focus.
@@ -1415,6 +1777,19 @@ describe("templates", () => {
         ).not.toBeNull();
         expect(items()).toHaveFocus();
       });
+      // So does focus on the bar beside them; the aside's own goes to its section's button.
+      for (const [bar, toggle] of [
+        [0, items],
+        [1, about],
+      ] as const) {
+        width.mockReturnValue(1280);
+        act(() => panes.forEach((measure) => measure()));
+        fireEvent.pointerDown(document.body);
+        screen.getAllByRole("separator")[bar].focus();
+        width.mockReturnValue(390);
+        act(() => panes.forEach((measure) => measure()));
+        await waitFor(() => expect(toggle()).toHaveFocus());
+      }
     } finally {
       width.mockRestore();
       vi.unstubAllGlobals();
@@ -1762,6 +2137,33 @@ describe("templates", () => {
     fireEvent.click(options[2]);
     fireEvent.click(screen.getByRole("dialog").parentElement!);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  // Safari 15.4 lets go of focus on what goes out of sight, and has no `inert` (2.4.3).
+  it("Gallery: closing gives focus back to the grid where the browser let go of it as the lightbox opened", async () => {
+    withoutInert();
+    const { container } = render(<Templates.Gallery iiifContent={bookJson} />);
+    const gallery = container.querySelector(".clover-template-gallery")!;
+    const option = (await screen.findAllByRole("option"))[1];
+    const write = gallery.setAttribute.bind(gallery);
+    vi.spyOn(gallery, "setAttribute").mockImplementation((name, value) => {
+      write(name, value);
+      if (name === "data-lightbox") option.blur();
+    });
+    const take = option.focus.bind(option);
+    vi.spyOn(option, "focus").mockImplementation(
+      () => void (gallery.hasAttribute("data-lightbox") || take()),
+    );
+    act(() => option.focus());
+    fireEvent.click(option);
+    const close = within(screen.getByRole("dialog")).getByRole("button", {
+      name: "Close",
+    });
+    const items = option.closest(".clover-template-gallery > *")!;
+    expect(items).toHaveAttribute("inert");
+    fireEvent.click(close);
+    expect(items).not.toHaveAttribute("inert");
+    expect(option).toHaveFocus();
   });
 
   it("Gallery: the lightbox paints no ground, the grid out of sight behind it, unless lightboxBackgroundColor gives it one", async () => {
@@ -2732,6 +3134,72 @@ describe("templates", () => {
     }
   });
 
+  /*
+   * Print is the Root's `print`, so every template offers it by one rule, wherever its
+   * Download is: beside About's heading, in the Gallery's lightbox too, or in Document's
+   * toolbar.
+   */
+  it.each([
+    ["Default", Templates.Default],
+    ["Document", Templates.Document],
+    ["Gallery", Templates.Gallery],
+  ] as const)(
+    "%s: offers Print in its Download, only with `print`",
+    async (name, Template) => {
+      const onPrint = vi.fn((_canvases, event) => event.preventDefault());
+      const show = async (json: unknown, print?: boolean) => {
+        const view = render(
+          <Template
+            iiifContent={json as Record<string, unknown>}
+            print={print}
+            onPrint={onPrint}
+          />,
+        );
+        if (name === "Gallery")
+          fireEvent.click((await screen.findAllByRole("option"))[0]);
+        await screen.findByRole(name === "Document" ? "button" : "heading", {
+          name: "About",
+        });
+        return view;
+      };
+
+      // The book has no file of its own to download, and its Canvases paint images.
+      const on = await show(bookJson, true);
+      fireEvent.click(await screen.findByRole("button", { name: "Download" }));
+      const ids = bookJson.items.map(({ id }) => id);
+      for (const [group, canvases] of [
+        ["This page", ids.slice(0, 1)],
+        ["All pages", ids],
+      ] as const) {
+        onPrint.mockClear();
+        fireEvent.click(
+          within(await screen.findByRole("group", { name: group })).getByRole(
+            "button",
+            { name: "Print" },
+          ),
+        );
+        expect(onPrint).toHaveBeenCalledTimes(1);
+        expect(
+          onPrint.mock.calls[0][0].map(({ id }: { id: string }) => id),
+        ).toEqual(canvases);
+      }
+      on.unmount();
+
+      // Its code has come by now, so a button there was to be would be there.
+      for (const [json, print] of [
+        [bookJson, undefined],
+        [audioJson, true],
+      ] as const) {
+        const { unmount } = await show(json, print);
+        await act(async () => {
+          await new Promise((done) => setTimeout(done, 50));
+        });
+        expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+        unmount();
+      }
+    },
+  );
+
   it("Default: About's titles a level under it, its downloads behind its heading's button", async () => {
     render(<Templates.Default iiifContent={renderingJson} headingLevel={4} />);
     await screen.findByRole("heading", { level: 4 });
@@ -2886,6 +3354,129 @@ describe("templates", () => {
       expect(button("About")).toHaveFocus();
     });
 
+    /*
+     * With nothing left to show, the aside went and its drawer stayed open: the page inert
+     * under the wash, its alert unheard, focus on the page's own (WCAG 2.1.1, 2.4.3, 4.1.3).
+     */
+    describe("as the aside has nothing left to show", () => {
+      let jsdoms: () => void;
+      beforeEach(() => {
+        jsdoms = heedInert();
+      });
+      afterEach(() => jsdoms());
+
+      const missing = "https://example.org/missing.json";
+      const wash = () => document.querySelector(".clover-split-scrim");
+      const body = () => document.querySelector<HTMLElement>(".clover-body")!;
+      const close = () =>
+        within(aside()).getByRole("button", {
+          name: "Close information panel",
+        });
+      /** A section of the aside, open over the page, focus on its close button. */
+      const opened = async (section: string) => {
+        await waitFor(() => expect(button(section)).toBeInTheDocument());
+        fireEvent.click(button(section));
+        await waitFor(() =>
+          expect(aside()).toHaveAttribute("data-open", "true"),
+        );
+        await waitFor(() => expect(close()).toHaveFocus());
+        expect(body().closest("[inert]")).not.toBeNull();
+      };
+
+      it("closes where the next resource fails, focus on the Body's alert", async () => {
+        const fetch = async () => new Response("", { status: 404 });
+        const viewer = (iiifContent: Clover.IIIFContent) => (
+          <Templates.Document iiifContent={iiifContent} request={{ fetch }} />
+        );
+        const { rerender } = render(viewer(bookJson));
+        await opened("About");
+        rerender(viewer(missing));
+        const alert = await screen.findByRole("alert");
+        expect(alert.closest("[inert]")).toBeNull();
+        expect(alert).toHaveFocus();
+        await waitFor(() => expect(wash()).toBeNull());
+        expect(aside()).toHaveAttribute("hidden");
+      });
+
+      it("stays while the next one loads, focus in it, and closes where that has none of its sections", async () => {
+        let come: (response: Response) => void = () => {};
+        const fetch = () => new Promise<Response>((go) => (come = go));
+        const answer = (json: object, id: string) =>
+          act(async () => come(new Response(JSON.stringify({ ...json, id }))));
+        const viewer = (iiifContent: Clover.IIIFContent) => (
+          <Templates.Document
+            iiifContent={iiifContent}
+            request={{ fetch }}
+            panelSections={["contents"]}
+          />
+        );
+        const { rerender } = render(viewer(tocJson));
+        await opened("Contents");
+        // Focus on what goes with the resource.
+        const entry = await within(aside()).findByRole("radio", {
+          name: /Tabiban/,
+        });
+        act(() => entry.focus());
+        rerender(viewer("https://example.org/toc.json"));
+        await waitFor(() =>
+          expect(body()).toHaveAttribute("aria-busy", "true"),
+        );
+        expect(entry).not.toBeInTheDocument();
+        expect(aside()).not.toHaveAttribute("hidden");
+        expect(close()).toHaveFocus();
+        await answer(tocJson, "https://example.org/toc.json");
+        expect(
+          await within(aside()).findByRole("radio", { name: /Tabiban/ }),
+        ).toBeVisible();
+        expect(close()).toHaveFocus();
+
+        rerender(viewer("https://example.org/book.json"));
+        await answer(bookJson, "https://example.org/book.json");
+        await screen.findByRole("heading", { name: "Simple Manifest - Book" });
+        expect(aside()).toHaveAttribute("hidden");
+        expect(body().closest("[inert]")).toBeNull();
+        await waitFor(() => expect(wash()).toBeNull());
+        await waitFor(() =>
+          expect(body()).toContainElement(
+            document.activeElement as HTMLElement,
+          ),
+        );
+      });
+
+      // Its toggles, the toolbar's sections, are gone with the resource.
+      it.each<[string, () => void]>([
+        ["its close button", () => fireEvent.click(close())],
+        [
+          "Escape",
+          () => {
+            // The button's popover first, alone (WCAG 1.4.13), then the aside.
+            fireEvent.keyDown(close(), { key: "Escape" });
+            fireEvent.keyDown(close(), { key: "Escape" });
+          },
+        ],
+        ["the wash", () => fireEvent.click(wash()!)],
+      ])(
+        "puts itself away by %s, empty, while the next one loads, focus on the Body",
+        async (_, putAway) => {
+          const fetch = () => new Promise<Response>(() => {});
+          const viewer = (iiifContent: Clover.IIIFContent) => (
+            <Templates.Document iiifContent={iiifContent} request={{ fetch }} />
+          );
+          const { rerender } = render(viewer(bookJson));
+          await opened("About");
+          rerender(viewer(missing));
+          await waitFor(() =>
+            expect(body()).toHaveAttribute("aria-busy", "true"),
+          );
+          expect(close()).toHaveFocus();
+          putAway();
+          expect(body().closest("[inert]")).toBeNull();
+          await waitFor(() => expect(aside()).toHaveAttribute("hidden"));
+          expect(body()).toHaveFocus();
+        },
+      );
+    });
+
     it("puts the aside away on Escape from the toolbar, leaving focus there", async () => {
       render(<Templates.Document iiifContent={tocJson} />);
       await waitFor(() => expect(button("Contents")).toBeInTheDocument());
@@ -2920,7 +3511,11 @@ describe("templates", () => {
         level: 2,
         name: "Simple Manifest - Book",
       });
+      const took = vi.spyOn(HTMLElement.prototype, "focus");
       const sidebar = await openThumbnails();
+      // The list scrolls to it: a page far down is past the list's end (WCAG 2.4.7).
+      expect(took).toHaveBeenLastCalledWith({ preventScroll: false });
+      took.mockRestore();
       expect(items()).toHaveAttribute("aria-expanded", "true");
       // Over the page, with a wash beside them and no bar.
       expect(

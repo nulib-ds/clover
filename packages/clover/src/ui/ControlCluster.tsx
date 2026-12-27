@@ -36,6 +36,8 @@ export interface ControlClusterProps {
    * Scene's.
    */
   fit?: boolean;
+  /** It holds the annotations control, which a map over the Canvas leaves room for. */
+  annotations?: boolean;
   /** The cluster's element, for a host that measures it (a Canvas, for its row). */
   clusterRef?: (element: HTMLDivElement | null) => void;
   /** The controls: a host's (a Canvas's, a Scene's), and a page's own after them. */
@@ -110,6 +112,7 @@ export function renderControl(
  */
 const ControlCluster: React.FC<ControlClusterProps> = ({
   fit = false,
+  annotations,
   clusterRef,
   children,
 }) => {
@@ -135,6 +138,7 @@ const ControlCluster: React.FC<ControlClusterProps> = ({
     <div
       className="clover-canvas-controls"
       data-fit={fit || undefined}
+      data-annotations={annotations || undefined}
       data-fullscreen={isFullscreen}
       data-testid="clover-canvas-controls"
       ref={ref}

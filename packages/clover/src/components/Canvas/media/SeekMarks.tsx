@@ -133,10 +133,15 @@ export function SeekMarks({
    */
   const toolbar = useRef<HTMLDivElement>(null);
   const [bar, setBar] = useState({ width: 0, target: 0, from: 0 });
+  // Its length may come only with its file.
+  const shows = marks.length > 0 && duration > 0;
   useLayoutEffect(() => {
     const element = toolbar.current;
     if (!element) return;
     const body = element.closest<HTMLElement>(".clover-canvas-media");
+    // The room they take over the bar, for the captions and what is framed (`Transport.css`).
+    const canvas = element.closest(".clover-canvas");
+    canvas?.setAttribute("data-marks", "");
     const measure = () => {
       const button = element.querySelector<HTMLElement>(
         ".clover-canvas-transport-mark",
@@ -162,8 +167,11 @@ export function SeekMarks({
     observer.observe(element);
     // The bar moves in the Body as the player's layout changes, its width the same.
     if (body) observer.observe(body);
-    return () => observer.disconnect();
-  }, []);
+    return () => {
+      observer.disconnect();
+      canvas?.removeAttribute("data-marks");
+    };
+  }, [shows]);
   const groups = useMemo(
     () => groupMarks(marks, duration, bar.width, bar.target),
     [marks, duration, bar],
@@ -186,7 +194,7 @@ export function SeekMarks({
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   // The groups whose popover Escape put away, until focus or the pointer comes again.
   const escaped = useRef(new Set<string>());
-  if (!marks.length || !(duration > 0)) return null;
+  if (!shows) return null;
   const holds = (group: SeekMark[], id?: string | null) =>
     Boolean(id) && group.some((mark) => mark.id === id);
   const stop = Math.max(

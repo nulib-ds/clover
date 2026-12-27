@@ -480,7 +480,8 @@ describe("suggest", () => {
       },
       {
         name: "Document",
-        says: expect.stringMatching(/^A PDF reader's pages/),
+        // By its layout: never as the template for PDFs, which any of them shows.
+        says: expect.stringMatching(/^A work's pages in one column/),
         use: expect.stringMatching(/books/),
         docs: expect.stringMatching(/\/docs\/viewer\/document$/),
         loads: expect.stringMatching(/ kB$/),
@@ -963,6 +964,120 @@ describe("suggest", () => {
     });
   });
 
+  it("gives the Root Print where a PDF is to be made, and never for a print", () => {
+    for (const need of [
+      "print",
+      "print to PDF",
+      "a button to save it as a PDF",
+      "a printable copy",
+      "print the pages",
+    ]) {
+      const { handled, layout } = suggestedOf(need);
+      expect(
+        handled.map((each) => each.capability),
+        need,
+      ).toEqual(["print"]);
+      expect(handled[0].says).toContain("`print`");
+      expect(layout, need).toMatchObject({
+        root: { print: true },
+        parts: [{ part: "Download" }],
+      });
+      expect(checkLayout(layout).issues, need).toEqual([]);
+    }
+    // A picture, a trade, or a file the resource has.
+    for (const need of [
+      "a Japanese print",
+      "prints by Hokusai",
+      "its title over the print",
+      "a history of printing",
+      "download the PDF",
+    ])
+      expect(JSON.stringify(suggestedOf(need)), need).not.toContain(
+        '"print":true',
+      );
+    // The Viewer takes it as the Root does.
+    expect(suggested(["Document viewer", "print to PDF"]).layout).toEqual({
+      viewer: { template: "Document", props: { print: true } },
+    });
+  });
+
+  /*
+   * A PDF is the Body's to show, and so any template's: nothing about one sends an agent to
+   * Document, whose name sounds like the place for it. The same word is a download's.
+   */
+  it("shows a PDF by the Body, names Pdf for one by itself, and offers the file too", () => {
+    for (const need of [
+      "show a PDF",
+      "our theses, as PDFs",
+      "embed a PDF",
+      // No template by its name, no tab of a Panel's, and no Collection.
+      "a document viewer for our PDFs",
+      "open the PDF in a new tab",
+      "the collection guide is a PDF",
+    ]) {
+      const { handled, layout, parts } = suggestedOf(need);
+      expect(
+        handled.map((each) => each.capability),
+        need,
+      ).toEqual(["pdf", "downloads"]);
+      expect(layout, need).toEqual({
+        parts: [{ part: "Body" }, { part: "Download" }],
+      });
+      expect(checkLayout(layout).issues, need).toEqual([]);
+      expect(parts, need).toContainEqual(
+        expect.objectContaining({
+          name: "Pdf",
+          use: expect.stringMatching(/^Use it by itself or within/),
+          docs: expect.stringMatching(/\/docs\/pdf$/),
+        }),
+      );
+    }
+    // A viewer of them is the Body alone, and so is what a library most often has as one.
+    for (const need of [
+      "a PDF viewer",
+      "PDF reader",
+      "a finding aid",
+      "electronic theses and dissertations",
+      "our annual reports",
+      "reports",
+      "white papers",
+      "meeting minutes",
+      "a collection guide",
+      "born-digital documents",
+      // No annotation's tag.
+      "a tagged PDF",
+    ]) {
+      const { handled, layout } = suggestedOf(need);
+      expect(
+        handled.map((each) => each.capability),
+        need,
+      ).toEqual(["pdf"]);
+      expect(layout, need).toEqual({ parts: [{ part: "Body" }] });
+    }
+    // Said in passing: a report is also what a person makes of a fault.
+    expect(suggestedOf("report a problem").handled).toEqual([]);
+    // Asked for by its name, Document is what it gets.
+    expect(suggestedOf("the PDF in the Document viewer").layout).toEqual({
+      viewer: expect.objectContaining({ template: "Document" }),
+    });
+  });
+
+  it("says a resource has PDFs where its Canvases paint them, not where it offers one", () => {
+    const has = (given: Read) => {
+      const result = suggest({}, given);
+      if (!result.ok || !("has" in result)) throw new Error("no answer");
+      return result.has;
+    };
+    expect(has(read("pdf"))).toEqual([
+      { capability: "pdf", evidence: "1 view painted with PDFs" },
+      { capability: "downloads", evidence: "1 view with renderings" },
+    ]);
+    // The newspaper's pages have text files to download, and paint pictures.
+    expect(
+      has(read("page-transcript"))?.map((each) => each.capability),
+    ).not.toContain("pdf");
+  });
+
   it("knows each part by its name, as a person or as code writes it", () => {
     for (const { name, tag } of catalog().parts)
       for (const need of [name, `Clover.${name}`, tag]) {
@@ -1307,12 +1422,13 @@ describe("suggest", () => {
     if (!("modalities" in result)) throw new Error("no overview");
     expect(result.says).toMatch(/the Viewer, ready-made in a template/);
     expect(result.next).toMatch(/Ask again with `needs`/);
-    // The formats: images, video, sound, 3D models and text.
+    // The formats: images, video, sound, 3D models, PDFs and text.
     expect(result.modalities.map((each) => each.name)).toEqual([
       "image",
       "video",
       "audio",
       "3d",
+      "pdf",
       "text",
     ]);
     expect(result.research.map((each) => each.name)).toEqual(
@@ -1353,11 +1469,12 @@ describe("suggest", () => {
 
   it("gives the tools' schema the words a need may be, the formats first", () => {
     const words = needWords();
-    expect(words.slice(0, 5)).toEqual([
+    expect(words.slice(0, 6)).toEqual([
       "image",
       "video",
       "audio",
       "3d",
+      "pdf",
       "text",
     ]);
     expect(words).toEqual(

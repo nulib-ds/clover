@@ -81,7 +81,15 @@ The functions and hooks Clover is built with. Each is on
 | [`affineTransform`](/docs/composing/helpers#maps)  | The transform from a georeference's image pixels to longitude and latitude. |
 | [`setMapWorkerUrl`](/docs/composing/helpers#maps)  | Serves MapLibre's worker from an address of your own.                       |
 
+### PDFs
+
+| Helper                                            | Description                                         |
+| ------------------------------------------------- | --------------------------------------------------- |
+| [`setPdfWorkerUrl`](/docs/composing/helpers#pdfs) | Serves PDF.js's worker from an address of your own. |
+
 ### Events
+
+<div data-code-flavor="both">
 
 | Event                                                                                   | Description                                  |
 | --------------------------------------------------------------------------------------- | -------------------------------------------- |
@@ -90,6 +98,8 @@ The functions and hooks Clover is built with. Each is on
 | [`onStatusChange`, `clover-status-change`](/docs/composing/helpers#events)              | The Root began loading, finished, or failed. |
 | [`onContentStateChange`, `clover-content-state-change`](/docs/composing/helpers#events) | The view changed, as a content state.        |
 | [`onSearchChange`, `clover-search-change`](/docs/composing/helpers#events)              | The search's query changed.                  |
+
+</div>
 
 ### Hooks
 
@@ -108,7 +118,7 @@ The functions and hooks Clover is built with. Each is on
 | [`useLangOf()`](/docs/composing/helpers#uselangof)                              | A predefined string's `lang`, where it isn't the page's.                      |
 | [`useThumbnail(source, size)`](/docs/composing/helpers#usethumbnailsource-size) | A picture's URL, given again as access to the image changes.                  |
 | [`usePanelSections(names)`](/docs/composing/helpers#usepanelsections)           | Which of the Panel's default sections the resource has data for.              |
-| [`useHasDownloads()`](/docs/composing/helpers#usehasdownloads)                  | Whether Download has a file to list.                                          |
+| [`useHasDownloads()`](/docs/composing/helpers#usehasdownloads)                  | Whether Download has a file to list, or an image to print.                    |
 | [`useCloverSelector(select)`](/docs/composing/helpers#usecloverselectorselect)  | Any value from the Root's state.                                              |
 | [`useClover()`](/docs/composing/helpers#useclover)                              | The Root's state and actions.                                                 |
 | [`useUniqueId()`](/docs/composing/helpers#useuniqueid)                          | An id unique on the page.                                                     |
@@ -243,8 +253,8 @@ Besides a method for each hook ([Helpers](/docs/composing/helpers#hooks)), a roo
 `state`, the actions (`next()`, `goTo(id)`, `search(query)`…) and the channels
 (`viewport`, `media`…). `usePanelSections` has no method: a `<clover-panel>` draws
 nothing where it has no section, and a root would carry the panel's checks on every page
-that uses any element. Nor has `useHasDownloads`, as a `<clover-download>` with no file
-to list renders nothing.
+that uses any element. Nor has `useHasDownloads`, as a `<clover-download>` with nothing
+to list or print renders nothing.
 
 ### Styles
 

@@ -121,6 +121,9 @@ const LOADERS: Record<string, LoadPart> = {
     "Timeline",
   ),
   "clover-scene": part(() => import("../components/Scene/Scene"), "Scene"),
+  // A PDF a Canvas paints: alone, what it is given; in a root, its view.
+  "clover-pdf": () =>
+    import("./elements/pdf").then((module) => module.PdfElement),
   "clover-tip": () =>
     import("./elements/tip").then((module) => module.TipElement),
   "clover-read-more": () =>

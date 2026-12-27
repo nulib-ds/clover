@@ -198,6 +198,19 @@ describe("Summary and a Canvas's information box", () => {
  * React 19 replaces a script's address in an `href` itself, but React 18 and Preact write
  * it as given, so these hold in all three (`npm run test:ci`).
  */
+describe("Metadata", () => {
+  it("lists what pairs there are, passing over a null among them", () => {
+    const pair = { label: { en: ["Creator"] }, value: { en: ["Hokusai"] } };
+    const { rerender } = render(
+      <Clover.Metadata value={[null, pair] as never} />,
+    );
+    expect(screen.getAllByRole("term")).toHaveLength(1);
+    expect(screen.getByRole("definition")).toHaveTextContent("Hokusai");
+    rerender(<Clover.Metadata value={[null] as never} />);
+    expect(document.querySelector("dl")).toBeNull();
+  });
+});
+
 describe("Rights, Id and the link lists", () => {
   const SCRIPT = "javascript:alert(document.domain)";
 

@@ -39,8 +39,8 @@ the code, or change a value, and the example follows.
   `SplitHandle` between them, and give a `size` to one, so the other takes the rest.
 - Each [primitive](/docs/primitives) shows one IIIF property of the Manifest, or of the
   current Canvas with `of` set to <span data-code-flavor="both">`canvas`</span>.
-- `Canvas`, `Timeline`, `Scene`, `Map` and `Items` also work on their own, outside a
-  `Root`, each given its own `iiifContent`.
+- `Canvas`, `Timeline`, `Scene`, `Pdf`, `Map` and `Items` also work on their own, outside
+  a `Root`, each given its own `iiifContent`.
 
 ## `Root`
 
@@ -57,6 +57,8 @@ the code, or change a value, and the example follows.
 | `annotations`             | URL, object or list               | AnnotationPages or AnnotationCollections to show beside the Manifest's own.                                                                                                                                                                                                        |
 | `defaultAnnotationsShown` | `boolean`                         | Whether annotations start shown on the Body; `false` starts each set hidden until its toggle shows it. Default `true`.                                                                                                                                                             |
 | `annotationNumbers`       | `boolean`                         | Whether each annotation has a number, on the picture and in `Annotations`: [Numbered annotations](/docs/annotations#numbered-annotations). Default `false`.                                                                                                                        |
+| `print`                   | `boolean`                         | Whether [`Download`](/docs/download#print) offers Print after the files: the images, laid out in a new tab to print, or to save as a PDF. Clover reads no license, so turn it on only for images you may redistribute. Default `false`.                                            |
+| `onPrint`                 | `(canvases, event) => void`       | Print was pressed, for these Canvases, before anything opens. Prevent the event's default to [make the PDF yourself](/docs/download#make-the-pdf-yourself).                                                                                                                        |
 | `manifestId`              | `string`                          | In a Collection, the member to show, controlled.                                                                                                                                                                                                                                   |
 | `defaultManifestId`       | `string`                          | In a Collection, the member to open first.                                                                                                                                                                                                                                         |
 | `onManifestChange`        | `(manifestId) => void`            | In a Collection, another member opened, or was asked for.                                                                                                                                                                                                                          |

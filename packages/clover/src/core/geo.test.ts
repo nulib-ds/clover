@@ -26,6 +26,7 @@ import {
   helmertTransform,
   middleOf,
   navPlaceOf,
+  pictureOf,
   readGeoreference,
 } from "./geo";
 
@@ -169,12 +170,47 @@ describe("navPlaceOf", () => {
     ).toEqual([]);
   });
 
+  it("passes over a null among a Canvas's annotations, or its pages", () => {
+    const manifest = p4(annotationJson);
+    const [canvas] = manifest.items;
+    const [page] = canvas.annotations;
+    const annotations = [null, { ...page, items: [null, ...page.items] }];
+    expect(
+      navPlaceOf({ ...manifest, items: [{ ...canvas, annotations }] }),
+    ).toEqual(navPlaceOf(manifest));
+  });
+
   it("is memoized on the Manifest, and shared when empty", () => {
     const manifest = p4(canvasesJson);
     expect(navPlaceOf(manifest)).toBe(navPlaceOf(manifest));
     const bare = p4({ ...canvasesJson, items: [] });
     expect(navPlaceOf(bare)).toBe(navPlaceOf(null));
   });
+});
+
+describe("pictureOf", () => {
+  const image = { id: "https://example.org/box.jpg", type: "Image" };
+  const box = { id: "https://example.org/box", type: "Canvas", items: [] };
+
+  // A recording's picture is its accompanying Canvas's: a Timeline paints none.
+  it.each(["Canvas", "Timeline", "Scene"])(
+    "is made from a %s's accompanying Canvas, its own or its Manifest's first item's",
+    (type) => {
+      const view = {
+        id: "https://example.org/view",
+        type,
+        items: [],
+        accompanyingContainer: box,
+      };
+      const made = expect.objectContaining({ accompanyingContainer: box });
+      expect(pictureOf(view)).toEqual(made);
+      expect(pictureOf({ type: "Manifest", items: [view] })).toEqual(made);
+      // Its own `thumbnail` first, as for any.
+      expect(pictureOf({ ...view, thumbnail: [image] })).toEqual({
+        thumbnail: [image],
+      });
+    },
+  );
 });
 
 describe("georeferences", () => {

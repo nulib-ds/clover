@@ -42,6 +42,6 @@ export function isPresentation2(resource: unknown): boolean {
 export async function upgrade(resource: unknown): Promise<unknown> {
   const kept = keepFragments(resource);
   if (!isPresentation2(resource)) return upgradePresentation3To4(kept as never);
-  const { upgradePresentation2 } = await import("./upgrade-2");
-  return upgradePresentation2(kept, upgradePresentation3To4);
+  const reader = await import("./upgrade-2");
+  return reader.upgradePresentation2(kept, upgradePresentation3To4);
 }

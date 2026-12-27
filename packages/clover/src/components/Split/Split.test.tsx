@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React, { useState } from "react";
 
 import { initCloverI18n } from "../../i18n";
+import { withoutInert } from "../../lib/testing/withoutInert";
 import { PanelToggle } from "../Panel/PanelToggle";
 import { loadOwnFloating } from "./loadFloating";
 import { Split, SplitHandle, SplitPane, toPixels } from "./Split";
@@ -668,11 +669,14 @@ describe("a pane its toggle opens and shuts", () => {
     delete (Element.prototype as { animate?: unknown }).animate;
   });
 
+  // By the attribute, which a browser with no `inert` of its own keeps too.
   it("slides it out as it shuts, by default, out of reach while it goes", async () => {
+    withoutInert();
     render(<Toggled />);
     fireEvent.click(screen.getByRole("button", { name: "Notes" }));
     await waitFor(() => expect(panel()).toHaveAttribute("data-split-leaving"));
     expect(panel().hidden).toBe(true);
+    expect(panel()).toHaveAttribute("inert");
     expect(animate.mock.contexts[0]).toBe(panel());
   });
 

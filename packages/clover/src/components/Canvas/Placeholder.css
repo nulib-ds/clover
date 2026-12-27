@@ -42,7 +42,10 @@
 
 .clover-canvas-placeholder-frame {
   display: flex;
-  width: min(100cqw, 100cqh * var(--ratio));
+  width: min(
+    var(--clover-box-width, 100cqw),
+    var(--clover-box-height, 100cqh) * var(--ratio)
+  );
   aspect-ratio: var(--ratio);
 }
 

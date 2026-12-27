@@ -79,11 +79,13 @@ interface Read {
  * there (Mat, 2026-11-16: "let's not limit to text granularity … trust it"), and any
  * other with a text granularity. Where a Canvas's say their granularity (IIIF's Text
  * Granularity extension), only its finest are drawn, so its lines and its words are
- * never both taken; what says none is drawn where nothing on its Canvas says one.
+ * never both taken; or those `preferred`, where it has them (Print's lines). What says
+ * none is drawn where nothing on its Canvas says one.
  */
 export function readTextUnits(
   annotations: CanvasAnnotation[],
   place: AnnotationPlacer,
+  preferred?: Granularity,
 ): TextUnit[] {
   const byTarget = new Map<string, Read[]>();
   for (const { annotation, targetIndex } of annotations) {
@@ -105,17 +107,17 @@ export function readTextUnits(
   const units: TextUnit[] = [];
   for (const reads of byTarget.values()) {
     // Those that say none are drawn only where none on the Canvas does.
-    const finest =
-      GRANULARITIES.find((level) =>
-        reads.some((read) => read.granularity === level),
+    const level =
+      [preferred, ...GRANULARITIES].find((each) =>
+        reads.some((read) => each && read.granularity === each),
       ) ?? null;
     for (const read of reads) {
-      if (read.granularity !== finest) continue;
+      if (read.granularity !== level) continue;
       units.push({
         id: read.id,
         text: read.text,
         ...(read.lang ? { lang: read.lang } : {}),
-        granularity: finest,
+        granularity: level,
         world: read.world,
       });
     }

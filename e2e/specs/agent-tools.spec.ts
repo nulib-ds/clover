@@ -76,7 +76,7 @@ test("registers each tool as the draft has it, read-only but the preview", async
     expect(tool.name).toMatch(/^[A-Za-z0-9_.-]{1,128}$/);
   // The first an agent meets says what Clover shows, and what it has for research.
   expect(tools[0].description).toMatch(
-    /^Start here\. Clover shows IIIF images, video, audio, 3D models and text, with annotations, comparing/,
+    /^Start here\. Clover shows IIIF images, video, audio, 3D models, PDFs and text, with annotations, comparing/,
   );
   // Kept from an agent until all four were there, the hold let go once (`ready.ts`).
   await expect.poll(() => holds(page)).toEqual([{ settled: true, tools: 4 }]);
@@ -198,6 +198,58 @@ test("writes a layout's code, or says what is wrong and how to put it right", as
   });
 });
 
+test("suggests Download, and the Root's Print, to print to PDF", async ({
+  page,
+}) => {
+  await open(page, "/docs/download");
+  expect(
+    await call(page, "clover_suggest_layout", { needs: ["print to PDF"] }),
+  ).toMatchObject({
+    ok: true,
+    layout: { root: { print: true }, parts: [{ part: "Download" }] },
+  });
+});
+
+test("suggests the Body for a PDF, names Pdf for one by itself, and previews the sample's", async ({
+  page,
+}) => {
+  await open(page, "/docs/pdf");
+  const answer = await call(page, "clover_suggest_layout", {
+    needs: ["show a PDF"],
+  });
+  expect(answer).toMatchObject({
+    ok: true,
+    handled: [
+      { capability: "pdf", parts: ["Body", "Pdf"] },
+      { capability: "downloads" },
+    ],
+    // Never the Document template for a PDF's sake: any of them shows one.
+    layout: { parts: [{ part: "Body" }, { part: "Download" }] },
+  });
+  expect(answer.parts).toContainEqual(
+    expect.objectContaining({
+      name: "Pdf",
+      use: expect.stringMatching(/^Use it by itself or within/),
+      docs: expect.stringMatching(/\/docs\/pdf$/),
+    }),
+  );
+  // Given nothing, its page's own: over the sample a Canvas paints as a PDF.
+  expect(await call(page, "clover_preview_layout")).toMatchObject({
+    ok: true,
+    shows: "Body and Download",
+    over: expect.stringMatching(/\/mocks\/pdf\/manifest\.json/),
+    notes: [
+      "Gave Body and Download headingLevel 2: the preview sits under the page's title.",
+    ],
+  });
+  await expect(
+    page
+      .getByRole("group", { name: "Preview from your agent" })
+      .locator('.clover-body[data-renderer="pdf"]'),
+  ).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});
+
 test("suggests for annotations given as the resource, where Clover opens them", async ({
   page,
   baseURL,
@@ -287,6 +339,7 @@ test("lists all Clover handles, given nothing: the formats, then what is for res
     "video",
     "audio",
     "3d",
+    "pdf",
     "text",
   ]);
   expect(names(all.research)).toEqual(
@@ -459,6 +512,7 @@ test("compares resources side by side: suggested, written and previewed, each ti
     where: expect.stringMatching(/^In the page's first example/),
     notes: [
       "Gave Label `as` h3: a heading titles each resource, side by side, under the level 2 heading before its frame.",
+      "Gave Body headingLevel 4: under the layout's title.",
     ],
   });
   const preview = page.getByRole("group", { name: "Preview from your agent" });
@@ -775,7 +829,10 @@ test("says when a preview's resource could not be loaded, or its layout does not
     ok: true,
     over: address,
     loaded: false,
-    notes: [expect.stringMatching(/^A resource could not be loaded/)],
+    notes: [
+      expect.stringMatching(/^Gave Body headingLevel 3:/),
+      expect.stringMatching(/^A resource could not be loaded/),
+    ],
   });
   // The preview is there all the same, saying why, for the user to see.
   await expect(
@@ -1350,7 +1407,7 @@ test("previews in the example the page shows, its titles under the heading befor
     ok: true,
     notes: expect.arrayContaining([
       "Gave Label `as` h3: a heading titles what is shown, under the level 2 heading before its frame.",
-      "Gave Panel headingLevel 4: under the layout's title.",
+      "Gave Body and Panel headingLevel 4: under the layout's title.",
     ]),
   });
   const preview = page.getByRole("group", { name: "Preview from your agent" });

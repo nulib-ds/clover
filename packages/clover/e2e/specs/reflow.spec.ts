@@ -84,6 +84,57 @@ for (const [what, content, shown] of CASES) {
 }
 
 /*
+ * A popover out of sight takes no room (`ui/Tip.css`): a control at the end of its row, at
+ * the window's edge, hung half of its own past it, and the page scrolled across by 5px and
+ * more (WCAG 1.4.10), whichever way it is written. In sight it is inside the window, at its
+ * own width each time it shows: Firefox told the pointer's second coming before it counted
+ * the control as hovered, and the popover, measured with no size, was squeezed to a letter
+ * a line.
+ */
+for (const dir of ["ltr", "rtl"] as const) {
+  for (const [part, of] of [
+    ["Annotations", ".clover-hide"],
+    ["Language", ".clover-about-language"],
+  ] as const) {
+    test(`at 320px, the popover of the last control of ${part} keeps the page from scrolling sideways, ${dir} (WCAG 1.4.10)`, async ({
+      page,
+      isMobile,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await serveIIIF(page);
+      await page.addInitScript((to) => {
+        document.addEventListener("DOMContentLoaded", () => {
+          document.documentElement.dir = to;
+        });
+      }, dir);
+      await page.goto(
+        `/?scene=edge&css=1&part=${part}&content=https://fixtures.test/0346-multilingual-annotation-body.json`,
+      );
+      const control = page.locator(of).last();
+      await expect(control).toBeVisible();
+      await expect.poll(() => across(page)).toEqual({ past: 0, wide: [] });
+      test.skip(isMobile, "no pointer rests on a phone's control");
+      const tip = control.locator("> .clover-tip");
+      const widths: number[] = [];
+      for (let time = 0; time < 3; time += 1) {
+        await control.hover();
+        await expect(tip).toBeVisible();
+        const { x, width } = (await tip.boundingBox())!;
+        widths.push(Math.round(width));
+        expect(width).toBeGreaterThan(20);
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(x + width).toBeLessThanOrEqual(320);
+        expect(await across(page)).toEqual({ past: 0, wide: [] });
+        await page.mouse.move(160, 0);
+        await expect(tip).toBeHidden();
+        await expect.poll(() => across(page)).toEqual({ past: 0, wide: [] });
+      }
+      expect(widths).toEqual([widths[0], widths[0], widths[0]]);
+    });
+  }
+}
+
+/*
  * A root in the page's grid track or flex row (`&host=grid`, `&host=flex`) is as wide as
  * the track, never as wide as what it holds would make it. Audit of 2026-12-03: with
  * base.css alone, the Default template over the catalog was 506px wide at 320px, its

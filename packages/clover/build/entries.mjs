@@ -18,6 +18,7 @@ export const ENTRIES = {
   "canvas/index": "src/canvas/index.ts",
   "timeline/index": "src/timeline/index.ts",
   "scene/index": "src/scene/index.ts",
+  "pdf/index": "src/pdf/index.ts",
   "items/index": "src/items/index.ts",
   "primitives/index": "src/primitives/index.ts",
   // The functions that read IIIF, without React.
@@ -35,6 +36,7 @@ export const PART_ENTRIES = [
   "canvas/index",
   "timeline/index",
   "scene/index",
+  "pdf/index",
   "items/index",
   "primitives/index",
 ];

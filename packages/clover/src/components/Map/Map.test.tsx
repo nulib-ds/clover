@@ -2138,6 +2138,38 @@ describe("Map", () => {
     expect(map.fitBounds).toHaveBeenCalled();
   });
 
+  it("lays an image once where the page writes its request in place, though it renders again as that loads", async () => {
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    vi.mocked(fetch).mockImplementation(async (...asked) => {
+      await held;
+      return answer(...asked);
+    });
+    const one = [georeferenceOnService()];
+    const shown = (at: number) => (
+      <CloverMap
+        georeferences={one}
+        request={{ headers: { "X-Token": "one" } }}
+        data-render={at}
+      />
+    );
+    const { rerender } = render(shown(0));
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    rerender(shown(1));
+    release();
+    await waitFor(
+      () =>
+        expect(
+          Object.values(maps[0].sources).filter(
+            ({ type }) => type === "canvas",
+          ),
+        ).toHaveLength(1),
+      { timeout: 4000 },
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("overlays the view's georeferenced Canvas inside a Root", async () => {
     render(
       <Clover.Root iiifContent={evanston()}>

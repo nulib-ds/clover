@@ -75,6 +75,8 @@ every template is built on.
 | `annotationPages`         | `"view" \| "all"`                    | `"view"`                            | Whose referenced annotation pages to fetch: the view's, or every Canvas's at once.                                                                               |
 | `defaultAnnotationsShown` | `boolean`                            | `true`; Document's, its full viewer | Whether annotations start shown on the Body; `false` starts each set hidden until its toggle in Annotations or the Canvas's annotations menu shows it.           |
 | `annotationNumbers`       | `boolean`                            | `false`                             | Whether each annotation has a number, on the picture and in the Annotations list: [Numbered annotations](/docs/annotations#numbered-annotations).                |
+| `print`                   | `boolean`                            | `false`                             | Whether its downloads offer [Print](/docs/download#print), for the images. Clover reads no license, so turn it on only for images you may redistribute.          |
+| `onPrint`                 | `(canvases, event) => void`          | —                                   | Print was pressed, for these Canvases, before anything opens. Prevent the event's default to [make the PDF yourself](/docs/download#make-the-pdf-yourself).      |
 | `onContentStateChange`    | `(state: { json, encoded }) => void` | —                                   | The current view, as a content state, as it changes.                                                                                                             |
 | `onStatusChange`          | `(status, error) => void`            | —                                   | The resource is `"loading"`, `"ready"`, or met an `"error"`.                                                                                                     |
 | `request`                 | `{ credentials, headers, fetch }`    | —                                   | Credentials, headers and a `fetch` of your own, for every request.                                                                                               |
@@ -123,7 +125,7 @@ the thumbnails under it, and the information panel beside them. More on
 | `header`             | `boolean \| "collection"`               | `true`                      | The title and provider over the Body; opened on a Collection, the Collection's title over the Manifest's and a pager among its members; for a content state's several targets, a pager among them. `"collection"` keeps the Collection's line alone. |
 | `headingLevel`       | `number`                                | `2`                         | The title's level; the panel's sections are a level below.                                                                                                                                                                                           |
 | `panel`              | `boolean`                               | `true`                      | The information panel and its toggle.                                                                                                                                                                                                                |
-| `download`           | `boolean`                               | `true`                      | The downloads in the panel's About, where there is a `rendering`.                                                                                                                                                                                    |
+| `download`           | `boolean`                               | `true`                      | The downloads in the panel's About, where there is a `rendering` or, with `print`, an image to print.                                                                                                                                                |
 | `languages`          | `boolean`                               | `true`                      | The languages to read the resource in, beside the panel's About heading, where it comes in several; `false` leaves the choice out.                                                                                                                   |
 | `interfaceLanguages` | `boolean`                               | `true`                      | The panel's language toggle also offers Clover's interface languages (its control labels, section titles and announcements) that the resource has none of, the visitor's and your site's, where they differ; `false` leaves them out.                |
 | `defaultPanelOpen`   | `boolean`                               | `true`                      | Whether the panel starts open beside the Body; over it, closed.                                                                                                                                                                                      |
@@ -157,7 +159,7 @@ More on [its own page](/docs/viewer/document).
 | `panelSections`      | `PanelSection[]`                  | All but the Map              | Which sections the toolbar offers; each still only where the resource has data for it.                                                                                                                                                               |
 | `partOfCollection`   | `boolean`                         | `false`                      | The panel's Collection section for the Collection the Manifest is `partOf`, fetched as it opens. Without it, only a Collection the Viewer was reached through has the section.                                                                       |
 | `panelLabels`        | `PanelSectionLabels`              | —                            | What a section's button and the aside call it, in place of its word in Clover's interface language: text, or text by language tag.                                                                                                                   |
-| `download`           | `boolean`                         | `true`                       | The Download button, its links in a menu under it, where there is a `rendering`.                                                                                                                                                                     |
+| `download`           | `boolean`                         | `true`                       | The Download button, its links in a menu under it, where there is a `rendering` or, with `print`, an image to print.                                                                                                                                 |
 | `languages`          | `boolean`                         | `true`                       | The A 文 glyph among the toolbar's controls, where the resource comes in several languages, that sets the one it reads in; `false` leaves it out.                                                                                                    |
 | `interfaceLanguages` | `boolean`                         | `true`                       | The A 文 glyph also offers Clover's interface languages (its control labels, section titles and announcements) that the resource has none of, the visitor's and your site's, where they differ; `false` leaves them out.                             |
 | `headingLevel`       | `number`                          | `2`                          | The title's level; the aside's name a level below, and its section's headings a level below that.                                                                                                                                                    |
@@ -189,7 +191,7 @@ each cell opening in a lightbox within the gallery's bounds. More on
 | `panelSections`           | `PanelSection[]`                   | All but the Map             | Which of the panel's sections it may have; each still shows only where the resource has data for it, and no panel at all where it has none of them.                                                                                             |
 | `partOfCollection`        | `boolean`                          | `false`                     | The panel's Collection section for the Collection the Manifest is `partOf`, fetched as it opens. Without it, only a Collection the Viewer was reached through has the section.                                                                  |
 | `panelLabels`             | `PanelSectionLabels`               | —                           | What a panel section says, in place of its word in Clover's interface language: text, or text by language tag.                                                                                                                                  |
-| `download`                | `boolean`                          | `true`                      | The downloads in the panel's About, where there is a `rendering`.                                                                                                                                                                               |
+| `download`                | `boolean`                          | `true`                      | The downloads in the panel's About, where there is a `rendering` or, with `print`, an image to print.                                                                                                                                           |
 | `languages`               | `boolean`                          | `true`                      | The languages to read the resource in, beside the panel's About heading, where it comes in several.                                                                                                                                             |
 | `interfaceLanguages`      | `boolean`                          | `true`                      | The panel's language toggle also offers Clover's interface languages (its control labels, section titles and announcements) that the resource has none of, the visitor's and your site's, where they differ; `false` leaves them out.           |
 | `storageKey`              | `string \| false`                  | `"clover-template-gallery"` | Where the panel's width is remembered; `false` forgets it.                                                                                                                                                                                      |
@@ -492,7 +494,8 @@ places, or the sheets laid over the ground. See [Map](/docs/map).
 ### Requests
 
 Use `request` for every request the Viewer makes: the Manifest, annotation pages,
-`info.json`, image tiles, captions, and a stream's playlists, MPD and segments.
+`info.json`, image tiles, captions, a stream's playlists, MPD and segments, and a PDF's
+file.
 
 ```jsx
 <Viewer
@@ -528,9 +531,13 @@ load their own files, never through a `fetch` of yours.
 
 ### Renderers
 
-Use `renderers` to draw a view with a component of your own: one Clover does not draw, a
-PDF say, or one you want drawn otherwise. See
+Use `renderers` to show a view with a component of your own: one Clover does not show, such as
+a model in STL, or one you want shown another way. Clover shows a painted PDF itself, as
+[`Pdf`](/docs/pdf) does, but a renderer of yours for `application/pdf` goes first. See
 [Custom renderer](/docs/composing/customizing#custom-renderer).
+
+A `format` matches in any case and with any parameters: `application/pdf` claims
+`Application/PDF` and `application/pdf; charset=binary` too.
 
 ### Styles
 

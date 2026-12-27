@@ -9,6 +9,7 @@ import {
 } from "./sequence";
 import type { ContentTargets, Target } from "./content-state";
 import { parseAnnotationTarget } from "./annotations";
+import { isContainer } from "./painting";
 
 /**
  * Derived data, read from the Presentation 4 Manifest the store holds. Each result is
@@ -33,15 +34,10 @@ export function selectSequence(manifest: Manifest | null): Sequence {
   if (!manifest) return EMPTY;
   let sequence = sequences.get(manifest);
   if (!sequence) {
+    // `Body` draws each with its own part: `Canvas`, `Timeline` or `Scene`.
     const canvases = (
       (manifest.items ?? []) as Array<{ type?: string }>
-    ).filter(
-      // `Body` draws each with its own part: `Canvas`, `Timeline` or `Scene`.
-      (item) =>
-        item?.type === "Canvas" ||
-        item?.type === "Timeline" ||
-        item?.type === "Scene",
-    ) as Container[];
+    ).filter(isContainer) as Container[];
     sequence = {
       canvases,
       views: groupViews(

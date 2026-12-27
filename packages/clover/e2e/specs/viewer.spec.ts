@@ -115,6 +115,38 @@ test.describe("Viewer", () => {
     expect(p!.x).toBeGreaterThan(n!.x);
   });
 
+  // Both were at the strip's start for a left-to-right book, Next over Previous, and a
+  // right-to-left one's Next was past the strip's end (WCAG 2.5.8).
+  test("on a page written right to left, the strip's arrows are at its two ends", async ({
+    page,
+  }) => {
+    await serveIIIF(page);
+    for (const name of ["0009-book-1", "0010-book-2-viewing-direction-rtl"]) {
+      await page.goto(`/?content=https://fixtures.test/${name}.json`);
+      await expect(
+        page.locator("button.clover-items-scroll-next"),
+      ).toBeVisible();
+      await page.evaluate(() => {
+        document.documentElement.dir = "rtl";
+      });
+      // Each eases to its place as the page turns.
+      await expect(async () => {
+        const [strip, previous, next] = await Promise.all(
+          [
+            ".clover-template-default-rail",
+            "button.clover-items-scroll-prev",
+            "button.clover-items-scroll-next",
+          ].map(async (part) => (await page.locator(part).boundingBox())!),
+        );
+        expect(next.x, name).toBeGreaterThanOrEqual(strip.x);
+        expect(previous.x, name).toBeGreaterThan(next.x + next.width);
+        expect(previous.x + previous.width, name).toBeLessThanOrEqual(
+          strip.x + strip.width,
+        );
+      }).toPass({ timeout: 5000 });
+    }
+  });
+
   test("opens a content state link at its Canvas", async ({ page }) => {
     await serveIIIF(page);
     const state = encodeContentState({

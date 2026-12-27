@@ -233,6 +233,28 @@ export default function SiteEffects() {
   }, [pathname]);
 
   /*
+   * What takes focus by a key comes out from under the navbar (WCAG 2.4.11). A browser
+   * scrolls to it as the page's `scroll-padding` says only where it is out of the window,
+   * and in Chromium one under the navbar, which lies over the window's top, is in it.
+   */
+  useEffect(() => {
+    const focused = ({ target }: FocusEvent) => {
+      const element = target as Element;
+      if (!element.matches(":focus-visible")) return;
+      const { top, bottom, left, right } = element.getBoundingClientRect();
+      const over = document
+        .elementFromPoint((left + right) / 2, (top + bottom) / 2)
+        ?.closest(".nextra-navbar");
+      if (!over || over.contains(element)) return;
+      // With room for its ring.
+      const by = top - over.getBoundingClientRect().bottom - 8;
+      window.scrollBy({ top: by, behavior: "instant" });
+    };
+    document.addEventListener("focusin", focused);
+    return () => document.removeEventListener("focusin", focused);
+  }, []);
+
+  /*
    * Nextra's search takes a bare "/" page-wide, a single-key shortcut that cannot be
    * turned off (WCAG 2.1.4). Its listener is on `window`, so stop the key at `document`,
    * one hop before it. Cmd/Ctrl+K still opens search, and "/" still types and finds.

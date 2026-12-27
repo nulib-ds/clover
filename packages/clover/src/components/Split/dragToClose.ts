@@ -16,7 +16,7 @@ const CLOSE_SHARE = 1 / 3;
 /** Movement before a press is read as a drag one way or the other, in pixels. */
 const SLOP = 8;
 /** Let go short of closing, it springs back as its slide moves (`motion.ts`). */
-const SPRING = `translate ${SLIDE_MS}ms ${SLIDE_EASE}`;
+const SPRING = `transform ${SLIDE_MS}ms ${SLIDE_EASE}`;
 
 /** Panes on their way out from a drag, each with what tidies up once it is out. */
 const leaving = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
@@ -86,7 +86,7 @@ export function attach(element: HTMLElement, latest: Latest): () => void {
       move(moving(), undefined, "none");
     }
     offset = Math.max(0, (event.clientX - startX) * toward);
-    move(moving(), `${offset * toward}px 0`);
+    move(moving(), `translateX(${offset * toward}px)`);
     const wash = latest.current.scrim?.current;
     if (wash) {
       wash.style.transition = "none";
@@ -120,27 +120,27 @@ export function attach(element: HTMLElement, latest: Latest): () => void {
       }
       if (latest.current.exits) {
         // No slide of its own: it goes the rest of the way, then closes.
-        move(moving(), `${width * toward}px 0`, `translate ${exit}`);
+        move(moving(), `translateX(${width * toward}px)`, `transform ${exit}`);
         setTimeout(() => latest.current.onClose(), time);
         return;
       }
       /*
        * Its own slide out ends where this does, off its edge (`--clover-split-out`, the
-       * drawer's, else a whole width), so the drag hands the rest of the way to its
-       * `transform`, from where it was let go: the slide, as it closes, finds the same
-       * motion already running and leaves it be, and nothing jumps back to where it
-       * opened (it did, as the drag's `translate` was cleared under the slide).
+       * drawer's, else a whole width), so the drag sends it there from where it was let
+       * go: the slide, as it closes, finds the same motion already running and leaves it
+       * be, and nothing jumps back to where it opened (it did, while the drag's move was
+       * another property, cleared under the slide).
        */
-      element.style.transition = "none";
-      element.style.translate = "";
-      element.style.transform = `translateX(${offset * toward}px)`;
       element.getBoundingClientRect();
-      element.style.transition = `transform ${exit}`;
-      element.style.transform = `var(--clover-split-out, translateX(${toward * 100}%))`;
+      move(
+        [element],
+        `var(--clover-split-out, translateX(${toward * 100}%))`,
+        `transform ${exit}`,
+      );
       move(
         [latest.current.alongside?.current],
-        `${width * toward}px 0`,
-        `translate ${exit}`,
+        `translateX(${width * toward}px)`,
+        `transform ${exit}`,
       );
       leaving.set(
         element,
@@ -192,7 +192,6 @@ function clear(element: HTMLElement, latest: Latest) {
   clearTimeout(leaving.get(element));
   leaving.delete(element);
   move([element, latest.current.alongside?.current], "", "");
-  element.style.transform = "";
   const wash = latest.current.scrim?.current;
   if (wash) {
     wash.style.opacity = "";
@@ -200,15 +199,15 @@ function clear(element: HTMLElement, latest: Latest) {
   }
 }
 
-/** Sets the `translate`, and the `transition`, of each element given that is there. */
+/** Sets the `transform`, and the `transition`, of each element given that is there. */
 function move(
   elements: Array<HTMLElement | null | undefined>,
-  translate?: string,
+  transform?: string,
   transition?: string,
 ) {
   for (const element of elements) {
     if (!element) continue;
     if (transition !== undefined) element.style.transition = transition;
-    if (translate !== undefined) element.style.translate = translate;
+    if (transform !== undefined) element.style.transform = transform;
   }
 }

@@ -31,6 +31,9 @@ import {
   PICTURES_TITLE,
   PLACE,
   PLACES_TITLE,
+  REPORT,
+  REPORT_FILE,
+  REPORT_TITLE,
   SERVICE,
   SHEET,
   SHELF,
@@ -2152,6 +2155,35 @@ test("draws a Scene for a model", async ({ page }) => {
   const viewer = app(page);
   await expect(viewer.getByTestId("clover-scene")).toBeVisible();
   await expect(viewer.getByRole("group", { name: "Rotate" })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});
+
+/*
+ * PDF.js is left out of the app's one page, so a painted PDF is Clover's note for one it
+ * could not load. Open is beside it, as it is among the Body's controls, and goes to the
+ * host as any link does.
+ */
+test("says a PDF could not be loaded, and gives the host its link to open", async ({
+  page,
+}) => {
+  await open(page, { content: REPORT }, others);
+  const viewer = app(page);
+  await expect(
+    viewer.getByRole("heading", { level: 2, name: REPORT_TITLE }),
+  ).toBeVisible();
+  await expect(viewer.getByText("This PDF could not be loaded.")).toBeVisible();
+  const link = viewer
+    .locator(".clover-body-unloadable")
+    .getByRole("link", { name: `Open ${REPORT_TITLE}` });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(async () => (await sent(page)).links)
+    .toEqual([REPORT_FILE]);
+  // The rest of the Viewer is as it is for any work, and the conversation is told of it.
+  await expect
+    .poll(() => displayedWork(page))
+    .toMatchObject({ id: REPORT, label: REPORT_TITLE });
   expect(await violations(page)).toEqual([]);
 });
 

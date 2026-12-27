@@ -1,7 +1,8 @@
 import { followable } from "../../core/followable";
-import { selectVisibleCanvases } from "../../core/selectors";
+import { selectSequence, selectVisibleCanvases } from "../../core/selectors";
 import { asArray } from "../../lib/asArray";
-import { useCloverSelector } from "../../react/context";
+import { useClover, useCloverSelector } from "../../react/context";
+import { printable } from "./printable";
 
 /*
  * Whether there is anything to download, read apart from the downloads themselves
@@ -10,29 +11,36 @@ import { useCloverSelector } from "../../react/context";
  * view never carries the list.
  */
 
+type Json = Record<string, any>;
+
 /**
  * A `rendering` that names a file by an address Clover follows (`followable`): what
  * `useDownloads` lists.
  */
-const offers = (resource: Record<string, any> | null | undefined) =>
-  (asArray(resource?.rendering) as Array<Record<string, any>>).some((item) =>
+const offers = (resource: Json | null | undefined) =>
+  (asArray(resource?.rendering) as Json[]).some((item) =>
     followable(item?.id ?? item?.["@id"]),
   );
 
 /**
- * Whether the Manifest, or a Canvas in view, has a `rendering` to download: whether
- * `Download` lists anything. A layout of your own can ask first, and leave out the button
- * or the box that would hold it:
+ * Whether the Manifest, or a Canvas in view, has a `rendering` to download, or, where the
+ * Root's `print` is on, a Canvas has an image Print can ask for: whether `Download` lists
+ * anything. A layout of your own can ask first, and leave out the button or the box that
+ * would hold it. Known as soon as the resource is, so an offer never comes late, or goes
+ * from under focus:
  *
  * ```jsx
  * return Clover.useHasDownloads() ? <Clover.Download /> : null;
  * ```
  */
-export const useHasDownloads = (): boolean =>
-  useCloverSelector(
-    (state) =>
-      offers(state.manifest as never) ||
-      selectVisibleCanvases(state.manifest, state.canvasId).some((canvas) =>
+export function useHasDownloads(): boolean {
+  const { print } = useClover();
+  return useCloverSelector(
+    ({ manifest, canvasId }) =>
+      offers(manifest as never) ||
+      selectVisibleCanvases(manifest, canvasId).some((canvas) =>
         offers(canvas as never),
-      ),
+      ) ||
+      Boolean(print && selectSequence(manifest).canvases.some(printable)),
   );
+}

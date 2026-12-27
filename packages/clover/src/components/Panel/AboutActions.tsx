@@ -12,8 +12,8 @@ import { languageProps } from "../../i18n/direction";
 const ControlMenu = lazy(() => import("../Canvas/ControlMenu"));
 // The links, with the popover that shows them: a press brings both.
 const DownloadGroups = lazy(() =>
-  import("../Download/Download").then(({ DownloadGroups }) => ({
-    default: DownloadGroups,
+  import("../Download/Download").then((module) => ({
+    default: module.DownloadGroups,
   })),
 );
 

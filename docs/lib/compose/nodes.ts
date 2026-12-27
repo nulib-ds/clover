@@ -140,7 +140,7 @@ export const isPart = (node: LayoutNode, name: string): node is PartNode =>
   "part" in node && node.part === name;
 
 /** The parts that show a view: the Body, and what it draws with. */
-export const VIEWS = new Set(["Body", "Canvas", "Timeline", "Scene"]);
+export const VIEWS = new Set(["Body", "Canvas", "Timeline", "Scene", "Pdf"]);
 
 /** Whether a node is, or holds, a view. */
 export const holdsView = once(
@@ -185,6 +185,7 @@ export const KINDS: Readonly<Record<string, Kind>> = {
   Canvas: "view",
   Timeline: "view",
   Scene: "view",
+  Pdf: "view",
   Previous: "moves",
   Position: "moves",
   Next: "moves",

@@ -491,6 +491,16 @@ test.describe("the information panel's toggle over a view a renderer shows", () 
     await toggle(page).click();
     await isOpen(page, true);
     await expect.poll(() => holds(page, ".clover-template-panel")).toBe(true);
+    // In place, too: pressed as it slides in, its button is down on one thing and up on another.
+    await expect
+      .poll(() =>
+        panel(page).evaluate(
+          (pane) =>
+            !pane.getAnimations().length &&
+            pane.getBoundingClientRect().right <= innerWidth + 0.5,
+        ),
+      )
+      .toBe(true);
     // The panel lies over the view and what is over the view, and its close button too.
     await page.getByRole("button", { name: "Close information panel" }).click();
     await isOpen(page, false);

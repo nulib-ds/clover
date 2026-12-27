@@ -450,8 +450,9 @@ const MOST_WORDS = 4;
 /**
  * Everyday words, found only as the whole need. Most are names of Clover's: "Next" is the
  * part, and "the next letter" another view; "a part of the letter" is not what it is
- * `partOf`, and "the market scene" is what a painting shows. "Lecture" is a recording by
- * itself, and in "for my lecture" where it is shown.
+ * `partOf`, "the market scene" is what a painting shows, and "the print beside its
+ * drawing" a picture. "Lecture" is a recording by itself, and in "for my lecture" where it
+ * is shown.
  */
 const ALONE = new Set([
   "about",
@@ -463,6 +464,7 @@ const ALONE = new Set([
   "partof",
   "position",
   "previous",
+  "print",
   "record",
   "scene",
   "status",
@@ -473,9 +475,9 @@ const ALONE = new Set([
 /**
  * Plurals whose singular is another word, found as they are written: "rights" are a
  * resource's, and "right there" is not; nor is "the French version" two versions
- * compared, nor "a donation button" one of the Body's. The singular is found as the whole
- * need, where it is no other word's: "item" is Items, and "an arrow" marks a picture,
- * where "arrows" turn pages.
+ * compared, nor "a donation button" one of the Body's, nor "report a problem" a report. The
+ * singular is found as the whole need, where it is no other word's: "item" is Items, and
+ * "an arrow" marks a picture, where "arrows" turn pages.
  */
 const PLURAL = new Set([
   "arrows",
@@ -486,6 +488,7 @@ const PLURAL = new Set([
   "pages",
   "previews",
   "ranges",
+  "reports",
   "rights",
   "structures",
   "versions",
@@ -699,7 +702,7 @@ function meaningsOf(need: string): Said[] {
 /** The longest word looked for among Clover's names, in letters: more is no slip of one. */
 const LONGEST_NAME = 64;
 
-/** Whether a phrase asks outright for a format Clover shows: film, sound, models, text. */
+/** Whether a phrase asks outright for a format Clover shows: film, sound, models, PDFs, text. */
 const isFormat = ({ means, passing }: Said) =>
   !passing &&
   means.some(
@@ -1153,6 +1156,8 @@ export function hasOf(structure: Structure) {
       "3d",
       `${counted(containers.Scene, "Scene")}${painting.model ? `, ${counted(painting.model, "view")} painted with models` : ""}`,
     );
+  if (painting.pdf)
+    add("pdf", `${counted(painting.pdf, "view")} painted with PDFs`);
   // Each once: a Manifest and its Range, or its Canvases, may say the same.
   const paged = [...new Set(structure.behavior)].filter(
     (word) => word === "paged" || word === "facing-pages",

@@ -145,6 +145,36 @@ describe("SeekMarks", () => {
     expect(onSelect).toHaveBeenLastCalledWith("b");
   });
 
+  // A length its file alone gives comes after the bar: the captions lay over the points.
+  it("measures its bar, and keeps its room, as a length not known at first comes", () => {
+    const width = vi.spyOn(Element.prototype, "clientWidth", "get");
+    const target = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get");
+    width.mockReturnValue(800);
+    target.mockReturnValue(26);
+    const near = [
+      { id: "a", start: 12, label: "Hermann Göring" },
+      { id: "b", start: 14, label: "Wilhelm Keitel" },
+    ];
+    const at = (duration: number) => (
+      <div className="clover-canvas" data-testid="canvas">
+        <SeekMarks marks={near} duration={duration} onSelect={vi.fn()} />
+      </div>
+    );
+    const { rerender } = render(at(0));
+    const canvas = screen.getByTestId("canvas");
+    expect(canvas).not.toHaveAttribute("data-marks");
+    rerender(at(671));
+    expect(canvas).toHaveAttribute("data-marks");
+    // Two seconds are under a target's width there: one point (WCAG 2.5.8).
+    expect(
+      screen.getByRole("button", { name: "0:12 Hermann Göring 1 / 2" }),
+    ).toBeInTheDocument();
+    rerender(at(0));
+    expect(canvas).not.toHaveAttribute("data-marks");
+    width.mockRestore();
+    target.mockRestore();
+  });
+
   it("marks nothing without a duration or annotations", () => {
     const { container, rerender } = render(
       <SeekMarks marks={marks} duration={0} onSelect={vi.fn()} />,

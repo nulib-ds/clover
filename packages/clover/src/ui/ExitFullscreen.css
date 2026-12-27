@@ -74,8 +74,7 @@ button.clover-canvas-exit-full-screen {
  * a template's Viewer or a page's own layout; Mat, 2026-10-29): on Clover's ground, and
  * scrolling where the screen is too short for what it holds.
  */
-.clover-root:fullscreen,
-.clover-root[data-fill-screen] {
+.clover-root:is(:fullscreen, :-webkit-full-screen, [data-fill-screen]) {
   overflow: auto;
   background-color: var(--clover-color-secondary, #fff);
   color: var(--clover-color-primary, #1a1d1e);

@@ -86,6 +86,8 @@ export function enterPass(mark: HTMLElement): () => void {
     joined.ghost = ghost;
     joined.timer = setTimeout(() => {
       passes.delete(host);
+      // Too late to go on from now, and all its Body held would be held with it.
+      if (lastEnded?.host === host) lastEnded = undefined;
       if (!ghost) return;
       // Held where the pass has it, for the run home to start from.
       const line = ghost.firstElementChild as HTMLElement | null;

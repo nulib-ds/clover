@@ -126,6 +126,8 @@ export function ItemsPager({
       data-layout="pager"
       data-direction={steps.direction}
       data-size={size === "small" ? "small" : undefined}
+      // Its count opens a menu, which the count and the steps stand over (`Pager.css`).
+      data-menu={menu ? "" : undefined}
       {...rest}
     >
       {name.node}
