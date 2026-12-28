@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.18.1] - 2026-12-28
+
 ### Added
 
 - **A PDF has a seek bar.** Along the foot of its pages it has the page in view
