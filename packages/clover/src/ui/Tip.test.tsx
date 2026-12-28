@@ -353,6 +353,27 @@ describe("Tip, kept inside what clips it", () => {
     expect(shift(tip)).toBe("");
   });
 
+  it("moves in where what holds it is active, under a finger, which hovers nothing", () => {
+    const { tip, rerender } = inBody(270);
+    box(
+      tip,
+      () => 288 - 133 / 2 + (parseFloat(shift(tip)) || 0),
+      () => 133,
+    );
+    const say = (label: string, isActive: boolean) =>
+      rerender(
+        <div data-testid="body-box" style={{ overflow: "hidden" }}>
+          <button type="button" aria-label="Reset zoom" data-active={isActive}>
+            <Tip label={label} />
+          </button>
+        </div>,
+      );
+    say("1 / 5", false);
+    expect(shift(tip)).toBe("");
+    say("2 / 5", true);
+    expect(shift(tip)).toBe(`${294 - (288 + 133 / 2)}px`);
+  });
+
   it("measures afresh each time it shows", () => {
     const { button, tip } = inBody(270);
     let width = 133;

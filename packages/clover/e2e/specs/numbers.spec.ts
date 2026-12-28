@@ -380,8 +380,9 @@ async function settled(page: Page) {
   await expect
     .poll(
       async () => {
-        const { x, y, width } = (await numbered(page, 0).boundingBox())!;
-        const now = `${x} ${y} ${width}`;
+        const box = await numbered(page, 0).boundingBox();
+        if (!box) return false;
+        const now = `${box.x} ${box.y} ${box.width}`;
         const still = now === last;
         last = now;
         return still;
@@ -1155,23 +1156,28 @@ test.describe("Annotation numbers that would overlap", () => {
         ON_FILM.length,
       );
       await expect(joined(page)).toHaveText("1–4");
+      // A list closes as the view moves from under it.
+      await settled(page);
       await joined(page).focus();
       await page.keyboard.press("Enter");
       const entries = listOf(page).getByRole("radio");
       await expect(entries.first()).toBeFocused();
-      // Over the playback controls, which would leave it one at a time.
-      expect(
-        await listOf(page)
-          .locator("label")
-          .evaluateAll((rows) => {
-            const menu = rows[0]
-              .closest(".clover-canvas-menu")!
-              .getBoundingClientRect();
-            return rows.filter(
-              (row) => row.getBoundingClientRect().bottom <= menu.bottom + 1,
-            ).length;
-          }),
-      ).toBeGreaterThan(1);
+      // Over the playback controls, which would leave it one at a time. Polled: a row keeps
+      // room for its picture until it finds this film has none to give.
+      await expect
+        .poll(() =>
+          listOf(page)
+            .locator("label")
+            .evaluateAll((rows) => {
+              const menu = rows[0]
+                .closest(".clover-canvas-menu")!
+                .getBoundingClientRect();
+              return rows.filter(
+                (row) => row.getBoundingClientRect().bottom <= menu.bottom + 1,
+              ).length;
+            }),
+        )
+        .toBeGreaterThan(1);
       for (let index = 0; index < ON_FILM.length; index += 1) {
         if (index) await page.keyboard.press("ArrowDown");
         await expect(entries.nth(index)).toBeFocused();

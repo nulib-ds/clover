@@ -261,6 +261,7 @@ test("each part sheet loaded with its code is its file's, adopted where it draws
     "pager",
     "pdf",
     "placeholder",
+    "rail",
     "rows",
     "scene",
     "search",
@@ -364,7 +365,7 @@ test("every part sheet's animations have their keyframes there or in core", () =
  * picture's text is there to select, never to see, and the rows are drawn inside a
  * section that arrives itself. What a first view draws, core's, shows at once.
  */
-const ARRIVES_INSIDE = ["items-vertical", "rows", "bodies", "text"];
+const ARRIVES_INSIDE = ["items-vertical", "rows", "bodies", "rail", "text"];
 test("what a sheet loaded with its code styles fades up as it arrives", () => {
   const core = read("styles/core.css");
   const arrives = ({ declarations }) =>
@@ -423,7 +424,9 @@ test("every part sheet's container queries name a container there or in core", (
 /*
  * A custom property a part sheet reads with no fallback, set only in another part's sheet
  * (core's aside), is invalid on a page without that sheet, and until it loads where the
- * sheet comes with its code: a recording's Body draws its still before its transport.
+ * sheet comes with its code: a recording's Body draws its still before its transport. A
+ * shared sheet's is always there if each module that draws with a sheet reading it brings
+ * the shared one too.
  */
 test("no part sheet reads a custom property only another part's sets", () => {
   const sets = (css) =>
@@ -431,6 +434,21 @@ test("no part sheet reads a custom property only another part's sets", () => {
   const set = Object.fromEntries(
     Object.keys(GROUPS).map((part) => [part, sets(read(`styles/${part}.css`))]),
   );
+  /** Whether a shared sheet sets `name`, and comes with each of the part's that read it. */
+  const isBrought = (part, name) => {
+    const reads = new RegExp(`var\\(\\s*${name}\\s*\\)`);
+    const by = GROUPS[part]
+      .filter(({ file }) => reads.test(readFileSync(file, "utf8")))
+      .flatMap((sheet) => ownersOf(sheet));
+    return Object.keys(SHARED).some((shared) => {
+      const brings = GROUPS[shared].flatMap((sheet) => ownersOf(sheet));
+      return (
+        set[shared].has(name) &&
+        by.length > 0 &&
+        by.every((file) => brings.includes(file))
+      );
+    });
+  };
   const unset = [];
   for (const part of Object.keys(GROUPS))
     for (const [, name] of read(`styles/${part}.css`).matchAll(
@@ -439,7 +457,8 @@ test("no part sheet reads a custom property only another part's sets", () => {
       if (
         set[part].has(name) ||
         set.core.has(name) ||
-        set[EXTENDING[part]]?.has(name)
+        set[EXTENDING[part]]?.has(name) ||
+        isBrought(part, name)
       )
         continue;
       const by = Object.keys(set).filter((other) => set[other].has(name));

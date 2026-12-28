@@ -222,9 +222,12 @@ const matchesAny = (element: Element, ...selectors: string[]) =>
 /** Keyboard focus on the control, or on the radio in a label that holds it. */
 const KEYED = [":focus-visible", ":has(> input:focus-visible)"];
 
+/** Or on what is marked active, under a finger, which hovers nothing (`ui/Tip.css`). */
+const ACTIVE = '[data-active="true"]';
+
 function isShown(tip: HTMLElement) {
   const control = tip.parentElement;
-  return Boolean(control && matchesAny(control, ":hover", ...KEYED));
+  return Boolean(control && matchesAny(control, ":hover", ACTIVE, ...KEYED));
 }
 
 /** Wraps the popover to the room there is, then moves it inward from the edge it passes. */

@@ -14,7 +14,7 @@
 }
 
 /* They arrive as the first is read. Not the figure, which was up before them. */
-.clover-pdf-pages {
+:is(.clover-pdf-pages, .clover-pdf-seek) {
   animation: var(--clover-arrive);
 }
 
@@ -68,16 +68,47 @@
 }
 
 /*
- * The page's place, first in the controls' row and as tall as they are: "3 / 137", in the
- * room of its widest, unseen in the same cell, so nothing beside it moves. A row with no
- * room for it leaves it out whole: it wraps past its box's empty first line, and is cut.
+ * The seek bar over the view's foot (`PdfSeek.tsx`): one pill as tall as the controls over
+ * its top, in their colors, the page's place, the rail and the page back and on `s` apart.
+ */
+.clover-pdf-seek {
+  gap: var(--clover-space-s);
+  box-sizing: border-box;
+  padding-inline: var(--clover-space-s) var(--clover-space-3xs);
+  border-radius: var(--clover-radius-pill, 2rem);
+  background-color: var(--clover-color-control, #1a1d1e);
+  color: var(--clover-color-control-glyph, #fff);
+  font-size: var(--clover-text-s);
+  /*
+   * The rail is a recording's (`ui/Rail.css`), in the pill's own colors: 9.9:1 on it, the
+   * thumb 17:1, and the pages passed, in the accent, 3.4:1 on the rest (WCAG 1.4.11). Whole
+   * where a browser mixes no colors.
+   */
+  --clover-player-text: var(--clover-color-control-glyph, #fff);
+  --clover-player-track: var(--clover-color-control-glyph, #fff);
+  --clover-player-track-shadow: none;
+}
+
+@supports (color: color-mix(in srgb, red, red)) {
+  .clover-pdf-seek {
+    --clover-player-track: color-mix(
+      in srgb,
+      var(--clover-color-control-glyph, #fff) 75%,
+      transparent
+    );
+  }
+}
+
+/*
+ * The page at the column's top, "3 / 137". A bar with no room for it leaves it out whole: it
+ * wraps past its box's empty first line, and is cut.
  */
 .clover-pdf-place-room {
   display: flex;
   flex: 0 1000 auto;
   flex-wrap: wrap;
   min-width: 0;
-  height: var(--clover-control);
+  height: 100%;
   overflow: hidden;
 }
 
@@ -87,27 +118,82 @@
 }
 
 .clover-pdf-place {
-  display: grid;
-  align-content: center;
+  place-items: center;
   height: 100%;
-  box-sizing: border-box;
-  padding-inline: var(--clover-space-s);
-  border-radius: var(--clover-radius-pill, 2rem);
-  background-color: var(--clover-color-control, #1a1d1e);
-  color: var(--clover-color-control-glyph, #fff);
-  font-size: var(--clover-text-s);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.clover-pdf-place > span {
-  grid-area: 1 / 1;
+/*
+ * The page pointed at, over its place on the rail and at once, as a chapter is over a
+ * recording's (`Transport.css`): its picture, then its name, no wider than they need.
+ */
+.clover-pdf-rail > .clover-tip {
+  left: var(--clover-pdf-peek);
+  width: min-content;
+  /* A label breaks between its words, and in one only where that alone is too wide. */
+  overflow-wrap: break-word;
+  padding: var(--clover-space-s);
   text-align: center;
 }
 
-.clover-pdf-place > [hidden] {
+.clover-pdf-rail[data-active]:not([data-tip-hidden]) > .clover-tip {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+
+.clover-pdf-peek {
+  overflow: hidden;
+  margin: 0 auto var(--clover-space-xs);
+  border-radius: calc(var(--clover-radius, 3px) / 2);
+}
+
+/* A page with a label has its place under that. */
+.clover-pdf-rail > .clover-tip > .clover-tip-after {
   display: block;
-  visibility: hidden;
+  margin: 0;
+}
+
+/* A page back and on, inside the pill's edge, and together. */
+.clover-pdf-seek > .clover-canvas-button {
+  width: calc(var(--clover-control) - 2 * var(--clover-space-3xs));
+  height: calc(var(--clover-control) - 2 * var(--clover-space-3xs));
+}
+
+.clover-pdf-seek > button + button {
+  margin-inline-start: calc(-1 * var(--clover-space-s));
+}
+
+/* The last one's name lines up with its outer edge, as at the end of any row (`ui/Tip.css`). */
+.clover-pdf-seek > button.clover-canvas-button:last-child > .clover-tip {
+  inset-inline: auto 0;
+  transform: translateX(var(--clover-tip-shift, 0px));
+}
+
+/* Its fill is dropped there. */
+@media (forced-colors: active) {
+  .clover-pdf-seek {
+    outline: 1px solid CanvasText;
+  }
+}
+
+/*
+ * What the controls open ends clear of the seek bar, as over a recording's controls
+ * (`Canvas/ControlMenu.css`), and covers it only where that would leave too little to read.
+ */
+.clover-canvas.clover-pdf > :is(.clover-canvas-caption, .clover-canvas-menu) {
+  max-height: max(
+    calc(
+      100% - var(--top) -
+        max(var(--clover-pdf-foot), var(--clover-canvas-controls-inset))
+    ),
+    min(
+      2 * var(--clover-space-2xl),
+      calc(100% - var(--top) - var(--clover-canvas-controls-inset))
+    )
+  );
 }
 
 /* Last in the row, its name lines up with its outer edge, as a button's there does (`ui/Tip.css`). */

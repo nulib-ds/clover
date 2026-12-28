@@ -60,6 +60,12 @@ const OWNERS = {
     "components/Canvas/media/Transport.tsx",
     "components/Canvas/FrameAnimation.tsx",
   ],
+  // What a recording's sliders, an animation's and a PDF's run along.
+  "ui/Rail": [
+    "components/Canvas/media/Transport.tsx",
+    "components/Canvas/FrameAnimation.tsx",
+    "components/Pdf/PdfSeek.tsx",
+  ],
   // A page's renderer draws the cluster's box for the page's own buttons.
   "ui/ControlCluster": [
     "ui/ControlCluster.tsx",
@@ -280,8 +286,9 @@ const LAZY_PARTS = new Set([
  * Sheets that parts of several part sheets draw with, all of which load as they draw:
  * each a part sheet of its own, which loads with whichever of its owners' code comes
  * first (Mat, 2026-11-20: "Shared sheets"), never in styles.css. The language codes of
- * About, a Transcript and an annotation set, the sections' rows, and an annotation's
- * bodies, in a list and in a Canvas's information. Not a sheet a first
+ * About, a Transcript and an annotation set, the sections' rows, an annotation's bodies,
+ * in a list and in a Canvas's information, and the rail of a recording's sliders and a
+ * PDF's. Not a sheet a first
  * view draws, or a module that draws it from its first paint: `ui/Steps.css` (the Panel's
  * tab row and the Canvas's tray step with its buttons), a menu's own rules and a cue's
  * (a recording's transport writes them, and every Timeline would carry them from its
@@ -293,6 +300,7 @@ export const SHARED = {
   codes: ["ui/Codes"],
   rows: ["components/Panel/Rows"],
   bodies: ["components/Annotations/EntryBodies"],
+  rail: ["ui/Rail"],
 };
 /** The keys of the lazy part sheets' sheets, and MapLibre's (`LAZY_PARTS`, `SHARED`). */
 let lazyKeys;

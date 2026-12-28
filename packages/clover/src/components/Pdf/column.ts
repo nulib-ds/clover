@@ -5,6 +5,7 @@ import {
   holds,
   paintPage,
   partInView,
+  smaller,
   wholePage,
   widened,
 } from "./paint";
@@ -70,6 +71,19 @@ export interface PdfColumn {
   zoom(by: 1 | 0 | -1): void;
   /** Brings a page to the column's top, and focus to it. */
   goTo(index: number): void;
+  /**
+   * Brings a page to the column's top, and leaves focus on what sent it there. The status then
+   * says which it is, where that control doesn't (`says`; WCAG 4.1.3).
+   */
+  turnTo(index: number, says?: boolean): void;
+  /** A wheel turned over what lies on the column scrolls it, as over its pages. */
+  wheel(event: WheelEvent): void;
+  /** A small picture of a page, `wide` pixels across. */
+  picture(
+    index: number,
+    wide: number,
+    signal: AbortSignal,
+  ): Promise<HTMLCanvasElement>;
   /** A page's box has another size or, given none, every page's. */
   sized(index?: number): void;
   /** A page's words are in the tree, or it has none, and take so many elements. */
@@ -92,6 +106,8 @@ const MOST_PUTS = 5;
 const RESIZING = 200;
 /** How long one page is waited for before the next has its turn. */
 const PATIENCE = 5_000;
+/** How many small pictures are kept, those looked at last. */
+const SMALL_MOST = 24;
 /**
  * How many elements the words in the tree take at most, the nearest pages' (D23). A page has one
  * for each line, mostly, but one for each word where a machine read a scan, five hundred or so in
@@ -195,6 +211,10 @@ export function pdfColumn(
   let place = { index: 0, down: 0, across: 0.5 };
   /** Where it was as that was last noted or put there, and over how much, to tell a scroll by. */
   let put = { top: 0, left: 0, wide: 0, tall: 0 };
+  /** That is the page it was sent to, though it may be too near the end to reach the top. */
+  let isSent = false;
+  /** It was sent there just now, and is yet to rest: nobody has scrolled it since. */
+  let isSending = false;
   /** It was at its end as a page's size was last read. */
   let wasAtEnd = false;
   /** A key is what scrolls it. */
@@ -217,6 +237,10 @@ export function pdfColumn(
   const unworded = new Set<number>();
   /** How many elements each page's words take. */
   const elements = new Map<number, number>();
+  /** Pages' small pictures, the one looked at last at the end. */
+  const small = new Map<number, HTMLCanvasElement>();
+  /** Those of them that wait for the pages in view to be painted. */
+  let waiting: (() => void)[] = [];
   /** Whether there are as many as there may be, those of the page `but` left out. */
   const isFull = (but?: number) =>
     [...elements].reduce(
@@ -249,6 +273,7 @@ export function pdfColumn(
   const scrolling = stillness(RESTING, () => {
     // A browser short of time can have it further on than the last scroll it has told of.
     follow();
+    isSending = false;
     // Safari and Firefox go to where the end was as the key was pressed. Safari, short of
     // time, also stops short of the start or the end, and takes the column back once it has
     // been put there: so it is looked at again.
@@ -313,7 +338,9 @@ export function pdfColumn(
       else if (!isIn(inView, index)) giveBackPart(index);
 
     // The last page, once there is no further to go, though it may never reach the top.
-    show({ top: held ? 0 : isAtEnd() ? count - 1 : pageAtTop() });
+    if (held) show({ top: 0 });
+    else if (isSent) show({ top: place.index });
+    else show({ top: isAtEnd() ? count - 1 : pageAtTop() });
   };
 
   /** Its pages are the size they were when it was last put at its place. */
@@ -326,7 +353,7 @@ export function pdfColumn(
    * left of it, and says so first.
    */
   const note = () => {
-    if (!isLaidOut() || held || !isAsPut()) return;
+    if (isSending || !isLaidOut() || held || !isAsPut()) return;
     const box = column!;
     const { scrollTop, scrollLeft, clientWidth, scrollWidth } = box;
     // Nor has anyone moved it where it is only as far as it now goes, being taller.
@@ -345,12 +372,17 @@ export function pdfColumn(
       across: (scrollLeft + clientWidth / 2) / scrollWidth,
     };
     put = { ...put, top: scrollTop, left: scrollLeft };
+    isSent = false;
   };
 
-  /** Its place is where it has been scrolled to, if it has been. */
+  /**
+   * Its place is where it has been scrolled to, if it has been. Sent to a page, it is that
+   * page's until it rests: Chromium and Safari go on with a key's scroll from where it is put.
+   */
   const follow = () => {
     if (!isLaidOut() || !isAsPut()) return;
-    note();
+    if (isSending) restore();
+    else note();
     look();
   };
   const onScroll = () => {
@@ -440,24 +472,27 @@ export function pdfColumn(
       if (over > 0) column!.scrollTop -= over;
       else if (under > 0) column!.scrollTop += Math.min(under, -over);
     });
-  const onKey = ({ key, metaKey }: KeyboardEvent) => {
+  const onKey = ({ key, metaKey, shiftKey, altKey }: KeyboardEvent) => {
     // Held, it scrolls by none, nor once it is let go for one pressed before.
     if (held) return;
     const { scrollTop, clientHeight, scrollHeight } = column!;
     if (SCROLLS.test(key)) {
       keyed = pressed = true;
+      isSending = false;
       keying.stir();
     } else if (key === "Tab") dropKey();
-    // Not there already: no scroll would come to rest, and be the last of it.
     const isEnd = key === "End" || (metaKey && key === "ArrowDown");
     const isHome = key === "Home" || (metaKey && key === "ArrowUp");
+    // Not there already: no scroll would come to rest, and be the last of it.
     if (isEnd && scrollTop + clientHeight < scrollHeight - 1) bound = 1;
     else bound = isHome && scrollTop >= 1 ? -1 : 0;
+    // With Shift, it is the words selected that it takes further.
+    if (shiftKey || altKey) bound = 0;
     puts = MOST_PUTS;
   };
   /** What moves it now is no key: a pointer, a link, or what shows it. */
   const dropKey = () => {
-    keyed = false;
+    keyed = isSending = false;
     bound = 0;
   };
 
@@ -470,7 +505,7 @@ export function pdfColumn(
    */
   const changeSize = (index: number, to: Partial<PageState>) => {
     note();
-    wasAtEnd = isAtEnd();
+    wasAtEnd = isAtEnd() && !isSent;
     change(index, to);
   };
 
@@ -625,6 +660,56 @@ export function pdfColumn(
     work();
   };
 
+  /** A page in view waits for its picture, or a scroll is passing the pages by. */
+  const isBusy = () => !passing.is() || pagesInView().some(isUnpainted);
+  const picture: PdfColumn["picture"] = async (index, wide, signal) => {
+    const own = () => pictures.get(index)?.canvases[0];
+    const kept = small.get(index);
+    // One kept from where there was less room for it isn't stretched.
+    let canvas = kept && kept.width >= wide ? kept : undefined;
+    if (!canvas && !own()) {
+      // Not each of those a pointer passes, nor before the pages in view have theirs.
+      await new Promise((resolve) => setTimeout(resolve, PASSING));
+      while (!signal.aborted && isBusy())
+        await new Promise<void>((resolve) => waiting.push(resolve));
+      if (signal.aborted) throw signal.reason;
+    }
+    const whole = own();
+    if (!canvas && whole) canvas = smaller(whole, wide);
+    if (!canvas) {
+      const page = await read(index);
+      const { width, height } = pages[index];
+      const tall = (wide * height) / width;
+      try {
+        canvas = await paintPage(
+          page,
+          { wide, tall, left: 0, top: 0, width: wide, height: tall },
+          {
+            systemColors: inSystemColors(index),
+            shown: false,
+            place: () => {},
+            signal,
+          },
+        );
+      } finally {
+        if (!isIn(near, index)) cleanUp(index);
+      }
+    }
+    if (canvas !== kept) discard(kept);
+    small.delete(index);
+    small.set(index, canvas);
+    const [oldest] = small.keys();
+    if (small.size > SMALL_MOST) {
+      discard(small.get(oldest));
+      small.delete(oldest);
+    }
+    return canvas;
+  };
+  const letGoOfSmall = () => {
+    small.forEach((canvas) => discard(canvas));
+    small.clear();
+  };
+
   /** Lets go of what PDF.js keeps of a page. */
   const cleanUp = (index: number) =>
     asked.get(index)?.then(
@@ -745,6 +830,11 @@ export function pdfColumn(
       reading = undefined;
     if (!reading && !held && now.ready && scrolling.is())
       void readNext(!painting && passing.is() && !isLost());
+    if (waiting.length && !isBusy()) {
+      const all = waiting;
+      waiting = [];
+      for (const go of all) go();
+    }
   };
 
   let isTold = false;
@@ -767,6 +857,17 @@ export function pdfColumn(
     if ([...unworded].some((index) => isIn(inView, index))) sayOnce();
     if (late.size) show({ ready: true });
   };
+  /** Puts a page at the column's top: whatever scrolled it last does so no more. */
+  const send = (index: number) => {
+    dropKey();
+    pressed = false;
+    place = { ...place, index, down: 0 };
+    isSent = isSending = true;
+    restore();
+    look();
+    scrolling.stir();
+  };
+
   /** With the last of what couldn't be shown, no more is said. */
   const unsay = () => {
     if (unworded.size || pages.some(({ unread }) => unread)) return;
@@ -792,12 +893,26 @@ export function pdfColumn(
       const { signal } = gone;
       const listen = { passive: true, signal };
       box.addEventListener("scroll", onScroll, listen);
+      // Chromium, short of time, can drop a key's scroll before it moves, and says only that it
+      // ended. One that moves a caret among the words instead has no scroll to end.
+      box.addEventListener(
+        "scrollend",
+        () => bound && scrolling.stir(),
+        listen,
+      );
       box.addEventListener("keydown", onKey, listen);
       for (const type of ["wheel", "pointerdown", "touchstart"])
         box.addEventListener(type, dropKey, listen);
       for (const type of ["focusin", "focusout"])
         box.addEventListener(type, onFocus, listen);
-      forcedColors.addEventListener("change", work, listen);
+      forcedColors.addEventListener(
+        "change",
+        () => {
+          letGoOfSmall();
+          work();
+        },
+        listen,
+      );
       // The same size in other pixels, as on another screen.
       const watchRatio = () =>
         matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener(
@@ -823,6 +938,7 @@ export function pdfColumn(
         painting?.stop.abort();
         for (const stop of late.values()) stop.abort();
         for (const index of pictures.keys()) giveBack(index);
+        letGoOfSmall();
       };
     },
     hold(is) {
@@ -842,12 +958,32 @@ export function pdfColumn(
     },
     goTo(index) {
       if (!boxes[index]) return;
-      dropKey();
-      place = { ...place, index, down: 0 };
-      restore();
-      look();
+      send(index);
       boxes[index].focus({ preventScroll: true });
     },
+    turnTo(index, says) {
+      if (!boxes[index]) return;
+      send(index);
+      if (says) {
+        // As a key's is, once the column is at rest.
+        keyed = true;
+        keying.stir();
+      }
+      work();
+    },
+    wheel(event) {
+      // With Ctrl, or a pinch of a trackpad, the browser zooms.
+      if (!column || event.ctrlKey) return;
+      dropKey();
+      const { scrollTop, scrollLeft } = column;
+      // In pixels, where `deltaMode` isn't read: asked for that, Firefox gives lines.
+      column.scrollTop += event.deltaY;
+      column.scrollLeft += event.deltaX;
+      // Past its end, the web page scrolls on.
+      if (column.scrollTop !== scrollTop || column.scrollLeft !== scrollLeft)
+        event.preventDefault();
+    },
+    picture,
     sized(index) {
       if (!column || isAsPut()) return;
       onResize();

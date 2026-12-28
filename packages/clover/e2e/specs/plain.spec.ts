@@ -130,12 +130,27 @@ for (const css of ["0", "base"])
         else
           await expect.poll(() => edge(page, view, { side })).toMatch(RINGED);
     // Its place, said over the pages, before they are looked at.
-    const place = page.locator(".clover-pdf-place > :not([hidden])");
+    const place = page.locator(".clover-pdf-place > :first-child");
     await expect(place).toHaveText("3 / 3");
     await page.keyboard.press("Home");
     await expect(place).toHaveText("1 / 3");
+    // Its seek bar goes through them too, over the foot of the view.
+    const seek = page.getByRole("slider", { name: "Page", exact: true });
+    await seek.focus();
+    await page.keyboard.press("End");
+    await expect(place).toHaveText("3 / 3");
+    const [bar, box] = [
+      (await seek.boundingBox())!,
+      (await view.boundingBox())!,
+    ];
+    expect(bar.height).toBeGreaterThanOrEqual(24);
+    expect(bar.width).toBeGreaterThan(100);
+    expect(bar.y).toBeGreaterThan(box.y + box.height / 2);
+    expect(bar.y + bar.height).toBeLessThanOrEqual(box.y + box.height + 6);
+    await page.keyboard.press("Home");
+    await expect(place).toHaveText("1 / 3");
     // A ring of the browser's own may lie partly under what is hidden to look.
-    await view.blur();
+    await seek.blur();
     expect(await wordsShow(page)).toBe(false);
   });
 

@@ -36,7 +36,7 @@ export const pdf: ElementSpec = {
 export const pdfDocs: ElementDocs = {
   name: "CloverPdfElement",
   description:
-    "A PDF that a IIIF Canvas paints, shown as its pages in one column that scrolls, with zoom, full screen, and a link that opens it in the browser. PDF.js, which reads it, loads only when one is shown. Alone, it shows what it is given; inside a clover-root, given nothing, the root's view when that is a PDF. As tall as --clover-body-height (60vh) or its own style.",
+    "A PDF that a IIIF Canvas paints, shown as its pages in one column that scrolls, with a seek bar through them, zoom, full screen, and a link that opens it in the browser. PDF.js, which reads it, loads only when one is shown. Alone, it shows what it is given; inside a clover-root, given nothing, the root's view when that is a PDF. As tall as --clover-body-height (60vh) or its own style.",
   attributes: {
     "iiif-content": {
       description:

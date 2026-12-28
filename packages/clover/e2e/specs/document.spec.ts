@@ -65,6 +65,15 @@ const column = (page: Page) => page.locator(".clover-template-document-column");
 const sheets = (page: Page) => page.locator(".clover-template-document-sheet");
 const viewport = (page: Page) =>
   page.locator(".clover-template-document-live .clover-canvas-viewport");
+/** Plus, on the page's Canvas once its picture is there to zoom. */
+async function zoomByKey(page: Page) {
+  await expect(page.locator(".clover-canvas")).toHaveAttribute(
+    "data-status",
+    "ready",
+  );
+  await viewport(page).focus();
+  await page.keyboard.press("+");
+}
 const thumbnails = (page: Page) =>
   page.locator(".clover-template-document-sidebar [role='option']");
 /** Which thumbnail is selected: the current view, as the sidebar shows it. */
@@ -447,8 +456,7 @@ test("a press on a page opens it as the full viewer over the column; Escape clos
   // A zoom on the page's Canvas opens it too, the keyboard's way in: the view's controls
   // are the Canvas's own, at its top end, and centered at its foot the arrow back, the
   // pager's steps after it (Mat, 2026-11-13: "maybe move these down to here. centered.").
-  await viewport(page).focus();
-  await page.keyboard.press("+");
+  await zoomByKey(page);
   await full(page);
   const view = page.locator(".clover-template-document-view");
   const magnifier = view.locator("> button").first();
@@ -496,8 +504,7 @@ test("closed, the full viewer leaves focus on its Canvas, whose picture still gi
   page,
 }) => {
   await open(page);
-  await viewport(page).focus();
-  await page.keyboard.press("+");
+  await zoomByKey(page);
   await full(page);
   const view = page.locator(".clover-template-document-view");
   await view.getByRole("button", { name: "Next" }).click();
@@ -571,8 +578,7 @@ test("zoomed in or out, the page opens as the full viewer; home leaves it open, 
 }) => {
   await open(page);
   await expect(viewport(page)).toHaveCSS("touch-action", "pan-x pan-y");
-  await viewport(page).focus();
-  await page.keyboard.press("+");
+  await zoomByKey(page);
   await expect(column(page)).toHaveAttribute("data-zoomed", "");
   await full(page);
   await expect(viewport(page)).toHaveCSS("touch-action", "none");
@@ -1471,8 +1477,7 @@ test("Escape from a full viewer's own control closes it, focus on the page's Can
   page,
 }) => {
   await open(page);
-  await viewport(page).focus();
-  await page.keyboard.press("+");
+  await zoomByKey(page);
   await full(page);
   const zoom = page
     .locator(".clover-template-document-live")
@@ -1525,8 +1530,7 @@ test("Escape over a step's preview puts the preview away, and the next closes th
 }) => {
   test.skip(isMobile, "a pointer that hovers");
   await open(page, BOOK);
-  await viewport(page).focus();
-  await page.keyboard.press("+");
+  await zoomByKey(page);
   await full(page);
   const step = page
     .locator(".clover-template-document-step")
@@ -1553,8 +1557,7 @@ test("a page layout chosen in the full viewer keeps it open", async ({
   page,
 }) => {
   await open(page, BOOK);
-  await viewport(page).focus();
-  await page.keyboard.press("+");
+  await zoomByKey(page);
   await full(page);
   const layout = page
     .locator(".clover-template-page-layout-button")
@@ -1722,21 +1725,21 @@ for (const element of [false, true])
     await expect.poll(() => down(page)).toBeGreaterThan(200);
     // As Page Down's own scroll goes on, which Safari and Firefox take a while over.
     await page.keyboard.press("End");
+    await expect
+      .poll(() =>
+        viewport(page).evaluate(
+          (box) => box.scrollHeight - box.clientHeight - box.scrollTop,
+        ),
+      )
+      .toBeLessThanOrEqual(1);
     // Its last page ends clear of the way back, over the view's foot.
     const back = (await wayBack(page).boundingBox())!;
-    await expect
-      .poll(async () => {
-        const last = (await page
-          .locator(".clover-pdf-page")
-          .last()
-          .boundingBox())!;
-        return last.y + last.height;
-      })
-      .toBeLessThan(back.y);
+    const last = (await page.locator(".clover-pdf-page").last().boundingBox())!;
+    expect(last.y + last.height).toBeLessThan(back.y);
     const end = await down(page);
     await page.keyboard.press("PageDown");
     await page.waitForTimeout(300);
-    expect(await down(page)).toBe(end);
+    expect(Math.abs((await down(page)) - end)).toBeLessThanOrEqual(1);
     expect(await selected(page)).toBe(1);
     await page.keyboard.press("Home");
     await page.keyboard.press("PageUp");

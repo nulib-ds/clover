@@ -74,6 +74,7 @@ const SAME_AS_ENGLISH: Record<string, string[]> = {
     "contentsSectionsTip",
     "informationPanelTabsAnnotations",
     "informationPanelTabsCollection",
+    "pdfPage",
     "playerPause",
     "playerVolume",
     // A provider's logo, as these languages write it.

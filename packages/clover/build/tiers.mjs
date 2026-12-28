@@ -165,10 +165,10 @@ export const SURFACES = [
   "clover-gesture-hint-text",
   // An annotation's number, over the picture (`Canvas/numbers`).
   "clover-canvas-annotation-number",
-  // A PDF's place and its Open, among the controls over its pages (Open is a link, which the
+  // A PDF's seek bar, over its pages, its Open among the controls there (a link, which the
   // browser gives no ground of its own as it does a button; WCAG 1.4.11), and its word for a
   // page it can't read.
-  "clover-pdf-place",
+  "clover-pdf-seek",
   "clover-pdf-open",
   "clover-pdf-unread",
 ];
@@ -273,11 +273,12 @@ export const FOCUSED_VIEWS = [
 ];
 /**
  * What is ringed round its edge, on the page's own ground: an Annotations entry, whose
- * radio is out of sight, and a recording's sliders, whose own ring WebKit does not paint.
+ * radio is out of sight, and a recording's sliders and a PDF's, whose own ring WebKit does
+ * not paint.
  */
 export const FOCUSED_ENTRIES = [
   ".clover-annotations-entry:has(>input:focus-visible)",
-  '.clover-canvas-transport input[type="range"]:focus-visible',
+  ':is(.clover-canvas-transport,.clover-pdf-seek) input[type="range"]:focus-visible',
 ];
 
 /**

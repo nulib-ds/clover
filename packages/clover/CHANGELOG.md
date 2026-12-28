@@ -11,6 +11,52 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- **A PDF has a seek bar.** Along the foot of its pages it has the page in view
+  ("3 / 137"), a slider through all of them, and Previous page and Next page. Point at the
+  slider, or drag it, and a small picture shows the page there, with its own label where the
+  PDF gives it one ("iii"). It goes through the pages of the one PDF, and `Items` still goes
+  from Canvas to Canvas, so neither is taken for the other.
+
+  It is in the PDF's view itself, so a `Viewer`, a `Body`, a `Canvas` and `Pdf` all have it,
+  in React and as elements, with nothing to set. With the slider focused, Right or Down
+  goes on a page, Left or Up goes back one, Page Down and Page Up go a tenth of the pages,
+  and Home and End go to the first page and the last. A PDF of one page has no bar, and
+  `controls={false}` leaves it out with the rest. In Document it is there once a PDF is open,
+  over the way back to the pages.
+
+  The bar is `.clover-pdf-seek`, on the controls' own colors, its rail as tall as
+  `--clover-transport-track` says there. Its strings, in every locale, are `pdfPage`,
+  `pdfPreviousPage` and `pdfNextPage`.
+
+  What shows a PDF is 2.9 kB larger, gzipped, and still loads only as a PDF opens: `Pdf` by
+  itself is 59 kB to first view, and `<clover-pdf>` 110 kB. A `Timeline` loads 0.5 kB more,
+  and any other page less than 0.1 kB. Budgets raised to the next 50 B over what is measured
+  (`build/size-budget.json`), among them, to first view, `Pdf` 59,200 B gzip, a `Timeline`
+  60,350, the Default template 109,900, Document 118,800, the Gallery 58,750 and a `Canvas`
+  by itself 56,050; and `base.css` 20,450. The page Clover's MCP server loads in a
+  conversation is 3 kB larger, 1,130 kB, and its budget 1,131,000 B
+  (`mcp/build/size-budget.json`).
+
+### Changed
+
+- **A PDF's page count is in its seek bar**, no longer first among the controls over its
+  pages. A rule of your own for it there, `.clover-canvas-controls .clover-pdf-place`, is
+  `.clover-pdf-seek .clover-pdf-place` now.
+- **The slider's rail is a sheet of its own, `styles/rail.css`**, for a recording's seek bar
+  and volume, an animation's seek bar and a PDF's. It loads with their code, as the sheets
+  of what loads on demand do. A server's page that imports Clover's sheets one at a time
+  takes it beside `styles/media.css` or `styles/pdf.css`.
+
+### Fixed
+
+- **A link in a PDF goes to its page while the pages are still scrolling.** Pressed just
+  after a key had set them going, in Chrome, Edge and Safari they went on from the link's
+  page with what was left of that scroll, and could stop at another.
+- **Home and End are no longer lost in a PDF.** On a busy computer, Chrome and Edge could
+  drop the key's scroll before it moved, and the pages stayed where they were.
+
 ## [4.18.0] - 2026-12-27
 
 ### Added

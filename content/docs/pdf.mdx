@@ -68,10 +68,16 @@ Its pages open as wide as the view, one under another, and scroll with a wheel, 
 or the keys. With the view focused, the arrow keys, Page Up, Page Down, Home, End and Space
 scroll them, plus and minus zoom, and 0 resets the zoom.
 
-Its controls are in a row over the top of the pages: the page in view ("3 / 137"), zoom,
-Reset zoom and full screen, then Open and, where the Canvas has a summary or metadata,
-About. Open opens the PDF itself in a new tab, where the browser can save it, print it and
-fill in its forms.
+A seek bar along the foot of the view goes to any page of the PDF. It has the page in view
+("3 / 137"), a slider through all of them, and Previous page and Next page. Point at the
+slider, or drag it, for a small picture of the page there. With the slider focused, Right or
+Down goes on a page, Left or Up goes back one, Page Down and Page Up go a tenth of the pages,
+and Home and End go to the first page and the last. A PDF of one page has no bar. The bar
+never leaves the PDF: [`Items`](/docs/items) goes from one Canvas to the next.
+
+Its controls are in a row over the top of the pages: zoom, Reset zoom and full screen, then
+Open and, where the Canvas has a summary or metadata, About. Open opens the PDF itself in a
+new tab, where the browser can save it, print it and fill in its forms.
 
 PDF.js, which reads the file, loads the first time a PDF comes near the window. Where the
 file's server [answers in ranges](#formats), the first page shows before the rest has come.
@@ -91,7 +97,7 @@ beside it.
 | `headingLevel`         | `number`                                                  | `3`                          | The level of the PDF's first headings: one below the heading over it.                                                                                                                      |
 | `highContrast`         | `boolean`                                                 | `false`                      | Clover's higher-contrast mode: the accent kept to rings, outlines and marks, never under words or a glyph. Inside a `Root`, the Root's too; on wherever the system asks for more contrast. |
 | `placeholder`          | `boolean`                                                 | `true`                       | Open on the Canvas's `placeholderContainer`, where it has one.                                                                                                                             |
-| `controls`             | `boolean \| { zoom, fullPage, reset, information, open }` | `true`                       | All of Clover's controls, none, or all but those set `false`.                                                                                                                              |
+| `controls`             | `boolean \| { zoom, fullPage, reset, information, open }` | `true`                       | All of Clover's controls, none, or all but those set `false`. `false` hides the seek bar too.                                                                                              |
 | `collapseControls`     | `"auto" \| "always"`                                      | `"auto"`                     | When zoom, Reset zoom and full screen collapse behind one button: only where the row can't hold them all, or always.                                                                       |
 | `controlButtons`       | `object`                                                  | —                            | Components of your own for `zoomIn`, `zoomOut`, `reset`, `fullPage`, `choice`, as [Canvas](/docs/canvas) takes them.                                                                       |
 | `options`              | `{ request? }`                                            | The Root's                   | `request`: credentials, headers and a `fetch` of your own, for the resource and its PDF.                                                                                                   |
@@ -268,9 +274,11 @@ online.
 ## Accessibility
 
 The view is announced as a PDF, by its title, and its description lists its keys. Each page
-is named by its place, "3 / 137", after its own number where it has one ("iii 3 / 137"). A
-status says that a PDF is loading, the page a key has moved to, and that a page or a picture
-can't be shown. Scrolling and zooming need no pointer, as the keys and the buttons do both.
+is named by its place, "3 / 137", after its own number where it has one ("iii 3 / 137"). The
+seek bar is a slider named "Page", and its value is the name of the page in view. A status
+says that a PDF is loading, the page that a key, Previous page or Next page has gone to, and
+that a page or a picture can't be shown. The keys and the buttons reach every page and zoom,
+so nothing needs a pointer or a drag.
 
 A PDF's words lie over its pages, to select and copy, for the browser's Find, and for a
 screen reader. In a long PDF, only the pages nearest the view have theirs: about 120 pages of

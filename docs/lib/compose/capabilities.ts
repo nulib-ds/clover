@@ -389,7 +389,7 @@ export const CAPABILITIES = {
     group: "modality",
   },
   pdf: {
-    says: "PDFs that a Canvas paints: their pages in one column to scroll and zoom, the words they have to select, copy and find, and a link that opens the file.",
+    says: "PDFs that a Canvas paints: their pages in one column to scroll and zoom, a seek bar to go to any of them, the words they have to select, copy and find, and a link that opens the file.",
     page: "A PDF with no IIIF resource goes in a Manifest the page makes, as JSON: one Canvas, painted with a body whose `format` is `application/pdf`.",
     words: ["pdf viewer", "pdf reader", "pdf document viewer", "tagged pdf"],
     // What a library has as a PDF as often as not.

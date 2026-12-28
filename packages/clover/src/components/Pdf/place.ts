@@ -20,14 +20,16 @@ export function zoomed(zoom: number, by: 1 | -1, least: number): number {
   return Math.max(Math.min(next, MOST), Math.min(least, zoom));
 }
 
-/**
- * What a page is called: its place, "3 / 137", after its label where the PDF gives it one
- * that says more than its number does, "iii 3 / 137".
- */
-export function pageName(index: number, count: number, label?: string | null) {
-  const place = `${index + 1} / ${count}`;
+/** A page's label, "iii", where the PDF gives it one that says more than its number does. */
+export function pageLabel(index: number, label?: string | null) {
   const own = label?.trim();
-  return own && own !== String(index + 1) ? `${own} ${place}` : place;
+  return own && own !== String(index + 1) ? own : undefined;
+}
+
+/** What a page is called: its place, "3 / 137", after its label if it has one, "iii 3 / 137". */
+export function pageName(index: number, count: number, label?: string | null) {
+  const own = pageLabel(index, label);
+  return `${own ? `${own} ` : ""}${index + 1} / ${count}`;
 }
 
 /** The first of `count` pages, one under another, that ends below `y`: else the last. */

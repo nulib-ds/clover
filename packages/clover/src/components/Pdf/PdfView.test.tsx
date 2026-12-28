@@ -401,6 +401,189 @@ describe("PdfView", () => {
     });
   });
 
+  describe("its seek bar", () => {
+    const slider = () =>
+      screen.getByRole<HTMLInputElement>("slider", { name: "Page" });
+    const rail = () => slider().parentElement!;
+    /** The page its popover shows, its words, for the eye alone. */
+    const popover = () => rail().querySelector(".clover-tip");
+    const status = () => within(figure()).getAllByRole("status")[0];
+    const atPage = (index: number) =>
+      (column().querySelectorAll(".clover-pdf-page")[index] as HTMLElement)
+        .offsetTop - 50;
+    /** Moves the pointer over the rail, 112px of it with its thumb. */
+    const point = (x: number, over: Element = rail(), buttons = 0) => {
+      slider().style.setProperty("--clover-transport-thumb", "12px");
+      slider().getBoundingClientRect = () => new DOMRect(0, 0, 112, 36);
+      const type = buttons ? "pointerdown" : "pointermove";
+      // jsdom has no PointerEvent: a mouse event of its name carries the place.
+      const event = new MouseEvent(type, {
+        bubbles: true,
+        clientX: x,
+        buttons,
+      });
+      act(() => void over.dispatchEvent(event));
+    };
+    beforeEach(() => {
+      engine.openPdf.mockImplementation(async () => {
+        const pdf = fakePdf([LETTER, LETTER, LETTER, LETTER, LETTER]);
+        opened.push(pdf);
+        return pdf.doc;
+      });
+    });
+
+    it("goes through its pages by a slider, which says the page it is on (WCAG 4.1.2)", async () => {
+      show();
+      await isWhole(5);
+      expect(slider()).toHaveAttribute("min", "1");
+      expect(slider()).toHaveAttribute("max", "5");
+      expect(slider()).toHaveValue("1");
+      expect(slider()).toHaveAttribute("aria-valuetext", "1 / 5");
+      act(() => slider().focus());
+      fireEvent.change(slider(), { target: { value: "3" } });
+      expect(column().scrollTop).toBe(atPage(2));
+      expect(slider()).toHaveValue("3");
+      expect(slider()).toHaveAttribute("aria-valuetext", "3 / 5");
+      expect(figure().querySelector(".clover-pdf-place")).toHaveTextContent(
+        "3 / 5",
+      );
+      expect(slider()).toHaveFocus();
+      await act(() => new Promise((done) => setTimeout(done, 200)));
+      expect(status()).toBeEmptyDOMElement();
+      // And it follows the pages as they scroll.
+      await act(async () => {
+        column().scrollTop = atPage(1);
+      });
+      await waitFor(() => expect(slider()).toHaveValue("2"));
+    });
+
+    it("goes a page back and on by its buttons, and says the page (WCAG 2.5.7, 4.1.3)", async () => {
+      show();
+      await isWhole(5);
+      const [back, on] = [button("Previous page"), button("Next page")];
+      expect(back).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(back);
+      expect(column().scrollTop).toBe(0);
+      for (let page = 2; page <= 5; page++) {
+        expect(on).not.toHaveAttribute("aria-disabled", "true");
+        fireEvent.click(on);
+        expect(slider()).toHaveValue(String(page));
+      }
+      expect(on).toHaveAttribute("aria-disabled", "true");
+      expect(back).not.toHaveAttribute("aria-disabled", "true");
+      await waitFor(() => expect(status()).toHaveTextContent("5 / 5"));
+      fireEvent.click(back);
+      expect(slider()).toHaveValue("4");
+      await waitFor(() => expect(status()).toHaveTextContent("4 / 5"));
+    });
+
+    it("goes on by Down and Page Down, back by Up and Page Up, and turns no page around it", async () => {
+      const heard = vi.fn();
+      render(
+        <div onKeyDown={({ key }) => heard(key)}>
+          <PdfView canvas={REPORT} />
+        </div>,
+      );
+      await isWhole(5);
+      const press = (key: string, held = {}) => {
+        const isLeft = fireEvent.keyDown(slider(), { key, ...held });
+        return [slider().value, isLeft];
+      };
+      expect(press("ArrowUp")).toEqual(["1", false]);
+      expect(press("ArrowDown")).toEqual(["2", false]);
+      expect(press("PageDown")).toEqual(["3", false]);
+      expect(press("ArrowUp")).toEqual(["2", false]);
+      expect(press("PageUp")).toEqual(["1", false]);
+      expect(heard).not.toHaveBeenCalled();
+      // The rest are the browser's own.
+      expect(press("ArrowRight")).toEqual(["1", true]);
+      expect(press("ArrowDown", { metaKey: true })).toEqual(["1", true]);
+    });
+
+    it("shows the page pointed at, until the pointer leaves its picture too (WCAG 1.4.13)", async () => {
+      show();
+      await isWhole(5);
+      expect(popover()).toBeNull();
+      // 6px in is the middle of the thumb at the first page, and 106 at the last.
+      for (const [x, place] of [
+        [2, "1 / 5"],
+        [56, "3 / 5"],
+        [70, "4 / 5"],
+        [110, "5 / 5"],
+      ] as const) {
+        point(x);
+        expect(popover()).toHaveTextContent(place);
+      }
+      expect(popover()).toHaveAttribute("aria-hidden", "true");
+      point(20, popover()!);
+      expect(popover()).toHaveTextContent("5 / 5");
+      // It is where it was, until it is pressed: then it is with the page it goes to.
+      expect(slider()).toHaveValue("1");
+      point(56, rail(), 1);
+      fireEvent.change(slider(), { target: { value: "3" } });
+      expect(popover()).toHaveTextContent("3 / 5");
+      fireEvent.pointerLeave(rail());
+      expect(popover()).toBeNull();
+    });
+
+    it("shows the page it is on while the keyboard is on it", async () => {
+      show();
+      await isWhole(5);
+      const { matches } = Element.prototype;
+      const focus = vi
+        .spyOn(Element.prototype, "matches")
+        .mockImplementation(function (this: Element, selector: string) {
+          return selector === ":focus-visible"
+            ? this === document.activeElement
+            : matches.call(this, selector);
+        });
+      act(() => slider().focus());
+      expect(popover()).toHaveTextContent("1 / 5");
+      fireEvent.keyDown(slider(), { key: "ArrowDown" });
+      expect(popover()).toHaveTextContent("2 / 5");
+      act(() => slider().blur());
+      expect(popover()).toBeNull();
+      focus.mockRestore();
+    });
+
+    it("has a picture of the page, and its label over its place", async () => {
+      const pdf = fakePdf([LETTER, LETTER, LETTER], {
+        labels: ["i", "2", "Plate"],
+      });
+      engine.openPdf.mockResolvedValue(pdf.doc);
+      const width = vi
+        .spyOn(HTMLElement.prototype, "clientWidth", "get")
+        .mockReturnValue(80);
+      show();
+      await isWhole();
+      width.mockRestore();
+      expect(slider()).toHaveAttribute("aria-valuetext", "i 1 / 3");
+      point(110);
+      const [picture, words, place] = popover()!.childNodes;
+      expect(words).toHaveTextContent(/^Plate$/);
+      expect(place).toHaveTextContent(/^3 \/ 3$/);
+      expect((picture as HTMLElement).style.aspectRatio).toBe("600 / 800");
+      point(56);
+      expect(popover()).toHaveTextContent(/^2 \/ 3$/);
+    });
+
+    it("is there only for pages to go through", async () => {
+      const { again } = show({ controls: false });
+      await isWhole(5);
+      const bar = () => screen.queryByRole("slider");
+      expect(bar()).toBeNull();
+      again({ controls: undefined });
+      expect(bar()).not.toBeNull();
+      again({ viewportKeys: { shortcuts: "ArrowUp", description: "Up." } });
+      expect(bar()).toBeNull();
+      engine.openPdf.mockResolvedValue(fakePdf([LETTER]).doc);
+      again({ canvas: canvasOf("sheet") });
+      await isWhole(1);
+      expect(bar()).toBeNull();
+      expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
+    });
+  });
+
   describe("a PDF that can't be read", () => {
     it.each(["cors", "request", "format", "password", "engine"])(
       "is said in its place, with Open beside it (%s)",
@@ -571,7 +754,7 @@ describe("PdfView", () => {
       expect(own()).toEqual([]);
       again({ viewportKeys: undefined });
       await isWhole();
-      expect(own()).toHaveLength(2);
+      expect(own()).toHaveLength(3);
       again({ viewportKeys });
       expect(own()).toEqual([]);
     });
@@ -781,6 +964,9 @@ describe("PdfView", () => {
             pdfKeys: "Clavi.",
             annotationsOpenLink: "Aperi",
             accessNewTab: "In nova.",
+            pdfPage: "Pagina",
+            pdfPreviousPage: "Prior",
+            pdfNextPage: "Proxima",
           },
         },
       },
@@ -792,6 +978,12 @@ describe("PdfView", () => {
     expect(column()).toHaveAttribute("aria-describedby", keys.id);
     const open = screen.getByRole("link", { name: "Aperi The report" });
     expect(open).toHaveAccessibleDescription("In nova.");
+    expect(screen.getByRole("slider", { name: "Pagina" })).toHaveAttribute(
+      "lang",
+      "xx",
+    );
+    for (const name of ["Prior", "Proxima"])
+      expect(button(name)).toHaveAttribute("lang", "xx");
     for (const word of ["Aperi", "In nova."])
       expect(
         within(open).getAllByText(word, { ignore: ".clover-tip" })[0],

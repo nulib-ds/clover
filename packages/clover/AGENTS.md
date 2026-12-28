@@ -149,9 +149,10 @@ every rule below.
   `Pager.css`, and its room's with them.
   A sheet several such parts draw with is a part sheet of its own (`SHARED`; Mat,
   2026-11-20: "Shared sheets"), adopted by each of its owners, so it comes with whichever
-  is first: the sections' rows (`Panel/Rows.css`), the language codes (`ui/Codes.css`) and
+  is first: the sections' rows (`Panel/Rows.css`), the language codes (`ui/Codes.css`),
   an annotation's bodies (`Annotations/EntryBodies.css`), in a list and in a Canvas's
-  information.
+  information, and the rail of a recording's sliders, an animation's and a PDF's
+  (`ui/Rail.css`; 2026-12-27).
   Never one a first view draws, or a module that draws it from its first paint: the steps
   (`ui/Steps.css`, the Panel's tab row and the Canvas's tray step with its buttons), a
   menu's and a cue's rules (the transport writes them, and every Timeline would carry
@@ -176,7 +177,7 @@ every rule below.
   press opens shows at once (a menu, About's downloads), and so does what a first view
   draws. `build/styles.test.mjs` fails on a sheet loaded with its code that has no root
   taking it, but those with nothing of their own to show (`ARRIVES_INSIDE`: the vertical
-  slider, a picture's text, the rows).
+  slider, a picture's text, the rows, a slider's rail).
   A way of drawing a part that is seldom wanted
   can load apart so: the vertical slider's rules ride with
   `Items/vertical/ItemsVertical.ts`, a module of nothing else, which `ItemsView` loads
@@ -4433,9 +4434,17 @@ nothing to set up, and as `Pdf`, by itself or in a Root. How PDF.js is built and
     after a zoom, in every browser. At its end the column stays there as the pages there
     take their sizes, and End goes on to the end once it rests, as those two aim for where
     the end was as the key was pressed, and as Safari can take it back; Home goes on to
-    the start the same way (`bound`, up to `MOST_PUTS` times). That hold is over with any
-    other key, a pointer, a link or a place gone to (`dropKey`), and never begins where
-    there is no further to go. Held by a template, the column takes no key.
+    the start the same way (`bound`, up to `MOST_PUTS` times). Chromium, short of time, can
+    drop the key's scroll before it moves (2026-12-27: one press in twelve, made as the pages
+    were still being painted), and tells only of its end, so `scrollend` starts that wait as a
+    scroll does. The press itself never does: with Shift it is the words selected that it
+    takes further, and with a caret in the page (F7) the caret. That hold is over with any
+    other key, a pointer, a link or a place gone to (`dropKey`), and never begins where there
+    is no further to go. Held by a template, the column takes no key.
+  - Sent to a page, by a link or its seek bar, it is held there until it rests
+    (`isSending`), or a wheel, a pointer or a key on it moves it. Chromium and Safari go on
+    with what is left of a key's scroll from wherever a script puts the box: with End just
+    pressed, a link to page 3 left an iPhone's on page 1 (December 27, 2026; N120).
   - The column says where it is only after a key has moved it to another page and it has come to
     rest, never for a wheel or a finger, and a page or a picture it can't show once,
     however many there are, and no more once every page shows.
@@ -4475,6 +4484,48 @@ nothing to set up, and as `Pdf`, by itself or in a Root. How PDF.js is built and
   - In a stylesheet that loads with a PDF, never a bare tag after `:focus-visible`
     (`.x:focus-visible > span`): Chromium then styles every `span` under whatever takes
     focus. Use a class (`clover-pdf-link-box`).
+- **The seek bar** is `PdfSeek.tsx` (2026-12-27), over the view's foot. Mat asked for "a
+  subpager of some sort", to go through a PDF's pages "without confusing the items (canvas
+  / spreads)", and of four sketches on the real Viewer took this one: "I like the seekbar
+  as the strongest . go with it. do not include others." So no field for a page's number,
+  no list of pages, and no second strip. It is the view's own, with no prop, so every
+  template, a Body, a Canvas and `Pdf` by itself have it alike. The rest is an agent's.
+  - In it are the page at the top ("3 / 137", for the eye alone, since the slider says it
+    and each page is named by it), a native range input named "Page" (`pdfPage`), and a
+    page back and on, so no page needs a drag (WCAG 2.5.7). It is before the column in the
+    tree, or every link in view would be between the two.
+  - The widest figure keeps its room beside the page's, unseen, by a style of its own and
+    never by `hidden`: Tailwind's reset, which the docs have, takes that out of the layout
+    over any sheet of Clover's (`!important`, in a layer). The rail moved 9px from under a
+    finger there as the figure gained a digit (2026-12-27, on an iPhone).
+  - There is none where there is nothing to go through, a PDF of one page or one that
+    could not be opened, nor where the pages are not yet the visitor's to move: behind a
+    placeholder, and held among Document's (`hasSeek`). `controls={false}` takes it with
+    the rest.
+  - It moves the column by `turnTo`, and a wheel over it by `wheel` (`column.ts`), and
+    focus stays on it; `goTo`, a link's, takes focus to the page. A page it was sent to
+    stays the one named where the PDF ends before that can reach the top (`isSent`), until
+    the column is scrolled, or the last pages of a PDF could not be told apart. The slider
+    says its own page (`aria-valuetext`, the page's label first), so the status says only
+    where the buttons go (WCAG 4.1.3).
+  - Down and Page Down go on, as the pages run, where a browser's own slider goes back,
+    and they stop there: in Document they would turn its pages too.
+  - The page pointed at, dragged to or, with the keyboard's focus, gone to, shows in a
+    `Tip` over the rail (`data-active`), which Escape puts away and a pointer can rest on
+    (WCAG 1.4.13). Its picture is the column's to make (`picture`): from the page's own
+    where that is painted (`smaller`, `paint.ts`), else painted small, after the pages in
+    view and once the pointer has rested, as PDF.js has one worker. The last 24 are kept
+    (`SMALL_MOST`). The view cuts off what is past its top, so in a short Body the picture
+    is made smaller, and is left out where there would be too little to see (`PagePicture`).
+  - The last page, and a link that takes focus, end clear of it (`--clover-pdf-foot`; WCAG
+    2.4.11). A layout with something of its own over the view's foot says how tall it is
+    by `--clover-canvas-foot-height`, as Document does for its way back and its pager, and
+    the bar lies over that.
+  - Its rail, thumb and ring are a recording's and an animation's (`ui/Rail.css`), and so
+    is how a place on it is reckoned (`Canvas/media/seekGaps.ts`). On a page written right
+    to left its thumb, its fill, its popover and its keys all run from the left, one of the
+    two ways N30 (`ACCESSIBILITY.md`) leaves open for a recording's, whose thumb alone runs
+    from the right.
 - **A page's words** are `text/PageWords.tsx`, one for each page the column says is to
   have its own: PDF.js's text layer (`layer.ts`), the PDF's tags round its words
   (`structure.ts`, `signs.ts`, `tables.ts`), its links (`links.ts`), built apart and put in whole. The

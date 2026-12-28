@@ -39,7 +39,13 @@ import {
   VolumeMutedIcon,
 } from "../../ui/mediaIcons";
 import { formatTime } from "../../lib/time";
-import { alongBar, gapMask, gapsOf, seekShare } from "./media/seekGaps";
+import {
+  alongBar,
+  focusVisible,
+  gapMask,
+  gapsOf,
+  seekShare,
+} from "./media/seekGaps";
 import { placeMenu } from "./media/placeMenu";
 
 export interface AnimationState {
@@ -67,15 +73,6 @@ export const clockTime = (seconds: number, total: number) =>
   total < 10
     ? `${formatTime(seconds)}.${Math.min(9, Math.floor(((seconds || 0) % 1) * 10))}`
     : formatTime(seconds);
-
-/** Whether keyboard focus is on an element: where `:focus-visible` is unknown, not. */
-const focusVisible = (element: Element) => {
-  try {
-    return element.matches(":focus-visible");
-  } catch {
-    return false;
-  }
-};
 
 /** How long a frame not yet loaded is waited for before it is looked at again. */
 const HOLD_MS = 50;

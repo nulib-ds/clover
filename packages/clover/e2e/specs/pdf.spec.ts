@@ -1,5 +1,3 @@
-import { createRequire } from "node:module";
-
 import {
   type LaunchOptions,
   type Locator,
@@ -8,7 +6,7 @@ import {
   test,
 } from "@playwright/test";
 
-import { eased, serveIIIF } from "./fixtures";
+import { serveIIIF } from "./fixtures";
 import { RINGED, type Side, edge } from "./edge";
 import {
   PDF,
@@ -18,6 +16,7 @@ import {
   pdfOf,
   serveManifests,
   serveSlowly,
+  violations,
   wordsShow,
 } from "./pdfs";
 import { ELEMENTS_URL } from "./split-reader";
@@ -171,31 +170,6 @@ async function stopsUntilOutside(page: Page, tab: string) {
   throw new Error(`No way out after ${stops.join(", ")}`);
 }
 
-const axePath = createRequire(__filename).resolve("axe-core/axe.min.js");
-/** What axe finds that is serious or critical, as `axe.spec.ts` asks of the other views. */
-async function violations(page: Page) {
-  await page.addScriptTag({ path: axePath });
-  await eased(page);
-  return page.evaluate(async () => {
-    const { violations: found } = await (window as any).axe.run(document, {
-      resultTypes: ["violations"],
-    });
-    return found
-      .filter(({ impact }: any) => /serious|critical/.test(impact))
-      .map(({ id, nodes }: any) => ({
-        id,
-        // Axe 4.11 does not know that a table may have a `caption` of its own (ARIA 1.2).
-        nodes: nodes
-          .filter(
-            ({ failureSummary }: any) =>
-              !/not allowed: \[role=caption\]$/.test(failureSummary.trim()),
-          )
-          .map(({ html }: any) => html.slice(0, 120)),
-      }))
-      .filter(({ nodes }: any) => nodes.length);
-  });
-}
-
 test.beforeEach(async ({ page }, { project, title }) => {
   test.skip(
     project.name === "react19" && title.includes("<"),
@@ -249,7 +223,7 @@ for (const [where, open] of Object.entries(PLACES))
       /^Use the arrow keys, Page Up and Page Down to scroll the pages/,
     );
 
-    // Its controls, then its pages, then the links of the page in view, once each, and out.
+    // Its controls, its seek bar, its pages, then the links of the page in view, once each, and out.
     const pictures = first.getByRole("link", { name: "Pictures 2" });
     await expect(pictures).toBeVisible();
     await linksAreStops(first);
@@ -257,6 +231,7 @@ for (const [where, open] of Object.entries(PLACES))
     expect(await stopsUntilOutside(page, tab)).toEqual([
       ...["Zoom in", "Zoom out", "Reset zoom", "Full screen"],
       "Open Canvas 1, tagged",
+      ...["Page", "Previous page", "Next page"],
       "the column",
       ...["IIIF resources", "Sheets 1", "Folding a sheet 1"],
       ...["Sizes of paper 1", "Pictures 2"],
@@ -265,10 +240,13 @@ for (const [where, open] of Object.entries(PLACES))
     ]);
 
     // Page Down scrolls the pages, and neither the page around them nor the Canvas moves.
+    // Pressed again where they stay: a browser short of time can drop a key's scroll.
     await column(page).focus();
-    await page.keyboard.press("PageDown", { delay: 60 });
     await expect
-      .poll(() => column(page).evaluate((box) => box.scrollTop))
+      .poll(async () => {
+        await page.keyboard.press("PageDown", { delay: 60 });
+        return column(page).evaluate((box) => box.scrollTop);
+      })
       .toBeGreaterThan(100);
     await page.keyboard.press("End");
     await expect(said(page)).toHaveText("3 / 3");
@@ -300,6 +278,28 @@ for (const [where, open] of Object.entries(PLACES))
   });
 
 const alone = PLACES["a Pdf by itself in React"];
+
+/*
+ * Chromium and Safari scroll the pages bit by bit for a key, and go on with what is left of
+ * that from wherever they are put meanwhile.
+ */
+test("a link goes to its page, though a key's scroll of the pages is still going on", async ({
+  page,
+}) => {
+  await alone(page, paintedBy(TAGGED));
+  await linksAreStops(pageNamed(page, "iii 1 / 3"));
+  await column(page).getByRole("link", { name: "Pictures 2" }).focus();
+  const top = () => column(page).evaluate(({ scrollTop }) => scrollTop);
+  const before = await top();
+  await page.keyboard.press("End");
+  await expect.poll(top, { intervals: [10] }).toBeGreaterThan(before);
+  await page.keyboard.press("Enter");
+  // Longer than any key's scroll.
+  await page.waitForTimeout(800);
+  await expect(pageNamed(page, "2 3 / 3")).toBeFocused();
+  expect(await placeOf(page)).toMatchObject({ page: 3, down: 0 });
+});
+
 /** Its styles in Clover's layer, as the package has them, so a page's own rules are over them. */
 const layered = PLACES["a <clover-pdf> by itself"];
 /** The picture a place on the page has once it holds still. */
@@ -506,7 +506,8 @@ for (const [where, pager] of [
     await expect(said(page)).toHaveText("3 / 3");
 
     // The last one's pages go with it, and what was said of them.
-    const turn = (name: string) => page.getByRole("button", { name }).click();
+    const turn = (name: string) =>
+      page.getByRole("button", { name, exact: true }).click();
     await turn("Next");
     await expect(column(page)).toHaveAccessibleName("Canvas 2, untagged");
     await expect(pageNamed(page, "2 / 2")).toHaveCount(1);
@@ -662,7 +663,7 @@ const LONG = pdfOf(
     };
   }),
 );
-/** What lies over the link that has focus, of the controls, and what of it its column cuts off. */
+/** What lies over the link that has focus, of the controls and the seek bar, and what of it its column cuts off. */
 const covered = (page: Page) =>
   page.evaluate(() => {
     const link = document.activeElement!.getBoundingClientRect();
@@ -671,15 +672,12 @@ const covered = (page: Page) =>
       .getBoundingClientRect();
     const over = [
       ...document.querySelectorAll(
-        ".clover-canvas-controls :is(button, a), .clover-pdf-place, .clover-canvas-exit-full-screen",
+        ".clover-canvas-controls :is(button, a), .clover-pdf-seek, .clover-canvas-exit-full-screen",
       ),
     ].filter((each) => {
       const { left, right, top, bottom } = each.getBoundingClientRect();
-      // The page's place, in a row with no room for it, lies past its box, which cuts it off.
-      const room = each.closest(".clover-pdf-place-room");
       return (
         each.checkVisibility({ visibilityProperty: true }) &&
-        !(room && top >= room.getBoundingClientRect().bottom) &&
         left < link.right &&
         right > link.left &&
         top < link.bottom &&
@@ -737,8 +735,6 @@ test("in full screen, 320 pixels wide, a link at a page's top or foot is clear o
   await page.setViewportSize({ width: 320, height: 640 });
   await serveManifests(page, { long: LONG });
   await alone(page, paintedBy(pdfAt("long")));
-  // Behind More, in a row with no room for them all.
-  await page.locator(".clover-canvas-more button[aria-expanded]").click();
   await page.getByRole("button", { name: "Full screen", exact: true }).click();
   const exit = page.locator(".clover-canvas-exit-full-screen");
   await expect(exit).toBeVisible();
