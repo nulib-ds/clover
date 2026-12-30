@@ -141,11 +141,11 @@ where to look. One call may carry several of these:
   JSON. By itself it is shown as what it is: a Collection in the Viewer's Gallery
   template, annotations where Clover opens them, and anything else in its Document
   template, which gives what it shows a wider view ("A layout fitted to the question",
-  below). Opened where an answer is, at a place, with annotations made in the
-  conversation, or as a content state, it is in the Default template, which opens
-  there. The model is given a short summary of the item, labeled as data. A resource
-  given whole is shown as it is given, with nothing read for it and nothing of it said
-  back ("A resource of your own", below).
+  below). Opened where an answer is, at a place or as a content state, it is in the
+  Default template, which opens there. With annotations made in the conversation, it is
+  in a layout with them beside the picture. The model is given a short summary of the
+  item, labeled as data. A resource given whole is shown as it is given, with nothing read
+  for it and nothing of it said back ("A resource of your own", below).
 - `needs`: what the question needs, in a need's words (`["annotations"]`, `["map"]`,
   `["compare"]`), as `clover_suggest_layout` reads them. The layout is fitted to them and
   to what each resource has, so a model names what a question needs and never writes
@@ -169,7 +169,10 @@ where to look. One call may carry several of these:
   beside its `text` or as an `at` of its own. They are listed in a page of their own,
   labeled "From this conversation", apart from the resource's. Given with no `at` beside
   them, the view opens at the first, picked, with its words beside its region, and goes
-  on to each.
+  on to each. With no `layout` either, they are beside the picture, over the summary, the facts and the
+  credit of its record, whatever else is asked for: an answer says there what to see, and
+  why each image is shown. Where up to eight Canvases are shown and some have no
+  annotation, the answer says which.
 - `compare`: two to four places in one resource, side by side.
 - `styling`: a look, only where you ask for one or suggest it: `theme` (`"dark"` or
   `"light"`), `accent`, `background` and `text` (colors as hexes, `"#4e2a84"`), and `font`
@@ -181,24 +184,25 @@ that time and a comment on the frame.
 
 #### A layout fitted to the question
 
-Given `needs`, `search`, several `resources` or one by itself, and no `layout`, the server
-fits one, by rules, to what was asked and to what each resource has:
+Given `needs`, `search`, `annotations`, several `resources` or one by itself, and no
+`layout`, the server fits one, by rules, to what was asked and to what each resource has:
 
-| Asked for                   | The resource has                | Shown                               |
-| --------------------------- | ------------------------------- | ----------------------------------- |
-| Annotations, comments, tags | Annotations                     | The Body beside Annotations         |
-| Words to `search` for       | A Content Search service        | The Body beside Search, filled in   |
-| What is said                | Captions or a transcript        | The Body beside the Transcript      |
-| A page with its words       | A text file, or its OCR         | The Body beside the Transcript      |
-| A page with its words       | Whole pages transcribed         | The Body beside Annotations         |
-| A work's record             | A summary or metadata           | The Body beside its record, as text |
-| Where it is                 | navPlace or georeferencing      | The Body beside the Map             |
-| A table of contents         | Ranges                          | The Body beside Contents            |
-| Comparing two to four       | Two to four `resources`         | A Root for each, side by side       |
-| A set to browse             | A Collection, or more than four | The Viewer in its Gallery template  |
-| A long document             | Eight or more paged views       | The Viewer in its Document template |
-| Only to look                |                                 | The Viewer in its Document template |
-| To open at a place          | A place `at` or a content state | The Viewer in its Default template  |
+| Asked for                   | The resource has                | Shown                                 |
+| --------------------------- | ------------------------------- | ------------------------------------- |
+| Annotations, comments, tags | Annotations                     | The Body beside Annotations           |
+| An answer in `annotations`  |                                 | The Body beside them, over its record |
+| Words to `search` for       | A Content Search service        | The Body beside Search, filled in     |
+| What is said                | Captions or a transcript        | The Body beside the Transcript        |
+| A page with its words       | A text file, or its OCR         | The Body beside the Transcript        |
+| A page with its words       | Whole pages transcribed         | The Body beside Annotations           |
+| A work's record             | A summary or metadata           | The Body beside its record, as text   |
+| Where it is                 | navPlace or georeferencing      | The Body beside the Map               |
+| A table of contents         | Ranges                          | The Body beside Contents              |
+| Comparing two to four       | Two to four `resources`         | A Root for each, side by side         |
+| A set to browse             | A Collection, or more than four | The Viewer in its Gallery template    |
+| A long document             | Eight or more paged views       | The Viewer in its Document template   |
+| Only to look                |                                 | The Viewer in its Document template   |
+| To open at a place          | A place `at` or a content state | The Viewer in its Default template    |
 
 The resource's title is over what is shown, and Items is a pager under the Body where
 there are views to move among. Two or more beside the Body share a Panel, a section

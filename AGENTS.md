@@ -3048,12 +3048,15 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   its record beside it, as text of its own, where it is asked for (2026-12-22:
   whole, the capability `record`, for "its details" or "what the library says about it",
   or its facts alone, `metadata`, for "who made it and when" or "the catalog record"),
-  with its credit always, or in that Panel's About; two to four resources a Root each,
+  with its credit always, or in that Panel's About; annotations made to answer the
+  question, first beside it whatever else is asked, over that record's summary, facts and credit
+  (`annotated`; 2026-12-30, Mat: "why are these four slides here?"; "What an answer says
+  is beside the picture", `packages/clover/mcp/AGENTS.md`); two to four resources a Root each,
   side by side, the Body over what was asked for in a box that scrolls; a Collection, or more than four (one Collection made of
   them, `gatheredOf`, `collectionOf`), in the Gallery; a long paged document in
   Document; else the Viewer, in Document where it presents a resource, which gives what
-  it shows a wider view, and in Default where it opens at an answer (a place, annotations
-  made for it, a content state), which Document cannot yet (`PRESENTING`, `ANSWERING`;
+  it shows a wider view, and in Default where it opens at an answer (a place, a content
+  state), which Document cannot yet (`PRESENTING`, `ANSWERING`;
   Mat, 2026-12-18: "MCP should lean toward the Document viewer rather than default for
   MCP responses that do not require composing"). Annotations given as the resource
   (2026-12-12, Mat: "yes build fit rules", then, judged on `/test/fit`, "keep them")

@@ -27,6 +27,7 @@ export {
 export {
   type Fitted,
   MOST_GATHERED,
+  ANSWERING,
   PRESENTING,
   collectionOf,
   fit,

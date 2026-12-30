@@ -1155,10 +1155,20 @@ describe("the ready server, over stdio", () => {
         added: 1,
         listedUnder: "From this conversation",
       });
-      const [viewer] = opened.view.elements;
-      assert.equal(viewer.tag, "clover-viewer");
+      const [root] = opened.view.elements;
+      assert.equal(root.tag, "clover-root");
+      // What it says is beside the picture, first in the Split's second pane.
+      const partsIn = ({ tag, children = [] }) =>
+        tag?.startsWith("clover-") ? [tag] : children.flatMap(partsIn);
+      const panes = root.children
+        .find(({ tag }) => tag === "clover-split")
+        .children.filter(({ tag }) => tag === "clover-split-pane");
+      assert.deepEqual(
+        panes.map(({ children }) => children.flatMap(partsIn)[0]),
+        ["clover-body", "clover-annotations"],
+      );
       // A content state, which opens the Canvas at the place; nothing of the resource's.
-      const state = stateOf(viewer.attrs["iiif-content"]);
+      const state = stateOf(root.attrs["iiif-content"]);
       assert.deepEqual(state.motivation, ["contentState"]);
       assert.deepEqual(state.target, {
         type: "SpecificResource",
@@ -1174,7 +1184,7 @@ describe("the ready server, over stdio", () => {
         },
       });
       // The annotation, in a page of the conversation's own, its words plain text.
-      const [page] = JSON.parse(viewer.attrs.annotations);
+      const [page] = JSON.parse(root.attrs.annotations);
       assert.equal(page.type, "AnnotationPage");
       assert.deepEqual(page.label, { en: ["From this conversation"] });
       assert.equal(page.items.length, 1);

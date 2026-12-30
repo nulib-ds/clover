@@ -37,6 +37,7 @@ import {
   SHOWN,
   FIRST_VIEW_ALONE,
   PDF_NOT_SHOWN,
+  unsaidCanvases,
   SHOWN_IN_LIGHT,
   STYLED_EACH_CALL,
   alikeSaid,
@@ -1475,17 +1476,12 @@ describe("a layout fitted to the question", () => {
   });
 
   it("opens at an answer in the Viewer's Default template, which starts a recording at its time", async () => {
-    // A place, or annotations made in the conversation, with no layout given.
-    for (const answer of [
-      { at: { canvas: 2 } },
-      { annotations: [{ text: "A page.", canvas: 2 }] },
-    ]) {
-      const previewed = held(
-        await shown({ resource: ADDRESS, ...answer }, everything()),
-      );
-      expect(previewed.answer.shows).toBe("the Viewer");
-      expect(previewed.view?.elements[0].attrs).not.toHaveProperty("template");
-    }
+    // A place, with no layout given.
+    const previewed = held(
+      await shown({ resource: ADDRESS, at: { canvas: 2 } }, everything()),
+    );
+    expect(previewed.answer.shows).toBe("the Viewer");
+    expect(previewed.view?.elements[0].attrs).not.toHaveProperty("template");
     // A content state given as the resource opens at what it names, likewise.
     const state = encodeContentState({
       id: `${PAGE}#state`,
@@ -2027,6 +2023,97 @@ describe("an answer, drawn in the resource", () => {
     });
   });
 
+  it("sets annotations made in the conversation beside the picture, over its record, whatever is asked", async () => {
+    const annotations = [{ text: "A video." }, { text: "A page.", canvas: 2 }];
+    for (const more of [
+      {},
+      { at: { canvas: 2 } },
+      { needs: ["its details"] },
+    ]) {
+      const { answer, view } = held(
+        await shown({ resource: ADDRESS, annotations, ...more }),
+      );
+      expect(answer.fitted).toEqual({
+        rule: "beside",
+        says: expect.stringMatching(
+          /^Its Label over the Body beside the annotations given, over what its record says \(Summary and Metadata\), with Items as a pager under the Body\.$/,
+        ),
+      });
+      const root = view!.elements[0];
+      expect(root.tag).toBe("clover-root");
+      const side = JSON.stringify(
+        find([root], "clover-split")!.children!.at(-1),
+      );
+      expect(
+        side.match(
+          /clover-(annotations|summary|metadata|required-statement)(?=")/g,
+        ),
+      ).toEqual(["clover-annotations", "clover-summary", "clover-metadata"]);
+    }
+    // The Viewer asked for, or a layout given, is what is shown.
+    for (const more of [
+      { needs: ["the Viewer"] },
+      { layout: { viewer: { template: "Default" } } },
+    ])
+      expect(
+        held(await shown({ resource: ADDRESS, annotations, ...more })).view!
+          .elements[0].tag,
+      ).toBe("clover-viewer");
+  });
+
+  it("says which of the few Canvases it shows have no annotation, by their places alone", async () => {
+    const notes = async (
+      canvases: number[],
+      { of = 4, ...more }: Record<string, unknown> & { of?: number } = {},
+    ) => {
+      const item = (n: number) => `${ADDRESS}/canvas/${n}`;
+      const work = {
+        ...MANIFEST,
+        items: Array.from({ length: of }, (_, at) => ({
+          id: item(at + 1),
+          type: "Canvas",
+          label: { en: ["MARKED canvas"] },
+          width: 800,
+          height: 600,
+          items: painted(item(at + 1), "Image"),
+        })),
+        ...(more.behavior ? { behavior: [more.behavior] } : {}),
+      };
+      const { answer } = held(
+        await shown(
+          {
+            resource: ADDRESS,
+            annotations: canvases.map((canvas) => ({ text: "Here.", canvas })),
+            ...(more.layout ? { layout: more.layout } : {}),
+          },
+          answering({ [ADDRESS]: work }),
+        ),
+      );
+      return (answer.notes as string[]).filter((each) =>
+        each.includes("no annotation of yours"),
+      );
+    };
+    expect(await notes([1])).toEqual([unsaidCanvases([2, 3, 4], 4)]);
+    expect(await notes([1, 1, 3])).toEqual([unsaidCanvases([2, 4], 4)]);
+    expect(await notes([1, 2, 4])).toEqual([
+      "Canvas 3 of 4 has no annotation of yours. It is shown too: say on it why it is here.",
+    ]);
+    expect(unsaidCanvases([2, 3, 4], 4)).toBe(
+      "Canvases 2, 3, and 4 of 4 have no annotation of yours. They are shown too: say on each why it is here.",
+    );
+    // Each has one; one Canvas; a book, or more than are looked at together; or a layout
+    // that goes to no other.
+    expect(await notes([1, 2, 3, 4])).toEqual([]);
+    expect(await notes([1], { of: 1 })).toEqual([]);
+    expect(await notes([1], { behavior: "paged" })).toEqual([]);
+    expect(await notes([1], { of: 9 })).toEqual([]);
+    expect(
+      await notes([1], {
+        layout: { parts: [{ part: "Body" }, { part: "Annotations" }] },
+      }),
+    ).toEqual([]);
+  });
+
   it("gives annotations made in the conversation as the view's content, in a page of their own", async () => {
     const previewed = held(
       await shown({
@@ -2041,11 +2128,11 @@ describe("an answer, drawn in the resource", () => {
         ],
       }),
     );
-    const [viewer] = previewed.view!.elements;
-    expect(viewer.tag).toBe("clover-viewer");
-    // The page is what the Viewer opens: the Root is given no other of the call's.
-    expect(Object.keys(viewer.attrs!)).toEqual(["iiif-content"]);
-    const page = JSON.parse(viewer.attrs!["iiif-content"]);
+    const [root] = previewed.view!.elements;
+    expect(root.tag).toBe("clover-root");
+    // The page is what the Root opens: it is given no other of the call's.
+    expect(root.attrs).not.toHaveProperty("annotations");
+    const page = JSON.parse(root.attrs!["iiif-content"]);
     const inManifest = { partOf: [{ id: ADDRESS, type: "Manifest" }] };
     expect(page).toEqual({
       "@context": "http://iiif.io/api/presentation/3/context.json",
@@ -2120,6 +2207,7 @@ describe("an answer, drawn in the resource", () => {
     expect(previewed.answer.opensAt).toEqual({ canvas: 1 });
     expect(previewed.answer.notes).toEqual([
       "Opens at the annotation, picked.",
+      unsaidCanvases([2], 2),
       LAYOUT_SAID,
       SHOWN,
     ]);
@@ -2161,7 +2249,11 @@ describe("an answer, drawn in the resource", () => {
       items: [{ body: { value: "A page." }, target: PAGE }],
     });
     expect(at.answer.opensAt).toEqual({ canvas: 1, time: [42] });
-    expect(at.answer.notes).toEqual([LAYOUT_SAID, SHOWN]);
+    expect(at.answer.notes).toEqual([
+      unsaidCanvases([1], 2),
+      LAYOUT_SAID,
+      SHOWN,
+    ]);
 
     // A content state says where itself: it is left as given.
     const state = encodeContentState({
@@ -3927,7 +4019,9 @@ describe("a client that has not said it shows MCP Apps", () => {
       await written({ resource: ADDRESS, annotations: [{ text: "A video." }] }),
     );
     expect(previewed.answer.notes).toEqual([
+      unsaidCanvases([2], 2),
       "The link opens the resource alone: the annotations made here are in the code.",
+      expect.stringMatching(/^Save `css` as clover-layout\.css /),
     ]);
     expect(previewed.answer.code).toContain(CONVERSATION_PAGE);
     expect(previewed.answer.code).toContain("A video.");
@@ -3957,6 +4051,7 @@ describe("a client that has not said it shows MCP Apps", () => {
       "Opens at the first annotation with a place of its own.",
       REGION_SAID,
       "The link opens the resource alone: the annotations made here are in the code.",
+      expect.stringMatching(/^Save `css` as clover-layout\.css /),
     ]);
     expect(previewed.answer.code).toContain(CONVERSATION_PAGE);
   });

@@ -101,6 +101,7 @@ function useFitted(question: FitQuestion) {
         const result = fit({
           needs: question.needs,
           searchQuery: question.searchQuery,
+          annotated: question.annotated,
           structures: structures as Structure[],
           level: 3,
         });
@@ -180,6 +181,7 @@ function Question({
       ? `Needs ${question.needs.map((need) => `“${need}”`).join(", ")}`
       : "Names no need",
     ...(question.searchQuery ? [`searches for “${question.searchQuery}”`] : []),
+    ...(question.annotated ? ["is answered by annotations made for it"] : []),
   ].join(" and ");
   const over = question.resources.join(", ");
   return (

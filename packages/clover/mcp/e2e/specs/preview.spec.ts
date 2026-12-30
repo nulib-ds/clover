@@ -1341,16 +1341,23 @@ test("opens at an annotation made in the conversation, picked, with its words on
   await expect(
     viewer.getByRole("heading", { level: 2, name: BOOK_TITLE }),
   ).toBeVisible();
-  // The page the annotations are in, by its label, as what the Viewer walks.
-  await expect(viewer.getByText(CONVERSATION).first()).toBeVisible();
+  // Both are listed beside the picture, each under its Canvas, the first of them picked.
+  const listed = viewer.locator("clover-annotations");
+  await expect(listed.locator(".clover-annotations-text")).toHaveText([
+    words,
+    "The title page.",
+  ]);
+  await expect(listed).toContainText("Frontispiece");
+  await expect(listed.getByRole("radio", { checked: true })).toHaveCount(1);
+  await expect(listed.getByRole("radio").first()).toBeChecked();
   // The second Canvas, where the first annotation is, and its words beside its region.
   await drawn(page);
   await expect(
-    viewer
-      .getByRole("listbox", { name: "Items" })
-      .getByRole("option", { selected: true }),
-  ).toContainText("Frontispiece");
-  await expect(viewer.getByText(words).first()).toBeVisible();
+    viewer.locator("clover-items .clover-pager-position"),
+  ).toContainText("2 / 3");
+  await expect(
+    viewer.locator("clover-body").getByText(words).first(),
+  ).toBeVisible();
   // The Manifest's own address is what the frame asked for: nothing was written to it.
   await expect
     .poll(() => displayedWork(page))
@@ -1443,7 +1450,10 @@ test("opens a video at an annotation's time, paused, with its words on the Body"
     )
     .toEqual({ at: 5, paused: true, long: 18 });
   await expect(viewer.getByText(words).first()).toBeVisible();
-  await expect(viewer.getByText(CONVERSATION).first()).toBeVisible();
+  // And beside the video, as its answer.
+  await expect(
+    viewer.locator("clover-annotations .clover-annotations-text"),
+  ).toContainText(words);
   await expect
     .poll(() => displayedWork(page))
     .toMatchObject({ type: "Manifest", label: "Dickson Greeting" });
@@ -1555,6 +1565,67 @@ test.describe("a layout fitted to the question", () => {
     await expect
       .poll(() => record.evaluate((box) => box.scrollTop))
       .toBeGreaterThan(50);
+    expect(await overflow(page)).toBe(0);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  /*
+   * Mat, 2026-12-30, of a page's four images: "I'd like more narrative context for these …
+   * why are these four slides here?" Until then an answer's annotations were folded away at
+   * the foot of the Viewer's Panel, or, with a part of the record asked for, nowhere.
+   */
+  test("sets the annotations that answer beside the picture, over the facts, the keyboard reaching both", async ({
+    page,
+  }) => {
+    const book = fixture("0009-book-1");
+    const facts = Array.from({ length: 24 }, (_, at) => ({
+      label: { en: [`Fact ${at + 1}`] },
+      value: { en: ["What the catalog says of it."] },
+    }));
+    const said = [
+      "Start here: the cover.",
+      "The frontispiece, which names the printer.",
+      "The title page, for its date.",
+    ];
+    await open(page, {
+      preview: {
+        resource: { ...book, items: book.items.slice(0, 4), metadata: facts },
+        needs: ["its details"],
+        annotations: said.map((text, at) => ({ text, canvas: at + 1 })),
+      },
+    });
+    const { answer } = await answered(page);
+    expect(answer).toMatchObject({
+      ok: true,
+      shown: true,
+      fitted: { rule: "beside" },
+      annotations: { added: said.length, listedUnder: CONVERSATION },
+    });
+    await drawn(page);
+    const viewer = app(page);
+    // Each is in sight as the view opens, over the first of the facts.
+    const lines = viewer.locator(".clover-annotations-text");
+    await expect(lines).toHaveText(said);
+    for (const text of said)
+      await expect(lines.filter({ hasText: text })).toBeInViewport({
+        ratio: 1,
+      });
+    const [body, listed, record] = await boxes(
+      page,
+      "clover-body, clover-annotations, clover-metadata",
+    );
+    expect(listed.left).toBeGreaterThanOrEqual(body.right);
+    expect(listed.bottom).toBeLessThanOrEqual(record.top);
+    // From the list, the keys that page through a box bring its last fact into view.
+    const last = viewer.getByText("Fact 24", { exact: true });
+    await expect(last).not.toBeInViewport();
+    await viewer
+      .locator("clover-annotations")
+      .getByRole("radio")
+      .first()
+      .focus();
+    await page.keyboard.press("End");
+    await expect(last).toBeInViewport();
     expect(await overflow(page)).toBe(0);
     expect(await violations(page)).toEqual([]);
   });

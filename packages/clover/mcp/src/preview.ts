@@ -62,6 +62,7 @@ import {
   CLOVER_OPENS,
   MOST_BESIDE,
   MOST_GATHERED,
+  ANSWERING,
   PRESENTING,
   STYLING_SCHEMA,
   TITLE_EACH,
@@ -210,7 +211,7 @@ export const previewTool = (): ToolDefinition => {
           type: "array",
           items: { type: "object" },
           description:
-            'Yours: { "text": "…", "canvas": 2, "region": [x, y, width, height], "time": [from, to] } each. With no `at`, it opens at the first. None are saved.',
+            'Yours: what to see, and why each image is here. { "text": "…", "canvas": 2, "region": [x, y, width, height], "time": [from, to] } each. Not saved.',
         },
         compare: {
           type: "array",
@@ -503,6 +504,47 @@ const lookSaid = (asked: Asked): string => {
   return `Styled as asked: ${wears.join("; ")}.`;
 };
 
+/**
+ * The most Canvases a view has for each to want its reason (`unsaidCanvases`): past them
+ * it is a work to go through, as a paged one is at any length.
+ */
+const SEEN_TOGETHER = 8;
+
+/**
+ * What is said where a call's annotations pass over some of the few Canvases it shows. An
+ * album's page, front and back, each photographed twice, was shown as four images to
+ * answer a question about one (Mat, 2026-12-30: "I'd like more narrative context for these
+ * in the future. why are these four slides here?"). Figures alone, as a Canvas's label is
+ * its publisher's words.
+ */
+export const unsaidCanvases = (without: readonly number[], of: number) =>
+  without.length > 1
+    ? `Canvases ${new Intl.ListFormat("en").format(without.map(String))} of ${of} have no annotation of yours. They are shown too: say on each why it is here.`
+    : `Canvas ${without[0]} of ${of} has no annotation of yours. It is shown too: say on it why it is here.`;
+
+/** Whether a layout takes a person to each of its Canvases, annotated or not. */
+const goesToEach = (layout: Layout) =>
+  isViewer(layout) ||
+  nodesOf(layout.parts).some(
+    (node) => "part" in node && ["Items", "Next"].includes(node.part),
+  );
+
+/** The Canvases of a view that want a reason and have none, by their places in it. */
+const unsaidIn = (
+  { containers }: Places,
+  annotated: readonly Annotated[],
+  json: unknown,
+) => {
+  const behavior = structureOf(json)?.behavior ?? [];
+  if (
+    containers.length > SEEN_TOGETHER ||
+    ["paged", "continuous"].some((each) => behavior.includes(each))
+  )
+    return [];
+  const said = new Set(annotated.map(({ container }) => container));
+  return containers.flatMap((each, at) => (said.has(each) ? [] : [at + 1]));
+};
+
 /** Where a layout shows the first of several views, and nothing in it goes on (`staysAt`). */
 export const FIRST_VIEW_ALONE =
   "The resource has more Canvases than this shows, and nothing in this layout goes to them: Items under the Body does, as a pager or a strip.";
@@ -775,13 +817,18 @@ export async function preview(
   const stated =
     Boolean(resource) && !wholeOf(resource) && addressOf(resource) !== resource;
   const answering = answers.length > 0 || stated;
+  // Annotations made for it are the answer itself: a layout is fitted to them.
+  const noted = given(asked.annotations) && !given(asked.compare);
 
   /*
    * The layout: the one given, checked by the engine; else the Viewer, which presents
    * the resource in Document (`PRESENTING`; Mat, 2026-12-18: "the document viewer is
    * better as it gives a wider view for presented images, media, etc..."), and opens at
    * an answer in Default, which starts a recording at its time and shows an
-   * annotation's words on the Body.
+   * annotation's words on the Body. Annotations the call makes are beside the Body, over
+   * what the work's record says, whatever else is asked (`annotated`, `fit.ts`): folded
+   * under the record, as Default has them, they answered nothing (Mat, 2026-12-30: "why
+   * are these four slides here?").
    */
   let layout: Layout = {
     viewer: answering ? {} : { template: PRESENTING },
@@ -833,7 +880,7 @@ export async function preview(
   let gathered: { address: string; type: string; json: unknown }[] = [];
   if (
     !given(asked.layout) &&
-    (given(asked.needs) || search !== undefined || several || alone)
+    (given(asked.needs) || search !== undefined || several || alone || noted)
   ) {
     const list = several ?? [resource];
     const answered = await Promise.all(
@@ -876,7 +923,7 @@ export async function preview(
     // Every type in `OPENS` has a structure (`preview.test.ts`). A guard for one the engine
     // and `resourceType` read apart: alone, it is presented as it is.
     const loose = structures.findIndex((structure) => !structure);
-    if (loose >= 0 && !alone)
+    if (loose >= 0 && !alone && !noted)
       return fail(
         `${several ? `Resource ${loose + 1}` : "The resource"} is ${indefinite(read[loose].type)}, which no layout is fitted to: show it alone, or give a layout.`,
       );
@@ -890,6 +937,7 @@ export async function preview(
             places: Array.isArray(asked.compare) ? asked.compare.length : 0,
             searchQuery: search,
             answering,
+            annotated: noted,
           })
         : undefined;
     if (result && !result.ok) return fail(result.says);
@@ -1258,6 +1306,12 @@ export async function preview(
     stopsAtFirst(plan.layout, resources[0].json, places)
   )
     notes.push(FIRST_VIEW_ALONE);
+  // Canvases a person goes to with nothing said of why they are there.
+  if (annotated.length && !compared.length && goesToEach(plan.layout)) {
+    const unsaid = unsaidIn(places!, annotated, resources[0].json);
+    if (unsaid.length)
+      notes.push(unsaidCanvases(unsaid, places!.containers.length));
+  }
 
   // A resource given whole is the model's own: nothing of it is said back.
   const shownOf = gathered.length ? gathered : resources;
@@ -1414,10 +1468,17 @@ export async function preview(
     ? plan.layout
     : { ...plan.layout, resource: plan.address };
   const written = writeLayout(complete);
-  // The playground opens a resource by its address: one given whole is in the code.
+  // The playground opens a resource by its address: one given whole is in the code. It
+  // opens one with annotations made for it too, but for those, which is said.
+  const viewed = isViewer(complete);
   const link =
-    isViewer(complete) && complete.resource && !wholeOf(complete.resource)
-      ? playgroundLink(complete.resource, complete.viewer.template)
+    (viewed || (noted && !given(asked.layout))) &&
+    complete.resource &&
+    !wholeOf(complete.resource)
+      ? playgroundLink(
+          complete.resource,
+          viewed ? complete.viewer.template : ANSWERING,
+        )
       : undefined;
   if (link && annotated.length)
     notes.push(

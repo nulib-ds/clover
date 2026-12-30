@@ -9,7 +9,7 @@ A good layout answers three questions before anyone reads a word: what is this, 
 
 ## Decide whether to compose at all
 
-- **To show a work, or a few, give no layout.** Call `clover_preview_layout` with the `resource`, or two to four `resources`, and `needs` in the person's own words: "its details", "captions", "compare". Clover fits a layout to them. Give `needs` or a `layout`, never both.
+- **To show a work, or a few, give no layout.** Call `clover_preview_layout` with the `resource`, or two to four `resources`, and `needs` in the person's own words: "its details", "captions", "compare". To answer a question, say in `annotations` what to see and why each image is there. Clover fits a layout to both. Give `needs` or a `layout`, never both.
 - **To read, look closely or browse, use the Viewer.** `{ "viewer": { "template": "Document" } }` is for a long work, `Default` for looking into one, and `Gallery` for a Collection or a set.
 - **Compose when the person asks for an arrangement:** a label under a picture, the record beside it, a page for their site. For a story in several pieces, ask `clover_suggest_layout` for "storytelling", which has a skill of its own.
 
@@ -22,7 +22,7 @@ A good layout answers three questions before anyone reads a word: what is this, 
 5. `Metadata`, the work's facts.
 6. `RequiredStatement`, the credit, always and whole: IIIF requires it. A `Panel` with no `sections` named has it in its About. `Rights` and `Homepage` follow it.
 
-A museum's label turns this around, the picture first and a small title, date and credit under it. Give the `Label` there an `as` of `h3`, and keep the label to a few lines.
+A museum's label turns this around: the picture, then a small title, date and credit. Give its `Label` an `as` of `h3`, and keep it to a few lines.
 
 ## Set what is long beside the view
 
@@ -72,9 +72,9 @@ A record or a list under the picture takes the picture out of sight as you read.
 }
 ```
 
-Give a `size` to the second pane alone, so the picture keeps the larger share. The `PanelToggle` is a button over the picture that shows and hides the pane whose `id` it `controls`. On a phone, where the two do not fit, the pane waits behind it. `Annotations`, `Contents`, `Search` or `Transcript` goes there in the same way, and two or more of them in one `Panel`, named in its `sections`.
+Give a `size` to the second pane alone, so the picture keeps the larger share. The `PanelToggle`, a button over the picture, shows and hides the pane whose `id` it `controls`. On a phone, the pane waits behind it. `Annotations`, `Contents`, `Search` or `Transcript` goes there in the same way, and two or more of them in one `Panel`, named in its `sections`.
 
-**A page beside its own words** is the one time the two are equals, as they are read together, line by line. Give the second pane `"size": "50%"`, `"min": "16rem"` and `"max": "40rem"`. It holds the `Transcript` where the page has a text file or OCR, and `Annotations` where a transcription or translation of it is annotated. By the preview's `needs`, "a book with its transcript side by side", Clover picks the right one.
+**A page and its own words** are equals, read together line by line. Give the second pane `"size": "50%"`, `"min": "16rem"` and `"max": "40rem"`. It holds the `Transcript` where the page has a text file or OCR, and `Annotations` where a transcription or translation of it is annotated. By the preview's `needs`, "a book with its transcript side by side", Clover picks the right one.
 
 ## Choose the facts
 

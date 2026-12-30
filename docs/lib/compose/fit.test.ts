@@ -85,6 +85,7 @@ describe("fit", () => {
       needs: question.needs,
       structures,
       searchQuery: question.searchQuery,
+      annotated: question.annotated,
     });
 
     it("gives the layout its worked question expects", () => {
@@ -116,6 +117,87 @@ describe("fit", () => {
       expect(checked.issues).toEqual([]);
       expect(checked.ok).toBe(true);
     });
+  });
+
+  it("sets annotations made for the question first, over what else is asked for", () => {
+    const [photograph, catalog] = [
+      read("tagging/manifest.json"),
+      read("paged/manifest.json"),
+    ];
+    const asked = (structure: Structure, ...needs: string[]) => {
+      const fitted = fit({
+        needs,
+        structures: [structure],
+        answering: true,
+        annotated: true,
+      });
+      if (!fitted.ok) throw new Error(fitted.says);
+      const { layout } = fitted;
+      const split = isViewer(layout)
+        ? undefined
+        : layout.parts.find((node) => "part" in node && node.part === "Split");
+      const side = split?.children?.at(-1)?.children ?? [];
+      return {
+        ...fitted,
+        side: side.map((node) => ("part" in node ? node.part : node.element)),
+      };
+    };
+    expect(asked(photograph).says).toBe(
+      "Its Label over the Body beside the annotations given, over what its record says (Metadata and RequiredStatement).",
+    );
+    // With no annotations of its own, the same: they are the call's.
+    const bare: Structure = {
+      ...photograph,
+      annotations: { embedded: 0, referenced: 0, motivations: [] },
+    };
+    expect(asked(bare).side).toEqual([
+      "Annotations",
+      "Metadata",
+      "RequiredStatement",
+    ]);
+    // A work described: what its record says of it, over the facts.
+    expect(asked(catalog).side).toEqual([
+      "Annotations",
+      "Summary",
+      "Metadata",
+      "RequiredStatement",
+    ]);
+    // A part of its record named, that one, and always the credit; asked for by name too.
+    for (const needs of [["its summary"], ["annotations", "its summary"]])
+      expect(asked(catalog, ...needs).side).toEqual([
+        "Annotations",
+        "Summary",
+        "RequiredStatement",
+      ]);
+    // With another part, a Panel of the two, opened on them.
+    expect(asked(catalog, "contents")).toMatchObject({
+      side: ["Panel"],
+      says: expect.stringMatching(
+        /beside Annotations and Contents, .* it has /,
+      ),
+    });
+    expect(JSON.stringify(asked(catalog, "contents").layout)).toContain(
+      '{"sections":["annotations","contents"],"value":"annotations"}',
+    );
+    // Never half the width, as a page's transcription beside it is.
+    const words = { ...photograph, texts: 4 } as Structure;
+    expect(JSON.stringify(asked(words).layout)).toContain('"size":"38.2%"');
+    // The Viewer or a template named is what is shown.
+    expect(asked(catalog, "the Document template").layout).toEqual({
+      viewer: { template: "Document" },
+    });
+  });
+
+  it("gives them a layout that holds over whatever a question's resource is", () => {
+    for (const { key, needs, resources } of FIT_QUESTIONS) {
+      if (resources.length > 1) continue;
+      const structure = read(resources[0], asksForWords(needs));
+      const fitted = fit({ needs, structures: [structure], annotated: true });
+      if (!fitted.ok) throw new Error(`${key}: ${fitted.says}`);
+      expect(holds(fitted.layout, 1).issues, key).toEqual([]);
+      if (structure.type === "Manifest" && !isViewer(fitted.layout))
+        expect(JSON.stringify(fitted.layout), key).toMatch(/annotations"/i);
+    }
   });
 
   it("numbers the annotations where that was asked for and the resource has some", () => {
