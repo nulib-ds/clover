@@ -77,6 +77,7 @@ import {
   gatheredOf,
   hinted,
   indefinite,
+  labelOf,
   isViewer,
   nodePlaces,
   nodesOf,
@@ -115,12 +116,13 @@ import {
 import {
   type Annotated,
   type Beginning,
+  type LabelMap,
+  MOST_ANNOTATIONS,
   type Placed,
   type Places,
-  CONVERSATION_LABEL,
-  MOST_ANNOTATIONS,
   annotationOf,
   beginningAt,
+  firstWords,
   isVersion2,
   noPlaces,
   noStart,
@@ -188,6 +190,10 @@ export const previewTool = (): ToolDefinition => {
           type: "array",
           items: { type: ["string", "object"] },
           description: `Several, each as \`resource\` takes one, fitted to \`needs\`: 2 to ${MOST_BESIDE} side by side, up to ${MOST_GATHERED} as one Collection.`,
+        },
+        title: {
+          type: ["string", "object"],
+          description: `What you show together is: "Winslow Homer's watercolors". It titles more than ${MOST_BESIDE} \`resources\`, or your \`annotations\`.`,
         },
         needs: {
           type: "array",
@@ -260,8 +266,8 @@ const HINTS: Hints = [
     'It goes in `layout`: { "viewer": { "template": "Document" } }, or { "parts": [{ "part": "Body" }] }.',
   ],
   [
-    /^(title|label|heading|caption)$/i,
-    "What is shown is titled by its resource's own label.",
+    /^(label|heading|caption)$/i,
+    "What you show together is titled by `title`, and a resource by itself by its own label.",
   ],
 ];
 
@@ -298,6 +304,14 @@ const given = (value: unknown) => value !== undefined && value !== null;
  * it, as none does for the conversation's annotations (`places.ts`).
  */
 export const CONVERSATION_COLLECTION = "urn:clover-mcp:collection";
+
+/** A label's words, in the first language it is in. */
+const saidIn = (label: LabelMap): string => Object.values(label)[0]?.[0] ?? "";
+
+/** What is said of a gallery the call gave no title, and of a title with nothing to title. */
+export const TITLED_BY_ITEMS =
+  "Titled by its first items, as no `title` was given: one that says what they are together reads better.";
+export const TITLE_LEFT = `\`title\` is left out: what is shown has its own label. It titles more than ${MOST_BESIDE} \`resources\` together, or your \`annotations\`.`;
 
 /** A place as the answer says it back: figures alone, none of the resource's words. */
 const placeSaid = ({ container, region, time }: Placed, places: Places) => ({
@@ -768,6 +782,13 @@ export async function preview(
     typeof asked.search === "string" ? asked.search.trim() : undefined;
   if (given(asked.search) && !search)
     wrong("search", "`search` is words to search the resource for, as text.");
+  // What a gallery made here holds, or the annotations made with a resource say.
+  const together = given(asked.title) ? labelOf(asked.title) : undefined;
+  if (given(asked.title) && !together)
+    wrong(
+      "title",
+      "`title` says what you show together, as text, or as a language map where its language is to be known.",
+    );
   /*
    * A look the person asked for, held to WCAG's contrast: none is chosen here. The call's
    * own comes before a layout's, which an earlier call may have been given.
@@ -934,7 +955,7 @@ export async function preview(
         resource: JSON.stringify(
           collectionOf(members as NonNullable<(typeof members)[number]>[], {
             id: CONVERSATION_COLLECTION,
-            label: CONVERSATION_LABEL,
+            title: together,
           }),
         ),
       };
@@ -1137,6 +1158,8 @@ export async function preview(
    * a Root for each.
    */
   const notes: string[] = [];
+  // What the conversation's annotations are listed under: never a stock title.
+  const under = together ?? firstWords(annotated);
   // What is written here, by the text the layout holds it as, which the answer says as JSON.
   const ours = new Map<string, Record<string, unknown>>();
   const state = (placed: Placed) => {
@@ -1180,7 +1203,7 @@ export async function preview(
     delete rest.resource;
     drawn = { ...rest, resources: compared.map(state) } as Layout;
   } else if (content) {
-    const page = pageOf(annotated, places);
+    const page = pageOf(annotated, under, places);
     const text = JSON.stringify(page);
     ours.set(text, page);
     drawn = { ...drawn, resource: text };
@@ -1200,13 +1223,15 @@ export async function preview(
   if (marks.length) notes.push(marksSaid(marks));
   if (annotated.length && !content)
     drawn = withProps(drawn, {
-      annotations: [...annotationsOf(drawn), pageOf(annotated)],
+      annotations: [...annotationsOf(drawn), pageOf(annotated, under)],
     });
   // Words to search for, in a layout given: its Root or its Viewer runs them.
   if (search && !fitted) drawn = withProps(drawn, { searchQuery: search });
   if ((opens || content || compared.length) && propsOf(drawn).searchQuery)
     notes.push(SEARCH_GOES);
   if (fitted) notes.push(...fitted.notes);
+  if (gathered.length && !together) notes.push(TITLED_BY_ITEMS);
+  if (together && !gathered.length && !annotated.length) notes.push(TITLE_LEFT);
   // A Collection the model made, of members with no picture: what gives it theirs.
   if (!gathered.length)
     notes.push(...tileNotes(drawn).map(({ says }) => `${says} ${TILES_FOUND}`));
@@ -1359,7 +1384,10 @@ export async function preview(
       compares: compared.map((each) => placeSaid(each, places!)),
     }),
     ...(annotated.length > 0 && {
-      annotations: { added: annotated.length, listedUnder: CONVERSATION_LABEL },
+      annotations: {
+        added: annotated.length,
+        listedUnder: saidIn(under),
+      },
     }),
   };
 
@@ -1386,7 +1414,10 @@ export async function preview(
     if (named.some(({ container }) => !isAddress(container.id)))
       return { says: LAYOUT_UNNAMED };
     const told = {
-      ...(typeof title === "string" && { title }),
+      // An export titles its page by it: the call's own, before a layout's.
+      ...(together
+        ? { title: saidIn(together) }
+        : typeof title === "string" && { title }),
       ...givenBack(plan.layout, ours),
     };
     if (JSON.stringify(told).length > LAYOUT_MOST) return { says: LAYOUT_LONG };

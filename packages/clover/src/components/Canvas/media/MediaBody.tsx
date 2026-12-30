@@ -421,6 +421,9 @@ const MediaBody: React.FC<MediaBodyProps> = ({
       fill={fill}
       marks={marking.marks}
       selectedMark={selectedAnnotation}
+      // A player shows no annotation as a caption: its points' popovers are where its
+      // words are read.
+      captionedMarks={player ? undefined : playing.map(({ id }) => id)}
       onMarkSelect={
         onAnnotationSelect &&
         ((id) => {

@@ -981,7 +981,7 @@ const firstOf = (value: unknown) => (Array.isArray(value) ? value[0] : value);
  * language map, or Presentation 2's text, or its values with their languages. Bounded
  * (`LABEL_MOST`); none, where it has none.
  */
-function labelOf(given: unknown): Record<string, string[]> | undefined {
+export function labelOf(given: unknown): Record<string, string[]> | undefined {
   const map: Record<string, string[]> = {};
   const add = (language: string, value: unknown) => {
     if (typeof value !== "string" || !value.trim()) return;
@@ -1063,19 +1063,55 @@ export function gatheredOf(
   };
 }
 
+/** The most of a label that a title made of it keeps, in characters. */
+const NAMED_MOST = 60;
+
+/** A label for a title made of it: cut where it runs on, at a space where one is near. */
+const cutLabel = (label: string): string => {
+  const words = [...label.replace(/\s+/g, " ").trim()];
+  if (words.length <= NAMED_MOST) return words.join("");
+  const cut = words.slice(0, NAMED_MOST).join("");
+  const space = cut.lastIndexOf(" ");
+  return `${(space > NAMED_MOST / 2 ? cut.slice(0, space) : cut).replace(/[\s,;:.]+$/, "")}…`;
+};
+
+/**
+ * What things put together for a question are titled where nothing titles them: the first
+ * of them (`named`, two) and how many more there are, "The Gulf Stream; The Water Fan
+ * +6", in each language the first is labeled in. Never a stock title (Mat, 2026-12-30:
+ * "no generic titling"), and a figure at its end, which is in no language.
+ */
+export const titleFrom = (
+  items: readonly { label: Record<string, string[]> }[],
+  named = 2,
+): Record<string, string[]> =>
+  Object.fromEntries(
+    Object.keys(items[0]?.label ?? {}).map((language) => {
+      const labels = items
+        .slice(0, named)
+        .flatMap(({ label }) => label[language]?.slice(0, 1) ?? []);
+      const more = items.length - labels.length;
+      return [
+        language,
+        [`${labels.map(cutLabel).join("; ")}${more > 0 ? ` +${more}` : ""}`],
+      ];
+    }),
+  );
+
 /**
  * More than four resources, as one Collection made of them for a question, which the
- * Gallery shows: its id and label the caller's, its members as `gatheredOf` gives them.
+ * Gallery shows: its id the caller's, its members as `gatheredOf` gives them, and its
+ * label what they are together, as the caller titles them, or else from their own.
  */
 export function collectionOf(
   members: readonly Gathered[],
-  { id, label }: { id: string; label: string },
+  { id, title }: { id: string; title?: Record<string, string[]> },
 ) {
   return {
     "@context": "http://iiif.io/api/presentation/3/context.json",
     id,
     type: "Collection",
-    label: { en: [label] },
+    label: title ?? titleFrom(members),
     items: members,
   };
 }

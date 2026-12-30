@@ -200,6 +200,7 @@ describe("the tools, as AI + MCP names them", () => {
    */
   it("names every file an export writes, the page's two in its stages", async () => {
     const exported = (await runTool("clover_export_layout", {
+      title: "A page",
       resource: { id: "https://example.org/1", type: "Manifest", items: [] },
       parts: [
         { part: "Label", props: { style: { padding: "1rem" } } },

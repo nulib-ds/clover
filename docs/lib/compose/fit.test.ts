@@ -1226,13 +1226,51 @@ describe("gatheredOf and collectionOf", () => {
   it("makes a Collection of them, as Presentation 3 writes one", () => {
     const member = gatheredOf({}, "https://example.org/1.json", "Manifest")!;
     expect(
-      collectionOf([member], { id: "urn:example:made", label: "Made" }),
+      collectionOf([member], {
+        id: "urn:example:made",
+        title: { en: ["Prints of the sea"] },
+      }),
     ).toEqual({
       "@context": "http://iiif.io/api/presentation/3/context.json",
       id: "urn:example:made",
       type: "Collection",
-      label: { en: ["Made"] },
+      label: { en: ["Prints of the sea"] },
       items: [member],
     });
+  });
+
+  it("titles one given no title by its first items, never by a stock title", () => {
+    const titled = (...labels: Record<string, string[]>[]) =>
+      collectionOf(
+        labels.map((label, index) => ({
+          id: `https://example.org/${index}.json`,
+          type: "Manifest",
+          label,
+        })),
+        { id: "urn:example:made" },
+      ).label;
+    const en = (label: string) => ({ en: [label] });
+    expect(
+      titled(en("The Gulf Stream"), en("The Water Fan"), en("Stowing Sail")),
+    ).toEqual({ en: ["The Gulf Stream; The Water Fan +1"] });
+    expect(titled(en("The Gulf Stream"), en("The Water Fan"))).toEqual({
+      en: ["The Gulf Stream; The Water Fan"],
+    });
+    // Each language is told in its own words alone, of the items that have it.
+    expect(
+      titled(
+        { ja: ["神奈川沖浪裏"], en: ["The Great Wave"] },
+        en("Fine Wind"),
+        en("Rainstorm"),
+      ),
+    ).toEqual({
+      ja: ["神奈川沖浪裏 +2"],
+      en: ["The Great Wave; Fine Wind +1"],
+    });
+    // A long label is cut at a word, and never in the middle of a character.
+    const [long] = titled(en(`${"A very long title ".repeat(9)}`)).en;
+    expect(long).toMatch(/^(A very long title )+A( very( long)?)?…$/);
+    expect(long.length).toBeLessThanOrEqual(61);
+    expect(titled(en("🌊".repeat(90))).en[0]).toBe(`${"🌊".repeat(60)}…`);
   });
 });

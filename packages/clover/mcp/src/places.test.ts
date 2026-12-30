@@ -14,7 +14,6 @@ import {
 } from "../../src/core/content-state-reader";
 import { MOST_GATHERED, encodeContentState, type Issue } from "./engine";
 import {
-  CONVERSATION_LABEL,
   CONVERSATION_PAGE,
   DESCRIPTIVE,
   MOST_TEXT,
@@ -692,25 +691,31 @@ describe("a place as a content state", () => {
   });
 });
 
+/** What the call titles its annotations, as IIIF writes a label. */
+const TITLE = { en: ["Hess leaves the dock"] };
+
 describe("annotations made in the conversation, as a page of their own", () => {
   const video = PLACES.containers[0];
-  const page = pageOf([
-    {
-      container: video,
-      region: [120, 80, 200, 180],
-      time: [42, 50],
-      text: "Hess is led out of the dock.",
-      language: "en",
-    },
-    { container: PLACES.containers[1], text: "<b>Bold</b> & plain" },
-  ]);
+  const page = pageOf(
+    [
+      {
+        container: video,
+        region: [120, 80, 200, 180],
+        time: [42, 50],
+        text: "Hess is led out of the dock.",
+        language: "en",
+      },
+      { container: PLACES.containers[1], text: "<b>Bold</b> & plain" },
+    ],
+    TITLE,
+  );
 
-  it("is an AnnotationPage labeled as the conversation's, each comment plain text", () => {
+  it("is an AnnotationPage under the title it is given, each comment plain text", () => {
     expect(page).toEqual({
       "@context": "http://iiif.io/api/presentation/3/context.json",
       id: CONVERSATION_PAGE,
       type: "AnnotationPage",
-      label: { en: [CONVERSATION_LABEL] },
+      label: TITLE,
       items: [
         {
           id: `${CONVERSATION_PAGE}:1`,
@@ -751,7 +756,7 @@ describe("annotations made in the conversation, as a page of their own", () => {
     expect(sets).toHaveLength(1);
     expect(sets[0]).toMatchObject({
       id: CONVERSATION_PAGE,
-      label: { en: [CONVERSATION_LABEL] },
+      label: TITLE,
       source: "added",
     });
     expect(
@@ -798,6 +803,7 @@ describe("the conversation's page, standing by itself as a view's content", () =
       },
       { container: PLACES.containers[1], text: "A page." },
     ],
+    TITLE,
     PLACES,
   );
   const inManifest = { partOf: [{ id: ADDRESS, type: "Manifest" }] };
@@ -807,7 +813,7 @@ describe("the conversation's page, standing by itself as a view's content", () =
       "@context": "http://iiif.io/api/presentation/3/context.json",
       id: CONVERSATION_PAGE,
       type: "AnnotationPage",
-      label: { en: [CONVERSATION_LABEL] },
+      label: TITLE,
     });
     expect(
       (content.items as { target: unknown }[]).map(({ target }) => target),
@@ -840,15 +846,15 @@ describe("the conversation's page, standing by itself as a view's content", () =
     expect(asked).toEqual([ADDRESS]);
     expect(loaded.target).toEqual({ canvasId: VIDEO });
     expect(loaded.pick).toBe(`${CONVERSATION_PAGE}:1`);
-    // Listed as one set, under the conversation's label, and walked as one whole.
+    // Listed as one set, under its title, and walked as one whole.
     expect(loaded.annotationSets).toHaveLength(1);
     expect(loaded.annotationSets![0]).toMatchObject({
       id: CONVERSATION_PAGE,
-      label: { en: [CONVERSATION_LABEL] },
+      label: TITLE,
       content: {
         id: CONVERSATION_PAGE,
         type: "AnnotationPage",
-        label: { en: [CONVERSATION_LABEL] },
+        label: TITLE,
       },
     });
     expect(
@@ -874,13 +880,15 @@ describe("the conversation's page, standing by itself as a view's content", () =
   it("is in Presentation 4's context where an annotation is on a Timeline or a Scene", () => {
     const timeline = { ...video, type: "Timeline" as const };
     expect(
-      pageOf([{ container: timeline, time: [42], text: "A voice." }], PLACES)[
-        "@context"
-      ],
+      pageOf(
+        [{ container: timeline, time: [42], text: "A voice." }],
+        TITLE,
+        PLACES,
+      )["@context"],
     ).toBe("http://iiif.io/api/presentation/4/context.json");
     // Listed by a Root, it is read with the resource it is listed beside.
     expect(
-      pageOf([{ container: timeline, time: [42], text: "A voice." }])[
+      pageOf([{ container: timeline, time: [42], text: "A voice." }], TITLE)[
         "@context"
       ],
     ).toBe("http://iiif.io/api/presentation/3/context.json");

@@ -642,6 +642,15 @@ does it faster.
   moment a popover waits under the pointer (Mat, 2026-12-02: "keyboard focusing on
   annotation should be treated like a hover. where it highlights annotation in canvas
   and draws the popover"). One at a time.
+- **An annotation's words over the Canvas**, in a hotspot's popover or a seek bar mark's,
+  are on the controls' own fill, in their glyph color (`--clover-color-control` and
+  `--clover-color-control-glyph`), as the buttons around them are, on a light page and a
+  dark one (Mat, 2026-12-30: "make it so annotation text background always matches the
+  button background in canvas. I don't like the inverted look"). Until then they took the
+  page's `primary`, which is light on a dark page. A page that sets the controls' two
+  colors keeps them 4.5:1 apart, as they hold text now (WCAG 1.4.3). So a mark's words
+  are in the glyph color itself, their time standing out by its weight: a quieter tone
+  between the two would be under 4.5:1 wherever a page sets them close to that.
 - **Part of its control, not something to press.** A control that acts on press or drag
   ignores presses that start on its `.clover-tip`, and the Tip keeps `cursor: default`,
   as a split's handle does. The Scene's rotate pad does not yet: a press held on a rotate

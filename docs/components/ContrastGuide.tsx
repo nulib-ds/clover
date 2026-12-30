@@ -359,6 +359,18 @@ const PAIRS: {
     needs: 4.5,
   },
   {
+    name: "An annotation's text",
+    tokens: (
+      <>
+        <C>control-glyph</C> on <C>control</C>
+      </>
+    ),
+    where: "Over the Canvas, at its box or its mark on the seek bar",
+    sample: "text",
+    colors: (p) => ({ fg: rgb(p["control-glyph"]), bg: rgb(p.control) }),
+    needs: 4.5,
+  },
+  {
     name: "Glyphs on the accent",
     tokens: (
       <>

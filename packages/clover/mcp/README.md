@@ -87,7 +87,8 @@ captions and a transcript beside the video."
   as files, each its name, what it is and its text: a React component, web components
   for a page built with a bundler, a whole HTML page that works by itself, the layout's
   stylesheet, a JavaScript module that builds it in script, and the layout as JSON, all of them
-  or those asked for (`formats`). In a host that shows MCP Apps, the conversation lists
+  or those asked for (`formats`). The page is written only with a `title` that says what
+  it shows, or with a heading whose words the layout gives. In a host that shows MCP Apps, the conversation lists
   them, each to download where the host saves files, and its text to copy where it does
   not, and where they hold a page, links the steps in Clover's docs that put it online
   with GitHub, with no code. A resource given as JSON is written into each file. Where
@@ -168,10 +169,14 @@ where to look. One call may carry several of these:
   Canvas's size to measure a region and a time by (below).
 - `annotations`: annotations made in the conversation, each plain text at a place, given
   beside its `text` or as an `at` of its own. They are listed in a page of their own,
-  labeled "From this conversation", apart from the resource's. Given with no `at` beside
+  under the call's `title`, apart from the resource's. Given with no `at` beside
   them, the view opens at the first, picked, with its words beside its region, and goes
   on to each.
 - `compare`: two to four places in one resource, side by side.
+- `title`: what you show together is, "Winslow Homer's watercolors", as text or as a
+  language map: it titles a gallery of more than four `resources`, or your `annotations`.
+  Left out, a gallery is titled by its first items, and annotations by the first one's
+  words. A resource by itself keeps its own label.
 - `styling`: a look, only where you ask for one or suggest it: `theme` (`"dark"` or
   `"light"`), `accent`, `background` and `text` (colors as hexes, `"#4e2a84"`), and `font`
   and `titleFont`, the titles' own (families, as CSS lists them, `"Georgia, serif"`). A

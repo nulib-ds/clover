@@ -34,6 +34,8 @@ export {
   fit,
   gatheredOf,
   indefinite,
+  labelOf,
+  titleFrom,
 } from "docs/lib/compose/fit";
 export { planPreview } from "docs/lib/compose/preview";
 export {

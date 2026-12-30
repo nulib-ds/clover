@@ -12,7 +12,6 @@ import {
   EXPORT_FORMATS,
   type Exported,
   type ExportedFile,
-  UNTITLED,
   exportLayout,
 } from "./export";
 import { STYLESHEET } from "./stylesheet";
@@ -261,14 +260,34 @@ describe("exportLayout", () => {
       ).not.toContain("background");
   });
 
-  it("notes a page given no title", () => {
-    const answer = exported({ resource: SERIES, viewer: {}, formats: "html" });
-    expect(fileOf(answer, "index.html").content).toContain(
-      `<title>${UNTITLED}</title>`,
+  it("writes no page without a title that says what it shows (WCAG 2.4.2)", () => {
+    const series = { resource: SERIES, viewer: {} };
+    for (const title of [undefined, "", "  "])
+      expect(
+        exportLayout({ ...series, title, formats: ["html", "json"] }),
+      ).toEqual({
+        ok: false,
+        issues: [expect.objectContaining({ level: "error", at: "title" })],
+      });
+    // Its other files are for a page that has a title of its own.
+    expect(exported({ ...series, formats: ["json"] }).notes).toEqual([]);
+    // With none given, it is its heading's, where the layout writes that itself.
+    const page = (label?: string) =>
+      exportLayout({
+        resource: FILM,
+        parts: [
+          { part: "Label", props: { as: "h2", ...(label && { label }) } },
+          { part: "Body" },
+          { part: "Items" },
+        ],
+        formats: ["html"],
+      });
+    const headed = page("The harbor in winter");
+    if (!headed.ok) throw new Error(JSON.stringify(headed.issues));
+    expect(headed.files[0].content).toContain(
+      "<title>The harbor in winter</title>",
     );
-    expect(answer.notes).toEqual([
-      expect.objectContaining({ level: "note", at: "title" }),
-    ]);
+    expect(page().ok).toBe(false);
   });
 
   it("notes a page with nothing on it to say what it shows, where a layout leaves its title out", () => {
@@ -307,7 +326,7 @@ describe("exportLayout", () => {
   });
 
   it("moves a layout's styles to the stylesheet, by class, where one is asked for", () => {
-    const answer = exported(STYLED);
+    const answer = exported({ ...STYLED, title: "A film" });
     const css = fileOf(answer, STYLESHEET).content;
     expect(css).toContain(
       ".clover-layout-div {\n  display: flex;\n  gap: 1rem;\n  flex-wrap: wrap;\n}",
@@ -427,6 +446,7 @@ describe("exportLayout", () => {
     const page = (template: string, more = {}) =>
       exported({
         resource: SERIES,
+        title: "A series of prints",
         viewer: { template },
         ...more,
         formats: ["html"],
@@ -736,8 +756,8 @@ describe("exportLayout", () => {
         ...composed.notes,
       ],
     });
-    // A page given no title has none in its file, which says so again as it comes back.
-    const untitled = exported(STYLED);
+    // A layout exported with no title, and so no page, has none in its file.
+    const untitled = exported({ ...STYLED, formats: ["json"] });
     expect(
       JSON.parse(fileOf(untitled, "clover-layout.json").content),
     ).not.toHaveProperty("title");
@@ -1048,6 +1068,7 @@ describe("a resource given as JSON, in files that run long", () => {
   it("says it is the layout's own words, where they are what is long", () => {
     // A story told whole, of a resource given by its address: nothing to publish.
     const told = (passages: number) => ({
+      title: "How the wave was made",
       resource: "https://example.org/great-wave/manifest.json",
       parts: [
         { part: "Label", props: { as: "h2" } },

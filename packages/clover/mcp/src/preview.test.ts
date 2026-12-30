@@ -19,7 +19,6 @@ import {
 } from "./engine";
 import { RETRIEVED } from "./iiif";
 import {
-  CONVERSATION_LABEL,
   CONVERSATION_PAGE,
   MOST_ANNOTATIONS,
   MOST_SIZED,
@@ -211,6 +210,7 @@ describe("the tool, as a server lists it", () => {
     expect(described.map(([at]) => at)).toEqual([
       "resource",
       "resources",
+      "title",
       "needs",
       "search",
       "layout",
@@ -1259,7 +1259,7 @@ describe("a layout fitted to the question", () => {
     expect(made).toMatchObject({
       id: CONVERSATION_COLLECTION,
       type: "Collection",
-      label: { en: [CONVERSATION_LABEL] },
+      label: { en: ["Item 1; Item 2 +3"] },
     });
     expect(made.items.map(({ id }: { id: string }) => id)).toEqual(MANY);
     expect(made.items[1]).toEqual({
@@ -1930,7 +1930,7 @@ describe("a story, shown in the conversation", () => {
  */
 describe("what a call gives that goes unread", () => {
   const TAKES =
-    "`clover_preview_layout` takes `resource`, `resources`, `needs`, `search`, `layout`, `at`, `annotations`, `compare` and `styling`, and nothing else.";
+    "`clover_preview_layout` takes `resource`, `resources`, `title`, `needs`, `search`, `layout`, `at`, `annotations`, `compare` and `styling`, and nothing else.";
   /** What is said of a call that is refused, with nothing read for it. */
   const refused = async (input: unknown) => {
     const fetch = answering();
@@ -1958,7 +1958,10 @@ describe("what a call gives that goes unread", () => {
         key,
         ' It goes in `styling`: { "theme": "dark", "accent": "#4e2a84", "font": "Georgia, serif" }.',
       ]),
-      ["title", " What is shown is titled by its resource's own label."],
+      [
+        "heading",
+        " What you show together is titled by `title`, and a resource by itself by its own label.",
+      ],
       ["annotation", " Did you mean `annotations`?"],
       ["query", ""],
     ])
@@ -2144,7 +2147,7 @@ describe("an answer, drawn in the resource", () => {
       "@context": "http://iiif.io/api/presentation/3/context.json",
       id: CONVERSATION_PAGE,
       type: "AnnotationPage",
-      label: { en: [CONVERSATION_LABEL] },
+      label: { none: ["Hess is led out of the dock +1"] },
       items: [
         {
           id: `${CONVERSATION_PAGE}:1`,
@@ -2189,7 +2192,7 @@ describe("an answer, drawn in the resource", () => {
     ]);
     expect(previewed.answer).toMatchObject({
       opensAt: { canvas: 1, region: [120, 80, 200, 180], time: [42, 50] },
-      annotations: { added: 2, listedUnder: CONVERSATION_LABEL },
+      annotations: { added: 2, listedUnder: "Hess is led out of the dock +1" },
     });
     expect(previewed.answer.notes).toEqual([
       "Opens at the first annotation, picked, and goes to each in turn.",
@@ -2250,7 +2253,7 @@ describe("an answer, drawn in the resource", () => {
     expect(given[0]).toMatchObject({
       id: CONVERSATION_PAGE,
       type: "AnnotationPage",
-      label: { en: [CONVERSATION_LABEL] },
+      label: { none: ["A page"] },
       items: [{ body: { value: "A page." }, target: PAGE }],
     });
     expect(at.answer.opensAt).toEqual({ canvas: 1, time: [42] });
@@ -3098,7 +3101,7 @@ describe("a resource given whole, as JSON, made or reshaped in the conversation"
     const [page] = JSON.parse(viewer.attrs!.annotations);
     expect(page).toMatchObject({
       id: CONVERSATION_PAGE,
-      label: { en: [CONVERSATION_LABEL] },
+      label: { none: ["A page +1"] },
       items: [
         { body: { value: "A page." }, target: PAGE },
         { body: { value: "The video." }, target: `${VIDEO}#t=42` },
@@ -3106,7 +3109,7 @@ describe("a resource given whole, as JSON, made or reshaped in the conversation"
     });
     expect(previewed.answer).toMatchObject({
       opensAt: { canvas: 2 },
-      annotations: { added: 2, listedUnder: CONVERSATION_LABEL },
+      annotations: { added: 2, listedUnder: "A page +1" },
     });
     expect(previewed.answer.notes).toEqual([
       "Opens at the first annotation with a place of its own.",
