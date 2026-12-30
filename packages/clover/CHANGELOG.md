@@ -11,6 +11,22 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **A film's captions stay clear of the labels over its seek bar.** Pointed at or pressed,
+  an annotation's mark on the seek bar opened its label over the captions, and over the
+  very words it repeats (nulib-ds/clover#573). The captions stay above it now, as they do
+  above a chapter's. While its words are up as a caption, the label gives its time alone,
+  and an annotation that follows the picture waits to show its words there while its mark
+  shows them. Where several share a mark, Previous and Next stay where they were pressed,
+  and a label left open by a press goes as the pointer comes to the seek bar. Nothing to
+  change.
+- **A place among several ("1 / 2") is level with its arrows** in Contents, in the list of
+  places a content state names, and at a mark on a seek bar.
+- A `Timeline` loads 0.2 kB more to first view, gzipped, and `base.css` is 0.1 kB larger.
+  Budgets raised to the next 50 B over what is measured (`build/size-budget.json`): a
+  `Timeline` to first view 60,550 B gzip, and `base.css` 20,550.
+
 ## [4.18.1] - 2026-12-28
 
 ### Added

@@ -21,6 +21,7 @@ import {
 } from "./seekGaps";
 import { placeMenu } from "./placeMenu";
 import type { SeekMark } from "./SeekMarks";
+import { keepCaptionsOver } from "./captionsOver";
 import type { CloverRequest } from "../../../core/request";
 import { imageSource } from "../../../core/thumbnail";
 import { useLoaded } from "../../../hooks/useLoaded";
@@ -82,6 +83,8 @@ interface TransportProps {
   marks?: SeekMark[];
   /** The annotation picked, by its `id`. */
   selectedMark?: string | null;
+  /** Those whose words are up as captions, by `id`: their marks give their time alone. */
+  captionedMarks?: string[];
   onMarkSelect?: (id: string) => void;
   onMarkActivate?: (id: string | null) => void;
 }
@@ -389,6 +392,7 @@ const Transport: React.FC<TransportProps> = ({
   fill,
   marks = [],
   selectedMark,
+  captionedMarks,
   onMarkSelect,
   onMarkActivate,
 }) => {
@@ -443,31 +447,12 @@ const Transport: React.FC<TransportProps> = ({
       : chapters.findIndex(
           (each) => each.id !== undefined && each.id === highlightedChapter,
         );
-  /*
-   * While the popover shows, the caption cues stay above it: how far its top is from the
-   * figure's foot, `--clover-transport-preview-top`, which the captions keep their foot
-   * over (`MediaBody.css`). Taken from the popover alone, so a cue's own glide never
-   * skews it; measured as it shows, and again if it wraps.
-   */
+  // While the popover shows, the caption cues stay above it (`keepCaptionsOver`).
   const seekArea = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const area = seekArea.current;
-    const figure = area?.closest<HTMLElement>(".clover-canvas");
     const tip = area && previewed >= 0 ? tipIn(area) : null;
-    if (!figure || !tip) return;
-    const top = "--clover-transport-preview-top";
-    const place = () =>
-      figure.style.setProperty(
-        top,
-        `${figure.getBoundingClientRect().bottom - tip.getBoundingClientRect().top}px`,
-      );
-    place();
-    const observer = new ResizeObserver(place);
-    observer.observe(tip);
-    return () => {
-      observer.disconnect();
-      figure.style.removeProperty(top);
-    };
+    return keepCaptionsOver("--clover-transport-preview-top", tip ? [tip] : []);
   }, [previewed]);
   // Where a chapter lies along the bar, in percent of the thumb's travel (`alongBar`).
   const along = (index: number) => {
@@ -578,6 +563,8 @@ const Transport: React.FC<TransportProps> = ({
               marks={marks}
               duration={duration}
               selected={selectedMark}
+              captioned={captionedMarks}
+              onBar={pointing}
               onSelect={onMarkSelect}
               onActivate={onMarkActivate}
             />
