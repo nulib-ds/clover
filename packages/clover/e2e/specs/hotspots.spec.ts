@@ -810,6 +810,43 @@ test.describe("Hotspots", () => {
   });
 
   /*
+   * An annotation's words are on the buttons' own fill, in their glyph color, on a light
+   * page and a dark one (Mat, 2026-12-30: "make it so annotation text background always
+   * matches the button background in canvas"), and are read at 4.5:1 (WCAG 1.4.3).
+   */
+  test("sets an annotation's words on the buttons' own fill, on a dark page too (WCAG 1.4.3)", async ({
+    page,
+  }) => {
+    await open(page, [["Fountain", "xywh=200,200,400,300"]]);
+    await radio(page, "Fountain").focus();
+    const tip = tipOf(hotspot(page, "Fountain"));
+    await expect.poll(seen(tip)).toBe(true);
+    const button = page.locator(".clover-canvas-button").first();
+    const colors = async () => ({
+      ...(await tip.evaluate((element) => ({
+        fill: getComputedStyle(element).backgroundColor,
+        words: getComputedStyle(element).color,
+        ground: getComputedStyle(element)
+          .getPropertyValue("--clover-color-secondary")
+          .trim(),
+      }))),
+      button: await button.evaluate(
+        (element) => getComputedStyle(element).backgroundColor,
+      ),
+    });
+    const light = await colors();
+    expect(light.fill).toBe(light.button);
+    expect(ratio(light.words, light.fill)).toBeGreaterThanOrEqual(4.5);
+
+    await page.addStyleTag({
+      content:
+        ":root { --clover-color-primary: #edeef0; --clover-color-secondary: #111113; }",
+    });
+    await expect.poll(async () => (await colors()).ground).toBe("#111113");
+    expect(await colors()).toEqual({ ...light, ground: "#111113" });
+  });
+
+  /*
    * The picked one names itself without the pointer on it, until the reader lets it go:
    * by Escape (WCAG 2.1.1), or a click off every hotspot, which does nothing more. The
    * next click, with nothing picked, zooms as ever.

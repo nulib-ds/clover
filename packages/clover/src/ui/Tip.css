@@ -4,6 +4,8 @@
  * control along the top of what it sits on; beside a split's handle, at its grip; at
  * either end of a row, lined up with the control's outer edge so it stays inside the
  * Body; and toward the middle of the Body from a hotspot (`Canvas/Annotations.css`).
+ * An annotation's words over the Canvas, at a hotspot or a mark on the seek bar
+ * (`Canvas/media/Transport.css`), are on the controls' fill instead.
  *
  * Then, each time it shows, `ui/Tip.tsx` measures it against what clips it (the Body, a
  * scrolling panel, the window): where it would pass an edge, it wraps to the room there
