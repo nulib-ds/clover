@@ -415,6 +415,25 @@ const PREVIEWS: State[] = [
     },
   },
   {
+    name: "annotations that answer, over what the record says",
+    asked: {
+      preview: {
+        resource: LOCAL_BOOK,
+        needs: ["who made it and when"],
+        annotations: [
+          { text: ANNOTATED, canvas: 2 },
+          { text: "The title page.", canvas: 3 },
+        ],
+      },
+    },
+    ready: async (page) => {
+      await shown(page);
+      await expect(
+        app(page).locator(".clover-annotations-text", { hasText: ANNOTATED }),
+      ).toBeVisible();
+    },
+  },
+  {
     name: "that annotation in a frame 320 pixels wide",
     asked: {
       preview: {

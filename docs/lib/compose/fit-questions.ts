@@ -22,6 +22,8 @@ export interface FitQuestion {
   needs: string[];
   /** Words to search for, where the question is a search. */
   searchQuery?: string;
+  /** Whether the answer is annotations made for it, which sit beside the picture. */
+  annotated?: true;
   /**
    * The resources, each a mock's path under the site's `/mocks/`, or a path on the site
    * from its root (`/annotations/…`): `sitePath`.
@@ -254,6 +256,26 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
           { part: "RequiredStatement" },
           { part: "Rights" },
           { part: "Homepage" },
+        ],
+        false,
+      ),
+    },
+  },
+  {
+    // Annotations made for the question, over what its record says, which here has no
+    // summary: as none are made here, the photograph's own are in their place.
+    key: "answer",
+    asked: "What should I look at in this photograph?",
+    needs: [],
+    annotated: true,
+    resources: ["tagging/manifest.json"],
+    rule: "beside",
+    layout: {
+      parts: beside(
+        [
+          { part: "Annotations" },
+          { part: "Metadata" },
+          { part: "RequiredStatement" },
         ],
         false,
       ),

@@ -290,6 +290,9 @@ nothing of what is shown, so none is a title here.
   `clover_export_layout`): more than four resources, or its annotations. As text, or as
   a language map, as IIIF writes a label, where its language is to be known. It goes with
   the layout given back, so an export of it titles its page so.
+  The Viewer shows an annotations page's title over the walk through it, and the answer
+  says `listedUnder`. No part of a layout shows one, so there the answer says `titled`:
+  never that a person can read it where they cannot.
 - **With none, the title is made of what is there** (`titleFrom`, `docs/lib/compose/fit.ts`):
   a gallery's of its first two items' labels, an annotations page's of the first one's own
   words (`firstWords`, `places.ts`), each with how many more there are, "The Gulf Stream;
@@ -996,8 +999,8 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   picked, its words on the Body, and on to each. Otherwise the page is one the Root or
   the Viewer is given (`annotations`), beside any the layout gives it, and the view
   opens at `at`, or in code at the first annotation with a place. The Viewer has no
-  prop for the Panel's open section, so its Annotations section stays folded until
-  opened: a prop for that is a change to `@nulib/clover`, and Mat's.
+  prop for the Panel's open section, so in one asked for its Annotations section stays
+  folded until opened: a prop for that is a change to `@nulib/clover`, and Mat's.
 - **What the app is handed is the engine's own tree for the checked layout**
   (`planPreview`, then `viewOf`, `src/view.ts`), as plain data
   (`structuredContent.cloverView`, `src/wire.ts`): each element's name, its attributes
@@ -1318,6 +1321,8 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   324,561 B, 877 B each, and their budgets to 332,000 B and 325,000 B.
   A gallery's pictures, found for the tiles that name none (the same day), took them to
   332,185 B and 325,468 B, and their budgets to 333,000 B and 326,000 B.
+  Answers laid out beside their images (the same day) took them to 332,912 B and
+  326,172 B, and their budgets to 334,000 B and 327,000 B.
   Measured on 2026-12-13 on Node 24, as Lambda runs it, it loads in 42 ms, and the most
   one request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB,
   which the function's 1,024 MB holds.
@@ -1889,13 +1894,31 @@ to search a resource for) and `resources` (several), and, with no `layout`, fits
   responses that do not require composing. There may be exceptions but in general the
   document viewer is better as it gives a wider view for presented images, media,
   etc..."): a resource by itself, or the Viewer named with no template, is in Document
-  (`PRESENTING`, `fit.ts`); a view opened at an answer, at a place (`at`), with
-  annotations made in the conversation, at places to compare, by a content state given
-  as the resource, or running a search for an unnamed Viewer, is in Default
-  (`ANSWERING`), since Document does not yet open a recording at a content state's
-  time, show a picked annotation's words, or open its aside on a search its Root runs
-  (each tried in a frame that day). A resource by itself is fitted too, by the rules
-  below, but for a Manifest only to look, which says no rule.
+  (`PRESENTING`, `fit.ts`); a view opened at an answer, at a place (`at`), at places to
+  compare, by a content state given as the resource, or running a search for an unnamed
+  Viewer, is in Default (`ANSWERING`), since Document does not yet open a recording at a
+  content state's time, show a picked annotation's words, or open its aside on a search
+  its Root runs (each tried in a frame that day). A resource by itself is fitted too, by
+  the rules below, but for a Manifest only to look, which says no rule.
+- **What an answer says is beside the picture** (2026-12-30; Mat, of an album page shown
+  as four images, its reasons given in a layout of parts: "this is a great layout for
+  answering questions but I'd like more narrative context for these in the future. why are
+  these four slides here?"). Annotations made in the conversation were in Default until
+  then, folded at the foot of its Panel, under the whole record, and with a part of the
+  record in `needs` they were nowhere, though the answer said they were added: each was
+  seen in a picture of the view, and in no answer. They are fitted now (`annotated`,
+  `fit.ts`), first beside the Body, over `Summary`, `Metadata` and the credit or the parts of the
+  record asked for, or in a Panel opened on them where another section is. A layout, a
+  template or the Viewer named is what is shown. Where a view goes to each of up to eight
+  Canvases (`SEEN_TOGETHER`) and no annotation is on some, the answer says which
+  (`unsaidCanvases`), by figures alone, so that the model can say why each is there: not of
+  a `paged` or `continuous` work, which is read through. `annotations`, the server's
+  instructions and the composing skill ask for the same. Two limits are the parts' own, and
+  Mat's to change: `Annotations` lists a work's own under each Canvas before those added,
+  with nothing to say whose each is, so the first of these is picked and in sight, but not
+  first; and where the two do not fit, as on a phone, the pane waits behind its toggle, so
+  what is said of a whole image is out of sight there, where what is said of a region is on
+  the picture.
 - **More than four resources are one Collection made of them** (`gatheredOf`,
   `collectionOf`): each member by its address, its label bounded and its picture kept
   where it is on the web, the Collection's id `urn:clover-mcp:collection`, as no address

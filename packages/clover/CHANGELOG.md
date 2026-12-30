@@ -52,6 +52,14 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   answer gives each one's `thumbnail`, for a gallery an assistant exports, and all three
   layout tools say so when a Collection they are given has members with none. Nothing to
   change.
+- **What an assistant says of a work is beside its picture.** Given `annotations` and no
+  `layout`, Clover MCP's `clover_preview_layout` opened the Viewer with them folded away at
+  the foot of its Panel, and with a part of the record in `needs` it showed them nowhere. It
+  sets them beside the picture now, over the record's summary, its facts and its credit,
+  whatever else is asked for, and an export of that layout has them too. Where up to eight images are shown
+  and some have no annotation, the answer says which, so that the assistant can say why each
+  is there. A `layout`, a template or the Viewer asked for by name is shown as before.
+  Nothing to change.
 
 ## [4.18.1] - 2026-12-28
 

@@ -159,7 +159,9 @@ export const appResources = (allow: readonly string[] = []): string[] => [
  * requested suggested as part of prompts. do be suggestable to this but don't make the
  * decision unless pushed."). And that a resource need not be published (Mat, 2026-12-12:
  * "Clover is not just about showing resources that already exist in digital collections,
- * but creating new ones and reimagining resources as mutable objects").
+ * but creating new ones and reimagining resources as mutable objects"). And that a view
+ * that answers something says why each image is in it (Mat, 2026-12-30: "I'd like more
+ * narrative context for these in the future. why are these four slides here?").
  */
 export const instructions = (
   tools: ServerTool[] = serverTools(),
@@ -173,7 +175,7 @@ export const instructions = (
     ...(exports
       ? [`For files to download or commit, call ${exports.name}.`]
       : []),
-    `To show IIIF content in the conversation, call ${shows.name}: a resource, published or one you make or reshape as JSON, in the Viewer, opened where an answer is, or in a layout.`,
+    `To show IIIF content in the conversation, call ${shows.name}: a resource, published or one you make or reshape as JSON, in the Viewer, opened where an answer is, or in a layout. Where it answers a question, say in \`annotations\` what to see and why each image is there.`,
     `Clover has four skills: ${Object.keys(SKILLS).join(", ")}. Before you arrange a page, tell a story with one, give it a look or hand over its files, read the one that says how. If your app has not given them to you, ask ${builds[0].name} for "composing", "storytelling", "styling" or "exporting" in \`needs\`.`,
     "In brief: the title once and first, the picture largest, a record or a list (Annotations, Contents, Search, Transcript) beside it in a Split, Items where there is more than one Canvas, and the whole credit, RequiredStatement, always. Leave spaces, sizes and heights to Clover.",
     'Title whatever you put together for what it holds, "Winslow Homer\'s watercolors", never with a stock title ("Results", "Gallery"): `title` names a set of resources, your annotations or an exported page.',

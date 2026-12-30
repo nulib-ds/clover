@@ -79,6 +79,11 @@ import { TELLING } from "docs/lib/compose/skills";
  * - What its record says, asked for (its details, its summary, who made it and when): the
  *   same, the record's parts in that pane, as text (`recordOf`); with any of the parts
  *   above, the Panel, whose About says it.
+ * - Annotations made to answer the question (`annotated`; Mat, 2026-12-30, of a page's four
+ *   images: "this is a great layout for answering questions but I'd like more narrative
+ *   context … why are these four slides here?"): the same, those in that pane first, each
+ *   under its Canvas, then its record's summary, which an answer is checked against, its
+ *   facts and its credit, or what of the record was asked for. With any of the parts above, the Panel, opened on them.
  * - A book of many pages to read: the Document template.
  * - Anything else, only to look: the Viewer in its Document template (`PRESENTING`), as
  *   the Viewer named alone is too, but where it opens at an answer (a place it is given,
@@ -112,6 +117,11 @@ export interface FitInput {
    * resource otherwise in Document (`PRESENTING`).
    */
   answering?: boolean;
+  /**
+   * Whether the call makes annotations of its own for the resource: they are the answer,
+   * so they are beside the picture, over what its record says, and never folded under it.
+   */
+  annotated?: boolean;
 }
 
 /** Which rule a layout was fitted by. */
@@ -149,6 +159,9 @@ export type Fitted =
   | { ok: false; says: string };
 
 const isSide = (name: string): name is Side => name in SIDES;
+
+/** The side the annotations made for a question are beside the Body by (`annotated`). */
+const MADE: Side = "annotations";
 
 /**
  * What a resource lacks, in words, for a need it cannot meet: each capability `hasOf`
@@ -369,6 +382,7 @@ export function fit({
   searchQuery,
   level = 2,
   answering = false,
+  annotated = false,
 }: FitInput): Fitted {
   if (!structures.length)
     return { ok: false, says: "A layout is fitted to a resource: give one." };
@@ -415,6 +429,7 @@ export function fit({
           ?.evidence
       : undefined);
   const has = (capability: string) =>
+    (annotated && capability === MADE) ||
     structures.every((_, at) => evidenceOf(at, capability) !== undefined);
   const lacks = (capability: string) =>
     several > 1
@@ -607,7 +622,11 @@ export function fit({
   }
 
   // What is asked for beside the Body, which every resource has: another is said, not drawn.
-  const met = sides.filter(has);
+  // Annotations made for the question come first.
+  const met = [
+    ...(annotated ? [MADE] : []),
+    ...sides.filter((side) => has(side) && !(annotated && side === MADE)),
+  ];
   const run =
     query && met.includes("search") ? { searchQuery: query } : undefined;
   /*
@@ -624,8 +643,13 @@ export function fit({
   };
   const notes: string[] = [];
   const names = met.map((side) => SIDES[side].part);
+  // Annotations made for the question, and nothing else asked for beside the Body but what
+  // its record says, which goes under them: its summary, as whoever keeps the work says it,
+  // and its facts, where nothing of it is named.
+  const answers = annotated && met.length === 1 && !panel && !about;
+  if (answers && !record.size) record.add("Summary").add("Metadata");
   // What its record says, as text of its own, or in the Panel's About with what else is there.
-  if (record.size && (met.length || panel || about)) panel = true;
+  if (record.size && !answers && (met.length || panel || about)) panel = true;
   const says =
     panel || !record.size
       ? []
@@ -638,16 +662,25 @@ export function fit({
   const under = items && says.length > 0 && strip ? "strip" : items;
   const beside = met.length > 0 || panel || says.length > 0;
   const reading =
-    !panel && structures.every((structure) => isReading(met, structure));
-  const side = says.length ? says : sideOf(met, { panel });
+    !panel &&
+    !annotated &&
+    structures.every((structure) => isReading(met, structure));
+  const side = answers
+    ? [...sideOf(met), ...says]
+    : says.length
+      ? says
+      : sideOf(met, { panel });
   // Where a Panel of them opens: the first asked for, but Search where the layout searches.
   const searches = run !== undefined && names[0] !== SIDES.search.part;
   const opensOn = searches ? OPENED_BY_SEARCH : names[0];
+  const recordSaid = `what its record says (${listed(partNames(says))})`;
   const sideSaid = panel
     ? `the Panel${met.length ? `, opened on ${opensOn}` : ""}`
-    : says.length
-      ? `what its record says (${listed(partNames(says))})`
-      : listed(names);
+    : answers
+      ? `the annotations given${says.length ? `, over ${recordSaid}` : ""}`
+      : says.length
+        ? recordSaid
+        : listed(names);
   if (met.length > 1 && !panel)
     notes.push(
       `A Panel holds ${listed(names)}, a section each, opened on ${opensOn}${
@@ -885,7 +918,8 @@ export function fit({
       { viewer: { template: "Gallery" } },
     );
 
-  // What was asked for beside the Body, which it has.
+  // What was asked for beside the Body, which it has, or the annotations made for it.
+  const found = annotated ? met.filter((each) => each !== MADE) : met;
   if (beside)
     return done(
       "beside",
@@ -894,8 +928,8 @@ export function fit({
           ? `, with Items ${under === "strip" ? "" : "as a pager "}under the Body`
           : ""
       }${
-        met.length
-          ? `: it has ${met.map((each) => evidenceOf(0, each)).join("; ")}`
+        found.length
+          ? `: it has ${found.map((each) => evidenceOf(0, each)).join("; ")}`
           : ""
       }`,
       {

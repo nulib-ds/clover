@@ -268,7 +268,8 @@ export async function shownOf(
     return show(resource ? { ...given, resource } : given);
   }
 
-  // An answer opens the Viewer in Default; a resource presented, in Document.
+  // An answer is fitted to the annotations made for it, which are beside the Body; a
+  // resource presented is in Document.
   const answering = Boolean(call.annotations?.length);
   const alone =
     Boolean(resource) && !call.needs && call.search === undefined && !answering;
@@ -277,8 +278,15 @@ export async function shownOf(
     level,
   );
 
-  // A layout fitted to what is asked, or to what a resource asked for alone is.
-  if (call.needs || call.search !== undefined || several || alone) {
+  // A layout fitted to what is asked, to the annotations that answer it, or to what a
+  // resource asked for alone is.
+  if (
+    call.needs ||
+    call.search !== undefined ||
+    several ||
+    alone ||
+    answering
+  ) {
     const list = several ?? [resource!];
     const jsons = await Promise.all(
       list.map((each) => (made && each === resource ? made : read(each))),
@@ -299,6 +307,7 @@ export async function shownOf(
       places: 0,
       searchQuery: call.search,
       answering,
+      annotated: answering,
       level,
     });
     if (!result.ok) return { ok: false, says: result.says };

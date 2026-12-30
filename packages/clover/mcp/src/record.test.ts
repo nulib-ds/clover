@@ -438,7 +438,7 @@ describe("What the service records", () => {
       outcome: "ok",
       resources: 1,
       json: 1,
-      layout: "viewer",
+      layout: "beside",
       shown: true,
       at: true,
       annotations: 1,

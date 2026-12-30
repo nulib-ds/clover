@@ -53,7 +53,7 @@ const shown = async (input: Record<string, unknown>) => {
   const [{ attrs }] = previewed.view!.elements;
   return {
     answer: previewed.answer as {
-      annotations?: { listedUnder: string };
+      annotations?: { titled?: string; listedUnder?: string };
       layout?: { title?: string };
       notes: string[];
     },
@@ -103,18 +103,25 @@ describe("a gallery made of resources", () => {
 });
 
 describe("annotations made in the conversation", () => {
-  it("are listed under the call's title", async () => {
+  it("are titled by the call", async () => {
     const title = "What threatens the boat";
     const { answer, label } = await noted({ title });
     expect(label).toEqual({ none: [title] });
-    expect(answer.annotations).toEqual({ added: 2, listedUnder: title });
+    expect(answer.annotations).toEqual({ added: 2, titled: title });
     expect(answer.layout?.title).toBe(title);
   });
 
-  it("are listed under their own words where the call gives none", async () => {
+  it("are said to be listed under it only in the Viewer, which shows it", async () => {
+    const title = "What threatens the boat";
+    const { answer, label } = await noted({ title, needs: ["the viewer"] });
+    expect(label).toEqual({ none: [title] });
+    expect(answer.annotations).toEqual({ added: 2, listedUnder: title });
+  });
+
+  it("are titled by their own words where the call gives none", async () => {
     const { answer, label } = await noted();
     expect(label).toEqual({ none: ["Sharks circle the boat +1"] });
-    expect(answer.annotations?.listedUnder).toBe("Sharks circle the boat +1");
+    expect(answer.annotations?.titled).toBe("Sharks circle the boat +1");
     // Never by the resource's label, a publisher's words, which the answer would hold.
     expect(JSON.stringify(answer)).not.toContain(SEA[0]);
   });
