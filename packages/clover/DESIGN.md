@@ -315,18 +315,24 @@ Worked examples, from the top of the Viewer down:
   (`--clover-canvas-controls-inset`, `m` on a small screen), with its buttons `xs` apart.
   Each is one `--clover-control`. An image's placeholder toggle takes a control's place in
   the cluster, `xs` from the next; a recording's is Play, `2xl` across, in the middle of
-  its still. A PDF's cluster starts with the page's place ("3 / 137"), on the controls' own
-  fill: as tall as they are, and as wide as its widest, so nothing beside it moves as the
-  pages pass. A row with no room for it leaves it out whole.
+  its still.
 - **A PDF**: its pages in one column, `s` apart, each as wide as the Body until it is zoomed.
   They start under the taller of its own row of controls and what the layout has at the
-  view's top start, and in Document's full viewer end above the way back and the pager,
-  `s` clear of each. Clover gives a page no look of its own: a link in it looks as the PDF
-  has it, its border or none, and a selection is the accent at 35%, the page's own words
-  showing through, as over the text in a picture. A picture that can't be read, or a page
-  that can't be painted, is said in the look of a Body's own note
-  (`BodyUnloadable`), `xs` under its page or, where the picture was the whole page, over it, in
-  the middle of what is in view.
+  view's top start, and end above its seek bar, `s` clear of each. Clover gives a page no
+  look of its own: a link in it looks as the PDF has it, its border or none, and a selection
+  is the accent at 35%, the page's own words showing through, as over the text in a picture.
+  A picture that can't be read, or a page that can't be painted, is said in the look of a
+  Body's own note (`BodyUnloadable`), `xs` under its page or, where the picture was the whole
+  page, over it, in the middle of what is in view.
+- **A PDF's seek bar**: one pill over the view's foot, as tall as a control and on the
+  controls' own fill, as far in from the view's sides and foot as its controls are from its
+  top. In Document's full viewer it is over the way back and the pager, `s` clear. In it, `s`
+  apart: the page's place ("3 / 137"), in the room of its widest, so nothing beside it moves
+  as the pages pass; the rail; and a page back and on, `3xs` inside its edge. A bar with no
+  room for the place leaves it out whole. The rail is a recording's, in the controls' glyph
+  color at 75%. The page pointed at shows in a popover over its place on the rail, `s`
+  inside: its picture, `3xl` tall at the most and as wide as its own shape makes it, `xs`
+  over its name. In a short Body the picture is smaller, so the popover stays whole.
 - **The media bar**: `l` in from the Body's sides and bottom
   (`--clover-canvas-controls-inset`, `m` on a small screen), with `xl` of scrim above.
   The seek row is `xs` over the bar, since they are one control. The bar's controls are
@@ -425,6 +431,7 @@ The stylesheet's size is part of the design.
   | Rows and their lists | `Panel.css`        | annotations, Ranges, cues, search hits, places on the map (a Range's toggle takes their tint under the pointer)                   |
   | Disclosures          | `ui/Chevron.css`   | a section's button (a tab, or a box's heading), a Contents entry's toggle: their chevron and focus ring                           |
   | Fields               | `styles/scale.css` | a field pill's query (Search's and the Transcript's find), a Collection's menu                                                    |
+  | Sliders              | `ui/Rail.css`      | a recording's seek bar and volume, an animation's seek bar and a PDF's: the rail, the thumb and its focus ring                    |
   | Popovers             | `ui/Tip.css`       | every control that shows an icon alone (§7), the Canvas's hotspots, a split's handle                                              |
   | Pictures over words  | `ui/Tip.css`       | an annotation's image in a hotspot's popover, the Annotations list and the Canvas's menu (Cookbook 0377)                          |
   | Controls             | `Canvas.css`       | the Canvas's cluster, navigator, a placeholder's toggle, the media transport, its captions                                        |

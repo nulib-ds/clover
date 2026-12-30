@@ -188,8 +188,13 @@ for (const { where, open } of PLACES) {
       at = await focused();
     }
     expect(at.inItems).toBe(true);
-    expect(at.top).toBeGreaterThanOrEqual(0);
-    expect(at.bottom).toBeLessThanOrEqual(SHORT.height);
+    // WebKit scrolls to what is focused a moment after it takes focus.
+    await expect
+      .poll(async () => {
+        const { top, bottom } = await focused();
+        return top >= 0 && bottom <= SHORT.height;
+      })
+      .toBe(true);
   });
 }
 

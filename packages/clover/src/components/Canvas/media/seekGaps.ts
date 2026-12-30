@@ -72,3 +72,12 @@ export function seekShare(area: HTMLElement, clientX: number): number {
   if (!(travel > 0)) return 0;
   return Math.min(1, Math.max(0, (clientX - box.left - thumb / 2) / travel));
 }
+
+/** Whether keyboard focus is on a seek bar: where `:focus-visible` is unknown, not. */
+export function focusVisible(element: Element) {
+  try {
+    return element.matches(":focus-visible");
+  } catch {
+    return false;
+  }
+}

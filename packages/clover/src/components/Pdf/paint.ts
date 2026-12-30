@@ -181,6 +181,18 @@ export async function paintPage(
   }
 }
 
+/** A page's picture once more, small: `wide` pixels across. */
+export function smaller(picture: HTMLCanvasElement, wide: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = wide;
+  canvas.height = Math.round((wide * picture.height) / picture.width);
+  Object.assign(canvas.style, { display: "block", width: "100%" });
+  const context = canvas.getContext("2d")!;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
 /** Takes a canvas off the page, and its memory with it, which Safari is slow to collect. */
 export function discard(canvas: HTMLCanvasElement | undefined) {
   if (!canvas) return;

@@ -1,0 +1,168 @@
+/*
+ * A slider along a rail, written once (DESIGN.md §4, "Selectors"): a recording's seek bar and
+ * its volume, an animation's frames, and a PDF's pages. It loads with whichever of them comes
+ * first (`build/clover-sheets.mjs`).
+ */
+
+/*
+ * A slider's thumb and its rail's height, `xs`, a space of the scale (Mat, 2026-10-28).
+ * No specificity: a page sets its own on the bar.
+ */
+:where(.clover-canvas-transport, .clover-pdf-seek) {
+  --clover-transport-thumb: 12px;
+  --clover-transport-track: var(--clover-space-xs);
+}
+
+/*
+ * Range inputs, drawn as the Player's 4px rails in a 24px target (WCAG 2.5.8). The filled
+ * and buffered spans come from custom properties their bar writes, since no engine styles
+ * the "lower" half of a range in common.
+ *
+ * WebKit and Gecko pseudo-elements live in separate rules: a selector list naming one an
+ * engine does not know is dropped whole.
+ *
+ * Solid, with no edge (Mat, 2026-10-19): the rail is 65% white where nothing is loaded and
+ * 90% where it is, the thumb white. Over the scrim (60% black or more at the seek bar,
+ * `Transport.css`), on the lightest picture, that is 3.5:1, 5:1 and 5.7:1 (WCAG 1.4.11);
+ * a PDF's bar has colors of its own (`Pdf.css`). The filled span, in the accent, meets the
+ * rail at 3.5:1, and the thumb marks it.
+ */
+:where(.clover-canvas-transport, .clover-pdf-seek) input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: max(24px, var(--clover-space-l));
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+}
+
+:where(.clover-canvas-transport, .clover-pdf-seek)
+  input[type="range"]::-webkit-slider-runnable-track {
+  height: var(--clover-transport-track);
+  border-radius: var(--clover-radius, 3px);
+  background: linear-gradient(
+    to right,
+    var(--clover-color-accent, #0065c3) var(--clover-transport-progress, 0%),
+    rgb(255 255 255 / 90%) var(--clover-transport-progress, 0%),
+    rgb(255 255 255 / 90%) var(--clover-transport-loaded, 0%),
+    var(--clover-player-track, rgb(255 255 255 / 65%))
+      var(--clover-transport-loaded, 0%)
+  );
+  box-shadow: var(--clover-player-track-shadow, none);
+}
+
+:where(.clover-canvas-transport, .clover-pdf-seek)
+  input[type="range"]::-moz-range-track {
+  height: var(--clover-transport-track);
+  border-radius: var(--clover-radius, 3px);
+  background: linear-gradient(
+    to right,
+    var(--clover-color-accent, #0065c3) var(--clover-transport-progress, 0%),
+    rgb(255 255 255 / 90%) var(--clover-transport-progress, 0%),
+    rgb(255 255 255 / 90%) var(--clover-transport-loaded, 0%),
+    var(--clover-player-track, rgb(255 255 255 / 65%))
+      var(--clover-transport-loaded, 0%)
+  );
+  box-shadow: var(--clover-player-track-shadow, none);
+}
+
+:where(.clover-canvas-transport, .clover-pdf-seek)
+  input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--clover-transport-thumb);
+  height: var(--clover-transport-thumb);
+  margin-top: calc(
+    (var(--clover-transport-track) - var(--clover-transport-thumb)) / 2
+  );
+  border: none;
+  border-radius: var(--clover-radius-pill, 2rem);
+  background-color: var(--clover-player-text, #fff);
+}
+
+:where(.clover-canvas-transport, .clover-pdf-seek)
+  input[type="range"]::-moz-range-thumb {
+  width: var(--clover-transport-thumb);
+  height: var(--clover-transport-thumb);
+  border: none;
+  border-radius: var(--clover-radius-pill, 2rem);
+  background-color: var(--clover-player-text, #fff);
+}
+
+:where(.clover-canvas-transport, .clover-pdf-seek)
+  input[type="range"]:focus-visible {
+  outline: none;
+}
+
+:where(.clover-canvas-transport, .clover-pdf-seek)
+  input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 2px var(--clover-color-accent, #0065c3),
+    0 0 0 4px var(--clover-player-text, #fff),
+    0 0 0 6px rgb(0 0 0 / 60%);
+}
+
+:where(.clover-canvas-transport, .clover-pdf-seek)
+  input[type="range"]:focus-visible::-moz-range-thumb {
+  box-shadow:
+    0 0 0 2px var(--clover-color-accent, #0065c3),
+    0 0 0 4px var(--clover-player-text, #fff),
+    0 0 0 6px rgb(0 0 0 / 60%);
+}
+
+@media (forced-colors: active) {
+  /*
+   * The sliders are a gradient and a shadow, both of which forced colors drop, leaving
+   * nothing: drawn again here in system colors, a rail with its edge, the part played
+   * in Highlight, and the thumb in the text's color (WCAG 1.4.11).
+   */
+  :where(.clover-canvas-transport, .clover-pdf-seek) input[type="range"] {
+    forced-color-adjust: none;
+  }
+
+  :where(.clover-canvas-transport, .clover-pdf-seek)
+    input[type="range"]::-webkit-slider-runnable-track {
+    border: 1px solid CanvasText;
+    background: linear-gradient(
+      to right,
+      Highlight var(--clover-transport-progress, 0%),
+      Canvas var(--clover-transport-progress, 0%)
+    );
+    box-shadow: none;
+  }
+
+  :where(.clover-canvas-transport, .clover-pdf-seek)
+    input[type="range"]::-moz-range-track {
+    border: 1px solid CanvasText;
+    background: linear-gradient(
+      to right,
+      Highlight var(--clover-transport-progress, 0%),
+      Canvas var(--clover-transport-progress, 0%)
+    );
+    box-shadow: none;
+  }
+
+  /* Focused too: the input's outline marks focus here, not the thumb's ring. */
+  :where(.clover-canvas-transport, .clover-pdf-seek)
+    input[type="range"]::-webkit-slider-thumb,
+  :where(.clover-canvas-transport, .clover-pdf-seek)
+    input[type="range"]:focus-visible::-webkit-slider-thumb {
+    background-color: CanvasText;
+    box-shadow: 0 0 0 2px Canvas;
+  }
+
+  :where(.clover-canvas-transport, .clover-pdf-seek)
+    input[type="range"]::-moz-range-thumb,
+  :where(.clover-canvas-transport, .clover-pdf-seek)
+    input[type="range"]:focus-visible::-moz-range-thumb {
+    background-color: CanvasText;
+    box-shadow: 0 0 0 2px Canvas;
+  }
+
+  :where(.clover-canvas-transport, .clover-pdf-seek)
+    input[type="range"]:focus-visible {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+}

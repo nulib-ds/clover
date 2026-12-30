@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MOST, pageAt, pageName, wasThePage, zoomed } from "./place";
+import { MOST, pageAt, pageLabel, pageName, wasThePage, zoomed } from "./place";
 
 describe("zoomed", () => {
   it("goes in to more than five times the width a page opens at", () => {
@@ -28,6 +28,15 @@ describe("zoomed", () => {
 
   it("never comes in where the box has grown past where it was", () => {
     expect(zoomed(0.4, -1, 0.7)).toBe(0.4);
+  });
+});
+
+describe("pageLabel", () => {
+  it("is a page's own number, where that is not its place", () => {
+    expect(pageLabel(2, "iii")).toBe("iii");
+    expect(pageLabel(20, " 3 ")).toBe("3");
+    for (const none of ["3", " 3 ", "", "  ", null, undefined])
+      expect(pageLabel(2, none)).toBeUndefined();
   });
 });
 

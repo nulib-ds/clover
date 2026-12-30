@@ -11,7 +11,14 @@ import React, {
 import { TransportButton } from "./TransportButton";
 import { useBarHeight } from "./useBarHeight";
 import { type MediaController, formatTime } from "./useMediaController";
-import { alongBar, gapMask, gapsOf, lengthOnBar, seekShare } from "./seekGaps";
+import {
+  alongBar,
+  focusVisible,
+  gapMask,
+  gapsOf,
+  lengthOnBar,
+  seekShare,
+} from "./seekGaps";
 import { placeMenu } from "./placeMenu";
 import type { SeekMark } from "./SeekMarks";
 import type { CloverRequest } from "../../../core/request";
@@ -356,15 +363,6 @@ function TransportMenu({
 /** The popover an element holds itself, if it holds one. */
 const tipIn = (element: Element) =>
   element.querySelector<HTMLElement>(":scope > .clover-tip");
-
-/** Whether keyboard focus is on an element: where `:focus-visible` is unknown, not. */
-const focusVisible = (element: Element) => {
-  try {
-    return element.matches(":focus-visible");
-  } catch {
-    return false;
-  }
-};
 
 /**
  * Clover's own transport for a Canvas's video or sound, styled as the Player's bar:

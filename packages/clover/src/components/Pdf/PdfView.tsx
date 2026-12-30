@@ -11,6 +11,7 @@ import React, {
 import { OpenLink } from "./OpenLink";
 import { type PdfControlSet, PdfControls } from "./PdfControls";
 import { PdfPages, useColumn } from "./PdfPages";
+import { PdfSeek } from "./PdfSeek";
 import type { PdfColumn } from "./column";
 import { pdfTitle } from "./title";
 import { useDocument } from "./useDocument";
@@ -351,12 +352,24 @@ function PdfBody({
   const top = hasRow
     ? "calc(var(--clover-canvas-controls-inset, 0px) + max(var(--clover-canvas-controls-height, 0px), var(--clover-canvas-lead-height, 0px)) + var(--clover-space-s, 0px))"
     : 0;
+  // The last page and a link's foot end clear the same way of what lies over the view's
+  // foot: its seek bar, and under that what a layout has there (`--clover-canvas-foot-height`).
+  const hasSeek = Boolean(
+    config && column && column.count > 1 && !failed && !isCovered && !isHeld,
+  );
+  const foot =
+    "max(var(--clover-canvas-controls-inset, 6px), var(--clover-canvas-foot-height, 0px))";
+  const bottom = hasSeek
+    ? `calc(${foot} + var(--clover-control, 2.5rem) + var(--clover-space-s, 6px))`
+    : "var(--clover-canvas-foot-height, 0px)";
   const room = isHeld
     ? undefined
     : {
         paddingInline: 0,
         paddingBlockStart: top,
+        paddingBlockEnd: "var(--clover-pdf-foot)",
         scrollPaddingBlockStart: top,
+        scrollPaddingBlockEnd: "var(--clover-pdf-foot)",
       };
 
   return (
@@ -391,14 +404,17 @@ function PdfBody({
           forwardShortcut(event, host.current);
         }}
         // Geometry inline: the figure fills its box with or without the stylesheet.
-        style={{
-          position: "relative",
-          width: "100%",
-          height: "100%",
-          margin: 0,
-          overflow: "hidden",
-          isolation: "isolate",
-        }}
+        style={
+          {
+            position: "relative",
+            width: "100%",
+            height: "100%",
+            margin: 0,
+            overflow: "hidden",
+            isolation: "isolate",
+            "--clover-pdf-foot": bottom,
+          } as React.CSSProperties
+        }
       >
         <ExitFullscreen hidden={!exitShown} />
         {hasRow && (
@@ -438,6 +454,16 @@ function PdfBody({
           >
             {config && children}
           </PdfControls>
+        )}
+        {/* Before the pages, so it is met before all of their words. */}
+        {hasSeek && (
+          <PdfSeek
+            key={doc!.id}
+            instance={instance}
+            column={column!}
+            labels={labels}
+            foot={foot}
+          />
         )}
         <div
           ref={host}

@@ -1880,18 +1880,14 @@ button.clover-template-document-live-play:focus-visible {
 }
 
 /*
- * A PDF's last page ends clear of the way back and the pager over the view's foot, as its
- * first starts clear of the controls over its top (`PdfView`), and a link in it that takes
- * focus is never under them (WCAG 2.4.11).
+ * A PDF's seek bar is over the way back and the pager at the view's foot, and its last page
+ * ends clear of them all, as its first starts clear of the controls over its top
+ * (`PdfView`), so a link in it that takes focus is never under them (WCAG 2.4.11).
  */
-.clover-template-document-column[data-expanded]
-  .clover-pdf
-  > .clover-canvas-viewport {
-  --clover-template-document-foot: calc(
+.clover-template-document-column[data-expanded] .clover-pdf {
+  --clover-canvas-foot-height: calc(
     var(--clover-inset) + var(--clover-control) + var(--clover-space-s)
   );
-  padding-block-end: var(--clover-template-document-foot);
-  scroll-padding-block-end: var(--clover-template-document-foot);
 }
 
 /*

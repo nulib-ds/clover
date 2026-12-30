@@ -302,12 +302,17 @@ describe("the Body's frame, written by Canvas, by Scene and by a PDF's view", ()
   });
 
   // It scrolls its pages, where the others move what they draw: a finger and the arrow
-  // keys are the browser's own there.
+  // keys are the browser's own there. And it says how much of its foot is taken, for its
+  // last page to end clear of.
   it("is the same for a PDF, but that its view scrolls and is not moved", async () => {
     const canvas = await frameOf(VIEWS.Canvas);
     expect(await frameOf(VIEWS.PDF)).toEqual({
       ...canvas,
-      figure: { ...canvas.figure, navigable: "false" },
+      figure: {
+        ...canvas.figure,
+        navigable: "false",
+        style: `${canvas.figure.style} --clover-pdf-foot: var(--clover-canvas-foot-height, 0px);`,
+      },
       viewport: {
         ...canvas.viewport,
         style: ["absolute", RING_ROOM, "auto", "-1"],

@@ -26,12 +26,6 @@
     var(--clover-canvas-controls-inset);
   /* Controls, shown with the rest (`Canvas.css`): they tuck down, toward their edge. */
   --clover-controls-edge: 1;
-  /*
-   * A slider's thumb and its track's height, the seek bar's and the volume's alike: `xs`,
-   * a step of the scale (Mat, 2026-10-28).
-   */
-  --clover-transport-thumb: 12px;
-  --clover-transport-track: var(--clover-space-xs);
   user-select: none;
   /*
    * The room a menu has above its button, on the bar's last row: the Body
@@ -235,19 +229,7 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
 
 /* ── sliders ─────────────────────────────────────────────────────────────── */
 
-/*
- * Range inputs, drawn as the Player's 4px rails in a 24px target (WCAG 2.5.8). The filled
- * and buffered spans come from custom properties the transport writes, since no engine
- * styles the "lower" half of a range in common.
- *
- * WebKit and Gecko pseudo-elements live in separate rules: a selector list naming one an
- * engine does not know is dropped whole.
- *
- * Solid, with no edge (Mat, 2026-10-19): the rail is 65% white where nothing is loaded and
- * 90% where it is, the thumb white. Over the scrim (60% black or more at the seek bar,
- * above), on the lightest picture, that is 3.5:1, 5:1 and 5.7:1 (WCAG 1.4.11). The
- * played span, in the accent, meets the rail at 3.5:1, and the thumb marks it.
- */
+/* The rails themselves are `ui/Rail.css`'s, a PDF's seek bar's too. */
 .clover-canvas-transport-seek-area {
   position: relative;
   display: flex;
@@ -477,17 +459,6 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
   margin-top: var(--clover-space-xs);
 }
 
-.clover-canvas-transport input[type="range"] {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 100%;
-  height: max(24px, var(--clover-space-l));
-  margin: 0;
-  background: transparent;
-  cursor: pointer;
-  touch-action: none;
-}
-
 .clover-canvas-transport input.clover-canvas-transport-volume {
   width: var(--clover-space-2xl);
 }
@@ -505,73 +476,6 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
   .clover-canvas-transport-end {
     column-gap: var(--clover-space-xs);
   }
-}
-
-.clover-canvas-transport input[type="range"]::-webkit-slider-runnable-track {
-  height: var(--clover-transport-track);
-  border-radius: var(--clover-radius, 3px);
-  background: linear-gradient(
-    to right,
-    var(--clover-color-accent, #0065c3) var(--clover-transport-progress, 0%),
-    rgb(255 255 255 / 90%) var(--clover-transport-progress, 0%),
-    rgb(255 255 255 / 90%) var(--clover-transport-loaded, 0%),
-    var(--clover-player-track, rgb(255 255 255 / 65%))
-      var(--clover-transport-loaded, 0%)
-  );
-  box-shadow: var(--clover-player-track-shadow, none);
-}
-
-.clover-canvas-transport input[type="range"]::-moz-range-track {
-  height: var(--clover-transport-track);
-  border-radius: var(--clover-radius, 3px);
-  background: linear-gradient(
-    to right,
-    var(--clover-color-accent, #0065c3) var(--clover-transport-progress, 0%),
-    rgb(255 255 255 / 90%) var(--clover-transport-progress, 0%),
-    rgb(255 255 255 / 90%) var(--clover-transport-loaded, 0%),
-    var(--clover-player-track, rgb(255 255 255 / 65%))
-      var(--clover-transport-loaded, 0%)
-  );
-  box-shadow: var(--clover-player-track-shadow, none);
-}
-
-.clover-canvas-transport input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: var(--clover-transport-thumb);
-  height: var(--clover-transport-thumb);
-  margin-top: calc(
-    (var(--clover-transport-track) - var(--clover-transport-thumb)) / 2
-  );
-  border: none;
-  border-radius: var(--clover-radius-pill, 2rem);
-  background-color: var(--clover-player-text, #fff);
-}
-
-.clover-canvas-transport input[type="range"]::-moz-range-thumb {
-  width: var(--clover-transport-thumb);
-  height: var(--clover-transport-thumb);
-  border: none;
-  border-radius: var(--clover-radius-pill, 2rem);
-  background-color: var(--clover-player-text, #fff);
-}
-
-.clover-canvas-transport input[type="range"]:focus-visible {
-  outline: none;
-}
-
-.clover-canvas-transport
-  input[type="range"]:focus-visible::-webkit-slider-thumb {
-  box-shadow:
-    0 0 0 2px var(--clover-color-accent, #0065c3),
-    0 0 0 4px var(--clover-player-text, #fff),
-    0 0 0 6px rgb(0 0 0 / 60%);
-}
-
-.clover-canvas-transport input[type="range"]:focus-visible::-moz-range-thumb {
-  box-shadow:
-    0 0 0 2px var(--clover-color-accent, #0065c3),
-    0 0 0 4px var(--clover-player-text, #fff),
-    0 0 0 6px rgb(0 0 0 / 60%);
 }
 
 /* ── time ────────────────────────────────────────────────────────────────── */
@@ -796,54 +700,6 @@ button.clover-canvas-transport-time:focus-visible {
   /* Over `ui/Button.css`, which comes later with the same specificity. */
   .clover-canvas-transport button.clover-canvas-transport-button {
     border: 1px solid ButtonText;
-  }
-
-  /*
-   * The sliders are a gradient and a shadow, both of which forced colors drop, leaving
-   * nothing: drawn again here in system colors, a rail with its edge, the part played
-   * in Highlight, and the thumb in the text's color (WCAG 1.4.11).
-   */
-  .clover-canvas-transport input[type="range"] {
-    forced-color-adjust: none;
-  }
-
-  .clover-canvas-transport input[type="range"]::-webkit-slider-runnable-track {
-    border: 1px solid CanvasText;
-    background: linear-gradient(
-      to right,
-      Highlight var(--clover-transport-progress, 0%),
-      Canvas var(--clover-transport-progress, 0%)
-    );
-    box-shadow: none;
-  }
-
-  .clover-canvas-transport input[type="range"]::-moz-range-track {
-    border: 1px solid CanvasText;
-    background: linear-gradient(
-      to right,
-      Highlight var(--clover-transport-progress, 0%),
-      Canvas var(--clover-transport-progress, 0%)
-    );
-    box-shadow: none;
-  }
-
-  /* Focused too: the input's outline marks focus here, not the thumb's ring. */
-  .clover-canvas-transport input[type="range"]::-webkit-slider-thumb,
-  .clover-canvas-transport
-    input[type="range"]:focus-visible::-webkit-slider-thumb {
-    background-color: CanvasText;
-    box-shadow: 0 0 0 2px Canvas;
-  }
-
-  .clover-canvas-transport input[type="range"]::-moz-range-thumb,
-  .clover-canvas-transport input[type="range"]:focus-visible::-moz-range-thumb {
-    background-color: CanvasText;
-    box-shadow: 0 0 0 2px Canvas;
-  }
-
-  .clover-canvas-transport input[type="range"]:focus-visible {
-    outline: 2px solid CanvasText;
-    outline-offset: 2px;
   }
 
   .clover-canvas-transport-button:focus-visible {

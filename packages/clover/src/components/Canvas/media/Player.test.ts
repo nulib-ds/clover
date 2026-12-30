@@ -17,7 +17,13 @@ const uncommented = (path: string) =>
   readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
 const PLAYER = uncommented(resolve(__dirname, "Player.css"));
-const TRANSPORT = uncommented(resolve(__dirname, "Transport.css"));
+/** The bar, and the rail its sliders run along. */
+const TRANSPORT = [
+  resolve(__dirname, "Transport.css"),
+  resolve(SRC, "ui/Rail.css"),
+]
+  .map(uncommented)
+  .join("\n");
 
 function stylesheets(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -96,8 +102,11 @@ describe("a recording of sound's player", () => {
   });
 
   it("declares neither, so a page's value reaches the player and its transport alike", () => {
+    // But for a PDF's seek bar, which holds neither: its rail is in the bar's own colors.
+    const own = (css: string) =>
+      css.replace(/\.clover-pdf-seek \{[^}]*\}/g, "");
     const declaring = stylesheets(SRC).filter((path) =>
-      /--clover-player-(?:text|surface)\s*:/.test(uncommented(path)),
+      /--clover-player-(?:text|surface)\s*:/.test(own(uncommented(path))),
     );
     expect(declaring.map((path) => relative(SRC, path))).toEqual([]);
   });

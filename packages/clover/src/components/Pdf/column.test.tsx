@@ -881,6 +881,43 @@ describe("the place", () => {
     expect(box.scrollTop).toBe(300);
   });
 
+  it.each([
+    ["End", 11],
+    ["Home", 0],
+  ])(
+    "is where the %s key goes, though the browser drops its scroll before it moves",
+    async (key, page) => {
+      const { box, column, scroll } = await open(letters(12));
+      await scroll(4000);
+      await pass(REST);
+      fireEvent.keyDown(box, { key });
+      fireEvent(box, new Event("scrollend"));
+      await pass(REST);
+      const end = box.scrollHeight - box.clientHeight;
+      expect(box.scrollTop).toBe(key === "End" ? end : 0);
+      expect(column.now()).toMatchObject({ top: page, said: page });
+    },
+  );
+
+  it.each(["End", "Home"])(
+    "stays where it is after the %s key where that moves a caret, or the end of a selection",
+    async (key) => {
+      const { box, scroll } = await open(letters(12));
+      await scroll(4000);
+      await pass(REST);
+      // As with a caret in the page (F7): the browser scrolls nothing, and says nothing.
+      fireEvent.keyDown(box, { key });
+      await pass(REST);
+      expect(box.scrollTop).toBe(4000);
+      // With Shift, it can scroll to show where the selection now ends.
+      fireEvent.keyDown(box, { key, shiftKey: true });
+      await scroll(4040);
+      fireEvent(box, new Event("scrollend"));
+      await pass(REST);
+      expect(box.scrollTop).toBe(4040);
+    },
+  );
+
   it("says where a key goes, though it is pressed as the scroll before it comes to rest", async () => {
     const { box, column, scroll } = await open(letters(12));
     await pass(REST);
@@ -951,6 +988,53 @@ describe("the place", () => {
     expect(box.scrollTop).toBe(2 * 810);
   });
 
+  it.each([
+    ["its seek bar", "turnTo"],
+    ["a link", "goTo"],
+  ] as const)(
+    "is the page %s sends it to, though a scroll begun before goes on from there",
+    async (_, go) => {
+      const { column, box, scroll } = await open(letters(10));
+      await pass(REST);
+      const there = 6 * 810;
+      await scroll(4000, "key");
+      await act(async () => column[go](6));
+      // What is left of it, a frame at a time, and some the browser has yet to tell of.
+      for (const left of [188, 115, 41]) {
+        await scroll(there - left);
+        expect(box.scrollTop).toBe(there);
+        expect(column.now().top).toBe(6);
+        await pass(16);
+      }
+      const untold = (event: Event) => event.stopPropagation();
+      document.addEventListener("scroll", untold, true);
+      await scroll(there - 300);
+      document.removeEventListener("scroll", untold, true);
+      // A page read meanwhile doesn't take that for where someone has scrolled it.
+      await act(async () => column.sized());
+      await pass(REST);
+      expect(box.scrollTop).toBe(there);
+
+      // Whoever scrolls it then has it, by any means once it rests.
+      for (const by of ["wheel", "key"] as const) {
+        await act(async () => column[go](6));
+        await scroll(3 * 810, by);
+        expect(column.now().top).toBe(3);
+        await pass(REST);
+        expect(box.scrollTop).toBe(3 * 810);
+      }
+      // Sent where it is, too, which scrolls nothing.
+      for (let times = 0; times < 2; times++) {
+        await act(async () => column[go](6));
+        await pass(REST);
+      }
+      await scroll(2 * 810);
+      await pass(REST);
+      expect(box.scrollTop).toBe(2 * 810);
+      expect(column.now().top).toBe(2);
+    },
+  );
+
   it("is not the end once it is zoomed, though End was pressed as it showed whole", async () => {
     layout.size.height = 1000;
     const { box, column } = await open(letters(1));
@@ -982,6 +1066,191 @@ describe("the place", () => {
     expect(column.now().top).toBe(3);
     await scroll(box.scrollHeight - box.clientHeight - 200);
     expect(column.now().top).toBeLessThan(3);
+  });
+});
+
+describe("sent to a page by its seek bar", () => {
+  it("has it at its top, and leaves focus where it was", async () => {
+    const { column, under } = await open(letters(10));
+    await pass(REST);
+    await act(async () => column.turnTo(6));
+    await pass(REST);
+    expect(under(6)).toBe(0);
+    expect(column.now().top).toBe(6);
+    expect(column.now().said).toBeUndefined();
+    expect(document.body).toHaveFocus();
+    await act(async () => column.turnTo(99));
+    expect(column.now().top).toBe(6);
+  });
+
+  it("is on each of the last, though they share its end, until it is scrolled", async () => {
+    const short = [LETTER, LETTER, [600, 100], [600, 100]] as const;
+    const { column, box, scroll } = await open(short);
+    await pass(REST);
+    const end = box.scrollHeight - box.clientHeight;
+    for (const index of [2, 3, 2]) {
+      await act(async () => column.turnTo(index));
+      await pass(REST);
+      expect(box.scrollTop).toBe(end);
+      expect(column.now().top).toBe(index);
+    }
+    // Of another size, it is on that one still.
+    layout.size.width = 700;
+    await pass(REST);
+    expect(column.now().top).toBe(2);
+    await scroll(end - 300, "wheel");
+    expect(column.now().top).toBe(1);
+    await scroll(box.scrollHeight, "wheel");
+    expect(column.now().top).toBe(3);
+  });
+
+  it("says the page only where that is asked, once it rests there", async () => {
+    const { column } = await open(letters(10));
+    await pass(REST);
+    for (const index of [1, 2]) {
+      await act(async () => column.turnTo(index, true));
+      await pass(60);
+      expect(column.now().said).toBeUndefined();
+    }
+    await pass(REST);
+    expect(column.now().said).toBe(2);
+    await act(async () => column.turnTo(5));
+    await pass(REST);
+    expect(column.now()).toMatchObject({ top: 5, said: undefined });
+  });
+
+  it("scrolls by a wheel over the bar, and leaves the web page's scroll and zoom to the browser", async () => {
+    const { column, box } = await open(letters(3));
+    await pass(REST);
+    const wheel = async (deltaY: number, held = {}) => {
+      const event = new WheelEvent("wheel", {
+        deltaY,
+        cancelable: true,
+        ...held,
+      });
+      await act(async () => column.wheel(event));
+      return [box.scrollTop, event.defaultPrevented];
+    };
+    expect(await wheel(-100)).toEqual([0, false]);
+    expect(await wheel(300)).toEqual([300, true]);
+    expect(await wheel(300, { ctrlKey: true })).toEqual([300, false]);
+    expect(await wheel(9000)).toEqual([box.scrollHeight - 500, true]);
+    expect(await wheel(100)).toEqual([box.scrollHeight - 500, false]);
+  });
+});
+
+describe("a page's small picture", () => {
+  const drawImage = vi.fn();
+  beforeEach(() => {
+    drawImage.mockReset();
+    const getContext = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue({ drawImage } as never);
+    onTestFinished(() => getContext.mockRestore());
+  });
+  /** Asked for as the bar does, `wide` pixels across, and given up by `stop`. */
+  const ask = (
+    column: ReturnType<typeof pdfColumn>,
+    index: number,
+    wide = 100,
+  ) => {
+    const given = new AbortController();
+    const got: { canvas?: HTMLCanvasElement; failed?: boolean } = {};
+    column.picture(index, wide, given.signal).then(
+      (canvas) => (got.canvas = canvas),
+      () => (got.failed = true),
+    );
+    return { got, stop: () => given.abort() };
+  };
+
+  it("is the one its page has, made small, and that again", async () => {
+    const { column, canvases, paints } = await open(letters(10));
+    await pass(REST);
+    const painted = paints.length;
+    const { got } = ask(column, 0);
+    await pass();
+    expect(got.canvas).toMatchObject({ width: 100, height: 133 });
+    expect(drawImage.mock.calls).toEqual([[canvases(0)[0], 0, 0, 100, 133]]);
+    const again = ask(column, 0, 90);
+    await pass();
+    expect(again.got.canvas).toBe(got.canvas);
+    // Larger, it is made again.
+    const larger = ask(column, 0, 200);
+    await pass();
+    expect(larger.got.canvas).toMatchObject({ width: 200, height: 267 });
+    expect(got.canvas!.width).toBe(0);
+    expect(paints).toHaveLength(painted);
+  });
+
+  it("is painted for a page that has none, once it is looked at for a moment, and let go of", async () => {
+    const { column, paints, cleaned } = await open([...letters(9), [800, 400]]);
+    await pass(REST);
+    const painted = paints.length;
+    const passed = ask(column, 5);
+    await pass(40);
+    passed.stop();
+    const { got } = ask(column, 9);
+    await pass(REST);
+    expect(passed.got.failed).toBe(true);
+    expect(paints.slice(painted)).toMatchObject([{ index: 9, scale: 0.125 }]);
+    expect(got.canvas).toBe(paints[painted].canvas);
+    expect(got.canvas).toMatchObject({ width: 100, height: 50 });
+    expect(cleaned).toContain(9);
+  });
+
+  it("waits for the pages in view, and while others fly by", async () => {
+    const { column, paints, scroll, indexes } = await open(letters(20), {
+      byHand: true,
+    });
+    const first = ask(column, 15);
+    await pass(REST);
+    expect(indexes()).toEqual([0]);
+    await act(async () => paints[0].finish());
+    expect(indexes()).toContain(15);
+    await act(async () => paints[indexes().indexOf(15)].finish());
+    expect(first.got.canvas!.width).toBe(100);
+
+    const { got } = ask(column, 18);
+    for (let page = 1; page < 6; page++) {
+      await scroll(page * 810);
+      await pass(32);
+    }
+    expect(indexes()).not.toContain(18);
+    // The sixth is at the top, the foot of the fifth over it: each is before it.
+    for (const index of [5, 4]) {
+      await pass(REST);
+      expect(indexes()).not.toContain(18);
+      expect(indexes().at(-1)).toBe(index);
+      await act(async () => paints.at(-1)!.finish());
+    }
+    await act(async () => paints[indexes().indexOf(18)].finish());
+    expect(got.canvas!.width).toBe(100);
+  });
+
+  it("is kept for the pages looked at last, and none once the column goes", async () => {
+    const { column, view } = await open(letters(40));
+    await pass(REST);
+    const all: ReturnType<typeof ask>["got"][] = [];
+    for (let index = 10; index < 36; index++) {
+      all.push(ask(column, index).got);
+      await pass(100);
+    }
+    const widths = () => all.map(({ canvas }) => canvas!.width);
+    expect(widths()).toEqual([0, 0, ...Array(24).fill(100)]);
+    view.unmount();
+    expect(widths()).toEqual(Array(26).fill(0));
+  });
+
+  it("is none where the page can't be painted", async () => {
+    const { column, paints } = await open(letters(20), { byHand: true });
+    await act(async () => paints[0].finish());
+    const { got } = ask(column, 15);
+    await pass(REST);
+    await act(async () => paints.find(({ index }) => index === 15)!.fail());
+    await pass();
+    expect(got).toEqual({ failed: true });
+    // Nor is it said, as it is not what is read.
+    expect(column.now().said).toBeUndefined();
   });
 });
 

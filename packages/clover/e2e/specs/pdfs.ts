@@ -1,7 +1,10 @@
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import type { AddressInfo } from "node:net";
 
 import { type Page, expect } from "@playwright/test";
+
+import { eased } from "./fixtures";
 
 /*
  * What the specs of a painted PDF share: Manifests around the package's test PDFs
@@ -125,6 +128,31 @@ export async function wordsShow(page: Page) {
     const shown = await look("");
     if ((await look("hidden")).equals(without)) return !shown.equals(without);
   }
+}
+
+const axePath = createRequire(__filename).resolve("axe-core/axe.min.js");
+/** What axe finds that is serious or critical, as `axe.spec.ts` asks of the other views. */
+export async function violations(page: Page) {
+  await page.addScriptTag({ path: axePath });
+  await eased(page);
+  return page.evaluate(async () => {
+    const { violations: found } = await (window as any).axe.run(document, {
+      resultTypes: ["violations"],
+    });
+    return found
+      .filter(({ impact }: any) => /serious|critical/.test(impact))
+      .map(({ id, nodes }: any) => ({
+        id,
+        // Axe 4.11 does not know that a table may have a `caption` of its own (ARIA 1.2).
+        nodes: nodes
+          .filter(
+            ({ failureSummary }: any) =>
+              !/not allowed: \[role=caption\]$/.test(failureSummary.trim()),
+          )
+          .map(({ html }: any) => html.slice(0, 120)),
+      }))
+      .filter(({ nodes }: any) => nodes.length);
+  });
 }
 
 /** A page of a PDF written here, measured from its lower left corner. */

@@ -66,8 +66,8 @@ interface PdfControlsProps {
 
 /**
  * A PDF's controls on one row, laid out and gathered behind More as a Canvas's are
- * (`Canvas/Controls.tsx`), of the same parts: the page's place, then what moves the pages
- * (zoom, reset, full screen), then the Choice, Open and About, then the host's.
+ * (`Canvas/Controls.tsx`), of the same parts: what moves the pages (zoom, reset, full
+ * screen), then the Choice, Open and About, then the host's.
  */
 export function PdfControls({
   instance,
@@ -212,13 +212,10 @@ export function PdfControls({
     if (!tucked.length) setMoreOpen(false);
   }, [tucked.length]);
 
-  const figures =
-    column && !covered && column.count > 1 ? `page-${instance}` : undefined;
   const nodes = (items: typeof rest) => items.map(({ node }) => node);
   return (
     <>
       <ControlCluster fit clusterRef={setCluster}>
-        {figures && <Place id={figures} column={column!} />}
         {!tucked.length && nodes(view)}
         {!isDeck && placeholder}
         {ImageControls && (tucked.length > 0 || isDeck) && (
@@ -237,10 +234,7 @@ export function PdfControls({
       {!isAlways && cluster && (
         <Fits
           cluster={cluster}
-          ids={[
-            ...(figures ? [figures] : []),
-            ...[...view, ...rest].map(({ id }) => id),
-          ]}
+          ids={[...view, ...rest].map(({ id }) => id)}
           more={`more-${instance}`}
           fits={fits}
           settled={fits || tucked.length > 0 || !view.length}
@@ -265,23 +259,5 @@ export function PdfControls({
         />
       )}
     </>
-  );
-}
-
-/**
- * The page at the column's top, "3 / 137", for the eye alone: a status says it after a key,
- * and each page is named by it (`PdfPages.tsx`). It keeps the room of its widest, so nothing
- * beside it moves, and goes whole where the row has no room for it (`Pdf.css`).
- */
-function Place({ id, column }: { id: string; column: PdfColumn }) {
-  const top = useColumn(column, (state) => state.top)!;
-  const { count } = column;
-  return (
-    <span className="clover-pdf-place-room" aria-hidden="true">
-      <span id={id} className="clover-pdf-place">
-        <span>{`${top + 1} / ${count}`}</span>
-        <span hidden>{`${count} / ${count}`}</span>
-      </span>
-    </span>
   );
 }
