@@ -276,6 +276,40 @@ dc-api-v2?").
   starts with Digital Collections' origins beside the Cookbook's, as 0.3.0's did
   (`DEFAULT_ALLOWED_ORIGINS`), and the live suite's real works are Digital Collections'.
 
+## Titles
+
+**Every title says what it holds, and none is generic** (Mat, 2026-12-30: "I don't like
+the "From this conversation" title. label things more clearly what they actually are.",
+then "make this a rule for clover mcp. no generic titling."). It holds for whatever
+Clover MCP titles itself, or lets an assistant title: a gallery made of resources, the
+annotations made with one, an exported page, and any set, group or view to come.
+"From this conversation", "Results", "Gallery", "Comparison", "Untitled" and "Clover" say
+nothing of what is shown, so none is a title here.
+
+- **The call titles what it puts together** (`title`, of `clover_preview_layout` as of
+  `clover_export_layout`): more than four resources, or its annotations. As text, or as
+  a language map, as IIIF writes a label, where its language is to be known. It goes with
+  the layout given back, so an export of it titles its page so.
+  The Viewer shows an annotations page's title over the walk through it, and the answer
+  says `listedUnder`. No part of a layout shows one, so there the answer says `titled`:
+  never that a person can read it where they cannot.
+- **With none, the title is made of what is there** (`titleFrom`, `docs/lib/compose/fit.ts`):
+  a gallery's of its first two items' labels, an annotations page's of the first one's own
+  words (`firstWords`, `places.ts`), each with how many more there are, "The Gulf Stream;
+  The Water Fan +6", a figure, which is in no language. A note asks for a better one. An
+  annotations page is never titled by its resource's label: the answer gives that page
+  back, and would hold a publisher's words unmarked ("Structure only").
+- **An exported page has a title or is not written** (`NO_TITLE`, `export.ts`; WCAG
+  2.4.2): the call's, else its heading's, where the layout writes that itself. It was
+  "Clover" until then.
+- **A resource by itself keeps its own label**, exactly as its publisher wrote it, and a
+  `title` given with one is left out, with a note.
+- **Assistants are told so** where they read it first (`instructions()`), and with
+  examples in the skills ("Title it for what it holds").
+
+A stock title added anywhere here is a fault, a default's most of all. `titles.test.ts`
+holds the rule: a new thing Clover MCP titles gets its case there.
+
 ## What it is made of
 
 - `src/index.ts`, the library: `CloverUIResource` and the IIIF helpers (`src/iiif.ts`).
@@ -678,10 +712,11 @@ tool, `clover_preview_layout`, is the next section's.
   the conversation, a resource published or one the model makes or reshapes as JSON
   (2026-12-12), that Clover spaces a layout and sizes its titles, what is left for the
   model to say of one, its parts in reading order and a list beside the view in a Split
-  (2026-12-22), that the view follows the host's theme and font, with `styling` given only
-  where the user asks for a look or suggests one, and which `@nulib/clover` they describe.
+  (2026-12-22), that whatever is put together is titled for what it holds (2026-12-30),
+  that the view follows the host's theme and font, with `styling` given only where the user
+  asks for a look or suggests one, and which `@nulib/clover` they describe.
   They name only what the server has, in 1,900 characters at the most (`server.test.ts`:
-  1,537 on 2026-12-23).
+  1,740 on 2026-12-30).
 - **It reads the public web alone** (`src/guard.ts`, the `fetch` the engine's reader is
   given): an agent hands the server an address, and the server fetches it on the
   computer and the network of whoever runs it, where a page's `fetch` is held by the
@@ -806,9 +841,11 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   and since 2026-12-22, for a site's own look, `background` and `text`, hexes too, and
   `titleFont`, its titles' alone. One call carries one of them or several, and so does a
   `layout`, whose `styling` the call's comes before. Since 2026-12-12, `needs`, `search`
-  and `resources` (below). The plan calls these names proposed, not settled: renaming
-  one, or adding one, is Mat's. `styling` was added on his word
-  that the tool be open to a look a prompt asks for; its name and its shape are his.
+  and `resources` (below), and since 2026-12-30, `title` ("Titles"). The plan calls these
+  names proposed, not settled: renaming one, or adding one, is Mat's. `styling` was added
+  on his word that the tool be open to a look a prompt asks for; its name and its shape are
+  his. `title` was added for his rule, and he had it merged under that name
+  (2026-12-30).
 - **A look is asked for, never chosen** ("Prime directive"). `styling`'s description
   opens "Only where the user asks or suggests a look", and with none the view is
   Clover's own. What is asked is resolved before anything is read (`restyle`), and
@@ -953,8 +990,8 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   copy each. The code writes it whole ("Only a client that said it shows MCP Apps"),
   with no link: the playground opens a resource by its address.
 - **Annotations made in the conversation** are an AnnotationPage (`pageOf`), its id
-  `urn:clover-mcp:conversation`, labeled "From this conversation"
-  (`CONVERSATION_LABEL`), each `commenting`, its body plain text and marked so
+  `urn:clover-mcp:conversation`, labeled by the call's `title`, else by the first one's
+  words ("Titles"), each `commenting`, its body plain text and marked so
   (`text/plain`), so Clover reads it as text and never as markup. Where the call names
   no place itself (no `at`, no `compare`, the resource an address in a Manifest) and
   the app shows it, the page is the view's content, each target naming its Canvas's
@@ -1280,6 +1317,8 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   day: 326,881 B and 320,048 B. The budgets were raised to 329,000 B and 322,000 B. What
   the docs' engine says of `Pdf`, of a resource that paints one and of Print (2026-12-25)
   took them to 330,403 B and 323,684 B, and their budgets to 331,000 B and 324,000 B.
+  Titles that say what they hold (2026-12-30; "Titles") took them to 331,280 B and
+  324,561 B, 877 B each, and their budgets to 332,000 B and 325,000 B.
   Measured on 2026-12-13 on Node 24, as Lambda runs it, it loads in 42 ms, and the most
   one request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB,
   which the function's 1,024 MB holds.
@@ -1877,11 +1916,29 @@ to search a resource for) and `resources` (several), and, with no `layout`, fits
   what is said of a whole image is out of sight there, where what is said of a region is on
   the picture.
 - **More than four resources are one Collection made of them** (`gatheredOf`,
-  `collectionOf`): each member by its address, its label bounded and its thumbnail kept
-  where it is on the web, the Collection's id `urn:clover-mcp:collection` and its label
-  "From this conversation", as no address answers for it, shown in the Gallery, or,
+  `collectionOf`): each member by its address, its label bounded and its picture kept
+  where it is on the web, the Collection's id `urn:clover-mcp:collection`, as no address
+  answers for it, and its label the call's `title`, else made of its first items'
+  ("Titles"), shown in the Gallery, or,
   where a part was asked for, as a CollectionSelect over the layout. A member given as
   JSON has no address to be one by, and is refused, saying to give the Collection whole.
+- **Each member of it has a picture wherever its resource has an image** (2026-12-30,
+  Mat, of eight watercolors from the Art Institute of Chicago, eight blank tiles: "note
+  that thumbs didn't come through on this one"). Clover shows a member by the `thumbnail`
+  its Collection gives it, and reads a member only as it opens, so one the resource does
+  not name is found here (`tileOf`, `pictureIn`): its first view's `thumbnail` where it
+  has an image service, else the first image that view paints, else that `thumbnail` at
+  the one size it comes in (the V&A's, 100 pixels wide, were a blur in a tile of 200: seen
+  in a picture of an exported gallery, and told by no answer), else, for a recording, its
+  placeholder's or its accompanying Canvas's. Each, its own `thumbnail` too, comes with its
+  image service where it has one, so Clover asks it for a size that fits. An image painted
+  with no service is never given: it may be the full image, as the Cookbook's list has it
+  (`scripts/build-cookbook.mjs`). The answer gives each one's `thumbnail` beside its
+  address, since a gallery to export is a Collection the model writes: its address and its
+  service's, as a Canvas's `id` is given, with IIIF's own names beside them, and none of
+  the resource's words. A Collection given whole whose members have none is told so, with
+  how many (`tileNotes`, `layout.ts`), by the preview, the code and the export alike;
+  nothing is fetched for it, as for anything given whole.
 - **Annotations given as the resource are shown where Clover opens them** (Mat,
   2026-12-12: "yes build fit rules", then, judged on `/test/fit`, "keep them"), whatever
   is asked: georeferences alone by the Map by itself (rule `map`), every image over one

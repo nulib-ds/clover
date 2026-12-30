@@ -11,7 +11,7 @@ import { restyle } from "docs/lib/compose/look";
 import { LISTS, VIEWS, holdsView, once } from "docs/lib/compose/nodes";
 import { wholeOf } from "docs/lib/compose/read-resource";
 import { inRoom, roomNotes } from "docs/lib/compose/room";
-import { structureOf } from "docs/lib/compose/structure";
+import { picturesOf, structureOf } from "docs/lib/compose/structure";
 import { wordsRead } from "docs/lib/compose/words";
 import { reactProperty } from "docs/lib/live-code";
 
@@ -516,6 +516,32 @@ export function wayOnNotes(layout: Layout): Issue[] {
     ? containers.Canvas + containers.Timeline + containers.Scene
     : undefined;
   return at && views !== 1 ? [{ level: "note", at, says: NO_WAY_ON }] : [];
+}
+
+/** The parts that list a Collection's members, each by its picture. */
+const LISTS_MEMBERS = new Set(["Items", "Collection", "Panel"]);
+
+/** What is said of members a Collection given whole gives no picture. */
+export const blankTiles = (without: number, members: number) =>
+  `Members with no \`thumbnail\`: ${without} of ${members}. A tile with none is blank, so give each one, an image with its \`service\`.`;
+
+/**
+ * And of a Collection given whole, where a layout lists its members: a gallery of eight
+ * watercolors, made for a page, was eight blank tiles, and nothing had said that Clover
+ * takes a member's picture from the Collection (Mat, 2026-12-30: "note that thumbs didn't
+ * come through on this one").
+ */
+export function tileNotes(layout: Layout): Issue[] {
+  const whole = layout.resource && wholeOf(layout.resource);
+  const { members = 0, without = 0 } = (whole && picturesOf(whole)) || {};
+  const lists =
+    isViewer(layout) ||
+    nodesOf(layout.parts).some(
+      (node) => "part" in node && LISTS_MEMBERS.has(node.part),
+    );
+  return without && lists
+    ? [{ level: "note", at: "resource", says: blankTiles(without, members) }]
+    : [];
 }
 
 /** Props any part or element takes as the page's own: written as HTML writes them. */

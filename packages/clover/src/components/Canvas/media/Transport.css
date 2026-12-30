@@ -418,6 +418,18 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
 }
 
 /*
+ * An annotation that follows the picture has its words there too, by its box: they wait
+ * while its mark's popover shows them, so they are never up twice, one over the other. Not
+ * once the controls fade, which take the mark's popover with them, nor while the pointer
+ * or focus is on the box itself.
+ */
+.clover-canvas[data-mark-shown]
+  .clover-canvas-annotation[data-track]:not(:hover, :focus-within)
+  > .clover-tip {
+  opacity: calc(1 - var(--clover-controls-shown));
+}
+
+/*
  * With annotations' points over its seek bar, the room they reach over it: `s` clear of
  * the rail, then the point, `s` in its 2px ring and 1px edge, less what of the seek bar's
  * height is over the rail. Here, as the points load with the transport; `Canvas.css`
@@ -443,13 +455,24 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
 }
 
 /*
- * Its words muted under the time, as the chapter's popover sets them, and its steps
- * (`ui/Steps.css`) in the popover's light, under them: their muted tone the words'
- * (10:1 on the popover's ground; WCAG 1.4.3, 1.4.11).
+ * On the controls' own fill, in their glyph color, as a hotspot's popover is
+ * (`Canvas/Annotations.css`; Mat, 2026-12-30): its time, its words and its steps
+ * (`ui/Steps.css`). The time stands out by its weight (`ui/Tip.css`), and the words are no
+ * quieter tone of the glyphs' color: a page may set the two colors 4.5:1 apart and no
+ * more, and any tone between them is then under that (WCAG 1.4.3). By its group's class
+ * too, so it wins over a popover's own colors whatever order the sheets load in.
  */
-.clover-canvas-transport-mark-tip {
-  --clover-color-primary-muted: var(--clover-color-secondary-alt, #c1c8cd);
-  color: var(--clover-color-secondary-alt, #c1c8cd);
+.clover-canvas-transport-mark-group
+  > .clover-tip.clover-canvas-transport-mark-tip {
+  --clover-color-primary-muted: var(--clover-color-control-glyph, #fff);
+  background-color: var(--clover-color-control, #1a1d1e);
+  color: var(--clover-color-control-glyph, #fff);
+}
+
+.clover-canvas-transport-mark-group
+  .clover-canvas-transport-mark-tip
+  .clover-tip-lead {
+  color: inherit;
 }
 
 .clover-canvas-transport-mark-group
@@ -457,6 +480,45 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
   > .clover-steps {
   flex: none;
   margin-top: var(--clover-space-xs);
+}
+
+/*
+ * Several at one mark keep the width of the longest of them, unseen (`longest`,
+ * `SeekMarks.tsx`), so a step stays under the pointer that pressed it. While the one shown
+ * is up as a caption (`captioned`), one row: the steps where they were, at its start, and
+ * the time at its end.
+ */
+.clover-canvas-transport-mark-tip > .clover-canvas-transport-mark-room {
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.clover-canvas-transport-mark-group
+  > .clover-canvas-transport-mark-tip[data-row] {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: var(--clover-space-s);
+}
+
+.clover-canvas-transport-mark-group
+  .clover-canvas-transport-mark-tip[data-row]
+  > .clover-steps {
+  grid-area: 1 / 1;
+  margin-top: 0;
+}
+
+.clover-canvas-transport-mark-tip[data-row]
+  > .clover-canvas-transport-mark-words {
+  grid-area: 1 / 2;
+  justify-self: end;
+}
+
+.clover-canvas-transport-mark-tip[data-row]
+  > .clover-canvas-transport-mark-room {
+  grid-column: 1 / -1;
 }
 
 .clover-canvas-transport input.clover-canvas-transport-volume {

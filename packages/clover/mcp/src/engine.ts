@@ -15,6 +15,7 @@ export {
   MOST_BESIDE,
   STYLING_SCHEMA,
   TITLE_EACH,
+  blankTiles,
   checkLayout,
   hinted,
   isViewer,
@@ -22,6 +23,7 @@ export {
   placesOf as nodePlaces,
   resourceText,
   staysAt,
+  tileNotes,
   unread,
 } from "docs/lib/compose/layout";
 export {
@@ -33,6 +35,8 @@ export {
   fit,
   gatheredOf,
   indefinite,
+  labelOf,
+  titleFrom,
 } from "docs/lib/compose/fit";
 export { planPreview } from "docs/lib/compose/preview";
 export {

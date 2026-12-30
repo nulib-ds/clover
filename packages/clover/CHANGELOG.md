@@ -13,6 +13,45 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **An annotation's text over a Canvas matches the buttons there.** Its popover, at the
+  annotation's box or at its mark on a recording's seek bar, is on the controls' own fill
+  in their glyph color, `--clover-color-control` and `--clover-color-control-glyph`. It
+  took the page's `--clover-color-primary` and `--clover-color-secondary`, so on a dark
+  page it was light over dark buttons. On a light page with Clover's own colors, only the
+  count and arrows between several annotations at one mark change: white, as the words are,
+  in place of gray. If you set those two control colors, keep them at least 4.5:1 apart, as
+  they hold text now.
+- **Clover MCP titles what it shows for what it holds.** `clover_preview_layout` takes a
+  `title`, for a gallery of more than four resources and for the annotations an assistant
+  adds: "Winslow Homer's watercolors". With none, a gallery is titled by its first items
+  ("The Gulf Stream; The Water Fan +6") and annotations by the first one's words. Both
+  were "From this conversation".
+- **`clover_export_layout` needs a `title` for `index.html`**, unless the layout's heading
+  writes its own words. The page was titled "Clover" without one. If you ask for `html`,
+  or name no `formats`, give a `title` that says what the page shows.
+
+### Fixed
+
+- **A film's captions stay clear of the labels over its seek bar.** Pointed at or pressed,
+  an annotation's mark on the seek bar opened its label over the captions, and over the
+  very words it repeats (nulib-ds/clover#573). The captions stay above it now, as they do
+  above a chapter's. While its words are up as a caption, the label gives its time alone,
+  and an annotation that follows the picture waits to show its words there while its mark
+  shows them. Where several share a mark, Previous and Next stay where they were pressed,
+  and a label left open by a press goes as the pointer comes to the seek bar. Nothing to
+  change.
+- **A place among several ("1 / 2") is level with its arrows** in Contents, in the list of
+  places a content state names, and at a mark on a seek bar.
+- A `Timeline` loads 0.2 kB more to first view, gzipped, and `base.css` is 0.1 kB larger.
+  Budgets raised to the next 50 B over what is measured (`build/size-budget.json`): a
+  `Timeline` to first view 60,550 B gzip, and `base.css` 20,550.
+- **A gallery made by Clover MCP shows a picture for each work.** Given more than four
+  `resources`, `clover_preview_layout` showed a blank tile for any whose Manifest names no
+  `thumbnail`, as the Art Institute of Chicago's do. It uses the work's own first image
+  now, from its image service, so each is asked for at a size that fits its tile. The
+  answer gives each one's `thumbnail`, for a gallery an assistant exports, and all three
+  layout tools say so when a Collection they are given has members with none. Nothing to
+  change.
 - **What an assistant says of a work is beside its picture.** Given `annotations` and no
   `layout`, Clover MCP's `clover_preview_layout` opened the Viewer with them folded away at
   the foot of its Panel, and with a part of the record in `needs` it showed them nowhere. It

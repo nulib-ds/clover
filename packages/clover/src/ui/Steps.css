@@ -25,7 +25,8 @@
   font-weight: 600;
 }
 
-.clover-steps-position > [aria-hidden] {
+/* The place and its room in one cell, whether or not the place is read by a sentence. */
+.clover-steps-position > * {
   grid-area: 1 / 1;
 }
 

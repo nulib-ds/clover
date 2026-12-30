@@ -40,7 +40,6 @@ import { webRequestOf } from "../../src/wire";
 const BOOK_TITLE = "Simple Manifest - Book";
 const SECOND_TITLE = "Book with Right-to-Left Viewing Direction";
 /** The label of the page annotations made in a conversation are listed in. */
-const CONVERSATION = "From this conversation";
 const NOTHING = "This result has no IIIF content to show.";
 
 const REGION = [400, 600, 1600, 1200];
@@ -1018,6 +1017,42 @@ test.describe("a resource made in the conversation, as JSON", () => {
   });
 });
 
+test("shows each of more than four resources by its own image, where it names no thumbnail", async ({
+  page,
+}) => {
+  // Two works, each at more than one address, as the host serves them.
+  const works = [
+    LOCAL_BOOK,
+    LOCAL_SECOND,
+    LOCAL_BOOK,
+    LOCAL_SECOND,
+    LOCAL_BOOK,
+  ];
+  await open(page, { preview: { resources: works } });
+  const { answer } = await answered(page);
+  expect(answer).toMatchObject({
+    ok: true,
+    shows: "the Viewer (Gallery)",
+    fitted: { rule: "browse" },
+  });
+  const cells = app(page).getByRole("option");
+  await expect(cells).toHaveCount(works.length);
+  // A picture that has come, in every cell, and none but the small one.
+  await expect
+    .poll(() =>
+      cells
+        .locator("img")
+        .evaluateAll((images) =>
+          (images as HTMLImageElement[]).map((image) => image.naturalWidth),
+        ),
+    )
+    .toEqual(works.map(() => 64));
+  // And each is given to the model, for a Collection of its own, which an export shows.
+  for (const resource of answer.resources as { thumbnail?: unknown[] }[])
+    expect(resource.thumbnail).toHaveLength(1);
+  expect(await violations(page)).toEqual([]);
+});
+
 test("says a Gallery's item was chosen, pressed the moment the grid appears", async ({
   page,
 }) => {
@@ -1320,9 +1355,11 @@ test("opens at an annotation made in the conversation, picked, with its words on
   page,
 }) => {
   const words = "The frontispiece, as the book opens.";
+  const title = "The book's first two leaves";
   await open(page, {
     preview: {
       resource: LOCAL_BOOK,
+      title,
       annotations: [
         { text: words, canvas: 2, region: REGION },
         { text: "The title page.", canvas: 3 },
@@ -1334,7 +1371,7 @@ test("opens at an annotation made in the conversation, picked, with its words on
     ok: true,
     shown: true,
     opensAt: { canvas: 2, region: REGION },
-    annotations: { added: 2, listedUnder: CONVERSATION },
+    annotations: { added: 2, titled: title },
   });
 
   const viewer = app(page);
@@ -1431,7 +1468,7 @@ test("opens a video at an annotation's time, paused, with its words on the Body"
     ok: true,
     shown: true,
     opensAt: { canvas: 1, region, time: [5] },
-    annotations: { added: 1, listedUnder: CONVERSATION },
+    annotations: { added: 1, titled: words.replace(/\.$/, "") },
   });
 
   const viewer = app(page);
@@ -1599,7 +1636,7 @@ test.describe("a layout fitted to the question", () => {
       ok: true,
       shown: true,
       fitted: { rule: "beside" },
-      annotations: { added: said.length, listedUnder: CONVERSATION },
+      annotations: { added: said.length, titled: "Start here: the cover +2" },
     });
     await drawn(page);
     const viewer = app(page);

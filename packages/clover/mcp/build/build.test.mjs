@@ -618,6 +618,7 @@ describe("the ready server, over stdio", () => {
     assert.deepEqual(Object.keys(shows.inputSchema.properties), [
       "resource",
       "resources",
+      "title",
       "needs",
       "search",
       "layout",
@@ -799,7 +800,10 @@ describe("the ready server, over stdio", () => {
       }),
     );
     assert.equal(metadata.ok, false);
-    assert.match(metadata.says, /^http:\/\/169\.254\.169\.254 is a link-local address/);
+    assert.match(
+      metadata.says,
+      /^http:\/\/169\.254\.169\.254 is a link-local address/,
+    );
     assert.doesNotMatch(metadata.says, /npx|--allow-origin/);
 
     const read = await allowed.callTool({
@@ -1153,7 +1157,7 @@ describe("the ready server, over stdio", () => {
       assert.equal(opened.answer.ok, true);
       assert.deepEqual(opened.answer.annotations, {
         added: 1,
-        listedUnder: "From this conversation",
+        titled: "Look <b>here</b>",
       });
       const [root] = opened.view.elements;
       assert.equal(root.tag, "clover-root");
@@ -1186,7 +1190,8 @@ describe("the ready server, over stdio", () => {
       // The annotation, in a page of the conversation's own, its words plain text.
       const [page] = JSON.parse(root.attrs.annotations);
       assert.equal(page.type, "AnnotationPage");
-      assert.deepEqual(page.label, { en: ["From this conversation"] });
+      // Titled by its own words, where the call gives it no title: never a stock one.
+      assert.deepEqual(page.label, { none: ["Look <b>here</b>"] });
       assert.equal(page.items.length, 1);
       assert.equal(page.items[0].body.value, "Look <b>here</b>.");
       assert.equal(page.items[0].body.format, "text/plain");

@@ -1,4 +1,4 @@
-import { PRESENTING, fit } from "docs/lib/compose/fit";
+import { PRESENTING, fit, labelOf } from "docs/lib/compose/fit";
 import {
   type Issue,
   type Layout,
@@ -15,6 +15,7 @@ import { asksForWords } from "docs/lib/compose/suggest";
 
 import {
   annotationOf,
+  firstWords,
   pageOf,
   placesOf,
 } from "../../packages/clover/mcp/src/places";
@@ -84,7 +85,7 @@ export function toldOf(told: Telling, manifests: unknown[], issues: Issue[]) {
     (each, index) =>
       annotationOf(each, `told.annotations[${index}]`, places, issues) ?? [],
   );
-  const page = pageOf(annotated);
+  const page = pageOf(annotated, { en: [told.label] });
   const written = page.items as Record<string, unknown>[];
   return {
     ...made,
@@ -135,7 +136,10 @@ export function pagedOf(told: Telling, manifests: unknown[], issues: Issue[]) {
     const places = placesOf(json, told.of[each.canvas - 1]);
     const annotated = annotationOf({ ...each, canvas: 1 }, at, places, issues);
     return annotated
-      ? (pageOf([annotated], places).items as Record<string, unknown>[])
+      ? (pageOf([annotated], { en: [told.label] }, places).items as Record<
+          string,
+          unknown
+        >[])
       : [];
   });
   return {
@@ -328,7 +332,9 @@ export async function shownOf(
       };
     return show({
       ...layout,
-      resource: JSON.stringify(pageOf(annotated, places)),
+      resource: JSON.stringify(
+        pageOf(annotated, labelOf(call.title) ?? firstWords(annotated), places),
+      ),
     });
   }
   return show(several ? layout : { ...layout, resource: one });

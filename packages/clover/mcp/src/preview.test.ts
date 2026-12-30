@@ -13,12 +13,12 @@ import {
   PARAMETER_MOST,
   Refused,
   agentTools,
+  blankTiles,
   encodeContentState,
   runTool,
 } from "./engine";
 import { RETRIEVED } from "./iiif";
 import {
-  CONVERSATION_LABEL,
   CONVERSATION_PAGE,
   MOST_ANNOTATIONS,
   MOST_SIZED,
@@ -40,6 +40,7 @@ import {
   unsaidCanvases,
   SHOWN_IN_LIGHT,
   STYLED_EACH_CALL,
+  TILES_FOUND,
   alikeSaid,
   preview,
   previewTool,
@@ -210,6 +211,7 @@ describe("the tool, as a server lists it", () => {
     expect(described.map(([at]) => at)).toEqual([
       "resource",
       "resources",
+      "title",
       "needs",
       "search",
       "layout",
@@ -1258,7 +1260,7 @@ describe("a layout fitted to the question", () => {
     expect(made).toMatchObject({
       id: CONVERSATION_COLLECTION,
       type: "Collection",
-      label: { en: [CONVERSATION_LABEL] },
+      label: { en: ["Item 1; Item 2 +3"] },
     });
     expect(made.items.map(({ id }: { id: string }) => id)).toEqual(MANY);
     expect(made.items[1]).toEqual({
@@ -1273,9 +1275,100 @@ describe("a layout fitted to the question", () => {
         },
       ],
     });
-    // Each member is told to the model, never the Collection made of them.
+    // Each member is told to the model, never the Collection made of them: its picture
+    // too, for one of the model's own, which is what an export shows.
     expect(previewed.answer.resources).toHaveLength(MANY.length);
+    expect(previewed.answer.resources).toMatchObject(
+      MANY.map((address) => ({
+        thumbnail: [{ id: `${address}/thumbnail.jpg`, type: "Image" }],
+      })),
+    );
+    expect(previewed.answer.notes).toContainEqual(
+      expect.stringContaining("each member with its `thumbnail` here,"),
+    );
     expect(previewed.described).toHaveLength(MANY.length);
+  });
+
+  it("gives the model a picture by its addresses and IIIF's names alone", async () => {
+    const service = {
+      "@context": "http://iiif.io/api/image/2/context.json",
+      "@id": "https://images.example.org/a",
+      profile: ["http://iiif.io/api/image/2/level2.json", "MARKED profile"],
+      attribution: "MARKED credit",
+    };
+    const pictures = [
+      { id: "https://images.example.org/a/full/90,/0/default.jpg", service },
+      // Words of its publisher's in an address: shown, and never said.
+      { id: "https://images.example.org/MARKED words.jpg" },
+      {
+        id: "https://images.example.org/b.jpg",
+        service: { ...service, "@id": "https://images.example.org/MARKED b" },
+      },
+    ];
+    const { answer, view } = held(
+      await shown(
+        { resources: MANY },
+        answering(
+          Object.fromEntries(
+            MANY.map((address, at) => [
+              address,
+              {
+                ...manifestAt(address, "A work"),
+                thumbnail: pictures[at] && {
+                  ...pictures[at],
+                  type: "Image",
+                  format: "image/MARKED",
+                },
+              },
+            ]),
+          ),
+        ),
+      ),
+    );
+    expect(JSON.stringify(answer)).not.toContain("MARKED");
+    const said = answer.resources as { thumbnail?: unknown }[];
+    expect(said.map(({ thumbnail }) => thumbnail)).toEqual([
+      [
+        {
+          id: "https://images.example.org/a/full/90,/0/default.jpg",
+          type: "Image",
+          service: [
+            {
+              "@id": "https://images.example.org/a",
+              "@type": "ImageService2",
+              profile: "level2",
+            },
+          ],
+        },
+      ],
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    const made = JSON.parse(view!.elements[0].attrs!["iiif-content"]);
+    expect(made.items[1].thumbnail[0].id).toBe(pictures[1].id);
+  });
+
+  it("says which members of a Collection it is given have no picture, and where theirs is found", async () => {
+    const collection = (pictured: number) => ({
+      "@context": "http://iiif.io/api/presentation/3/context.json",
+      id: "https://iiif.example.org/made/collection",
+      type: "Collection",
+      label: { en: ["Six works"] },
+      items: MANY.map((id, at) => ({
+        id,
+        type: "Manifest",
+        label: { en: [`Work ${at + 1}`] },
+        ...(at < pictured && {
+          thumbnail: [{ id: `${id}/thumbnail.jpg`, type: "Image" }],
+        }),
+      })),
+    });
+    const notes = async (pictured: number) =>
+      held(await shown({ resource: collection(pictured) })).answer.notes;
+    expect(await notes(2)).toContain(`${blankTiles(3, 5)} ${TILES_FOUND}`);
+    expect(JSON.stringify(await notes(5))).not.toContain("blank");
   });
 
   it("sets a scanned book beside its words, read from a few of the pages it names", async () => {
@@ -1833,7 +1926,7 @@ describe("a story, shown in the conversation", () => {
  */
 describe("what a call gives that goes unread", () => {
   const TAKES =
-    "`clover_preview_layout` takes `resource`, `resources`, `needs`, `search`, `layout`, `at`, `annotations`, `compare` and `styling`, and nothing else.";
+    "`clover_preview_layout` takes `resource`, `resources`, `title`, `needs`, `search`, `layout`, `at`, `annotations`, `compare` and `styling`, and nothing else.";
   /** What is said of a call that is refused, with nothing read for it. */
   const refused = async (input: unknown) => {
     const fetch = answering();
@@ -1861,7 +1954,10 @@ describe("what a call gives that goes unread", () => {
         key,
         ' It goes in `styling`: { "theme": "dark", "accent": "#4e2a84", "font": "Georgia, serif" }.',
       ]),
-      ["title", " What is shown is titled by its resource's own label."],
+      [
+        "heading",
+        " What you show together is titled by `title`, and a resource by itself by its own label.",
+      ],
       ["annotation", " Did you mean `annotations`?"],
       ["query", ""],
     ])
@@ -2138,7 +2234,7 @@ describe("an answer, drawn in the resource", () => {
       "@context": "http://iiif.io/api/presentation/3/context.json",
       id: CONVERSATION_PAGE,
       type: "AnnotationPage",
-      label: { en: [CONVERSATION_LABEL] },
+      label: { none: ["Hess is led out of the dock +1"] },
       items: [
         {
           id: `${CONVERSATION_PAGE}:1`,
@@ -2183,7 +2279,7 @@ describe("an answer, drawn in the resource", () => {
     ]);
     expect(previewed.answer).toMatchObject({
       opensAt: { canvas: 1, region: [120, 80, 200, 180], time: [42, 50] },
-      annotations: { added: 2, listedUnder: CONVERSATION_LABEL },
+      annotations: { added: 2, titled: "Hess is led out of the dock +1" },
     });
     expect(previewed.answer.notes).toEqual([
       "Opens at the first annotation, picked, and goes to each in turn.",
@@ -2245,7 +2341,7 @@ describe("an answer, drawn in the resource", () => {
     expect(given[0]).toMatchObject({
       id: CONVERSATION_PAGE,
       type: "AnnotationPage",
-      label: { en: [CONVERSATION_LABEL] },
+      label: { none: ["A page"] },
       items: [{ body: { value: "A page." }, target: PAGE }],
     });
     expect(at.answer.opensAt).toEqual({ canvas: 1, time: [42] });
@@ -3097,7 +3193,7 @@ describe("a resource given whole, as JSON, made or reshaped in the conversation"
     const [page] = JSON.parse(viewer.attrs!.annotations);
     expect(page).toMatchObject({
       id: CONVERSATION_PAGE,
-      label: { en: [CONVERSATION_LABEL] },
+      label: { none: ["A page +1"] },
       items: [
         { body: { value: "A page." }, target: PAGE },
         { body: { value: "The video." }, target: `${VIDEO}#t=42` },
@@ -3105,7 +3201,7 @@ describe("a resource given whole, as JSON, made or reshaped in the conversation"
     });
     expect(previewed.answer).toMatchObject({
       opensAt: { canvas: 2 },
-      annotations: { added: 2, listedUnder: CONVERSATION_LABEL },
+      annotations: { added: 2, titled: "A page +1" },
     });
     expect(previewed.answer.notes).toEqual([
       "Opens at the first annotation with a place of its own.",

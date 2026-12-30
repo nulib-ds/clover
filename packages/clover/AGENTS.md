@@ -5440,6 +5440,19 @@ nothing to set up, and as `Pdf`, by itself or in a Root. How PDF.js is built and
     so a step to longer words stays in, never wider than the Body, its height the room
     over the seek bar (its words scroll, its steps whole), and the media layer lifted
     over the corner controls while it shows (`MediaBody.css`, as for an open menu).
+    Nothing written over the picture lies over anything else there, nor says the same
+    words twice (2026-12-30, nulib-ds/clover#573: a mark's words lay over the caption that
+    says them). The captions stay over a mark's popover as they do over a chapter's
+    (`keepCaptionsOver`, `captionsOver.ts`, one for both), and since a press leaves focus
+    on its mark, only while the controls show. While its annotation's words are up as a
+    caption (`captioned`) the popover gives its time alone; where several share a mark it
+    keeps the width of the longest of them, so a step stays under the pointer that pressed
+    it. An annotation that follows the picture has its words at its mark, and its own Tip
+    waits (`data-mark-shown`). A popover that only a press holds goes as the pointer comes
+    to the bar, whose own shows; the keyboard's stays (WCAG 1.4.13). In a Body too small
+    for the annotations, the captions and a popover together, the captions still run on
+    under it, from their top (`MediaBody.css`). Held by `transport.spec.ts` in Chromium,
+    Firefox and WebKit.
   - Captions are fetched with CORS, because a cross-origin track is refused on a video
     without `crossorigin`, and their cues handed to a `<track>` with no address
     (`addCues`; a `blob:` one is refused by a strict `media-src`). Not before two things
@@ -5491,7 +5504,8 @@ nothing to set up, and as `Pdf`, by itself or in a Root. How PDF.js is built and
     how far its top is from the figure's foot (`--clover-transport-preview-top`,
     measured from the popover alone, never the cues, whose glide would skew it), and the
     captions' foot is the larger of their usual room and that, `2xs` clear. Escape's
-    `data-tip-hidden` on the seek area puts it back to 0 in CSS.
+    `data-tip-hidden` on the seek area puts it back to 0 in CSS. An annotation's popover
+    at its mark does the same (`--clover-transport-mark-top`, above).
   - The transport and the caption cues sit `--clover-canvas-controls-inset` in from the
     Body's sides and foot, as the cluster does (Mat, 2026-10-19), never a step of their
     own; below 28rem of the Body's width the bar's controls go `xs` apart so 320px keeps
