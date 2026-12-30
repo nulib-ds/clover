@@ -82,6 +82,7 @@ import {
   nodePlaces,
   nodesOf,
   staysAt,
+  tileNotes,
   jsonOf,
   marksIn,
   pageAddress,
@@ -462,6 +463,9 @@ export const SEARCH_GOES =
 export const LAYOUT_SAID =
   "`layout` is what is shown: as it is, clover_export_layout writes its files and clover_compose_layout its code, and changed, it can be shown again.";
 
+/** Where a Collection's members can be given their pictures, said with `tileNotes`. */
+export const TILES_FOUND = `Given as \`resources\`, more than ${MOST_BESIDE}, each member's is found, and is in the answer.`;
+
 /** The same, where a resource is left out of it: which, and how to put it back. */
 const layoutWithout = (what: string, back: string) =>
   `\`layout\` is what is shown, without ${what}: ${back} before it is exported, composed or shown again.`;
@@ -516,6 +520,24 @@ const lookSaid = (asked: Asked): string => {
   ];
   return `Styled as asked: ${wears.join("; ")}.`;
 };
+
+/**
+ * A resource's picture as the answer says it, for a Collection of the model's own to show
+ * again or export: where each of its addresses is one and nothing else (`isAddress`), and
+ * without its format, its publisher's word.
+ */
+const pictureSaid = (
+  picture: NonNullable<ReturnType<typeof gatheredOf>>["thumbnail"],
+) =>
+  picture
+    ?.filter(({ id, service = [] }) =>
+      [id, ...service.map((each) => each["@id"] ?? each.id)].every(isAddress),
+    )
+    .map(({ id, type, service }) => ({
+      id,
+      type,
+      ...(service && { service }),
+    }));
 
 /** Where a layout shows the first of several views, and nothing in it goes on (`staysAt`). */
 export const FIRST_VIEW_ALONE =
@@ -1210,6 +1232,9 @@ export async function preview(
   if (fitted) notes.push(...fitted.notes);
   if (gathered.length && !together) notes.push(TITLED_BY_ITEMS);
   if (together && !gathered.length && !annotated.length) notes.push(TITLE_LEFT);
+  // A Collection the model made, of members with no picture: what gives it theirs.
+  if (!gathered.length)
+    notes.push(...tileNotes(drawn).map(({ says }) => `${says} ${TILES_FOUND}`));
 
   // The engine's plan for it, in a frame of its own: the same tree its code is from.
   const planned = planPreview({ layout: drawn }, "", 2, "own");
@@ -1300,10 +1325,15 @@ export async function preview(
     const opening = placed.length
       ? undefined
       : openingOf(namedBy[index], json, own, layout);
+    // Its picture in the Collection made here, for one the model makes to export.
+    const thumbnail = gathered.length
+      ? pictureSaid(gatheredOf(json, address!, type)?.thumbnail)
+      : undefined;
     return {
       ...(address && { address }),
       type,
       untrusted: true,
+      ...(thumbnail?.length ? { thumbnail } : {}),
       ...sizesOf(
         own,
         (opening ? [opening] : placed).map(({ container }) => container),
@@ -1396,7 +1426,7 @@ export async function preview(
         layout: told,
         says: layoutWithout(
           `the Collection made of these ${gathered.length} for this conversation`,
-          "give it one of your own, as JSON, as its `resource`,",
+          "give it one of your own, as JSON, as its `resource`, each member with its `thumbnail` here,",
         ),
       };
     if (resources.every(({ address }) => address))

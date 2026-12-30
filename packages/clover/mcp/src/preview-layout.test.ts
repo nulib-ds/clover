@@ -564,7 +564,7 @@ describe("the layout shown, given back to the model", () => {
     );
     expect(answer.layout).toEqual({ viewer: { template: "Gallery" } });
     expect(answer.notes.at(-2)).toBe(
-      "`layout` is what is shown, without the Collection made of these 5 for this conversation: give it one of your own, as JSON, as its `resource`, before it is exported, composed or shown again.",
+      "`layout` is what is shown, without the Collection made of these 5 for this conversation: give it one of your own, as JSON, as its `resource`, each member with its `thumbnail` here, before it is exported, composed or shown again.",
     );
     expect(JSON.stringify(answer)).not.toMatch(/MARKED|IGNORE/);
     const made = JSON.parse(view[0].attrs!["iiif-content"]);

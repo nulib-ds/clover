@@ -45,6 +45,13 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A `Timeline` loads 0.2 kB more to first view, gzipped, and `base.css` is 0.1 kB larger.
   Budgets raised to the next 50 B over what is measured (`build/size-budget.json`): a
   `Timeline` to first view 60,550 B gzip, and `base.css` 20,550.
+- **A gallery made by Clover MCP shows a picture for each work.** Given more than four
+  `resources`, `clover_preview_layout` showed a blank tile for any whose Manifest names no
+  `thumbnail`, as the Art Institute of Chicago's do. It uses the work's own first image
+  now, from its image service, so each is asked for at a size that fits its tile. The
+  answer gives each one's `thumbnail`, for a gallery an assistant exports, and all three
+  layout tools say so when a Collection they are given has members with none. Nothing to
+  change.
 
 ## [4.18.1] - 2026-12-28
 

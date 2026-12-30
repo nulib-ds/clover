@@ -504,6 +504,92 @@ const containersIn = (json: Json) => [
   ),
 ];
 
+/** What a view paints, in its order: its painting annotations' bodies, or 2's images. */
+const paintedIn = (view: Json): Json[] => [
+  ...list(view.items).flatMap((page) =>
+    isObject(page)
+      ? list(page.items).flatMap((each) =>
+          isObject(each) ? resourcesOf(each.body) : [],
+        )
+      : [],
+  ),
+  ...list(view.images).flatMap((each) =>
+    isObject(each) ? resourcesOf(each.resource) : [],
+  ),
+];
+
+/**
+ * The image service an image names, as Presentation 3 writes one in either version of the
+ * Image API: its address, its version and its level. Nothing else it says is kept, as it
+ * is given to a model beside its resource (`resources`, the preview's answer).
+ */
+export function pictureServiceOf(
+  image: unknown,
+): Record<string, string> | undefined {
+  const service = isObject(image)
+    ? list(image.service).filter(isObject).find(isImages)
+    : undefined;
+  const id = service && (service["@id"] ?? service.id);
+  if (typeof id !== "string" || !/^https?:\/\//.test(id)) return undefined;
+  const kinds = serviceKinds(service).join(" ");
+  const version = kinds.match(/image-(\d)/)?.[1] ?? "2";
+  const level = kinds.match(/image-level-(\d)/)?.[1];
+  return {
+    ...(version === "3"
+      ? { id, type: "ImageService3" }
+      : { "@id": id, "@type": `ImageService${version}` }),
+    ...(level && { profile: `level${level}` }),
+  };
+}
+
+/**
+ * A picture for a resource that names no `thumbnail` of its own, found as the Cookbook's
+ * list finds one (`scripts/build-cookbook.mjs`): its first view's `thumbnail`, where it
+ * has an image service, or a Collection's first member's; else the first image that view
+ * paints, where it has one, so Clover asks for it only at a size its `info.json` lists;
+ * else that view's `thumbnail` at the one size it comes in, which is often small (the
+ * V&A's are 100 pixels wide, blurred in a tile of 200; 2026-12-30); else, for a recording,
+ * its placeholder's or its accompanying Canvas's. An image painted with no service is never
+ * one: it may be the full image, far larger than a tile needs.
+ */
+export function pictureIn(json: unknown): unknown {
+  if (!isObject(json)) return undefined;
+  const collection = typeOf(json) === "Collection";
+  const view = (collection ? membersIn(json) : containersIn(json))[0];
+  if (!isObject(view)) return undefined;
+  if (collection) return firstOf(view.thumbnail);
+  for (const each of [
+    view,
+    view.placeholderCanvas ?? view.placeholderContainer,
+    view.accompanyingCanvas ?? view.accompanyingContainer,
+  ]) {
+    if (!isObject(each)) continue;
+    const small = firstOf(each.thumbnail);
+    const found = [
+      small,
+      ...paintedIn(each).filter((image) => kindOf(image) === "image"),
+    ].find(pictureServiceOf);
+    if (found ?? small) return found ?? small;
+  }
+  return undefined;
+}
+
+/**
+ * How many members a Collection lists, and how many of them it gives no `thumbnail`, by
+ * which alone Clover shows a member's picture: it reads a member only as it opens. None
+ * for any other resource.
+ */
+export function picturesOf(
+  json: unknown,
+): { members: number; without: number } | undefined {
+  if (!isObject(json) || typeOf(json) !== "Collection") return undefined;
+  const members = membersIn(json).filter(isObject);
+  return {
+    members: members.length,
+    without: members.filter(({ thumbnail }) => !present(thumbnail)).length,
+  };
+}
+
 /** The annotations a page holds: 3's and 4's `items`; 2's AnnotationList, `resources`. */
 const heldBy = (page: Json) =>
   Array.isArray(page.items)
