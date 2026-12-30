@@ -25,7 +25,7 @@
  * to the Canvas's own pixels, and a time is one it has.
  */
 import { parseAnnotationTarget } from "../../src/core/annotations";
-import { type Issue, unread } from "./engine";
+import { type Issue, titleFrom, unread } from "./engine";
 import {
   asList,
   asRecord,
@@ -79,8 +79,23 @@ export interface Annotated extends Placed {
 export const MOST_TEXT = 1000;
 export const MOST_ANNOTATIONS = 50;
 
-/** What lists annotations made in the conversation, apart from the resource's own. */
-export const CONVERSATION_LABEL = "From this conversation";
+/** A label as IIIF writes one: each language's values. */
+export type LabelMap = Record<string, string[]>;
+
+/**
+ * What annotations made in the conversation are listed under where the call gives them no
+ * title: the first one's words, and how many more there are, as a gallery made here is
+ * titled by its first items. Never a stock title (Mat, 2026-12-30: "label things more
+ * clearly what they actually are"; `AGENTS.md`, "Titles"). They are the call's own words,
+ * and the answer says them: the resource's label would be a publisher's there, unmarked.
+ */
+export const firstWords = (annotations: Annotated[]): LabelMap =>
+  titleFrom(
+    annotations.map(({ text, language = "none" }) => ({
+      label: { [language]: [text.trim().replace(/[\s.]+$/, "")] },
+    })),
+    1,
+  );
 /** The page's id, and each annotation's under it: no address answers for either. */
 export const CONVERSATION_PAGE = "urn:clover-mcp:conversation";
 
@@ -715,7 +730,8 @@ export const noStart = (json: unknown, places: Places): string | undefined =>
 
 /**
  * Annotations made in the conversation, as an AnnotationPage of the conversation's own.
- * Each comments, in plain text, on its container at its region and time.
+ * Each comments, in plain text, on its container at its region and time, and its label
+ * says what they are: the call's `title`, else the first one's words (`firstWords`).
  *
  * A Root lists the page apart from the resource's own annotations, each target the
  * container's id with its fragment. Given `places`, the page stands by itself, to be a
@@ -724,6 +740,7 @@ export const noStart = (json: unknown, places: Places): string | undefined =>
  */
 export function pageOf(
   annotations: Annotated[],
+  label: LabelMap,
   places?: Places,
 ): Record<string, unknown> {
   // By itself it is read as a content state is: in 4's context where one is on a Timeline
@@ -735,7 +752,7 @@ export function pageOf(
     "@context": contextOf(places && beyond ? beyond.container.type : "Canvas"),
     id: CONVERSATION_PAGE,
     type: "AnnotationPage",
-    label: { en: [CONVERSATION_LABEL] },
+    label,
     items: annotations.map((annotation, index) => {
       const fragment = fragmentOf(annotation);
       return {

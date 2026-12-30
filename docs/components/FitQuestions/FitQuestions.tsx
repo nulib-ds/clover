@@ -55,7 +55,7 @@ import styles from "./FitQuestions.module.css";
 const WIDTHS = [360, 640, 960];
 
 /** The Collection a question of more than four resources is shown as. */
-const MADE = { id: "urn:example:collection", label: "Made for this question" };
+const MADE = { id: "urn:example:collection" };
 
 /** A resource's type, as Presentation 3 names it: `sc:Manifest` is a Manifest. */
 const typeOf = (json: unknown) => {

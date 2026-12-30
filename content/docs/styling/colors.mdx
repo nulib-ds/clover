@@ -34,8 +34,9 @@ Each color is a custom property named `--clover-color-` plus its name in the gui
 ```
 
 The round controls keep their dark fill (`control`) and white glyphs (`control-glyph`) in
-a dark mode, since they sit over the picture. A point on an image, the map or the seek
-bar takes the same two: its dot the fill, in a ring of the glyphs' color.
+a dark mode, since they sit over the picture. An annotation's text over a Canvas takes
+the same two, so it matches the buttons there. So does a point on an image, the map or
+the seek bar: its dot the fill, in a ring of the glyphs' color.
 
 The media player's colors are
 [`--clover-player-*`](/docs/styling/variables#the-media-player), and the Canvas's
@@ -53,7 +54,7 @@ are up to you: check them here, and again for a dark mode.
     "A popover’s quieter words, `secondary-alt` on `primary`, are 4.5:1.",
     "Search’s placeholder, `primary` 65% into `secondary`, is 4.5:1 on `secondary`.",
     "Rings and the marks of a state are 3:1: `accent` against `secondary`.",
-    "The round controls’ glyphs are 4.5:1: `control-glyph` on `control`, on `accent`, their fill under the pointer, and on `control-pressed` where you set it.",
+    "The round controls’ glyphs, and an annotation’s text over a Canvas, are 4.5:1: `control-glyph` on `control`, on `accent`, their fill under the pointer, and on `control-pressed` where you set it.",
     "An accent that can’t carry `control-glyph` at 4.5:1 takes `highContrast`, then needs 3:1 against `secondary`, as a ring.",
     "Over a picture, `primary` and `secondary` are 9:1 apart, so one of them keeps 3:1 against any picture.",
     "A dark mode passes every check above with its own colors.",

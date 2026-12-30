@@ -959,6 +959,69 @@ test.describe("transport", () => {
     await expect.poll(async () => (await colors()).ground).toBe("#111113");
     expect(await colors()).toEqual({ ...light, ground: "#111113" });
   });
+
+  /*
+   * A mark's words are on the buttons' own fill, as a hotspot's are (`hotspots.spec.ts`;
+   * Mat, 2026-12-30), its time and its words in their glyph color, on a light page and a
+   * dark one, and where a page sets the buttons' two colors itself: each at 4.5:1 (WCAG
+   * 1.4.3), as the glyphs are. A quieter tone for the words was 3.7:1 on the blue below.
+   */
+  test("sets a mark's time and words on the buttons' own fill, on a dark page and in a page's own colors too (WCAG 1.4.3)", async ({
+    page,
+  }) => {
+    await serveIIIF(page);
+    await page.goto(`/?content=${poetry.id}`);
+    const group = page.locator(".clover-canvas-transport-mark-group").first();
+    await expect(group).toBeVisible();
+    const colors = () =>
+      group.evaluate((element) => {
+        // As a screen shows them: a mixed color is written otherwise than `rgb()`.
+        const shown = document
+          .createElement("canvas")
+          .getContext("2d", { willReadFrequently: true })!;
+        const numbers = (color: string) => {
+          shown.fillStyle = color;
+          shown.fillRect(0, 0, 1, 1);
+          return [...shown.getImageData(0, 0, 1, 1).data].slice(0, 3);
+        };
+        const style = (selector: string, root: ParentNode = element) =>
+          getComputedStyle(root.querySelector(selector)!);
+        const tip = style(".clover-canvas-transport-mark-tip");
+        return {
+          fill: numbers(tip.backgroundColor),
+          words: numbers(tip.color),
+          time: numbers(style(".clover-tip-lead").color),
+          button: numbers(
+            style(".clover-canvas-transport-button", document).backgroundColor,
+          ),
+          ground: tip.getPropertyValue("--clover-color-secondary").trim(),
+        };
+      });
+    const light = await colors();
+    expect(light.fill).toEqual(light.button);
+    expect(light.words).toEqual(light.time);
+    expect(ratio(light.words, light.fill)).toBeGreaterThanOrEqual(4.5);
+
+    await page.addStyleTag({
+      content:
+        ":root { --clover-color-primary: #edeef0; --clover-color-secondary: #111113; }",
+    });
+    await expect.poll(async () => (await colors()).ground).toBe("#111113");
+    expect(await colors()).toEqual({ ...light, ground: "#111113" });
+
+    // White on a mid blue, 5.2:1: little more than the glyphs need.
+    await page.addStyleTag({
+      content:
+        ":root { --clover-color-control: #2563eb; --clover-color-control-glyph: #ffffff; }",
+    });
+    await expect
+      .poll(async () => (await colors()).button)
+      .toEqual([37, 99, 235]);
+    const own = await colors();
+    expect(own.fill).toEqual(own.button);
+    expect(ratio(own.time, own.fill)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(own.words, own.fill)).toBeGreaterThanOrEqual(4.5);
+  });
 });
 
 test.describe("a seek bar's annotations and the captions", () => {

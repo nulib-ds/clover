@@ -455,13 +455,24 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
 }
 
 /*
- * Its words muted under the time, as the chapter's popover sets them, and its steps
- * (`ui/Steps.css`) in the popover's light, under them: their muted tone the words'
- * (10:1 on the popover's ground; WCAG 1.4.3, 1.4.11).
+ * On the controls' own fill, in their glyph color, as a hotspot's popover is
+ * (`Canvas/Annotations.css`; Mat, 2026-12-30): its time, its words and its steps
+ * (`ui/Steps.css`). The time stands out by its weight (`ui/Tip.css`), and the words are no
+ * quieter tone of the glyphs' color: a page may set the two colors 4.5:1 apart and no
+ * more, and any tone between them is then under that (WCAG 1.4.3). By its group's class
+ * too, so it wins over a popover's own colors whatever order the sheets load in.
  */
-.clover-canvas-transport-mark-tip {
-  --clover-color-primary-muted: var(--clover-color-secondary-alt, #c1c8cd);
-  color: var(--clover-color-secondary-alt, #c1c8cd);
+.clover-canvas-transport-mark-group
+  > .clover-tip.clover-canvas-transport-mark-tip {
+  --clover-color-primary-muted: var(--clover-color-control-glyph, #fff);
+  background-color: var(--clover-color-control, #1a1d1e);
+  color: var(--clover-color-control-glyph, #fff);
+}
+
+.clover-canvas-transport-mark-group
+  .clover-canvas-transport-mark-tip
+  .clover-tip-lead {
+  color: inherit;
 }
 
 .clover-canvas-transport-mark-group

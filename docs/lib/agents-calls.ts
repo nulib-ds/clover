@@ -158,6 +158,8 @@ export interface Call {
   needs?: string[];
   search?: string;
   annotations?: Annotating[];
+  /** What the annotations are together, which their page is listed under. */
+  title?: string;
   /** A look asked for, as `styling` takes one, where no layout has it. */
   styling?: Layout["styling"];
 }
@@ -399,6 +401,7 @@ export const CALLS = {
    */
   fuji: {
     resource: PRINTS.wave,
+    title: "Mount Fuji in The Great Wave",
     annotations: [
       {
         canvas: 1,
@@ -438,6 +441,7 @@ export const CALLS = {
    */
   dock: {
     resource: FOOTAGE,
+    title: "Rudolf Hess leaves the dock",
     annotations: [
       {
         canvas: 1,
@@ -469,6 +473,7 @@ export const CALLS = {
    */
   signs: {
     resource: PHOTOGRAPHS.sheet,
+    title: "What the students' signs say",
     annotations: [
       {
         canvas: 1,

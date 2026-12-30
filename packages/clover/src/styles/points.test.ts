@@ -78,3 +78,50 @@ describe.each(POINTS)("%s", (_, path, name) => {
     ).toEqual([]);
   });
 });
+
+/*
+ * An annotation's words over the Canvas take the same two colors, as the buttons around
+ * them do (DESIGN.md §7; Mat, 2026-12-30). On `primary` and `secondary` they were light
+ * over dark buttons on a dark page.
+ */
+describe("an annotation's words over the Canvas", () => {
+  const FILL =
+    /(?:^|\s)background-color:\s*var\(--clover-color-control, #1a1d1e\);/;
+  const GLYPH = /(?:^|\s)color:\s*var\(--clover-color-control-glyph, #fff\);/;
+
+  it("are on the controls' fill, in their glyph color, at a hotspot", () => {
+    const tip = rules("components/Canvas/Annotations.css").find(
+      ({ selector }) =>
+        selector === ":is(label, a).clover-canvas-annotation > span.clover-tip",
+    )!;
+    expect(tip.body).toMatch(FILL);
+    expect(tip.body).toMatch(GLYPH);
+  });
+
+  it("are so at a mark on the seek bar too, its time, its words and its steps", () => {
+    const own = rules("components/Canvas/media/Transport.css").filter(
+      ({ selector }) => selector.includes(".clover-canvas-transport-mark-tip"),
+    );
+    const tip = own.find(
+      ({ selector }) =>
+        selector ===
+        ".clover-canvas-transport-mark-group > .clover-tip.clover-canvas-transport-mark-tip",
+    )!;
+    const lead = own.find(({ selector }) =>
+      selector.endsWith(" .clover-tip-lead"),
+    )!;
+    expect(tip.body).toMatch(FILL);
+    expect(tip.body).toMatch(GLYPH);
+    expect(tip.body).toMatch(
+      /--clover-color-primary-muted:\s*var\(--clover-color-control-glyph, #fff\);/,
+    );
+    expect(lead.body).toMatch(/(?:^|\s)color:\s*inherit;/);
+    for (const { body } of own) {
+      expect(body).not.toMatch(
+        /var\(--clover-color-(primary|secondary)(-alt)?,/,
+      );
+      // Never a tone between the two: a page may set them 4.5:1 apart and no more.
+      expect(body).not.toMatch(/color-mix\(/);
+    }
+  });
+});

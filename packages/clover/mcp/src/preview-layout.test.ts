@@ -139,7 +139,11 @@ const again = (layout: unknown): Said[] => {
 
 /** A layout's files, exported as the answer gives it, each by its path. */
 const exported = async (layout: unknown) => {
-  const written = (await runTool("clover_export_layout", { layout })) as {
+  const written = (await runTool("clover_export_layout", {
+    layout,
+    // A page is not written without one (`titles.test.ts`).
+    title: "A town and its sheets",
+  })) as {
     ok: boolean;
     files: { path: string; content: string }[];
   };

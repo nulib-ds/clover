@@ -11,6 +11,25 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Changed
+
+- **An annotation's text over a Canvas matches the buttons there.** Its popover, at the
+  annotation's box or at its mark on a recording's seek bar, is on the controls' own fill
+  in their glyph color, `--clover-color-control` and `--clover-color-control-glyph`. It
+  took the page's `--clover-color-primary` and `--clover-color-secondary`, so on a dark
+  page it was light over dark buttons. On a light page with Clover's own colors, only the
+  count and arrows between several annotations at one mark change: white, as the words are,
+  in place of gray. If you set those two control colors, keep them at least 4.5:1 apart, as
+  they hold text now.
+- **Clover MCP titles what it shows for what it holds.** `clover_preview_layout` takes a
+  `title`, for a gallery of more than four resources and for the annotations an assistant
+  adds: "Winslow Homer's watercolors". With none, a gallery is titled by its first items
+  ("The Gulf Stream; The Water Fan +6") and annotations by the first one's words. Both
+  were "From this conversation".
+- **`clover_export_layout` needs a `title` for `index.html`**, unless the layout's heading
+  writes its own words. The page was titled "Clover" without one. If you ask for `html`,
+  or name no `formats`, give a `title` that says what the page shows.
+
 ### Fixed
 
 - **A film's captions stay clear of the labels over its seek bar.** Pointed at or pressed,
