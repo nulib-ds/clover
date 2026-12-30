@@ -1321,6 +1321,8 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   324,561 B, 877 B each, and their budgets to 332,000 B and 325,000 B.
   A gallery's pictures, found for the tiles that name none (the same day), took them to
   332,185 B and 325,468 B, and their budgets to 333,000 B and 326,000 B.
+  Answers laid out beside their images (the same day) took them to 332,912 B and
+  326,172 B, and their budgets to 334,000 B and 327,000 B.
   Measured on 2026-12-13 on Node 24, as Lambda runs it, it loads in 42 ms, and the most
   one request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB,
   which the function's 1,024 MB holds.
