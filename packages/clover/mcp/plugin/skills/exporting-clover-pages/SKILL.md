@@ -16,7 +16,7 @@ Give `clover_export_layout` the `layout` from the last answer, as it is, so that
 | A site built with a bundler                   | `web-components`: the markup, and its stylesheet                                    |
 | A page of their own that adds it by script    | `js`: a module, and its stylesheet                                                  |
 
-Give a `title`. It names the browser's tab, and shows nowhere on the page. The page's heading is its `Label`, in the record's words. Where the person names the page, "call it The Great Wave", use their words for both, with the `Label`'s `label`, or tell them which is which.
+Give a `title` that says what the page shows, never a stock one such as "Exhibit" or "Clover": `index.html` is not written without it. It names the browser's tab, and shows nowhere on the page. The page's heading is its `Label`, in the record's words. Where the person names the page, "call it The Great Wave", use their words for both, with the `Label`'s `label`, or tell them which is which.
 
 ## Look it over first
 

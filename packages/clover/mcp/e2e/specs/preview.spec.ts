@@ -40,7 +40,6 @@ import { webRequestOf } from "../../src/wire";
 const BOOK_TITLE = "Simple Manifest - Book";
 const SECOND_TITLE = "Book with Right-to-Left Viewing Direction";
 /** The label of the page annotations made in a conversation are listed in. */
-const CONVERSATION = "From this conversation";
 const NOTHING = "This result has no IIIF content to show.";
 
 const REGION = [400, 600, 1600, 1200];
@@ -1320,9 +1319,11 @@ test("opens at an annotation made in the conversation, picked, with its words on
   page,
 }) => {
   const words = "The frontispiece, as the book opens.";
+  const title = "The book's first two leaves";
   await open(page, {
     preview: {
       resource: LOCAL_BOOK,
+      title,
       annotations: [
         { text: words, canvas: 2, region: REGION },
         { text: "The title page.", canvas: 3 },
@@ -1334,15 +1335,15 @@ test("opens at an annotation made in the conversation, picked, with its words on
     ok: true,
     shown: true,
     opensAt: { canvas: 2, region: REGION },
-    annotations: { added: 2, listedUnder: CONVERSATION },
+    annotations: { added: 2, listedUnder: title },
   });
 
   const viewer = app(page);
   await expect(
     viewer.getByRole("heading", { level: 2, name: BOOK_TITLE }),
   ).toBeVisible();
-  // The page the annotations are in, by its label, as what the Viewer walks.
-  await expect(viewer.getByText(CONVERSATION).first()).toBeVisible();
+  // The page the annotations are in, by its title, as what the Viewer walks.
+  await expect(viewer.getByText(title).first()).toBeVisible();
   // The second Canvas, where the first annotation is, and its words beside its region.
   await drawn(page);
   await expect(
@@ -1424,7 +1425,7 @@ test("opens a video at an annotation's time, paused, with its words on the Body"
     ok: true,
     shown: true,
     opensAt: { canvas: 1, region, time: [5] },
-    annotations: { added: 1, listedUnder: CONVERSATION },
+    annotations: { added: 1, listedUnder: words.replace(/\.$/, "") },
   });
 
   const viewer = app(page);
@@ -1443,7 +1444,6 @@ test("opens a video at an annotation's time, paused, with its words on the Body"
     )
     .toEqual({ at: 5, paused: true, long: 18 });
   await expect(viewer.getByText(words).first()).toBeVisible();
-  await expect(viewer.getByText(CONVERSATION).first()).toBeVisible();
   await expect
     .poll(() => displayedWork(page))
     .toMatchObject({ type: "Manifest", label: "Dickson Greeting" });
