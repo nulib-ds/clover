@@ -348,7 +348,7 @@ describe("Clover's agent tools on an MCP server", () => {
       ],
       [
         "clover_export_layout",
-        { parts: [{ part: "Body" }], format: "react" },
+        { parts: [{ part: "Body" }], title: "A page", format: "react" },
         /Did you mean `formats`\?$/,
       ],
       [

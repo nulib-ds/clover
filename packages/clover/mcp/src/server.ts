@@ -176,6 +176,7 @@ export const instructions = (
     `To show IIIF content in the conversation, call ${shows.name}: a resource, published or one you make or reshape as JSON, in the Viewer, opened where an answer is, or in a layout.`,
     `Clover has four skills: ${Object.keys(SKILLS).join(", ")}. Before you arrange a page, tell a story with one, give it a look or hand over its files, read the one that says how. If your app has not given them to you, ask ${builds[0].name} for "composing", "storytelling", "styling" or "exporting" in \`needs\`.`,
     "In brief: the title once and first, the picture largest, a record or a list (Annotations, Contents, Search, Transcript) beside it in a Split, Items where there is more than one Canvas, and the whole credit, RequiredStatement, always. Leave spaces, sizes and heights to Clover.",
+    'Title whatever you put together for what it holds, "Winslow Homer\'s watercolors", never with a stock title ("Results", "Gallery"): `title` names a set of resources, your annotations or an exported page.',
     "The view follows the host's theme and font: give `styling`, a site's colors and fonts, only if the user asks for a look or suggests one. Its code and its export wear it too.",
     `The tools describe @nulib/clover ${CLOVER_VERSION}. Where a project has another version installed, go by that version's own guide, node_modules/@nulib/clover/llms.txt, if it has one.`,
   ].join(" ");

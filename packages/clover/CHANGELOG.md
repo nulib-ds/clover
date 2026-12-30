@@ -11,6 +11,17 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Changed
+
+- **Clover MCP titles what it shows for what it holds.** `clover_preview_layout` takes a
+  `title`, for a gallery of more than four resources and for the annotations an assistant
+  adds: "Winslow Homer's watercolors". With none, a gallery is titled by its first items
+  ("The Gulf Stream; The Water Fan +6") and annotations by the first one's words. Both
+  were "From this conversation".
+- **`clover_export_layout` needs a `title` for `index.html`**, unless the layout's heading
+  writes its own words. The page was titled "Clover" without one. If you ask for `html`,
+  or name no `formats`, give a `title` that says what the page shows.
+
 ## [4.18.1] - 2026-12-28
 
 ### Added

@@ -236,14 +236,15 @@ describe("runTool", () => {
       await said("clover_suggest_layout", { resource: ADDRESS, depth: 2 }),
     ).toEqual([["depth", SUGGEST]]);
 
+    const page = { parts, title: "A page" };
     const EXPORT =
       "`clover_export_layout` takes `resource`, `resources`, `viewer`, `root`, `styling`, `parts`, `formats` and `title`, and nothing else.";
     expect(
-      await said("clover_export_layout", { parts, format: "react" }),
+      await said("clover_export_layout", { ...page, format: "react" }),
     ).toEqual([["format", `${EXPORT} Did you mean \`formats\`?`]]);
     // A look goes in `styling`, which says what is wrong in it at its place.
     expect(
-      await said("clover_export_layout", { parts, theme: "dark" }),
+      await said("clover_export_layout", { ...page, theme: "dark" }),
     ).toEqual([
       [
         "theme",
@@ -252,7 +253,7 @@ describe("runTool", () => {
     ]);
     expect(
       await said("clover_export_layout", {
-        parts,
+        ...page,
         styling: { accent: "red", colors: ["#4e2a84"] },
       }),
     ).toEqual([

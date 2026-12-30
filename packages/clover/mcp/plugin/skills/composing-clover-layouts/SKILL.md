@@ -5,7 +5,7 @@ description: Arrange a IIIF work and what is said of it so that a page reads at 
 
 # Compose a Clover layout
 
-A good layout answers three questions before anyone reads a word: what is this, what belongs to it, and where do I look first? You choose the parts and their order. Clover spaces them, sizes the titles and sets a record in rows, as its own templates do.
+A good layout answers three questions before anyone reads a word: what is this, what belongs to it, and where do I look first? You choose the parts and their order. Clover spaces them, sizes the titles and sets a record in rows.
 
 ## Decide whether to compose at all
 
@@ -15,7 +15,7 @@ A good layout answers three questions before anyone reads a word: what is this, 
 
 ## Put the parts in order
 
-1. `Label`, once and first, over everything else, a `Split` too: in the second pane, a phone hides it. It is the one large thing on the page.
+1. `Label`, once and first, over everything else, a `Split` too: in the second pane, a phone hides it. It is the page's one large thing.
 2. `Summary`, where a sentence or two under the title helps.
 3. `Body`, the view. It takes the most room.
 4. `Items` under the Body, where the work has more than one Canvas. Without it, no one can reach the second page. Its `layout` as `pager` is one row tall.
@@ -160,7 +160,7 @@ To set two places in one work side by side, give `clover_preview_layout` its `co
 
 ## Add words of the page's own
 
-A layout holds parts, so your words go in one: a title in a `Label`'s `label`, and a welcome or a caption in a `Value`'s `value`, a paragraph each.
+Your words go in parts: a title in a `Label`'s `label`, a welcome or a caption in a `Value`'s `value`, a paragraph each. Title it for what it holds, "Winslow Homer's watercolors", never with a stock title, "Gallery".
 
 ```json
 {
@@ -178,9 +178,9 @@ A layout holds parts, so your words go in one: a title in a `Label`'s `label`, a
 }
 ```
 
-Under a title they read as more of it, and under the Body as its caption. A few paragraphs go beside the picture, in the second pane of a `Split`, with the credit under the two, where it is always in sight.
+Under a title they read as more of it, and under the Body as its caption. A few paragraphs go in the second pane of a `Split`, with the credit under the two, always in sight.
 
-The Viewer takes no words of yours: its title is the record's. For a Gallery, give the Collection as JSON, with your title as its `label` and your welcome as its `summary`, of which two lines show.
+The Viewer takes no words of yours: its title is the record's. For a gallery, give `title`, or for a welcome too, the Collection as JSON, with its `label` and `summary`, of which two lines show.
 
 ## Leave the rest to Clover
 

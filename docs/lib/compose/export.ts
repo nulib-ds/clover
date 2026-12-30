@@ -99,8 +99,16 @@ export type Exported =
     }
   | { ok: false; issues: Issue[] };
 
-/** The page's title where none is given. */
-export const UNTITLED = "Clover";
+/**
+ * What is said of a page with nothing to title it by. A stock title says nothing of it, in
+ * a tab, a bookmark or a screen reader (WCAG 2.4.2; Mat, 2026-12-30: "no generic
+ * titling"), so none is written: until then it was "Clover".
+ */
+const NO_TITLE: Issue = {
+  level: "error",
+  at: "title",
+  says: "index.html needs a `title` that says what it shows, for its tab and its bookmarks: give one, or leave `html` out of `formats`.",
+};
 
 /** The most a title holds, as a tab or a bookmark shows one. */
 const TITLE_MOST = 200;
@@ -833,9 +841,10 @@ export function exportLayout(input: unknown): Exported {
   const coded = CODE_FORMATS.some((format) => wants.has(format));
   // A page Clover writes has the layout's title as its `h1` already (`titling`).
   const own = titling(layout);
-  const headed =
-    !isViewer(own) &&
-    nodesOf(own.parts).some(({ props }) => props?.as === "h1");
+  const heading = isViewer(own)
+    ? undefined
+    : nodesOf(own.parts).find(({ props }) => props?.as === "h1");
+  const headed = Boolean(heading);
   notes.unshift(
     ...checked.issues.flatMap((issue) =>
       !saysTitled(issue)
@@ -866,10 +875,15 @@ export function exportLayout(input: unknown): Exported {
       says: `No stylesheet: this layout has no styles of its own, and Clover's elements bring theirs. Clover's variables change its colors, fonts and sizes: ${VARIABLES}`,
     });
   const marked = styled ? withClasses : tree;
-  const title =
-    typeof titled === "string" && titled.trim()
-      ? titled.trim().slice(0, TITLE_MOST)
+  const wordsIn = (said: unknown) =>
+    typeof said === "string" && said.trim()
+      ? said.trim().slice(0, TITLE_MOST)
       : undefined;
+  const title = wordsIn(titled);
+  // With none given, the page's is its heading's, where the layout writes that itself.
+  const pageTitle = title ?? wordsIn(heading?.props?.label);
+  if (wants.has("html") && !pageTitle)
+    return { ok: false, issues: [NO_TITLE, ...notes] };
 
   const files: ExportedFile[] = [];
   if (wants.has("html")) {
@@ -878,14 +892,8 @@ export function exportLayout(input: unknown): Exported {
       format: "html",
       type: "text/html",
       about: `A whole page that works by itself: open it in a browser, or put it on any server. It loads Clover ${version} from jsDelivr.`,
-      content: `${pageOf(layout, title ?? UNTITLED)}\n`,
+      content: `${pageOf(layout, pageTitle!)}\n`,
     });
-    if (!title)
-      notes.push({
-        level: "note",
-        at: "title",
-        says: `index.html is titled "${UNTITLED}": give \`title\`, what the page shows, so its tab and its bookmarks say so.`,
-      });
     if (untitled(layout)) notes.push(UNHEADED);
   }
   if (wants.has("react"))
