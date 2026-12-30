@@ -1,7 +1,14 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { formatTime } from "./useMediaController";
-import { alongBar } from "./seekGaps";
+import { keepCaptionsOver } from "./captionsOver";
+import { alongBar, focusVisible } from "./seekGaps";
 import { noTabStop } from "../../../ui/noTabStop";
 import { Steps } from "../../../ui/Steps";
 import { hideUntilBack } from "../../../ui/Tip";
@@ -46,6 +53,13 @@ export function groupMarks(
   }
   return groups;
 }
+
+/** The longest words of a group, about as wide as any of them. */
+const longest = (group: SeekMark[]) =>
+  group.reduce(
+    (most, { label }) => (label.length > most.length ? label : most),
+    "",
+  );
 
 /** How far each key scrolls a popover's words: a line, or what shows of them. */
 const SCROLL_KEYS: Record<string, (words: HTMLElement) => number> = {
@@ -101,6 +115,12 @@ function scrollWords(event: React.KeyboardEvent<HTMLElement>): boolean {
  *   (WCAG 1.4.13), and only it.
  * - Each takes the pointer in an `l` square over the rail, about the top of its point
  *   (WCAG 2.5.8).
+ * - Its popover lies over no other words over the picture, nor says any of them twice
+ *   (nulib-ds/clover#573): the captions stay above it, as above a chapter's
+ *   (`keepCaptionsOver`); while its annotation's own words are a caption (`captioned`) it
+ *   gives its time alone; the popover of an annotation that follows the picture waits
+ *   while its mark's shows (`data-mark-shown`, `Transport.css`); and one that a press alone
+ *   holds goes as the pointer comes to the bar, whose own shows (`onBar`).
  * - Its popover keeps inside the Body as a hotspot's does (Mat, 2026-11-04: "do not have
  *   their tooltip hit/overlap edges. use similar functionality to what we use on xywh"):
  *   placed by its point's place there (`--clover-mark-x`) against its own width, so a
@@ -114,6 +134,8 @@ export function SeekMarks({
   marks,
   duration,
   selected,
+  captioned,
+  onBar,
   onSelect,
   onActivate,
 }: {
@@ -121,6 +143,10 @@ export function SeekMarks({
   duration: number;
   /** The annotation picked, by its `id`. */
   selected?: string | null;
+  /** Those whose words are up as captions, by `id`. */
+  captioned?: string[];
+  /** Whether the pointer is on the bar itself, whose own popover shows. */
+  onBar?: boolean;
   onSelect: (id: string) => void;
   /** The one under the pointer or focus, by its `id`, and null as it leaves. */
   onActivate?: (id: string | null) => void;
@@ -192,8 +218,42 @@ export function SeekMarks({
     onActivate?.(id);
   };
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
-  // The groups whose popover Escape put away, until focus or the pointer comes again.
+  // The groups whose popovers show, by their first's `id`: the one under the pointer, and
+  // the one focus is in, where it stays after a press.
+  const [over, setOver] = useState<{ pointer?: string; focus?: string }>({});
+  const tips = useRef(new Map<string, HTMLElement>());
+  useLayoutEffect(() => {
+    const shown = [over.pointer, over.focus].flatMap(
+      (id) => (id && tips.current.get(id)) || [],
+    );
+    const figure = shown[0]?.closest(".clover-canvas");
+    figure?.setAttribute("data-mark-shown", "");
+    const settle = keepCaptionsOver("--clover-transport-mark-top", shown);
+    return () => {
+      settle?.();
+      figure?.removeAttribute("data-mark-shown");
+    };
+    // `groups` too: a bar that changes width may make other groups, their popovers new.
+  }, [over, groups]);
+  // The groups whose popover is put away, until focus or the pointer comes again.
   const escaped = useRef(new Set<string>());
+  // Put a group's popover away until the pointer or focus comes to it again.
+  const putAway = (id: string) => {
+    const group = tips.current.get(id)?.parentElement;
+    if (!group) return;
+    escaped.current.add(id);
+    hideUntilBack(group, "tipHidden", ["pointerenter", "focusin"]);
+    // The captions back down with it.
+    setOver((was) => ({
+      pointer: was.pointer === id ? undefined : was.pointer,
+      focus: was.focus === id ? undefined : was.focus,
+    }));
+  };
+  // Keyboard focus keeps its own (WCAG 1.4.13).
+  useEffect(() => {
+    const held = document.activeElement;
+    if (onBar && over.focus && held && !focusVisible(held)) putAway(over.focus);
+  }, [onBar, over.focus]);
   if (!shows) return null;
   const holds = (group: SeekMark[], id?: string | null) =>
     Boolean(id) && group.some((mark) => mark.id === id);
@@ -251,6 +311,7 @@ export function SeekMarks({
           const time = formatTime(mark.start);
           const place =
             group.length > 1 ? ` ${shown + 1} / ${group.length}` : "";
+          const alone = captioned?.includes(mark.id);
           const show = (to: number) => {
             setStepped((was) => ({ ...was, [group[0].id]: to }));
             light(group[to].id);
@@ -266,19 +327,28 @@ export function SeekMarks({
                   ...(bar.width > 0 && { "--clover-mark-x": inBody(group) }),
                 } as React.CSSProperties
               }
-              onPointerEnter={() => {
+              onPointerEnter={(event) => {
                 escaped.current.delete(group[0].id);
+                // A touch shows no popover (`ui/Tip.css`) but by the focus it brings.
+                if (event.pointerType !== "touch")
+                  setOver((was) => ({ ...was, pointer: group[0].id }));
                 light(mark.id);
               }}
-              onPointerLeave={() => light(null)}
+              onPointerLeave={() => {
+                setOver(({ focus }) => ({ focus }));
+                light(null);
+              }}
               onFocus={() => {
                 escaped.current.delete(group[0].id);
                 setFocused(mark.id);
+                setOver((was) => ({ ...was, focus: group[0].id }));
                 light(mark.id);
               }}
               onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node))
-                  light(null);
+                if (event.currentTarget.contains(event.relatedTarget as Node))
+                  return;
+                setOver(({ pointer }) => ({ pointer }));
+                light(null);
               }}
               onKeyDown={(event) => {
                 if (event.defaultPrevented) return;
@@ -290,15 +360,11 @@ export function SeekMarks({
                 if (event.key !== "Escape") return;
                 if (escaped.current.has(group[0].id)) return;
                 event.preventDefault();
-                escaped.current.add(group[0].id);
                 // From its steps, back to the point first, so focus is never on what
                 // the popover takes away (WCAG 2.4.7).
                 const point = buttons.current[index];
                 if (point && document.activeElement !== point) point.focus();
-                hideUntilBack(event.currentTarget, "tipHidden", [
-                  "pointerenter",
-                  "focusin",
-                ]);
+                putAway(group[0].id);
               }}
             >
               <button
@@ -321,7 +387,14 @@ export function SeekMarks({
                * button's name already, so only the steps are in the tree, and the
                * button's keys scroll them (`scrollWords`): no stop of their own.
                */}
-              <span className="clover-tip clover-canvas-transport-mark-tip">
+              <span
+                ref={(tip) => {
+                  if (tip) tips.current.set(group[0].id, tip);
+                  else tips.current.delete(group[0].id);
+                }}
+                className="clover-tip clover-canvas-transport-mark-tip"
+                data-row={alone && group.length > 1 ? "" : undefined}
+              >
                 <span
                   className="clover-canvas-transport-mark-words"
                   aria-hidden="true"
@@ -329,7 +402,7 @@ export function SeekMarks({
                   {...languageProps(mark.lang)}
                 >
                   <span className="clover-tip-lead">{time}</span>
-                  {mark.label}
+                  {!alone && mark.label}
                 </span>
                 {group.length > 1 && (
                   <Steps
@@ -339,6 +412,20 @@ export function SeekMarks({
                       step: (by) => show(shown + by),
                     }}
                   />
+                )}
+                {/*
+                 * The longest of them, unseen: it keeps the popover's width, so a step
+                 * stays under the pointer that pressed it, as the place does in `Steps`.
+                 * Without the stylesheet, `hidden`.
+                 */}
+                {group.length > 1 && (
+                  <span
+                    className="clover-canvas-transport-mark-room"
+                    aria-hidden="true"
+                    hidden
+                  >
+                    {longest(group)}
+                  </span>
                 )}
               </span>
             </div>

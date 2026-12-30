@@ -237,6 +237,92 @@ function ratio(a: number[], b: number[]) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+/** 0074's film with annotations: on its time, on its picture, and two at one place. */
+const NOTES = [
+  "The models come down the stair one after another, each in a day dress.",
+  "The hat, worn low over one eye.",
+  "The second dress has a belt of the same cloth, tied at the side.",
+  "Its collar is lined in a lighter color.",
+];
+
+async function serveNotedFilm(page: Page) {
+  const film = JSON.parse(
+    readFileSync(
+      resolve(COOKBOOK, "0074-multiple-language-captions.json"),
+      "utf8",
+    ),
+  );
+  const [canvas] = film.items;
+  const at = ["t=5,12", "xywh=30,250,120,100&t=20,30", "t=40,48", "t=40.2,50"];
+  canvas.annotations.push({
+    id: `${canvas.id}/notes`,
+    type: "AnnotationPage",
+    label: { en: ["The dresses"] },
+    items: NOTES.map((value, index) => ({
+      id: `${canvas.id}/notes/${index}`,
+      type: "Annotation",
+      motivation: "commenting",
+      body: {
+        type: "TextualBody",
+        value,
+        language: "en",
+        format: "text/plain",
+      },
+      target: `${canvas.id}#${at[index]}`,
+    })),
+  });
+  await page.route("https://fixtures.test/noted-film.json", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: JSON.stringify(film),
+    }),
+  );
+}
+
+/** What is written over the picture, two at a time, where one lies over the other. */
+function overlaps(page: Page) {
+  return page.locator(".clover-canvas").evaluate((canvas) => {
+    const seen = (element: Element) => {
+      for (let at: Element | null = element; at; at = at.parentElement) {
+        const { opacity, visibility } = getComputedStyle(at);
+        if (Number(opacity) < 0.1 || visibility === "hidden") return false;
+      }
+      return element.getBoundingClientRect().height > 2;
+    };
+    const boxes = Array.from(
+      canvas.querySelectorAll(
+        [
+          ".clover-canvas-captions-cue",
+          ".clover-canvas-transport-seek-area .clover-tip",
+          ".clover-canvas-annotation > .clover-tip",
+        ].join(),
+      ),
+    )
+      // A step's own name, in a popover, is over its row.
+      .filter((element) => !element.closest(".clover-steps") && seen(element))
+      .map((element) => ({
+        words: element.textContent!.slice(0, 24),
+        box: element.getBoundingClientRect(),
+      }));
+    return boxes.flatMap((a, index) =>
+      boxes
+        .slice(index + 1)
+        .filter(
+          (b) =>
+            Math.min(a.box.right, b.box.right) -
+              Math.max(a.box.left, b.box.left) >
+              1 &&
+            Math.min(a.box.bottom, b.box.bottom) -
+              Math.max(a.box.top, b.box.top) >
+              1,
+        )
+        .map((b) => `${a.words} / ${b.words}`),
+    );
+  });
+}
+
 /** Whether the Canvas's controls show, as the stylesheet decides it. */
 function shown(page: Page) {
   return page
@@ -936,4 +1022,108 @@ test.describe("transport", () => {
     expect(ratio(own.time, own.fill)).toBeGreaterThanOrEqual(4.5);
     expect(ratio(own.words, own.fill)).toBeGreaterThanOrEqual(4.5);
   });
+});
+
+test.describe("a seek bar's annotations and the captions", () => {
+  test.beforeEach(({ isMobile }) => {
+    test.skip(isMobile, "a mark's popover, which shows under a pointer");
+  });
+
+  // nulib-ds/clover#573: a mark's words lay over the caption that says them.
+  for (const [width, height] of [
+    [1200, 760],
+    [420, 620],
+  ])
+    test(`keeps a mark's words, the captions and an annotation's on the picture off each other, ${width} × ${height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await serveIIIF(page);
+      await serveNotedFilm(page);
+      await page.goto("/?content=https://fixtures.test/noted-film.json");
+      const marks = page.locator(".clover-canvas-transport-mark");
+      await expect(marks).toHaveCount(3);
+      await expect(page.locator("video")).toBeAttached();
+      // The film's own caption, as the browser would make it active.
+      await page.evaluate(() => {
+        const [track] = Array.from(document.querySelector("video")!.textTracks);
+        Object.defineProperty(track, "activeCues", {
+          configurable: true,
+          get: () => [{ text: "Per voi, signore,\nmodelli francesi" }],
+        });
+        track.dispatchEvent(new Event("cuechange"));
+      });
+      const spoken = page.getByText("Per voi, signore");
+      await expect(spoken).toBeVisible();
+      const press = async (index: number) => {
+        await marks.nth(index).hover();
+        await marks.nth(index).click();
+        // No media loads here: the time asked for is the time it reads.
+        await page.evaluate(() =>
+          document
+            .querySelector("video")!
+            .dispatchEvent(new Event("timeupdate")),
+        );
+      };
+
+      // One on its time alone: its words are a caption, its mark its time.
+      const tip = page.locator(".clover-canvas-transport-mark-tip");
+      await marks.nth(0).hover();
+      await expect(tip.nth(0)).toHaveText(`0:05${NOTES[0]}`);
+      await expect.poll(() => overlaps(page)).toEqual([]);
+      await press(0);
+      await expect(tip.nth(0)).toHaveText("0:05");
+      await expect(
+        page.locator('.clover-canvas-captions-cue[data-kind="annotation"]'),
+      ).toContainText(NOTES[0]);
+      await expect.poll(() => overlaps(page)).toEqual([]);
+
+      // One that follows the picture: at its mark, and by its box once the pointer goes.
+      const onPicture = page.locator(".clover-canvas-annotation > .clover-tip");
+      await press(1);
+      await expect(tip.nth(1)).toHaveText(`0:20${NOTES[1]}`);
+      await expect(onPicture).toHaveCSS("opacity", "0");
+      await expect.poll(() => overlaps(page)).toEqual([]);
+
+      // Two at one mark: a step stays where it was pressed as the words go.
+      await marks.nth(2).hover();
+      const next = tip.nth(2).getByRole("button", { name: "Next" });
+      await expect(next).toBeVisible();
+      const at = await next.boundingBox();
+      await next.click();
+      await page.evaluate(() =>
+        document.querySelector("video")!.dispatchEvent(new Event("timeupdate")),
+      );
+      await expect(tip.nth(2)).toHaveAttribute("data-row", "");
+      const now = await next.boundingBox();
+      expect(Math.abs(now!.x - at!.x)).toBeLessThan(1);
+      expect(Math.abs(now!.y - at!.y)).toBeLessThan(1);
+      await expect.poll(() => overlaps(page)).toEqual([]);
+
+      // The bar's own popover in place of the mark's, which only the press holds.
+      const bar = (await page
+        .locator(".clover-canvas-transport-seek")
+        .boundingBox())!;
+      await page.mouse.move(bar.x + bar.width * 0.8, bar.y + bar.height / 2);
+      await expect(tip.nth(2)).toHaveCSS("opacity", "0");
+
+      // And as it plays and the controls go, the captions back at the picture's foot.
+      await press(0);
+      await page.evaluate(() => {
+        const video = document.querySelector("video")!;
+        Object.defineProperty(video, "paused", { get: () => false });
+        video.dispatchEvent(new Event("play"));
+      });
+      await page.mouse.move(0, 0);
+      await expect.poll(() => shown(page)).toBe("0");
+      await expect
+        .poll(() =>
+          spoken.evaluate(
+            (element) =>
+              element.closest(".clover-canvas")!.getBoundingClientRect()
+                .bottom - element.getBoundingClientRect().bottom,
+          ),
+        )
+        .toBeLessThan(40);
+    });
 });

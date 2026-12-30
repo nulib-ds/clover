@@ -1,5 +1,12 @@
 import React from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { SeekMarks, groupMarks } from "./SeekMarks";
@@ -173,6 +180,106 @@ describe("SeekMarks", () => {
     expect(canvas).not.toHaveAttribute("data-marks");
     width.mockRestore();
     target.mockRestore();
+  });
+
+  // nulib-ds/clover#573: its words lay over the caption that says them.
+  it("gives its time alone while its words are up as a caption, in one row with its steps", () => {
+    const at = (captioned: string[]) => (
+      <SeekMarks
+        marks={[...marks, { id: "d", start: 181, label: "The crowd runs" }]}
+        duration={856}
+        captioned={captioned}
+        onSelect={vi.fn()}
+      />
+    );
+    const { rerender } = render(at([]));
+    const [first, , several] = within(
+      screen.getByRole("toolbar", { name: "Annotations" }),
+    ).getAllByRole("button");
+    const tip = (point: HTMLElement) => point.nextElementSibling!;
+    expect(tip(first)).toHaveTextContent("0:07The studio introduces");
+    expect(tip(several)).toHaveTextContent("3:01The airship bursts");
+    expect(tip(several)).not.toHaveAttribute("data-row");
+
+    rerender(at(["a", "c"]));
+    expect(tip(first)).toHaveTextContent(/^0:07$/);
+    // The steps where they were: the row as wide as the words made it, unseen.
+    expect(tip(several)).toHaveAttribute("data-row");
+    const words = within(tip(several) as HTMLElement);
+    expect(words.getByText("The airship bursts into flames")).toHaveAttribute(
+      "hidden",
+    );
+    expect(words.getByRole("button", { name: "Next" })).toBeInTheDocument();
+    // Named by its words all the same.
+    expect(first).toHaveAccessibleName(
+      "0:07 The studio introduces the recording",
+    );
+    // The other of the two is no caption: its own words.
+    fireEvent.click(words.getByRole("button", { name: "Next" }));
+    expect(tip(several)).toHaveTextContent("3:01The crowd runs");
+  });
+
+  it("keeps the captions over its popover while the pointer or focus is on it", () => {
+    render(
+      <div className="clover-canvas" data-testid="canvas">
+        <SeekMarks marks={marks} duration={856} onSelect={vi.fn()} />
+      </div>,
+    );
+    const canvas = screen.getByTestId("canvas");
+    const lifted = () =>
+      canvas.style.getPropertyValue("--clover-transport-mark-top") !== "" &&
+      canvas.hasAttribute("data-mark-shown");
+    const settled = () =>
+      canvas.style.getPropertyValue("--clover-transport-mark-top") === "" &&
+      !canvas.hasAttribute("data-mark-shown");
+    const [point] = screen.getAllByRole("button");
+    const group = point.parentElement!;
+    expect(settled()).toBe(true);
+    fireEvent.pointerEnter(group);
+    expect(lifted()).toBe(true);
+    // Focus holds it as the pointer goes.
+    act(() => point.focus());
+    fireEvent.pointerLeave(group);
+    expect(lifted()).toBe(true);
+    fireEvent.keyDown(point, { key: "Escape" });
+    expect(settled()).toBe(true);
+    // Back with the pointer; and a finger, which shows no popover, moves nothing.
+    fireEvent.pointerEnter(group);
+    expect(lifted()).toBe(true);
+    fireEvent.pointerLeave(group);
+    expect(settled()).toBe(true);
+    // jsdom has no `PointerEvent` to say which it is.
+    const finger = createEvent.pointerEnter(group);
+    Object.defineProperty(finger, "pointerType", { value: "touch" });
+    fireEvent(group, finger);
+    expect(settled()).toBe(true);
+  });
+
+  it("puts away a popover a press holds as the pointer comes to the bar, never the keyboard's", () => {
+    const at = (onBar: boolean) => (
+      <SeekMarks
+        marks={marks}
+        duration={856}
+        onBar={onBar}
+        onSelect={vi.fn()}
+      />
+    );
+    const { rerender } = render(at(false));
+    const [point, next] = screen.getAllByRole("button");
+    const keyboard = vi.spyOn(point, "matches").mockReturnValue(false);
+    act(() => point.focus());
+    rerender(at(true));
+    expect(point.parentElement).toHaveAttribute("data-tip-hidden");
+    expect(point).toHaveFocus();
+    // Away, so an Escape is for what is around it.
+    expect(fireEvent.keyDown(point, { key: "Escape" })).toBe(true);
+    keyboard.mockRestore();
+
+    rerender(at(false));
+    vi.spyOn(next, "matches").mockReturnValue(true);
+    act(() => next.focus());
+    rerender(at(true));
+    expect(next.parentElement).not.toHaveAttribute("data-tip-hidden");
   });
 
   it("marks nothing without a duration or annotations", () => {

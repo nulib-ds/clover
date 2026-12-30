@@ -50,11 +50,13 @@
  * it shows, moving with it.
  *
  * They sit at the foot of the Body above that line, in from its sides and foot as the
- * controls are (`--clover-canvas-controls-inset`), and over the seek bar's chapter
- * popover while it shows, `2xs` clear of its top (`--clover-transport-preview-top`,
- * `Transport.tsx`), unless it is put away. Too many to fit there (a short Body, large
- * text), they start from its top and run on over the bar, rather than off the top of the
- * Body, where they could not be read (WCAG 1.4.10).
+ * controls are (`--clover-canvas-controls-inset`), and over the seek bar's popovers while
+ * they show, `2xs` clear of the highest one's top, unless it is put away: a chapter's
+ * (`--clover-transport-preview-top`, `Transport.tsx`) and an annotation's at its mark
+ * (`--clover-transport-mark-top`, `SeekMarks.tsx`), which keeps focus after a press and so
+ * counts only while the controls show. Too many to fit there (a short Body, large text),
+ * they start from its top and run on over the bar, rather than off the top of the Body,
+ * where they could not be read (WCAG 1.4.10).
  */
 .clover-canvas-captions {
   position: absolute;
@@ -62,7 +64,9 @@
     max(
       var(--clover-canvas-controls-inset) + var(--clover-controls-shown) *
         (var(--clover-transport-room) - var(--clover-canvas-controls-inset)),
-      var(--clover-transport-preview-top, 0px) + var(--clover-space-2xs)
+      var(--clover-transport-preview-top, 0px) + var(--clover-space-2xs),
+      var(--clover-controls-shown) *
+        (var(--clover-transport-mark-top, 0px) + var(--clover-space-2xs))
     );
   z-index: 3;
   display: flex;
