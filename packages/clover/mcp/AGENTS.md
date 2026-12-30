@@ -841,7 +841,8 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   and `resources` (below), and since 2026-12-30, `title` ("Titles"). The plan calls these
   names proposed, not settled: renaming one, or adding one, is Mat's. `styling` was added
   on his word that the tool be open to a look a prompt asks for; its name and its shape are
-  his. `title` was added for his rule, its name for him to confirm.
+  his. `title` was added for his rule, and he had it merged under that name
+  (2026-12-30).
 - **A look is asked for, never chosen** ("Prime directive"). `styling`'s description
   opens "Only where the user asks or suggests a look", and with none the view is
   Clover's own. What is asked is resolved before anything is read (`restyle`), and
