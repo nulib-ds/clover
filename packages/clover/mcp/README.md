@@ -155,7 +155,8 @@ where to look. One call may carry several of these:
   or its Viewer runs them.
 - `resources`: several, each as `resource` takes one: two to four side by side, five to
   twenty as one Collection made of them for the conversation, which no address answers
-  for.
+  for. Each of those has a picture from its own first image, which the answer gives as its
+  `thumbnail`, for a gallery of them to export.
 - `layout`: the Viewer in a template, or parts in a Root, as `clover_compose_layout`
   checks one. Two to four resources go side by side, each in a view of its own.
 - `at`: where to open the resource: a Canvas, by its place among the resource's or by

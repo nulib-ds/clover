@@ -22,6 +22,7 @@ import {
   nodesOf,
   passagesTitled,
   placesOf,
+  tileNotes,
   toggledIds,
   wayOnNotes,
 } from "docs/lib/compose/layout";
@@ -749,6 +750,7 @@ export function compose(input: unknown, flavor: Flavor = "react"): Composed {
     notes: [
       ...checked.issues,
       ...wayOnNotes(checked.layout),
+      ...tileNotes(checked.layout),
       ...(written.css
         ? [
             {

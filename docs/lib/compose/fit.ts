@@ -23,6 +23,8 @@ import {
   isImageAlone,
   isStill,
   languageNames,
+  pictureIn,
+  pictureServiceOf,
 } from "docs/lib/compose/structure";
 import {
   type Meaning,
@@ -957,7 +959,13 @@ export interface Gathered {
   id: string;
   type: "Manifest" | "Collection";
   label: Record<string, string[]>;
-  thumbnail?: { id: string; type: string; format?: string }[];
+  thumbnail?: {
+    id: string;
+    type: string;
+    format?: string;
+    /** The image service it is asked of, at a size its `info.json` lists. */
+    service?: Record<string, string>[];
+  }[];
 }
 
 /** The most a label made for a member keeps: languages, values of each, characters of a value. */
@@ -998,7 +1006,10 @@ function labelOf(given: unknown): Record<string, string[]> | undefined {
   return Object.keys(map).length ? map : undefined;
 }
 
-/** A thumbnail, as Presentation 3 writes one, from a resource's first in any version. */
+/**
+ * A thumbnail, as Presentation 3 writes one, from a resource's first in any version, with
+ * the image service it names, so what shows it asks for a size that fits.
+ */
 function thumbnailOf(given: unknown): Gathered["thumbnail"] {
   const first = firstOf(given);
   const id =
@@ -1009,6 +1020,7 @@ function thumbnailOf(given: unknown): Gathered["thumbnail"] {
         : undefined;
   if (typeof id !== "string" || !/^https?:\/\//.test(id)) return undefined;
   const format = isRecord(first) ? first.format : undefined;
+  const service = pictureServiceOf(first);
   return [
     {
       id,
@@ -1016,15 +1028,24 @@ function thumbnailOf(given: unknown): Gathered["thumbnail"] {
       ...(typeof format === "string" && /^image\/[\w.+-]+$/.test(format)
         ? { format }
         : {}),
+      ...(service && { service: [service] }),
     },
   ];
 }
 
 /**
+ * A resource's picture for its tile: its own `thumbnail`, else the first in it
+ * (`pictureIn`; Mat, 2026-12-30: "note that thumbs didn't come through on this one").
+ */
+const tileOf = (resource: Record<string, unknown>) =>
+  thumbnailOf(resource.thumbnail) ?? thumbnailOf(pictureIn(resource));
+
+/**
  * A resource read for a question, as a member of the Collection made of them: by its
- * address, with its label and its thumbnail as it gives them, for Clover to show, as it
- * would show the resource itself. Nothing here is told to a model or decides a layout.
- * None for a resource that is no Manifest or Collection.
+ * address, with its label as it gives it and its picture (`tileOf`), for Clover to show,
+ * as it would show the resource itself. None of it decides a layout, and a model is told
+ * its picture's addresses alone (`pictureSaid`, the preview's). None for a resource that is
+ * no Manifest or Collection.
  */
 export function gatheredOf(
   json: unknown,
@@ -1033,7 +1054,7 @@ export function gatheredOf(
 ): Gathered | undefined {
   if (type !== "Manifest" && type !== "Collection") return undefined;
   const resource = isRecord(json) ? json : {};
-  const thumbnail = thumbnailOf(resource.thumbnail);
+  const thumbnail = tileOf(resource);
   return {
     id: address,
     type,

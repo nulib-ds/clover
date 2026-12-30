@@ -13,6 +13,7 @@ import {
   PARAMETER_MOST,
   Refused,
   agentTools,
+  blankTiles,
   encodeContentState,
   runTool,
 } from "./engine";
@@ -39,6 +40,7 @@ import {
   PDF_NOT_SHOWN,
   SHOWN_IN_LIGHT,
   STYLED_EACH_CALL,
+  TILES_FOUND,
   alikeSaid,
   preview,
   previewTool,
@@ -1272,9 +1274,100 @@ describe("a layout fitted to the question", () => {
         },
       ],
     });
-    // Each member is told to the model, never the Collection made of them.
+    // Each member is told to the model, never the Collection made of them: its picture
+    // too, for one of the model's own, which is what an export shows.
     expect(previewed.answer.resources).toHaveLength(MANY.length);
+    expect(previewed.answer.resources).toMatchObject(
+      MANY.map((address) => ({
+        thumbnail: [{ id: `${address}/thumbnail.jpg`, type: "Image" }],
+      })),
+    );
+    expect(previewed.answer.notes).toContainEqual(
+      expect.stringContaining("each member with its `thumbnail` here,"),
+    );
     expect(previewed.described).toHaveLength(MANY.length);
+  });
+
+  it("gives the model a picture by its addresses and IIIF's names alone", async () => {
+    const service = {
+      "@context": "http://iiif.io/api/image/2/context.json",
+      "@id": "https://images.example.org/a",
+      profile: ["http://iiif.io/api/image/2/level2.json", "MARKED profile"],
+      attribution: "MARKED credit",
+    };
+    const pictures = [
+      { id: "https://images.example.org/a/full/90,/0/default.jpg", service },
+      // Words of its publisher's in an address: shown, and never said.
+      { id: "https://images.example.org/MARKED words.jpg" },
+      {
+        id: "https://images.example.org/b.jpg",
+        service: { ...service, "@id": "https://images.example.org/MARKED b" },
+      },
+    ];
+    const { answer, view } = held(
+      await shown(
+        { resources: MANY },
+        answering(
+          Object.fromEntries(
+            MANY.map((address, at) => [
+              address,
+              {
+                ...manifestAt(address, "A work"),
+                thumbnail: pictures[at] && {
+                  ...pictures[at],
+                  type: "Image",
+                  format: "image/MARKED",
+                },
+              },
+            ]),
+          ),
+        ),
+      ),
+    );
+    expect(JSON.stringify(answer)).not.toContain("MARKED");
+    const said = answer.resources as { thumbnail?: unknown }[];
+    expect(said.map(({ thumbnail }) => thumbnail)).toEqual([
+      [
+        {
+          id: "https://images.example.org/a/full/90,/0/default.jpg",
+          type: "Image",
+          service: [
+            {
+              "@id": "https://images.example.org/a",
+              "@type": "ImageService2",
+              profile: "level2",
+            },
+          ],
+        },
+      ],
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    const made = JSON.parse(view!.elements[0].attrs!["iiif-content"]);
+    expect(made.items[1].thumbnail[0].id).toBe(pictures[1].id);
+  });
+
+  it("says which members of a Collection it is given have no picture, and where theirs is found", async () => {
+    const collection = (pictured: number) => ({
+      "@context": "http://iiif.io/api/presentation/3/context.json",
+      id: "https://iiif.example.org/made/collection",
+      type: "Collection",
+      label: { en: ["Six works"] },
+      items: MANY.map((id, at) => ({
+        id,
+        type: "Manifest",
+        label: { en: [`Work ${at + 1}`] },
+        ...(at < pictured && {
+          thumbnail: [{ id: `${id}/thumbnail.jpg`, type: "Image" }],
+        }),
+      })),
+    });
+    const notes = async (pictured: number) =>
+      held(await shown({ resource: collection(pictured) })).answer.notes;
+    expect(await notes(2)).toContain(`${blankTiles(3, 5)} ${TILES_FOUND}`);
+    expect(JSON.stringify(await notes(5))).not.toContain("blank");
   });
 
   it("sets a scanned book beside its words, read from a few of the pages it names", async () => {

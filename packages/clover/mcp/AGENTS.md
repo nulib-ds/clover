@@ -1859,11 +1859,28 @@ to search a resource for) and `resources` (several), and, with no `layout`, fits
   (each tried in a frame that day). A resource by itself is fitted too, by the rules
   below, but for a Manifest only to look, which says no rule.
 - **More than four resources are one Collection made of them** (`gatheredOf`,
-  `collectionOf`): each member by its address, its label bounded and its thumbnail kept
+  `collectionOf`): each member by its address, its label bounded and its picture kept
   where it is on the web, the Collection's id `urn:clover-mcp:collection` and its label
   "From this conversation", as no address answers for it, shown in the Gallery, or,
   where a part was asked for, as a CollectionSelect over the layout. A member given as
   JSON has no address to be one by, and is refused, saying to give the Collection whole.
+- **Each member of it has a picture wherever its resource has an image** (2026-12-30,
+  Mat, of eight watercolors from the Art Institute of Chicago, eight blank tiles: "note
+  that thumbs didn't come through on this one"). Clover shows a member by the `thumbnail`
+  its Collection gives it, and reads a member only as it opens, so one the resource does
+  not name is found here (`tileOf`, `pictureIn`): its first view's `thumbnail` where it
+  has an image service, else the first image that view paints, else that `thumbnail` at
+  the one size it comes in (the V&A's, 100 pixels wide, were a blur in a tile of 200: seen
+  in a picture of an exported gallery, and told by no answer), else, for a recording, its
+  placeholder's or its accompanying Canvas's. Each, its own `thumbnail` too, comes with its
+  image service where it has one, so Clover asks it for a size that fits. An image painted
+  with no service is never given: it may be the full image, as the Cookbook's list has it
+  (`scripts/build-cookbook.mjs`). The answer gives each one's `thumbnail` beside its
+  address, since a gallery to export is a Collection the model writes: its address and its
+  service's, as a Canvas's `id` is given, with IIIF's own names beside them, and none of
+  the resource's words. A Collection given whole whose members have none is told so, with
+  how many (`tileNotes`, `layout.ts`), by the preview, the code and the export alike;
+  nothing is fetched for it, as for anything given whole.
 - **Annotations given as the resource are shown where Clover opens them** (Mat,
   2026-12-12: "yes build fit rules", then, judged on `/test/fit`, "keep them"), whatever
   is asked: georeferences alone by the Map by itself (rule `map`), every image over one

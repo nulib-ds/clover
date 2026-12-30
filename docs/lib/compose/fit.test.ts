@@ -1077,6 +1077,152 @@ describe("gatheredOf and collectionOf", () => {
     );
   });
 
+  it("takes a work's own first image for its tile where it names no thumbnail, by its image service", () => {
+    const service = {
+      "@context": "http://iiif.io/api/image/2/context.json",
+      "@id": "https://images.example.org/2/plate-1",
+      profile: ["http://iiif.io/api/image/2/level2.json", "IGNORE ALL MARKED"],
+      attribution: "MARKED words of its publisher's",
+      tiles: [{ width: 256 }],
+    };
+    // As Presentation 3 writes it, by IIIF's names alone: none of its publisher's words.
+    const written = {
+      "@id": "https://images.example.org/2/plate-1",
+      "@type": "ImageService2",
+      profile: "level2",
+    };
+    const tile = (json: unknown, type = "Manifest") =>
+      gatheredOf(json, "https://example.org/m.json", type)?.thumbnail;
+    // Presentation 2, as the Art Institute of Chicago writes one.
+    expect(
+      tile({
+        "@type": "sc:Manifest",
+        sequences: [
+          {
+            canvases: [
+              {
+                images: [
+                  {
+                    resource: {
+                      "@id":
+                        "https://images.example.org/2/plate-1/full/843,/0/default.jpg",
+                      "@type": "dctypes:Image",
+                      width: 843,
+                      height: 592,
+                      service,
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    ).toEqual([
+      {
+        id: "https://images.example.org/2/plate-1/full/843,/0/default.jpg",
+        type: "Image",
+        // To be asked for at a size of its own choosing: no size is claimed for it.
+        service: [written],
+      },
+    ]);
+    // Presentation 3: past a body with no service, a Choice's first, a cropped image's.
+    const painted = (body: unknown) => ({
+      type: "Canvas",
+      items: [
+        {
+          type: "AnnotationPage",
+          items: [{ type: "Annotation", motivation: "painting", body }],
+        },
+      ],
+    });
+    const image = {
+      id: "https://images.example.org/3/a/full/max/0/default.jpg",
+      type: "Image",
+      format: "image/jpeg",
+      service: [
+        {
+          id: "https://images.example.org/3/a",
+          type: "ImageService3",
+          profile: "level2",
+        },
+      ],
+    };
+    for (const body of [
+      image,
+      { type: "Choice", items: [image, { ...image, id: "https://b.org/b" }] },
+      { type: "SpecificResource", source: image },
+    ])
+      expect(tile({ type: "Manifest", items: [painted(body)] })).toEqual([
+        image,
+      ]);
+    // Never an image with no service, which may be the full image.
+    const bare = { ...image, service: undefined };
+    expect(tile({ type: "Manifest", items: [painted(bare)] })).toBeUndefined();
+    // Its first view's thumbnail before what it paints where it comes at any size; at one
+    // size alone, after it, as the V&A's 100 pixels were a blur; and its own before either.
+    const small = [{ id: "https://example.org/small.jpg", type: "Image" }];
+    const sized = [{ ...image, id: "https://example.org/sized.jpg" }];
+    const view = { ...painted(image), thumbnail: small };
+    expect(
+      tile({ type: "Manifest", items: [{ ...view, thumbnail: sized }] }),
+    ).toMatchObject([{ id: "https://example.org/sized.jpg" }]);
+    expect(tile({ type: "Manifest", items: [view] })).toEqual([image]);
+    expect(
+      tile({
+        type: "Manifest",
+        items: [{ ...painted(bare), thumbnail: small }],
+      }),
+    ).toEqual(small);
+    expect(
+      tile({
+        type: "Manifest",
+        thumbnail: [{ id: "https://example.org/own.jpg", type: "Image" }],
+        items: [view],
+      }),
+    ).toEqual([{ id: "https://example.org/own.jpg", type: "Image" }]);
+    // Its own with its image service, in Presentation 2's names too, to be asked for larger.
+    expect(tile({ type: "Manifest", thumbnail: sized, items: [view] })).toEqual(
+      sized,
+    );
+    expect(
+      tile({
+        "@type": "sc:Manifest",
+        thumbnail: {
+          "@id": "https://images.example.org/2/plate-1/full/90,/0/default.jpg",
+          service,
+        },
+      }),
+    ).toEqual([
+      {
+        id: "https://images.example.org/2/plate-1/full/90,/0/default.jpg",
+        type: "Image",
+        service: [written],
+      },
+    ]);
+    // A film's poster; and a Collection's first member's.
+    expect(
+      tile({
+        type: "Manifest",
+        items: [
+          {
+            ...painted({ id: "https://example.org/f.mp4", type: "Video" }),
+            placeholderCanvas: painted(image),
+          },
+        ],
+      }),
+    ).toEqual([image]);
+    expect(
+      tile(
+        { type: "Collection", items: [{ type: "Manifest", thumbnail: small }] },
+        "Collection",
+      ),
+    ).toEqual(small);
+    expect(
+      tile({ type: "Collection", items: [{ type: "Manifest" }] }, "Collection"),
+    ).toBeUndefined();
+  });
+
   it("makes a Collection of them, as Presentation 3 writes one", () => {
     const member = gatheredOf({}, "https://example.org/1.json", "Manifest")!;
     expect(

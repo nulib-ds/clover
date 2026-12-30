@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_URL, jsxToHtml } from "docs/lib/jsx-to-html.mjs";
 import { codeLines, textOf } from "docs/lib/live-code";
 import { sideOf } from "./arrange";
-import { type LayoutNode, NO_WAY_ON, checkLayout } from "./layout";
+import { type LayoutNode, NO_WAY_ON, blankTiles, checkLayout } from "./layout";
 import {
   BESIDE,
   COMPONENT,
@@ -782,6 +782,62 @@ describe("compose", () => {
       code({ resource: URL, viewer: { props: { defaultCanvasId: CANVAS } } })
         .code,
     ).toContain(`defaultCanvasId="${CANVAS}"`);
+  });
+
+  it("says which members of a Collection given whole have no picture, where it lists them", () => {
+    const item = (at: number, more: Record<string, unknown> = {}) => ({
+      id: `https://iiif.example.org/works/${at}/manifest.json`,
+      type: "Manifest",
+      label: { en: [`Work ${at}`] },
+      ...more,
+    });
+    const thumbnail = [
+      { id: "https://iiif.example.org/works/1.jpg", type: "Image" },
+    ];
+    const collection = (items: unknown[]) => ({
+      "@context": "http://iiif.io/api/presentation/3/context.json",
+      id: "https://iiif.example.org/made/collection",
+      type: "Collection",
+      label: { en: ["Two works"] },
+      items,
+    });
+    const said = (layout: Record<string, unknown>) =>
+      code(layout)
+        .notes.filter(({ at }) => at === "resource")
+        .map(({ says }) => says);
+    const gallery = { viewer: { template: "Gallery" } };
+    const blank = [item(1, { thumbnail }), item(2, { thumbnail: [] })];
+    for (const listed of [
+      gallery,
+      { parts: [{ part: "Body" }, { part: "Items" }] },
+    ])
+      expect(said({ resource: collection(blank), ...listed })).toEqual([
+        blankTiles(1, 2),
+      ]);
+    // Presentation 2 names them `manifests`.
+    expect(
+      said({
+        resource: {
+          "@context": "http://iiif.io/api/presentation/2/context.json",
+          "@id": "https://iiif.example.org/made/collection",
+          "@type": "sc:Collection",
+          label: "Two works",
+          manifests: [1, 2].map((at) => ({
+            "@id": `https://iiif.example.org/works/${at}/manifest.json`,
+            "@type": "sc:Manifest",
+            label: `Work ${at}`,
+          })),
+        },
+        ...gallery,
+      }),
+    ).toEqual([blankTiles(2, 2)]);
+    // Each pictured, no list of them, or a resource by its address, which this never reads.
+    for (const quiet of [
+      { resource: collection([item(1, { thumbnail })]), ...gallery },
+      { resource: collection(blank), parts: [{ part: "Label" }] },
+      { resource: URL, ...gallery },
+    ])
+      expect(said(quiet)).toEqual([]);
   });
 
   it("says where nothing in it goes on from the first Canvas, which it does not count", () => {

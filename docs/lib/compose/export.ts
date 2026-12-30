@@ -4,6 +4,7 @@ import {
   isViewer,
   nodesOf,
   inPassages,
+  tileNotes,
   titled,
   wayOnNotes,
   withElements,
@@ -847,6 +848,7 @@ export function exportLayout(input: unknown): Exported {
             : [issue],
     ),
     ...wayOnNotes(layout),
+    ...tileNotes(layout),
   );
 
   const tree = treeOf(layout);
