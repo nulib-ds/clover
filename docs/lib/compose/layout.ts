@@ -1025,11 +1025,22 @@ function propsGiven(
 }
 
 /**
- * What a part's React code cannot do without, which only a layout can give: an Inset's
- * `label`, its expand button's name and Tip (WCAG 4.1.2). What else React's `Inset`
- * needs, the code gives it (`wireInsets`, `write.ts`).
+ * What a part's React code cannot do without, which only a layout can give, as it is in the
+ * page's words: an Inset's `label`, its expand button's name and Tip; a Tab's, its name in
+ * the Panel; and a Tip's, all it says (WCAG 4.1.2). What else React needs of them, the code
+ * gives (`wireInsets`, `write.ts`; `toldApart`). `write.test.ts` holds it to their types.
  */
-const NEEDS: Record<string, readonly string[]> = { Inset: ["label"] };
+const NEEDS: Record<string, readonly string[]> = {
+  Inset: ["label"],
+  Tab: ["label"],
+  Tip: ["label"],
+};
+
+/** Not given, or given with nothing in it. */
+const isBlank = (value: unknown) =>
+  value === undefined ||
+  value === null ||
+  (typeof value === "string" && !value.trim());
 
 /**
  * A place as a passage's `target` writes it, and as an annotation's does: a Canvas's `id`,
@@ -1162,7 +1173,47 @@ function heldBy(
       at,
       says: `A ${holder} shows only its Tabs: put ${named(loose)} in one, { "part": "Tab", "props": { "value": "notes", "label": "Notes" }, "children": [ … ] }, its \`label\` in the page's words, or beside the ${holder}. With no children, it shows the sections the resource has.`,
     });
-  return lifted;
+  return toldApart(lifted, at, issues);
+}
+
+/**
+ * A Panel's Tabs, each with a `value` of its own, which says which is open. Until
+ * 2026-12-30 a layout held with a Tab that had none, whose section React's Panel never
+ * opened, and with two of the same, both open at once in either flavor
+ * (nulib-ds/clover#540). It is none of the page's words, so one is made from the `label`,
+ * with a note. A Tab with no `label` is asked for that first (`NEEDS`).
+ */
+function toldApart(
+  nodes: LayoutNode[],
+  at: string,
+  issues: Issue[],
+): LayoutNode[] {
+  const valueOf = (node: LayoutNode) => node.props?.value;
+  const taken = new Set(nodes.map(valueOf));
+  const met = new Set<unknown>();
+  return nodes.map((node) => {
+    const label = node.props?.label;
+    if (!isPart(node, "Tab") || isBlank(label)) return node;
+    const own = valueOf(node);
+    if (!isBlank(own) && !met.has(own)) {
+      met.add(own);
+      return node;
+    }
+    const words =
+      String(label)
+        .toLowerCase()
+        .match(/[\p{L}\p{M}\p{N}]+/gu)
+        ?.join("-") ?? "tab";
+    let value = words;
+    for (let next = 2; taken.has(value); next++) value = `${words}-${next}`;
+    taken.add(value);
+    issues.push({
+      level: "note",
+      at,
+      says: `Gave the Tab "${label}" the \`value\` \`${value}\`: a Panel opens each by its \`value\`, so each needs one of its own.`,
+    });
+    return { ...node, props: { ...node.props, value } };
+  });
 }
 
 /** A width a style gives that a SplitPane's \`size\` takes: px, rem or %, short of it all. */
@@ -1486,8 +1537,10 @@ function checkNode(
       at,
       says: `${part.name} has nothing to show with no Root to read it from: give it \`${value}\`, or leave out \`root: false\`.`,
     });
+  // As it was given: one of the wrong kind is not in `props`, and is said already.
+  const given: Record<string, unknown> = { ...node, ...(node.props as object) };
   for (const need of NEEDS[part.name] ?? [])
-    if (props[need] === undefined)
+    if (isBlank(given[need]))
       issues.push({
         level: "error",
         at: `${at}.props`,

@@ -1,8 +1,11 @@
+import type * as Clover from "@nulib/clover";
+import type React from "react";
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_URL, jsxToHtml } from "docs/lib/jsx-to-html.mjs";
 import { codeLines, textOf } from "docs/lib/live-code";
 import { sideOf } from "./arrange";
+import { findPart } from "./catalog";
 import {
   type LayoutNode,
   NO_WAY_ON,
@@ -40,6 +43,76 @@ function code(input: unknown, flavor: "react" | "html" = "react") {
  */
 const flat = (html: string) =>
   html.replace(/\s+/g, " ").replace(/ >/g, ">").replace(/> <\//g, "></").trim();
+
+/** What React cannot draw a part without, by its types: each prop with no `?`. */
+type NeededBy<C> =
+  C extends React.JSXElementConstructor<infer P>
+    ? { [K in keyof P]-?: object extends Pick<P, K> ? never : K }[keyof P] &
+        string
+    : never;
+
+/** Each part with such a prop. No hook's or helper's name begins with a capital. */
+type Needed = {
+  [K in keyof typeof Clover as K extends Capitalize<K>
+    ? [NeededBy<(typeof Clover)[K]>] extends [never]
+      ? never
+      : K
+    : never]: NeededBy<(typeof Clover)[K]>;
+};
+
+/**
+ * Where a layout's code gets each: `asked` of the layout (`NEEDS`, `layout.ts`, for a
+ * prop), `written` by the code, or `said` in a note, as only the page has it. A part that
+ * comes to need one more fails `npm run typecheck` until it is added here, and then this
+ * test until it is asked for, written or said: a Tab's `label` was none of the three
+ * (nulib-ds/clover#540).
+ */
+const NEEDED: {
+  [K in keyof Needed]: Record<Needed[K], "asked" | "written" | "said">;
+} = {
+  Root: { iiifContent: "written" },
+  PanelToggle: { open: "said", onOpenChange: "said" },
+  Tab: { label: "asked", value: "written" },
+  Tip: { label: "asked" },
+  Inset: { label: "asked", expandId: "written", onExpand: "written" },
+  ReadMore: { children: "asked" },
+};
+
+describe("what React cannot draw a part without", () => {
+  it.each(Object.entries(NEEDED))(
+    "%s has from its layout or its code",
+    (name, from) => {
+      const needs = (how: string) =>
+        Object.entries(from)
+          .filter(([, each]) => each === how)
+          .map(([prop]) => prop);
+      const holder = findPart(name)?.inside?.[0];
+      const composed = (given?: object) => {
+        const node = { part: name === "Root" ? "Body" : name, ...given };
+        return compose({
+          resource: URL,
+          parts: [holder ? { part: holder, children: [node] } : node],
+        });
+      };
+      const asked = needs("asked");
+      const bare = composed();
+      expect(bare.ok).toBe(!asked.length);
+      if (!bare.ok)
+        expect(bare.issues.map(({ says }) => says)).toEqual([
+          expect.stringMatching(new RegExp(`^(A )?${name} (needs|takes) `)),
+        ]);
+      const given = composed({
+        ...(asked.includes("label") && { props: { label: "Words" } }),
+        ...(asked.includes("children") && { children: [{ part: "Summary" }] }),
+      });
+      if (!given.ok) throw new Error(JSON.stringify(given.issues));
+      for (const prop of needs("written"))
+        expect(given.code).toContain(` ${prop}=`);
+      if (needs("said").length)
+        expect(JSON.stringify(given.notes)).toContain(`A ${name} `);
+    },
+  );
+});
 
 describe("compose", () => {
   it("writes a layout as a whole module, its resource written out", () => {

@@ -18,20 +18,19 @@ interface TabRead {
   labelSlot: Element | null;
 }
 
-/** A panel's `<clover-tab>`s, in their order: each one's value, label and label slot. */
+/**
+ * A panel's `<clover-tab>`s, in their order: each one's value, label and label slot, as it
+ * has them. One with no value, or no words, `Panel` calls by its place or its value.
+ */
 const tabsOf = (panel: Element): TabRead[] =>
   [...panel.children]
     .filter((child) => child.localName === "clover-tab")
-    .map((tab, index) => {
-      const value = tab.getAttribute("value") || String(index);
-      return {
-        element: tab,
-        value,
-        // A tab with no words of its own is called by its value, never left unnamed.
-        label: tab.getAttribute("label") || value,
-        labelSlot: slotOf(tab, "label"),
-      };
-    });
+    .map((tab) => ({
+      element: tab,
+      value: tab.getAttribute("value") ?? "",
+      label: tab.getAttribute("label") ?? "",
+      labelSlot: slotOf(tab, "label"),
+    }));
 
 const sameTabs = (a: TabRead[], b: TabRead[]) =>
   a.length === b.length &&

@@ -561,6 +561,40 @@ describe("Panel", () => {
     expect(about).toHaveAttribute("aria-selected", "true");
   });
 
+  // Types ask for both, which plain JavaScript does not (nulib-ds/clover#540).
+  it.each(["tabs", "accordion"] as const)(
+    "names and opens a Tab given no words, or no value, of its own (%s)",
+    async (layout) => {
+      const Tab = Clover.Tab as React.FC<Partial<Clover.TabProps>>;
+      render(
+        <Clover.Root iiifContent={manifest}>
+          <Clover.Panel layout={layout} aria-label="Record">
+            <Tab>First</Tab>
+            <Tab value="facts" label=" ">
+              Second
+            </Tab>
+            <Tab label="Credit">Third</Tab>
+          </Clover.Panel>
+        </Clover.Root>,
+      );
+      const panel = await screen.findByRole("complementary");
+      const [open, state] =
+        layout === "tabs"
+          ? (["tab", "aria-selected"] as const)
+          : (["button", "aria-expanded"] as const);
+      // By its place, by its value, and by its label: none without a name (WCAG 4.1.2).
+      const [first, , third] = ["0", "facts", "Credit"].map((name) =>
+        within(panel).getByRole(open, { name }),
+      );
+      expect(first).toHaveAttribute(state, "true");
+      expect(within(panel).getByText("First")).toBeVisible();
+      fireEvent.click(third);
+      expect(third).toHaveAttribute(state, "true");
+      expect(first).toHaveAttribute(state, "false");
+      expect(within(panel).getByText("Third")).toBeVisible();
+    },
+  );
+
   // nulib-ds/clover#439: About names it, a link that fetches nothing; the section is
   // the page's to ask for.
   it("names the Collection a Manifest is part of in About, with no Collection section", async () => {

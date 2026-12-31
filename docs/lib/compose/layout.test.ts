@@ -147,7 +147,7 @@ describe("checkLayout", () => {
     expect(
       errors({
         parts: [
-          { part: "Panel", children: [{ part: "Tab", props: { value: "a" } }] },
+          { part: "Panel", children: [{ part: "Tab", props: { label: "A" } }] },
         ],
       }),
     ).toEqual([]);
@@ -1206,6 +1206,73 @@ describe("checkLayout", () => {
       },
     ]);
     expect(checkLayout(panel()).issues).toEqual([]);
+  });
+
+  /*
+   * A layout with a Tab that had no name, or none to open it by, was said to hold until
+   * 2026-12-30 (nulib-ds/clover#540).
+   */
+  describe("a Panel's Tabs", () => {
+    const tab = (props?: object) => ({
+      part: "Tab",
+      ...(props && { props }),
+      children: [{ part: "Metadata" }],
+    });
+    const panel = (...children: unknown[]) =>
+      checkLayout({ parts: [{ part: "Panel", children }] });
+
+    it("are each asked for a label, and once", () => {
+      const named = tab({ value: "b", label: "Record" });
+      for (const props of [undefined, { value: "a" }, { label: " " }]) {
+        const checked = panel(tab(props), named);
+        expect(checked.ok, JSON.stringify(props)).toBe(false);
+        expect(checked.issues).toEqual([
+          {
+            level: "error",
+            at: "parts[0].children[0].props",
+            says: "Tab needs `label`: What the tab says.",
+          },
+        ]);
+      }
+      // Given as IIIF gives words, by language, it is told that alone.
+      expect(panel(tab({ label: { en: ["Facts"] } }), named).issues).toEqual([
+        {
+          level: "error",
+          at: "parts[0].children[0].props.label",
+          says: "Tab's `label` is text.",
+        },
+      ]);
+    });
+
+    it("are each given a value of their own, from their label, where they have none", () => {
+      const checked = panel(
+        tab({ label: "Facts of the work" }),
+        tab({ value: "record", label: "Facts" }),
+        tab({ value: " ", label: "Record" }),
+        tab({ value: "record", label: "\u00c9ditions, 1850" }),
+        tab({ label: "\u8a18\u9332" }),
+        tab({ label: "?" }),
+      );
+      const [{ children = [] }] = (checked.layout as ComposedLayout).parts;
+      expect(children.map((node) => node.props?.value)).toEqual([
+        "facts-of-the-work",
+        // As the page gave it, the first of the two that have it.
+        "record",
+        "record-2",
+        "\u00e9ditions-1850",
+        "\u8a18\u9332",
+        "tab",
+      ]);
+      expect(checked.ok).toBe(true);
+      expect(checked.issues).toHaveLength(5);
+      expect(checked.issues[1]).toEqual({
+        level: "note",
+        at: "parts[0].children",
+        says: 'Gave the Tab "Record" the `value` `record-2`: a Panel opens each by its `value`, so each needs one of its own.',
+      });
+      // Brought back as it was answered, it holds, with nothing more to say.
+      expect(checkLayout(checked.layout).issues).toEqual([]);
+    });
   });
 
   /*
