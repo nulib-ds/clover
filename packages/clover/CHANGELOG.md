@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.18.3] - 2026-12-31
+
 ### Fixed
 
 - **A dark accent shows on the media player** (nulib-ds/clover#460). The player is dark on
