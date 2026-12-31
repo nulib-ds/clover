@@ -107,13 +107,14 @@ const ROOTS = new Set(["clover-root", "clover-viewer"]);
 /**
  * Clover's parts that load what they are given themselves, with no Root to load it for
  * them, and the property each takes its request in: a Map of georeferences, which the
- * fitter shows by itself (`fit.ts`), and the Canvases of a layout with no Root. In a
- * Root, a part's view and its request are the Root's.
+ * fitter shows by itself (`fit.ts`), and the Canvases of a layout with no Root, a PDF's
+ * among them. In a Root, a part's view and its request are the Root's.
  */
 export const LOADS_ALONE: Readonly<Record<string, "options" | "request">> = {
   "clover-canvas": "options",
   "clover-timeline": "options",
   "clover-scene": "options",
+  "clover-pdf": "options",
   "clover-map": "request",
   "clover-items": "request",
 };

@@ -235,6 +235,8 @@ export type CanvasViewProps = CloverCanvasProps & {
    * Annotations list's, with one toggle for both (`AnnotationState`).
    */
   rooted?: boolean;
+  /** Where a link leads in a PDF, for its own view (`PdfView`). */
+  at?: PdfViewProps["at"];
   /**
    * The annotation selected, while it is still to be gone to (the Root's `asked`): null
    * once its page has been left, when it is only marked. Without it (a Canvas alone), the

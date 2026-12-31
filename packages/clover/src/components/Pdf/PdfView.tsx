@@ -51,6 +51,7 @@ import { useContainerName } from "../../i18n/useContainerName";
 import { useRootLanguage } from "../../i18n/useRootLanguage";
 import { join } from "../../lib/classnames";
 import { fetchInfo } from "../../lib/renderer/sources/imageService";
+import { useClover, useCloverSelector } from "../../react/context";
 import { useContentStateOutput } from "../../react/useContentStateOutput";
 import { BodyUnloadable } from "../../ui/BodyUnloadable";
 import { ErrorBoundary } from "../../ui/ErrorBoundary";
@@ -89,6 +90,15 @@ export interface PdfViewProps {
   controlButtons?: ControlButtons;
   /** Show the Canvas's `placeholderContainer` first (the default), or never (`false`). */
   placeholder?: boolean;
+  /**
+   * Where a link leads in it: a page of it, from 1, gone to once it is open. A new object
+   * leads there again.
+   */
+  at?: { page?: number } | null;
+  /** It is there. */
+  onArrive?: () => void;
+  /** It shows its Root's view, and goes where the Root is asked to go. */
+  rooted?: boolean;
   /** The level the PDF's own first headings sit at: one below what the view is under. */
   headingLevel?: number;
   /**
@@ -160,13 +170,31 @@ export default function PdfView(props: PdfViewProps) {
   const host = props.host ?? own;
   // A placeholder's button goes too, where a link opens past it.
   useKeptView([instead, canvas, props.placeholder], host);
+  const View = props.rooted ? RootedPdf : PdfBody;
   return (
     instead?.(host) ??
     (canvas || manifestId === "loading" ? (
       <ErrorBoundary shown={canvas} host={host}>
-        <PdfBody {...props} host={host} />
+        <View {...props} host={host} />
       </ErrorBoundary>
     ) : null)
+  );
+}
+
+/**
+ * Its Root's: a deep link into it (a content state, a Manifest's `start`), or an annotation
+ * picked, is the Root's `target` until it is there, as a Canvas's is. A PDF has no region to
+ * frame, and no time: with no page, it is there at once.
+ */
+function RootedPdf(props: PdfViewProps & { host: ViewHost }) {
+  const { clover } = useClover("Pdf");
+  const target = useCloverSelector((state) => state.target);
+  return (
+    <PdfBody
+      {...props}
+      at={target?.canvasId === props.canvas?.id ? target : null}
+      onArrive={clover.consumeTarget}
+    />
   );
 }
 
@@ -185,6 +213,8 @@ function PdfBody({
   headingLevel = 3,
   viewportKeys,
   options,
+  at,
+  onArrive,
   onContentStateChange,
   children,
   host,
@@ -257,6 +287,21 @@ function PdfBody({
     failed,
     language: spoken,
   } = useDocument(body?.id, request, isNear && !isCovered);
+  /*
+   * To the page a link names, or the last one it has, once: not while a template holds it
+   * still on its first. Focus stays where it is, so the status says the page (WCAG 4.1.3).
+   */
+  const reached = useRef<PdfViewProps["at"]>(null);
+  useEffect(() => {
+    if (!at || at === reached.current) return;
+    if (at.page) {
+      if (!column || isHeld) return;
+      column.turnTo(Math.min(at.page, column.count) - 1, true);
+    }
+    reached.current = at;
+    onArrive?.();
+  }, [at, column, isHeld, onArrive]);
+
   const isReady = useColumn(column, (state) => state.ready);
   const status = failed ? "error" : isReady ? "ready" : "loading";
   const isLoading =

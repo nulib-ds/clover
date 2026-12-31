@@ -48,6 +48,12 @@ if (started?.run === "help") {
   }
 } else if (started) {
   const { allow } = started;
+  /*
+   * Each answer waits here for those before it to be written, listening for its turn. Each
+   * view in a conversation asks for six at once, so more wait than the ten that Node says,
+   * on standard error, may be a leak.
+   */
+  process.stdout.setMaxListeners(100);
   serveStdio(() => createCloverServer({ allow, holds: MOST_OVER_STDIO }), {
     onerror,
   });

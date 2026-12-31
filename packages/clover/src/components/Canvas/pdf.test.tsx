@@ -254,6 +254,54 @@ describe("Canvas, loading a resource that paints a PDF", () => {
     expect(await image()).toHaveFocus();
   });
 
+  it("opens at the page a content state names, past its placeholder", async () => {
+    const layout = stubColumn();
+    const fetched = vi.fn(async () => Response.json(covered));
+    const covered = {
+      ...pdfJson,
+      items: [
+        {
+          ...pdfJson.items[0],
+          placeholderCanvas: placeholderJson.items[0].placeholderCanvas,
+        },
+      ],
+    };
+    engine.openPdf.mockImplementation(
+      async () =>
+        fakePdf([
+          [595, 842],
+          [595, 842],
+          [595, 842],
+        ]).doc,
+    );
+    const source = {
+      id: pdfJson.items[0].id,
+      type: "Canvas",
+      partOf: [{ id: pdfJson.id, type: "Manifest" }],
+    };
+    try {
+      render(
+        <Canvas
+          iiifContent={
+            {
+              type: "Annotation",
+              motivation: ["contentState"],
+              target: { ...source, id: `${source.id}#page=2` },
+            } as never
+          }
+          options={{ request: { fetch: fetched as never } }}
+        />,
+      );
+      await pages();
+      expect(screen.getByTestId("clover-pdf")).not.toHaveAttribute(
+        "data-placeholder",
+      );
+      await waitFor(() => expect(screen.getByRole("slider")).toHaveValue("2"));
+    } finally {
+      layout.restore();
+    }
+  });
+
   it("is named by the PDF, before its Canvas and its Manifest", async () => {
     const titled = structuredClone(pdfJson);
     titled.items[0].label = { en: ["The Canvas"] };
@@ -328,6 +376,37 @@ describe("Canvas, in a Root that shows a PDF", () => {
     expect(await screen.findByTestId("clover-pdf")).not.toHaveAttribute(
       "data-placeholder",
     );
+  });
+
+  it("holds a link to a page of it until it is there, past its placeholder", async () => {
+    const layout = stubColumn();
+    try {
+      let open!: () => void;
+      const opening = new Promise<void>((resolve) => (open = resolve));
+      engine.openPdf.mockImplementation(async () => {
+        await opening;
+        return fakePdf([
+          [595, 842],
+          [595, 842],
+          [595, 842],
+        ]).doc;
+      });
+      show();
+      await image();
+      act(() => clover.goTo(second.id, { page: 3 }));
+      const figure = await screen.findByTestId("clover-pdf");
+      expect(figure).not.toHaveAttribute("data-placeholder");
+      await waitFor(() => expect(asked()).toHaveLength(1));
+      expect(clover.store.get().target).toEqual({
+        canvasId: second.id,
+        page: 3,
+      });
+      await act(async () => open());
+      await waitFor(() => expect(screen.getByRole("slider")).toHaveValue("3"));
+      expect(clover.store.get().target).toBeNull();
+    } finally {
+      layout.restore();
+    }
   });
 
   it("hands focus on its placeholder's toggle to its view, as a link opens past it", async () => {

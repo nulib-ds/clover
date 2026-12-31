@@ -76,7 +76,8 @@ export async function annotationsContent(
   );
   return {
     manifest,
-    target: { canvasId: first.canvasId },
+    // Picked, it frames its region or time; its page of a PDF is gone to as a link's is.
+    target: { canvasId: first.canvasId, page: first.target.page },
     annotationSets,
     pick: first.id,
   };

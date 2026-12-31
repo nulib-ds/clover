@@ -136,7 +136,8 @@ assistant with that address alone (Mat, 2026-12-13: "do it. make sure we keep it
 and bullet proof."). It is `mcp.tf`, and a few lines of `main.tf`:
 
 - One Lambda function, on Node.js 24 and arm64, with 1,024 MB. It runs a release that
-  npm has, its own `dist/mcp/lambda.mjs` and the library beside it: the deploy
+  npm has, its own `dist/mcp/lambda.mjs`, with the library and PDF.js's files beside it,
+  which the viewer app asks for once a PDF is shown: the deploy
   (`.github/workflows/deploy-mcp.yml`) puts each release on it once the Release workflow
   publishes it. Until the first deploy it answers 503.
 - Its alias, `live`, is the version the address answers with. The deploy moves it only
@@ -313,7 +314,9 @@ It never keeps a resource, an address's path or query, an annotation's or a sear
 words, a styling, an IP address, or anything else that tells who asked. Each field is
 listed in `packages/clover/mcp/src/record.ts` (`FIELDS`). A read's line gives its host,
 status, media type and size, and how long a site asked to be left where it answered
-429 or 503 (`again`, in seconds), which the dashboard's reads show by host and status. The lines are kept a year, the faults with them (Mat: "1
+429 or 503 (`again`, in seconds), which the dashboard's reads show by host and status. A
+read of one of the viewer app's own files, PDF.js's, gives the file's name in place of a
+host. The lines are kept a year, the faults with them (Mat: "1
 year").
 
 To read them, sign in to the account (Applying, step 1; the `production` profile reads

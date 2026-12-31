@@ -23,6 +23,7 @@ import {
   type CloverServerOptions,
   createCloverServer,
   EXPORT_TOOL,
+  FILE_RESOURCE,
   instructions,
   SERVER_ICON,
   SERVER_NAME,
@@ -39,6 +40,9 @@ import viewerHtml from "./viewer-html";
 import { WEB_FOR_APPS, WEB_READ } from "./web";
 import {
   APP_MIME_TYPE,
+  FILE_PREFIX,
+  FILE_TEMPLATE,
+  fileUri,
   STYLING_KEY,
   SUMMARIES_KEY,
   VIEW_KEY,
@@ -868,10 +872,14 @@ describe("the web, read for the viewer app", () => {
       // The skills' own, by which an app that reads a server's reads them (`skills.ts`).
       { name: SKILLS_EXTENSION_ID, uriTemplate: "skill://{+path}" },
       { uriTemplate: WEB_TEMPLATE, ...WEB_RESOURCE },
+      // And the app's own files, which its page asks for the same way.
+      { uriTemplate: FILE_TEMPLATE, ...FILE_RESOURCE },
     ]);
-    expect(WEB_RESOURCE.description).toMatch(/viewer app/);
-    expect(WEB_RESOURCE.description).toMatch(/shows MCP Apps/);
-    expect(WEB_RESOURCE.description.length).toBeLessThanOrEqual(150);
+    for (const { description } of [WEB_RESOURCE, FILE_RESOURCE]) {
+      expect(description).toMatch(/viewer app/);
+      expect(description).toMatch(/shows MCP Apps/);
+      expect(description.length).toBeLessThanOrEqual(150);
+    }
     // And the app and the skills stay what a client is listed.
     expect(
       (await client.listResources()).resources.map(({ uri }) => uri).sort(),
@@ -903,6 +911,31 @@ describe("the web, read for the viewer app", () => {
     const [asked, init] = fetch.mock.calls[0];
     expect(asked).toBe(ADDRESS);
     expect(new Headers(init?.headers).get("accept")).toBe(accept);
+    await close();
+  });
+
+  it("answers for a file of the app's own by itself, asking the web nothing", async () => {
+    const fetch = answering();
+    const { client, close } = await connect({ fetch }, SHOWS_APPS);
+    // Each way it asks: a read, and a call of the tool.
+    const asking = async (uri: string) => {
+      const read = await client.readResource({ uri });
+      const called = await client.callTool({
+        name: WEB_TOOL,
+        arguments: { uri },
+      });
+      expect(called._meta?.[WEB_META_KEY]).toEqual(read.contents);
+      return partsOf(read).answer;
+    };
+    // None is beside the source: the build's own test reads those a release has.
+    expect(await asking(fileUri("pdfjs-worker-gone.js"))).toEqual({
+      status: 404,
+      bytes: 0,
+    });
+    expect(await asking(`${FILE_PREFIX}package.json`)).toEqual({
+      refused: "address",
+    });
+    expect(fetch).not.toHaveBeenCalled();
     await close();
   });
 
@@ -940,9 +973,11 @@ describe("the web, read for the viewer app", () => {
   it("is the app's alone: a client that has not said it shows MCP Apps is read nothing", async () => {
     const fetch = answering();
     const { client, close } = await connect({ fetch });
-    await expect(
-      client.readResource({ uri: webUri({ address: ADDRESS }) }),
-    ).rejects.toThrow(WEB_FOR_APPS);
+    for (const uri of [
+      webUri({ address: ADDRESS }),
+      fileUri("pdfjs-worker-gone.js"),
+    ])
+      await expect(client.readResource({ uri })).rejects.toThrow(WEB_FOR_APPS);
     expect(fetch).not.toHaveBeenCalled();
     await close();
   });

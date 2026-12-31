@@ -362,8 +362,9 @@ holds the rule: a new thing Clover MCP titles gets its case there.
   around an MCP Apps SDK `App`, which a test hands it as a stand-in), `src/elements.ts`
   (a view built as elements), `src/displayed.ts` (which work is on screen, and who put
   it there), `src/place.ts` (where in it the person is), `src/through-server.ts` (what the
-  page may not load, asked of its server)
-  and `src/viewer.css`.
+  page may not load, asked of its server), `src/pdfs.ts` (a PDF's file, asked for so a part
+  at a time), `src/own-files.ts` (what reads one, which the page does not hold) and
+  `src/viewer.css`.
 - `examples/local-server/`, an example server: `server.ts` (`createLocalServer`, two
   tools, an allow-list of origins, `CLOVER_ALLOWED_ORIGINS`), `index.ts` (it over stdio,
   built as `dist/mcp/local-server.mjs`) and `bin/run.sh`. It imports the library by its
@@ -375,9 +376,11 @@ holds the rule: a new thing Clover MCP titles gets its case there.
   with), `src/preview.ts` (`clover_preview_layout`), `src/places.ts` (a place in a
   resource, checked and written as IIIF), `src/view.ts` and `src/wire.ts` (a checked
   layout as the elements the app builds, and the address the app asks the server for the
-  web by), `src/web.ts` (the web, read for the app), `src/skills.ts` (the skills it comes
-  with, their text `src/skills.generated.ts`) `src/closed.ts` (whether a page may read a work's record, asked for an export) and
-  `src/engine.ts`, the one module of the package that imports the docs. None of them is part of the library:
+  web by), `src/web.ts` (the web, read for the app), `src/viewer-files.ts` (and those of the
+  app's own files that its page does not hold), `src/skills.ts` (the skills it comes
+  with, their text `src/skills.generated.ts`), `src/closed.ts` (whether a page may read a
+  work's record, asked for an export) and `src/engine.ts`, the one module of the package
+  that imports the docs. None of them is part of the library:
   `src/index.ts` exports nothing of the server, and a call that registers the tools in a
   server of someone's own, which the plan names, is an addition to the API, put to Mat
   first.
@@ -596,22 +599,23 @@ server's resource declares. The test host writes it five ways (`e2e/serve.mjs`,
 - `spec`, as the specification writes it: no `blob:`, no `eval`. A stream is refused its
   source (hls.js and Clover's DASH player play through a `blob:` address: `media-src`;
   WebKit says nothing of
-  it, Firefox reports no refusal) and the Map component its worker (`worker-src`,
-  falling back to `script-src`), and Clover says each could not be shown. Where the
-  server lists `blob:` among its `resourceDomains`, that policy lets both through, in
-  all three browsers.
+  it, Firefox reports no refusal), and the Map component and a PDF each its worker
+  (`worker-src`, falling back to `script-src`), and Clover says each could not be shown.
+  Where the server lists `blob:` among its `resourceDomains`, that policy lets all three
+  through, in all three browsers. With no `eval` it runs no WebAssembly either, so PDF.js
+  unpacks a scan's picture in JavaScript there.
 - `named`, the specification's from a host that takes a declared origin only by its
   name (`https://iiif.io`) and drops what names no host: a scheme given by itself
   (`https:`, `blob:`) and a wildcard for any (`https://*`).
 - `closed`, the specification's from a host that keeps nothing a server declares: the
   page loads from its own origin, a picture, a `Video` or a `Sound` as a `data:`
-  address, and nothing else. With no `blob:` address there, streaming media and the
-  Map component's worker are refused as under `spec`. What the app shows there, its
-  server read for it ("Loading through the server").
+  address, and nothing else. With no `blob:` address there, streaming media, the Map
+  component's worker and a PDF's are refused as under `spec`. What the app shows there,
+  its server read for it ("Loading through the server").
 - `claude`, as Claude's frame service answers a frame (below): no origin of an item's,
   `data:` and `blob:` addresses for pictures, media and requests, and a worker from a
-  `blob:` one. A `Video`, a `Sound`, streaming media and the Map component each show
-  there, read by the server. The test host leaves its own origin out of that policy,
+  `blob:` one. A `Video`, a `Sound`, streaming media, the Map component and a PDF each
+  show there, read by the server. The test host leaves its own origin out of that policy,
   though the ready server declares it there (the suite starts it with
   `--allow-origin`, so it reads the host's fixtures): started as an agent starts it,
   the server declares `https://*` alone, which that frame drops, so an item's origin is
@@ -645,6 +649,15 @@ server's resource declares. The test host writes it five ways (`e2e/serve.mjs`,
   `claude` in the test host is that header. Read it again before saying what Claude
   allows, if it may have changed.
 
+- **What a PDF needs of a frame** was measured before it was built (2026-12-30, in
+  Chromium, Firefox and WebKit). PDF.js runs in a worker, never on the page's own thread,
+  which a long PDF would hold up (`packages/clover/AGENTS.md`, "PDF.js"), and a frame has no
+  address of its own to start one from but a `blob:`. One started so under `reference`,
+  `claude` and no policy at all, and under `spec` from the ready server, which lists
+  `blob:`. It was refused under `named` and `closed`, and under `spec` from a server that
+  does not list it: a `securitypolicyviolation` says so (`worker-src`, blocked `blob`), then
+  the worker's `error`. A PDF there is said not to be shown, and why ("Loading through the
+  server", "PDF.js").
 - Clover fetches most of what it shows, an image's sizes and tiles too, so an image
   server's origin is needed in `connectDomains` as well as `resourceDomains`. The README's
   "The domains a server declares" says what each list is for: keep it true.
@@ -881,7 +894,8 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   alone, fitted to what it is, "A layout fitted to the question"), `layout` (as
   `clover_compose_layout` takes one), and to answer about an item, `at` (a place: a
   Canvas by its place among the resource's, 1 the first, or by its id, a region
-  `[x, y, w, h]` in its own pixels, a time in seconds or `[from, to]`), `annotations`
+  `[x, y, w, h]` in its own pixels, a time in seconds or `[from, to]`, or, since
+  2026-12-30, a `pdfPage` of the PDF it paints, below), `annotations`
   (each `{ text }` with a place, and a `language` where its words say one, which the
   schema leaves out for room) and `compare` (two to `MOST_BESIDE` places). And, since
   2026-12-10, `styling`: a look the user asked for or suggested, `theme` ("dark" or
@@ -928,8 +942,9 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   (`checkLayout`), and a place or an annotation against what the resource has
   (`places.ts`: `placesOf` reads its Canvases, Timelines and Scenes, in any version, for
   their ids, sizes and durations alone; `placeOf` and `annotationOf` hold a Canvas to
-  being one of them, a region to its width and height, a time to its duration, an
-  annotation's text to `MOST_TEXT` characters and their number to `MOST_ANNOTATIONS`).
+  being one of them, a region to its width and height, a time to its duration, a page to a
+  Canvas that paints a PDF, an annotation's text to `MOST_TEXT` characters and their number
+  to `MOST_ANNOTATIONS`).
   Each is held to what it takes, too (the engine's `unread`; 2026-12-21): an annotation's
   place is read beside its `text` or in an `at` of its own, as models write both, and
   refused where the two differ; any other key is an error at its place, naming what is
@@ -977,12 +992,40 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
 - **What holds is IIIF Clover reads today, and nothing is written to the resource.** A
   place is a content state as Clover writes one (`stateOf`: an annotation whose target
   is the Canvas, `partOf` the Manifest by the address it was read from, in a
-  SpecificResource with a FragmentSelector where it has a region or a time), given
+  SpecificResource with a FragmentSelector where it has a region, a time or a page), given
   encoded as the view's content. Places side by side are a content state each, in a
   view of its own, its Root or Viewer numbered by its place among them ("1 / 2"), where
   the plan
   wrote "a Canvas for each region": a content state is what Clover opens at a region
   today.
+- **A place may be a page of a PDF** (`pdfPage`; 2026-12-30: an answer well into a report
+  of 230 pages had no way to open there). It is the page by its place in the file, 1 the
+  first, whatever number is printed on it, as a PDF reader's own `#page=` counts them, and
+  in `at`, in an annotation and in each place of `compare` alike.
+  - Its name is Mat's (2026-12-30: "Use pdfPage"). It was put to him as `page`, which a
+    model could take for a page of a book, a Canvas of its own in IIIF. So a plain `page` is
+    taken for neither, and is told both names (`whichPage`).
+  - It is asked for only of a Canvas that paints a PDF, by Clover's own rule for one
+    (`pdfOfView`, `src/core/pdf.ts`; `Container.pdf`, `places.ts`). Anywhere else it is an
+    error, which says that a page of a book is a Canvas of its own; and a region of a PDF is
+    one, which says to give `pdfPage`, as Clover opens a PDF at a page and not at a part of
+    one.
+  - How many pages a PDF has is in the file, which nothing here reads. So a page past the
+    last holds, and Clover opens the PDF at its last. `opensAt` says the page asked for.
+  - It is written as a PDF's own fragment, `page=131`, in a FragmentSelector whose
+    `conformsTo` is RFC 3778, as Web Annotation has a PDF's named (`selectorOf`): a viewer
+    that does not know it opens the Canvas. Clover reads it in a content state, in an
+    annotation's target and in a Manifest's `start` (`packages/clover/AGENTS.md`, "A PDF on a
+    Canvas"). It does not write the page in view into a content state yet.
+  - A story's passage (`Passage`) names no page of a PDF yet (`placeAt`), nor does a Range,
+    so Contents goes to none.
+  - Where a view paints a PDF, or a work one of a story's passages moves it to does, the
+    answer says that the app reads it through its own server, and that a web page shows one
+    only where the PDF's server lets other sites read it
+    (`PDF_SHOWN_HERE`; `PDF_ON_PAGES`, `docs/lib/compose/layout.ts`, which the code and an
+    export say too, of a PDF in a resource given whole). Until then the answer said that a
+    page shows one, which archive.org's and NASA's servers do not allow. It is said of every
+    PDF, as whether its server allows it is not looked for.
 - **A place the call names is where the view opens, whatever the resource says of its
   own** (2026-12-21, on Mat's "automatically PR known faults"). Until then a place on the
   first Canvas, whole, was taken for where any resource opens, so a Manifest whose `start`
@@ -998,7 +1041,7 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   - A place is written (`isPlace`) unless it is the first Canvas, whole, and the resource
     begins there too. That one keeps its own address, in the layout and the link, with no
     content state made for nothing. A resource that begins at a region of its first Canvas,
-    or at a time in it, begins elsewhere than that Canvas, whole.
+    at a time in it or at a page of its PDF, begins elsewhere than that Canvas, whole.
   - `opensAt` says the place wherever the call gives `at`, written or not, and that of
     an annotation the view opens at. With neither, the resource's own beginning holds, and
     the answer has none.
@@ -1024,12 +1067,12 @@ Mat: "Start phase 4"; "A layout fitted to the question", below).
   `address`. It has no address for a content state to name, so it opens at a place by
   a `start` of its own, on a copy (`startingAt`, `places.ts`), as a Manifest says where
   to begin, which Clover opens at as it opens a content state's target (`selectStart`):
-  a Canvas, or a SpecificResource of one with its region and time as a selector. A
+  a Canvas, or a SpecificResource of one with where in it as a selector. A
   Canvas, Timeline or Scene given by itself goes in a Manifest of one as Clover makes
   one (`loneCanvas`: the container's id, label and what it says of itself, `DESCRIPTIVE`,
   held to Clover's by `places.test.ts`), so Clover tells it from a Manifest that holds
   it. Presentation 2 says where to begin by its first Sequence's `startCanvas`, a
-  Canvas alone (`isVersion2`), and the answer says so where a region or a time was
+  Canvas alone (`isVersion2`), and the answer says so where a region, a time or a page was
   asked; its Canvas by itself has no such place, and is refused one (`noStart`).
   Annotations made in the conversation are listed with it, the view opened at the
   first with a place, never picked or stepped through: Clover opens annotations given as
@@ -1192,14 +1235,25 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   SystemJS's format because a module script cannot be made from text without a `blob:`
   or `data:` address, which a host's policy may refuse: the loader runs each as an inline
   script, which a policy that allows the page's own allows.
-- **PDF.js is left out of it** (2026-12-23; `withoutPdfJs`,
-  `packages/clover/build/pdfjs-stub.mjs`), as the page holds every module as text, and with
-  PDF.js and its data it would pass the 6 MB AWS Lambda answers with at once. So a view of a
-  PDF in a conversation is what Clover shows of one it cannot load: "This PDF could not be
-  loaded.", with Open, which the host opens as it does any link. The tool's answer says so
-  where a resource paints a PDF and its layout has a view to show one (`PDF_NOT_SHOWN`,
-  `preview.ts`), to a client that shows the app: the code a client with no apps is given
-  shows the PDF, and so does a page exported.
+- **PDF.js is not in it, and comes as a PDF is first shown** (`pdfJsFromServer`,
+  `build.mjs`; 2026-12-30). The page holds every module as text, and with PDF.js and its
+  data, 33 files of 3,955 kB beside the page's own 3,800 kB, it would pass the 6 MB AWS
+  Lambda answers with at once. From 2026-12-23 until then PDF.js was left out whole, and a
+  PDF in a conversation was a line saying that it could not be loaded, with Open. Now each
+  of those files stays where the web components have it, and the page asks its server for
+  those a PDF needs, by name ("Loading through the server", "PDF.js").
+  - Its modules the loader runs from the text that comes, as it runs one of the page's
+    (`registered`, `loader.js`). They are ES modules, not in SystemJS's format, so the
+    loader takes only one that imports others as it runs and gives what it exports in one
+    list at its end; the build reads each it could be asked for, and stops at any other.
+  - The code of its worker, and of its decoders where the page runs no WebAssembly, is asked
+    for by the module that starts it, in place of the worker's address (`PDF_WORKER`). The
+    build stops where that is not written as it was.
+  - The page and the web components are of one build: each file's name has a hash of what it
+    holds, so the page never asks for another version's.
+- **The page's own modules are named without a hash** (2026-12-30): each name is written
+  wherever its module is imported, and a hash is what gzip can make nothing of. Without them
+  the page is some 17 kB smaller, gzipped, which is what made room for what shows a PDF.
 - A module's text is written so nothing in it ends its script early (`encodeText`: `~1`
   for a `<` before `/` or `!`, `~0` for a `~`), and the loader reads it back.
 - A file Clover names by its address beside a module (MapLibre's worker) joins the page
@@ -1228,9 +1282,13 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   2026-12-23, when `Passage`, the stylesheet a layout wears and the window a story scrolls
   in took it from `main`'s 1,071.4 kB to 1,080.0 kB, and 1,129,000 B on 2026-12-26, when
   what Clover has of its own for a painted PDF and for Print, and the faults mended with
-  them, took it to 1,127.3 kB, PDF.js left out), held by `npm run test:build`, with room
-  for Clover's own growth: it is there to catch a second copy of something, or a new
-  dependency. `node build/sizes.mjs` lists what the page is made of.
+  them, took it to 1,127.3 kB, PDF.js left out; 1,131,000 B with a PDF's seek bar, and
+  1,134,000 B on 2026-12-30 with where in a work someone is; and 1,118,000 B on 2026-12-31,
+  when its modules' names lost their hashes and it came to 1,117.3 kB, what shows a PDF in
+  it), held by
+  `npm run test:build`, with room for Clover's own growth: it is there to catch a second
+  copy of something, or a new dependency. `node build/sizes.mjs` lists what the page is
+  made of.
 - **A server may have to return the page in one response.** One on AWS Lambda does, and
   AWS holds a response returned at once to 6 MB. The page is escaped twice there, in the
   JSON-RPC answer and then with that answer as a string in the Lambda's own JSON:
@@ -1246,8 +1304,10 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   once), so `npx` runs it with nothing else to resolve. (npm still installs the peer
   SDK beside
   it, which the library needs and the command does not use: a first `npx` start took
-  about 2 seconds here.) The docs reach the build by two aliases, `docs/` and
-  `content/`, as the package's Vitest config and `tsconfig.json` have them.
+  about 2 seconds here.) PDF.js's files the package holds once too, among the web
+  components, and the server reads each from there as the app asks for it. The docs reach
+  the build by two aliases, `docs/` and `content/`, as the package's Vitest config and
+  `tsconfig.json` have them.
   `content/docs/_meta.ts` takes a type from `nextra`, which would bring Next's types,
   and their changes to the globals, into a typecheck meant for Node, so
   `src/nextra.d.ts` stands in for it (`paths`). `process.env.NEXT_PUBLIC_SITE_URL` is
@@ -1294,7 +1354,8 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   it, and write down what did under the function, below: what joins one joins both.
 - **The function** of the service for everyone ("The service for everyone"),
   `dist/mcp/lambda.mjs` (`buildLambda`), built as the command is (`buildServer`): one
-  file with all it needs inside it but the library beside it, which no entry names, nor
+  file with all it needs inside it but the library and PDF.js's files, which the deploy
+  puts beside it (`zipOf`, `build/deploy.mjs`). No entry names it, nor
   `hosted.ts` (Mat, 2026-12-14, of its release: "it'll be a patch"), so serving the
   service is NUL's, never an API of the package's. On
   2026-12-13 it was 956,291 B, 218.9 kB gzipped (218,906 B), some 7.6 kB under the
@@ -1383,6 +1444,11 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   A Tab's `label` asked for, and a `value` of its own made for each Tab (the same day;
   nulib-ds/clover#540; `NEEDS` and `toldApart`, `docs/lib/compose/layout.ts`), took them to
   339,106 B and 332,321 B, and their budgets to 340,000 B and 333,000 B.
+  A PDF shown in a conversation (2026-12-31) took them to 341,081 B and 334,341 B, some 2 kB
+  each, and their budgets to 342,000 B and 335,000 B: its page as a place (`places.ts`,
+  `preview.ts`), PDF.js's files given to the app (`viewer-files.ts`, `server.ts`, `wire.ts`,
+  `record.ts`), and what a web page needs to show one (`layout.ts`). The page went to
+  1,117,297 B ("Build"), and its budget is 1,118,000 B.
   Measured on 2026-12-13 on Node 24, as Lambda runs it, it loads in 42 ms, and the most
   one request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB,
   which the function's 1,024 MB holds.
@@ -1443,16 +1509,21 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   and none of the system's color scheme, wears a look a result carries, and wears none
   that does not hold (`app.test.ts`).
   The web read for the app (`web.test.ts`: what it passes on, what it refuses and the
-  word it gives for why, its cap and its wait; `wire.test.ts`: its address, both ways),
-  and in the app what is asked of the server and what is said of it
-  (`through-server.test.ts`, `app.test.ts`), and a `Video` or a `Sound` read in parts
-  and given to its element (`media.test.ts`). The plugin's manifest
+  word it gives for why, its cap and its wait; `wire.test.ts`: its address, both ways, and
+  a file's of the app's own), those files (`viewer-files.test.ts`: PDF.js's by their names,
+  and no other), and in the app what is asked of the server and what is said of it
+  (`through-server.test.ts`, `app.test.ts`), a `Video` or a `Sound` read in parts
+  and given to its element (`media.test.ts`), a PDF read in blocks and answered as a web
+  server answers (`pdfs.test.ts`), and each of the app's own files asked for once, and again
+  where it did not come (`own-files.test.ts`). The plugin's manifest
   (`plugin.test.ts`). None needs a build.
 - **The build's** (`npm run test:build`, `build/*.test.mjs`, after a build): the library
   both ways and its types, the page (it names no other file, holds its modules as text,
-  is within its budget), the example server over stdio as a host starts it, the page it
-  gives being the built one, and that page from a server that answers over HTTP, measured
-  as a Lambda returns it. And the server for coding agents as an agent starts it, over
+  names each of PDF.js's files as the web components have it, is within its budget), its
+  loader (`loader.test.mjs`: a module that is not in the page run from the text that comes,
+  and asked for again where it did not), the example server over stdio as a host starts it,
+  the page it gives being the built one, and that page from a server that answers over HTTP,
+  measured as a Lambda returns it. And the server for coding agents as an agent starts it, over
   stdio: the test loads the docs' source through Vite and holds the built server's tools
   and answers to it, at the 2026-07-28 protocol revision and the one before, then what
   it refuses and what it reads once started with an origin, that it writes only the
@@ -1468,12 +1539,16 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   with what it is allowed. A look: carried only where the call asks for one, resolved,
   and refused with what would hold. And the web read for the app: listed by a template,
   passed on to a client that says it shows MCP Apps and to no other, only what the
-  server may read, with why not in a word. And the service on AWS Lambda, as its
+  server may read, with why not in a word, and a PDF of 9 MB that its site gives only whole
+  passed on in parts, the connection standing. And the app's own files, by each way: every one
+  the page names, whole, each within what a Lambda returns at once, and a dozen asked for at
+  once with nothing said on standard error. And the service on AWS Lambda, as its
   function URL hands it a request: one file but the library, answering as the deploy
   checks a release, an answer streamed past what Lambda holds at once, and its budget;
   and the deploy itself (`deploy.test.mjs`), over AWS stood in for, with the built
   function as each version it publishes: an address that hangs, a move back that
-  fails, and a version that is not one among them.
+  fails, and a version that is not one among them; and the function's code as the deploy
+  makes it from a release's tarball, run by itself and asked for each of PDF.js's files.
 - **In a frame** (`npm run e2e:mcp -w @nulib/clover`, which builds first; Chromium,
   WebKit and Firefox; local only, as the repository's other end-to-end suites are): the
   built app in the test host, `e2e/serve.mjs`, which frames it as the reference host
@@ -1492,8 +1567,10 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   nothing reaches the network. Each other kind and version of resource the Viewer
   opens has one of its own there (`others`: a Presentation 2 Manifest and its
   Collection, a Canvas by itself, annotations, a report painted as a PDF, an image
-  service, and one that is not there), told to the conversation in `viewer.spec.ts` and
-  audited in `axe.spec.ts`: a new kind gets one, and a state.
+  service, and one that is not there), told to the conversation in `viewer.spec.ts` (the
+  report in `pdf.spec.ts`) and audited in `axe.spec.ts`: a new kind gets one, and a state.
+  A test that a module has run, or has not, names it whole (`holds`, `viewer.spec.ts`), and
+  finds it first in the page as the host was given it.
 - **No Full screen** (`full-screen.spec.ts`): the app told its host it is shown
   inline alone; and in a frame that may go full screen (`fullscreen=1`), where a
   `Sound`'s player would offer it too, no view offers Full screen: the Viewer in its
@@ -1560,6 +1637,23 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   a read of the host's own basemap instead (`ownBasemapFromThisHost`), which the
   server was started to read, and whatever else is asked of the web is refused and
   fails the test.
+- **A PDF** (`pdf.spec.ts`, and five states in `axe.spec.ts`; 2026-12-30), from the tool to
+  the frame. The PDFs are the host's own, on a server that sends their asker on to another
+  address and lets no other site read them (`/archive/`, `ARCHIVED_PDFS`), as an archive's
+  does, and on one open to any (`/media/pdf/`, `OPEN_PDFS`): Clover's test PDFs
+  (`src/fixtures/pdf/`), a tagged leaflet of three pages and a scan among them, and a report
+  of sixty pages and 6 MB that the host makes (`report.pdf`), so that it is read in six
+  parts, and again at 9 MB, given only whole (`/archive/whole/`), which would end the test
+  host's own connection over stdio passed on so. Held there: a PDF opened at the page an
+  answer is on, by a read and by the tool,
+  each part and each of PDF.js's files asked for once; an annotation chosen, beside the
+  pages or in the Viewer's Panel, taking the view to its page, focus left on it, within a
+  PDF and from one to another; two pages of one PDF compared side by side; the Document
+  template opened at a page; every stop of the keyboard by its role and its name, in and
+  out again; a PDF its server lets others read, read by the page itself; a scan unpacked by
+  WebAssembly under `claude` and by JavaScript under `spec`; and each way a PDF cannot be
+  shown said, on the page and to the conversation, with its link to open. Where the view is
+  at rest is asked of its status region (`pdfPlace`), before anything is pressed.
 - **Clover's own parts, as Clover lays them out** (`viewer.spec.ts`, "Clover's own
   parts, laid out as Clover lays them out"): the docs' catalog in the Viewer, its
   Panel's closed sections each meeting the one before, as Clover sets them (a flex
@@ -1602,8 +1696,11 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   Clover's own basemap.
 - **Live** (`LIVE=1 npm run e2e:mcp -w @nulib/clover -- live`): real resources over the
   network, their origins declared as a server for one collection declares its own: works
-  from Northwestern's Digital Collections (its API, its images and its streams) and the
-  Cookbook's model. Nothing is played, so nothing sounds. Playwright's Chromium has none
+  from Northwestern's Digital Collections (its API, its images and its streams), the
+  Cookbook's model, and two PDFs no other site may read, as Claude's frame is given them,
+  each opened at a page well into it: Douglass's _Narrative_ at the Internet Archive
+  (page 25 of 142) and NASA's mission report of Apollo 11 (page 131 of 230). Nothing is
+  played, so nothing sounds. Playwright's Chromium has none
   of the codecs those streams use: a `Video`'s stream and a `Sound`'s are checked in
   WebKit and Firefox.
 - **As a consumer** (`npm run check:mcp-consumer -w @nulib/clover`, after a build; by
@@ -1654,10 +1751,12 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   window was hidden both times, the server read nothing in the 15 minutes after the
   first, and what it shows there is not yet known. Not tried there:
   a look asked for with `styling`, which waits for a prompt of his that asks for one;
-  and a chat rather than a Code session. No view offers Full screen since 2026-12-17
-  ("Full screen, never in the conversation"); the suite's frames are not allowed it, as
-  a host's sandbox seldom is, but where a test asks (`fullscreen=1`), to hold that no
-  view offers it there either.
+  a chat rather than a Code session; and, since it was built on 2026-12-30, a PDF. What
+  Claude's frame lets one do was read as a header on 2026-12-10, and whether ChatGPT's
+  starts a worker is not known: where it starts none, the person is told so, with the
+  link. No view offers Full screen since 2026-12-17 ("Full screen, never in the
+  conversation"); the suite's frames are not allowed it, as a host's sandbox seldom is,
+  but where a test asks (`fullscreen=1`), to hold that no view offers it there either.
   The frames the suite holds are the test host's, by its five policies. A `Video` in
   H.264, as the Cookbook's are, is not in the suite, since Playwright's Chromium has no
   codec for one:
@@ -1722,7 +1821,7 @@ that tool: "Yes, add it").
   with `?accept=` where the page asked for types and `range=` where it asked for a part
   of a file, its first byte and its last (`webUri`, `webRequestOf`). The server lists it
   by a template (`WEB_TEMPLATE`, `WEB_RESOURCE`), so its list of resources is still the
-  app alone.
+  app alone. A file of the app's own has an address beside it ("PDF.js", below).
 - **What the server answers** (`readWeb`, `src/web.ts`): two contents, first what it
   says of the read, as JSON (`WebAnswer`: the status and how many bytes came, or one
   word for why nothing did, `address`, `private`, `large`, `slow`, `unreachable` or
@@ -1732,7 +1831,8 @@ that tool: "Yes, add it").
   (`MOST_WEB_BYTES`) and 30 seconds (`WEB_WAIT`). An answer that is not a success is
   passed on as it came, a page's words aside (below). A part of a file is asked of the web as a `Range`, and where
   the web answers with one (206) the answer says which byte it begins at and how many
-  the whole file has (`from`, `of`); a part is 16 MiB at the most too. Where a redirect
+  the whole file has (`from`, `of`); a part is 16 MiB at the most too, and over stdio
+  7 MiB (`MOST_OVER_STDIO`, "A file that comes only whole", below). Where a redirect
   led the read to another address, the answer says which (`at`), and the app gives
   Clover a response that says where it came from (`Response.url`), as the web's own
   does: a playlist names its parts against it. A refusal never says how to allow an
@@ -1759,7 +1859,7 @@ that tool: "Yes, add it").
   on as its status alone, as Clover reads a failure by its status; and what a redirect
   led to is what is judged, as it is what was read. A part of a file, asked for or
   answered (206), is judged by its type alone, as from its second byte on a page opens
-  past its `<`, and only a `Video` or a `Sound` is read in parts (2026-12-14, found in
+  past its `<`, and only media and PDFs are read in parts (2026-12-14, found in
   review, where a range of a page from its second byte came back whole). One rule wherever the
   server reads for the app, over stdio, `--http` or hosted, so the three read alike. The app says
   why in its own words (`NOT_PASSED`, `MEDIA_WHY`, `viewer/src/app.ts`).
@@ -1830,7 +1930,76 @@ that tool: "Yes, add it").
   it through a `blob:` address, so a frame that plays no `blob:` media (`spec`,
   `closed`) shows no stream, and Clover says so. The app's media module leaves a
   stream's address alone (`STREAM`): its player asks for it, never the element.
-- **The Map component**, the same day and the same way: MapLibre asks for a basemap's
+- **A PDF** (`pdfsThroughServer`, `viewer/src/pdfs.ts`; 2026-12-30). Clover asks for a PDF
+  whole and, where a page is wanted sooner, for parts of it, and each request says that a
+  PDF is what it asks for (`Accept`, `src/components/Pdf/file.ts`). They are the app's
+  `fetch`'s, so the web is tried, then the server, which is asked for the file in blocks
+  (`PDF_BLOCK`, 1 MiB), through `serverAsks` as all else is. Clover is answered as a web
+  server that gives parts of a file answers: with the whole, or the part it asked for, as
+  the blocks that hold it come. So a PDF larger than one answer shows, and the page an
+  answer is on shows before the rest of the file has come. No block of a view's is asked
+  for twice.
+  - A block is smaller than a media file's part, as nothing of an answer is had until all
+    of it has come, and a page needs little of its file.
+  - 256 MiB at the most (`MOST_PDF`, a media file's), told by the first block, whose answer
+    says how much the file has. A server may give parts and not say so: the file is then
+    read on until it has no more (416, which is told to no one as an error). And one may
+    give less of a part than it is asked for: the rest of the block is asked for from where
+    that ended, so no file is cut short, or refused, for it.
+  - Every part is said to be of the address asked for (`Response.url`), wherever a redirect
+    led: archive.org sends each request for one file to a host of its choosing, and Clover
+    puts no file together from two addresses. Where the page was reading the file from the
+    web itself until that failed, it is said to be of the address the web gave it at.
+  - One the server never reads (too large, a web page, not on the public web) is answered
+    as refused, 403, so Clover says at once that it could not be loaded. One that only
+    failed to come is answered as to be asked for again, 503, which Clover does four times
+    more, over 15 seconds. Given an error in place of an answer, Clover asks the web why,
+    and where a host lets the page reach the PDF's site it would give up on a PDF that the
+    site lets no page read.
+- **A file that comes only whole** (`wholeFiles`, `src/web.ts`; 2026-12-30). A site may
+  answer a request for a part with all of the file, and never say how large it is, as
+  Wellcome Collection does of its PDFs (`https://iiif.wellcomecollection.org/pdf/b18035723`,
+  10.2 MB). The server reads it, 16 MiB at the most, as of any answer.
+  - It has to come within the server's 30 seconds (`WEB_WAIT`), as any answer has: 10.2 MB
+    takes a line of 340 kB a second, 16 MiB one of 560. On a slower line it is asked for
+    five times, and then could not be loaded, with Open. A block of a file given in parts
+    takes one of 35.
+  - Over HTTP it passes the whole on, and the app takes it as it came.
+  - Over stdio one answer holds 7 MiB of a file at the most (`MOST_OVER_STDIO`, which
+    `bin.ts` gives the server as `holds`). The MCP SDK's client there takes no message past
+    10 MiB, a file is a third longer as base64, and it hangs up on one: that PDF, passed on
+    whole, ended the connection, and everything asked after it in the conversation failed
+    (reproduced with client 2.5.0). So a larger file is passed on by the part asked for, as
+    a site that gives parts answers (206, `from` and `of`), and kept in memory a minute from
+    the last part asked of it, eight such files at once at the most, so its site is asked
+    for it once.
+  - It is every file the app asks for in parts: a PDF, a `Video` and a `Sound`, and an image
+    or a model once it has been refused whole ("A large file comes in parts", above).
+  - Nor is the hosted server, which passes such a file on whole, as over any HTTP, and
+    keeps nothing from one request to the next. A bridge that gives its answers to a client
+    over stdio (`mcp-remote`) may end that connection the same way. Not tried.
+- **PDF.js, which reads one** (`src/viewer-files.ts`, `viewer/src/own-files.ts`; the same
+  day). The page holds none of it ("Build"). The loader asks for each file of it as a view
+  first needs it, by the same two ways, at `clover-mcp://viewer/<the file's name>`
+  (`fileUri`; `FILE_TEMPLATE`, `FILE_RESOURCE`), and is answered as a read of the web is:
+  what came of it, then the file. Most PDFs take three, 1,424 kB, in answers of 1.9 MB
+  together, the largest of them, the worker's, 1,622 kB. A scan's picture may take one more,
+  that unpacks it, and Japanese in a font the PDF does not hold, that writing's tables.
+  - **Nothing but PDF.js's files, by the names Clover's build gives them** (`fileOf`). Any
+    other name, or a path, is refused, `address`, so this is no way to a file of the
+    computer, the package or the function. And only to a client that shows MCP Apps.
+  - The server reads each from the package's web components, or from beside itself on AWS
+    Lambda. A name has a hash of what the file holds, so a page a host kept from an earlier
+    release is given that release's file or none (404), never another version's.
+  - **Its worker starts from a `blob:` address or not at all** ("What a host's policy
+    allows"). Where a frame starts none, or the server did not give PDF.js, its worker or
+    the decoders that start with it, which no PDF is shown without (`READS_PDFS`), the page
+    and the conversation say which of the two it is (`pdfNotShown`, `NoPdfJs`, `app.ts`),
+    and Clover, in the PDF's place, that it could not be loaded, with Open, the host's to
+    open. Where the PDF's own site answered with an error, Clover alone says it on the page,
+    and the conversation is told the answer beside that the PDF was not shown. Clover asks
+    for a worker once, so the first PDF finds out, once PDF.js has come.
+- **The Map component**, the same day as media and the same way: MapLibre asks for a basemap's
   style, its tiles, sprites and glyphs and a source's data through `request.fetch`,
   its worker's requests too (`Map/mapRequests.ts`), and a georeferenced image the Map
   lays over the ground is asked for through it and decoded from what it answers
@@ -1851,8 +2020,11 @@ that tool: "Yes, add it").
   `NOT_PASSED`), each origin said to be data. A refusal the server may make good is
   held for `SERVER_GRACE`, so the page never says an origin was refused and then shows
   what is there. What is asked for one result is never counted for the next (`turn`).
+  A PDF that could not be shown is said as its own view says so, until it shows or goes
+  (`UNSHOWN_PDF`), and PDF.js's files are never said to be read: they are no one's work.
 - **The tool** (`WEB_TOOL`, `clover_read_web`, `src/wire.ts`): given the address a read
-  is given, as `uri`, it answers with what that read holds, in its result's `_meta`
+  is given, of the web or of a file of the app's own, as `uri`, it answers with what that
+  read holds, in its result's `_meta`
   (`WEB_META_KEY`, `webResult`, `src/web.ts`), which a host hands the app and no model,
   and with a line of text that says nothing of the web. Its `_meta.ui.visibility` is
   `["app"]`, so a host offers it no model, and `instructions()` names it to no agent. It
@@ -1876,8 +2048,8 @@ that tool: "Yes, add it").
   once all the same, waited for `TRIAL_WAIT`, and never again if nothing comes (`deaf`):
   the refusal is then said as the browser gave it.
 - **Not reached this way**, each said on the page, and what the host refused to the
-  conversation: a `Video` or a `Sound` whose file is larger than those sizes;
-  streaming media and the Map component in a frame that takes no `blob:` address; a
+  conversation: a `Video`, a `Sound` or a PDF whose file is larger than those sizes;
+  streaming media, the Map component and a PDF in a frame that takes no `blob:` address; a
   stream in a browser with no Media Source Extensions (an older iPhone's), which
   plays it itself, as an element asks; a stream's part, or any other one answer, over
   16 MiB; and anything that needs a sign-in. Each loads where the host's policy lets
@@ -1891,15 +2063,16 @@ that tool: "Yes, add it").
   be the host's to open, as a link out is. Not tried in a frame, the test host's or a
   real host's: the suite has no such resource.
 - **A server of someone's own** (`CloverUIResource`) has no such resource: the app asks
-  once, is refused, and says which origin the host refused, as before. Giving the
-  library the read is an addition to its API, and Mat's.
+  once, is refused, and says which origin the host refused, as before. Nor does it give
+  PDF.js's files, so a PDF there is its link to open, and why (the README says so). Giving
+  the library either read is an addition to its API, and Mat's.
 - **Claude Desktop** (18.57950.2: its own code read on 2026-12-10, and one item tried
   there that day, which showed: "Tests", "Not checked here"). Its page tells an app it
   passes reads on to a local server, and its client has said it shows MCP Apps. A
   server in `claude_desktop_config.json` is Claude Desktop's own to run, for a chat and
   for a Code session alike, and a read goes on to it whatever its address. A server that a
   Code session's own Claude Code runs (its configuration, a plugin) is sent only the
-  address a tool names for its app: there the app's reads of the web are refused, and
+  address a tool names for its app: there the app's reads, PDF.js's files too, are refused, and
   a tool an app calls is checked against Claude Code's permissions. A restart reads
   the page again: the one tried on 2026-12-10 said what only that day's build says.
   Not known: whether its frame shows a `data:` or a `blob:` picture (Items' pictures
@@ -1926,10 +2099,18 @@ that tool: "Yes, add it").
   show. In the test host, the same way, 0154's said "The map could not be shown.",
   small and expanded, beside a Map component that was `ready`; once Clover handed it
   its request, it was `ready` both ways in Chromium, 89 reads passed on to the server.
+- **Two PDFs, over the network** (2026-12-30; `live.spec.ts`), each on a server that lets
+  no other site read it, neither of which had shown a page in a conversation that morning.
+  In the test host under `claude` and under `spec`, in Chromium, WebKit and Firefox,
+  Douglass's _Narrative_ at the Internet Archive (142 pages, 4.9 MB) opened at its page 25
+  in 5 or 6 seconds, and NASA's mission report of Apollo 11 (230 pages, 12.5 MB) at its
+  page 131 in 8 or 9: Clover needs nearly all of that file to open it. Under `named` and
+  `closed` each was its link, with the host said to be why.
 - **Mat's to confirm**: that the server reads the web for the app, and with it what a
   publisher does not let other sites read; its 16 MiB and 30 seconds; a media file's
   most, 256 MiB as a `blob:` address and 16 MiB as a `data:` one, and its 4 MiB parts,
-  three at once; the line that stays on the page once a file was loaded through the
+  three at once; a PDF's most, the same 256 MiB, and its 1 MiB blocks; the line that stays
+  on the page once a file was loaded through the
   server. The tool only the app may call, where a host passes no read on, he agreed to
   on 2026-12-12 ("Yes, add it"), with `https://*` in the declared domains. And in
   `@nulib/clover`, each a choice made to build it: that MapLibre's requests are given
@@ -2279,7 +2460,9 @@ deploy runs, the address answers nothing.
   address's path or query, an annotation's or a search's words, a styling, an IP
   address or anything that tells who asked. Each read of the web for the viewer app is
   a line too, by its host, its status, how long a site asked to be left where it asked
-  (`again`), its media type and the bytes it answered with,
+  (`again`), its media type and the bytes it answered with; each of PDF.js's files given to
+  it another, by the file's name and no host (`file`, since 2026-12-30, so the dashboard's
+  table of reads, which is by host, has them in a row with none);
   and each client that connects at a 2025 revision another. They are kept a year, the
   faults with them (`terraform/mcp.tf`), and read on the dashboard Clover-MCP and in
   the same queries saved in Logs Insights (`terraform/README.md`, "What it records").
@@ -2332,7 +2515,9 @@ deploy runs, the address answers nothing.
   the status and the service's log, never the body.
 - **The deploy** (`build/deploy.mjs`, `.github/workflows/deploy-mcp.yml`) runs only
   what npm has: after each Release run, the release that run's commit names, once npm
-  has it. It publishes the release's two files as a version of the function, invokes it
+  has it. It publishes the release's two files, with PDF.js's beside them for the viewer
+  app to ask for (`zipOf`; one from before 2026-12-30 asks for none), as a version of the
+  function, invokes it
   directly as its function URL would (`build/function-url.mjs`), with an `initialize`
   that must say the release and open an `apps.` session and a `tools/list` that must
   list every tool, and only then moves the alias `live`, which the URL answers with. It
@@ -2455,6 +2640,16 @@ make what `preview` shows, held to it by `docs/lib/agents-shown.test.ts`. So
 `preview.ts`, `result.ts` and `record.ts`, and what they import, read no constant the
 build defines (`__CLOVER_VERSION__`, `__APP_ICON__`) as they load, only within a call,
 as the docs' build defines none; `server.ts`, which does, stays out of the docs.
+
+Waiting on him from 2026-12-30, of PDFs, each a default chosen to build it: that a page
+past a PDF's last is not told, as the server never reads the file, and opens at the last;
+what the answer, the code and an export say of a web page and a PDF
+(`PDF_ON_PAGES`), said of every PDF, since whether its server lets other sites read it is
+not looked for; a PDF's most, 256 MiB, and its 1 MiB blocks; and whether a
+`CloverUIResource` server is to give PDF.js's files, as it is to read the web. Not built,
+and each a change to Clover first: the page in view written into a content state
+(`onContentStateChange`), and a Range that names a page of a PDF, for Contents. Nor can a
+story's passage name one yet.
 
 Waiting on him from 2026-12-22 and 2026-12-23, of what a model is told of a resource's
 text: that a credit is told whole to 2,000 characters (`withWholeCredit`, `CREDIT_MOST`),

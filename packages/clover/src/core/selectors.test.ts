@@ -132,4 +132,31 @@ describe("selectStart", () => {
       time: 120.5,
     });
   });
+
+  it("starts at the page of a PDF its Manifest's start gives", () => {
+    const id = "https://example.org/report";
+    const canvasId = `${id}/canvas`;
+    const manifest = (version: number, start: object) => ({
+      "@context": `http://iiif.io/api/presentation/${version}/context.json`,
+      id,
+      type: "Manifest",
+      label: { none: ["Report"] },
+      start,
+      items: [
+        { id: canvasId, type: "Canvas", height: 10, width: 8, items: [] },
+      ],
+    });
+    const selected = {
+      type: "SpecificResource",
+      source: { id: canvasId, type: "Canvas" },
+      selector: { type: "FragmentSelector", value: "page=131" },
+    };
+    const named = { id: `${canvasId}#page=131`, type: "Canvas" };
+    for (const each of [
+      manifest(3, selected),
+      manifest(4, selected),
+      manifest(4, named),
+    ])
+      expect(selectStart(p4(each) as any)).toEqual({ canvasId, page: 131 });
+  });
 });

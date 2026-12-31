@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useRef } from "react";
 
 import type { PdfProps } from "./Pdf";
 import PdfView from "./PdfView";
@@ -34,20 +34,17 @@ export default function ConnectedPdf({
 
   /*
    * A deep link into the PDF (a content state, a Manifest's `start`) opens it past its
-   * placeholder, which stays away from it then, as a Canvas's does, and has nothing more in
-   * it to apply: a PDF has no region to frame, and no time.
+   * placeholder, which stays away from it then, as a Canvas's does. The view goes to the page
+   * it names (`RootedPdf`).
    */
-  const target = useCloverSelector((state) => state.target);
-  const isLinked = Boolean(canvas && target?.canvasId === canvas.id);
+  const linked = useCloverSelector((state) => state.target?.canvasId);
   const opened = useRef<string | null>(null);
-  if (isLinked) opened.current = canvas!.id;
-  useEffect(() => {
-    if (isLinked) clover.consumeTarget();
-  }, [target, isLinked, clover]);
+  if (canvas && linked === canvas.id) opened.current = canvas.id;
 
   return (
     <PdfView
       {...props}
+      rooted
       canvas={canvas}
       manifestId={isUp.current && isLoading ? "loading" : manifest?.id}
       partOf={manifest?.label}

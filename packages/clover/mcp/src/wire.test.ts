@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { WEB_PREFIX, WEB_TEMPLATE, webRequestOf, webUri } from "./wire";
+import {
+  FILE_PREFIX,
+  FILE_TEMPLATE,
+  WEB_PREFIX,
+  WEB_TEMPLATE,
+  fileOf,
+  fileUri,
+  webRequestOf,
+  webUri,
+} from "./wire";
 
 const ADDRESS =
   "https://iiif.example.org/works/a b/manifest.json?page=2&q=é#top";
@@ -103,5 +112,38 @@ describe("the server's addresses for the web", () => {
     expect(webRequestOf("ui://clover-mcp/viewer")).toBeNull();
     expect(webRequestOf(`${WEB_PREFIX}%E0%A4%A`)).toBeNull();
     expect(webRequestOf(WEB_PREFIX)).toBeNull();
+  });
+});
+
+describe("the server's addresses for the app's own files", () => {
+  it("name one of PDF.js's, and read it back", () => {
+    for (const name of [
+      "pdfjs-worker-AbC_123-.js",
+      "pdfjs-cmaps-9f.mjs",
+      "pdfjs-wasm-openjpeg-x1.js",
+    ]) {
+      expect(fileUri(name)).toBe(`clover-mcp://viewer/${name}`);
+      expect(fileOf(fileUri(name))).toBe(name);
+      // As a URL holds it too, which is how a server is handed it.
+      expect(fileOf(new URL(fileUri(name)).href)).toBe(name);
+    }
+    expect(FILE_TEMPLATE).toBe("clover-mcp://viewer/{file}");
+  });
+
+  it("name nothing else: no other file, no path, none of the web's", () => {
+    for (const uri of [
+      FILE_PREFIX,
+      `${FILE_PREFIX}clover.js`,
+      `${FILE_PREFIX}pdfjs-.js/../../package.json`,
+      `${FILE_PREFIX}../pdfjs-worker-a.js`,
+      `${FILE_PREFIX}pdfjs-worker-a.js?accept=text`,
+      `${FILE_PREFIX}pdfjs-worker-a.json`,
+      `${FILE_PREFIX}pdfjs-${"a".repeat(81)}.js`,
+      webUri({ address: "https://example.org/pdfjs-worker-a.js" }),
+      "pdfjs-worker-a.js",
+    ])
+      expect(fileOf(uri), uri).toBeNull();
+    // And neither is taken for the other.
+    expect(webRequestOf(fileUri("pdfjs-worker-a.js"))).toBeNull();
   });
 });

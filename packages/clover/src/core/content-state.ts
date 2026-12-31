@@ -1,9 +1,10 @@
 /**
  * IIIF Content State: a link that opens a resource at a place — a Canvas, a region of it,
- * a moment in it. Clover reads the forms the spec gives (an annotation with the
- * `contentState` motivation, or its bare target) as JSON or base64url-encoded, and turns
- * them into what to load and where to go once it has (`content-state-reader.ts`, loaded
- * only for one), and writes where the reader is as one (here).
+ * a moment in it, a page of the PDF it paints. Clover reads the forms the spec gives (an
+ * annotation with the `contentState` motivation, or its bare target) as JSON or
+ * base64url-encoded, and turns them into what to load and where to go once it has
+ * (`content-state-reader.ts`, loaded only for one), and writes where the reader is as one
+ * (here).
  *
  * @see https://iiif.io/api/content-state/
  */
@@ -15,6 +16,8 @@ export interface Target {
   region?: { x: number; y: number; w: number; h: number };
   /** Seconds into a time-based Canvas. */
   time?: number;
+  /** A page of the PDF the Canvas paints, from 1: gone to once the PDF is open. */
+  page?: number;
   /** Start playback on arrival (auto-advance from the previous Canvas). */
   autoplay?: boolean;
   /** Glide to the region, where the reader does not ask for less motion, not cut to it. */
@@ -69,6 +72,8 @@ export interface ContentTarget {
   region?: { x: number; y: number; w: number; h: number };
   /** Seconds into a time-based Canvas. */
   time?: number;
+  /** A page of the PDF the Canvas paints, from 1. */
+  page?: number;
 }
 
 /** A content state's targets, in its order, and its own `label` where it gives one. */

@@ -36,8 +36,9 @@
  * with requests of its own, so what it is asked for there is on this host's origin too:
  * a book whose every address is (`/iiif/pictures.json`), a `Video` and a `Sound` by
  * their files, streaming media (`m3u8`), a sheet with geospatial data under a basemap
- * of this host's own (`/iiif/places.json`, `/map/style.json`), and a page under three
- * providers' logos (`/iiif/logos.json`).
+ * of this host's own (`/iiif/places.json`, `/map/style.json`), a page under three
+ * providers' logos (`/iiif/logos.json`), and PDFs, one of sixty pages, as an archive's
+ * server gives them (`/iiif/report.json`, `/archive/`).
  *
  * Run `npm run build -w @nulib/clover` first: the app's HTML is read from `dist/mcp/`
  * through the resource `CloverUIResource` registers, as a host reads it, and read again
@@ -55,6 +56,7 @@ import {
 } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { build } from "esbuild";
+import { PdfFile, dict, str } from "../../src/fixtures/pdf/make/file.mjs";
 import { serveFunctionUrl, standInRuntime } from "../build/function-url.mjs";
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
@@ -73,6 +75,8 @@ const SHOWN_TOOLS = [PREVIEW_TOOL, "clover_export_layout"];
 /** Clover's own fixtures: the Cookbook's recipes, and copies of the docs' mocks. */
 const FIXTURES = here("../../src/fixtures/iiif-cookbook/");
 const MOCKS = here("../../src/fixtures/mocks/");
+/** And its test PDFs, whose README says what each has. */
+const PDFS = here("../../src/fixtures/pdf/");
 
 /**
  * A `Video` to open at a time: the repository's own copy of Dickson Greeting (1891; 320
@@ -127,6 +131,62 @@ const STREAM_TYPES = {
   mpd: "application/dash+xml",
   mp4: "video/mp4",
   m4s: "video/iso.segment",
+};
+
+/**
+ * A PDF of many pages: sixty, each its number in words and 100 kB of nothing after them,
+ * 6 MB in all. Its pages are in fives in the tree they are listed in, as a PDF of many has
+ * them, so one far in is found with most of the file unread. Or at another size, by the
+ * bytes of each page.
+ */
+const REPORT = { pages: 60, bytesOfEach: 100_000 };
+const REPORT_SIZE = { width: 612, height: 792 };
+const reports = new Map();
+const reportFile = (bytesOfEach = REPORT.bytesOfEach) => {
+  if (reports.has(bytesOfEach)) return reports.get(bytesOfEach);
+  const file = new PdfFile();
+  const font = file.add(
+    dict({ Type: "/Font", Subtype: "/Type1", BaseFont: "/Helvetica" }),
+  );
+  const { width, height } = REPORT_SIZE;
+  const page = (number, parent) =>
+    file.add(
+      dict({
+        Type: "/Page",
+        Parent: parent,
+        MediaBox: `[0 0 ${width} ${height}]`,
+        Resources: dict({ Font: dict({ F1: font }) }),
+        Contents: file.stream(
+          {},
+          `BT /F1 24 Tf 72 680 Td ${str(`This is page ${number} of the report.`)} Tj ET`.padEnd(
+            bytesOfEach,
+          ),
+        ),
+      }),
+    );
+  const tree = file.ref();
+  const nodes = Array.from({ length: REPORT.pages / 5 }, (_, at) => {
+    const node = file.ref();
+    const kids = [1, 2, 3, 4, 5].map((each) => page(at * 5 + each, node));
+    return file.set(
+      node,
+      dict({
+        Type: "/Pages",
+        Parent: tree,
+        Count: 5,
+        Kids: `[${kids.join(" ")}]`,
+      }),
+    );
+  });
+  file.set(
+    tree,
+    dict({ Type: "/Pages", Count: REPORT.pages, Kids: `[${nodes.join(" ")}]` }),
+  );
+  const report = file.bytes({
+    root: file.add(dict({ Type: "/Catalog", Pages: tree, Lang: str("en-US") })),
+  });
+  reports.set(bytesOfEach, report);
+  return report;
 };
 
 /** A Manifest of one Canvas, painted by one file on this host. */
@@ -201,6 +261,13 @@ const MADE = {
       id: `http://127.0.0.1:${HOST_PORT}/media/video.webm`,
       type: "Video",
       format: "video/webm",
+    }),
+  // That report, on a server that lets no other site read it.
+  "report.json": () =>
+    painted("report", "A report of sixty pages", REPORT_SIZE, {
+      id: `${ORIGIN}/archive/download/report.pdf`,
+      type: "Text",
+      format: "application/pdf",
     }),
   "places.json": () => placesManifest(),
   "logos.json": () => logosManifest(),
@@ -725,16 +792,16 @@ const CORS = { "Access-Control-Allow-Origin": "*" };
 
 /**
  * A file by the part of it a player or a server asks for, from a server open to any
- * origin: one seeks, and one reads a file a part at a time, only where a range is
- * answered.
+ * origin, or as `open` says: one seeks, and one reads a file a part at a time, only where
+ * a range is answered.
  */
-const ranged = (file, type) => async (_url, response, request) => {
+const ranged = (file, type, open) => async (_url, response, request) => {
   const bytes = await file();
   const headers = {
     "Content-Type": type,
     "Accept-Ranges": "bytes",
     "Cache-Control": "no-store",
-    ...CORS,
+    ...(open ?? CORS),
   };
   const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range ?? "");
   if (!range || (!range[1] && !range[2])) {
@@ -855,6 +922,17 @@ const limited = async (url, response, request) => {
   } finally {
     seen.running -= 1;
   }
+};
+
+/** A PDF in `folder`, by its file's name, from a server open to others as `open` says. */
+const pdf = (folder, open) => (url, response, request) => {
+  const name = url.pathname.slice(folder.length);
+  const file = `${PDFS}${name}`;
+  const isReport = name === "report.pdf";
+  if (!isReport && !(/^[\w-]+\.pdf$/.test(name) && existsSync(file)))
+    return send(response, 404, "text/plain", "Not found", open);
+  const bytes = isReport ? () => reportFile() : () => readFile(file);
+  return ranged(bytes, "application/pdf", open)(url, response, request);
 };
 
 /** A route by its path, or by the folder its path is in (`/iiif/`). */
@@ -987,6 +1065,21 @@ const host = createServer(
       });
       response.end();
     },
+    // PDFs from an archive: at an address that sends its asker on to the file, whose
+    // server lets no other site read it. And from a server open to any origin.
+    "/archive/download/": (url, response) => {
+      const name = url.pathname.slice("/archive/download/".length);
+      response.writeHead(302, { Location: `/archive/files/${name}` });
+      response.end();
+    },
+    "/archive/files/": pdf("/archive/files/", {}),
+    // That report at 9 MB, from an archive that gives a file only whole and never says how
+    // large it is, whatever part of it is asked for.
+    "/archive/whole/report.pdf": (_url, response) => {
+      response.writeHead(200, { "Content-Type": "application/pdf" });
+      response.end(reportFile(150_000));
+    },
+    "/media/pdf/": pdf("/media/pdf/", CORS),
     // The basemap of this host's own: its style, a source's data, and its tiles.
     "/map/style.json": (_url, response) =>
       send(response, 200, "application/json", JSON.stringify(mapStyle()), CORS),

@@ -80,16 +80,15 @@ Open and, where the Canvas has a summary or metadata, About. Open opens the PDF 
 new tab, where the browser can save it, print it and fill in its forms.
 
 PDF.js, which reads the file, loads the first time a PDF comes near the window. Where the
-file's server [answers in ranges](#formats), the first page shows before the rest has come.
-Where the request has a `fetch` of your own, or its `credentials` are `"omit"`, the PDF shows
-once the whole file has. A PDF that can't be loaded shows a note that says so, with Open
+file's server, or a `fetch` of your own, [answers in ranges](#formats), the first page shows
+before the rest has come. A PDF that can't be loaded shows a note that says so, with Open
 beside it.
 
 <ApiReference elements="clover-pdf">
 
 | Prop                   | Type                                                      | Default                      | Description                                                                                                                                                                                |
 | ---------------------- | --------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `iiifContent`          | `string \| object`                                        | —                            | A Canvas that paints a PDF, a Manifest, which gives its first, or a content state that names one: URL or JSON.                                                                             |
+| `iiifContent`          | `string \| object`                                        | —                            | A Canvas that paints a PDF, a Manifest, which gives its first, or a content state that names one, [at a page of it](#opening-at-a-page) if you like: URL or JSON.                          |
 | `canvas`               | `object`                                                  | The Root's view              | A Presentation 4 Canvas that paints a PDF, in place of `iiifContent`; [`toPresentation4()`](/docs/composing/helpers#iiif-resources) upgrades older ones.                                   |
 | `manifestId`           | `string`                                                  | —                            | The Manifest `canvas` is in, for `onContentStateChange` to name.                                                                                                                           |
 | `label`                | language map or `string`                                  | The PDF's title              | The view's accessible name. The PDF's title is its own label, else its Canvas's, its Manifest's or its file's name.                                                                        |
@@ -124,6 +123,51 @@ The Viewer shows a Canvas that paints a PDF in this view.
 ```
 
 </ViewerExample>
+
+### Opening at a page
+
+Give a [content state](/docs/content-state) as `iiifContent` to open the PDF at one of its
+pages. Its target names the page as a link to a PDF does, by `#page=` after the Canvas's
+`id`. Pages count from the first in the file, whatever numbers are printed on them. This
+report's Executive Summary is the file's sixth page, with a 4 printed on it.
+
+```jsx {5}
+<div style={{ height: "40rem" }}>
+  <Clover.Pdf
+    iiifContent={{
+      type: "Canvas",
+      id: "https://clover.iiif.library.northwestern.edu/mocks/pdf/canvas/1#page=6",
+      partOf: [
+        {
+          type: "Manifest",
+          id: "https://clover.iiif.library.northwestern.edu/mocks/pdf/manifest.json",
+        },
+      ],
+    }}
+  />
+</div>
+```
+
+```html twin {6}
+<clover-pdf style="height: 40rem"></clover-pdf>
+
+<script type="module">
+  document.querySelector("clover-pdf").iiifContent = {
+    type: "Canvas",
+    id: "https://clover.iiif.library.northwestern.edu/mocks/pdf/canvas/1#page=6",
+    partOf: [
+      {
+        type: "Manifest",
+        id: "https://clover.iiif.library.northwestern.edu/mocks/pdf/manifest.json",
+      },
+    ],
+  };
+</script>
+```
+
+The [Viewer](/docs/viewer#opening-at-a-place), [`Body`](/docs/body) and
+[`Canvas`](/docs/canvas) open there too, and choosing an [annotation](/docs/annotations)
+whose target names a page goes to it.
 
 ### Under a heading
 
@@ -384,4 +428,5 @@ A page without a PDF loads none of this. The Default template is <Measured size=
 ## What's next
 
 - PDFs behind [IIIF Authorization](/docs/authorization), which show a note and Open for now.
-- The page in view kept in a content state, so a link opens the PDF there.
+- The page in view named in the content state that `onContentStateChange` gives, so a link
+  made from it opens the PDF there.

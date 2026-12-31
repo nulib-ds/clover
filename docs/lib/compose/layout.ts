@@ -550,6 +550,37 @@ export function wayOnNotes(layout: Layout): Issue[] {
   return at && views !== 1 ? [{ level: "note", at, says: NO_WAY_ON }] : [];
 }
 
+/**
+ * What a layout is told where what it shows paints a PDF. A web page reads a PDF itself,
+ * which a browser lets it do only where the PDF's server says so, and many archives' do not
+ * (archive.org's and NASA's, 2026-12-30). A conversation's viewer reads one by way of its
+ * own server, so it shows some that a page then cannot.
+ */
+export const PDF_ON_PAGES =
+  "A web page shows a PDF only where the PDF's server lets other sites' pages read the file (CORS), and many archives' servers do not. Where one does not, Clover says there that the PDF could not be loaded, with a link that opens it. A copy on the page's own site, where its rights allow one, shows.";
+
+/** And its code and its files, of a PDF in a resource given whole, which is read here. */
+export function pdfNotes(layout: Layout): Issue[] {
+  const shows =
+    isViewer(layout) ||
+    nodesOf(layout.parts).some(
+      (node) => "part" in node && VIEWS.has(node.part),
+    );
+  const at = (layout.resources ?? [layout.resource]).findIndex((each) => {
+    const whole = each && wholeOf(each);
+    return Boolean(whole && structureOf(whole)?.painting.pdf);
+  });
+  return shows && at >= 0
+    ? [
+        {
+          level: "note",
+          at: layout.resources ? `resources[${at}]` : "resource",
+          says: PDF_ON_PAGES,
+        },
+      ]
+    : [];
+}
+
 /** The parts that list a Collection's members, each by its picture. */
 const LISTS_MEMBERS = new Set(["Items", "Collection", "Panel"]);
 

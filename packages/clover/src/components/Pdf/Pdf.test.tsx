@@ -81,8 +81,8 @@ const PICTURE = canvasOf("picture", {
 const RECORDS = manifestOf("records", PICTURE, REPORT, LETTER);
 const PICTURES = manifestOf("pictures", PICTURE);
 
-/** A link to a Canvas, or to a region of it, in the Manifest of the three. */
-const linkTo = (canvas: { id: string }, region?: string) => {
+/** A link to a Canvas, or to a place in it, in the Manifest of the three. */
+const linkTo = (canvas: { id: string }, place?: string) => {
   const source = {
     id: canvas.id,
     type: "Canvas",
@@ -92,15 +92,18 @@ const linkTo = (canvas: { id: string }, region?: string) => {
     id: `${canvas.id}/link`,
     type: "Annotation",
     motivation: ["contentState"],
-    target: region
+    target: place
       ? {
           type: "SpecificResource",
           source,
-          selector: { type: "FragmentSelector", value: `xywh=${region}` },
+          selector: { type: "FragmentSelector", value: place },
         }
       : source,
   };
 };
+
+/** A PDF of five pages. */
+const FIVE = Array.from({ length: 5 }, () => [600, 800] as const);
 
 let layout: ReturnType<typeof stubColumn>;
 let viewport: ReturnType<typeof stubViewport>;
@@ -130,6 +133,8 @@ afterEach(() => {
 
 const figure = () => screen.getByTestId("clover-pdf");
 const column = () => screen.getByTestId("clover-pdf-viewport");
+/** The page of it in view, of so many. */
+const place = () => screen.getByRole("slider").getAttribute("aria-valuetext");
 /** Each PDF asked for, in turn. */
 const asked = () =>
   engine.openPdf.mock.calls.map(
@@ -332,11 +337,31 @@ describe("Pdf by itself", () => {
     expect(engine.openPdf).not.toHaveBeenCalled();
     rerender(
       <Clover.Pdf
-        iiifContent={{ ...linkTo(REPORT, "0,0,10,10"), id: `${AT}/place` }}
+        iiifContent={{
+          ...linkTo(REPORT, "xywh=0,0,10,10"),
+          id: `${AT}/place`,
+        }}
       />,
     );
     await shows("report");
     expect(figure()).not.toHaveAttribute("data-placeholder");
+  });
+
+  it("opens at the page a content state names in it, past its placeholder", async () => {
+    answers[RECORDS.id] = manifestOf("records", { ...REPORT, ...STILL });
+    engine.openPdf.mockImplementation(async () => fakePdf(FIVE).doc);
+    const { rerender } = render(
+      <Clover.Pdf iiifContent={linkTo(REPORT, "page=4")} />,
+    );
+    await shows("report");
+    expect(figure()).not.toHaveAttribute("data-placeholder");
+    expect(place()).toBe("4 / 5");
+    rerender(
+      <Clover.Pdf
+        iiifContent={{ ...linkTo(REPORT, "page=2"), id: `${AT}/second` }}
+      />,
+    );
+    await waitFor(() => expect(place()).toBe("2 / 5"));
   });
 
   it.each<[string, PdfProps]>([
@@ -506,7 +531,7 @@ describe("Pdf in a Root", () => {
         <Clover.Pdf />
       </Clover.Root>
     );
-    const { rerender } = render(page(linkTo(REPORT, "0,0,10,10")));
+    const { rerender } = render(page(linkTo(REPORT, "xywh=0,0,10,10")));
     await shows("report");
     expect(figure()).not.toHaveAttribute("data-placeholder");
     expect(document.querySelector("output")).toBeEmptyDOMElement();
@@ -519,6 +544,64 @@ describe("Pdf in a Root", () => {
     rerender(page({ ...covered, id: `${AT}/other` }));
     await waitFor(() => expect(column()).toHaveAccessibleName("The report"));
     expect(document.querySelector("output")).toBeEmptyDOMElement();
+  });
+
+  it("goes to a page that a link names, or an annotation picked, and lets each go once it is there", async () => {
+    let clover!: ReturnType<typeof Clover.useClover>["clover"];
+    const Spy = () => {
+      clover = Clover.useClover("Spy").clover;
+      return null;
+    };
+    let open!: () => void;
+    const opening = new Promise<void>((resolve) => (open = resolve));
+    engine.openPdf.mockImplementation(async () => {
+      await opening;
+      return fakePdf(FIVE).doc;
+    });
+    const NOTE = `${AT}/note`;
+    render(
+      <Clover.Root
+        iiifContent={linkTo(REPORT, "page=4") as any}
+        annotations={{
+          id: `${AT}/notes`,
+          type: "AnnotationPage",
+          items: [
+            {
+              id: NOTE,
+              type: "Annotation",
+              motivation: "commenting",
+              body: { type: "TextualBody", value: "A note" },
+              target: `${REPORT.id}#page=2`,
+            },
+          ],
+        }}
+      >
+        <Spy />
+        <Clover.Pdf />
+      </Clover.Root>,
+    );
+    await waitFor(() => expect(asked()).toHaveLength(1));
+    const target = () => clover.store.get().target;
+    // Held until there are pages to go to.
+    expect(target()).toEqual({ canvasId: REPORT.id, page: 4 });
+    await act(async () => open());
+    await shows("report");
+    expect(place()).toBe("4 / 5");
+    expect(target()).toBeNull();
+
+    act(() => clover.selectAnnotation(NOTE));
+    expect(place()).toBe("2 / 5");
+    expect(target()).toBeNull();
+    // At rest there, it says so; scrolled away from, it is gone to as it is picked again.
+    await waitFor(() =>
+      expect(screen.getAllByRole("status")[0]).toHaveTextContent("2 / 5"),
+    );
+    await act(async () => {
+      column().scrollTop = 0;
+    });
+    await waitFor(() => expect(place()).toBe("1 / 5"));
+    act(() => clover.selectAnnotation(NOTE));
+    expect(place()).toBe("2 / 5");
   });
 
   it("hands focus on its placeholder's button to its view, as a link opens past it (WCAG 2.4.3)", async () => {

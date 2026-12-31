@@ -6,13 +6,18 @@
  * first, and after a Release run only a release newer than the newest made live is
  * deployed, so a version `live` is moved back to by hand holds, known by the release it
  * says it is. AWS is a stand-in, and the version it publishes of this release is the
- * function this build wrote (`dist/mcp/lambda.mjs`), invoked as Lambda invokes it. Run
+ * function this build wrote (`dist/mcp/lambda.mjs`), invoked as Lambda invokes it. And
+ * the code it gives the function is that of the package as npm would pack it here. Run
  * `npm run build -w @nulib/clover` first.
  */
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { before, describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, describe, it } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   ASK_WAIT,
   deploy,
@@ -21,6 +26,7 @@ import {
   readAnswer,
   releaseIn,
   TOOLS,
+  zipOf,
 } from "./deploy.mjs";
 import {
   DELIMITER,
@@ -508,6 +514,138 @@ describe("the deploy", () => {
     assert.throws(
       () => readAnswer(Buffer.from("nothing a function URL reads")),
       /no status and headers/,
+    );
+  });
+});
+
+describe("the function's code, from a release's tarball", () => {
+  /** The package, a folder for what is packed of it, and what the function runs from. */
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  let dir;
+  let tarball;
+  let task;
+
+  before(async () => {
+    dir = await mkdtemp(join(tmpdir(), "clover-deploy-"));
+    // As npm would pack this build: nothing is built again, or fetched.
+    const [{ filename }] = JSON.parse(
+      execFileSync(
+        "npm",
+        ["pack", "--ignore-scripts", "--pack-destination", dir, "--json"],
+        { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+      ),
+    );
+    tarball = join(dir, filename);
+    const zip = await zipOf(tarball, version, dir);
+    task = join(dir, "task");
+    mkdirSync(task);
+    execFileSync("unzip", ["-q", zip, "-d", task]);
+  });
+
+  after(() => rm(dir, { recursive: true, force: true }));
+
+  it("is the function, the library and PDF.js's files, side by side, and nothing else", () => {
+    const files = readdirSync(task).sort();
+    const pdfjs = files.filter((name) => name.startsWith("pdfjs-"));
+    assert.deepEqual(
+      files.filter((name) => !pdfjs.includes(name)),
+      ["index.mjs", "lambda.mjs"],
+    );
+    const elements = ["dist/web-components", "dist/web-components/assets"];
+    assert.deepEqual(
+      pdfjs,
+      elements
+        .flatMap((folder) => readdirSync(join(root, folder)))
+        .filter((name) => /^pdfjs-[\w-]+\.m?js$/.test(name))
+        .sort(),
+    );
+    assert.ok(pdfjs.length > 25, `${pdfjs.length} files of PDF.js's`);
+  });
+
+  it("gives the viewer app what reads a PDF, with no package round it, and records which file", async (t) => {
+    const { handlerFor } = await import(
+      pathToFileURL(join(task, "lambda.mjs")).href
+    );
+    const answers = handlerFor(standInRuntime(), SECRET);
+    const lines = [];
+    for (const method of ["info", "log", "warn", "error"])
+      t.mock.method(console, method, (line) => lines.push(line));
+    const ask = async (message, headers) => {
+      const { status, headers: said, body } = readStreamed(
+        await invoke(
+          answers,
+          functionUrlEvent({
+            headers: {
+              "content-type": "application/json",
+              accept: "application/json, text/event-stream",
+              [FROM_CLOUDFRONT]: SECRET,
+              ...headers,
+            },
+            body: JSON.stringify({ jsonrpc: "2.0", ...message }),
+          }),
+        ),
+      );
+      assert.equal(status, 200);
+      return { said, result: JSON.parse(body.toString("utf8")).result };
+    };
+    const { said } = await ask({
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-06-18",
+        capabilities: {
+          extensions: {
+            "io.modelcontextprotocol/ui": {
+              mimeTypes: ["text/html;profile=mcp-app"],
+            },
+          },
+        },
+        clientInfo: { name: "deploy-test", version: "1.0.0" },
+      },
+    });
+    lines.length = 0;
+    const [worker] = readdirSync(task).filter((name) =>
+      name.startsWith("pdfjs-worker-"),
+    );
+    const { result } = await ask(
+      {
+        id: 2,
+        method: "resources/read",
+        params: { uri: `clover-mcp://viewer/${worker}` },
+      },
+      {
+        "mcp-session-id": said["mcp-session-id"],
+        "mcp-protocol-version": "2025-06-18",
+      },
+    );
+    const [answer, file] = result.contents;
+    const text = readFileSync(join(task, worker));
+    assert.deepEqual(JSON.parse(answer.text), {
+      status: 200,
+      bytes: text.length,
+    });
+    assert.ok(Buffer.from(file.blob, "base64").equals(text));
+    // A line for it, as for a read of the web, which names the file and no host.
+    assert.equal(lines.length, 1);
+    const { event, via, outcome, file: named, host } = lines[0];
+    assert.deepEqual(
+      [event, via, outcome, named, host],
+      ["read", "resource", "ok", worker, undefined],
+    );
+  });
+
+  it("is no other release's, and none where a release has no function", async () => {
+    await assert.rejects(
+      zipOf(tarball, "0.0.0", dir),
+      new RegExp(`npm gave @nulib/clover ${version}, not 0\\.0\\.0`),
+    );
+    const early = join(dir, "early");
+    mkdirSync(join(early, "package"), { recursive: true });
+    await writeFile(join(early, "package/package.json"), "{}");
+    execFileSync("tar", ["-czf", "early.tgz", "package"], { cwd: early });
+    await assert.rejects(
+      zipOf(join(early, "early.tgz"), "4.0.0", early),
+      /does not carry dist\/mcp\/lambda\.mjs, dist\/mcp\/index\.mjs/,
     );
   });
 });

@@ -11,7 +11,51 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.18.2] - 2026-12-31
+
 ### Added
+
+- **Clover MCP shows a PDF in the conversation.** Where a Canvas paints a PDF, its pages are
+  there to read, with their words, links and seek bar, where there was a line saying that
+  the PDF could not be loaded. There is nothing to set.
+
+  Clover's server reads the file for the view, so a PDF shows whether or not its own server
+  lets other sites read it, up to 256 MiB. Where that server gives a file only whole, it is
+  up to 16 MiB, and has to come within 30 seconds. Where an assistant's app lets the view
+  start no worker, which reading a PDF takes, the view and the conversation say so, with a
+  link that opens the file. A server of your own, built with `CloverUIResource`, does not
+  give its view what reads a PDF, so there it is still that link.
+
+- **`clover_preview_layout` opens a PDF at a page.** `pdfPage`, 1 being the file's first, is
+  a place as a region or a time is: in `at`, in each of `annotations`, and in each of
+  `compare`. So an answer found on page 131 of a report opens there.
+
+- **A link, an annotation and a Manifest's `start` can name a page of a PDF.** `Viewer`,
+  `Body`, `Canvas` and `Pdf` open a Canvas that paints a PDF at the page a IIIF content state
+  or a `start` names, and picking an annotation goes to its page. It is named as a PDF's own
+  address names one, in the target's fragment (`…/canvas/1#page=131`) or in a
+  `FragmentSelector`:
+
+  ```json
+  {
+    "type": "SpecificResource",
+    "source": "https://example.org/report/canvas/1",
+    "selector": {
+      "type": "FragmentSelector",
+      "conformsTo": "http://tools.ietf.org/rfc/rfc3778",
+      "value": "page=131"
+    }
+  }
+  ```
+
+  The first page is 1, whatever is printed on it, and a page past the last is the last. The
+  Document template opens its full viewer there. A content state that Clover writes
+  (`onContentStateChange`) still names the Canvas alone.
+
+  It is 0.1 kB more, gzipped, at the most, of any page with a view. Budgets raised to the
+  next 50 B over what is measured (`build/size-budget.json`), among them, to first view,
+  `Pdf` 59,300 B gzip, the Default template 110,000, Document 118,900, the Gallery 58,800
+  and a `Canvas` 56,100.
 
 - **Works side by side have a title and a line about each, in Clover MCP.** Give
   `clover_preview_layout`, or a layout of several `resources`, a `title` ("Homer's women by
@@ -22,8 +66,7 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **An assistant knows what is on screen.** Clover MCP's app tells it which Canvas is in
   view and which page it faces in a book, the region or the time, the annotation picked, and
   how many results a search found or that it found none. "Read me this page" and "what is
-  this?" have an answer. The page Clover's MCP server loads in a conversation is 2 kB
-  larger, 1,133 kB, and its budget 1,134,000 B (`mcp/build/size-budget.json`).
+  this?" have an answer.
 - **An export says which site would refuse its page.** `clover_export_layout` asks each
   resource's site whether another site's page may read it, and names one that says no. A
   page over it opened on "Error loading resource." with nothing to warn you.
@@ -57,6 +100,21 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`clover_export_layout` needs a `title` for `index.html`**, unless the layout's heading
   writes its own words. The page was titled "Clover" without one. If you ask for `html`,
   or name no `formats`, give a `title` that says what the page shows.
+- **Clover MCP no longer says that a web page shows any PDF.** Its answers, the code it
+  writes and the files it exports say that a page shows one only where the PDF's server
+  lets other sites read it (CORS), which many archives' servers do not, and that a copy on
+  the page's own site, where its rights allow one, shows.
+- **A PDF read through a `fetch` of your own, or with `credentials: "omit"`, shows its first
+  page before the rest has come**, as any other does. Your `request.fetch` is asked for the
+  file whole and, with a `Range` header, for parts of it, each with an `Accept` that names
+  `application/pdf`. One that passes no `Range` on still works: the PDF then shows once the
+  whole file has come.
+- **The page Clover MCP loads in a conversation is 13 kB smaller**, gzipped: 1,117 kB. PDF.js
+  comes after it, from the server, as a PDF is first shown. A server that keeps to a budget
+  of its own for what `CloverUIResource` answers with has that much more room. The page's
+  budget is 1,118,000 B, from 1,131,000 (`mcp/build/size-budget.json`), and, for what is
+  added and fixed here, the command's is 342,000 B, from 331,000, and the hosted service's
+  335,000 B, from 324,000.
 
 ### Fixed
 
@@ -79,7 +137,7 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   places a content state names, and at a mark on a seek bar.
 - A `Timeline` loads 0.2 kB more to first view, gzipped, and `base.css` is 0.1 kB larger.
   Budgets raised to the next 50 B over what is measured (`build/size-budget.json`): a
-  `Timeline` to first view 60,550 B gzip, and `base.css` 20,550.
+  `Timeline` to first view 60,600 B gzip, and `base.css` 20,550.
 - **A gallery made by Clover MCP shows a picture for each work.** Given more than four
   `resources`, `clover_preview_layout` showed a blank tile for any whose Manifest names no
   `thumbnail`, as the Art Institute of Chicago's do. It uses the work's own first image
@@ -95,10 +153,20 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and some have no annotation, the answer says which, so that the assistant can say why each
   is there. A `layout`, a template or the Viewer asked for by name is shown as before.
   Nothing to change.
+- **A PDF's scanned pages show in Firefox in a frame whose policy lets no WebAssembly run.**
+  Pictures packed as JBIG2 or JPEG 2000 were left out there.
+- **`clover mcp` no longer warns of a possible leak** (`MaxListenersExceededWarning`) when
+  several views in a conversation ask it for things at once.
+- **A page that holds the Canvas itself is asked only for another.** Where `canvasId` is
+  yours to change, `onCanvasChange` was called for the Canvas already shown too, each time a
+  chapter, a transcript's line or another place on it was chosen. A site that adds each call
+  to the browser's history had the same Canvas in it over and over, so Back seemed to do
+  nothing. Nothing to change.
 - **A large file no longer ends Clover MCP's connection.** Over stdio, as in Claude Desktop
   and Claude Code, a photograph of more than about 7.8 MB closed it, and every tool failed
   until a restart. A 3D model of more than 16 MB could not be shown anywhere. A
-  file of up to 64 MB comes in parts now. Nothing to change.
+  file of up to 64 MB comes in parts now, and so does a film, a recording or a PDF of up to
+  16 MB whose site gives it only whole, which closed the connection too. Nothing to change.
 - **Clover MCP says what it cannot do.** `clover_suggest_layout` answered that a need was
   handled when Clover has nothing for it (visitors annotating a work, saving annotations,
   slower playback) or when the work has none of what was asked for (a map, where it names no

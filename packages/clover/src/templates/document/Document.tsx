@@ -696,6 +696,14 @@ function DocumentLayout({
       setExpanded(true);
   }, [manifestId, canvases, navigation.total]);
   /*
+   * A page of a PDF that a link leads to opens the full viewer there, among other pages
+   * too, where the PDF is held still on its first.
+   */
+  const pdfPage = Clover.useCloverSelector((state) => state.target?.page);
+  useEffect(() => {
+    if (pdfPage) setExpanded(true);
+  }, [pdfPage]);
+  /*
    * An annotation asked for, from the aside's lists (Annotations, a search's hits, a
    * region in Contents, a place on the map) or a hotspot, on whichever page it is: the
    * full viewer opens on it (Mat, 2026-11-10: "clicking an annotation from sidebar should

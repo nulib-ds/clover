@@ -9,7 +9,16 @@
  */
 import { type Page, expect, test } from "@playwright/test";
 
-import { app, appFrame, displayedWork, violations, visit } from "./host";
+import {
+  AS_CLAUDE,
+  app,
+  appFrame,
+  displayedWork,
+  paintedPdf,
+  pdfPlace,
+  violations,
+  visit,
+} from "./host";
 
 test.skip(
   !process.env.LIVE,
@@ -227,6 +236,57 @@ for (const { policy, more } of HOSTS) {
     });
   });
 }
+
+/*
+ * PDFs whose servers let no other site read them, so the app asks its own for them
+ * (`pdf.spec.ts`): Douglass's Narrative, from the Internet Archive, and NASA's report on
+ * Apollo 11, 12 MB, each opened at a page well into it.
+ */
+for (const { title, file, at, of, says } of [
+  {
+    title: "Narrative of the life of Frederick Douglass",
+    file: "https://archive.org/download/DKC0109/DKC_0109_text.pdf",
+    at: 25,
+    of: 142,
+    says: /I hid myself in a closet/,
+  },
+  {
+    title: "Apollo 11 mission report",
+    file: "https://ntrs.nasa.gov/api/citations/19710015566/downloads/19710015566.pdf",
+    at: 131,
+    of: 230,
+    // As a machine read it: some of its words run together.
+    says: /435\s*seconds/,
+  },
+])
+  test(`opens the ${title}, a PDF, at page ${at}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await visit(page, {
+      preview: {
+        resource: paintedPdf(
+          "https://example.org/report/manifest.json",
+          title,
+          file,
+        ),
+        at: { pdfPage: at },
+      },
+      ...AS_CLAUDE,
+    });
+    const view = app(page).locator(".clover-pdf");
+    await expect(view).toHaveAttribute("data-status", "ready", {
+      timeout: 90_000,
+    });
+    await expect(pdfPlace(page)).toHaveText(`${at} / ${of}`);
+    await expect(
+      view.getByRole("group", { name: new RegExp(`(^| )${at} / ${of}$`) }),
+    ).toContainText(says, { timeout: 30_000 });
+    // Both the file and what reads it came through the app's own server.
+    expect(
+      (await violations(page)).every(
+        ({ directive }) => directive === "connect-src",
+      ),
+    ).toBe(true);
+  });
 
 test("is refused a real stream by the specification's policy, as the server's domains stand", async ({
   page,

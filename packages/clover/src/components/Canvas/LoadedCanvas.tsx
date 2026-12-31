@@ -161,13 +161,15 @@ export default function LoadedCanvas({
   /*
    * A content state's region or time, applied as a Root applies a deep link's
    * (`applyTarget`): once the Canvas is laid out, and once its media can play. Then let
-   * go, and the placeholder stays away from the view it opened.
+   * go, and the placeholder stays away from the view it opened. A PDF's own view goes to the
+   * page it names (`at`).
    */
   const linked =
     ready?.content.target?.canvasId === ready?.canvas.id &&
     Boolean(
       ready?.content.target?.region ||
-        ready?.content.target?.time !== undefined,
+        ready?.content.target?.time !== undefined ||
+        ready?.content.target?.page,
     );
   const pending = useRef<Target | null>(null);
   const handle = useRef<CanvasHandle | null>(null);
@@ -241,6 +243,7 @@ export default function LoadedCanvas({
         onAnnotationLink={onAnnotationLink ?? follow}
         chapters={props.chapters ?? chapters}
         placeholder={placeholder && !linked}
+        at={linked ? view.content.target : undefined}
         onReady={handleReady}
         onMediaElement={handleMediaElement}
       />

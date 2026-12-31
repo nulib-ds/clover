@@ -254,8 +254,8 @@ const ConnectedCanvas: React.FC<CanvasViewProps> = ({
     // One for another Canvas waits for it: a host may take a moment to go there.
     if (!view.current.some(({ id }) => id === pending?.canvasId)) return;
     if (
-      // A PDF's view frames no region and seeks no time: gone to, all of it is applied.
-      !pdfOfView(view.current) &&
+      // A PDF's own view goes to the page it names, and lets it go (`PdfView`).
+      pdfOfView(view.current) ||
       !apply(pending!, handle.current, media.current, hasMediaRef.current)
     )
       return; // The next `change`, or the media element, tries again.

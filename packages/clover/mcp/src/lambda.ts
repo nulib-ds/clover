@@ -19,7 +19,8 @@
  * lines at ERROR. Its log keeps both a year (`terraform/mcp.tf`).
  *
  * It is written into `dist/mcp/lambda.mjs` by the build, beside the library it imports,
- * and the deploy runs those two files as npm has them (`build/deploy.mjs`).
+ * and the deploy runs those two files as npm has them, with PDF.js's beside them
+ * (`build/deploy.mjs`, `viewer-files.ts`).
  */
 import { Readable, type Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";

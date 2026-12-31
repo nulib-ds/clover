@@ -58,10 +58,10 @@ const collectionOf = (resource: Json | undefined) =>
 
 /**
  * What a content state asks for. A target naming a Canvas loads the Manifest it is
- * `partOf`, then goes to the Canvas (and its region or time); one naming a Manifest or
- * Collection loads it. A Manifest that is itself `partOf` a Collection, the target's or
- * its Canvas's, loads that Collection and opens on the Manifest, so the reader arrives
- * among its members. A target that is an annotation (a Content Search hit, Mat,
+ * `partOf`, then goes to the Canvas (its region, its time or its PDF's page); one naming a
+ * Manifest or Collection loads it. A Manifest that is itself `partOf` a Collection, the
+ * target's or its Canvas's, loads that Collection and opens on the Manifest, so the reader
+ * arrives among its members. A target that is an annotation (a Content Search hit, Mat,
  * 2026-11-12) goes where that annotation targets, and picks it by its `id` (`pick`).
  * Where there are several targets it opens on the first, and holds them all (`targets`),
  * each resolved the same way, so the reader can go to each in turn (Cookbook 0540).
@@ -90,6 +90,7 @@ export function resolveContentState(json: Json): ResolvedContentState | null {
         ...(resolved.target?.time !== undefined && {
           time: resolved.target.time,
         }),
+        ...(resolved.target?.page && { page: resolved.target.page }),
       },
     ];
   });
@@ -148,6 +149,7 @@ function resolveTarget(
   if (parsed.rect) canvasTarget.region = parsed.rect;
   const time = pointTime?.t ?? startTime(parsed.t);
   if (time !== undefined) canvasTarget.time = Number(time);
+  if (parsed.page) canvasTarget.page = parsed.page;
 
   // The Manifest, named by the resource targeted, or by a SpecificResource around it.
   const partOf = [resource, target as Json]

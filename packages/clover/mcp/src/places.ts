@@ -2,12 +2,14 @@
  * A place in a resource, as an answer names one, and the IIIF Clover reads it as.
  *
  * To answer about an item, a model says where to look: a Canvas, a region of it, a time
- * in it. It names the Canvas by its place among the resource's (1 is the first) or by its
- * id, a region in the Canvas's own pixels, and a time in seconds. Each is checked here
- * against what the resource has, in whichever version of IIIF it came (`iiif.ts`): the
- * Canvas is one of its own, the region lies within its width and height, the time
- * within its duration. What does not hold is said with how to put it right, and nothing
- * is drawn.
+ * in it, a page of the PDF it paints. It names the Canvas by its place among the resource's
+ * (1 is the first) or by its id, a region in the Canvas's own pixels, a time in seconds, and
+ * a page of a PDF by its place in the file (1 is the first). Each is checked here against
+ * what the resource has, in whichever version of IIIF it came (`iiif.ts`): the Canvas is one
+ * of its own, the region lies within its width and height, the time within its duration, and
+ * a page is asked for only of a PDF. How many a PDF has is in the file, which is not read
+ * here: past its last, Clover opens it at that. What does not hold is said with how to put it
+ * right, and nothing is drawn.
  *
  * What holds is written as IIIF that Clover reads today, and nothing is written to the
  * resource itself: a content state, which opens it at the place
@@ -25,7 +27,8 @@
  * to the Canvas's own pixels, and a time is one it has.
  */
 import { parseAnnotationTarget } from "../../src/core/annotations";
-import { type Issue, titleFrom, unread } from "./engine";
+import { pdfOfView } from "../../src/core/pdf";
+import { type Issue, hinted, titleFrom, unread } from "./engine";
 import {
   asList,
   asRecord,
@@ -45,6 +48,8 @@ export interface Container {
   height?: number;
   /** In seconds. */
   duration?: number;
+  /** It paints a PDF, whose pages Clover shows in one column. */
+  pdf?: true;
 }
 
 /** What a resource gives a place to be in. */
@@ -67,6 +72,8 @@ export interface Placed {
   region?: [number, number, number, number];
   /** `[from]` or `[from, to]`, in seconds. */
   time?: [number] | [number, number];
+  /** A page of the PDF the container paints, from 1. */
+  pdfPage?: number;
 }
 
 /** An annotation made in the conversation, at a place that holds. */
@@ -106,6 +113,22 @@ const size = (value: unknown): number | undefined =>
     ? value
     : undefined;
 
+/** What a Canvas paints, as Clover tells a PDF in it: Presentation 2's `images`, upgraded. */
+const paintedBy = (record: Record<string, unknown>) =>
+  record.images
+    ? {
+        items: [
+          {
+            items: asList(record.images).map((image) => {
+              const resource = asRecord(asRecord(image)?.resource);
+              const type = resourceType(resource).replace("dctypes:", "");
+              return { body: { ...resource, id: resourceId(resource), type } };
+            }),
+          },
+        ],
+      }
+    : record;
+
 const containerOf = (value: unknown): Container | null => {
   const record = asRecord(value);
   const id = resourceId(record);
@@ -121,6 +144,7 @@ const containerOf = (value: unknown): Container | null => {
     type: type as ContainerType,
     ...(width && height && { width, height }),
     ...(duration && { duration }),
+    ...(pdfOfView([paintedBy(record)]) && { pdf: true }),
   };
 };
 
@@ -245,7 +269,7 @@ export function sizesOf(
 /** Where a resource is said to begin: a container, and whether at a part of it alone. */
 export interface Beginning {
   container: Container;
-  /** At a region or a time in it, so not where the container by itself opens. */
+  /** At a region, a time or a page in it, so not where the container by itself opens. */
   part: boolean;
 }
 
@@ -273,8 +297,8 @@ export const startOf = (
     ? asRecord(asList(record?.sequences)[0])?.startCanvas
     : record?.start;
   try {
-    const { id, rect, t } = parseAnnotationTarget(start as string);
-    return beginningAt(places, id, rect || t);
+    const { id, rect, t, page } = parseAnnotationTarget(start as string);
+    return beginningAt(places, id, rect || t || page);
   } catch {
     return undefined;
   }
@@ -309,6 +333,17 @@ const timeOf = (value: unknown): number[] | undefined => {
     : undefined;
 };
 
+/** A page of a PDF, as a number, or as a fragment writes one: `page=131`. */
+const pageIn = (value: unknown): number | undefined => {
+  const given =
+    typeof value === "string" && /^(page=)?\d+$/.test(value)
+      ? Number(value.replace("page=", ""))
+      : value;
+  return isNumber(given) && Number.isInteger(given) && given > 0
+    ? given
+    : undefined;
+};
+
 /** Seconds, to the hundredth, as a fragment writes them. */
 const seconds = (value: number) => String(Math.round(value * 100) / 100);
 
@@ -317,6 +352,7 @@ const PLACE_TAKES = {
   canvas: "1 is the first, or its id",
   region: "[x, y, width, height]",
   time: "seconds, or [from, to]",
+  pdfPage: "1 is the file's first",
 };
 type PlaceKey = keyof typeof PLACE_TAKES;
 const PLACE_KEYS = Object.keys(PLACE_TAKES) as PlaceKey[];
@@ -329,13 +365,21 @@ const ANNOTATION_TAKES = {
   ...PLACE_TAKES,
 };
 
+/** A plain `page` may be of a book or of a PDF: each has a name of its own. */
+const whichPage = hinted([
+  [
+    /^page([_-]?number)?$/i,
+    "A page of a book is a Canvas, which `canvas` names; a page of a PDF is `pdfPage`.",
+  ],
+]);
+
 const isGiven = (value: unknown) => value !== undefined && value !== null;
 
 /**
  * A place as an answer gives it, checked against the resource: its container, and the
- * region and time where it names them. What does not hold is added to `issues`, each
- * with where it is (`at`) and how to put it right, and so is a key no place takes: a
- * place that is not read never ends as the Canvas, whole.
+ * region, the time and the page where it names them. What does not hold is added to
+ * `issues`, each with where it is (`at`) and how to put it right, and so is a key no place
+ * takes: a place that is not read never ends as the Canvas, whole.
  */
 export function placeOf(
   given: unknown,
@@ -348,11 +392,11 @@ export function placeOf(
     issues.push({
       level: "error",
       at,
-      says: 'A place is an object: { "canvas": 2, "region": [x, y, width, height], "time": [from, to] }, each where it applies.',
+      says: 'A place is an object: { "canvas": 2, "region": [x, y, width, height], "time": [from, to], "pdfPage": 12 }, each where it applies.',
     });
     return undefined;
   }
-  const loose = unread(input, at, "A place", PLACE_TAKES);
+  const loose = unread(input, at, "A place", PLACE_TAKES, whichPage);
   issues.push(...loose);
   const placed = placedIn(input, (key) => `${at}.${key}`, places, issues);
   return loose.length ? undefined : placed;
@@ -434,10 +478,34 @@ function placedIn(
   const placed: Placed = { container };
   let holds = true;
 
+  if (isGiven(input.pdfPage)) {
+    const pdfPage = pageIn(input.pdfPage);
+    const where = at("pdfPage");
+    if (!container.pdf) {
+      wrong(
+        where,
+        `${name} paints no PDF, so no page of one to open at: leave \`pdfPage\` out. A page of a book is a Canvas of its own, which \`canvas\` names.`,
+      );
+      holds = false;
+    } else if (!pdfPage) {
+      wrong(
+        where,
+        "`pdfPage` is a page of the PDF by its place in the file, whatever number is printed on it: 1 is the first.",
+      );
+      holds = false;
+    } else placed.pdfPage = pdfPage;
+  }
+
   if (input.region !== undefined && input.region !== null) {
     const region = fourOf(input.region);
     const where = at("region");
-    if (!region) {
+    if (container.pdf) {
+      wrong(
+        where,
+        `${name} paints a PDF, which opens at a page of it and not at a region: give \`pdfPage\` in place of \`region\`.`,
+      );
+      holds = false;
+    } else if (!region) {
       wrong(
         where,
         "`region` is [x, y, width, height]: four numbers, in the Canvas's own pixels.",
@@ -510,7 +578,9 @@ const readAs = (key: PlaceKey, value: unknown, { containers }: Places) =>
       ? fourOf(value)
       : key === "time"
         ? timeOf(value)
-        : containers[Number(value) - 1]?.id) ?? value,
+        : key === "pdfPage"
+          ? pageIn(value)
+          : containers[Number(value) - 1]?.id) ?? value,
   );
 
 /**
@@ -529,11 +599,13 @@ export function annotationOf(
   // What is no object is told a place's shape.
   if (!input) return void placeOf(given, at, places, issues);
   const before = issues.length;
-  issues.push(...unread(input, at, "An annotation", ANNOTATION_TAKES));
+  issues.push(
+    ...unread(input, at, "An annotation", ANNOTATION_TAKES, whichPage),
+  );
   const own = asRecord(input.at) ?? {};
   if (isGiven(input.at) && !asRecord(input.at))
     placeOf(input.at, `${at}.at`, places, issues);
-  issues.push(...unread(own, `${at}.at`, "A place", PLACE_TAKES));
+  issues.push(...unread(own, `${at}.at`, "A place", PLACE_TAKES, whichPage));
   for (const key of PLACE_KEYS)
     if (
       isGiven(own[key]) &&
@@ -592,12 +664,35 @@ export function annotationOf(
 }
 
 /** A place's fragment, as a target writes it: `xywh=120,80,200,180&t=42,50`. */
-export const fragmentOf = ({ region, time }: Placed): string | undefined => {
+export const fragmentOf = ({
+  region,
+  time,
+  pdfPage,
+}: Placed): string | undefined => {
   const parts = [
     ...(region ? [`xywh=${region.map(Math.round).join(",")}`] : []),
     ...(time ? [`t=${time.map(seconds).join(",")}`] : []),
+    ...(pdfPage ? [`page=${pdfPage}`] : []),
   ];
   return parts.length ? parts.join("&") : undefined;
+};
+
+/** What says how a PDF's own fragment is written, as Web Annotation names it. */
+const PDF_FRAGMENTS = "http://tools.ietf.org/rfc/rfc3778";
+
+/**
+ * That fragment as a selector. One that names a page of a PDF says so (`conformsTo`), as
+ * its words are not a Media Fragment's: a viewer that does not know them opens the Canvas.
+ */
+const selectorOf = (placed: Placed) => {
+  const value = fragmentOf(placed);
+  return (
+    value && {
+      type: "FragmentSelector",
+      ...(placed.pdfPage && { conformsTo: PDF_FRAGMENTS }),
+      value,
+    }
+  );
 };
 
 /** Presentation 3's context, or, for a Timeline or a Scene, 4's, which defines them. */
@@ -606,8 +701,8 @@ const contextOf = (type: ContainerType) =>
 
 /**
  * A place as a target that says where it is found: the container, in the Manifest it is
- * `partOf`, with the region and the time as its selector. What Clover follows to open a
- * place given as its content.
+ * `partOf`, with where in it as its selector. What Clover follows to open a place given as
+ * its content.
  */
 const targetOf = (placed: Placed, manifest?: string) => {
   const { container } = placed;
@@ -616,20 +711,14 @@ const targetOf = (placed: Placed, manifest?: string) => {
     type: container.type,
     ...(manifest && { partOf: [{ id: manifest, type: "Manifest" }] }),
   };
-  const fragment = fragmentOf(placed);
-  return fragment
-    ? {
-        type: "SpecificResource",
-        source,
-        selector: { type: "FragmentSelector", value: fragment },
-      }
-    : source;
+  const selector = selectorOf(placed);
+  return selector ? { type: "SpecificResource", source, selector } : source;
 };
 
 /**
  * A place as a content state, as Clover writes one of where a view is
  * (`buildContentState`): an annotation whose target is the container, in the Manifest it
- * is `partOf`, with the region and the time as its selector.
+ * is `partOf`, with where in it as its selector.
  */
 export function stateOf(
   placed: Placed,
@@ -671,8 +760,8 @@ export const isVersion2 = (json: unknown) =>
 /**
  * A resource given whole, as JSON, opened at a place: a copy of it with its `start` there,
  * as Presentation 3 has a Manifest say where to begin (a Canvas, or a SpecificResource of
- * one with its region and time as a selector), which Clover opens at as it opens a content
- * state's target (`selectStart`). A Canvas, Timeline or Scene given by itself is in a
+ * one with where in it as a selector), which Clover opens at as it opens a content state's
+ * target (`selectStart`). A Canvas, Timeline or Scene given by itself is in a
  * Manifest of one, as Clover shows one (`loneCanvas`): the container's own id, label and
  * what it says of itself, so Clover tells it from a Manifest that holds it. Presentation 2
  * says where to begin by its first Sequence's `startCanvas`, a Canvas with no region or
@@ -692,13 +781,13 @@ export function startingAt(
     };
   }
   const source = { id: container.id, type: container.type };
-  const fragment = fragmentOf(placed);
-  const start = fragment
+  const selector = selectorOf(placed);
+  const start = selector
     ? {
-        id: `${container.id}#${fragment}`,
+        id: `${container.id}#${selector.value}`,
         type: "SpecificResource",
         source,
-        selector: { type: "FragmentSelector", value: fragment },
+        selector,
       }
     : source;
   if (resourceType(json) === "Manifest") return { ...json, start };
@@ -730,8 +819,9 @@ export const noStart = (json: unknown, places: Places): string | undefined =>
 
 /**
  * Annotations made in the conversation, as an AnnotationPage of the conversation's own.
- * Each comments, in plain text, on its container at its region and time, and its label
- * says what they are: the call's `title`, else the first one's words (`firstWords`).
+ * Each comments, in plain text, on its container at its region, its time or its page,
+ * and its label says what they are: the call's `title`, else the first one's words
+ * (`firstWords`).
  *
  * A Root lists the page apart from the resource's own annotations, each target the
  * container's id with its fragment. Given `places`, the page stands by itself, to be a

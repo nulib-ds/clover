@@ -4,6 +4,7 @@ import type { PdfProps } from "./Pdf";
 import PdfView from "./PdfView";
 import { NoView } from "../Body/BodyAlert";
 import type { IIIFCanvas } from "../Canvas/layout";
+import type { Target } from "../../core/content-state";
 import { contentKey, loadContent } from "../../core/load";
 import { pdfOfView } from "../../core/pdf";
 import type { Manifest } from "../../core/presentation";
@@ -15,8 +16,8 @@ import { join } from "../../lib/classnames";
 interface View {
   canvas?: IIIFCanvas;
   manifest?: Manifest;
-  /** A content state has named a place in it: it opens past its placeholder, there. */
-  isLinked?: boolean;
+  /** The place a content state has named in it: it opens past its placeholder, there. */
+  at?: Target;
   error?: Error;
 }
 
@@ -60,10 +61,11 @@ export default function LoadedPdf({
       const wanted = canvases.find((each) => each.id === target?.canvasId);
       const canvas = wanted ?? canvases[0];
       if (!canvas) throw NO_PDF;
-      const isLinked = Boolean(
-        wanted && (target?.region || target?.time !== undefined),
-      );
-      if (live) setLoaded({ canvas, manifest, isLinked });
+      const isLinked =
+        wanted &&
+        (target!.region || target!.time !== undefined || target!.page);
+      if (live)
+        setLoaded({ canvas, manifest, at: isLinked ? target : undefined });
     })().catch((error) => {
       if (live)
         setLoaded({
@@ -82,7 +84,7 @@ export default function LoadedPdf({
     : pdfOfView([given])
       ? { canvas: given }
       : { error: NO_PDF };
-  const { canvas, manifest, isLinked, error } = view;
+  const { canvas, manifest, at, error } = view;
   // By which a Root it is in knows the view for another resource's (`useRootFocus`).
   const classes = join(className, !given && "clover-loaded") || undefined;
   return (
@@ -92,7 +94,8 @@ export default function LoadedPdf({
       canvas={canvas}
       manifestId={given ? manifestId : (manifest?.id ?? "loading")}
       partOf={manifest?.label}
-      placeholder={placeholder && !isLinked}
+      placeholder={placeholder && !at}
+      at={at}
       instead={
         error &&
         ((host) => <NoView error={error} className={classes} host={host} />)

@@ -386,7 +386,7 @@ own [homepage](/) among them.
 
 Give a content state as `iiifContent`, as JSON or encoded, to the Viewer, a `Root`, or a
 `Canvas`, `Timeline`, `Scene` or `Pdf` on its own, and it opens there: the Manifest it is
-part of, at the Canvas it names, framed on its region or at its time.
+part of, at the Canvas it names, framed on its region, at its time, or at its page of a PDF.
 [Opening at a place](/docs/viewer#opening-at-a-place) shows one.
 
 `buildContentState`, `encodeContentState` and `decodeContentState` make, encode and read
@@ -397,9 +397,10 @@ one of your own, as [Helpers](/docs/composing/helpers#iiif-resources) describes.
 A content state may be only its annotation's target, as the Content State API allows
 where a short link matters. Clover opens what such a target names, given as JSON or
 encoded, or answered by a URL. A Canvas opens in the Manifest it is `partOf`, framed on
-the region its `id`'s fragment gives, and a Range in its `partOf` Manifest at its first
-Canvas; a Manifest or a Collection is fetched from its `id`. This one opens the catalog
-at Page 4, framed on the small picture at its top right:
+the region its `id`'s fragment gives, or at the page it gives of a PDF (`#page=6`), and a
+Range in its `partOf` Manifest at its first Canvas; a Manifest or a Collection is fetched
+from its `id`. This one opens the catalog at Page 4, framed on the small picture at its top
+right:
 
 ```json
 {
@@ -457,7 +458,8 @@ opens, with its body where it has one. This comment frames a region of a Canvas 
 
 - **Where it goes.** A region (`xywh=`) and a time (`t=`), alone or together, in the
   target's fragment or a `FragmentSelector`; a `PointSelector`'s time; the box an
-  `SvgSelector`'s shape fills. A whole Canvas opens as it is.
+  `SvgSelector`'s shape fills; or, where the Canvas paints [a PDF](/docs/pdf), a page of it
+  (`page=`), 1 being the first in the file. A whole Canvas opens as it is.
 - **What it opens.** The Manifest the Canvas is `partOf`, and a Collection that Manifest
   is part of. A Canvas named by its address alone is fetched, and shown on its own where
   it names no Manifest. A target may also be a Manifest, a Collection, a Range (its first

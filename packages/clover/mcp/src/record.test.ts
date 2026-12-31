@@ -1,4 +1,8 @@
 import { readFileSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { describe, expect, it, vi } from "vitest";
 import { runTool } from "./engine";
@@ -16,6 +20,7 @@ import {
   hostOf,
   identityOf,
   MOST_WORDS,
+  readOf,
   type Recorded,
   thrownOf,
   wordsOf,
@@ -26,7 +31,8 @@ import {
   type CloverServerOptions,
   createCloverServer,
 } from "./server";
-import { WEB_TOOL, webUri } from "./wire";
+import { readViewerFile } from "./viewer-files";
+import { fileUri, WEB_TOOL, webUri } from "./wire";
 
 const ADDRESS = "https://iiif.example.org/works/abc/manifest.json?token=xyz";
 
@@ -572,6 +578,39 @@ describe("What the service records", () => {
     });
     expect(refused).not.toHaveProperty("host");
     await guarded.close();
+  });
+
+  it("records a file of the viewer app's own by its name, and none it does not have", async () => {
+    const root = await mkdtemp(join(tmpdir(), "clover-record-"));
+    const name = "pdfjs-worker-abc.js";
+    await writeFile(join(root, name), "export {};");
+    const line = async (uri: string) =>
+      readOf(
+        "resource",
+        uri,
+        await readViewerFile(uri, [new URL(`${pathToFileURL(root).href}/`)]),
+        performance.now(),
+        identityOf({}),
+      );
+    const given = await line(fileUri(name));
+    expect(given).toMatchObject({
+      event: "read",
+      outcome: "ok",
+      status: 200,
+      file: name,
+      type: "text/javascript",
+      bytes: 10,
+    });
+    expect(given).not.toHaveProperty("host");
+    // A name it has no file by is the client's own words.
+    const missing = await line(fileUri("pdfjs-SECRET.js"));
+    expect(missing).toMatchObject({ outcome: "failed", status: 404 });
+    expect(JSON.stringify(missing)).not.toContain("SECRET");
+    expect(await line("clover-mcp://viewer/SECRET")).toMatchObject({
+      outcome: "failed",
+      refused: "address",
+    });
+    await rm(root, { recursive: true });
   });
 
   it("records a call let go of, and answers whatever a recorder does", async () => {

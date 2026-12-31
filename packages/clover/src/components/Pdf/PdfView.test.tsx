@@ -658,6 +658,59 @@ describe("PdfView", () => {
     await isWhole();
   });
 
+  describe("where a link leads to a page of it", () => {
+    const slider = () => screen.getByRole("slider", { name: "Page" });
+    const status = () => within(figure()).getAllByRole("status")[0];
+
+    it("goes there once it is open, and says the page, focus left where it is (WCAG 2.4.3, 4.1.3)", async () => {
+      const onArrive = vi.fn();
+      const at = { page: 2 };
+      const { again } = show({ at, onArrive });
+      expect(onArrive).not.toHaveBeenCalled();
+      await isReady();
+      expect(slider()).toHaveValue("2");
+      expect(onArrive).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(status()).toHaveTextContent("2 / 3"));
+      expect(document.body).toHaveFocus();
+
+      // Shown again, it stays where it has been scrolled to; led there again, it goes.
+      await act(async () => {
+        column().scrollTop = 0;
+      });
+      await waitFor(() => expect(slider()).toHaveValue("1"));
+      again({ at, headingLevel: 4 });
+      expect(slider()).toHaveValue("1");
+      again({ at: { page: 2 } });
+      expect(slider()).toHaveValue("2");
+      expect(onArrive).toHaveBeenCalledTimes(2);
+    });
+
+    it("goes to its last, where it has no such page", async () => {
+      show({ at: { page: 900 } });
+      await isReady();
+      expect(slider()).toHaveValue("3");
+    });
+
+    it("is there at once, where the link names no page", async () => {
+      const onArrive = vi.fn();
+      show({ at: {}, onArrive });
+      expect(onArrive).toHaveBeenCalledTimes(1);
+      await isWhole();
+      expect(slider()).toHaveValue("1");
+    });
+
+    it("waits while a layout holds it on its first page", async () => {
+      const onArrive = vi.fn();
+      const viewportKeys = { shortcuts: "ArrowDown", description: "Down." };
+      const { again } = show({ at: { page: 3 }, onArrive, viewportKeys });
+      await isReady();
+      expect(onArrive).not.toHaveBeenCalled();
+      again({ viewportKeys: undefined });
+      await waitFor(() => expect(slider()).toHaveValue("3"));
+      expect(onArrive).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("behind a placeholder", () => {
     const covered = { ...REPORT, ...STILL };
 

@@ -136,7 +136,23 @@ describe("a PDF's file", () => {
       URL_,
       { credentials: "include", headers: { a: "1" } },
     ]);
-    await expect(made().whole()).resolves.toEqual(FILE);
+  });
+
+  it("comes in parts by the page's own fetch too, told that it is a PDF", async () => {
+    const own = vi.fn(async (_: string, { headers }: any) =>
+      give({ range: headers.Range, signal: closing.signal }),
+    );
+    const file = made({ fetch: own as never, credentials: "omit" });
+    const whole = read(file);
+    const part = read(file, "100-299");
+    await pass();
+    expect(whole.done).toBe(true);
+    expect(part.bytes).toEqual([...FILE.slice(100, 300)]);
+    expect(own.mock.calls.map(([, { headers }]) => headers)).toEqual([
+      { Accept: "application/pdf, */*;q=0.1" },
+      { Accept: "application/pdf, */*;q=0.1", Range: "bytes=100-299" },
+    ]);
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("comes in parts past Chrome's cache, where each would wait for the last", async () => {
@@ -431,6 +447,44 @@ describe("a part its server doesn't give", () => {
     come();
     await pass();
     expect(whole.done).toBe(true);
+    expect(onLost).not.toHaveBeenCalled();
+  });
+
+  it("asks for no other, where one came as the whole file", async () => {
+    const file = made();
+    let come = () => {};
+    // As a page's own `fetch` may answer, passing no `Range` on.
+    give = () =>
+      new Response(
+        new ReadableStream({
+          start(stream) {
+            come = () => {
+              stream.enqueue(FILE.slice());
+              stream.close();
+            };
+          },
+        }),
+        { headers: RANGED },
+      );
+    const whole = read(file);
+    await pass();
+    const comes = come;
+    const parts = ["100-199", "600-699", "800-899"].map((range) =>
+      read(file, range),
+    );
+    await pass();
+    // The three are asked for together, and each finds out for itself.
+    expect(asked).toHaveLength(4);
+    parts.push(read(file, "300-399"));
+    await pass(29_000);
+    expect(asked).toHaveLength(4);
+    comes();
+    await pass();
+    expect(whole.done).toBe(true);
+    // They bring nothing, as PDF.js has them already.
+    expect(parts.map(({ done, bytes }) => [done, bytes.length])).toEqual(
+      parts.map(() => [true, 0]),
+    );
     expect(onLost).not.toHaveBeenCalled();
   });
 

@@ -64,6 +64,45 @@ describe("buildContentState", () => {
 });
 
 describe("resolveContentState", () => {
+  it("goes to the page of a PDF that a target names, by its fragment or its selector", () => {
+    const source = {
+      id: canvasId,
+      type: "Canvas",
+      partOf: [{ id: manifestId, type: "Manifest" }],
+    };
+    const page = (value: string) => ({
+      type: "SpecificResource",
+      source,
+      selector: {
+        type: "FragmentSelector",
+        conformsTo: "http://tools.ietf.org/rfc/rfc3778",
+        value,
+      },
+    });
+    const state = (target: unknown) => ({
+      type: "Annotation",
+      motivation: ["contentState"],
+      target,
+    });
+    for (const target of [
+      page("page=131"),
+      { ...source, id: `${canvasId}#page=131` },
+    ])
+      expect(resolveContentState(state(target) as never)).toEqual({
+        id: manifestId,
+        type: "Manifest",
+        target: { canvasId, page: 131 },
+      });
+    // Each of several keeps its own.
+    expect(
+      resolveContentState(state([page("page=131"), page("page=7")]) as never)
+        ?.targets?.items,
+    ).toMatchObject([
+      { canvasId, page: 131 },
+      { canvasId, page: 7 },
+    ]);
+  });
+
   // Mat, 2026-11-12: one Content Search hit, by its annotation's `id`.
   it("goes where an annotation it targets targets, and picks that annotation", () => {
     const hit = "https://example.org/search/hit/22-w148";

@@ -87,6 +87,47 @@ describe("parseAnnotationTarget", () => {
 });
 
 /*
+ * A page of the PDF a Canvas paints, by a PDF's own fragment (`page=131`, RFC 3778), which
+ * Web Annotation names among those a `FragmentSelector` takes.
+ */
+describe("a page of a PDF", () => {
+  const source = { id: canvas, type: "Canvas" };
+  const selected = (value: string, rest: object = {}) =>
+    parseAnnotationTarget({
+      type: "SpecificResource",
+      source,
+      selector: { type: "FragmentSelector", value, ...rest },
+    });
+
+  it("is read from a URI, and from a selector, whatever it says it conforms to", () => {
+    const page = { id: canvas, page: 131 };
+    expect(parseAnnotationTarget(`${canvas}#page=131`)).toEqual(page);
+    expect(
+      parseAnnotationTarget({ id: `${canvas}#page=131`, type: "Canvas" }),
+    ).toEqual(page);
+    expect(selected("page=131")).toEqual(page);
+    for (const conformsTo of [
+      "http://tools.ietf.org/rfc/rfc3778",
+      "http://www.w3.org/TR/media-frags/",
+    ])
+      expect(selected("page=131", { conformsTo })).toEqual(page);
+  });
+
+  it("is read beside a PDF's own other parameters, which name nothing here", () => {
+    expect(selected("page=12&zoom=200,250,100")).toEqual({
+      id: canvas,
+      page: 12,
+    });
+    expect(selected("nameddest=chapter6&page=12").page).toBe(12);
+  });
+
+  it("is no number that a page cannot have", () => {
+    for (const value of ["page=", "page=iv", "page=-1", "homepage=3"])
+      expect(selected(value)).not.toHaveProperty("page");
+  });
+});
+
+/*
  * Both dimensions of a Media Fragment at once, `xywh=…&t=…`: a region through a stretch
  * of a recording, as a person followed through a film is marked (the docs'
  * `rudolf-hess-nuremberg` mock).

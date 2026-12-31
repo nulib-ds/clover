@@ -1461,7 +1461,12 @@ in sight.
     `blobWorkersAllowed` (`core/blob-workers.ts`) asks the page first, for the map's worker
     too.
   - **A PDF's file is asked for by `Pdf/file.ts`**, whole and in parts, as PDF.js wants
-    it. PDF.js takes one request that fails for the end of all that waits on it, for as
+    it, each request with an `Accept` that names `application/pdf`. So a page's own `fetch`
+    can tell a PDF's requests from the rest, as the MCP viewer app's does to have its server
+    read one in blocks (`mcp/AGENTS.md`, "Loading through the server"). It is asked as the
+    web is (2026-12-30; until then its file, and one asked for with no credentials, came
+    whole before PDF.js was handed it), and where it passes no `Range` on, so that a part
+    comes as all of the file, none is asked for after the first (`isOnlyWhole`). PDF.js takes one request that fails for the end of all that waits on it, for as
     long as the PDF is open: a page, every page after it, or the PDF. So it hears of no
     failure that may pass. A request that gets no answer, brings nothing for 30 seconds,
     or is answered 408, 429 or 500 and over is made again from where it broke off, after
@@ -1481,7 +1486,9 @@ in sight.
     - PDF.js reads several pieces ahead at once, so each read waits for the last.
   - **WebAssembly is asked about once** (`webAssemblyRuns`), by starting a module, since
     Safari lets one compile and refuses its start under a policy without
-    `'wasm-unsafe-eval'`. Where it can't run, PDF.js's decoders in JavaScript come with the
+    `'wasm-unsafe-eval'`, and by starting it twice, since Firefox lets the first through in
+    a frame that has its policy from the page that wrote it (`srcdoc`), and none after it,
+    so a scan's picture was left out there (2026-12-30). Where it can't run, PDF.js's decoders in JavaScript come with the
     worker.
   - **Its data** (character maps, the Symbol and Dingbats fonts, the JBIG2, CCITT and JPEG
     2000 decoders) is 29 chunks of base64 (`Pdf/data.ts`), loaded as PDF.js asks: every
@@ -1493,9 +1500,12 @@ in sight.
     (its worker alone is run, in a thread of Node's, by `build/pdfjs.test.mjs`, for the
     changes a page's words stand on): each
     config has `withoutPdfJs()` (`build/pdfjs-stub.mjs`), and a test that wants an engine
-    mocks `Pdf/engine` or the modules under `Pdf/pdfjs/`. The MCP app leaves it out by the
-    same stub, its page being too large with it, so a PDF in a conversation shows its note
-    and Open.
+    mocks `Pdf/engine` or the modules under `Pdf/pdfjs/`.
+  - **The MCP app's page holds none of it**, being too large with it, and asks its server for
+    each file of it by name as a PDF is first shown (2026-12-30; `mcp/AGENTS.md`, "Build" and
+    "Loading through the server"), from among the elements' own. So those keep the shape its
+    loader runs: a module that imports others as it runs, never at its head, and exports in
+    one list at its end. The app's build stops where one does not.
 - **`"use client"` only where React is** (`useClient` in `vite.config.mjs`): every module
   that reaches React, at once or on demand, starts with it, as React Server Components
   read it; a module that reaches none (the helpers, the IIIF reading under them, and
@@ -1957,10 +1967,8 @@ in sight.
   worker's requests too, by a protocol of the map's own (`Map/mapRequests.ts`). Each
   module loads only for such a page; without a `fetch`, each engine asks as it always
   did. A PDF is asked for through `cloverFetch` too, by PDF.js's own requests, in ranges
-  where the server answers them (`Pdf/file.ts`; 2026-12-24); where the page gives a
-  `fetch`, or wants no credentials sent, Clover asks for the file whole and hands it over
-  (`Pdf/engine.ts`;
-  2026-12-23). Clover's DASH player (`Canvas/media/dash/player.ts`, 2026-12-19) is Clover's own
+  where the server, or the page's `fetch`, answers them (`Pdf/file.ts`; 2026-12-24, and a
+  page's `fetch` since 2026-12-30). Clover's DASH player (`Canvas/media/dash/player.ts`, 2026-12-19) is Clover's own
   code, so it asks through `cloverFetch` always, a page's `fetch` or not, with hls.js's
   time-outs and its rule for trying again. MapLibre's requests get the page's `fetch` alone, never the request's
   credentials or headers: a basemap's server is not the resource's. Every map is handed
@@ -2042,7 +2050,8 @@ in sight.
 - `target` is a pending deep link (content state, `start`, auto-advance). The connected
   Canvas applies it with `applyTarget` (`Canvas/fromManifest.ts`, as a standalone Canvas
   does) and consumes it: a region once the Canvas is laid out (`fitCanvasRect` returns
-  false until then), a time once its media element is made. The view it opened keeps its
+  false until then), a time once its media element is made. A PDF's own view consumes one
+  that names its Canvas, once it is at the page ("A PDF on a Canvas"). The view it opened keeps its
   placeholder away afterwards. The region stays whole (2026-12-23): the renderer frames it
   again as the view changes size (`fitBounds`' `stays`, `framed`), a phone turned or full
   screen, until the view is moved in any way; before, it kept its scale and its middle,
@@ -4355,9 +4364,9 @@ nothing to set up, and as `Pdf`, by itself or in a Root. How PDF.js is built and
     PDF's own view passes `() => true`, and Print its own. `findChoices` reads an item in
     a SpecificResource as its source, and keeps each item's `service`, which `isPdf`
     reads.
-  - A target that names a PDF's Canvas is let go at once, its region too, in Canvas's
-    `Connected`: it waits for an image renderer otherwise, and none comes. It opens past the
-    placeholder.
+  - A target that names a PDF's Canvas is the PDF's own view's to go to ("The view", below),
+    never Canvas's `Connected`'s, which would wait for an image renderer, and none comes. It
+    opens past the placeholder.
   - `data-renderer` on the Body says `pdf` only where Canvas shows it (`kind === "Canvas"`):
     over a page's own renderer for PDFs it stays `custom`.
   - Not shown over one: a place's map (`clover.place`), as over a Scene; and a comment on the
@@ -4376,8 +4385,7 @@ nothing to set up, and as `Pdf`, by itself or in a Root. How PDF.js is built and
     the next is given. Its alert is the Body's (`NoView`).
   - `Connected.tsx` shows nothing for a view that is no PDF; focus that was in it goes on
     by `useRootFocus`. A target that names
-    the PDF's Canvas is let go at once: a PDF has no region to frame, and no time. That also
-    opens it past its placeholder.
+    the PDF's Canvas opens it past its placeholder.
 - **The view** is `PdfView.tsx`, loaded on demand by what mounts it: a figure in Canvas's
   frame, a column that scrolls (`.clover-canvas-viewport`, the one stop), and its pages in
   it. The figure's `data-media` is the painting body's own type, in lowercase, never
@@ -4448,6 +4456,18 @@ nothing to set up, and as `Pdf`, by itself or in a Root. How PDF.js is built and
     (`isSending`), or a wheel, a pointer or a key on it moves it. Chromium and Safari go on
     with what is left of a key's scroll from wherever a script puts the box: with End just
     pressed, a link to page 3 left an iPhone's on page 1 (December 27, 2026; N120).
+  - **A link leads to a page of it** (`at`; 2026-12-30, for an answer found in a report): a
+    content state, a Manifest's `start` or an annotation picked, whose target names one as a
+    PDF's own address does, `page=131` (RFC 3778), in its fragment or a FragmentSelector. The
+    file's first page is 1, whatever is printed on it. Clover reads it wherever it reads
+    `xywh=` and `t=` (`parseAnnotationTarget`, `core/annotations.ts`). In a Root it is the Root's
+    `target` until the column is there, which then consumes it (`RootedPdf`); by itself,
+    `Loaded.tsx` hands it on. The column is sent there as by its seek bar, once it is open and
+    no template holds it still, and to its last page for one past it. Focus stays where it
+    was, on the annotation picked, say, so the status says the page (4.1.3). A region or a
+    time is nothing of a PDF's: such a target is let go as it opens. Document opens its full
+    viewer for one. What Clover writes (`onContentStateChange`) names no page yet, nor does a
+    Range lead to one.
   - The column says where it is only after a key has moved it to another page and it has come to
     rest, never for a wheel or a finger, and a page or a picture it can't show once,
     however many there are, and no more once every page shows.

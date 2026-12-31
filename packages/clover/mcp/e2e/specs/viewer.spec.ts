@@ -31,9 +31,6 @@ import {
   PICTURES_TITLE,
   PLACE,
   PLACES_TITLE,
-  REPORT,
-  REPORT_FILE,
-  REPORT_TITLE,
   SERVICE,
   SHEET,
   SHELF,
@@ -60,6 +57,7 @@ import {
   pixelAt,
   sent,
   shelved,
+  told,
   violations,
 } from "./host";
 
@@ -90,12 +88,17 @@ const GROUND = {
 const tools = async (page: Parameters<typeof open>[0]) =>
   (await page.evaluate(() => window.host.tools())).tools;
 
-/** Whether the page still holds a file of the build it has not run (`build/loader.js`). */
-const holds = async (page: Parameters<typeof open>[0], name: string) =>
-  (await appFrame(page)).evaluate(
-    (name) => !!document.querySelector(`script[data-file^="${name}"]`),
-    name,
+/** Whether the page still holds a module of the build it has not run (`build/loader.js`). */
+const holds = async (page: Parameters<typeof open>[0], module: string) => {
+  const file = `data-file="${module}.js"`;
+  // Among those the host was given, so one that goes by another name is not taken for run.
+  const { text } = await (await page.request.get("/resource.json")).json();
+  expect(text).toContain(file);
+  return (await appFrame(page)).evaluate(
+    (file) => !!document.querySelector(`script[${file}]`),
+    file,
   );
+};
 
 for (const policy of ["reference", "spec"] as const) {
   for (const frame of [undefined, "srcdoc"] as const) {
@@ -195,14 +198,6 @@ test("says a Collection's first work was opened by default, and the next was cho
     `Currently displaying: ${SECOND_TITLE}.`,
   );
 });
-
-/** What the app last told the conversation, as text. */
-const told = async (page: Parameters<typeof open>[0]) => {
-  const last = (await sent(page)).context.at(-1) as
-    | { content?: Array<{ text?: string }> }
-    | undefined;
-  return last?.content?.[0]?.text ?? "";
-};
 
 /** What the app tells the conversation where Clover shows an error (`COULD_NOT_SHOW`). */
 const COULD_NOT_SHOW =
@@ -2050,7 +2045,7 @@ test.describe("a stream", () => {
       app(page).getByText("This video could not be loaded."),
     ).toBeVisible();
     // Where the browser plays no stream itself, hls.js was taken from the page and run.
-    if (browserName !== "webkit") expect(await holds(page, "hls-")).toBe(false);
+    if (browserName !== "webkit") expect(await holds(page, "hls")).toBe(false);
     expect(await refused(page)).toEqual([]);
   });
 
@@ -2093,7 +2088,7 @@ test("shows a map where the host's policy lets a worker start", async ({
     { [BASEMAP]: json(GROUND) },
   );
   const viewer = app(page);
-  expect(await holds(page, "maplibre-gl-")).toBe(true);
+  expect(await holds(page, "maplibre-gl")).toBe(true);
   await viewer.getByRole("button", { name: "Map", exact: true }).click();
 
   await expect(viewer.locator(".clover-geomap")).toHaveAttribute(
@@ -2101,7 +2096,7 @@ test("shows a map where the host's policy lets a worker start", async ({
     "ready",
     { timeout: 30_000 },
   );
-  expect(await holds(page, "maplibre-gl-")).toBe(false);
+  expect(await holds(page, "maplibre-gl")).toBe(false);
   expect(await violations(page)).toEqual([]);
 });
 
@@ -2160,35 +2155,6 @@ test("draws a Scene for a model", async ({ page }) => {
   const viewer = app(page);
   await expect(viewer.getByTestId("clover-scene")).toBeVisible();
   await expect(viewer.getByRole("group", { name: "Rotate" })).toBeVisible();
-  expect(await violations(page)).toEqual([]);
-});
-
-/*
- * PDF.js is left out of the app's one page, so a painted PDF is Clover's note for one it
- * could not load. Open is beside it, as it is among the Body's controls, and goes to the
- * host as any link does.
- */
-test("says a PDF could not be loaded, and gives the host its link to open", async ({
-  page,
-}) => {
-  await open(page, { content: REPORT }, others);
-  const viewer = app(page);
-  await expect(
-    viewer.getByRole("heading", { level: 2, name: REPORT_TITLE }),
-  ).toBeVisible();
-  await expect(viewer.getByText("This PDF could not be loaded.")).toBeVisible();
-  const link = viewer
-    .locator(".clover-body-unloadable")
-    .getByRole("link", { name: `Open ${REPORT_TITLE}` });
-  await link.focus();
-  await page.keyboard.press("Enter");
-  await expect
-    .poll(async () => (await sent(page)).links)
-    .toEqual([REPORT_FILE]);
-  // The rest of the Viewer is as it is for any work, and the conversation is told of it.
-  await expect
-    .poll(() => displayedWork(page))
-    .toMatchObject({ id: REPORT, label: REPORT_TITLE });
   expect(await violations(page)).toEqual([]);
 });
 

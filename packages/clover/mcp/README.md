@@ -168,7 +168,8 @@ where to look. One call may carry several of these:
 - `layout`: the Viewer in a template, or parts in a Root, as `clover_compose_layout`
   checks one. Two to four resources go side by side, each in a view of its own.
 - `at`: where to open the resource: a Canvas, by its place among the resource's or by
-  its id, a region of it in the Canvas's own pixels, and a time in seconds. The view
+  its id, and a place in it: a region in the Canvas's own pixels, a time in seconds, or
+  a `pdfPage`, a page of the PDF it paints, 1 being the file's first. The view
   opens there whatever the resource says of its own, a Manifest's `start`, a content
   state or a layout's Canvas, and the answer says so, as `opensAt`. Left out, the
   resource's own beginning holds. A search in the same call then goes to its first
@@ -296,10 +297,14 @@ light palette, whatever the app's theme.
 The tool answers before the app is on screen, so the app tells the conversation what
 loaded, or that it could not show what it was given.
 
-The app does not show a PDF's pages. Where a Canvas paints a PDF, it says that the PDF
-could not be loaded, with Open beside it, which the host opens in a browser, and the
-answer tells the model so. On a web page, a page you export among them, the same layout
-shows the PDF.
+Where a Canvas paints a PDF, the app shows the PDF's pages, opened at the `pdfPage` you
+ask for, and an annotation made at a page goes to it. The server reads the file for the app,
+so a PDF shows in a conversation whether or not its own server lets other sites read it.
+On a web page, a page you export among them, it shows only where that server does
+(CORS), and many archives' servers do not. Where one does not, Clover says there that
+the PDF could not be loaded, with a link that opens it. The answer tells the model so.
+The server does not look at how many pages a PDF has: a `pdfPage` past the last opens it
+at the last.
 
 The answer gives the model the layout on screen, as `layout`, wherever it is not the one
 the model gave: fitted to a question, opened at a place, or with annotations in it. So
@@ -334,7 +339,8 @@ has:
   or a Scene is listed as a Canvas is, with its `type`.
 - `width` and `height` are the Canvas's own pixels, which a region is in, and `duration`
   is seconds. One the resource does not give is left out: a Canvas with no width and
-  height takes no region, and one with no duration no time.
+  height takes no region, and one with no duration no time. A Canvas that paints a PDF
+  takes a `pdfPage`, and no region.
 - `id` is what an annotation names the Canvas by, as in a page made across several
   Manifests. It is said only where it is a web address, and never for a resource given as
   JSON, which the model wrote.
@@ -366,10 +372,10 @@ It is shown as Clover shows one given whole: nothing is read for it, and since t
 model wrote it, nothing of it is summarized back. It opens at a place by a `start` of
 its own, set on a copy, as IIIF has a Manifest say where to begin: a Canvas by itself
 in a Manifest of one, as Clover makes one; a Presentation 2 Manifest at the Canvas
-alone, by its first Sequence's `startCanvas`, with no region or time. Annotations made
-in the conversation are listed with it, and the view opens at the first with a place of
-its own; picking it, and going on to each, takes a resource's address. Places to compare
-are each a copy, opened at its own.
+alone, by its first Sequence's `startCanvas`, with no region, time or page. Annotations
+made in the conversation are listed with it, and the view opens at the first with a
+place of its own; picking it, and going on to each, takes a resource's address. Places
+to compare are each a copy, opened at its own.
 
 `clover_suggest_layout` reads its structure as it reads a published one's, and
 `clover_compose_layout` writes it into the code: in React a constant the module
@@ -406,8 +412,8 @@ MCP Apps is given the code alone.
   images and its media, from any address on HTTPS (`https://*`) and from each
   `--allow-origin`. Those are the origins the server declares for the app, and a host
   may narrow them. It
-  declares `blob:` too, which streaming media and the Map component need ("The domains
-  a server declares"), and `https://assets.claude.ai`, where Claude serves the font
+  declares `blob:` too, which streaming media, the Map component and a PDF need ("The
+  domains a server declares"), and `https://assets.claude.ai`, where Claude serves the font
   the app follows.
 - **What a host keeps the app from loading, the server reads for it.** The app asks the
   server it came from, by a read of one of the server's resources, which the host
@@ -416,28 +422,32 @@ MCP Apps is given the code alone.
   server reads the web for it: a resource, an image's sizes and its
   tiles, annotations, captions, a transcript, a search, a 3D model, and the pictures
   Items shows; a `Video` or a `Sound` by its file, read a part at a time and given to
-  its player whole; streaming media (HLS's `m3u8`, MPEG-DASH's `mpd`), its playlists
+  its player whole; a PDF, read a part at a time as well;
+  streaming media (HLS's `m3u8`, MPEG-DASH's `mpd`), its playlists
   or MPD and its parts; and for a
   map, the Map component's or the one a Body opens from its Map control, its basemap
   and a georeferenced image. What a publisher does not let other sites read comes the
   same way. The rule is the one above: the public web and each `--allow-origin`, with
   nothing of yours sent. One answer is 16 MiB at the most (7 MiB over stdio, where a client
-  drops a longer message), and a larger file, a scanned photograph or a 3D model of up to
-  64 MiB, is read in parts where its site gives them. None is ever a web page, which
-  Clover never opens (JSON a server labels a page still comes), and the server reads
-  for a client that shows MCP Apps and for no other. The app tells the conversation that the
-  server read for it, or which origin it did not read and why.
-- **What does not come that way**: a `Video` or a `Sound` whose file is larger than
-  256 MiB (16 MiB in a frame that plays a `data:` address alone); streaming media and
-  a map in a frame that takes no `blob:` address, which a stream plays through and a
-  map starts its worker from; and anything that needs a sign-in. Each loads only where
-  the host lets the page reach its origin. Where it does not, the page says so, and the
-  conversation is told which origin was refused.
+  drops a longer message), within 30 seconds, and a larger file, a scanned photograph or a
+  3D model of up to 64 MiB, is read in parts where its site gives them. None is ever a web
+  page, which Clover never opens (JSON a server labels a page still comes), and the server
+  reads for a client that shows MCP Apps and for no other. The app tells the conversation
+  that the server read for it, or which origin it did not read and why.
+- **What does not come that way**: a `Video`, a `Sound` or a PDF whose file is larger
+  than 256 MiB (one answer's 16 MiB and 30 seconds where its site gives a file only whole,
+  and 16 MiB for a `Video` or a `Sound` in a frame that plays a `data:` address alone);
+  streaming media, a map and a PDF in a frame that takes no `blob:` address, as a stream
+  plays through one, and a map and a PDF each start a worker from one; and anything that
+  needs a sign-in. A large file, and what needs a sign-in, load only where the host lets
+  the page reach their origin. Where one of these does not load, the page says so and the
+  conversation is told, with the origin where one was refused.
 - **Whether a page you export may read a resource.** `clover_export_layout` asks each
   resource's site for it, as a page on another site would, and reads only what the site
   answers of who may. Of a site that refuses browsers for another reason, a bot check say,
   it cannot tell: open a page once where it will be.
-- **Nothing else.** It reads no file, of your project or any other, runs nothing, and
+- **Nothing else.** It reads no file, of your project or any other, but the package's
+  own: PDF.js, which the app asks for as it first shows a PDF. It runs nothing, and
   keeps nothing between calls but, over HTTP, what each client said as it connected, and,
   as a command, a large file whose site gives it only whole, in memory for a minute after
   the last part of it is asked for.
@@ -599,7 +609,7 @@ Give each as an address: an origin, `https://iiif.io`, or `https://*` for any ho
 HTTPS. A host may refuse a server for an entry that is not one, as ChatGPT refuses a
 scheme given alone (`https:`).
 
-Two things Clover shows need more than an origin:
+Three things Clover shows need more than an origin:
 
 - **Streaming media** (`m3u8`: HLS, as `application/x-mpegurl`; `mpd`: MPEG-DASH, as
   `application/dash+xml`) plays through a `blob:` address, and **the Map component** starts its worker from one. A host that writes the
@@ -610,6 +620,10 @@ Two things Clover shows need more than an origin:
 - **The Map component's basemap** comes from `https://tiles.openfreemap.org`, and its
   relief from `https://s3.amazonaws.com`: add them to both lists for a resource with
   geospatial data, a navPlace feature or a georeferencing annotation.
+- **A PDF** is read by PDF.js, which the app's page does not hold, as with it the page
+  would be larger than some servers can send at once. The package's own server gives it
+  to its app. A server built with `CloverUIResource` does not, so there Clover says that
+  the PDF could not be loaded, with a link that opens it.
 
 A host's font is followed where the host gives one (below), and loads only where its
 files' origin is among your `resourceDomains`: Claude serves its own from
@@ -618,7 +632,7 @@ files' origin is among your `resourceDomains`: Claude serves its own from
 Where a host refuses an origin, the page names it and the conversation is told which,
 so an origin left out of a list is plain. A server built with `CloverUIResource` shows
 what it declares: the read of the web that the package's own server gives its app
-("What the server reads") is that server's alone.
+("What the server reads") is that server's alone, as PDF.js is.
 
 ## What the app does in a conversation
 
@@ -627,10 +641,8 @@ what it declares: the read of the web that the package's own server gives its ap
   any template, parts in a Root, or several side by side, which go one under the other
   where the frame is narrow. A Manifest opens in Clover's Default template; a
   Collection opens on its first Manifest, with the Collection to move through. An image,
-  a video, a sound and a 3D model each open in the Body, and a work with a
-  `placeholderCanvas` opens on its still, as Clover does anywhere. A PDF does not: PDF.js,
-  which shows one, is left out of the app, whose one page holds every file it runs, so the
-  Body says that the PDF could not be loaded, with Open beside it for the host to open. A
+  a video, a sound, a 3D model and a PDF each open in the Body, and a work with a
+  `placeholderCanvas` opens on its still, as Clover does anywhere. A
   Canvas or an image service given by itself is shown as it is, and annotations open the
   Manifest their Canvas is part of.
 - **Follows the host's theme, background and font, and takes the host's size.** In a
@@ -812,8 +824,9 @@ agents holds the agent tools from the docs' source.
 - `npm run e2e:mcp -w @nulib/clover` builds this entry and runs the app in a frame, as a
   host frames it, on Chromium, WebKit and Firefox, and audits each state it shows with
   axe, in a light host and a dark one. `LIVE=1 npm run e2e:mcp -w @nulib/clover -- live`
-  opens real resources over the network the same way: a model from the IIIF Cookbook and
-  works from Northwestern's Digital Collections.
+  opens real resources over the network the same way: a model from the IIIF Cookbook,
+  works from Northwestern's Digital Collections, and PDFs from the Internet Archive and
+  NASA.
 - `npm run check:mcp-consumer -w @nulib/clover` packs Clover as npm would and installs it
   in a folder of its own beside the server SDK's lowest version, compiles a server there
   and runs it, then starts `clover mcp` as npm links it. It installs from npm's
@@ -840,6 +853,8 @@ has it. The app carries [Clover](https://github.com/nulib-ds/clover), the
 [SystemJS](https://github.com/systemjs/systemjs), [Zod](https://github.com/colinhacks/zod)
 and, for the Map component and streaming media,
 [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) and
-[hls.js](https://github.com/video-dev/hls.js). The server for coding agents carries
+[hls.js](https://github.com/video-dev/hls.js). To show a PDF it asks its server for
+[PDF.js](https://github.com/mozilla/pdf.js), which the package carries. The server for
+coding agents carries
 the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk), Zod
 and [OpenTelemetry's API](https://github.com/open-telemetry/opentelemetry-js).

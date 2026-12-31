@@ -2,6 +2,7 @@ import {
   type CloverRequest,
   CloverRequestError,
   cloverFetch,
+  discardBody,
   isCorsError,
 } from "../../core/request";
 
@@ -18,6 +19,8 @@ import {
 const WAITS = [1_000, 2_000, 4_000, 8_000];
 /** How long a request may bring nothing, as one does whose line has gone without a word. */
 const SILENT = 30_000;
+/** What is asked for, which tells a page's own `fetch` a PDF from the rest. */
+const PDF = "application/pdf, */*;q=0.1";
 
 /** What PDF.js reads an answer by: a `Response`'s own. */
 interface Answer {
@@ -31,8 +34,6 @@ type Reader = ReadableStreamDefaultReader<Uint8Array<ArrayBuffer>>;
 export interface PdfFile {
   /** Its address, which PDF.js asks for it by (`build/pdfjs.mjs`). */
   url: URL;
-  /** All of it, for where PDF.js is handed the file. */
-  whole(): Promise<Uint8Array<ArrayBuffer>>;
   /** Something that is waited for has been given up on, and the file no longer comes. */
   isLost(): boolean;
   /** Asks again for what is lost. */
@@ -69,6 +70,8 @@ export function pdfFile({
   /** Where it comes from, once redirected, and whether it can come from the middle on. */
   let from = "";
   let isRanged = false;
+  /** A part came as all of it, as from a page's own `fetch` that passes no `Range` on. */
+  let isOnlyWhole = false;
   let refusal: CloverRequestError | undefined;
 
   const isLost = () =>
@@ -121,13 +124,14 @@ export function pdfFile({
         bringing.then(resolve, reject).then(settled);
       });
     const ask = async () => {
+      if (end && isOnlyWhole)
+        throw new CloverRequestError(`${url} comes only whole`, url);
       asking = new AbortController();
+      const range = end
+        ? `bytes=${at}-${end - 1}`
+        : at && isRanged && `bytes=${at}-`;
       const answering = cloverFetch(request, url, {
-        headers: end
-          ? { Range: `bytes=${at}-${end - 1}` }
-          : at && isRanged
-            ? { Range: `bytes=${at}-` }
-            : undefined,
+        headers: { Accept: PDF, ...(range && { Range: range }) },
         // Chrome's cache asks for one part of an address at a time, each once the last is
         // answered: a part that is slow to come would hold up every page.
         cache: end ? "no-store" : undefined,
@@ -140,8 +144,11 @@ export function pdfFile({
         (status !== 206 && (end || status !== 200)) ||
         // Never a part from one host in a file from another, as PDF.js has it.
         (from && originOf(response.url) !== originOf(from))
-      )
+      ) {
+        if (end && status === 200) isOnlyWhole = true;
+        discardBody(response);
         throw new CloverRequestError(`${url} answered ${status}`, url, status);
+      }
       body = response.body!.getReader() as Reader;
       skip = status === 206 ? 0 : at;
       return response;
@@ -274,26 +281,6 @@ export function pdfFile({
     url: Object.assign(new URL(url, document.baseURI), {
       cloverFetch: cloverFetchFile,
     }),
-    async whole() {
-      const { body } = await cloverFetchFile(
-        new Headers(),
-        new AbortController(),
-      );
-      const reader = body.getReader();
-      const chunks: Uint8Array[] = [];
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        chunks.push(value);
-      }
-      const whole = new Uint8Array(got);
-      let at = 0;
-      for (const chunk of chunks) {
-        whole.set(chunk, at);
-        at += chunk.length;
-      }
-      return whole;
-    },
     isLost,
     again() {
       if (isComing) return;

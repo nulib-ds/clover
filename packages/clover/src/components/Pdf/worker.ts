@@ -28,12 +28,15 @@ let runs: boolean | undefined;
  * Whether WebAssembly runs here: not in Safari before 16.4, nor where the page's Content
  * Security Policy refuses it (no `'wasm-unsafe-eval'`). Asked once, by starting a module of
  * nothing, as Safari's policy lets one compile and refuses only its start, so PDF.js never
- * tries it, and never loads it, for each picture.
+ * tries it, and never loads it, for each picture. Started twice, as in a frame that has its
+ * policy from the page that wrote it, Firefox lets the first through, and none after it.
  */
 export function webAssemblyRuns(): boolean {
   if (runs === undefined) {
+    const start = () => new WebAssembly.Instance(new WebAssembly.Module(SIMD));
     try {
-      runs = !!new WebAssembly.Instance(new WebAssembly.Module(SIMD));
+      start();
+      runs = !!start();
     } catch {
       runs = false;
     }

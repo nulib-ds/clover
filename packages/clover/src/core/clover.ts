@@ -79,7 +79,10 @@ export interface CloverState {
   throughCollection: boolean;
   /** The Canvas the reader is on: the first of the view that shows it. */
   canvasId: string | null;
-  /** Where to go once the view is drawn: a region, a time. Consumed once applied. */
+  /**
+   * Where to go once the view is drawn: a region, a time, a page of a PDF. Consumed once
+   * applied.
+   */
   target: Target | null;
   /** The annotation picked, from a list or its hotspot; the Canvas frames it. */
   annotationId: string | null;
@@ -220,7 +223,7 @@ export interface Clover {
   /**
    * Go to one of a content state's targets (`state.targets`), by its place among them:
    * its Manifest opened where it is not the one shown (or the host asked, when it holds
-   * the Manifest), then its Canvas, and its region or time.
+   * the Manifest), then its Canvas, and its region, its time or its PDF's page.
    */
   goToTarget(index: number): void;
   /**
@@ -620,14 +623,10 @@ export function createClover({
   /** Move to a Canvas, or ask a controlled host to. */
   const navigate = (canvasId: string | null, target: Target | null) => {
     if (!canvasId) return;
-    if (isControlled()) {
-      if (target) store.set({ target });
-      onCanvasChange(canvasId);
-      return;
-    }
-    const changed = store.get().canvasId !== canvasId;
-    store.set({ ...viewAt(canvasId), target });
-    if (changed) onCanvasChange(canvasId);
+    const { canvasId: shown } = store.get();
+    if (!isControlled()) store.set({ ...viewAt(canvasId), target });
+    else if (target) store.set({ target });
+    if (shown !== canvasId) onCanvasChange(canvasId);
   };
 
   const stepTo = (view: number, autoplay = false) => {
@@ -874,12 +873,9 @@ export function createClover({
       const target = store.get().targets?.items[index];
       if (!target) return;
       store.set({ targetIndex: index });
-      const place: Target | null = target.canvasId
-        ? {
-            canvasId: target.canvasId,
-            ...(target.region && { region: target.region }),
-            ...(target.time !== undefined && { time: target.time }),
-          }
+      const { canvasId, region, time, page } = target;
+      const place: Target | null = canvasId
+        ? { canvasId, region, time, page }
         : null;
       if (isTargetShown(target)) {
         if (place) navigate(place.canvasId, place);
@@ -952,11 +948,16 @@ export function createClover({
         ).includes(entry.setId)
       )
         setVisible(entry.setId, true);
-      // On a Canvas not in view: go there; the Canvas frames it once laid out. One this
-      // Manifest does not have stays picked, with nowhere to go.
+      // On a Canvas not in view: go there; the Canvas frames it once laid out. On a page of
+      // a PDF: there, as a link to that page goes. One this Manifest does not have stays
+      // picked, with nowhere to go.
       const exists = selectCanvas(manifest, entry.canvasId) !== null;
-      if (exists && !isInView(manifest, canvasId, entry.canvasId))
-        navigate(entry.canvasId, null);
+      const { page } = entry.target;
+      if (exists && (page || !isInView(manifest, canvasId, entry.canvasId)))
+        navigate(
+          entry.canvasId,
+          page ? { canvasId: entry.canvasId, page } : null,
+        );
       // On a Canvas of another Manifest it names (`partOf`): open that one there.
       const elsewhere = exists
         ? undefined

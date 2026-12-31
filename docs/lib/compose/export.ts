@@ -5,6 +5,7 @@ import {
   isViewer,
   nodesOf,
   inPassages,
+  pdfNotes,
   tileNotes,
   titled,
   wayOnNotes,
@@ -927,6 +928,7 @@ export function exportLayout(input: unknown): Exported {
             : [issue],
     ),
     ...wayOnNotes(layout),
+    ...pdfNotes(layout),
     ...tileNotes(layout),
   );
 

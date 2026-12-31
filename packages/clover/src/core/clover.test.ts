@@ -299,6 +299,23 @@ describe("createClover: navigation", () => {
     expect(clover.store.get().canvasId).toBe(canvasIds[1]);
   });
 
+  it("asks a controlled host for no Canvas it shows already", async () => {
+    const onCanvasChange = vi.fn();
+    const clover = createClover({ onCanvasChange, isControlled: () => true });
+    await clover.load(bookJson, { canvasId: canvasIds[0] });
+    onCanvasChange.mockClear();
+    // A place on it: as a chapter, or a Range's region, is gone to.
+    const region = { x: 10, y: 20, w: 30, h: 40 };
+    clover.goTo(canvasIds[0], { region });
+    expect(clover.store.get().target).toEqual({
+      canvasId: canvasIds[0],
+      region,
+    });
+    expect(onCanvasChange).not.toHaveBeenCalled();
+    clover.goTo(canvasIds[1], { region });
+    expect(onCanvasChange.mock.calls).toEqual([[canvasIds[1]]]);
+  });
+
   it("lets the host's canvasId win over a default", async () => {
     const clover = createClover();
     await clover.load(bookJson, {
@@ -471,6 +488,189 @@ describe("createClover: an annotation picked, while it is still to be gone to", 
       w: 30,
       h: 40,
     });
+  });
+});
+
+/*
+ * An annotation on a page of the PDF its Canvas paints (`page=131`) is gone to as a link to
+ * that page is: by the target, which the PDF's own view takes once it is open.
+ */
+describe("createClover: an annotation on a page of a PDF", () => {
+  const FILE = "https://example.org/report.pdf";
+  const REPORT = "https://example.org/report";
+  const pdfCanvas = (number: number) => ({
+    id: `${REPORT}/canvas/${number}`,
+    type: "Canvas",
+    height: 792,
+    width: 612,
+    items: [
+      {
+        id: `${REPORT}/canvas/${number}/page`,
+        type: "AnnotationPage",
+        items: [
+          {
+            id: `${REPORT}/canvas/${number}/painting`,
+            type: "Annotation",
+            motivation: "painting",
+            body: { id: FILE, type: "Text", format: "application/pdf" },
+            target: `${REPORT}/canvas/${number}`,
+          },
+        ],
+      },
+    ],
+  });
+  const report = {
+    "@context": "http://iiif.io/api/presentation/3/context.json",
+    id: REPORT,
+    type: "Manifest",
+    label: { none: ["Report"] },
+    items: [pdfCanvas(1), pdfCanvas(2)],
+  };
+  const note = (number: number, target: string) => ({
+    id: `https://example.org/note/${number}`,
+    type: "Annotation",
+    motivation: "commenting",
+    body: { type: "TextualBody", value: `Note ${number}` },
+    target,
+  });
+  const [first, second] = report.items.map(({ id }) => id);
+  const notes = {
+    id: "https://example.org/notes",
+    type: "AnnotationPage",
+    items: [
+      note(1, `${first}#page=131`),
+      note(2, `${first}#page=7`),
+      note(3, first),
+      note(4, `${second}#page=3`),
+    ],
+  };
+  const NOTES = notes.items.map(({ id }) => id);
+
+  it("goes to its page, on the Canvas in view too, and there again as it is picked again", async () => {
+    const clover = createClover();
+    await clover.load(report);
+    await clover.loadAnnotations(notes);
+    const target = () => clover.store.get().target;
+    clover.selectAnnotation(NOTES[0]);
+    expect(target()).toEqual({ canvasId: first, page: 131 });
+    const before = target();
+    clover.consumeTarget();
+    expect(target()).toBeNull();
+    clover.selectAnnotation(NOTES[0]);
+    // A new one, by which a view knows that it is asked again.
+    expect(target()).toEqual(before);
+    expect(target()).not.toBe(before);
+    clover.selectAnnotation(NOTES[1]);
+    expect(target()).toEqual({ canvasId: first, page: 7 });
+    clover.consumeTarget();
+    // A note on the whole of it leads nowhere in it.
+    clover.selectAnnotation(NOTES[2]);
+    expect(target()).toBeNull();
+    // One on another Canvas opens that one there.
+    clover.selectAnnotation(NOTES[3]);
+    expect(clover.store.get().canvasId).toBe(second);
+    expect(target()).toEqual({ canvasId: second, page: 3 });
+  });
+
+  it("goes to its page where a host holds the Canvas, which it asks for only another", async () => {
+    const onCanvasChange = vi.fn();
+    const clover = createClover({ onCanvasChange, isControlled: () => true });
+    await clover.load(report, { canvasId: first });
+    await clover.loadAnnotations(notes);
+    onCanvasChange.mockClear();
+    for (const [at, page] of [
+      [0, 131],
+      [1, 7],
+    ]) {
+      clover.selectAnnotation(NOTES[at]);
+      expect(clover.store.get().target).toEqual({ canvasId: first, page });
+    }
+    expect(onCanvasChange).not.toHaveBeenCalled();
+    clover.selectAnnotation(NOTES[3]);
+    expect(onCanvasChange.mock.calls).toEqual([[second]]);
+    expect(clover.store.get().target).toEqual({ canvasId: second, page: 3 });
+  });
+
+  it.each([
+    ["an address", (id: string) => id],
+    ["a Canvas", (id: string) => ({ id, type: "Canvas" })],
+    [
+      "a selector",
+      (id: string) => ({
+        type: "SpecificResource",
+        source: { id: first, type: "Canvas" },
+        selector: {
+          type: "FragmentSelector",
+          conformsTo: "http://tools.ietf.org/rfc/rfc3778",
+          value: id.split("#")[1],
+        },
+      }),
+    ],
+  ])("goes to its page where its Manifest gives it as %s", async (_, as) => {
+    const page = { ...notes, items: [{ ...notes.items[0], target: {} }] };
+    for (const version of [3, 4]) {
+      const clover = createClover();
+      page.items[0].target = as(`${first}#page=131`);
+      await clover.load({
+        ...report,
+        "@context": `http://iiif.io/api/presentation/${version}/context.json`,
+        items: [{ ...report.items[0], annotations: [page] }],
+      });
+      clover.selectAnnotation(NOTES[0]);
+      expect(clover.store.get().target).toEqual({ canvasId: first, page: 131 });
+    }
+  });
+
+  it("opens at the first one's page, where annotations are the content", async () => {
+    const page = {
+      "@context": "http://iiif.io/api/presentation/3/context.json",
+      ...notes,
+      items: notes.items.slice(0, 2).map((item) => ({
+        ...item,
+        target: {
+          type: "SpecificResource",
+          source: {
+            id: first,
+            type: "Canvas",
+            partOf: [{ id: REPORT, type: "Manifest" }],
+          },
+          selector: {
+            type: "FragmentSelector",
+            value: item.target.split("#")[1],
+          },
+        },
+      })),
+    };
+    const clover = createClover({
+      request: { fetch: mockFetch({ [REPORT]: report }) },
+    });
+    await clover.load(page);
+    expect(clover.store.get()).toMatchObject({
+      canvasId: first,
+      annotationId: NOTES[0],
+      target: { canvasId: first, page: 131 },
+    });
+  });
+
+  it("goes to each of a content state's pages in turn", async () => {
+    const clover = createClover({
+      request: { fetch: mockFetch({ [REPORT]: report }) },
+    });
+    const at = (page: number) => ({
+      id: `${first}#page=${page}`,
+      type: "Canvas",
+      partOf: [{ id: REPORT, type: "Manifest" }],
+    });
+    await clover.load({
+      type: "Annotation",
+      motivation: ["contentState"],
+      target: [at(131), at(7)],
+    });
+    expect(clover.store.get().target).toEqual({ canvasId: first, page: 131 });
+    clover.goToTarget(1);
+    expect(clover.store.get().target).toEqual({ canvasId: first, page: 7 });
+    clover.goToTarget(0);
+    expect(clover.store.get().target).toEqual({ canvasId: first, page: 131 });
   });
 });
 

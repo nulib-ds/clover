@@ -149,7 +149,7 @@ export function canvasOfView(
 
 /**
  * Where a Manifest asks to begin: its `start` Canvas (a reference, or a SpecificResource
- * whose selector adds a region or time).
+ * whose selector adds a region, a time or a page of the PDF it paints).
  */
 export function selectStart(manifest: Manifest | null): Target | null {
   const start = (manifest as { start?: unknown } | null)?.start;
@@ -160,6 +160,7 @@ export function selectStart(manifest: Manifest | null): Target | null {
   if (parsed.rect) target.region = parsed.rect;
   const time = parsed.t ? Number(parsed.t.split(",")[0]) : NaN;
   if (Number.isFinite(time)) target.time = time;
+  if (parsed.page) target.page = parsed.page;
   return target;
 }
 
