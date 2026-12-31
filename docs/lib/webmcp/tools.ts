@@ -126,7 +126,7 @@ export function agentTools(): ToolDefinition[] {
           title: {
             type: "string",
             description:
-              "What the page shows, for its tab and bookmarks: index.html needs one. Its heading is the layout's: its Label, or the Viewer's title.",
+              "What the page shows, for its tab and bookmarks: index.html needs one. Over several `resources` it is the heading too; one has its own Label.",
           },
         },
       },

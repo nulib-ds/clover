@@ -6,10 +6,12 @@ import {
   type Asks,
   type AsksForPdf,
   callContents,
+  FILE_PART,
   holdsAnswer,
   type HostWay,
   imagesThroughServer,
   MOST_AT_ONCE,
+  MOST_IN_PARTS,
   MOST_PAUSE,
   NotPassed,
   type Passed,
@@ -118,6 +120,87 @@ describe("asking the server", () => {
       status: 204,
       type: "",
       blob: "",
+    });
+  });
+
+  describe("for a file larger than one answer holds", () => {
+    const type = "image/jpeg";
+    /** A server whose answers hold less than the file, which it reads a part of at a time. */
+    const cutting = (of: number, part?: (from: number) => WebAnswer) =>
+      vi.fn<Reads>(async (uri) => {
+        const { range } = webRequestOf(uri)!;
+        if (!range) return read({ refused: "large" });
+        const [from, last] = range;
+        const text = "x".repeat(Math.min(last, of - 1) - from + 1);
+        return read(
+          part?.(from) ?? { status: 206, bytes: text.length, from, of },
+          { type, text },
+        );
+      });
+
+    it("reads it a part after another, and gives it whole", async () => {
+      const of = 2 * FILE_PART + 5;
+      const reads = cutting(of);
+      const whole = await serverAsks(reads)(ADDRESS, { accept: "image/*" });
+      expect(whole).toEqual({
+        status: 200,
+        type,
+        blob: base64("x".repeat(of)),
+      });
+      expect(reads.mock.calls.map(([uri]) => webRequestOf(uri))).toEqual([
+        { address: ADDRESS, accept: "image/*" },
+        ...[
+          [0, FILE_PART - 1],
+          [FILE_PART, 2 * FILE_PART - 1],
+          [2 * FILE_PART, of - 1],
+        ].map((range) => ({ address: ADDRESS, accept: "image/*", range })),
+      ]);
+    });
+
+    it("refuses one past what it reads so, one whose site gives no parts, and one that changes meanwhile", async () => {
+      const of = FILE_PART + 9;
+      for (const [name, reads, asked] of [
+        ["past the most", cutting(MOST_IN_PARTS + 1), 2],
+        [
+          "given whole",
+          cutting(of, () => ({ status: 200, bytes: FILE_PART })),
+          2,
+        ],
+        [
+          "another file by its second part",
+          cutting(of, (from) => ({
+            status: 206,
+            bytes: from ? 9 : FILE_PART,
+            from,
+            of: from ? of + 1 : of,
+          })),
+          3,
+        ],
+        [
+          "a part cut short",
+          cutting(of, (from) => ({ status: 206, bytes: 9, from, of: of + 90 })),
+          3,
+        ],
+      ] as const) {
+        await expect(serverAsks(reads)(ADDRESS), name).rejects.toMatchObject({
+          name: "NotPassed",
+          why: "large",
+        });
+        expect(reads, name).toHaveBeenCalledTimes(asked);
+      }
+    });
+
+    it("asks for no parts of what was asked for by its range, or refused for another reason", async () => {
+      const large = vi.fn<Reads>(async () => read({ refused: "large" }));
+      await expect(
+        serverAsks(large)(ADDRESS, { range: [0, 9] }),
+      ).rejects.toMatchObject({ why: "large" });
+      expect(large).toHaveBeenCalledOnce();
+      const slow = vi.fn<Reads>(async () => read({ refused: "slow" }));
+      await expect(serverAsks(slow)(ADDRESS)).rejects.toMatchObject({
+        why: "slow",
+      });
+      expect(slow).toHaveBeenCalledOnce();
     });
   });
 

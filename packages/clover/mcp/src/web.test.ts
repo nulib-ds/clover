@@ -757,6 +757,25 @@ describe("a file that comes only whole, where an answer holds less", () => {
     }
   });
 
+  it("is refused whole where an answer holds less, so that it is asked for in parts", async () => {
+    // A photograph as it was scanned, or a model: Clover asks for all of it at once.
+    const fetch = whole({ headers: { "content-type": "image/jpeg" } });
+    const wholes = wholeFiles(1000);
+    const uri = webUri({ address: "https://archive.example.org/scan.jpg" });
+    expect(partsOf(await readWeb(uri, { fetch, wholes })).answer).toEqual({
+      refused: "large",
+    });
+    // One an answer holds is passed on, and so is any where none is said to hold less.
+    const small = whole({}, FILE.slice(0, 1000));
+    expect(
+      partsOf(await readWeb(uri, { fetch: small, wholes })).answer,
+    ).toEqual({ status: 200, bytes: 1000 });
+    expect(partsOf(await readWeb(uri, { fetch })).answer).toEqual({
+      status: 200,
+      bytes: 2500,
+    });
+  });
+
   it("holds, over stdio, what a message of the client's most does, as base64", () => {
     expect((MOST_OVER_STDIO * 4) / 3).toBeLessThan(10 * 1024 * 1024 - 500_000);
   });

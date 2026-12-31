@@ -28,14 +28,14 @@ import {
   wayOnNotes,
 } from "docs/lib/compose/layout";
 import { jsonOf } from "docs/lib/compose/read-resource";
-import { needsHeight } from "docs/lib/compose/nodes";
 import {
-  BESIDE_GAP,
-  ROWS,
-  hasBox,
-  inRows,
-  spaced,
-} from "docs/lib/compose/space";
+  besideOf,
+  eachOf,
+  lineUnder,
+  titleOver,
+} from "docs/lib/compose/several";
+import { needsHeight } from "docs/lib/compose/nodes";
+import { ROWS, hasBox, inRows, spaced } from "docs/lib/compose/space";
 import { STYLESHEET, lookOf, stylesheetOf } from "docs/lib/compose/stylesheet";
 import {
   type CodeAttr,
@@ -75,6 +75,20 @@ export const COMPONENT = "CloverLayout";
 export const DEFAULT_RESOURCE =
   "https://iiif.io/api/cookbook/recipe/0009-book-1/manifest.json";
 
+/** Said of code over the docs' sample. */
+export const SAMPLE_READ =
+  "No work is named, so this code reads Clover's sample book: put the work's address in its place, or give it as `resource`.";
+
+/**
+ * Whether a layout's code would read the docs' sample, no work being given: a work given
+ * as JSON, or gathered, is not in the layout a preview hands back.
+ */
+export const overSample = (layout: Layout, tree = treeOf(layout)) =>
+  layout.resource === undefined &&
+  !layout.resources &&
+  codeOf(tree, "html", false).includes(DEFAULT_RESOURCE) &&
+  !JSON.stringify(layout).includes(DEFAULT_RESOURCE);
+
 /** React's names for HTML's own attributes. */
 const HTML_NAMES: Record<string, string> = {
   id: "id",
@@ -113,18 +127,6 @@ function attrsOf(tag: string, props: Props = {}): CodeAttr[] {
     });
   return attrs;
 }
-
-/**
- * How resources side by side are laid out, in the code and in a preview: columns as wide
- * as they fit, none narrower than 19rem, which has two of them in a conversation, and one
- * under another where there is no room for two, so nothing scrolls sideways on a narrow
- * page (WCAG 1.4.10): `xl` apart either way, each a work of its own (`space.ts`).
- */
-export const BESIDE = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 19rem), 1fr))",
-  gap: BESIDE_GAP,
-} as const;
 
 /**
  * A resource as the code reads it: by its address or an encoded content state, said where
@@ -534,7 +536,12 @@ export const saveSheet = (layout: Layout) => {
  */
 export function treeOf(asked: Layout, used = new Set<PartInfo>()): CodeTree {
   const layout = spaced(asked);
-  const tree = (resource: string, read?: Read, copy?: number) =>
+  const tree = (
+    resource: string,
+    read?: Read,
+    copy?: number,
+    layout: Layout = spaced(asked),
+  ) =>
     isViewer(layout)
       ? viewerTree(layout, resource, read)
       : composedTree(layout, resource, used, read, copy);
@@ -560,18 +567,33 @@ export function treeOf(asked: Layout, used = new Set<PartInfo>()): CodeTree {
     return { ...one, ...declared(), ...held(one.state) };
   }
   // Several to compare: the layout once for each, in a box of its own, side by side.
-  const copies = layout.resources.map((resource, index) =>
-    tree(
+  const copies = layout.resources.map((resource, index) => {
+    const copy = tree(
       resource,
       {
         written: resource,
         constant: given(resource, `resource${index + 1}`),
       },
       index + 1,
-    ),
-  );
+      spaced(eachOf(asked, index)),
+    );
+    const line = lineUnder(asked, index);
+    return line
+      ? { ...copy, nodes: [...copy.nodes, nodeOf(line, false, used)] }
+      : copy;
+  });
+  // Their title over them, and the words of a page whose works are each in a Viewer.
+  const title = titleOver(asked);
+  const over = title && nodeOf(title, false, used);
+  const worded = isViewer(asked) && (over || asked.context?.some(Boolean));
   return {
     ...copies[0],
+    ...(worded && {
+      imports: [
+        ...(copies[0].imports ?? []),
+        'import * as Clover from "@nulib/clover";',
+      ],
+    }),
     ...declared(),
     ...held(copies.flatMap((copy) => copy.state ?? [])),
     nodes: [
@@ -584,14 +606,17 @@ export function treeOf(asked: Layout, used = new Set<PartInfo>()): CodeTree {
           ...(!isViewer(layout) &&
             layout.root === false &&
             lookOf(layout)?.highContrast && { "data-high-contrast": true }),
-          style: BESIDE,
+          style: besideOf(copies.length),
         }),
-        children: copies.map((copy) => ({
-          jsx: "div",
-          html: "div",
-          attrs: inRows(layout) ? attrsOf("div", { style: ROWS }) : [],
-          children: copy.nodes,
-        })),
+        children: [
+          ...(over ? [over] : []),
+          ...copies.map((copy) => ({
+            jsx: "div",
+            html: "div",
+            attrs: inRows(layout) ? attrsOf("div", { style: ROWS }) : [],
+            children: copy.nodes,
+          })),
+        ],
       },
     ],
   };
@@ -753,6 +778,9 @@ export function compose(input: unknown, flavor: Flavor = "react"): Composed {
       ...wayOnNotes(checked.layout),
       ...pdfNotes(checked.layout),
       ...tileNotes(checked.layout),
+      ...(overSample(checked.layout)
+        ? [{ level: "note", at: "resource", says: SAMPLE_READ } as const]
+        : []),
       ...(written.css
         ? [
             {

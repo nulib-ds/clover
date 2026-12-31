@@ -7,7 +7,7 @@
 import { ModuleKind, JsxEmit, transpileModule } from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import { decodeContentState } from "../../src/core/content-state-reader";
-import { encodeContentState, planPreview, runTool } from "./engine";
+import { encodeContentState, runTool } from "./engine";
 import { MOST_ANNOTATIONS } from "./places";
 import {
   CONVERSATION_COLLECTION,
@@ -18,7 +18,6 @@ import {
   SHOWN,
   preview,
 } from "./preview";
-import { viewOf } from "./view";
 import type { ViewElement } from "./wire";
 
 const BOOK = "https://iiif.example.org/works/book/manifest.json";
@@ -105,7 +104,11 @@ const attrsSaid = (attrs: Record<string, string>) =>
   Object.fromEntries(
     Object.entries(attrs)
       // A view's number is the conversation's: the app says it over each view.
-      .filter(([name]) => !["role", "aria-label", "data-number"].includes(name))
+      .filter(
+        ([name, value]) =>
+          !["role", "aria-label", "data-number"].includes(name) &&
+          value !== "numbers-viewer",
+      )
       .map(([name, value]) => [name, decodeContentState(value) ?? value]),
   );
 const saidByView = (element: ViewElement): Said => ({
@@ -130,19 +133,19 @@ const saidByHtml = (element: Element): Said => ({
   children: [...element.children].map(saidByHtml),
 });
 
-/** A layout shown again: the view a second call would hand the app. */
-const again = (layout: unknown): Said[] => {
-  const planned = planPreview({ layout }, "", 2, "own");
-  if (!planned.ok) throw new Error(JSON.stringify(planned));
-  return viewOf(planned.plan.tree).elements.map(saidByView);
-};
+/** A layout shown again: the view a second call hands the app. */
+const again = async (layout: unknown): Promise<Said[]> =>
+  (await shown({ layout })).view.map(saidByView);
+
+/** A page's title, where what was shown had none of its own. */
+const PAGE_TITLE = "A town and its sheets";
 
 /** A layout's files, exported as the answer gives it, each by its path. */
-const exported = async (layout: unknown) => {
+const exported = async (layout: unknown, title: unknown = PAGE_TITLE) => {
   const written = (await runTool("clover_export_layout", {
     layout,
     // A page is not written without one (`titles.test.ts`).
-    title: "A town and its sheets",
+    title,
   })) as {
     ok: boolean;
     files: { path: string; content: string }[];
@@ -162,6 +165,46 @@ const pageOf = (html: string): Said[] => {
   const [title] = page.querySelectorAll('clover-label[as="h1"]');
   title?.setAttribute("as", "h2");
   return [...page.querySelector("main")!.children].map(saidByHtml);
+};
+
+/** Whether this is what is over several, across their columns: their title. */
+const isOver = ({ style }: Said) => style.includes("grid-column: 1 / -1");
+
+/** Each heading a level lower, as each of several has it under a conversation's title. */
+const lowered = (said: Said): Said => {
+  // A Viewer's title is an `h2` where nothing says otherwise.
+  const { as, "heading-level": level = said.tag === "clover-viewer" && 2 } =
+    said.attrs;
+  const [, of] = /^h([1-6])$/.exec(String(as)) ?? [];
+  return {
+    ...said,
+    attrs: {
+      ...said.attrs,
+      ...(of && { as: `h${Number(of) + 1}` }),
+      ...(level ? { "heading-level": String(Number(level) + 1) } : {}),
+    },
+    children: said.children.map(lowered),
+  };
+};
+
+/**
+ * That a page is what was shown. Several are titled together on a page, always, an `h1`
+ * over each one's `h2`; and in a conversation where the call or their work titles them, an
+ * `h2` over each one's `h3`. So what is over them is told apart, and each is held to be
+ * the same.
+ */
+const expectSame = (page: Said[], said: Said[], name = "") => {
+  const [over] = page[0].children.filter(isOver);
+  if (!over) return expect(page, name).toEqual(said);
+  expect(over.children[0].attrs, name).toMatchObject({ as: "h2" });
+  const [shownOver] = said[0].children.filter(isOver);
+  const each = ([grid]: Said[], lower: boolean) => ({
+    ...grid,
+    children: grid.children
+      .filter((child) => !isOver(child))
+      .map((child) => (lower ? lowered(child) : child)),
+  });
+  expect(each(page, Boolean(shownOver)), name).toEqual(each(said, false));
 };
 
 /** React's code, held to being JSX a bundler reads. */
@@ -211,6 +254,15 @@ const CALLS: [name: string, input: Record<string, unknown>][] = [
     "two resources, side by side",
     { resources: [BOOK, FILM], needs: ["compare"] },
   ],
+  [
+    "two resources, side by side, titled, with a line about each",
+    {
+      resources: [BOOK, FILM],
+      needs: ["compare"],
+      title: "A town, in print and on film",
+      context: ["The book, of 1896.", "The film, of 1959."],
+    },
+  ],
   ["a place", { resource: BOOK, at: PLACE }],
   ["a time", { resource: FILM, at: { time: [42, 50] } }],
   [
@@ -234,6 +286,15 @@ const CALLS: [name: string, input: Record<string, unknown>][] = [
   [
     "places in one resource, side by side",
     { resource: BOOK, compare: [{ canvas: 1 }, PLACE] },
+  ],
+  [
+    "places in one resource, side by side, titled, with a line about each",
+    {
+      resource: BOOK,
+      compare: [{ canvas: 1 }, PLACE],
+      title: "The town, before and after",
+      context: ["Before the fire.", "After it."],
+    },
   ],
   [
     "a layout given, opened at a place",
@@ -286,11 +347,14 @@ describe("the layout shown, given back to the model", () => {
     expect(answer.notes.slice(-2)).toEqual([LAYOUT_SAID, SHOWN]);
 
     // Shown again, it is the same view; exported, a page of the same elements.
-    expect(again(layout)).toEqual(said);
-    const files = await exported(layout);
-    expect(pageOf(files["index.html"])).toEqual(said);
-    // The layout's own file, given back later, shows the same again.
-    expect(again(JSON.parse(files["clover-layout.json"]))).toEqual(said);
+    expect(await again(layout)).toEqual(said);
+    const files = await exported(layout, layout.title);
+    expectSame(pageOf(files["index.html"]), said);
+    // The layout's own file, given back later, shows the same again, its title too.
+    const saved = JSON.parse(files["clover-layout.json"]);
+    if (!layout.resources || layout.title)
+      expect(await again(saved)).toEqual(said);
+    else expect(saved.title).toBe(PAGE_TITLE);
     // And as code, React's is JSX that parses, exported or composed.
     expectParses(files["CloverLayout.jsx"]);
     const composed = (await runTool("clover_compose_layout", { layout })) as {
@@ -305,6 +369,36 @@ describe("the layout shown, given back to the model", () => {
       expect(JSON.stringify(layout)).not.toMatch(/"[\w-]{120,}"/);
     // None of its publisher's words, a Canvas's address aside.
     expect(JSON.stringify(answer)).not.toMatch(/MARKED|IGNORE/);
+  });
+
+  it("is not given back where it is as the call gave it, and its page is what was shown", async () => {
+    // Each in a Viewer, titled together, with a line under one of them.
+    const layout = {
+      resources: [BOOK, FILM],
+      title: "A town, in print and on film",
+      context: [null, "The film, of 1959."],
+      viewer: {},
+    };
+    const { answer, view } = await shown({ layout });
+    expect(answer).not.toHaveProperty("layout");
+    const said = view.map(saidByView);
+    const [over, book, film] = said[0].children;
+    expect(isOver(over)).toBe(true);
+    expect(over.children[0].attrs).toEqual({ as: "h2", label: layout.title });
+    // A Viewer's own title is under that one, and a line under the Viewer it is about.
+    const viewer = { tag: "clover-viewer", attrs: { "heading-level": "3" } };
+    expect(book.children).toMatchObject([viewer]);
+    expect(film.children).toMatchObject([
+      viewer,
+      {
+        children: [
+          { tag: "clover-value", attrs: { value: layout.context[1] } },
+        ],
+      },
+    ]);
+    const files = await exported(layout, layout.title);
+    expectSame(pageOf(files["index.html"]), said);
+    expect(files["index.html"]).toContain(`<title>${layout.title}</title>`);
   });
 
   it("is said where Clover arranged it, with the resource it is over", async () => {
@@ -540,9 +634,11 @@ describe("the layout shown, given back to the model", () => {
       expect(JSON.stringify(answer), name).not.toMatch(/MARKED|IGNORE/);
       // Put back as the note says, it is what is shown.
       const whole = { ...layout, ...put };
-      expect(again(whole), name).toEqual(view.map(saidByView));
-      expect(pageOf((await exported(whole))["index.html"]), name).toEqual(
+      expect(await again(whole), name).toEqual(view.map(saidByView));
+      expectSame(
+        pageOf((await exported(whole))["index.html"]),
         view.map(saidByView),
+        name,
       );
     }
   });
@@ -569,9 +665,9 @@ describe("the layout shown, given back to the model", () => {
     expect(JSON.stringify(answer)).not.toMatch(/MARKED|IGNORE/);
     const made = JSON.parse(view[0].attrs!["iiif-content"]);
     expect(made.id).toBe(CONVERSATION_COLLECTION);
-    expect(again({ ...(answer.layout as object), resource: made })).toEqual(
-      view.map(saidByView),
-    );
+    expect(
+      await again({ ...(answer.layout as object), resource: made }),
+    ).toEqual(view.map(saidByView));
   });
 
   it("never says a Canvas's id that is no web address, which would be its publisher's words", async () => {

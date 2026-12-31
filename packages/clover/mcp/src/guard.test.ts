@@ -481,6 +481,12 @@ describe("a guarded fetch", () => {
     expect(headers).not.toHaveProperty("authorization");
     expect(headers).not.toHaveProperty("referer");
     expect(headers).not.toHaveProperty("origin");
+    // But the site a page would ask from, where that is what is asked about (`closed.ts`).
+    await guardedFetch({ allow: [origin] })(`${origin}/manifest.json`, {
+      headers: { origin: "https://example.org", cookie: "session=secret" },
+    });
+    expect(asked[1].headers.origin).toBe("https://example.org");
+    expect(asked[1].headers).not.toHaveProperty("cookie");
   });
 
   it("asks for the types its caller names, and sends on nothing else of the caller's", async () => {

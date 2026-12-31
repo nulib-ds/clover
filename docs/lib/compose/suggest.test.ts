@@ -85,6 +85,11 @@ const split = (
 
 /** The work's title, a heading, over what else a layout shows. */
 const TITLE = { part: "Label", props: { as: "h2" } };
+/** What each of several is: its Body, its controls under one button, and its credit. */
+const EACH = [
+  { part: "Body", props: { collapseControls: "always" } },
+  { part: "RequiredStatement" },
+];
 
 /** A suggestion that matched, which must hold. */
 function suggested(needs: string[]) {
@@ -657,7 +662,7 @@ describe("suggest", () => {
       // In the shape comparing takes: two samples, for the addresses chosen to replace.
       expect(layout, need).toEqual({
         resources: PAIR,
-        parts: [TITLE, { part: "Body" }],
+        parts: [TITLE, ...EACH],
       });
       expect(checkLayout(layout).ok, need).toBe(true);
       expect(notes, need).toContainEqual(
@@ -780,7 +785,7 @@ describe("suggest", () => {
     expect(handled.every((each) => each.capability)).toBe(true);
     expect(layout).toEqual({
       resources: PAIR,
-      parts: [TITLE, { part: "Body" }],
+      parts: [TITLE, ...EACH],
     });
     expect(checkLayout(layout).ok).toBe(true);
   });
@@ -1200,6 +1205,13 @@ describe("suggest", () => {
       ["visitors share their own photographs", "contributions"],
       ["auto-generated captions", "transcribing"],
       ["speech to text", "transcribing"],
+      ["let visitors annotate the paintings", "annotating"],
+      ["students can annotate it themselves", "annotating"],
+      ["visitors add their own annotations", "annotating"],
+      ["save annotations", "annotating"],
+      ["an annotation editor", "annotating"],
+      ["play it slower", "speed"],
+      ["slow motion", "speed"],
     ] as const) {
       const result = suggest({ needs: [need] });
       // Alone, nothing handles it, so nothing is laid out.
@@ -1211,6 +1223,12 @@ describe("suggest", () => {
     expect(named("timeline")).toEqual(["audio"]);
     expect(named("a timeline for the recording")).toEqual(["audio"]);
     expect(named("the comments on this page")).toEqual(["annotations"]);
+    // Annotating it is for the assistant, whoever is in the picture.
+    for (const need of [
+      "annotate the people in this photograph",
+      "annotate the painting",
+    ])
+      expect(named(need), need).toContain("annotations");
     // What Clover has is still given, beside what it has not.
     const mixed = suggested(["a timeline of his life beside a map"]);
     expect(mixed.handled.map((each) => each.capability)).toEqual(["maps"]);
@@ -1290,12 +1308,13 @@ describe("suggest", () => {
       resources: PAIR,
       parts: [
         TITLE,
-        { part: "Body" },
+        EACH[0],
         {
           element: "div",
           props: { style: { maxHeight: "24rem", overflowY: "auto" } },
           children: [{ part: "Annotations" }],
         },
+        EACH[1],
       ],
     });
     expect(checkLayout(layout).ok).toBe(true);
@@ -1566,14 +1585,30 @@ describe("suggest", () => {
   });
 
   it("adds what was asked for to what a resource has", () => {
-    const result = suggest({ needs: ["map"] }, read("paged"));
-    if (!result.ok || !("handled" in result)) throw new Error("no suggestion");
+    const result = answer(["map"], read("navplace"));
     if (!result.layout || isViewer(result.layout)) throw new Error("no parts");
     // The Map apart from the Panel, which shows one only where its `sections` name it.
     expect(result.layout.parts).toEqual([
       TITLE,
-      split([{ part: "Panel" }, { part: "Map" }], true),
+      split([{ part: "Panel" }, { part: "Map" }]),
     ]);
+  });
+
+  it("says what a resource has nothing for, and lays out nothing for it", () => {
+    const result = answer(["map", "annotations"], read("paged"));
+    expect(result.unmet).toEqual([
+      { need: "map", says: "It has no navPlace or georeferencing." },
+    ]);
+    expect(result.handled.map(({ need }) => need)).toEqual(["annotations"]);
+    expect(JSON.stringify(result.layout)).not.toContain('"Map"');
+    // The part is still told of, for a resource that has some.
+    expect(result.parts?.map(({ name }) => name)).toContain("Map");
+    // What no resource has is for whoever asks to give, so it is answered as ever.
+    for (const need of ["compare", "an introduction of our own", "facets"]) {
+      const theirs = answer([need], read("paged"));
+      expect(theirs, need).not.toHaveProperty("unmet");
+      expect(theirs.handled.length, need).toBeGreaterThan(0);
+    }
   });
 
   it("opens the Panel on what was asked for, never placing it twice", () => {

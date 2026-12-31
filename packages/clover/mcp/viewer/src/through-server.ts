@@ -334,6 +334,50 @@ const orGone = <T>(promise: Promise<T>, signal: AbortSignal): Promise<T> =>
   });
 
 /**
+ * The most of a file asked for at once, where one answer does not hold it whole: a size
+ * three divides, so each part's base64 ends clean and the parts' text joined is the file's.
+ */
+export const FILE_PART = 3 * 1024 * 1024;
+
+/** The most of a file read in parts: a photograph as it was scanned, or a model. */
+export const MOST_IN_PARTS = 64 * 1024 * 1024;
+
+/**
+ * A whole file, a part after another. One answer of a large file ended a connection over
+ * stdio, and every call after it failed: the client lets go of a message past 10 MiB
+ * (2026-12-30: a photograph of 8.6 MB, a report of 12.5). Refused as `large`, as before,
+ * where the file is past `MOST_IN_PARTS`, or its site does not give it in parts.
+ */
+const inParts = async (
+  asks: Asks,
+  address: string,
+  { accept, signal }: { accept?: string | null; signal?: AbortSignal | null },
+): Promise<Passed> => {
+  const parts: string[] = [];
+  let first: Passed | undefined;
+  let of = FILE_PART;
+  for (let from = 0; from < of; from += FILE_PART) {
+    const last = Math.min(from + FILE_PART, first ? of : FILE_PART) - 1;
+    const part = await asks(address, { accept, range: [from, last], signal });
+    const total = Number(part.of);
+    if (part.status !== 206 || part.from !== from || !part.blob || !total)
+      throw new NotPassed("large");
+    if (total > MOST_IN_PARTS || (first && total !== of))
+      throw new NotPassed("large");
+    first ??= part;
+    of = total;
+    // Joined as text, so each is just as long as what was asked for.
+    if (part.blob.length !== Math.ceil(Math.min(FILE_PART, of - from) / 3) * 4)
+      throw new NotPassed("large");
+    parts.push(part.blob);
+  }
+  const whole: Passed = { ...first!, status: 200 };
+  delete whole.from;
+  delete whole.of;
+  return { ...whole, blob: parts.join("") };
+};
+
+/**
  * Asks the server, through `reads`, as a site asks to be read: a few addresses at a
  * time in all (`atOnce`), and of each site two at once to start (`SITE_AT_ONCE`), more
  * as it keeps answering. A site that answers that it is asked too often is asked one at
@@ -476,7 +520,7 @@ export const serverAsks = (reads: Reads, atOnce = MOST_AT_ONCE): Asks => {
       : passed;
   };
 
-  return async (address, { accept, range, signal, most } = {}) => {
+  const asks: Asks = async (address, { accept, range, signal, most } = {}) => {
     signal?.throwIfAborted();
     const uri = webUri({ address, accept: accept ?? undefined, range });
     let shared = sharing.get(uri);
@@ -509,6 +553,17 @@ export const serverAsks = (reads: Reads, atOnce = MOST_AT_ONCE): Asks => {
         if (sharing.get(uri) === held) sharing.delete(uri);
         held.controller.abort(signal.reason);
       }
+    }
+  };
+
+  // A file larger than one answer holds is asked for again, in parts.
+  return async (address, init = {}) => {
+    try {
+      return await asks(address, init);
+    } catch (error) {
+      if (init.range || !(error instanceof NotPassed) || error.why !== "large")
+        throw error;
+      return inParts(asks, address, init);
     }
   };
 };

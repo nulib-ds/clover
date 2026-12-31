@@ -152,14 +152,27 @@ test("keeps the tools as the reader moves through the docs", async ({
   expect(registered).toEqual({ now: 4, ever: 4 });
 });
 
-test("exports a layout as files, from the page's own engine", async ({
+test("exports a layout as files, from the page's own engine, and none with no work named", async ({
   page,
+  baseURL,
 }) => {
   await open(page, "/docs/composing");
-  const exported = (await call(page, "clover_export_layout", {
+  const layout = {
     parts: [{ part: "Label" }, { part: "Body" }],
     formats: ["react", "html"],
     title: "A page",
+  };
+  const refused = await call(page, "clover_export_layout", layout);
+  expect(refused.ok).toBe(false);
+  expect(refused).not.toHaveProperty("files");
+  expect((refused.issues as unknown[])[0]).toEqual({
+    level: "error",
+    at: "resource",
+    says: expect.stringMatching(/^No work is named/),
+  });
+  const exported = (await call(page, "clover_export_layout", {
+    ...layout,
+    resource: `${baseURL}/mocks/paged/manifest.json`,
   })) as { ok: boolean; files: { path: string; content: string }[] };
   expect(exported.ok).toBe(true);
   expect(exported.files.map(({ path }) => path)).toEqual([
@@ -451,7 +464,11 @@ test("answers a research tool's needs with Clover's parts, what is the page's, a
   expect(found).not.toContain("image");
   expect(said.layout).toMatchObject({
     resources: layout.resources,
-    parts: [{ part: "Label" }, { part: "Body" }],
+    parts: [
+      { part: "Label" },
+      { part: "Body", props: { collapseControls: "always" } },
+      { part: "RequiredStatement" },
+    ],
   });
 });
 

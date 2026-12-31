@@ -385,9 +385,13 @@ export const readWeb = async (
     // or more than one answer holds: then only the part asked for is passed on.
     // What is judged a page is the answer read, where a redirect led the read too, and
     // a part asked for, or answered, is judged by its type alone.
+    /*
+     * A whole file is answered whole only where the connection holds it: a larger one is
+     * refused as such, and the app asks for it again in parts (`inParts`).
+     */
     const bytes = await bytesOf(
       response,
-      most,
+      wholes && !range ? Math.min(most, wholes.holds) : most,
       Boolean(range) || response.status === 206,
     );
     if (bytes === "large") return answered({ refused: "large" });

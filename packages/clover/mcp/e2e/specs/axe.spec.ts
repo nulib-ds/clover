@@ -170,6 +170,38 @@ const PAGED_TITLE =
 const PLACES = ["1 / 2", "2 / 2"];
 const PREVIEWS: State[] = [
   {
+    name: "two works compared, with a title and a line about each",
+    asked: {
+      preview: {
+        resources: [LOCAL_BOOK, LOCAL_SECOND],
+        title: "Two books, opened from either side",
+        context: ["Read from the left.", "Read from the right."],
+      },
+    },
+    ready: async (page) => {
+      await titled("Two books, opened from either side")(page);
+      await expect(app(page).getByText("Read from the right.")).toBeVisible();
+    },
+  },
+  {
+    name: "what an answer says, under its picture on a phone",
+    asked: {
+      preview: {
+        resource: LOCAL_BOOK,
+        annotations: [{ text: "Start here: the cover.", canvas: 1 }],
+      },
+      width: 390,
+    },
+    ready: async (page) => {
+      await titled(BOOK_TITLE)(page);
+      await expect(
+        app(page).locator(".clover-annotations-text", {
+          hasText: "Start here: the cover.",
+        }),
+      ).toBeVisible();
+    },
+  },
+  {
     name: "the Viewer in the Document template",
     asked: {
       preview: {
@@ -465,7 +497,10 @@ const PREVIEWS: State[] = [
     },
     ready: async (page) => {
       await shown(page);
-      await expect(app(page).getByText(ANNOTATED).first()).toBeVisible();
+      // In its list, under the picture: its words over what it marks wait to be asked for.
+      await expect(
+        app(page).locator(".clover-annotations-text", { hasText: ANNOTATED }),
+      ).toBeVisible();
     },
   },
   {

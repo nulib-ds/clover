@@ -208,18 +208,26 @@ describe("planPreview", () => {
       layout: {
         resources: pair,
         // Each titled by a heading, a level under the page's title.
-        parts: [{ part: "Label", props: { as: "h2" } }, { part: "Body" }],
+        parts: [
+          { part: "Label", props: { as: "h2" } },
+          { part: "Body", props: { collapseControls: "always" } },
+          { part: "RequiredStatement" },
+        ],
       },
       address: pair[0],
       addresses: pair,
-      shows: "Label and Body, for 2 resources side by side",
+      shows: "Label, Body and RequiredStatement, for 2 resources side by side",
     });
     // Under a heading of the page's, a level below it.
     const under = planPreview({ capability: "compare" }, "/docs/composing", 4);
     expect(under).toMatchObject({
       plan: {
         layout: {
-          parts: [{ part: "Label", props: { as: "h4" } }, { part: "Body" }],
+          parts: [
+            { part: "Label", props: { as: "h4" } },
+            { part: "Body" },
+            { part: "RequiredStatement" },
+          ],
         },
       },
     });

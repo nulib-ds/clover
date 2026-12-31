@@ -52,10 +52,35 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   It is 0.1 kB more, gzipped, at the most, of any page with a view. Budgets raised to the
   next 50 B over what is measured (`build/size-budget.json`), among them, to first view,
-  `Pdf` 59,300 B gzip, the Default template 110,000, Document 118,850 and the Gallery
-  58,800.
+  `Pdf` 59,300 B gzip, the Default template 110,000, Document 118,900, the Gallery 58,800
+  and a `Canvas` 56,100.
+
+- **Works side by side have a title and a line about each, in Clover MCP.** Give
+  `clover_preview_layout`, or a layout of several `resources`, a `title` ("Homer's women by
+  the sea") and `context`, a list with a line for each: who made it, when, and why it is
+  there. The title is the heading over them, a page's `h1` when exported, and each line is
+  under its picture. Places to `compare` take both, and so does a gallery of more than four.
+  Until now a title for two to four was left out.
+- **An assistant knows what is on screen.** Clover MCP's app tells it which Canvas is in
+  view and which page it faces in a book, the region or the time, the annotation picked, and
+  how many results a search found or that it found none. "Read me this page" and "what is
+  this?" have an answer.
+- **An export says which site would refuse its page.** `clover_export_layout` asks each
+  resource's site whether another site's page may read it, and names one that says no. A
+  page over it opened on "Error loading resource." with nothing to warn you.
 
 ### Changed
+
+- **On a phone, a layout from Clover's tools has its words under the picture.** The
+  annotations, a search's results, the contents, a transcript, the record and its credit
+  were behind the panel's button. They are under the picture now where the two do not fit
+  side by side, a long list in a box that scrolls. It is in the stylesheet of the layouts
+  `clover_preview_layout`, `clover_compose_layout` and `clover_export_layout` write; `Split`
+  itself is unchanged. To keep a pane behind its button, give its `SplitPane` a `float` of
+  `auto`.
+- **`clover_export_layout` writes no page or code with no resource named.** It wrote them
+  over the sample book from Clover's docs, without saying so. Give the layout its `resource`
+  or `resources`: an assistant that showed one as JSON puts it back first.
 
 - **An annotation's text over a Canvas matches the buttons there.** Its popover, at the
   annotation's box or at its mark on a recording's seek bar, is on the controls' own fill
@@ -82,14 +107,22 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   file whole and, with a `Range` header, for parts of it, each with an `Accept` that names
   `application/pdf`. One that passes no `Range` on still works: the PDF then shows once the
   whole file has come.
-- **The page Clover MCP loads in a conversation is 16 kB smaller**, gzipped: 1,115 kB. PDF.js
+- **The page Clover MCP loads in a conversation is 13 kB smaller**, gzipped: 1,117 kB. PDF.js
   comes after it, from the server, as a PDF is first shown. A server that keeps to a budget
   of its own for what `CloverUIResource` answers with has that much more room. The page's
-  budget is 1,116,000 B, from 1,131,000 (`mcp/build/size-budget.json`), and, for what shows
-  a PDF, the command's is 336,000 B and the hosted service's 329,000 B.
+  budget is 1,118,000 B, from 1,131,000 (`mcp/build/size-budget.json`), and, for what is
+  added and fixed here, the command's is 341,000 B, from 331,000, and the hosted service's
+  335,000 B, from 324,000.
 
 ### Fixed
 
+- **TypeScript knows `Clover.Map`.** With `import * as Clover from "@nulib/clover"`, or
+  `import { Map }`, it said that `Map` does not exist, though the map worked. Only
+  `@nulib/clover/map` had its type. If you added a cast or a `@ts-expect-error` for it, take
+  it out.
+- **A picture from a site with no CORS header has an empty `alt`.** The Canvas shows one in
+  an `img` of its own, which had no `alt`, so a screen reader could read its file's name
+  after the view's own (WCAG 1.1.1). Nothing to change.
 - **A film's captions stay clear of the labels over its seek bar.** Pointed at or pressed,
   an annotation's mark on the seek bar opened its label over the captions, and over the
   very words it repeats (nulib-ds/clover#573). The captions stay above it now, as they do
@@ -120,11 +153,6 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Nothing to change.
 - **A PDF's scanned pages show in Firefox in a frame whose policy lets no WebAssembly run.**
   Pictures packed as JBIG2 or JPEG 2000 were left out there.
-- **A large film, recording or PDF no longer ends an assistant's connection to
-  `clover mcp`.** Some sites give a file only whole, whatever part of it is asked for. One
-  of about 8 to 16 MB was passed on in a single message, longer than an app that starts
-  Clover's server itself takes, so the app hung up, and nothing asked after it in the
-  conversation was answered. It is passed on in parts now. Nothing to change.
 - **`clover mcp` no longer warns of a possible leak** (`MaxListenersExceededWarning`) when
   several views in a conversation ask it for things at once.
 - **A page that holds the Canvas itself is asked only for another.** Where `canvasId` is
@@ -132,6 +160,18 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   chapter, a transcript's line or another place on it was chosen. A site that adds each call
   to the browser's history had the same Canvas in it over and over, so Back seemed to do
   nothing. Nothing to change.
+- **A large file no longer ends Clover MCP's connection.** Over stdio, as in Claude Desktop
+  and Claude Code, a photograph of more than about 7.8 MB closed it, and every tool failed
+  until a restart. A 3D model of more than 16 MB could not be shown anywhere. A
+  file of up to 64 MB comes in parts now, and so does a film, a recording or a PDF of up to
+  16 MB whose site gives it only whole, which closed the connection too. Nothing to change.
+- **Clover MCP says what it cannot do.** `clover_suggest_layout` answered that a need was
+  handled when Clover has nothing for it (visitors annotating a work, saving annotations,
+  slower playback) or when the work has none of what was asked for (a map, where it names no
+  place). The first is under `unknown` and the second under `unmet`, each with why, and the
+  layout leaves out a part with nothing to show.
+- **The controls no longer cover works side by side.** In a layout Clover MCP fits to two to
+  four, each picture has one button that opens them, and each its credit under it.
 
 ## [4.18.1] - 2026-12-28
 

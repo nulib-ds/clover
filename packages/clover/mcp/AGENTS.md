@@ -225,7 +225,7 @@ viewer app is Clover's Viewer, so Clover's rules hold in it (`packages/clover/AG
   shown where the host does neither, so no control does nothing.
 - **A layout in a conversation is held to it as every example is** (the plan's rule;
   `preview.spec.ts`, and `PREVIEWS` in `axe.spec.ts`, in both palettes). Several side by
-  side go one under the other where the frame is narrow (the engine's `BESIDE` grid;
+  side go one under the other where the frame is narrow (the engine's `besideOf` grid;
   1.4.10), with nothing to scroll sideways at 320 pixels. Each is told from the next:
   resources by a title each (the engine's `TITLE_EACH` note, where a layout gives none),
   and every view numbered by its place among them, "1 / 2" (1.3.1, 4.1.2), places in
@@ -287,7 +287,8 @@ annotations made with one, an exported page, and any set, group or view to come.
 nothing of what is shown, so none is a title here.
 
 - **The call titles what it puts together** (`title`, of `clover_preview_layout` as of
-  `clover_export_layout`): more than four resources, or its annotations. As text, or as
+  `clover_export_layout`, and of a layout): several resources, places to compare, or its
+  annotations. As text, or as
   a language map, as IIIF writes a label, where its language is to be known. It goes with
   the layout given back, so an export of it titles its page so.
   The Viewer shows an annotations page's title over the walk through it, and the answer
@@ -299,6 +300,19 @@ nothing of what is shown, so none is a title here.
   The Water Fan +6", a figure, which is in no language. A note asks for a better one. An
   annotations page is never titled by its resource's label: the answer gives that page
   back, and would hold a publisher's words unmarked ("Structure only").
+- **Works side by side have one title over them, and a line about each** (`title`,
+  `context`; `docs/lib/compose/several.ts`, 2026-12-30, after Mat's "I'd like more
+  narrative context for these in the future. why are these four slides here?"). Until then
+  a title given with two to four was left out, and nothing said why each was there. The
+  title is a heading across their columns, an `h2` in a conversation and a page's `h1`,
+  each work's own a level under it (WCAG 1.3.1), and `context` a line under each view, or
+  a member's `summary` where more than four are one Collection. A call over several with no
+  `context` is told so (`NO_CONTEXT`), and one over a single resource that what it says goes
+  in `annotations` (`CONTEXT_LEFT`).
+- **Places in one work are under that work's own label where the call gives no title**, in
+  the view alone (`TITLED_BY_WORK`, `preview.ts`): the label is a publisher's words, so
+  neither the layout given back, nor its code, nor the answer holds it. The note says to
+  give a title. Shown again from that layout, the view has it again.
 - **An exported page has a title or is not written** (`NO_TITLE`, `export.ts`; WCAG
   2.4.2): the call's, else its heading's, where the layout writes that itself. It was
   "Clover" until then.
@@ -347,9 +361,10 @@ holds the rule: a new thing Clover MCP titles gets its case there.
   Clover's elements, the Viewer and every part, then the app), `src/app.ts` (the app,
   around an MCP Apps SDK `App`, which a test hands it as a stand-in), `src/elements.ts`
   (a view built as elements), `src/displayed.ts` (which work is on screen, and who put
-  it there), `src/through-server.ts` (what the page may not load, asked of its server),
-  `src/pdfs.ts` (a PDF's file, asked for so a part at a time), `src/own-files.ts` (what
-  reads one, which the page does not hold) and `src/viewer.css`.
+  it there), `src/place.ts` (where in it the person is), `src/through-server.ts` (what the
+  page may not load, asked of its server), `src/pdfs.ts` (a PDF's file, asked for so a part
+  at a time), `src/own-files.ts` (what reads one, which the page does not hold) and
+  `src/viewer.css`.
 - `examples/local-server/`, an example server: `server.ts` (`createLocalServer`, two
   tools, an allow-list of origins, `CLOVER_ALLOWED_ORIGINS`), `index.ts` (it over stdio,
   built as `dist/mcp/local-server.mjs`) and `bin/run.sh`. It imports the library by its
@@ -363,8 +378,9 @@ holds the rule: a new thing Clover MCP titles gets its case there.
   layout as the elements the app builds, and the address the app asks the server for the
   web by), `src/web.ts` (the web, read for the app), `src/viewer-files.ts` (and those of the
   app's own files that its page does not hold), `src/skills.ts` (the skills it comes
-  with, their text `src/skills.generated.ts`) and `src/engine.ts`, the one module of the
-  package that imports the docs. None of them is part of the library:
+  with, their text `src/skills.generated.ts`), `src/closed.ts` (whether a page may read a
+  work's record, asked for an export) and `src/engine.ts`, the one module of the package
+  that imports the docs. None of them is part of the library:
   `src/index.ts` exports nothing of the server, and a call that registers the tools in a
   server of someone's own, which the plan names, is an addition to the API, put to Mat
   first.
@@ -481,6 +497,20 @@ holds the rule: a new thing Clover MCP titles gets its case there.
   which labels a resource's values as retrieved data, not instructions. A host keeps the
   last thing it was told, so once nothing is displayed after a work was (the next
   result on its way), that is told too (`NOTHING_DISPLAYED`).
+- **It says where in the work the person is** (`viewer/src/place.ts`, 2026-12-30: "read me
+  this page" had no answer, as the assistant knew only which work it had shown). After the
+  work's own lines: the Canvas in view, by its label and its place among the others, and the
+  page facing it in a book (`facing`: a content state names one of a spread's two, so a book
+  opened at its frontispiece was said to be at its title page), the region, unless it is the
+  whole Canvas, or the time, the annotation picked, in its own words (`MOST_WORDS`, 280
+  characters), and what a search found, or that it found nothing. The place and the search
+  come from the Root's or the Viewer's own events. The annotation is read from the page, as
+  Clover marks it in its list and over its Canvas (`pickedIn`): no event of a Root's or a
+  Viewer's tells of a pick, only a `clover-canvas` of its own (`clover-annotation-select`),
+  and unit tests that made that event themselves passed while nobody was ever told, so the
+  browser suite holds it. All of it is told once a move has settled (`PLACE_SETTLES`), and,
+  being a resource's words, is under the note that says so. A work of one Canvas has none
+  named.
 - **A Collection's members are named where the model asks, and counted otherwise**
   (2026-12-21; `state`, `app.ts`, `withoutMembers`, `src/iiif.ts`). The Gallery's grid is
   displayed again each time its lightbox closes, and the app tells the conversation so
@@ -655,7 +685,8 @@ tool, `clover_preview_layout`, is the next section's.
   to export React code, Web Components, HTML, CSS, JS, and JSON. the there should be
   download features"), and a fifth is his call.
 - **An export's files are listed in the viewer app.** `clover_export_layout` is the
-  engine's (`docs/lib/compose/export.ts`), answered as the others are, but registered
+  engine's (`docs/lib/compose/export.ts`), answered as the others are, with what `closed.ts`
+  adds (below), but registered
   through the app (`app.registerTool`, `EXPORT_TOOL`, `server.ts`), its answer in the
   result's structured content too (`exportResult`, `result.ts`), so a host that shows
   MCP Apps shows the files in the conversation (`viewer/src/files.ts`): each by its
@@ -691,6 +722,24 @@ tool, `clover_preview_layout`, is the next section's.
   page of ten Canvases, each with a sentence, a credit, a place and an annotation, gives
   `index.html` and `clover-layout.json` in 48,159 characters, where it was refused at
   113,075; 21 such Canvases fit, where 8 did.
+- **An export with no work is refused** (`NO_WORK`, `export.ts`; 2026-12-30). The layout
+  given back leaves out a work given as JSON, and an assistant that exported it as it was
+  got a page over the docs' sample book, with nothing to say so. `json` alone is still
+  written, as it holds the layout as it is, and `clover_compose_layout` writes its code
+  with a note (`SAMPLE_READ`), as a developer may put the address in.
+- **An export says which work's site keeps its record to itself** (`closedSaid`,
+  `src/closed.ts`; 2026-12-30). A conversation shows a record the server read; a page has no
+  server, and a browser gives it only what the site lets others read. So each work a page
+  reads as it opens (`worksRead`, `docs/lib/compose/export.ts`: one named by its address, by
+  a content state or in a part of its own, and, in what is given whole, a Collection's
+  members and the Manifest that annotations are on) is asked for as a page on another site
+  asks, for six seconds at the most (`CLOSED_WAIT`), one work a site, as a site's rule is
+  for all of them. One whose answer does not let that page read it is named in a note. The
+  guarded `fetch` sends that page's `Origin` on, the only call of the server's that names
+  one: Wellcome Collection's site says it lets others read only to a request that does, and
+  was said to be closed until then. A site that did not answer is not guessed at. It is why the export's `openWorldHint` is true. It cannot see a site that
+  answers a server and stops a browser, as the Art Institute of Chicago's bot check did, so
+  `index.html`'s `about` asks for the page to be opened once where it will be (`OPEN_ONCE`).
 - **A build describes the Clover it is part of**: the engine is bundled from source,
   with Clover's element specs and `sizes.json`, as the package is built. `CLOVER_VERSION`
   is the package's version at the build, the server's own (its name to a client, its
@@ -718,7 +767,8 @@ tool, `clover_preview_layout`, is the next section's.
   (`previewTakes`), so one added there is taken with no more.
 - **Annotations**: `readOnlyHint` as the docs define it, and `openWorldHint` where the
   docs mark a tool `untrustedContentHint`, its nearest in MCP: such a tool reads a
-  resource from wherever it is.
+  resource from wherever it is. An export's is true too, as it asks each work's site
+  whether a page may read it (`closed.ts`).
 - **Its instructions** (`instructions()`), which a host may give its model before a tool
   is called, say what Clover is, the order the tools go in, what shows IIIF content in
   the conversation, a resource published or one the model makes or reshapes as JSON
@@ -1232,9 +1282,10 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   2026-12-23, when `Passage`, the stylesheet a layout wears and the window a story scrolls
   in took it from `main`'s 1,071.4 kB to 1,080.0 kB, and 1,129,000 B on 2026-12-26, when
   what Clover has of its own for a painted PDF and for Print, and the faults mended with
-  them, took it to 1,127.3 kB, PDF.js left out; and 1,116,000 B on 2026-12-30, down from
-  the 1,131,000 B a PDF's seek bar had taken it to, when its modules' names lost their
-  hashes and it came to 1,115.2 kB, what shows a PDF in it), held by
+  them, took it to 1,127.3 kB, PDF.js left out; 1,131,000 B with a PDF's seek bar, and
+  1,134,000 B on 2026-12-30 with where in a work someone is; and 1,118,000 B on 2026-12-31,
+  when its modules' names lost their hashes and it came to 1,117.3 kB, what shows a PDF in
+  it), held by
   `npm run test:build`, with room for Clover's own growth: it is there to catch a second
   copy of something, or a new dependency. `node build/sizes.mjs` lists what the page is
   made of.
@@ -1382,11 +1433,19 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   332,185 B and 325,468 B, and their budgets to 333,000 B and 326,000 B.
   Answers laid out beside their images (the same day) took them to 332,912 B and
   326,172 B, and their budgets to 334,000 B and 327,000 B.
-  A PDF shown in a conversation (the same day) added some 2.5 kB to each: its page as a
-  place some 0.8 kB (`places.ts`, `preview.ts`), PDF.js's files given to the app some 0.8
-  kB (`viewer-files.ts`, `server.ts`, `wire.ts`, `record.ts`), a file that comes only whole
-  0.6 kB (`web.ts`), and what a web page needs to show one 0.3 kB (`layout.ts`): 335,498 B
-  and 328,753 B, and their budgets are 336,000 B and 329,000 B.
+  Seven faults put right (the same day) took them to 338,392 B and 331,619 B, and their
+  budgets to 339,000 B and 332,000 B: a title and a line about each of several works
+  1.1 kB (`several.ts`), a work's site asked whether a page may read it 0.7 kB
+  (`closed.ts`), what the preview takes and says of both 0.6 kB, a layout's checks 0.5 kB,
+  a file in parts 0.3 kB (`web.ts`), and what Clover has nothing for, what a work has none
+  of, and words under the picture the rest. The page took 2.4 kB more (`place.ts`, with
+  Clover's rule for a book's spreads, and `through-server.ts`), 1,133,074 B, and its budget
+  is 1,134,000 B.
+  A PDF shown in a conversation (2026-12-31) took them to 340,781 B and 334,034 B, some 2.4
+  kB each, and their budgets to 341,000 B and 335,000 B: its page as a place (`places.ts`,
+  `preview.ts`), PDF.js's files given to the app (`viewer-files.ts`, `server.ts`, `wire.ts`,
+  `record.ts`), and what a web page needs to show one (`layout.ts`). The page went to
+  1,117,288 B ("Build"), and its budget is 1,118,000 B.
   Measured on 2026-12-13 on Node 24, as Lambda runs it, it loads in 42 ms, and the most
   one request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB,
   which the function's 1,024 MB holds.
@@ -1528,8 +1587,10 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   one of Clover's fixtures as the host serves it (`/iiif/`, `LOCAL`), and what the frame
   asks for besides is routed. Held there: the Viewer in each template, a layout's parts
   one under the next, the page's own elements around them with the style a layout gives
-  one, resources and places side by side and stacked at 320 pixels, an annotation
-  picked with its words on the Body, a video opened at an annotation's time, the
+  one, resources and places side by side and stacked at 320 pixels, several works under
+  one title with a line about each, what sits beside the Body under it at 320 pixels, an
+  annotation picked with its words on the Body, what the conversation is told of the
+  Canvas in view, the annotation picked and a search, a video opened at an annotation's time, the
   keyboard through two views, nothing left moving by the clock where the system asks
   for less motion (a list's shade at its end goes by its scroll, so it is not counted),
   the Map component under the specification's policy, what does not hold showing
@@ -1773,6 +1834,15 @@ that tool: "Yes, add it").
   Clover a response that says where it came from (`Response.url`), as the web's own
   does: a playlist names its parts against it. A refusal never says how to allow an
   origin: that is said to whoever runs the server, never to a page.
+- **A large file comes in parts where one answer does not hold it** (2026-12-30: a
+  photograph of 8.6 MB ended the connection over stdio, and every call after it failed). A
+  client lets go of a message past 10 MiB over stdio, so the command says what an answer
+  holds there (`MOST_OVER_STDIO`, 7 MiB, which is 9.8 as base64; the server's `holds`), and
+  refuses a longer one as `large`. The app then asks for the file in parts of 3 MiB and
+  joins them (`inParts`, `viewer/src/through-server.ts`), up to 64 MiB (`MOST_IN_PARTS`),
+  over stdio and HTTP alike. Of a site that gives a file only whole, the server reads it
+  once and cuts the parts itself (`wholeFiles`, `web.ts`: eight files at the most, a minute
+  each), as its own answer holds no more. A file past either limit is refused as before.
 - **Only for a client that shows MCP Apps** (`showsApps`, `WEB_FOR_APPS`): any other is
   refused the read, so an agent with no app is given no reader of the web.
 - **Never a web page** (Mat, 2026-12-14: "Yes, make them", put to him as the reader,
@@ -1900,9 +1970,8 @@ that tool: "Yes, add it").
     a site that gives parts answers (206, `from` and `of`), and kept in memory a minute from
     the last part asked of it, eight such files at once at the most, so its site is asked
     for it once.
-  - It is every file the app asks for in parts: a PDF, a `Video` and a `Sound`. One asked
-    for whole, an image or a model, is not held to it, and past about 7.8 MB still ends that
-    connection ("Waiting on him from 2026-12-30").
+  - It is every file the app asks for in parts: a PDF, a `Video` and a `Sound`, and an image
+    or a model once it has been refused whole ("A large file comes in parts", above).
   - Nor is the hosted server, which passes such a file on whole, as over any HTTP, and
     keeps nothing from one request to the next. A bridge that gives its answers to a client
     over stdio (`mcp-remote`) may end that connection the same way. Not tried.
@@ -2096,9 +2165,19 @@ to search a resource for) and `resources` (several), and, with no `layout`, fits
   instructions and the composing skill ask for the same. Two limits are the parts' own, and
   Mat's to change: `Annotations` lists a work's own under each Canvas before those added,
   with nothing to say whose each is, so the first of these is picked and in sight, but not
-  first; and where the two do not fit, as on a phone, the pane waits behind its toggle, so
-  what is said of a whole image, or of a PDF's page, is out of sight there, where what is
-  said of a region is on the picture.
+  first.
+- **On a phone, what is read goes under the picture** (2026-12-30: the annotations, a
+  search's results, the record and its credit were behind the panel's button there, in the
+  conversation and on exported pages, with nothing on the page to say so). It is these
+  layouts' own rule, not the Split's, which floats a pane that does not fit, or hides it
+  behind its toggle, by Mat's decision of 2026-12-04 ("stacking shold not be a thing.
+  neither should a split that disappears completely"). `Split` is as it was: a pane after
+  the view that holds only what is read, with no `float` of its own (`readUnder`,
+  `docs/lib/compose/nodes.ts`), is given `float="never"` and its layout's stylesheet makes a
+  column of a row that is too narrow (`UNDER_CLASS`, `src/sheet.ts`), a long list in a box
+  of 24rem that scrolls. The panel's toggle still shows and hides it. With the annotations
+  listed there, one's label over the picture waits for a pointer or for focus, as it covered
+  the top of what it marks, and is in the list, picked.
 - **More than four resources are one Collection made of them** (`gatheredOf`,
   `collectionOf`): each member by its address, its label bounded and its picture kept
   where it is on the web, the Collection's id `urn:clover-mcp:collection`, as no address
@@ -2563,10 +2642,8 @@ Waiting on him from 2026-12-30, of PDFs, each a default chosen to build it: that
 past a PDF's last is not told, as the server never reads the file, and opens at the last;
 what the answer, the code and an export say of a web page and a PDF
 (`PDF_ON_PAGES`), said of every PDF, since whether its server lets other sites read it is
-not looked for; a PDF's most, 256 MiB, and its 1 MiB blocks; whether a
-`CloverUIResource` server is to give PDF.js's files, as it is to read the web; and whether
-an image or a model past 7 MiB is to come over stdio in parts too, or be refused there, as
-whole it ends the connection. Not built,
+not looked for; a PDF's most, 256 MiB, and its 1 MiB blocks; and whether a
+`CloverUIResource` server is to give PDF.js's files, as it is to read the web. Not built,
 and each a change to Clover first: the page in view written into a content state
 (`onContentStateChange`), and a Range that names a page of a PDF, for Contents. Nor can a
 story's passage name one yet.

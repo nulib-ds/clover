@@ -329,7 +329,8 @@ describe("A PDF, as an element", () => {
       fireEvent.click(button);
     };
     await within(root).findByRole("button", { name: "Next" });
-    expect(element).toBeEmptyDOMElement();
+    // Its bar shows until it has its root's resource, which the button may have first.
+    await waitFor(() => expect(element).toBeEmptyDOMElement());
     await press("Next");
     await view(element, "A report");
     await press("Previous");

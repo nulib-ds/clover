@@ -127,7 +127,13 @@ export const holdsPageText = (node: LayoutNode) =>
       ),
   );
 
-/** The narrowest the Body's pane is before what sits beside it floats over it. */
+/** What a place in a work is titled by, beside others in it: the page it is on. */
+export const PLACE_TITLE: LayoutNode = {
+  part: "Label",
+  props: { of: "canvas", as: "h2" },
+};
+
+/** The narrowest the Body's pane is before what sits beside it goes under it. */
 export const VIEW_LEAST = "16rem";
 
 /** How tall what is asked for grows under the Body before it scrolls in its box. */
@@ -151,10 +157,10 @@ export function paneIdOf(side: readonly LayoutNode[]) {
  * `PanelToggle` among the Body's controls, which never fades, naming the pane by its
  * `id`. It is named Clover's "More information", in Clover's interface language (Mat,
  * 2026-12-12: "Keep it"), never a `label` of the layout's, which would be in the page's.
- * It shows and hides the pane beside the Body, and opens it over the Body where the two
- * do not fit, so the Split draws none of its own; and, a pane with a toggle, the pane's
- * handle dragged on past half its narrowest shuts it as a press does, focus going to the
- * toggle, which opens it again (WCAG 2.5.7: a press does what the drag does).
+ * It shows and hides the pane beside the Body, or under it where the two do not fit, so
+ * the Split draws none of its own; and, a pane with a toggle, the pane's handle dragged on
+ * past half its narrowest shuts it as a press does, focus going to the toggle, which opens
+ * it again (WCAG 2.5.7: a press does what the drag does).
  */
 export const toggleFor = (id: string): LayoutNode => ({
   part: "PanelToggle",
@@ -169,8 +175,9 @@ export const toggleFor = (id: string): LayoutNode => ({
  * the words of the page in view (`reading`, READ_SHARE). The second
  * scrolls in itself (`contain: size`), so a long list never stretches the Body's pane;
  * its toggle is among the Body's controls (`toggleFor`), and its handle dragged past
- * half its narrowest shuts it. It floats over the first, opened by that toggle, where the
- * two do not fit side by side: the Split goes by its own width, never the window's, so
+ * half its narrowest shuts it. Where the two do not fit side by side, what is there to
+ * read goes under the Body, in sight (`readUnder`, `space.ts`), and anything else floats
+ * over it, opened by that toggle: the Split goes by its own width, never the window's, so
  * one layout holds in any frame a host gives.
  */
 export function besideBody(
@@ -214,15 +221,19 @@ export function besideBody(
  * The parts under the Body, for a resource beside others, each in a Root of its own: a
  * title, the Body and, where there are views to move among, Items as a pager, then what
  * was asked for, in a box that scrolls once it is `BOX_MOST` tall, so the resources side
- * by side stay level with one another.
+ * by side stay level with one another, and the credit of each. A view beside others is a
+ * small one, so its controls are behind one button (`collapseControls`): the five of them
+ * covered the top of each picture, what was asked about with it (2026-12-30).
  */
 export function underBody(
   side: LayoutNode[],
   { items, title }: { items: ItemsUnder; title?: LayoutNode },
 ): LayoutNode[] {
+  const isCredit = (node: LayoutNode) =>
+    "part" in node && node.part === "RequiredStatement";
   return [
     ...(title ? [title] : []),
-    { part: "Body" },
+    { part: "Body", props: { collapseControls: "always" } },
     ...itemsUnder(items),
     ...(side.length
       ? [
@@ -233,6 +244,7 @@ export function underBody(
           } as LayoutNode,
         ]
       : []),
+    ...(side.some(isCredit) ? [] : [{ part: "RequiredStatement" }]),
   ];
 }
 

@@ -1352,9 +1352,12 @@ in sight.
   `primitives`) and the helpers; then `build/styles.mjs` for `styles.css` and
   `templates.css`, then `dts-bundle-generator` for each entry's `.d.mts` but a part's,
   whose declarations re-export `index`'s (`build/entry-types.mjs`), so a type is one type
-  from either). The root `npm run build` runs it. A new entry goes in `ENTRIES`,
-  `package.json`'s `exports` and `build:types`; `bundle.test.mjs` fails on one `exports`
-  does not name, and `types.test.mjs` on declarations not written.
+  from either). That script also writes the names `index`'s own declarations lack: the
+  bundler drops a rename that comes through `export *`, as `parts.ts`'s `CloverMap as Map`
+  does, and TypeScript said that `Clover.Map` does not exist (until 2026-12-30). The root
+  `npm run build` runs it all. A new entry goes in `ENTRIES`, `package.json`'s `exports`
+  and `build:types`; `bundle.test.mjs` fails on one `exports` does not name, and
+  `types.test.mjs` on declarations not written, or that lack a name the entry exports.
 - **The guide for coding agents** (2026-12-06): the build's last step, `build:guide`,
   writes `llms.txt` beside `package.json`, which the package publishes (`files`) and
   exports (`@nulib/clover/llms.txt`): what this version handles and how to build with it,

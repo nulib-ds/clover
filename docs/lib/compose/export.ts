@@ -1,4 +1,5 @@
 import {
+  type LayoutNode,
   type Issue,
   type Layout,
   isViewer,
@@ -10,7 +11,13 @@ import {
   wayOnNotes,
   withElements,
 } from "docs/lib/compose/layout";
-import { jsonOf, wholeOf } from "docs/lib/compose/read-resource";
+import { isBeside } from "docs/lib/compose/several";
+import {
+  addressOf,
+  isWebAddress,
+  jsonOf,
+  wholeOf,
+} from "docs/lib/compose/read-resource";
 import { marksIn } from "docs/lib/compose/space";
 import {
   STYLESHEET,
@@ -23,11 +30,11 @@ import {
   stylesheetRules,
 } from "docs/lib/compose/stylesheet";
 import {
-  BESIDE,
   COMPONENT,
   codeOf,
   readied,
   saysTitled,
+  overSample,
   treeOf,
 } from "docs/lib/compose/write";
 import {
@@ -112,6 +119,66 @@ const NO_TITLE: Issue = {
   says: "index.html needs a `title` that says what it shows, for its tab and its bookmarks: give one, or leave `html` out of `formats`.",
 };
 
+/**
+ * Said where files would be written over Clover's sample, the layout naming no work
+ * (2026-12-30: three pages came out over the sample's book, and were said to be fine).
+ */
+export const NO_WORK: Issue = {
+  level: "error",
+  at: "resource",
+  says: "No work is named, so these files would show Clover's sample book. Give `resource` or `resources` with the layout: the work's address, or the JSON given to clover_preview_layout.",
+};
+
+/**
+ * What a page reads from other sites as it opens, by address: each work a layout or a part
+ * of its own names, by its address or a content state, and those that a Collection or
+ * annotations given whole name, a member or the Manifest they are on. A Manifest given
+ * whole is in the page itself.
+ */
+export function worksRead({
+  resource,
+  resources = [],
+  parts = [],
+}: {
+  resource?: unknown;
+  resources?: readonly unknown[];
+  parts?: LayoutNode[];
+}): string[] {
+  const found = new Set<string>();
+  const follow = (value: unknown, key = ""): void => {
+    if (Array.isArray(value)) return value.forEach((each) => follow(each, key));
+    if (!value || typeof value !== "object") return;
+    const record = value as Record<string, unknown>;
+    const type = String(record.type ?? record["@type"]);
+    const id = record.id ?? record["@id"];
+    const [, named] = /^(?:sc:)?(Manifest|Collection)$/.exec(type) ?? [];
+    // What a work is part of is not read with it: but for annotations, the work they are on.
+    const within = /^(partOf|within)$/.test(key) && named === "Collection";
+    if (named && !within && !record.items && isWebAddress(String(id)))
+      found.add(String(id));
+    else for (const [name, each] of Object.entries(record)) follow(each, name);
+  };
+  for (const each of [
+    resource,
+    ...resources,
+    ...nodesOf(parts).map((node) => node.props?.iiifContent),
+  ]) {
+    const address = addressOf(each);
+    if (address) found.add(address);
+    const whole = wholeOf(each);
+    if (/Collection|Annotation/.test(String(whole?.type ?? whole?.["@type"])))
+      follow(whole);
+  }
+  return [...found];
+}
+
+/**
+ * Said of a page that reads its work from its site as it opens. A site may refuse a browser
+ * what it gave Clover's server: one's bot check did (2026-12-30), and nobody was told.
+ */
+const OPEN_ONCE =
+  'Open it once where it will be: it says "Error loading resource." if the work\'s own site refuses it to other pages.';
+
 /** The most a title holds, as a tab or a bookmark shows one. */
 const TITLE_MOST = 200;
 
@@ -156,10 +223,7 @@ function stemOf(node: CodeNode) {
   const style = node.attrs.find((each) => each.style)?.style ?? [];
   const beside =
     node.html === "div" &&
-    style.length === Object.keys(BESIDE).length &&
-    style.every(
-      ({ name, value }) => BESIDE[name as keyof typeof BESIDE] === value,
-    );
+    isBeside(style.map(({ name, value }) => ({ name, value })));
   if (beside) return "beside";
   return node.html.replace(/^clover-/, "");
 }
@@ -785,7 +849,10 @@ const CODE_FORMATS = ["react", "web-components", "js"] as const;
  * are each titled, a Root each or with none, and no one of them is the page's.
  */
 function titling(layout: Layout): Layout {
-  if (isViewer(layout) || layout.resources) return layout;
+  // Several are titled together: that is the page's, and each one's own is under it.
+  if (layout.resources)
+    return layout.title === undefined ? layout : { ...layout, heading: "h1" };
+  if (isViewer(layout)) return layout;
   const all = nodesOf(layout.parts);
   const told = inPassages(layout.parts);
   const titles = [...all.keys()].filter((at) => {
@@ -833,7 +900,10 @@ export function exportLayout(input: unknown): Exported {
       at: "formats",
       says: `${formats.length ? "Left out" : "No file for"} ${unknown.map((each) => `\`${each}\``).join(", ")}: the formats are ${EXPORT_FORMATS.join(", ")}.`,
     });
-  const checked = readied(rest);
+  // The page's title is also what several works are together: the heading over them.
+  const together =
+    Array.isArray(rest.resources) && rest.resources.length > 1 && titled;
+  const checked = readied(together ? { ...rest, title: titled } : rest);
   if (!formats.length)
     return { ok: false, issues: [...notes, ...checked.issues] };
   if (!checked.ok || !checked.layout)
@@ -863,6 +933,9 @@ export function exportLayout(input: unknown): Exported {
   );
 
   const tree = treeOf(layout);
+  // The page above all: it opened on a book nobody asked for, and nothing said so.
+  if ((coded || wants.has("html")) && overSample(layout, tree))
+    return { ok: false, issues: [NO_WORK, ...notes] };
   /*
    * With the stylesheet, the files that hold the markup take their styles from it. A
    * layout with no styles of its own has none to write: Clover's elements bring theirs.
@@ -879,10 +952,16 @@ export function exportLayout(input: unknown): Exported {
       says: `No stylesheet: this layout has no styles of its own, and Clover's elements bring theirs. Clover's variables change its colors, fonts and sizes: ${VARIABLES}`,
     });
   const marked = styled ? withClasses : tree;
-  const wordsIn = (said: unknown) =>
-    typeof said === "string" && said.trim()
+  const wordsIn = (given: unknown) => {
+    // A language map's first words, where that is how it was given.
+    const said =
+      given && typeof given === "object"
+        ? Object.values(given).flat()[0]
+        : given;
+    return typeof said === "string" && said.trim()
       ? said.trim().slice(0, TITLE_MOST)
       : undefined;
+  };
   const title = wordsIn(titled);
   // With none given, the page's is its heading's, where the layout writes that itself.
   const pageTitle = title ?? wordsIn(heading?.props?.label);
@@ -890,12 +969,14 @@ export function exportLayout(input: unknown): Exported {
     return { ok: false, issues: [NO_TITLE, ...notes] };
 
   const files: ExportedFile[] = [];
+  const read =
+    worksRead("parts" in layout ? layout : { ...layout, parts: [] }).length > 0;
   if (wants.has("html")) {
     files.push({
       path: "index.html",
       format: "html",
       type: "text/html",
-      about: `A whole page that works by itself: open it in a browser, or put it on any server. It loads Clover ${version} from jsDelivr.`,
+      about: `A whole page that works by itself: open it in a browser, or put it on any server. It loads Clover ${version} from jsDelivr.${read ? ` ${OPEN_ONCE}` : ""}`,
       content: `${pageOf(layout, pageTitle!)}\n`,
     });
     if (untitled(layout)) notes.push(UNHEADED);

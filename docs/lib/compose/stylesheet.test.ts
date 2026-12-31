@@ -68,6 +68,14 @@ describe("a layout's stylesheet", () => {
         children: [{ part: "Body" }, { part: "Passage" }],
       },
       "clover-view": { part: "Canvas", props: { className: "print" } },
+      "clover-under": {
+        part: "Split",
+        children: [
+          { part: "SplitPane", children: [{ part: "Body" }] },
+          { part: "SplitHandle" },
+          { part: "SplitPane", children: [{ part: "Annotations" }] },
+        ],
+      },
     };
     expect(Object.keys(cases).sort()).toEqual(Object.keys(MARKED_RULES).sort());
     const plain = rulesFor({ part: "Summary" });

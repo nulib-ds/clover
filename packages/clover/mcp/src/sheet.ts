@@ -53,6 +53,12 @@ export const FITTED_CLASS = "clover-fitted";
 /** And one it gives a view with a class of the page's own, which may say how tall it is. */
 export const VIEW_CLASS = "clover-view";
 
+/** A Split whose words go under its view where they do not fit beside it. */
+export const UNDER_CLASS = "clover-under";
+/** The words' pane, where it scrolls beside the view, and where it keeps an inset from it. */
+export const UNDER_BOX_CLASS = "clover-under-box";
+export const UNDER_INSET_CLASS = "clover-under-inset";
+
 /** And one of a record's links after its facts: a row like theirs, in line with their values. */
 export const LINKS_CLASS = "clover-links";
 
@@ -483,6 +489,30 @@ img.clover-thumbnail.${FITTED_CLASS} {
   [VIEW_CLASS]: `/* A view with a class of your page's: as tall as this until that says how tall it is. */
 .${VIEW_CLASS} {
   block-size: var(--clover-body-height, 60vh);
+}`,
+  [UNDER_CLASS]: `/* What does not fit beside the view is under it, in sight, as on a phone: a long list in a box that scrolls, so the view is still there as an entry is picked. */
+.${UNDER_CLASS}[data-tight] {
+  flex-direction: column;
+  gap: var(--clover-space-l);
+}
+
+.${UNDER_CLASS}[data-tight] > .clover-split-pane:not([data-float="over"]) {
+  flex: none;
+  max-inline-size: none;
+}
+
+.${UNDER_CLASS}[data-tight] > .${UNDER_BOX_CLASS} {
+  contain: none !important;
+  max-block-size: 24rem;
+}
+
+.${UNDER_CLASS}[data-tight] > .${UNDER_INSET_CLASS} {
+  padding-inline: 0 !important;
+}
+
+/* An annotation's words are in the list there, so its label covers nothing of what it marks until that is pointed at or focused. */
+.${UNDER_CLASS}[data-tight]:has(> .clover-split-pane:not([hidden]) .clover-annotations) .clover-canvas-annotation:not(:hover, :focus-within) > .clover-tip {
+  display: none;
 }`,
   [STORY_CLASS]: `/* A story: the picture stays in sight as its passages scroll by, over them where the window is narrow and beside them where there is room. Over them, it is as tall as a wide picture needs, and leaves the window's rest to the words. */
 .${STORY_CLASS} {

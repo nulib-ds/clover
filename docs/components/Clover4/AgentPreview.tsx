@@ -79,7 +79,7 @@ function Drawn({ shown }: { shown: Shown }) {
       <Layout shown={shown} loaded={loaded} url={one!} at={0} hear={hear} />
     );
   return (
-    <Beside layout={layout}>
+    <Beside layout={layout} loaded={loaded}>
       {several.map((url, at) => (
         <Layout
           key={at}

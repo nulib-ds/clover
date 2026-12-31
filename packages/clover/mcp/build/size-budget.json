@@ -1,6 +1,6 @@
 {
-  "pageGzip": 1116000,
+  "pageGzip": 1118000,
   "bufferedResponse": 4500000,
-  "binGzip": 336000,
-  "lambdaGzip": 329000
+  "binGzip": 341000,
+  "lambdaGzip": 335000
 }

@@ -7,6 +7,7 @@
  * engine is copied here: a tool's name, its description, its schema and what it answers
  * are the docs' own, so an agent with no browser is told what one on a docs page is.
  */
+export { PLACE_TITLE, underBody } from "docs/lib/compose/arrange";
 export {
   ELEMENTS,
   type Hints,
@@ -79,7 +80,7 @@ export {
 export { findPart, findTemplate } from "docs/lib/compose/catalog";
 export { saveSheet, treeOf, writeLayout } from "docs/lib/compose/write";
 // The files a layout is exported as, which the service records a call's by.
-export { EXPORT_FORMATS } from "docs/lib/compose/export";
+export { EXPORT_FORMATS, worksRead } from "docs/lib/compose/export";
 export {
   type CodeNode,
   type CodeTree,

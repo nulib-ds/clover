@@ -236,9 +236,13 @@ describe("runTool", () => {
       await said("clover_suggest_layout", { resource: ADDRESS, depth: 2 }),
     ).toEqual([["depth", SUGGEST]]);
 
-    const page = { parts, title: "A page" };
+    const page = {
+      resource: "https://example.org/manifest",
+      parts,
+      title: "A page",
+    };
     const EXPORT =
-      "`clover_export_layout` takes `resource`, `resources`, `viewer`, `root`, `styling`, `parts`, `formats` and `title`, and nothing else.";
+      "`clover_export_layout` takes `resource`, `resources`, `title`, `context`, `viewer`, `root`, `styling`, `parts` and `formats`, and nothing else.";
     expect(
       await said("clover_export_layout", { ...page, format: "react" }),
     ).toEqual([["format", `${EXPORT} Did you mean \`formats\`?`]]);

@@ -39,7 +39,7 @@ import { webRequestOf } from "../../src/wire";
 
 const BOOK_TITLE = "Simple Manifest - Book";
 const SECOND_TITLE = "Book with Right-to-Left Viewing Direction";
-/** The label of the page annotations made in a conversation are listed in. */
+/** What the app says where a result has nothing it can show. */
 const NOTHING = "This result has no IIIF content to show.";
 
 const REGION = [400, 600, 1600, 1200];
@@ -129,13 +129,15 @@ const boxes = async (page: Page, selector: string) =>
 
 /** A page of the test host's own, as a person opens the file they saved. */
 const EXPORTED = "/exported/index.html";
+/** What that page is titled. */
+const PAGE_TITLE = "What was shown";
 
 /**
  * A layout as the whole page the server exports of it, opened in a window this wide: what
  * goes wrong on it. Clover's release, which it loads from jsDelivr, is this build.
  */
 async function exported(page: Page, layout: unknown, width: number) {
-  const title = "What was shown";
+  const title = PAGE_TITLE;
   const result = await page.request.get("/tool.json", {
     params: {
       name: "clover_export_layout",
@@ -730,6 +732,48 @@ test.describe("resources side by side", () => {
     // Each edge is rounded, so the two together are a pixel off at the most.
     expect(Math.abs(under - 26)).toBeLessThanOrEqual(1);
     expect(await overflow(page)).toBe(0);
+  });
+
+  test("have a title over them, and a line about each under its picture", async ({
+    page,
+  }) => {
+    const title = "Two books, opened from either side";
+    const context = [
+      "Read from the left: here for how its first page faces you.",
+      "Read from the right: the same first page, on the other side.",
+    ];
+    await open(page, {
+      preview: { resources: [LOCAL_BOOK, LOCAL_SECOND], title, context },
+      width: 1200,
+    });
+    expect((await answered(page)).answer).toMatchObject({
+      ok: true,
+      shown: true,
+    });
+    const viewer = app(page);
+    await expect(
+      viewer.getByRole("heading", { level: 2, name: title }),
+    ).toBeVisible();
+    // Each work's own title is under it in the outline (WCAG 1.3.1).
+    for (const name of [BOOK_TITLE, SECOND_TITLE])
+      await expect(
+        viewer.getByRole("heading", { level: 3, name }),
+      ).toBeVisible();
+    await drawn(page, 2);
+    for (const [at, line] of context.entries()) {
+      const words = (await viewer.getByText(line).boundingBox())!;
+      const view = (await viewer.locator("clover-body").nth(at).boundingBox())!;
+      expect(words.y).toBeGreaterThanOrEqual(view.y + view.height);
+      expect(words.x).toBeGreaterThanOrEqual(view.x - 1);
+      expect(words.x).toBeLessThan(view.x + view.width);
+    }
+    // As many columns as works: the title is across them all, and none is left empty.
+    const [grid] = await boxes(page, ":has(> [data-number])");
+    const [first, second] = await boxes(page, "[data-number]");
+    expect(first.left).toBe(grid.left);
+    expect(grid.right - second.right).toBeLessThanOrEqual(1);
+    expect(await overflow(page)).toBe(0);
+    expect(await violations(page)).toEqual([]);
   });
 
   test("are one under the other in a frame 320 pixels wide", async ({
@@ -1347,6 +1391,11 @@ test.describe("a place in a resource that begins elsewhere", () => {
           .getByRole("listbox", { name: "Items" })
           .getByRole("option", { selected: true }),
       ).toContainText(PAGES[shows - 1]);
+      // The conversation is told what it found, as the list says it.
+      const found = `${pages.length} ${pages.length === 1 ? "result" : "results"}`;
+      await expect
+        .poll(() => toldLast(page))
+        .toContain(`a search for "word", which found ${found}`);
       expect(await violations(page)).toEqual([]);
     });
 });
@@ -1708,33 +1757,62 @@ test.describe("a layout fitted to the question", () => {
     expect(await violations(page)).toEqual([]);
   });
 
-  test("floats what sits beside the Body over it in a frame 320 pixels wide", async ({
+  test("sets what sits beside the Body under it in a frame 320 pixels wide, in sight", async ({
     page,
   }) => {
     await open(page, { preview, width: 320 });
     await drawn(page);
     const viewer = app(page);
     const listed = viewer.locator("clover-annotations");
-    await expect(listed).toBeHidden();
-    // The Body's own toggle opens it over the Body.
-    const toggle = viewer.getByRole("button", { name: "More information" });
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    // Nothing is pressed for it: behind a button, what the answer says went unread.
     await expect(
       listed.locator(".clover-annotations-text", { hasText: COMMENT }),
     ).toBeVisible();
-    // Its list the region's inset, a small screen's, in from its inner edge, where its
-    // grip is.
-    await expect(viewer.locator("#annotations-pane")).not.toHaveAttribute(
-      "data-shutting",
-    );
-    const [pane, list] = await boxes(
-      page,
-      "#annotations-pane, clover-annotations",
-    );
-    expect(list.left - pane.left).toBeGreaterThanOrEqual(16);
+    const [body, list] = await boxes(page, "clover-body, clover-annotations");
+    expect(list.top).toBeGreaterThanOrEqual(body.bottom);
     expect(await overflow(page)).toBe(0);
     expect(await violations(page)).toEqual([]);
+    // The Body's own toggle still puts it away, and brings it back.
+    const toggle = viewer.getByRole("button", { name: "More information" });
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(listed).toBeHidden();
+    await toggle.click();
+    await expect(listed).toBeVisible();
+  });
+
+  test("tells the conversation which Canvas is in view, and which annotation is picked", async ({
+    page,
+  }) => {
+    const said = [
+      "Start here: the cover.",
+      "The frontispiece, which names the printer.",
+    ];
+    const { items } = fixture("0009-book-1");
+    await open(page, {
+      preview: {
+        resource: LOCAL_BOOK,
+        annotations: said.map((text, at) => ({
+          text,
+          canvas: at + 1,
+          region: REGION,
+        })),
+      },
+    });
+    await drawn(page);
+    // As the view opens, and as someone goes on to the next.
+    for (const [at, text] of said.entries()) {
+      if (at)
+        await app(page).locator(".clover-annotations-text").nth(at).click();
+      await expect
+        .poll(() => toldLast(page))
+        .toMatch(
+          new RegExp(
+            `On screen now: Canvas ${at + 1} of ${items.length}, labeled "[^"]+"${at ? ', facing Canvas 3, labeled "[^"]+"' : ""}; .*the annotation picked: "${text}"`,
+          ),
+        );
+    }
   });
 });
 
@@ -2013,9 +2091,12 @@ test.describe("places side by side", () => {
       );
       if (stops.some(Boolean) && !stops.at(-1)) break;
     }
-    // Both views' controls, the first view's before the second's, then out.
+    // Both views' controls, the first view's before the second's, then out: side by side
+    // they are folded into one, so they are not over a picture so small.
     const within = stops.filter(Boolean);
-    expect(within.filter((stop) => stop === "Zoom in")).toHaveLength(2);
+    expect(
+      within.filter((stop) => stop === "Expand viewer controls"),
+    ).toHaveLength(2);
     expect(stops.at(-1)).toBe("");
   });
 });
@@ -3323,9 +3404,10 @@ test.describe("the layout on screen, exported as the answer gives it", () => {
    * What the view is to a reader: its parts in order, each with what it says. Views side
    * by side are numbered by a conversation, each a group so named, its landmarks after it
    * ("Items 1 / 2"), and named by a page as it likes: here as they read without. The
-   * title is a page's own `h1`, where a conversation's frame has it as an `h2`.
+   * title is a page's own `h1`, where a conversation's frame has it as an `h2`, and each
+   * title under one over several works is a level higher there too (`raised`).
    */
-  const read = async (view: Locator) => {
+  const read = async (view: Locator, raised = false) => {
     const lines: string[] = [];
     let group = false;
     for (const line of (await view.ariaSnapshot()).split("\n")) {
@@ -3339,14 +3421,18 @@ test.describe("the layout on screen, exported as the answer gives it", () => {
       lines.push(
         (group ? line.slice(2) : line)
           .replace(/ \d \/ \d"(?=:?$)/, '"')
-          .replace(/ \[level=1\]$/, " [level=2]"),
+          .replace(
+            / \[level=(\d)\]$/,
+            (as, level) =>
+              ` [level=${raised || level === "1" ? Number(level) + 1 : level}]`,
+          ),
       );
     }
     return lines;
   };
 
   /**
-   * And how it lies on the page: the edges of each title and each Body, across the room
+   * And how it lies on the page: the edges of each work's title and Body, across the room
    * the page gives it; the space between the two, which the layout gives (`space.ts`),
    * down it; and the margins of each heading and paragraph, Clover's own. A Body's height
    * is the frame's to give, or the window's.
@@ -3357,7 +3443,7 @@ test.describe("the layout on screen, exported as the answer gives it", () => {
         [...document.querySelectorAll(`main ${selector}`)].map((element) =>
           element.getBoundingClientRect(),
         );
-      const titles = boxes(":is(h1, h2)");
+      const titles = boxes("clover-root clover-label > :is(h1, h2, h3)");
       const bodies = boxes("figure.clover-canvas");
       const main = document.querySelector("main")!;
       const from =
@@ -3398,8 +3484,13 @@ test.describe("the layout on screen, exported as the answer gives it", () => {
       1,
     ],
     [
-      "side by side, each under its title",
-      { resources: [LOCAL_BOOK, LOCAL_SECOND], needs: ["compare"] },
+      "side by side, each under its title and what they are together",
+      {
+        resources: [LOCAL_BOOK, LOCAL_SECOND],
+        needs: ["compare"],
+        title: PAGE_TITLE,
+        context: ["Opens from the left.", "Opens from the right."],
+      },
       2,
     ],
     // Neither part its resource has nothing for takes a space between the two.
@@ -3432,7 +3523,7 @@ test.describe("the layout on screen, exported as the answer gives it", () => {
       );
       const main = page.locator("main > *");
       await expect(main.locator("figure.clover-canvas")).toHaveCount(count);
-      await expect.poll(() => read(main)).toEqual(shown);
+      await expect.poll(() => read(main, count > 1)).toEqual(shown);
       await expect.poll(() => lies(page)).toEqual(lay);
       expect(errors).toEqual([]);
     });

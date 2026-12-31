@@ -267,7 +267,7 @@ describe("agentTools", () => {
       run("clover_preview_layout", { capability: "compare" }),
     ).resolves.toMatchObject({
       ok: true,
-      shows: "Label and Body, for 2 resources side by side",
+      shows: "Label, Body and RequiredStatement, for 2 resources side by side",
       over: [
         expect.stringMatching(/^https:/),
         expect.stringMatching(/^https:/),
