@@ -183,14 +183,12 @@
 /*
  * The accent under the pointer or on focus only, as on Clover's other round controls:
  * not for a toggle that is on, nor a button whose menu is open (Mat, 2026-10-19). Its
- * menu, open, shows that it is.
+ * menu, open, shows that it is. It is the bar's (`--clover-transport-accent`,
+ * `ui/Rail.css`), which shows on its dark whatever the page's is.
  */
 .clover-canvas-transport-button:hover,
 .clover-canvas-transport-button:focus-visible {
-  background-color: var(
-    --clover-accent-fill,
-    var(--clover-color-accent, #0065c3)
-  );
+  background-color: var(--clover-accent-fill, var(--clover-transport-accent));
 }
 
 /*
@@ -200,7 +198,8 @@
  */
 :where([data-high-contrast])
   .clover-canvas-transport-button:hover:not(:focus-visible) {
-  outline: var(--clover-accent-ring-hover);
+  outline: 3px solid
+    color-mix(in srgb, var(--clover-transport-accent) 50%, transparent);
   outline-offset: 1px;
 }
 
@@ -224,7 +223,7 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
   outline: none;
   box-shadow:
     0 0 0 2px var(--clover-color-secondary, #fff),
-    0 0 0 4px var(--clover-color-accent, #0065c3);
+    0 0 0 4px var(--clover-transport-accent);
 }
 
 /* ── sliders ─────────────────────────────────────────────────────────────── */
@@ -314,7 +313,7 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
   transform: translateX(-50%);
   background-color: color-mix(
     in srgb,
-    var(--clover-color-accent, #0065c3) 38.2%,
+    var(--clover-transport-accent) 38.2%,
     transparent
   );
   mask-image: linear-gradient(#000, #0000);
@@ -322,9 +321,9 @@ button.clover-canvas-transport-button[aria-pressed="true"]::after {
 }
 
 .clover-canvas-transport-mark-point[data-active="true"] {
-  background-color: var(--clover-color-accent, #0065c3);
+  background-color: var(--clover-transport-accent);
   box-shadow:
-    0 0 0 2px var(--clover-color-accent, #0065c3),
+    0 0 0 2px var(--clover-transport-accent),
     0 0 0 3px var(--clover-color-control, #1a1d1e);
 }
 
@@ -701,7 +700,7 @@ button.clover-canvas-transport-time:focus-visible {
 .clover-canvas-transport-option[data-selected] {
   background-color: color-mix(
     in srgb,
-    var(--clover-color-accent, #0065c3) 24%,
+    var(--clover-transport-accent) 24%,
     transparent
   );
   font-weight: 600;
@@ -906,7 +905,7 @@ button.clover-canvas-transport-time:focus-visible {
     transform: translateX(-50%);
     background-color: color-mix(
       in srgb,
-      var(--clover-color-accent, #0065c3) 38.2%,
+      var(--clover-transport-accent) 38.2%,
       transparent
     );
     content: "";

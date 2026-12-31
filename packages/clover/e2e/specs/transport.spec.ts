@@ -335,6 +335,99 @@ function shown(page: Page) {
     );
 }
 
+/*
+ * The transport's dark is dark on every page, so the page's accent is not enough there: a
+ * black one was 1.2:1 on it, a full volume rail lost but for its thumb, and a button
+ * under the pointer the same as at rest (WCAG 1.4.11; `ACCESSIBILITY.md`, N123;
+ * nulib-ds/clover#460). A dark accent is lightened for the transport alone, and
+ * `--clover-player-accent` is one of its own. The rail is read from the page's pixels,
+ * as no browser gives a slider's parts' styles.
+ */
+test("shows its accent at 3:1 on its dark, whatever the page's (WCAG 1.4.11)", async ({
+  page,
+}) => {
+  // The bar at once, where it fades in as its code comes.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await serveIIIF(page);
+  await page.goto(
+    "/?content=https://fixtures.test/0103-poetry-reading-annotations.json",
+  );
+  const seek = page.getByRole("slider", { name: "Seek" });
+  await expect(seek).toBeVisible();
+  // The rail as it is once all of it has played, as a full volume's is; and no easing.
+  await page.addStyleTag({
+    content: `.clover-canvas-transport input[type="range"] { --clover-transport-progress: 100% !important; }
+      .clover-canvas-transport-button { transition: none !important; }`,
+  });
+  const DARK = [26, 29, 30];
+
+  /** The middle of the rail, past Play's Tip and short of the thumb and the marks. */
+  const rail = async () => {
+    const box = (await seek.boundingBox())!;
+    const shot = await page.screenshot({
+      clip: {
+        x: Math.round(box.x + box.width * 0.618),
+        y: Math.round(box.y + box.height / 2),
+        width: 1,
+        height: 1,
+      },
+    });
+    return page.evaluate(async (png) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const context = document.createElement("canvas").getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
+    }, shot.toString("base64"));
+  };
+  /** Play's fill while it has keyboard focus, as under the pointer. */
+  const play = page.locator(".clover-canvas-transport-button").first();
+  const fill = () =>
+    play.evaluate((button) => {
+      const context = document.createElement("canvas").getContext("2d")!;
+      context.fillStyle = getComputedStyle(button).backgroundColor;
+      context.fillRect(0, 0, 1, 1);
+      return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
+    });
+  const wear = (tokens: string) =>
+    page.evaluate((css) => {
+      document.documentElement.style.cssText = css;
+    }, tokens);
+
+  await page.keyboard.press("Tab");
+  await play.focus();
+  expect(
+    await play.evaluate((button) => button.matches(":focus-visible")),
+  ).toBe(true);
+  // Clover's own, black, Northwestern's purple, a navy, a pure blue and a dark red.
+  for (const accent of ["", "#000", "#4e2a84", "#0c2340", "#00f", "#500000"]) {
+    await wear(accent && `--clover-color-accent: ${accent}`);
+    for (const [part, color] of [
+      ["the rail", await rail()],
+      ["a button", await fill()],
+    ] as const) {
+      const what = `${part}, the accent ${accent || "Clover's"}: ${color}`;
+      expect(ratio(color, DARK), what).toBeGreaterThanOrEqual(3);
+      // White on it, as the button's glyph is.
+      expect(ratio(color, [255, 255, 255]), what).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+
+  // An accent light enough is the page's own, and the player's own is as it is given.
+  const near = (color: number[], wanted: number[]) =>
+    expect(
+      Math.max(...color.map((value, i) => Math.abs(value - wanted[i]))),
+      `${color}, for ${wanted}`,
+    ).toBeLessThanOrEqual(3);
+  await wear("--clover-color-accent: #e77500");
+  near(await rail(), [231, 117, 0]);
+  near(await fill(), [231, 117, 0]);
+  await wear("--clover-color-accent: #000; --clover-player-accent: #f0a0c0");
+  near(await rail(), [240, 160, 192]);
+  near(await fill(), [240, 160, 192]);
+});
+
 test.describe("transport", () => {
   test.beforeEach(({ browserName, isMobile }) => {
     test.skip(browserName !== "chromium" || isMobile, "layout, in Chromium");

@@ -3101,6 +3101,19 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   Canvas shows that file (`caption`) while captions show. Off stays off: the Transcript
   never turns captions on. The transport's buttons take the accent only under the pointer
   or on focus, not when on or open: on is the bar under the glyph.
+- **The transport's accent** (2026-12-31; nulib-ds/clover#460; `ACCESSIBILITY.md`, N123) is
+  `--clover-transport-accent`, set once in `ui/Rail.css` and read by everything on the bar:
+  the rails, the thumbs' ring, the buttons' fill and rings, the seek bar's marks and the
+  Captions menu's chosen row, never `--clover-color-accent` there (`Rail.test.ts`). It is
+  `--clover-player-accent`, read with its fallback and declared nowhere, so a page's value
+  reaches the bar as given; else the page's accent through
+  `lab(from … max(l, 45, 39 - b * 0.07) a b)`, which keeps its hue and holds it at 3:1 or
+  more on the bar's dark (`#1a1d1e`) and 5:1 under white. The second term is for blues,
+  which are darker than their lightness says: pure blue was 2.8:1 without it. Asked for in
+  `@supports`, so a browser without relative colors (before Chrome 119, Firefox 128, Safari 18) keeps the plain accent. A PDF's seek bar takes the lightened accent and not the
+  player's (`--clover-player-accent: initial`, `Pdf.css`), as its pill is the controls'
+  fill, which a page may make light. Over a light picture no one color is 3:1 on both the
+  scrim and the light rail: the white thumb marks the place there, as it always has.
 - **Upstream bug:** `@iiif/parser` 4.0.3's upgrader rewrites a Range item's Canvas id
   `…#t=0,30` as `…/t=0,30` (and `#xywh=` likewise). Read Range items through
   `rangeItemTarget()`, which restores the fragment. It stays after the upgrade: the
