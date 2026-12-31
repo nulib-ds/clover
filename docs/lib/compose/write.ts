@@ -21,6 +21,7 @@ import {
   isViewer,
   nodesOf,
   passagesTitled,
+  pdfNotes,
   placesOf,
   tileNotes,
   toggledIds,
@@ -750,6 +751,7 @@ export function compose(input: unknown, flavor: Flavor = "react"): Composed {
     notes: [
       ...checked.issues,
       ...wayOnNotes(checked.layout),
+      ...pdfNotes(checked.layout),
       ...tileNotes(checked.layout),
       ...(written.css
         ? [

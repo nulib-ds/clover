@@ -15,10 +15,11 @@
  * a long number); the resources by how many, their hosts and their types, never an
  * address or the JSON given; and what else the call asked for, as a count or a yes
  * (words to search for, a place, annotations, places to compare, a look), never its
- * words. Of a read: its host, what the web answered and how much. Of the client: the
- * name and version it gave itself, the revision of MCP it speaks, and whether it shows
- * MCP Apps. Nothing that tells who asked: no address on the network (the service reads
- * none), no session's id, no words to search for, no annotation's text.
+ * words. Of a read: its host, or the file of the app's own it gave, what the web answered
+ * and how much. Of the client: the name and version it gave itself, the revision of MCP it
+ * speaks, and whether it shows MCP Apps. Nothing that tells who asked: no address on the
+ * network (the service reads none), no session's id, no words to search for, no
+ * annotation's text.
  *
  * Only the service records (`lambda.ts`, which writes each line to its log). A server a
  * person runs on their own computer, over stdio or `--http`, is given no recorder, and
@@ -41,7 +42,7 @@ import {
   wholeOf,
 } from "./engine";
 import { asRecord } from "./iiif";
-import { webRequestOf } from "./wire";
+import { fileOf, webRequestOf } from "./wire";
 
 declare const __CLOVER_VERSION__: string;
 
@@ -156,6 +157,8 @@ export interface ReadRecord extends Identity {
   ms: number;
   /** Where it read from: the host alone. */
   host?: string;
+  /** Or which file of the viewer app's own it gave (`viewer-files.ts`). */
+  file?: string;
   /** What the web answered: its media type, with no parameters, and its bytes. */
   type?: string;
   bytes?: number;
@@ -213,6 +216,7 @@ export const FIELDS = [
   "title",
   "template",
   "host",
+  "file",
   "type",
   "bytes",
   "asked",
@@ -761,6 +765,8 @@ export const readOf = (
     refused === "address" || refused === "private"
       ? undefined
       : hostOf(webRequestOf(uri)?.address);
+  // One it gave: a name it has no file by is the client's words.
+  const file = status === 200 && fileOf(uri);
   // A blob is base64, a byte to a character.
   const out = read.contents.reduce(
     (sum, each) =>
@@ -784,6 +790,7 @@ export const readOf = (
     ms: since(started),
     ...identity,
     ...(host && { host }),
+    ...(file && { file }),
     ...(type && MEDIA_TYPE.test(type) && { type }),
     ...(typeof answer.bytes === "number" && { bytes: answer.bytes }),
     bytesOut: out,

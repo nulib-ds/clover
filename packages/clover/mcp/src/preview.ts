@@ -62,6 +62,7 @@ import {
   CLOVER_OPENS,
   MOST_BESIDE,
   MOST_GATHERED,
+  PDF_ON_PAGES,
   ANSWERING,
   PRESENTING,
   STYLING_SCHEMA,
@@ -124,6 +125,7 @@ import {
   annotationOf,
   beginningAt,
   firstWords,
+  fragmentOf,
   isVersion2,
   noPlaces,
   noStart,
@@ -164,6 +166,11 @@ const PLACE = {
   },
   time: {
     description: "Seconds into the Canvas: a number, or [from, to].",
+  },
+  pdfPage: {
+    type: "integer",
+    description:
+      "Where the Canvas paints a PDF, a page of it by its place in the file, whatever number is printed on it: 1 is the first.",
   },
 };
 
@@ -211,14 +218,14 @@ export const previewTool = (): ToolDefinition => {
         at: {
           type: "object",
           description:
-            "Where to open the resource, to answer about it: a Canvas, a region of it, a time in it.",
+            "Where to open the resource, to answer about it: a Canvas, a region of it, a time in it, or a page of the PDF it paints.",
           properties: PLACE,
         },
         annotations: {
           type: "array",
           items: { type: "object" },
           description:
-            'Yours: what to see, and why each image is here. { "text": "…", "canvas": 2, "region": [x, y, width, height], "time": [from, to] } each. Not saved.',
+            'Yours: what to see, and why each image is here. { "text": "…", "canvas": 2, "region": [x, y, width, height] } each, placed as `at` is. Not saved.',
         },
         compare: {
           type: "array",
@@ -250,8 +257,12 @@ const previewTakes = () =>
 /** What sits in one of those, given beside them or in a `layout`. */
 const INSIDE_HINTS: Hints = [
   [
-    /^(canvas|page|region|xywh|bbox|time|start|end)$/i,
+    /^(canvas|region|xywh|bbox|time|start|end)$/i,
     'It goes in `at`, an argument of its own: { "canvas": 2, "region": [x, y, width, height], "time": [from, to] }.',
+  ],
+  [
+    /^(pdf[_-]?)?page$/i,
+    'It goes in `at`, an argument of its own: { "canvas": 12 } for a page of a book, or { "pdfPage": 12 } for one of a PDF.',
   ],
   [
     /^(theme|accent|background|text|(title|heading)?[_-]?fonts?|colou?rs?|palette|look)$/i,
@@ -315,10 +326,14 @@ export const TITLED_BY_ITEMS =
 export const TITLE_LEFT = `\`title\` is left out: what is shown has its own label. It titles more than ${MOST_BESIDE} \`resources\` together, or your \`annotations\`.`;
 
 /** A place as the answer says it back: figures alone, none of the resource's words. */
-const placeSaid = ({ container, region, time }: Placed, places: Places) => ({
+const placeSaid = (
+  { container, region, time, pdfPage }: Placed,
+  places: Places,
+) => ({
   canvas: places.containers.indexOf(container) + 1,
   ...(region && { region }),
   ...(time && { time }),
+  ...(pdfPage && { pdfPage }),
 });
 
 /**
@@ -327,11 +342,11 @@ const placeSaid = ({ container, region, time }: Placed, places: Places) => ({
  * (`begins`), at another Canvas or at a part of that one.
  */
 const isPlace = (
-  { container, region, time }: Placed,
+  { container, region, time, pdfPage }: Placed,
   { containers: [first] }: Places,
   begins?: Beginning,
 ) =>
-  Boolean(region || time || begins?.part) ||
+  Boolean(region || time || pdfPage || begins?.part) ||
   container !== first ||
   (begins?.container ?? first) !== first;
 
@@ -357,9 +372,9 @@ const openingOf = (
       ? null
       : decodeContentState(named);
   const asked = state && resolveContentState(state);
-  const { canvasId, region, time } = asked?.target ?? {};
+  const { canvasId, region, time, page } = asked?.target ?? {};
   return (
-    beginningAt(places, canvasId, region || time || asked?.pick) ??
+    beginningAt(places, canvasId, region || time || page || asked?.pick) ??
     startOf(json, places) ??
     beginningAt(
       places,
@@ -625,12 +640,11 @@ const asksControls = (elements: ViewElement[]): boolean =>
   );
 
 /**
- * And where a resource shown paints a PDF. The app is one page that holds every module of
- * Clover's, and PDF.js is left out of it (`build/build.mjs`), so in a conversation Clover
- * says of a PDF what it says of one it cannot load, with Open beside it.
+ * And where a resource shown paints a PDF. The app reads one by way of this server, so a
+ * model that sees it shown would say that a web page shows it too, which a browser lets no
+ * page do with many an archive's file.
  */
-export const PDF_NOT_SHOWN =
-  "The viewer app shows no PDF's pages: where a Canvas paints a PDF, it says that the PDF could not be loaded, with Open, which opens the file. On a web page, the same layout shows them.";
+export const PDF_SHOWN_HERE = `The viewer app reads a PDF through its own server. ${PDF_ON_PAGES}`;
 
 /** Whether a view has somewhere to show a Canvas: each part that would is a full screen's. */
 const showsViews = (elements: ViewElement[]): boolean =>
@@ -1151,6 +1165,8 @@ export async function preview(
    */
   const told = resources.length === 1 ? passagesTold(layout) : [];
   const works = new Map<string, Places>();
+  /** The same, as each address answered. */
+  const otherWorks: unknown[] = [];
   if (told.length) {
     const { json, address, type } = resources[0];
     const own = placesOf(json, address);
@@ -1178,7 +1194,10 @@ export async function preview(
             `${at}.manifestId`,
             `A passage is about one Manifest, and this address answers with ${OPENS.has(type) ? indefinite(type) : "no IIIF resource"}.`,
           );
-        else works.set(work!, placesOf(each.json, work));
+        else {
+          works.set(work!, placesOf(each.json, work));
+          otherWorks.push(each.json);
+        }
       }
     }
     if (issues.length) return fail("A work the story names does not hold.");
@@ -1400,7 +1419,7 @@ export async function preview(
   if (
     whole &&
     isVersion2(whole) &&
-    openings.some(({ region, time }) => region || time)
+    openings.some((opening) => fragmentOf(opening))
   )
     notes.push(
       "Presentation 2 says where to begin by a Canvas alone: given as JSON, it opens at the Canvas, whole.",
@@ -1500,11 +1519,12 @@ export async function preview(
     return { layout: told, says: layoutWithout("the JSON you gave", again) };
   };
 
+  const showsPdf =
+    [...shownOf.map(({ json }) => json), ...otherWorks].some(
+      (json) => structureOf(json)?.painting.pdf,
+    ) && showsViews(view.elements);
   if (apps) {
     const { says, ...told } = back();
-    const paintsPdf = shownOf.some(
-      ({ json }) => structureOf(json)?.painting.pdf,
-    );
     return {
       ok: true,
       answer: {
@@ -1513,7 +1533,7 @@ export async function preview(
         shown: true,
         notes: [
           ...notes,
-          ...(paintsPdf && showsViews(view.elements) ? [PDF_NOT_SHOWN] : []),
+          ...(showsPdf ? [PDF_SHOWN_HERE] : []),
           ...(asksControls(view.elements) ? [NO_FULL_SCREEN] : []),
           ...(says ? [says] : []),
           SHOWN,
@@ -1549,6 +1569,7 @@ export async function preview(
   // A look is in the stylesheet the code comes with, which is a file of its own.
   if (styling) notes.push(lookSaid(styling), ...restyled.onPage);
   if (written.css) notes.push(saveSheet(complete));
+  if (showsPdf) notes.push(PDF_ON_PAGES);
   return {
     ok: true,
     answer: {

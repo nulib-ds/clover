@@ -15,7 +15,7 @@ import {
   exportLayout,
 } from "./export";
 import { STYLESHEET } from "./stylesheet";
-import { NO_WAY_ON, TITLE_NOTE } from "./layout";
+import { NO_WAY_ON, PDF_ON_PAGES, TITLE_NOTE } from "./layout";
 import { compose, saysTitled } from "./write";
 
 const SERIES =
@@ -323,6 +323,63 @@ describe("exportLayout", () => {
     ])
       expect(notesOf(layout)).not.toContainEqual(said);
     expect(notesOf({ parts: [body] }, ["react"])).not.toContainEqual(said);
+  });
+
+  it("says of a PDF given whole that the page shows it only where its server lets it", () => {
+    const report = {
+      "@context": "http://iiif.io/api/presentation/2/context.json",
+      "@id": "https://example.org/report",
+      "@type": "sc:Manifest",
+      label: "Mission report",
+      sequences: [
+        {
+          "@type": "sc:Sequence",
+          canvases: [
+            {
+              "@id": "https://example.org/report/canvas",
+              "@type": "sc:Canvas",
+              label: "Report",
+              height: 1000,
+              width: 800,
+              images: [
+                {
+                  "@type": "oa:Annotation",
+                  motivation: "sc:painting",
+                  resource: {
+                    "@id": "https://archive.example.org/report.pdf",
+                    "@type": "foaf:Document",
+                    format: "application/pdf",
+                  },
+                  on: "https://example.org/report/canvas",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    // Of any version, whatever the files are.
+    for (const formats of [["html"], ["react"], ["web-components"]]) {
+      const { notes } = exported({
+        resource: report,
+        viewer: {},
+        title: "Mission report",
+        formats,
+      });
+      expect(notes, formats[0]).toContainEqual({
+        level: "note",
+        at: "resource",
+        says: PDF_ON_PAGES,
+      });
+    }
+    // One named by its address is not read for an export, so nothing is said of it.
+    expect(
+      exported({
+        resource: "https://example.org/report",
+        viewer: {},
+        title: "Mission report",
+      }).notes,
+    ).not.toContainEqual(expect.objectContaining({ says: PDF_ON_PAGES }));
   });
 
   it("moves a layout's styles to the stylesheet, by class, where one is asked for", () => {

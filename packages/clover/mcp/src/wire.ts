@@ -164,8 +164,8 @@ export const WEB_META_KEY = "cloverWeb";
 
 /**
  * What is asked for: an address on the web, the types its asker takes, and, of a file
- * read a part at a time (a `Video` or a `Sound`, which may be larger than one answer
- * holds), which of its bytes.
+ * read a part at a time (a `Video`, a `Sound` or a PDF, which may be larger than one
+ * answer holds), which of its bytes.
  */
 export interface WebRequest {
   address: string;
@@ -264,3 +264,29 @@ export interface WebAnswer {
 
 /** The most seconds a site's wait is passed on as: a day, past which none is waited. */
 export const MOST_AGAIN = 86_400;
+
+/*
+ * And the app's own files that its page does not hold: PDF.js, which reads a PDF, and its
+ * data. The page holds every other module as text; with these, which come to more than all
+ * the rest, it would pass the 6 MB AWS Lambda answers with at once (`build/build.mjs`). So
+ * the app asks the server for each as it first shows a PDF, by the same two ways, at an
+ * address that names the file (`viewer-files.ts`).
+ */
+
+/** Where the server's addresses for those files begin. */
+export const FILE_PREFIX = "clover-mcp://viewer/";
+
+/** The template the server lists them by. */
+export const FILE_TEMPLATE = `${FILE_PREFIX}{file}`;
+
+/** A file's name, as Clover's build gives one of PDF.js's: no other file is given. */
+const FILE = /^pdfjs-[\w-]{1,80}\.m?js$/;
+
+/** A file as the address the app reads. */
+export const fileUri = (name: string): string => `${FILE_PREFIX}${name}`;
+
+/** And an address read back as the file it names, where it names one. */
+export const fileOf = (uri: string): string | null => {
+  const name = uri.startsWith(FILE_PREFIX) ? uri.slice(FILE_PREFIX.length) : "";
+  return FILE.test(name) ? name : null;
+};

@@ -146,7 +146,10 @@ describe("a PDF opened", () => {
     await askFor(source, task);
     expect(fetched).toHaveBeenCalledWith(
       URL_,
-      expect.objectContaining({ credentials: "include", headers }),
+      expect.objectContaining({
+        credentials: "include",
+        headers: expect.objectContaining(headers),
+      }),
     );
   });
 
@@ -169,20 +172,27 @@ describe("a PDF opened", () => {
   });
 
   it.each([
-    ["by the page's own fetch", (fetch: any) => ({ fetch })],
+    ["by the page's own fetch", (fetch: any) => ({ fetch }), "same-origin"],
     [
       "with no credentials, where the page wants none sent",
       (fetch: any) => {
         vi.stubGlobal("fetch", fetch);
         return { credentials: "omit" as const };
       },
+      "omit",
     ],
-  ])("comes whole %s", async (_, requestWith) => {
+  ])("is asked for %s", async (_, requestWith, credentials) => {
     const fetched = vi.fn(async () => new Response("%PDF-"));
-    const { source } = await opening({ request: requestWith(fetched) });
+    const { source, task } = await opening({ request: requestWith(fetched) });
+    // By PDF.js, which shows a page before the whole of it has come.
+    expect(source).not.toHaveProperty("data");
+    expect(fetched).not.toHaveBeenCalled();
+    await askFor(source, task);
     expect(fetched).toHaveBeenCalledTimes(1);
-    expect(source.data.byteLength).toBe(5);
-    expect(source).not.toHaveProperty("url");
+    expect(fetched).toHaveBeenCalledWith(
+      URL_,
+      expect.objectContaining({ credentials }),
+    );
   });
 
   it("says which pictures PDF.js gave up on, of its own alone", async () => {
@@ -308,17 +318,17 @@ describe("an opening stopped", () => {
       );
     });
     const stop = new AbortController();
-    const opened = openPdf({
-      url: URL_,
+    const { opened, source, task } = await opening({
       request: { fetch },
       signal: stop.signal,
     });
-    await vi.waitFor(() => expect(holdPdfJs).toHaveBeenCalled());
+    void askFor(source, task);
+    expect(signal.aborted).toBe(false);
     stop.abort();
     await expect(opened).rejects.toMatchObject({ name: "AbortError" });
-    await vi.waitFor(() => expect(signal.aborted).toBe(true));
-    expect(letGo).toHaveBeenCalledTimes(1);
-    expect(tasks).toHaveLength(0);
+    expect(signal.aborted).toBe(true);
+    expect(task.destroy).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(letGo).toHaveBeenCalledTimes(1));
   });
 
   it("closes the document PDF.js is opening", async () => {
@@ -396,11 +406,12 @@ describe("a PDF that can't be opened says why", () => {
 
   it("request, where the page's own fetch is answered with an error", async () => {
     const fetch: any = vi.fn(async () => new Response("", { status: 403 }));
-    const opened = openPdf({ url: URL_, request: { fetch } });
+    const { opened, source, task } = await opening({ request: { fetch } });
+    await askFor(source, task);
     await expect(opened).rejects.toMatchObject({ reason: "request" });
     await expect(opened).rejects.toThrow(`${URL_} answered 403`);
-    expect(tasks).toHaveLength(0);
-    expect(letGo).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(letGo).toHaveBeenCalledTimes(1));
   });
 
   it("format, where it says that it has more pages than any PDF does", async () => {
@@ -432,12 +443,8 @@ describe("a PDF that can't be opened says why", () => {
     warn.mockRestore();
   });
 
-  it("engine, where the worker can't start, and the file is let go", async () => {
-    let signal!: AbortSignal;
-    const fetch: any = vi.fn((_, init) => {
-      signal = init.signal;
-      return new Promise(() => {});
-    });
+  it("engine, where the worker can't start, and the file is never asked for", async () => {
+    const fetch: any = vi.fn();
     const refused = new Error("refused");
     vi.mocked(holdPdfJs).mockRejectedValueOnce(refused);
     const opened = openPdf({ url: URL_, request: { fetch } });
@@ -445,6 +452,6 @@ describe("a PDF that can't be opened says why", () => {
       reason: "engine",
       cause: refused,
     });
-    expect(signal.aborted).toBe(true);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

@@ -23,6 +23,7 @@
  * through the server, a part at a time, and gives the element the whole of it. A
  * video's poster likewise. Streaming media (HLS's `m3u8`, MPEG-DASH's `mpd`) and the Map
  * component's own requests come through the first way, the `fetch` the app gives Clover.
+ * So does a PDF, which that `fetch` asks the server for a part at a time (`pdfs.ts`).
  */
 import {
   WEB_META_KEY,
@@ -78,6 +79,8 @@ export type Asks = (
     accept?: string | null;
     range?: WebRange;
     signal?: AbortSignal | null;
+    /** The largest file wanted: a part of one that is larger is not passed on. */
+    most?: number;
   },
 ) => Promise<Passed>;
 
@@ -258,7 +261,7 @@ export const throughHost = (ways: readonly HostWay[], waits: Waits): Reads => {
 };
 
 /** A read's answer as what was passed on, or the reason nothing was. */
-const passedOf = (result: { contents?: unknown }): Passed => {
+export const passedOf = (result: { contents?: unknown }): Passed => {
   const { answer, blob, type } = answerIn(result);
   if (typeof answer?.refused === "string")
     throw new NotPassed(
@@ -473,7 +476,7 @@ export const serverAsks = (reads: Reads, atOnce = MOST_AT_ONCE): Asks => {
       : passed;
   };
 
-  return async (address, { accept, range, signal } = {}) => {
+  return async (address, { accept, range, signal, most } = {}) => {
     signal?.throwIfAborted();
     const uri = webUri({ address, accept: accept ?? undefined, range });
     let shared = sharing.get(uri);
@@ -496,7 +499,9 @@ export const serverAsks = (reads: Reads, atOnce = MOST_AT_ONCE): Asks => {
     const held = shared;
     held.askers += 1;
     try {
-      return await (signal ? orGone(held.passed, signal) : held.passed);
+      const passed = await (signal ? orGone(held.passed, signal) : held.passed);
+      if (most && Number(passed.of) > most) throw new NotPassed("large");
+      return passed;
     } finally {
       held.askers -= 1;
       // Everyone who asked let go: the read is let go of too, and not shared again.
@@ -576,6 +581,27 @@ const headerOf = (
 /** What Clover is told where an origin is the server's to read, and it did not. */
 export const SERVER_DID_NOT_READ = "The viewer's server did not read it.";
 
+/** Answers a request of Clover's for a PDF at an address on the web (`pdfs.ts`). */
+export type AsksForPdf = (
+  address: string,
+  init: {
+    accept: string | null;
+    range: string | null;
+    signal: AbortSignal | null;
+  },
+) => Promise<Response>;
+
+/** The types a request takes where it asks for a PDF (`components/Pdf/file.ts`). */
+const FOR_PDF = /^application\/pdf\b/i;
+
+/** Why nothing comes of an address however often it is asked for. */
+const FOR_GOOD: readonly NotPassedWhy[] = [
+  "address",
+  "private",
+  "large",
+  "page",
+];
+
 /** The most addresses kept of those the page did not load and the server was asked. */
 const MOST_OWNED = 4_000;
 
@@ -598,11 +624,17 @@ export interface WebOrServer {
  * takes go with it to the server, and the part of a file it asks for (a stream's
  * segment may be one). A part the server cannot be asked for is the web's alone: the
  * whole file in its place would be the wrong bytes.
+ *
+ * A PDF is asked of the server by `pdfs`, whatever part of it is wanted. Clover asks again
+ * for one that did not come, so one the server never reads is answered as refused (403),
+ * and Clover says at once that it could not be loaded; and one it may yet read, as to be
+ * asked for again shortly (503).
  */
 export const webOrServer = (
   fetcher: typeof fetch,
   asks: Asks,
   can: () => boolean,
+  pdfs?: AsksForPdf,
 ): WebOrServer => {
   /** Origins the server read for the page. */
   const through = new Set<string>();
@@ -610,6 +642,8 @@ export const webOrServer = (
   const mine = new Set<string>();
   /** Their origins. */
   const tried = new Set<string>();
+  /** Where the web gave a PDF the page read there itself: a redirect may have led to it. */
+  const gave = new Map<string, string>();
 
   const bridged: typeof fetch = async (input, init) => {
     const request =
@@ -619,31 +653,53 @@ export const webOrServer = (
     const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
     const signal = init?.signal ?? request?.signal ?? null;
     const sent = init?.headers ?? request?.headers;
-    const range = rangeOf(headerOf(sent, "range"));
+    const accept = headerOf(sent, "accept");
+    const part = headerOf(sent, "range");
+    const range = rangeOf(part);
+    const pdf = FOR_PDF.test(accept ?? "") ? pdfs : undefined;
+    // Asked in this mode why the web failed (`core/request-failure.ts`), which it alone says.
+    const isWhy = (init?.mode ?? request?.mode) === "no-cors";
+    const from = (answer: Response, at?: string) =>
+      Object.defineProperty(answer, "url", {
+        value: at ?? named(address) ?? address,
+      });
     const ask = async () => {
+      // Every part of a PDF is of one address, the one asked for or where the web gave the
+      // rest: a redirect may lead each part to another host, and Clover takes no part of a
+      // file from another than the rest.
+      if (pdf)
+        return from(
+          await pdf(address, { accept, range: part, signal }),
+          gave.get(address),
+        );
       const passed = await asks(address, {
-        accept: headerOf(sent, "accept"),
+        accept,
         ...(range && { range }),
         signal,
       });
       // It says where it came from, as the web's own answer does: what a playlist
       // names beside itself is named against that, which a redirect may have changed.
-      return Object.defineProperty(responseOf(passed), "url", {
-        value: passed.at ?? named(address) ?? address,
-      });
+      return from(responseOf(passed), passed.at);
+    };
+    /**
+     * What Clover is given where the server passed nothing on: its answer, or an error. Of
+     * a PDF, always an answer: Clover asks the web why it failed, and a site that lets no
+     * page read it, where this page may reach it, would be taken for the reason.
+     */
+    const without = (error: unknown, failure: unknown) => {
+      if (!(error instanceof NotPassed)) throw error;
+      if (!pdf) throw failure;
+      const status = FOR_GOOD.includes(error.why) ? 403 : 503;
+      return from(new Response(null, { status }));
     };
 
-    if (!origin || method !== "GET" || range === null)
+    if (!origin || method !== "GET" || isWhy || (range === null && !pdf))
       return fetcher(input, init);
 
-    if (through.has(origin) && can()) {
-      try {
-        return await ask();
-      } catch (error) {
-        if (!(error instanceof NotPassed)) throw error;
-        throw new TypeError(SERVER_DID_NOT_READ, { cause: error });
-      }
-    }
+    if (through.has(origin) && can())
+      return ask().catch((error) =>
+        without(error, new TypeError(SERVER_DID_NOT_READ, { cause: error })),
+      );
 
     const whole = named(address);
     if (whole) {
@@ -660,13 +716,14 @@ export const webOrServer = (
         response = await ask();
       } catch (failed) {
         // Clover hears what it would have: that the page could not load it.
-        throw failed instanceof NotPassed ? error : failed;
+        return without(failed, error);
       }
       through.add(origin);
       return response;
     }
     // The page loaded it itself: no refusal of it is the server's to make good.
     if (whole) mine.delete(whole);
+    if (pdf) gave.set(address, response.url);
     return response;
   };
 

@@ -51,8 +51,15 @@ import {
   unreadOf,
 } from "./record";
 import { SKILLS, skills } from "./skills";
-import { readWeb, WEB_FOR_APPS, webResult } from "./web";
-import { APP_MIME_TYPE, WEB_TEMPLATE, WEB_TOOL } from "./wire";
+import { readViewerFile } from "./viewer-files";
+import { readWeb, WEB_FOR_APPS, webResult, wholeFiles } from "./web";
+import {
+  APP_MIME_TYPE,
+  FILE_PREFIX,
+  FILE_TEMPLATE,
+  WEB_TEMPLATE,
+  WEB_TOOL,
+} from "./wire";
 
 declare const __APP_ICON__: string;
 declare const __CLOVER_VERSION__: string;
@@ -263,13 +270,21 @@ export const WEB_RESOURCE = {
     "What the viewer app could not load itself, read from the public web for it: for a client that shows MCP Apps.",
 };
 
+/** And the viewer app's own files its page does not hold (`viewer-files.ts`). */
+export const FILE_RESOURCE = {
+  name: "viewer-files",
+  title: "The viewer app's files",
+  description:
+    "What the viewer app loads to show a PDF: for a client that shows MCP Apps.",
+};
+
 /**
  * And the same read as a tool (Mat, 2026-12-12, of a tool for the app alone: "Yes, add
  * it"), for a host that passes the app's calls of a tool on and no read of a resource,
- * as ChatGPT does: given the address a read is given (`webUri`), and answering with what
- * the read holds, in its result's `_meta` (`webResult`). It is the app's alone: its
- * `visibility` keeps it from a model, and a client that has not said it shows MCP Apps
- * is read nothing, as by the resource.
+ * as ChatGPT does: given the address a read is given (`webUri`, or `fileUri` for one of
+ * the app's own files), and answering with what the read holds, in its result's `_meta`
+ * (`webResult`). It is the app's alone: its `visibility` keeps it from a model, and a
+ * client that has not said it shows MCP Apps is read nothing, as by the resource.
  */
 export const WEB_TOOL_CONFIG = {
   title: "Read the web for the viewer app",
@@ -281,7 +296,7 @@ export const WEB_TOOL_CONFIG = {
       uri: {
         type: "string",
         description:
-          "The address, as the viewer app writes one: clover-mcp://web/ and the address on the web.",
+          "The address, as the viewer app writes one: clover-mcp://web/ and one on the web, or clover-mcp://viewer/ and a file of the app's own.",
       },
     },
     required: ["uri"],
@@ -309,6 +324,11 @@ export interface CloverServerOptions extends GuardOptions {
    * is on a person's own computer, nothing is recorded.
    */
   record?: Recorder;
+  /**
+   * The most of a file one answer holds, where the connection takes no more
+   * (`MOST_OVER_STDIO`): a larger one its site gives only whole is passed on in parts.
+   */
+  holds?: number;
 }
 
 /** A request's context, as much of it as the server reads. */
@@ -329,7 +349,9 @@ export const createCloverServer = ({
   clientInfo,
   revision,
   record,
+  holds,
 }: CloverServerOptions = {}): McpServer => {
+  const wholes = holds ? wholeFiles(holds) : undefined;
   const tools = serverTools();
   const shows = previewTool();
   const server = new McpServer(
@@ -427,9 +449,9 @@ export const createCloverServer = ({
     };
 
   /**
-   * A read of the web for the viewer app, with a line for it where there is a recorder:
-   * what the web answered, or that the server read nothing. A client that has not said
-   * it shows MCP Apps is read nothing (`null`).
+   * A read for the viewer app, of the web or of a file of its own, with a line for it
+   * where there is a recorder: what came of it, or that the server read nothing. A client
+   * that has not said it shows MCP Apps is read nothing (`null`).
    */
   const readFor = async (
     via: ReadRecord["via"],
@@ -444,10 +466,9 @@ export const createCloverServer = ({
       return null;
     }
     try {
-      const read = await readWeb(uri, {
-        fetch,
-        signal: context.mcpReq.signal,
-      });
+      const read = uri.startsWith(FILE_PREFIX)
+        ? await readViewerFile(uri)
+        : await readWeb(uri, { fetch, signal: context.mcpReq.signal, wholes });
       say(record, () => readOf(via, uri, read, started, identity(context)));
       return read;
     } catch (error) {
@@ -560,20 +581,25 @@ export const createCloverServer = ({
    * And the web, for the app: a host frames it under a policy that may refuse it the
    * web, whatever is declared for it, so what the page could not load it asks of this
    * server, by a read of a resource, which a host passes on (`web.ts`), or by a call of
-   * the same read as a tool, where a host passes no read on. It is the app's alone: a
-   * client that has not said it shows MCP Apps has no app to ask for it, and a model
+   * the same read as a tool, where a host passes no read on. So it asks for its own files
+   * that its page does not hold, too (`viewer-files.ts`). Both are the app's alone: a
+   * client that has not said it shows MCP Apps has no app to ask for them, and a model
    * there is not handed the web by this server.
    */
-  server.registerResource(
-    WEB_RESOURCE.name,
-    new ResourceTemplate(WEB_TEMPLATE, { list: undefined }),
-    { title: WEB_RESOURCE.title, description: WEB_RESOURCE.description },
-    async (uri, _variables, context) => {
-      const read = await readFor("resource", uri.href, context);
-      if (!read) throw new Error(WEB_FOR_APPS);
-      return read;
-    },
-  );
+  for (const [{ name, title, description }, template] of [
+    [WEB_RESOURCE, WEB_TEMPLATE],
+    [FILE_RESOURCE, FILE_TEMPLATE],
+  ] as const)
+    server.registerResource(
+      name,
+      new ResourceTemplate(template, { list: undefined }),
+      { title, description },
+      async (uri, _variables, context) => {
+        const read = await readFor("resource", uri.href, context);
+        if (!read) throw new Error(WEB_FOR_APPS);
+        return read;
+      },
+    );
   server.registerTool(
     WEB_TOOL,
     {

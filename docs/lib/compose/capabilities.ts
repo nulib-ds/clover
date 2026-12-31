@@ -1077,7 +1077,7 @@ export const CAPABILITIES = {
     resource: "languages",
   },
   "content-state": {
-    says: "IIIF content states: open a resource at a Canvas, a region or a time, and report the view as one, as an object or encoded for a link.",
+    says: "IIIF content states: open a resource at a Canvas, a region, a time or a page of a PDF, and report the view as one, as an object or encoded for a link.",
     words: [
       "deep link",
       "share",

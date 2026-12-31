@@ -50,6 +50,36 @@ const MANIFEST = {
 
 const PLACES = placesOf(MANIFEST, ADDRESS);
 
+/** What paints a PDF, whole or with something beside it. */
+const FILE = { id: `${ADDRESS}/report.pdf`, format: "application/pdf" };
+const painting = (...bodies: object[]) => [
+  {
+    type: "AnnotationPage",
+    items: bodies.map((body) => ({
+      type: "Annotation",
+      motivation: "painting",
+      body,
+      target: REPORT,
+    })),
+  },
+];
+const REPORT = `${ADDRESS}/canvas/report`;
+/** A report, its Canvas a PDF's, after a page of a book. */
+const WITH_PDF = {
+  ...MANIFEST,
+  items: [
+    MANIFEST.items[1],
+    {
+      id: REPORT,
+      type: "Canvas",
+      width: 612,
+      height: 792,
+      items: painting({ ...FILE, type: "Text" }),
+    },
+  ],
+};
+const PDFS = placesOf(WITH_PDF, ADDRESS);
+
 /** A place checked, with what was said of it. */
 const placed = (given: unknown, places: Places = PLACES) => {
   const issues: Issue[] = [];
@@ -124,6 +154,65 @@ describe("what a resource gives a place to be in", () => {
     ]);
   });
 
+  it("knows a Canvas that paints a PDF, as Clover does, in any version", () => {
+    const pdf = (json: unknown) =>
+      placesOf(json, ADDRESS).containers.map((container) => container.pdf);
+    expect(pdf(WITH_PDF)).toEqual([undefined, true]);
+    const canvas = WITH_PDF.items[1];
+    // One of a Choice; never beside a picture, nor one only to download.
+    expect(
+      pdf({
+        ...MANIFEST,
+        items: [
+          {
+            ...canvas,
+            items: painting({ type: "Choice", items: [FILE, FILE] }),
+          },
+          {
+            ...canvas,
+            items: painting(FILE, { id: `${ADDRESS}/1.jpg`, type: "Image" }),
+          },
+          { ...canvas, items: [], rendering: [FILE] },
+        ],
+      }),
+    ).toEqual([true, undefined, undefined]);
+    const version2 = (resource: object) => ({
+      "@context": "http://iiif.io/api/presentation/2/context.json",
+      "@id": ADDRESS,
+      "@type": "sc:Manifest",
+      sequences: [
+        {
+          canvases: [
+            { "@id": REPORT, "@type": "sc:Canvas", images: [{ resource }] },
+          ],
+        },
+      ],
+    });
+    expect(
+      pdf(
+        version2({
+          "@id": FILE.id,
+          "@type": "dctypes:Text",
+          format: "application/pdf",
+        }),
+      ),
+    ).toEqual([true]);
+    // A picture an image server makes of a PDF's page, under the file's own format.
+    expect(
+      pdf(
+        version2({
+          "@id": `${ADDRESS}/full/full/0/default.jpg`,
+          "@type": "dctypes:Image",
+          format: "application/pdf",
+          service: {
+            "@id": ADDRESS,
+            profile: "http://iiif.io/api/image/2/level2.json",
+          },
+        }),
+      ),
+    ).toEqual([undefined]);
+  });
+
   it("takes a Canvas given by itself as the one place", () => {
     const places = placesOf(MANIFEST.items[1], PAGE);
     expect(places).toEqual({
@@ -166,7 +255,7 @@ describe("where a resource says to begin", () => {
       expect(startOf(starting(start), PLACES)?.container.id).toBe(PAGE);
   });
 
-  it("is told from a part of it, as Clover reads a region or a time in its start", () => {
+  it("is told from a part of it, as Clover reads a region, a time or a page in its start", () => {
     const within = (selector?: unknown) => ({
       type: "SpecificResource",
       source: { id: PAGE, type: "Canvas" },
@@ -178,6 +267,7 @@ describe("where a resource says to begin", () => {
       [{ id: `${PAGE}#t=42`, type: "Canvas" }, true],
       [within({ type: "FragmentSelector", value: "xywh=0,0,10,10" }), true],
       [within({ type: "PointSelector", t: 120.5 }), true],
+      [within({ type: "FragmentSelector", value: "page=131" }), true],
     ] as const)
       expect(startOf(starting(start), PLACES)?.part).toBe(part);
   });
@@ -373,6 +463,55 @@ describe("a place, checked against the resource", () => {
       );
   });
 
+  it("takes a page of the PDF its Canvas paints", () => {
+    const report = PDFS.containers[1];
+    for (const pdfPage of [131, "131", "page=131"])
+      expect(placed({ canvas: 2, pdfPage }, PDFS), String(pdfPage)).toEqual({
+        place: { container: report, pdfPage: 131 },
+        issues: [],
+      });
+    // How many it has is in the file, which is not read here: Clover opens at its last.
+    expect(placed({ canvas: REPORT, pdfPage: 9000 }, PDFS).issues).toEqual([]);
+    expect(placed({ canvas: 2, pdfPage: null }, PDFS)).toEqual({
+      place: { container: report },
+      issues: [],
+    });
+  });
+
+  it("says what is wrong with a page, and where a page of a book is", () => {
+    expect(placed({ pdfPage: 12 }, PDFS).issues).toEqual([
+      {
+        level: "error",
+        at: "at.pdfPage",
+        says: "Canvas 1 paints no PDF, so no page of one to open at: leave `pdfPage` out. A page of a book is a Canvas of its own, which `canvas` names.",
+      },
+    ]);
+    for (const pdfPage of [0, -1, 1.5, "iv", "page=", [1, 2], true])
+      expect(
+        placed({ canvas: 2, pdfPage }, PDFS).issues,
+        JSON.stringify(pdfPage),
+      ).toEqual([
+        {
+          level: "error",
+          at: "at.pdfPage",
+          says: "`pdfPage` is a page of the PDF by its place in the file, whatever number is printed on it: 1 is the first.",
+        },
+      ]);
+    // A PDF opens at a page of it, never at a region of the Canvas.
+    expect(
+      placed({ canvas: 2, pdfPage: 3, region: [0, 0, 10, 10] }, PDFS),
+    ).toEqual({
+      place: undefined,
+      issues: [
+        {
+          level: "error",
+          at: "at.region",
+          says: "Canvas 2 paints a PDF, which opens at a page of it and not at a region: give `pdfPage` in place of `region`.",
+        },
+      ],
+    });
+  });
+
   it("says everything wrong with a place at once, and gives none", () => {
     const { place, issues } = placed({
       canvas: 2,
@@ -389,7 +528,7 @@ describe("a place, checked against the resource", () => {
         {
           level: "error",
           at: "at",
-          says: 'A place is an object: { "canvas": 2, "region": [x, y, width, height], "time": [from, to] }, each where it applies.',
+          says: 'A place is an object: { "canvas": 2, "region": [x, y, width, height], "time": [from, to], "pdfPage": 12 }, each where it applies.',
         },
       ]);
   });
@@ -398,6 +537,16 @@ describe("a place, checked against the resource", () => {
     for (const [key, near] of [
       ["regoin", " Did you mean `region`?"],
       ["canvasId", " Did you mean `canvas`?"],
+      ["pdf_page", " Did you mean `pdfPage`?"],
+      // Either a book's, which is a Canvas, or a PDF's: never taken for one of them.
+      [
+        "page",
+        " A page of a book is a Canvas, which `canvas` names; a page of a PDF is `pdfPage`.",
+      ],
+      [
+        "pageNumber",
+        " A page of a book is a Canvas, which `canvas` names; a page of a PDF is `pdfPage`.",
+      ],
       ["xywh", ""],
       ["bbox", ""],
       ["at", ""],
@@ -409,7 +558,7 @@ describe("a place, checked against the resource", () => {
         {
           level: "error",
           at: `at.${key}`,
-          says: `A place takes \`canvas\` (1 is the first, or its id), \`region\` ([x, y, width, height]) and \`time\` (seconds, or [from, to]), and nothing else.${near}`,
+          says: `A place takes \`canvas\` (1 is the first, or its id), \`region\` ([x, y, width, height]), \`time\` (seconds, or [from, to]) and \`pdfPage\` (1 is the file's first), and nothing else.${near}`,
         },
       ]);
     }
@@ -544,15 +693,14 @@ describe("an annotation made in the conversation, checked", () => {
   });
 
   it("refuses every other key, at its place, and marks nothing", () => {
-    for (const key of [
-      "place",
-      "target",
-      "xywh",
-      "bbox",
-      "start",
-      "end",
-      "t",
-      "body",
+    for (const [key, goes] of [
+      [
+        "page",
+        " A page of a book is a Canvas, which `canvas` names; a page of a PDF is `pdfPage`.",
+      ],
+      ...["place", "target", "xywh", "bbox", "start", "end", "t", "body"].map(
+        (key) => [key, ""],
+      ),
     ]) {
       const { annotation, issues } = annotated({ text: "a", [key]: "0,0,1,1" });
       expect(annotation, key).toBeUndefined();
@@ -560,13 +708,21 @@ describe("an annotation made in the conversation, checked", () => {
         {
           level: "error",
           at: `annotations[0].${key}`,
-          says: "An annotation takes `text`, `language`, `at` (its place), `canvas` (1 is the first, or its id), `region` ([x, y, width, height]) and `time` (seconds, or [from, to]), and nothing else.",
+          says: `An annotation takes \`text\`, \`language\`, \`at\` (its place), \`canvas\` (1 is the first, or its id), \`region\` ([x, y, width, height]), \`time\` (seconds, or [from, to]) and \`pdfPage\` (1 is the file's first), and nothing else.${goes}`,
         },
       ]);
     }
     expect(
       annotated({ text: "a", regoin: [0, 0, 1, 1] }).issues[0].says,
     ).toMatch(/Did you mean `region`\?$/);
+    // And in an `at` of its own.
+    expect(annotated({ text: "a", at: { page: 3 } }).issues).toEqual([
+      {
+        level: "error",
+        at: "annotations[0].at.page",
+        says: expect.stringMatching(/; a page of a PDF is `pdfPage`\.$/),
+      },
+    ]);
   });
 
   it("needs its text, within what a view takes", () => {
@@ -668,6 +824,29 @@ describe("a place as a content state", () => {
       },
     });
     expect(fragmentOf({ container: video })).toBeUndefined();
+  });
+
+  it("gives a page of a PDF as the PDF's own fragment, and says that it does", () => {
+    const place = { container: PDFS.containers[1], pdfPage: 131 };
+    expect(fragmentOf(place)).toBe("page=131");
+    expect(stateOf(place, PDFS).target).toEqual({
+      type: "SpecificResource",
+      source: {
+        id: REPORT,
+        type: "Canvas",
+        partOf: [{ id: ADDRESS, type: "Manifest" }],
+      },
+      selector: {
+        type: "FragmentSelector",
+        conformsTo: "http://tools.ietf.org/rfc/rfc3778",
+        value: "page=131",
+      },
+    });
+    const state = decodeContentState(encodeContentState(stateOf(place, PDFS)));
+    expect(resolveContentState(state!)).toMatchObject({
+      id: ADDRESS,
+      target: { canvasId: REPORT, page: 131 },
+    });
   });
 
   it("opens, read by Clover, the Manifest at the Canvas, the region and the time", () => {
@@ -788,6 +967,22 @@ describe("annotations made in the conversation, as a page of their own", () => {
     expect(sets[0].entries[1].bodies).toMatchObject([
       { value: "<b>Bold</b> & plain", format: "text/plain" },
     ]);
+  });
+});
+
+it("places an annotation on a page of a PDF, as Clover reads it", async () => {
+  const [report] = PDFS.containers.slice(1);
+  const page = pageOf(
+    [{ container: report, pdfPage: 131, text: "The answer." }],
+    TITLE,
+  );
+  expect((page.items as object[])[0]).toMatchObject({
+    target: `${REPORT}#page=131`,
+  });
+  const [set] = await loadAnnotationSets(page);
+  expect(set.entries[0]).toMatchObject({
+    canvasId: REPORT,
+    target: { id: REPORT, page: 131 },
   });
 });
 
@@ -982,6 +1177,30 @@ describe("a resource given whole, opened at a place by its own start", () => {
     const page = startingAt(MANIFEST, at({ canvas: 2 }, places));
     expect(page.start).toEqual({ id: PAGE, type: "Canvas" });
     expect((await opened(page)).start).toEqual({ canvasId: PAGE });
+  });
+
+  it("opens at a page of its PDF, in Presentation 3 and 4", async () => {
+    const places = placesOf(WITH_PDF);
+    const copy = startingAt(WITH_PDF, at({ canvas: 2, pdfPage: 131 }, places));
+    expect(copy.start).toEqual({
+      id: `${REPORT}#page=131`,
+      type: "SpecificResource",
+      source: { id: REPORT, type: "Canvas" },
+      selector: {
+        type: "FragmentSelector",
+        conformsTo: "http://tools.ietf.org/rfc/rfc3778",
+        value: "page=131",
+      },
+    });
+    for (const version of [3, 4])
+      expect(
+        (
+          await opened({
+            ...copy,
+            "@context": `http://iiif.io/api/presentation/${version}/context.json`,
+          })
+        ).start,
+      ).toEqual({ canvasId: REPORT, page: 131 });
   });
 
   it("is a Canvas given by itself in a Manifest of one, as Clover makes one, opened there", async () => {

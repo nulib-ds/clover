@@ -5,10 +5,11 @@
  *
  *   node mcp/build/deploy.mjs <function> [version] [--again | --newer]
  *
- * The function runs only what npm has: the release's own `dist/mcp/lambda.mjs` and the
- * library beside it, from its tarball. Each step stops the deploy where it fails, and
- * the version the function URL answers with, its alias `live`, moves only once the new
- * one has answered:
+ * The function runs only what npm has: the release's own `dist/mcp/lambda.mjs`, the
+ * library beside it, and PDF.js's files, which the viewer app asks its server for
+ * (`src/viewer-files.ts`), from its tarball. Each step stops the deploy where it fails,
+ * and the version the function URL answers with, its alias `live`, moves only once the
+ * new one has answered:
  *
  * 1. The release: the version given (the one a Release run's commit names), else npm's
  *    `latest`, waited for until npm has it, as it may take a minute after a publish. A
@@ -24,7 +25,7 @@
  * 4. Where `live` answers as the release already, the public address is asked too, and
  *    the deploy ends. Asked `--again`, as a run by hand may be, it deploys all the same,
  *    to bring a change of the function's settings to `live`.
- * 5. Its two files, from the tarball `npm pack` fetches and checks, as the function's
+ * 5. Those files, from the tarball `npm pack` fetches and checks, as the function's
  *    code, published as a version of its own, described as the release.
  * 6. That version invoked directly, as its function URL would hand it a request, with
  *    CloudFront's header: an `initialize`, which must say the release and open a
@@ -239,8 +240,8 @@ export const askAddress =
  * Deploys a release to the function, as the steps above say: `aws(args)` runs the AWS
  * CLI and gives its JSON, `invoke(qualifier, event)` what a version writes for an event,
  * `npmHas(version)` whether npm has the release, `pack(version)` the path of a zip of
- * its two files, and `fetch` asks the public address. Says what it did, and throws where
- * it stopped.
+ * the function's files, and `fetch` asks the public address. Says what it did, and throws
+ * where it stopped.
  */
 export const deploy = async (
   {
@@ -487,34 +488,32 @@ const npmHasVersion = async (version) => {
   }
 };
 
+/** What the function is: itself, and the library it imports. */
+const FUNCTION = ["dist/mcp/lambda.mjs", "dist/mcp/index.mjs"];
+/** PDF.js, as the web components have it: its modules, and what its worker runs. */
+const PDFJS = /^dist\/web-components\/(assets\/)?pdfjs-[\w-]+\.m?js$/;
+
 /**
- * The release's two files, from the tarball npm has (`npm pack` checks it against the
- * registry's record), zipped as the function's code: the path of the zip.
+ * A release's files that the function needs, from its tarball, zipped side by side as the
+ * function's code: the path of the zip, in `dir`. A release from before the viewer app
+ * showed a PDF asks for none of PDF.js, and may have none.
  */
-export const packWith = (dir) => async (version) => {
-  const packed = JSON.parse(
-    await run("npm", [
-      "pack",
-      `@nulib/clover@${version}`,
-      "--pack-destination",
-      dir,
-      "--json",
-    ]),
-  );
-  const tarball = join(dir, packed[0].filename);
-  const files = ["package.json", "dist/mcp/lambda.mjs", "dist/mcp/index.mjs"];
-  const carried = (await run("tar", ["-tzf", tarball])).split("\n");
-  const missing = files.filter((file) => !carried.includes(`package/${file}`));
+export const zipOf = async (tarball, version, dir) => {
+  const carried = (await run("tar", ["-tzf", tarball]))
+    .split("\n")
+    .map((file) => file.replace(/^package\//, ""));
+  const missing = FUNCTION.filter((file) => !carried.includes(file));
   if (missing.length > 0)
     throw new Error(
       `@nulib/clover ${version} does not carry ${missing.join(", ")}: no release from before the service has the function.`,
     );
+  const files = [...FUNCTION, ...carried.filter((file) => PDFJS.test(file))];
   await run("tar", [
     "-xzf",
     tarball,
     "-C",
     dir,
-    ...files.map((file) => `package/${file}`),
+    ...["package.json", ...files].map((file) => `package/${file}`),
   ]);
   const { version: packedVersion } = JSON.parse(
     await readFile(join(dir, "package/package.json"), "utf8"),
@@ -527,10 +526,23 @@ export const packWith = (dir) => async (version) => {
     "-X",
     "-q",
     zip,
-    join(dir, "package/dist/mcp/lambda.mjs"),
-    join(dir, "package/dist/mcp/index.mjs"),
+    ...files.map((file) => join(dir, "package", file)),
   ]);
   return zip;
+};
+
+/** That zip, of the tarball npm has (`npm pack` checks it against the registry's record). */
+export const packWith = (dir) => async (version) => {
+  const packed = JSON.parse(
+    await run("npm", [
+      "pack",
+      `@nulib/clover@${version}`,
+      "--pack-destination",
+      dir,
+      "--json",
+    ]),
+  );
+  return zipOf(join(dir, packed[0].filename), version, dir);
 };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

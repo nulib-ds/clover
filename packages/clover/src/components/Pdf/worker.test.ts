@@ -126,6 +126,24 @@ describe("where it starts from", () => {
     expect(webAssemblyRuns()).toBe(false);
   });
 
+  it("has them where the policy lets WebAssembly start once and never again, as Firefox does in a frame its page wrote", async () => {
+    let started = 0;
+    vi.stubGlobal("WebAssembly", {
+      Module: class {},
+      Instance: class {
+        constructor() {
+          if (started++)
+            throw new Error("call to WebAssembly.Module() blocked");
+        }
+      },
+    });
+    const { webAssemblyRuns } = await load();
+    expect(webAssemblyRuns()).toBe(false);
+    // Asked once for the page's life, however many PDFs it opens.
+    expect(webAssemblyRuns()).toBe(false);
+    expect(started).toBe(2);
+  });
+
   it("is the page's address where it gives one, with no blob:", async () => {
     const { holdPdfJs } = await load("/static/pdf-worker.js");
     const holding = holdPdfJs();

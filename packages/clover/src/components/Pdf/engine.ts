@@ -27,9 +27,8 @@
  * - A PDF that can't be opened rejects with a `PdfError`: its `reason` says which of a few,
  *   and its `message` why, in plain English.
  *
- * The file is asked for as the page's `request` has it, in ranges where the server answers
- * them, so a long PDF's first page comes first. Where the page gives a `fetch` of its own,
- * or wants no credentials sent, the file comes whole before it shows.
+ * The file is asked for as the page's `request` has it, in ranges where the server, or the
+ * page's own `fetch`, answers them, so a long PDF's first page comes first.
  */
 import type { PDFDocumentProxy, PDFPageProxy, TextLayer } from "pdfjs-dist";
 
@@ -127,24 +126,15 @@ export async function openPdf(wanted: PdfRequest): Promise<OpenPdf> {
   };
 
   const open = async () => {
-    // Asked for as PDF.js starts, and awaited once it runs: a failure before then is heard.
-    const whole =
-      request?.fetch || request?.credentials === "omit"
-        ? file.whole()
-        : undefined;
-    whole?.catch(() => {});
-
     const { display, line, stuck, giveUp, letGo } = await holdPdfJs().catch(
       (error) => {
         throw new PdfError("engine", "PDF.js could not start.", error);
       },
     );
     hold(letGo);
-    const from = whole ? { data: await whole } : { url: file.url };
-    if (closing) throw signal!.reason;
 
     const task = display.getDocument({
-      ...from,
+      url: file.url,
       docBaseUrl: url,
       worker: line,
       verbosity: 0,

@@ -24,7 +24,6 @@ import { chmod, readFile, rm } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
-import { WITHOUT_PDFJS, withoutPdfJs } from "../../build/pdfjs-stub.mjs";
 import { pageStyles, singleFile } from "./single-file.mjs";
 import { viewerHtml } from "./viewer-html.mjs";
 
@@ -72,9 +71,7 @@ const onwarn = (warning, warn) => {
  * `new URL("../assets/….js", import.meta.url)`): the page has no addresses, so the file
  * joins the build, and the module asks the loader for it as the page runs
  * (`__cloverMcpAsset`, `loader.js`). Vite's own rule for such files does not find this
- * one in Clover's minified build. Not PDF.js's worker, which is left out with the rest of
- * it (`withoutPdfJs`): the page holds every module as text, and with PDF.js and its data
- * it would pass the 6 MB AWS Lambda answers with at once.
+ * one in Clover's minified build. PDF.js's worker comes another way (`pdfJsFromServer`).
  */
 const filesByAddress = () => ({
   name: "clover-mcp:files-by-address",
@@ -89,8 +86,6 @@ const filesByAddress = () => ({
         const file = resolve(dirname(id), JSON.parse(quoted));
         if (!existsSync(file)) return match;
         found = true;
-        if (basename(file).startsWith("pdfjs-"))
-          return `(() => { ${WITHOUT_PDFJS} })()`;
         const reference = this.emitFile({
           type: "asset",
           name: basename(file),
@@ -105,6 +100,71 @@ const filesByAddress = () => ({
     `__cloverMcpAsset(${JSON.stringify(fileName)})`,
 });
 
+/** The worker PDF.js runs in, as the module that starts it names it: by its address. */
+const PDF_WORKER =
+  /\basync\s*\(\)\s*=>\s*new URL\(\s*"assets\/pdfjs-worker-([\w-]+)\.js"\s*,\s*import\.meta\.url\s*\)\.href/g;
+
+/**
+ * PDF.js, which reads a PDF, is not in the page: the page holds every module as text, and
+ * with PDF.js and its data it would pass the 6 MB AWS Lambda answers with at once. So each
+ * of its files stays as the web components have it, and the page asks its server for those
+ * a PDF needs as it is first shown (`viewer/src/own-files.ts`, `src/viewer-files.ts`):
+ *
+ * - its modules, by the loader (`loader.js`), from an address of the page's own that names
+ *   a file it does not hold. The loader runs a module's text as SystemJS runs one of the
+ *   page's, so each may import no other but as it runs, and gives what it exports in one
+ *   list, at its end; the build stops at one that is otherwise.
+ * - the code its worker starts from, and its decoders' where the page runs no WebAssembly,
+ *   by the module that starts it, in place of the file's address: a frame of a host's has
+ *   no address of its own to start a worker from but a `blob:` (`Pdf/worker.ts`). The list
+ *   of its data's files is asked for beside them, so the first of those waits for no list.
+ */
+const pdfJsFromServer = () => ({
+  name: "clover-mcp:pdfjs-from-server",
+  enforce: "pre",
+  resolveId(source, importer) {
+    const name = /^\.\/(pdfjs-[\w-]+\.mjs)$/.exec(source)?.[1];
+    if (!name || !importer) return null;
+    const check = (file) => {
+      const text = readFileSync(resolve(dirname(importer), file), "utf8");
+      const { body } = this.parse(text);
+      const last = body.at(-1);
+      if (
+        body.some((each) => each !== last && /^(Im|Ex)port/.test(each.type)) ||
+        last?.type !== "ExportNamedDeclaration" ||
+        last.declaration ||
+        last.source
+      )
+        this.error(`${file}: the page's loader runs no such module.`);
+      for (const [, other] of text.matchAll(/\bimport\("\.\/([^"]+)"\)/g))
+        check(other);
+    };
+    check(name);
+    return { id: `clover-mcp:/${name}`, external: true };
+  },
+  transform(code, id) {
+    if (!id.includes("/clover/dist/") || !code.includes("assets/pdfjs-worker-"))
+      return null;
+    const [data] = /\bimport\("\.\/pdfjs-data-[\w-]+\.mjs"\)/.exec(code) ?? [];
+    let found = 0;
+    const out = code.replace(PDF_WORKER, (_, hash) => {
+      found += 1;
+      const [decoders, worker] = ["decoders", "worker"].map((each) => {
+        const name = `pdfjs-${each}-${hash}.js`;
+        if (!existsSync(resolve(dirname(id), "assets", name)))
+          this.error(`The web components have no ${name}.`);
+        return `__cloverMcpFile(${JSON.stringify(name)})`;
+      });
+      return `async(decoders)=>(${data}.catch(()=>{}),Promise.all([decoders?${decoders}:"",${worker}]))`;
+    });
+    if (found !== 1 || !data)
+      this.error(
+        "PDF.js's worker or the list of its data is not named where it was: see PDF_WORKER.",
+      );
+    return { code: out, map: null };
+  },
+});
+
 /**
  * The app's modules, in SystemJS's format, which `loader.js` can run from text.
  */
@@ -112,7 +172,7 @@ export const viewerOutput = async () => {
   const { output } = await build({
     ...shared,
     define: { __CLOVER_VERSION__: JSON.stringify(version) },
-    plugins: [withoutPdfJs(), filesByAddress()],
+    plugins: [pdfJsFromServer(), filesByAddress()],
     build: {
       write: false,
       target: "es2022",
@@ -126,9 +186,11 @@ export const viewerOutput = async () => {
         input: fileURLToPath(new URL("../viewer/src/main.ts", import.meta.url)),
         output: {
           format: "system",
-          entryFileNames: "[name]-[hash].js",
-          chunkFileNames: "[name]-[hash].js",
-          assetFileNames: "[name]-[hash][extname]",
+          // No hash, the web components' own let go of too: the page is one file, so none
+          // of these is kept by its name, and each is written wherever it is imported.
+          entryFileNames: "[name].js",
+          chunkFileNames: ({ name }) => `${name.replace(/-[\w-]{8}$/, "")}.js`,
+          assetFileNames: "[name][extname]",
         },
         onwarn,
       },
@@ -278,7 +340,8 @@ const buildBin = async () => {
  * The service on AWS Lambda: the ready server as the hosted handler answers for it
  * (`src/hosted.ts`), its answers streamed from a function URL. One file with all it
  * needs inside it but the library, the file beside it, as the command is: the function
- * is those two files, as the release that npm has gives them.
+ * is those two files, and PDF.js's, which the web components have (`src/viewer-files.ts`),
+ * as the release that npm has gives them.
  */
 const buildLambda = () =>
   buildServer({ name: "lambda", input: "src/lambda.ts" });

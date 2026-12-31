@@ -60,6 +60,16 @@ export const limitedSeen = (run: string) =>
 export const LIMITED_TITLE = "A book of twelve pictures";
 export const LIMITED_PAGES = 12;
 /**
+ * A PDF of sixty pages, 6 MB in all, as an archive's server gives one (`e2e/serve.mjs`):
+ * by its parts, at an address that sends its asker on to the file, and with nothing that
+ * lets another site read it (CORS). Any of Clover's test PDFs is given the same way,
+ * at its file's name in the same folder, and from a server open to others at `OPEN_PDFS`.
+ */
+export const LOCAL_REPORT = `${LOCAL}/report.json`;
+export const LOCAL_REPORT_TITLE = "A report of sixty pages";
+export const ARCHIVED_PDFS = `${LOCAL_ORIGIN}/archive/download`;
+export const OPEN_PDFS = `${LOCAL_ORIGIN}/media/pdf`;
+/**
  * A sheet with geospatial data, every address the test host's own: a navPlace feature,
  * and a georeferencing annotation over its image. And a basemap of the test host's own
  * for the Map component, its tiles and a source's data beside its style.
@@ -272,6 +282,18 @@ export const displayedWork = async (page: Page) => {
   return last?.structuredContent?.displayedWork;
 };
 
+/** What a PDF's view has said of the page it came to rest on (WCAG 4.1.3): "41 / 60". */
+export const pdfPlace = (page: Page) =>
+  app(page).locator('.clover-pdf > [role="status"]').first();
+
+/** What the app last told the conversation, as text. */
+export const told = async (page: Page) => {
+  const last = (await sent(page)).context.at(-1) as
+    | { content?: Array<{ text?: string }> }
+    | undefined;
+  return last?.content?.[0]?.text ?? "";
+};
+
 /** One of Clover's Cookbook fixtures, as it is on disk. */
 export const fixture = (name: string) =>
   JSON.parse(
@@ -404,43 +426,55 @@ export const notes = {
   ],
 };
 
-/** A report painted as a PDF, which the app, with no PDF.js in it, gives a link to. */
-export const REPORT = "https://report.test/manifest.json";
-export const REPORT_TITLE = "The library's annual report";
-export const REPORT_FILE = `${FIXTURES}/pdf/tagged.pdf`;
-export const report = {
+/** A Manifest made around PDFs that have none, a Canvas painted by each. */
+export const paintedPdf = (id: string, title: string, ...files: string[]) => ({
   "@context": "http://iiif.io/api/presentation/3/context.json",
-  id: REPORT,
+  id,
   type: "Manifest",
-  label: { en: [REPORT_TITLE] },
-  items: [
-    {
-      id: "https://report.test/canvas/1",
+  label: { en: [title] },
+  items: files.map((file, at) => {
+    const canvas = new URL(`canvas/${at + 1}`, id).href;
+    return {
+      id: canvas,
       type: "Canvas",
+      ...(files.length > 1 && { label: { none: [file.split("/").at(-1)] } }),
       width: 595,
       height: 842,
       items: [
         {
-          id: "https://report.test/canvas/1/page",
+          id: `${canvas}/page`,
           type: "AnnotationPage",
           items: [
             {
-              id: "https://report.test/canvas/1/painting",
+              id: `${canvas}/painting`,
               type: "Annotation",
               motivation: "painting",
-              body: {
-                id: REPORT_FILE,
-                type: "Text",
-                format: "application/pdf",
-              },
-              target: "https://report.test/canvas/1",
+              body: { id: file, type: "Text", format: "application/pdf" },
+              target: canvas,
             },
           ],
         },
       ],
-    },
-  ],
-};
+    };
+  }),
+});
+
+/**
+ * One such: three pages labeled iii, 1 and 2, with tags, words and links, on a server that
+ * lets no other site read it (`ARCHIVED_PDFS`).
+ */
+export const LEAFLET_TITLE = "Paper and pages";
+export const LEAFLET = paintedPdf(
+  "https://example.org/leaflet/manifest.json",
+  LEAFLET_TITLE,
+  `${ARCHIVED_PDFS}/tagged.pdf`,
+);
+
+/** A report painted as a PDF, which the app gives a link to where it has no PDF.js. */
+export const REPORT = "https://report.test/manifest.json";
+export const REPORT_TITLE = "The library's annual report";
+export const REPORT_FILE = `${FIXTURES}/pdf/tagged.pdf`;
+export const report = paintedPdf(REPORT, REPORT_TITLE, REPORT_FILE);
 
 /** An image service, whose `info.json` the fixtures answer for any address. */
 export const SERVICE = "https://images.test/iiif/3/sheet-1";

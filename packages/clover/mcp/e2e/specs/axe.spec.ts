@@ -7,6 +7,7 @@ import {
   BOOK,
   FIXTURES,
   GONE,
+  LEAFLET,
   LOCAL,
   LOCAL_BOOK,
   LOCAL_PICTURES,
@@ -33,6 +34,7 @@ import {
   json,
   open,
   others,
+  pdfPlace,
   shelved,
 } from "./host";
 
@@ -41,7 +43,8 @@ const axePath = createRequire(__filename).resolve("axe-core/axe.min.js");
 
 /**
  * What axe finds wrong in a document, of any impact. `rules` turns a rule off where it
- * does not fit the document.
+ * does not fit the document. Axe 4.11 does not know that a table may have a `caption` of
+ * its own (ARIA 1.2), as a PDF's may, so that is not counted.
  */
 async function audit(frame: Frame | Page, rules: Record<string, object> = {}) {
   await frame.addScriptTag({ path: axePath });
@@ -63,13 +66,16 @@ async function audit(frame: Frame | Page, rules: Record<string, object> = {}) {
     ).axe.run(document, { resultTypes: ["violations"], rules })) as {
       violations: Found[];
     };
-    return violations.map(({ id, impact, nodes }) => ({
-      id,
-      impact,
-      nodes: nodes
-        .slice(0, 5)
-        .map((node) => `${node.target.join(" ")} — ${node.failureSummary}`),
-    }));
+    return violations
+      .map(({ id, impact, nodes }) => ({
+        id,
+        impact,
+        nodes: nodes
+          .map((node) => `${node.target.join(" ")} — ${node.failureSummary}`)
+          .filter((said) => !/not allowed: \[role=caption\]\s*$/.test(said))
+          .slice(0, 5),
+      }))
+      .filter(({ nodes }) => nodes.length);
   }, rules);
 }
 
@@ -123,12 +129,25 @@ const allShown = async (page: Page, count: number) => {
   }
 };
 
+/** A PDF is at rest on a page, its words over it, a heading by its tags among them. */
+const pdfShown = async (page: Page, at: string, heading: string) => {
+  const view = app(page).locator(".clover-pdf");
+  await expect(view).toHaveAttribute("data-status", "ready");
+  await expect(pdfPlace(page)).toHaveText(at);
+  await expect(
+    view
+      .getByRole("group", { name: new RegExp(`(^| )${at}$`) })
+      .getByRole("heading", { name: heading, exact: true }),
+  ).toHaveCount(1);
+};
+
 /*
  * What `clover_preview_layout` shows, asked of the ready server as it was built
  * (`preview`): the Viewer in each template, a layout of parts, one with the page's own
  * elements around them, resources and places side by side, an annotation made in the
  * conversation, a video opened at one's time, the Map component over what the viewer's
- * server read for it, and a layout that does not hold.
+ * server read for it, a PDF it read at the page an answer is on, and a layout that does
+ * not hold.
  */
 const BOOK_TITLE = "Simple Manifest - Book";
 const ANNOTATED = "The frontispiece, as the book opens.";
@@ -509,6 +528,56 @@ const PREVIEWS: State[] = [
     },
   },
   {
+    name: "a PDF the viewer's server read, at the page an answer is on",
+    asked: { preview: { resource: LEAFLET, at: { pdfPage: 2 } }, ...AS_CLAUDE },
+    ready: (page) => pdfShown(page, "2 / 3", "Sizes of paper"),
+  },
+  {
+    name: "what an answer says of that PDF, beside its pages",
+    asked: {
+      preview: {
+        resource: LEAFLET,
+        annotations: [
+          { text: ANNOTATED, pdfPage: 2 },
+          { text: "Its pictures.", pdfPage: 3 },
+        ],
+      },
+      ...AS_CLAUDE,
+    },
+    ready: async (page) => {
+      await pdfShown(page, "2 / 3", "Sizes of paper");
+      await expect(
+        app(page).locator(".clover-annotations-text", { hasText: ANNOTATED }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: "that PDF in a frame 320 pixels wide",
+    asked: {
+      preview: { resource: LEAFLET, at: { pdfPage: 3 } },
+      ...AS_CLAUDE,
+      width: 320,
+    },
+    ready: (page) => pdfShown(page, "3 / 3", "Pictures"),
+  },
+  {
+    name: "a PDF the host lets the viewer read none of",
+    asked: {
+      preview: { resource: LEAFLET },
+      policy: "closed",
+      can: WITH_SERVER,
+      width: 320,
+    },
+    ready: async (page) => {
+      await expect(
+        app(page).getByText("This PDF could not be loaded."),
+      ).toBeVisible();
+      await expect(app(page).locator("#status")).toHaveText(
+        "The viewer could not show a PDF: this host does not let it read one.",
+      );
+    },
+  },
+  {
     name: "a layout that does not hold",
     bare: true,
     asked: {
@@ -785,7 +854,7 @@ const STATES: State[] = [
       expect(app(page).getByTestId("clover-scene")).toBeVisible(),
   },
   {
-    name: "a PDF, which the app has no PDF.js to show",
+    name: "a PDF that its server gave it nothing to read with",
     asked: { content: REPORT },
     answers: others,
     ready: (page) =>

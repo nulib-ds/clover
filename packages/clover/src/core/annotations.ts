@@ -16,7 +16,9 @@ import { asArray } from "../lib/asArray";
  *   follow a recording) reads them all.
  *
  * A fragment may give a region and a time at once (`xywh=…&t=…`, both dimensions of a
- * Media Fragment): the region through that stretch of a recording.
+ * Media Fragment): the region through that stretch of a recording. On a Canvas that paints
+ * a PDF it names a page of it as a PDF's own does (`page=131`, RFC 3778), which Web
+ * Annotation has a `FragmentSelector` take.
  */
 export interface ParsedAnnotationTarget {
   /** The Canvas (or other resource) targeted, without its fragment. */
@@ -26,6 +28,8 @@ export interface ParsedAnnotationTarget {
   svg?: string;
   /** A media fragment's time, as written: `start` or `start,end`. */
   t?: string;
+  /** A page of the PDF the Canvas paints, from 1. */
+  page?: number;
 }
 
 type Target =
@@ -37,21 +41,25 @@ type Target =
       selector?: unknown;
     };
 
-/** `xywh=`, `t=`, or both, in a fragment or a selector's value. */
+/** `xywh=`, `t=`, or both, or a PDF's `page=`, in a fragment or a selector's value. */
 function readFragment(
   id: string,
   fragment: string,
 ): ParsedAnnotationTarget | null {
   const time = /(?:^|[#&])t=([^&]+)/.exec(fragment);
-  const t = time && { t: time[1] };
+  const page = /(?:^|[#&])page=(\d+)/.exec(fragment);
+  const at = (time || page) && {
+    ...(time && { t: time[1] }),
+    ...(page && { page: Number(page[1]) }),
+  };
   const xywh = /(?:^|[#&])xywh=(?:pixel:)?([^&]+)/.exec(fragment);
   if (xywh) {
     const [x, y, w, h] = xywh[1].split(",").map(Number);
     if ([x, y, w, h].every(Number.isFinite)) {
-      return { id, rect: { x, y, w, h }, ...t };
+      return { id, rect: { x, y, w, h }, ...at };
     }
   }
-  return t && { id, ...t };
+  return at && { id, ...at };
 }
 
 /** A URI with its fragment (`#…`, or the `&t=` some publishers append) read. */

@@ -295,6 +295,62 @@ describe("A template, over a PDF", () => {
       }
     });
 
+    it("opens it at the page of it a link names, or an annotation picked, focus left where it was (WCAG 2.4.3)", async () => {
+      engine.openPdf.mockImplementation(
+        async () => fakePdf(Array(5).fill([595, 842])).doc,
+      );
+      const start = {
+        type: "SpecificResource",
+        source: { id: pdf.id, type: "Canvas" },
+        selector: { type: "FragmentSelector", value: "page=4" },
+      };
+      render(
+        <>
+          <button>Elsewhere</button>
+          <Document
+            iiifContent={{ ...mixed, start }}
+            annotations={{
+              id: "https://example.org/notes",
+              type: "AnnotationPage",
+              items: [
+                {
+                  id: "https://example.org/note",
+                  type: "Annotation",
+                  motivation: "commenting",
+                  body: { type: "TextualBody", value: "Its second page" },
+                  target: `${pdf.id}#page=2`,
+                },
+              ],
+            }}
+          />
+        </>,
+      );
+      const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+      act(() => elsewhere.focus());
+      const open = await pages();
+      expect(column()).toHaveAttribute("data-expanded");
+      expect(open).toHaveAttribute("role", "group");
+      const isAt = (place: string) =>
+        waitFor(() =>
+          expect(within(live()).getByRole("slider")).toHaveAttribute(
+            "aria-valuetext",
+            place,
+          ),
+        );
+      await isAt("4 / 5");
+      expect(elsewhere).toHaveFocus();
+
+      // Closed, it is held on its first; a note on another page opens it there.
+      fireEvent.click(await screen.findByRole("button", { name: /^Back to / }));
+      expect(open).toHaveAttribute("role", "img");
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Annotations" }),
+      );
+      fireEvent.click(await screen.findByText("Its second page"));
+      expect(column()).toHaveAttribute("data-expanded");
+      await isAt("2 / 5");
+    });
+
     it("leaves focus on a control it is put on before the page it opens can take it (WCAG 2.4.3)", async () => {
       render(<Document iiifContent={mixed} defaultCanvasId={pdf.id} />);
       const held = await pages();

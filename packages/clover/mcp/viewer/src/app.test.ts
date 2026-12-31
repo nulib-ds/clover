@@ -15,6 +15,7 @@ import {
   WEB_META_KEY,
   WEB_TOOL,
   type Styling,
+  fileUri,
   type WebRefusal,
   webRequestOf,
   webUri,
@@ -45,6 +46,8 @@ import {
   NOTHING_DISPLAYED,
   notReadByServer,
   ORIGINS_ARE_DATA,
+  PDF_OPENS,
+  pdfNotShown,
   readByServer,
   readingMedia,
   REFUSED_WHY,
@@ -60,6 +63,7 @@ import {
 } from "./app";
 import { COPY_THE_TEXT } from "./files";
 import { MOST_MEDIA } from "./media";
+import { MOST_PDF, PDF_BLOCK } from "./pdfs";
 import { ASKING, SERVER_DID_NOT_READ } from "./through-server";
 
 const MANIFEST = "https://api.example.org/works/abc?as=iiif";
@@ -1802,6 +1806,7 @@ describe("the viewer app", () => {
             { tag: "clover-map", attrs: { "iiif-content": MANIFEST } },
             { tag: "clover-timeline", attrs: { "iiif-content": MANIFEST } },
             { tag: "clover-scene", attrs: { "iiif-content": MANIFEST } },
+            { tag: "clover-pdf", attrs: { "iiif-content": MANIFEST } },
             // In a Root, a part's view and its request are the Root's.
             root(OTHER, { tag: "clover-canvas" }, { tag: "clover-map" }),
           ),
@@ -1809,7 +1814,7 @@ describe("the viewer app", () => {
         const [map, rooted] = part("clover-map");
         expect(map.request.fetch).toBeTypeOf("function");
         expect(rooted.request).toBeUndefined();
-        for (const name of ["clover-timeline", "clover-scene"])
+        for (const name of ["clover-timeline", "clover-scene", "clover-pdf"])
           expect(part(name)[0].options.request.fetch).toBeTypeOf("function");
         expect(part("clover-canvas")[0].options).toBeUndefined();
       });
@@ -3376,6 +3381,299 @@ describe("the viewer app", () => {
           expect(app.readServerResource).not.toHaveBeenCalled();
         });
       });
+    });
+  });
+
+  describe("a PDF", () => {
+    const REPORT = "https://archive.example.org/download/report.pdf";
+    const ARCHIVE = "https://archive.example.org";
+    const WORKER = "pdfjs-worker-abc.js";
+    const main = () => document.querySelector("main")!;
+    const toldLast = (app: ReturnType<typeof host>["app"]) =>
+      app.updateModelContext.mock.calls.at(-1)?.[0].content[0].text as string;
+
+    /** What Clover has on the page of a PDF, and what it says of it there. */
+    const figure = async (
+      status: "loading" | "ready" | "error",
+      within: Element = viewer() ?? main(),
+    ) => {
+      const element = document.createElement("figure");
+      element.className = "clover-pdf";
+      element.dataset.status = "loading";
+      within.append(element);
+      await says(element, status);
+      return element;
+    };
+    const says = async (element: HTMLElement, status: string) => {
+      element.dataset.status = status;
+      // A MutationObserver is told of it after the code that draws has run.
+      await Promise.resolve();
+    };
+    /** The page's policy refuses a worker: a browser says so before the worker fails. */
+    const refusesWorker = () =>
+      document.dispatchEvent(
+        Object.assign(new Event("securitypolicyviolation"), {
+          blockedURI: "blob",
+          effectiveDirective: "worker-src",
+          disposition: "enforce",
+        }),
+      );
+
+    /** The viewer, with a report shown in it: in a host that passes its reads on. */
+    const shown = async () => {
+      const { app, asApp } = host({
+        capabilities: { updateModelContext: { text: {} }, serverResources: {} },
+      });
+      await start(asApp, { fetcher });
+      app.ontoolresult!(result(MANIFEST));
+      await viewer()!.request.fetch(MANIFEST);
+      viewer()!.dispatchEvent(
+        new CustomEvent("clover-status-change", {
+          detail: { status: "ready", error: null },
+        }),
+      );
+      return app;
+    };
+
+    it("is told to the conversation where Clover could not load it, until it has", async () => {
+      const app = await shown();
+      const report = await figure("loading");
+      expect(toldLast(app)).not.toContain("PDF");
+      await says(report, "error");
+      // Its record is shown all the same, and Clover says the rest in the PDF's place.
+      expect(toldLast(app)).toContain(`ID: ${MANIFEST}`);
+      expect(toldLast(app)).toContain(`${pdfNotShown(1)} ${PDF_OPENS}`);
+      expect(pdfNotShown(1)).toBe("The viewer could not show a PDF.");
+      expect(status()).toBe("");
+      // Asked for again, and shown.
+      await says(report, "loading");
+      expect(toldLast(app)).not.toContain("PDF");
+      await says(report, "ready");
+      expect(toldLast(app)).not.toContain("PDF");
+      // Several, until Clover takes each from the page: someone moves on to a page of
+      // another kind, or the next result comes.
+      await says(report, "error");
+      const second = await figure("error");
+      expect(toldLast(app)).toContain("could not show 2 PDFs. Clover says so");
+      second.remove();
+      await Promise.resolve();
+      expect(toldLast(app)).toContain(pdfNotShown(1));
+      report.remove();
+      await Promise.resolve();
+      expect(toldLast(app)).toContain(`ID: ${MANIFEST}`);
+      expect(toldLast(app)).not.toContain("PDF");
+    });
+
+    it("is told of only as that changes, however much of the page does", async () => {
+      const app = await shown();
+      await figure("error");
+      const before = app.updateModelContext.mock.calls.length;
+      const heard = vi.spyOn(JSON, "stringify");
+      for (let at = 0; at < 5; at += 1) {
+        viewer()!.append(document.createElement("img"));
+        await figure("ready");
+      }
+      // Nothing is worked out again, let alone told.
+      expect(heard).not.toHaveBeenCalled();
+      heard.mockRestore();
+      expect(app.updateModelContext).toHaveBeenCalledTimes(before);
+    });
+
+    it("is said on the page too where the host lets it start no worker, which is no fault of the PDF's", async () => {
+      const app = await shown();
+      const report = await figure("loading");
+      refusesWorker();
+      // Nothing is said of it but where a PDF needed one.
+      expect(status()).toBe("");
+      await says(report, "error");
+      expect(status()).toBe(
+        "The viewer could not show a PDF: this host does not let it read one.",
+      );
+      expect(toldLast(app)).toContain(`${pdfNotShown(1, "host")} ${PDF_OPENS}`);
+      // A worker is the page's own: no origin on the web was refused.
+      expect(toldLast(app)).not.toContain("blob");
+      // As any PDF is in this host, whatever is shown next.
+      report.remove();
+      await Promise.resolve();
+      expect(status()).toBe("");
+      await figure("error");
+      expect(status()).toBe(pdfNotShown(1, "host"));
+    });
+
+    it("is said on the page too where the server did not give what reads one", async () => {
+      const app = await shown();
+      const report = await figure("loading");
+      app.readServerResource.mockResolvedValueOnce({
+        contents: [{ text: JSON.stringify({ status: 404, bytes: 0 }) }],
+      });
+      await expect(window.__cloverMcpFile!(WORKER)).rejects.toThrow(
+        `The viewer's server has no ${WORKER}.`,
+      );
+      await says(report, "error");
+      expect(status()).toBe(
+        "The viewer could not show a PDF: its server did not give it what reads one.",
+      );
+      expect(toldLast(app)).toContain(
+        `${pdfNotShown(1, "server")} ${PDF_OPENS}`,
+      );
+    });
+
+    it("has what reads it from the server, by its name, with nothing told of that", async () => {
+      const app = await shown();
+      const before = app.updateModelContext.mock.calls.length;
+      const code = "System.register([], () => ({}))";
+      app.readServerResource.mockResolvedValueOnce({
+        contents: [
+          { text: JSON.stringify({ status: 200, bytes: code.length }) },
+          { mimeType: "text/javascript", blob: btoa(code) },
+        ],
+      });
+      expect(await window.__cloverMcpFile!(WORKER)).toBe(code);
+      expect(app.readServerResource).toHaveBeenCalledOnce();
+      expect(app.readServerResource.mock.calls[0][0]).toEqual({
+        uri: fileUri(WORKER),
+      });
+      expect(app.updateModelContext).toHaveBeenCalledTimes(before);
+      expect(status()).toBe("");
+    });
+
+    it("is read through the server in parts where the page may not load it", async () => {
+      const app = await shown();
+      const size = PDF_BLOCK + 100;
+      const file = new Uint8Array(size).fill(37);
+      const parts: unknown[] = [];
+      app.readServerResource.mockImplementation(async ({ uri }) => {
+        const { address, range } = webRequestOf(uri)!;
+        parts.push([address, range]);
+        const [from, last] = range!;
+        const bytes = file.subarray(from, last + 1);
+        return {
+          contents: [
+            {
+              text: JSON.stringify({
+                status: 206,
+                bytes: bytes.length,
+                from,
+                of: size,
+              }),
+            },
+            {
+              mimeType: "application/pdf",
+              blob: Buffer.from(bytes).toString("base64"),
+            },
+          ],
+        };
+      });
+      fetcher.mockImplementationOnce(() =>
+        Promise.reject(new TypeError("Failed to fetch")),
+      );
+      const response = await viewer()!.request.fetch(REPORT, {
+        headers: { accept: "application/pdf, */*;q=0.1" },
+      });
+      expect(response.headers.get("content-length")).toBe(`${size}`);
+      expect((await response.arrayBuffer()).byteLength).toBe(size);
+      expect(parts).toEqual([
+        [REPORT, [0, PDF_BLOCK - 1]],
+        [REPORT, [PDF_BLOCK, 2 * PDF_BLOCK - 1]],
+      ]);
+      // Said once, with who read it.
+      expect(toldLast(app)).toContain(readByServer([ARCHIVE]));
+    });
+
+    it("ends where its site gives no more, which is told as no error", async () => {
+      const app = await shown();
+      const file = new Uint8Array(100).fill(37);
+      app.readServerResource.mockImplementation(async ({ uri }) => {
+        const [from] = webRequestOf(uri)!.range!;
+        // Its site never says how large it is.
+        return from < file.length
+          ? {
+              contents: [
+                { text: JSON.stringify({ status: 206, bytes: 100, from }) },
+                {
+                  mimeType: "application/pdf",
+                  blob: Buffer.from(file).toString("base64"),
+                },
+              ],
+            }
+          : { contents: [{ text: JSON.stringify({ status: 416, bytes: 0 }) }] };
+      });
+      fetcher.mockImplementationOnce(() =>
+        Promise.reject(new TypeError("Failed to fetch")),
+      );
+      const response = await viewer()!.request.fetch(REPORT, {
+        headers: { accept: "application/pdf, */*;q=0.1" },
+      });
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(file);
+      expect(app.readServerResource).toHaveBeenCalledTimes(2);
+      expect(toldLast(app)).toContain(readByServer([ARCHIVE]));
+      expect(toldLast(app)).not.toContain("with an error");
+    });
+
+    it("says why the server did not read one that is larger than it reads", async () => {
+      const app = await shown();
+      app.readServerResource.mockResolvedValueOnce({
+        contents: [
+          {
+            text: JSON.stringify({
+              status: 206,
+              bytes: 4,
+              from: 0,
+              of: MOST_PDF + 1,
+            }),
+          },
+          { mimeType: "application/pdf", blob: btoa("%PDF") },
+        ],
+      });
+      fetcher.mockImplementationOnce(() =>
+        Promise.reject(new TypeError("Failed to fetch")),
+      );
+      const report = await figure("loading");
+      const response = await viewer()!.request.fetch(REPORT, {
+        headers: { accept: "application/pdf, */*;q=0.1" },
+      });
+      // Refused, so Clover says so at once, and asks for it no more.
+      expect(response.status).toBe(403);
+      await says(report, "error");
+      expect(toldLast(app)).toContain(pdfNotShown(1));
+      expect(toldLast(app)).toContain(
+        "did not read from https://archive.example.org for it: an answer there is larger than it passes on.",
+      );
+    });
+
+    it("is said once of a part by itself, as what could not be shown", async () => {
+      const { app, asApp } = host();
+      await start(asApp, { fetcher });
+      app.ontoolresult!({
+        content: [],
+        structuredContent: {
+          cloverView: {
+            elements: [
+              { tag: "clover-pdf", attrs: { "iiif-content": MANIFEST } },
+            ],
+          },
+        },
+      });
+      const [pdf] = document.querySelectorAll<Viewer>("clover-pdf");
+      const { options } = pdf as unknown as {
+        options: { request: { fetch: typeof fetch } };
+      };
+      await options.request.fetch(MANIFEST);
+      const report = await figure("ready", pdf);
+      expect(toldLast(app)).toContain(`ID: ${MANIFEST}`);
+      await says(report, "error");
+      expect(toldLast(app)).toContain(`${pdfNotShown(1)} ${PDF_OPENS}`);
+      expect(toldLast(app)).not.toContain(COULD_NOT_SHOW);
+      expect(status()).toBe("");
+    });
+
+    it("is watched no longer once the app is stopped", async () => {
+      const app = await shown();
+      const report = await figure("loading");
+      const before = app.updateModelContext.mock.calls.length;
+      for (const stop of stops.splice(0)) stop();
+      await says(report, "error");
+      expect(app.updateModelContext).toHaveBeenCalledTimes(before);
     });
   });
 

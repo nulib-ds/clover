@@ -11,6 +11,7 @@ import {
   MOST_GATHERED,
   NAME_MOST,
   PARAMETER_MOST,
+  PDF_ON_PAGES,
   Refused,
   agentTools,
   blankTiles,
@@ -36,7 +37,7 @@ import {
   SEARCH_GOES,
   SHOWN,
   FIRST_VIEW_ALONE,
-  PDF_NOT_SHOWN,
+  PDF_SHOWN_HERE,
   unsaidCanvases,
   SHOWN_IN_LIGHT,
   STYLED_EACH_CALL,
@@ -219,6 +220,7 @@ describe("the tool, as a server lists it", () => {
       "at.canvas",
       "at.region",
       "at.time",
+      "at.pdfPage",
       "annotations",
       "compare",
       "styling",
@@ -858,7 +860,7 @@ describe("a resource that paints a PDF", () => {
     { ask = shown, json = REPORT as object } = {},
   ) => held(await ask(input, answering({ [ADDRESS]: json }))).answer.notes;
 
-  it("says that the app shows no PDF's pages, wherever the layout has a view of it", async () => {
+  it("says that a web page may not show what the app does, wherever the layout has a view of it", async () => {
     for (const input of [
       { resource: ADDRESS },
       { resource: ADDRESS, needs: ["PDF"] },
@@ -873,25 +875,92 @@ describe("a resource that paints a PDF", () => {
       { resource: REPORT },
     ])
       expect(await notesOf(input), JSON.stringify(input)).toContain(
-        PDF_NOT_SHOWN,
+        PDF_SHOWN_HERE,
       );
   });
 
-  it("says nothing of it where no view would show one, no PDF is painted, or code is given", async () => {
-    // Only what the record says of it.
-    expect(
-      await notesOf({
-        layout: {
-          resource: ADDRESS,
-          parts: [{ part: "Label" }, { part: "Metadata" }],
+  it("says it of the code a client with no apps is given, which is for a web page", async () => {
+    for (const input of [
+      { resource: ADDRESS },
+      { layout: { resource: ADDRESS, parts: [{ part: "Body" }] } },
+    ]) {
+      const notes = await notesOf(input, { ask: written });
+      expect(notes, JSON.stringify(input)).toContain(PDF_ON_PAGES);
+      expect(notes).not.toContain(PDF_SHOWN_HERE);
+    }
+    // Said once of one given whole, which the code's own writer reads too.
+    const whole = (await notesOf({ resource: REPORT }, { ask: written })) as
+      | string[]
+      | undefined;
+    expect(whole?.filter((note) => note === PDF_ON_PAGES)).toHaveLength(1);
+  });
+
+  it("says it of a story's other works, where a passage moves the view to one", async () => {
+    const PLATES = "https://iiif.example.org/works/plates/manifest.json";
+    const story = (resource: string, manifestId: string) => ({
+      resource,
+      layout: {
+        parts: [
+          { part: "Label", props: { label: "A report, and its plates" } },
+          { part: "Body" },
+          { part: "RequiredStatement" },
+          ...[{}, { manifestId }].map((props) => ({
+            part: "Passage",
+            props,
+            children: [{ part: "Value", props: { as: "p", value: "Words." } }],
+          })),
+        ],
+      },
+    });
+    for (const [ask, said] of [
+      [shown, PDF_SHOWN_HERE],
+      [written, PDF_ON_PAGES],
+    ] as const)
+      for (const input of [story(PLATES, ADDRESS), story(ADDRESS, PLATES)]) {
+        const { answer } = held(
+          await ask(
+            input,
+            answering({
+              [ADDRESS]: REPORT,
+              [PLATES]: { ...MANIFEST, id: PLATES },
+            }),
+          ),
+        );
+        expect(answer.notes, input.resource).toContain(said);
+      }
+  });
+
+  it("never says that every web page shows a PDF", () => {
+    for (const note of [PDF_ON_PAGES, PDF_SHOWN_HERE])
+      expect(note).toMatch(
+        /only where the PDF's server lets other sites' pages read/,
+      );
+    expect(PDF_SHOWN_HERE).toMatch(
+      /^The viewer app reads a PDF through its own server\. /,
+    );
+  });
+
+  it("says nothing of it where no view would show one, or no PDF is painted", async () => {
+    for (const [ask, said] of [
+      [shown, PDF_SHOWN_HERE],
+      [written, PDF_ON_PAGES],
+    ] as const) {
+      // Only what the record says of it.
+      const record = await notesOf(
+        {
+          layout: {
+            resource: ADDRESS,
+            parts: [{ part: "Label" }, { part: "Metadata" }],
+          },
         },
-      }),
-    ).not.toContain(PDF_NOT_SHOWN);
-    // A PDF to download beside pictures: Download has it, in a conversation too.
-    expect(
-      await notesOf(
+        { ask },
+      );
+      expect(record ?? []).not.toContain(said);
+      // A PDF to download beside pictures: Download has it, in a conversation too.
+      const pictures = await notesOf(
         { resource: ADDRESS },
         {
+          ask,
           json: {
             ...MANIFEST,
             rendering: [
@@ -899,12 +968,116 @@ describe("a resource that paints a PDF", () => {
             ],
           },
         },
+      );
+      expect(pictures ?? []).not.toContain(said);
+    }
+  });
+
+  /** The tool asked of the report, with what else is given. */
+  const asked = async (
+    input: Record<string, unknown>,
+    ask: typeof shown = shown,
+  ) =>
+    held(
+      await ask(
+        { resource: ADDRESS, ...input },
+        answering({ [ADDRESS]: REPORT }),
       ),
-    ).not.toContain(PDF_NOT_SHOWN);
-    // A client that shows nothing is given the code, for a page that shows the PDF.
+    );
+
+  it("opens at a page of it, and says which", async () => {
+    const { view, answer } = await asked({ at: { pdfPage: 131 } });
+    expect(opens(view?.elements[0])).toMatchObject({
+      id: ADDRESS,
+      target: { canvasId: PAGE, page: 131 },
+    });
+    expect(answer.opensAt).toEqual({ canvas: 1, pdfPage: 131 });
+    // A layout's Root too, and a copy of a resource given whole, by its start.
+    const root = await asked({
+      resource: undefined,
+      layout: { resource: ADDRESS, parts: [{ part: "Body" }] },
+      at: { pdfPage: 131 },
+    });
+    expect(opens(root.view?.elements[0])?.target).toMatchObject({ page: 131 });
+    const whole = await asked({ resource: REPORT, at: { pdfPage: 131 } });
     expect(
-      (await notesOf({ resource: ADDRESS }, { ask: written })) ?? [],
-    ).not.toContain(PDF_NOT_SHOWN);
+      JSON.parse(whole.view!.elements[0].attrs!["iiif-content"]).start.selector,
+    ).toMatchObject({ value: "page=131" });
+    expect(whole.answer.opensAt).toEqual({ canvas: 1, pdfPage: 131 });
+  });
+
+  it("marks an annotation on a page of it, and opens at the first", async () => {
+    const annotations = [
+      { text: "The report as a whole." },
+      { text: "The answer.", pdfPage: 131 },
+      { text: "Its summary.", at: { pdfPage: 9 } },
+    ];
+    const { answer, view } = await asked({
+      at: { pdfPage: 131 },
+      annotations,
+    });
+    const [page] = JSON.parse(view!.elements[0].attrs!.annotations);
+    expect(page.items.map(({ target }: { target: string }) => target)).toEqual([
+      PAGE,
+      `${PAGE}#page=131`,
+      `${PAGE}#page=9`,
+    ]);
+    expect(answer.opensAt).toEqual({ canvas: 1, pdfPage: 131 });
+    // With no `at`: in the app at the first, picked; in code at the first with a place.
+    const [whole, answered] = annotations;
+    const led = await asked({ annotations: [answered, whole] });
+    expect(led.answer.opensAt).toEqual({ canvas: 1, pdfPage: 131 });
+    expect(
+      JSON.parse(led.view!.elements[0].attrs!["iiif-content"]).items[0].target,
+    ).toMatchObject({
+      source: { id: PAGE },
+      selector: { value: "page=131" },
+    });
+    expect((await asked({ annotations }, written)).answer.opensAt).toEqual({
+      canvas: 1,
+      pdfPage: 131,
+    });
+  });
+
+  it("sets pages of it side by side", async () => {
+    const { answer, view } = await asked({
+      compare: [{ pdfPage: 7 }, { pdfPage: 131 }],
+    });
+    const roots = view!.elements[0].children!.map((cell) => cell.children![0]);
+    expect(roots.map((root) => opens(root)?.target)).toMatchObject([
+      { canvasId: PAGE, page: 7 },
+      { canvasId: PAGE, page: 131 },
+    ]);
+    expect(answer.compares).toEqual([
+      { canvas: 1, pdfPage: 7 },
+      { canvas: 1, pdfPage: 131 },
+    ]);
+  });
+
+  it("writes the page in the code and the link a client with no apps is given", async () => {
+    const { answer } = await asked({ at: { pdfPage: 131 } }, written);
+    expect(answer.opensAt).toEqual({ canvas: 1, pdfPage: 131 });
+    const link = new URL(String(answer.link));
+    const state = link.searchParams.get("iiif-content")!;
+    expect(resolveContentState(decodeContentState(state)!)?.target).toEqual(
+      expect.objectContaining({ canvasId: PAGE, page: 131 }),
+    );
+    expect(answer.code).toContain(state);
+  });
+
+  it("refuses a page of what paints no PDF, saying where a page of a book is named", async () => {
+    const previewed = await shown({ resource: ADDRESS, at: { pdfPage: 2 } });
+    expect(previewed).toMatchObject({
+      ok: false,
+      issues: [
+        {
+          at: "at.pdfPage",
+          says: expect.stringMatching(
+            /^Canvas 1 paints no PDF, .* A page of a book is a Canvas of its own, which `canvas` names\.$/,
+          ),
+        },
+      ],
+    });
   });
 });
 
@@ -1941,12 +2114,15 @@ describe("what a call gives that goes unread", () => {
   it("is said of each argument the tool does not take, with where it goes", async () => {
     const AT =
       ' It goes in `at`, an argument of its own: { "canvas": 2, "region": [x, y, width, height], "time": [from, to] }.';
+    const PAGE_AT =
+      ' It goes in `at`, an argument of its own: { "canvas": 12 } for a page of a book, or { "pdfPage": 12 } for one of a PDF.';
     const LAYOUT =
       ' It goes in `layout`: { "viewer": { "template": "Document" } }, or { "parts": [{ "part": "Body" }] }.';
     for (const [key, goes] of [
       ["region", AT],
       ["canvas", AT],
-      ["page", AT],
+      ["page", PAGE_AT],
+      ["pdfPage", PAGE_AT],
       ["viewer", LAYOUT],
       ["template", LAYOUT],
       ["parts", LAYOUT],
@@ -3334,6 +3510,24 @@ describe("a resource given whole, as JSON, made or reshaped in the conversation"
       ),
       SHOWN,
     ]);
+
+    // A page of a PDF it paints is no Canvas either.
+    const [, page] = VERSION_2.sequences[0].canvases;
+    const [painted] = page.images;
+    Object.assign(painted.resource, {
+      "@type": "dctypes:Text",
+      format: "application/pdf",
+    });
+    const report = held(
+      await shown({ resource: VERSION_2, at: { canvas: 2, pdfPage: 41 } }),
+    );
+    expect(content(report.view?.elements[0]).sequences[0].startCanvas).toBe(
+      PAGE,
+    );
+    expect(report.answer.notes).toContain(
+      "Presentation 2 says where to begin by a Canvas alone: given as JSON, it opens at the Canvas, whole.",
+    );
+
     const lone = {
       "@context": VERSION_2["@context"],
       ...VERSION_2.sequences[0].canvases[1],

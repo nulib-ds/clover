@@ -4,6 +4,7 @@ import { WEB_META_KEY, type WebAnswer, webRequestOf } from "../../src/wire";
 import {
   ASKING,
   type Asks,
+  type AsksForPdf,
   callContents,
   holdsAnswer,
   type HostWay,
@@ -148,6 +149,24 @@ describe("asking the server", () => {
     );
     const said = await asks(ADDRESS, { range: [8, 11] });
     expect("from" in said || "of" in said).toBe(false);
+  });
+
+  it("gives no part of a file larger than is wanted, to that asker alone", async () => {
+    const asks = serverAsks(async () =>
+      read(
+        { status: 206, bytes: 4, from: 0, of: 36 },
+        { type: "application/pdf", text: "0123" },
+      ),
+    );
+    const range = [0, 3] as const;
+    const [small, larger, any] = await Promise.allSettled([
+      asks(ADDRESS, { range: [...range], most: 35 }),
+      asks(ADDRESS, { range: [...range], most: 36 }),
+      asks(ADDRESS, { range: [...range] }),
+    ]);
+    expect(small).toMatchObject({ reason: { why: "large" } });
+    expect(larger).toMatchObject({ value: { of: 36 } });
+    expect(any.status).toBe("fulfilled");
   });
 
   it("says where a redirect led the server's read, and only an address on the web", async () => {
@@ -882,6 +901,125 @@ describe("a fetch that tries the web, then the server", () => {
     }
     expect(asks).not.toHaveBeenCalled();
     expect(fetcher).toHaveBeenCalledTimes(6);
+  });
+
+  describe("a PDF", () => {
+    const report = `${ORIGIN}/download/report.pdf`;
+    const accept = "application/pdf, */*;q=0.1";
+    const given = () =>
+      vi.fn<AsksForPdf>(async () => new Response("%PDF-1.7", { status: 200 }));
+
+    it("is asked of the server by its own way, whatever part of it is wanted", async () => {
+      const fetcher = vi.fn<typeof fetch>(refused);
+      const asks = vi.fn<Asks>(async () => passed);
+      const pdfs = given();
+      const { fetch } = webOrServer(fetcher, asks, () => true, pdfs);
+      const { signal } = new AbortController();
+      // To its end, which the server is asked for of no other file.
+      for (const range of [null, "bytes=8-", "bytes=0-3"]) {
+        const response = await fetch(report, {
+          headers: { accept, ...(range && { range }) },
+          signal,
+        });
+        expect(pdfs).toHaveBeenLastCalledWith(report, {
+          accept,
+          range,
+          signal,
+        });
+        // From the address asked for: a redirect may lead each part to another host.
+        expect(response.url).toBe(report);
+        expect(await response.text()).toBe("%PDF-1.7");
+      }
+      expect(asks).not.toHaveBeenCalled();
+      expect(fetcher).toHaveBeenCalledOnce();
+      // Anything else at the origin is read as it was.
+      await fetch(ADDRESS, { headers: { accept: "application/json" } });
+      expect(asks).toHaveBeenCalledOnce();
+    });
+
+    it("is the web's own where the page may read it", async () => {
+      const pdfs = given();
+      const { fetch } = webOrServer(
+        web(),
+        vi.fn<Asks>(async () => passed),
+        () => true,
+        pdfs,
+      );
+      await fetch(report, { headers: { accept } });
+      expect(pdfs).not.toHaveBeenCalled();
+    });
+
+    it("is refused where the server never reads it, so it is not asked for again", async () => {
+      for (const why of ["address", "private", "large", "page"] as const) {
+        const fetcher = vi.fn<typeof fetch>(refused);
+        const pdfs = given().mockRejectedValue(new NotPassed(why));
+        const { fetch } = webOrServer(
+          fetcher,
+          vi.fn<Asks>(async () => passed),
+          () => true,
+          pdfs,
+        );
+        const response = await fetch(report, { headers: { accept } });
+        expect(response.status, why).toBe(403);
+        expect(response.url).toBe(report);
+        // And where the origin is the server's by then.
+        await fetch(ADDRESS);
+        const again = await fetch(report, { headers: { accept } });
+        expect(again.status, why).toBe(403);
+      }
+    });
+
+    it("is to be asked for again shortly where the server may yet read it, so it is", async () => {
+      for (const why of ["slow", "unreachable", "host"] as const) {
+        const pdfs = given().mockRejectedValue(new NotPassed(why));
+        const { fetch } = webOrServer(
+          vi.fn<typeof fetch>(refused),
+          vi.fn<Asks>(async () => passed),
+          () => true,
+          pdfs,
+        );
+        const response = await fetch(report, { headers: { accept } });
+        expect(response.status, why).toBe(503);
+        expect(response.url).toBe(report);
+        // And where the origin is the server's by then.
+        await fetch(ADDRESS);
+        const again = await fetch(report, { headers: { accept } });
+        expect(again.status, why).toBe(503);
+      }
+    });
+
+    it("goes on through the server from where the web gave it, which a redirect may have led to", async () => {
+      const LED = "https://files7.example.net/report.pdf";
+      const fetcher = vi.fn<typeof fetch>(refused).mockResolvedValueOnce(
+        Object.defineProperty(new Response("%PDF-1.7"), "url", {
+          value: LED,
+        }),
+      );
+      const pdfs = given();
+      const { fetch } = webOrServer(
+        fetcher,
+        vi.fn<Asks>(async () => passed),
+        () => true,
+        pdfs,
+      );
+      const ask = () => fetch(report, { headers: { accept } });
+      expect((await ask()).url).toBe(LED);
+      // Clover takes no part of a file from another address than the rest.
+      expect((await ask()).url).toBe(LED);
+      expect(pdfs).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("leaves to the web alone a request that asks why the web failed", async () => {
+    const fetcher = vi.fn<typeof fetch>(refused);
+    const asks = vi.fn<Asks>(async () => passed);
+    const { fetch } = webOrServer(fetcher, asks, () => true);
+    await fetch(ADDRESS);
+    // As Clover asks to tell a server it cannot reach from one that does not let it read.
+    const init = { mode: "no-cors" } as const;
+    await expect(fetch(ADDRESS, init)).rejects.toThrow("Failed to fetch");
+    expect(asks).toHaveBeenCalledOnce();
+    expect(fetcher).toHaveBeenLastCalledWith(ADDRESS, init);
   });
 
   it("asks the server for nothing a request changes, nor for an address off the web", async () => {

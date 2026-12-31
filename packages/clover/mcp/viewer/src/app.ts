@@ -53,6 +53,8 @@ import {
   mediaThroughServer,
   MOST_MEDIA,
 } from "./media";
+import { ownFiles } from "./own-files";
+import { pdfsThroughServer } from "./pdfs";
 import {
   addressOf,
   type Asks,
@@ -62,6 +64,7 @@ import {
   NotPassed,
   type NotPassedWhy,
   originOf,
+  type Reads,
   serverAsks,
   throughHost,
   webOrServer,
@@ -350,6 +353,28 @@ export const mediaNotShown = (files: MediaFile[]): string =>
         : `The viewer's server did not read a ${MEDIA_WORD[kind]} from ${origin} for the page, which is not shown: ${MEDIA_WHY[why ?? "host"]}.`,
     )
     .join(" ");
+
+/** A PDF that Clover says, in its place, could not be loaded (`Pdf/PdfView.tsx`). */
+const UNSHOWN_PDF = '.clover-pdf[data-status="error"]';
+
+/**
+ * Why PDF.js, which reads a PDF for Clover, does not run, where the app knows: the host
+ * lets its frame start no worker, or the app's server did not give it (`own-files.ts`).
+ */
+export type NoPdfJs = "host" | "server";
+
+/** That a PDF is not shown, for the page and the conversation alike. */
+export const pdfNotShown = (count: number, why?: NoPdfJs): string =>
+  `The viewer could not show ${count === 1 ? "a PDF" : `${count} PDFs`}${
+    why === "host"
+      ? ": this host does not let it read one"
+      : why === "server"
+        ? ": its server did not give it what reads one"
+        : ""
+  }.`;
+/** And where the conversation is to send someone. What its site answered is said beside it. */
+export const PDF_OPENS =
+  "Clover says so on the page, with a link that opens the file.";
 
 /**
  * How long a refusal the server may yet make good is kept to the page: the browser says
@@ -856,6 +881,14 @@ export const start = async (
   const files = new Map<HTMLMediaElement, MediaTold>();
   /** The result an element was first heard of in: a later result's is none of its. */
   const since = new WeakMap<HTMLMediaElement, number>();
+  /** The host lets the page start no worker, which Clover asks for once (`blob-workers.ts`). */
+  let isWorkerRefused = false;
+  /** The app's own files that its server did not give, and no PDF is shown without. */
+  const missing = new Set<string>();
+  /** Why a PDF that is not shown isn't, where that is no fault of the PDF's. */
+  const noPdfJs = (): NoPdfJs | undefined =>
+    isWorkerRefused ? "host" : missing.size ? "server" : undefined;
+  const unshownPdfs = () => main.querySelectorAll(UNSHOWN_PDF).length;
 
   /** The origins the page could not load from, and the server did not for it. */
   const lost = (): string[] =>
@@ -902,7 +935,14 @@ export const start = async (
   const write = () => {
     if (!status) return;
     const origins = lost();
-    const text = [line, mediaLine(), origins.length ? notAllowed(origins) : ""]
+    const [pdfs, why] = [unshownPdfs(), noPdfJs()];
+    const text = [
+      line,
+      mediaLine(),
+      origins.length ? notAllowed(origins) : "",
+      // Clover says the rest, in the PDF's place.
+      pdfs && why ? pdfNotShown(pdfs, why) : "",
+    ]
       .filter(Boolean)
       .join(" ");
     // Said once: a status written again as it was may be read out again.
@@ -946,7 +986,11 @@ export const start = async (
           : { ...displayed, work: withoutMembers(displayed.work) },
       );
     }
-    const failed = shown.filter((each) => each.failed);
+    // Of a part by itself that is a PDF's, that the PDF is not shown says it (below).
+    const failed = shown.filter(
+      (each) => each.failed && !each.element.querySelector(UNSHOWN_PDF),
+    );
+    const pdfs = unshownPdfs();
     const origins = lost();
     // Each that failed asked first for an origin the host refused: that is why.
     const blamed =
@@ -988,6 +1032,7 @@ export const start = async (
         : blamed.length
           ? couldNotLoad(failed.length, shown.length, blamed)
           : couldNotShow(failed.length, shown.length),
+      pdfs ? `${pdfNotShown(pdfs, noPdfJs())} ${PDF_OPENS}` : "",
       rest.length ? refusedNote(rest) : "",
       origins.length ? REFUSED_WHY : "",
       readFrom.length ? readByServer(readFrom) : "",
@@ -1086,34 +1131,36 @@ export const start = async (
   /** The host has passed an answer of the server's on, whatever it said it does. */
   let heard = false;
   const passes = () => heard || passesOn() || callsOn();
-  const reads = serverAsks(
-    throughHost(
-      [
-        {
-          said: passesOn,
-          asks: (uri, timeout, signal) =>
-            app.readServerResource({ uri }, { signal, timeout }),
-        },
-        {
-          said: callsOn,
-          asks: async (uri, timeout, signal) =>
-            callContents(
-              await app.callServerTool(
-                { name: WEB_TOOL, arguments: { uri } },
-                { signal, timeout },
-              ),
+  const server = throughHost(
+    [
+      {
+        said: passesOn,
+        asks: (uri, timeout, signal) =>
+          app.readServerResource({ uri }, { signal, timeout }),
+      },
+      {
+        said: callsOn,
+        asks: async (uri, timeout, signal) =>
+          callContents(
+            await app.callServerTool(
+              { name: WEB_TOOL, arguments: { uri } },
+              { signal, timeout },
             ),
-        },
-      ],
-      { said: SERVER_WAIT, trial: TRIAL_WAIT },
-    ),
+          ),
+      },
+    ],
+    { said: SERVER_WAIT, trial: TRIAL_WAIT },
   );
-  /** The first answer passed on: the fonts of the look on the page can be asked for too. */
-  const hears = () => {
-    if (heard) return;
-    heard = true;
-    if (worn) void loadFonts(worn);
+  const answersOf: Reads = async (uri, signal) => {
+    const answer = await server(uri, signal);
+    if (!heard) {
+      // The first passed on: the fonts of the look on the page can be asked for too.
+      heard = true;
+      if (worn) void loadFonts(worn);
+    }
+    return answer;
   };
+  const reads = serverAsks(answersOf);
   const asks: Asks = async (address, init) => {
     const origin = originOf(address) ?? "";
     const asked = turn;
@@ -1122,7 +1169,6 @@ export const start = async (
     let changed = false;
     try {
       const passed = await reads(address, init);
-      hears();
       if (asked === turn) {
         if (!served.includes(origin)) {
           served = [...served, origin];
@@ -1135,7 +1181,8 @@ export const start = async (
         // is an error; how many is told once what was asked of it has come (below).
         const tally = answers.get(origin) ?? { fine: 0, failed: new Map() };
         answers.set(origin, tally);
-        if (passed.status < 400) {
+        // No error is the end of a file whose site did not say how large it is (416).
+        if (passed.status < 400 || passed.status === 416) {
           changed ||= !tally.fine;
           tally.fine += 1;
         } else {
@@ -1147,10 +1194,8 @@ export const start = async (
       return passed;
     } catch (error) {
       if (error instanceof NotPassed) {
-        // The server's own word that it read nothing is an answer of the server's.
-        if (error.why !== "host") hears();
         // No answer of the server's, before any came: this host is not asked again.
-        else if (!heard) deaf = true;
+        if (!heard) deaf = true;
         // A host that never said it passes a request on, and never did, broke no word.
         const said = error.why !== "host" || passes();
         if (said && asked === turn && unread.get(origin) !== error.why) {
@@ -1178,7 +1223,29 @@ export const start = async (
     fetcher ?? ((input, init) => fetch(input, init)),
     asks,
     canAsk,
+    pdfsThroughServer(asks),
   );
+  /*
+   * The app's own files that its page does not hold, PDF.js's, which the loader asks for
+   * as a PDF is first shown (`own-files.ts`). They are no one's work: nothing is told of
+   * them but that a PDF could not be shown without one.
+   */
+  if (doc.defaultView)
+    doc.defaultView.__cloverMcpFile = ownFiles(answersOf, missing);
+  // A PDF that could not be shown is said as its figure says so, until it shows or goes.
+  let unshown = 0;
+  const figures = new MutationObserver(() => {
+    const now = unshownPdfs();
+    if (now === unshown) return;
+    unshown = now;
+    write();
+    publish();
+  });
+  figures.observe(main, {
+    attributeFilter: ["data-status"],
+    childList: true,
+    subtree: true,
+  });
   const stopImages = imagesThroughServer(doc, asks, canAsk);
   /*
    * A `Video` or a `Sound` by its file, which a media element loads itself: one the
@@ -1695,6 +1762,8 @@ export const start = async (
     if (disposition === "report") return;
     const directive = effectiveDirective || violatedDirective || "";
     if (/^(style|font)-src/.test(directive)) return;
+    if (/^worker-src/.test(directive) && /^blob\b/.test(blockedURI ?? ""))
+      isWorkerRefused = true;
     const origin = originOf(blockedURI ?? "");
     if (!origin) return;
     const known = refused.includes(origin);
@@ -1740,6 +1809,7 @@ export const start = async (
     doc.removeEventListener("click", openLink);
     doc.removeEventListener("securitypolicyviolation", refuse);
     doc.removeEventListener("clover-expand", expand);
+    figures.disconnect();
     stopImages();
     media.stop();
   };

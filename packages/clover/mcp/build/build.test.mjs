@@ -10,7 +10,7 @@
  */
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
@@ -61,6 +61,25 @@ const EXPORTS = [
 
 const EXAMPLE_URI = "ui://clover-local/viewer";
 const EXAMPLE_ORIGIN = "https://iiif.example.org";
+
+/** What the web components have, among them PDF.js's files. */
+const elements = (file) => resolve(root, "../dist/web-components", file);
+
+/**
+ * PDF.js's files as the page names them: its modules, at an address of the page's own, and
+ * what its worker starts from, which it asks its server for by name. The modules of its
+ * data are named by the one that lists them.
+ */
+const pdfJsNamedIn = (text) =>
+  [
+    ...new Set(
+      [
+        ...text.matchAll(
+          /clover-mcp:\/(pdfjs-[\w-]+\.mjs)|__cloverMcpFile\("(pdfjs-[\w-]+\.js)"\)/g,
+        ),
+      ].map(([, module, script]) => module ?? script),
+    ),
+  ].sort();
 
 /** A server that records what is registered on it. */
 const recorder = () => {
@@ -213,6 +232,23 @@ describe("the viewer app's page", () => {
       page.querySelector(`script[data-file="${entry}"]`),
       `the page does not hold ${entry}, which the loader starts from`,
     );
+  });
+
+  it("holds none of PDF.js, and names each file of it as the web components have it", () => {
+    for (const holder of page.querySelectorAll("script[data-file]"))
+      assert.doesNotMatch(holder.dataset.file, /pdfjs/);
+    const named = pdfJsNamedIn(html);
+    assert.deepEqual(
+      named.map((name) => name.replace(/-[\w-]{8}\.m?js$/, "")),
+      ["pdfjs-data", "pdfjs-decoders", "pdfjs-display", "pdfjs-worker"],
+    );
+    for (const name of named)
+      assert.ok(
+        existsSync(elements(name.endsWith(".mjs") ? name : `assets/${name}`)),
+        `the page asks its server for ${name}, which the web components do not have: build them, then the app`,
+      );
+    // What reads a PDF's file and draws its pages is Clover's own, and here.
+    assert.ok(page.querySelector('script[data-file="PdfView.js"]'));
   });
 
   it("says which version of the package built it", () => {
@@ -400,6 +436,8 @@ describe("the ready server, over stdio", () => {
   let engine;
   /** The skills the server comes with, by name: each file whole, and as it is handed on. */
   let skills;
+  /** A PDF larger than a message of the client's may be, as base64, over stdio. */
+  const REPORT = Buffer.alloc(9_000_000, "%PDF-1.7 A long report. ");
   /** A server of the test's own, on this computer, and how often it was asked. */
   let local;
   let origin;
@@ -467,6 +505,11 @@ describe("the ready server, over stdio", () => {
       if (request.url === "/manifest.json") {
         response.writeHead(200, { "content-type": "application/json" });
         return response.end(JSON.stringify(MANIFEST));
+      }
+      // A site that gives a PDF only whole, however little of it is asked for.
+      if (request.url === "/report.pdf") {
+        response.writeHead(200, { "content-type": "application/pdf" });
+        return response.end(REPORT);
       }
       // Not found, and its answer never ended: a connection held open from this end.
       response.writeHead(404, { "content-type": "text/plain" });
@@ -848,6 +891,7 @@ describe("the ready server, over stdio", () => {
           [
             ["skill://{+path}", "io.modelcontextprotocol/skills"],
             ["clover-mcp://web/{+request}", "web"],
+            ["clover-mcp://viewer/{file}", "viewer-files"],
           ],
         );
         const { resources } = await started.listResources();
@@ -906,6 +950,33 @@ describe("the ready server, over stdio", () => {
       assert.equal(asked, before);
     });
 
+    /*
+     * The client takes no message past 10 MiB, and hangs up on one: whole, this PDF would
+     * end the conversation's connection.
+     */
+    it("passes on a large PDF in parts, though its site gives it only whole", async () => {
+      const before = asked;
+      const block = 2 ** 20;
+      const parts = [];
+      for (let from = 0; from < REPORT.length; from += block) {
+        const { contents } = await host.readResource({
+          uri: `${web(`${origin}/report.pdf`, "application/pdf")}&range=${from}-${from + block - 1}`,
+        });
+        assert.deepEqual(JSON.parse(contents[0].text), {
+          status: 206,
+          bytes: Math.min(block, REPORT.length - from),
+          from,
+          of: REPORT.length,
+        });
+        assert.equal(contents[1].mimeType, "application/pdf");
+        parts.push(Buffer.from(contents[1].blob, "base64"));
+      }
+      assert.ok(Buffer.concat(parts).equals(REPORT));
+      // Its site was asked for it once, and the connection holds.
+      assert.equal(asked, before + 1);
+      assert.ok((await host.listTools()).tools.length > 0);
+    });
+
     it("answers a call of its tool as the read, in the result's _meta, for the app alone", async () => {
       const uri = web(`${origin}/manifest.json`, "application/json");
       const before = asked;
@@ -925,6 +996,89 @@ describe("the ready server, over stdio", () => {
       assert.equal(refused.isError, true);
       assert.match(refused.content[0].text, /the viewer app's to read/);
       assert.equal(asked, before + 1);
+    });
+  });
+
+  describe("the viewer app's own files, which its page does not hold", () => {
+    const file = (name) => `clover-mcp://viewer/${name}`;
+    /** Each of PDF.js's files that the web components have. */
+    const files = () =>
+      [elements("."), elements("assets")].flatMap((folder) =>
+        readdirSync(folder)
+          .filter((name) => /^pdfjs-[\w-]+\.m?js$/.test(name))
+          .map((name) => [name, resolve(folder, name)]),
+      );
+
+    it("are given whole, each well under what AWS Lambda answers with at once", async (t) => {
+      const before = asked;
+      let largest = 0;
+      const all = files();
+      assert.ok(all.length > 25, `${all.length} files of PDF.js's`);
+      for (const [name, path] of all) {
+        const { contents } = await host.readResource({ uri: file(name) });
+        const [said, given] = contents;
+        const text = readFileSync(path);
+        assert.deepEqual(
+          JSON.parse(said.text),
+          { status: 200, bytes: text.length },
+          name,
+        );
+        assert.equal(given.mimeType, "text/javascript");
+        assert.ok(Buffer.from(given.blob, "base64").equals(text), name);
+        largest = Math.max(largest, JSON.stringify(contents).length);
+      }
+      t.diagnostic(`The largest of these answers ${kB(largest)}`);
+      assert.ok(largest < 2_000_000, `an answer of ${largest} B`);
+      // Among them, every one the page names; and nothing was asked of the web.
+      const page = await pageOf(await import(built("index.mjs")));
+      const names = all.map(([name]) => name);
+      for (const name of pdfJsNamedIn(page)) assert.ok(names.includes(name));
+      assert.equal(asked, before);
+    });
+
+    /*
+     * Each answer waits on standard output for those before it, listening for its turn,
+     * and Node says on standard error that more than ten so waiting may be a leak.
+     */
+    it("are given a dozen at once, as two views in a conversation ask, with nothing said of it", async () => {
+      const [name, path] = files().find(([each]) =>
+        /^pdfjs-worker-/.test(each),
+      );
+      const text = readFileSync(path);
+      const answers = await Promise.all(
+        Array.from({ length: 12 }, () =>
+          host.readResource({ uri: file(name) }),
+        ),
+      );
+      for (const { contents } of answers)
+        assert.ok(Buffer.from(contents[1].blob, "base64").equals(text));
+      assert.equal(said, "");
+    });
+
+    it("are given to its tool too, and to no client that has not said it shows MCP Apps", async () => {
+      const [[name, path]] = files();
+      const input = { name: WEB, arguments: { uri: file(name) } };
+      const called = await host.callTool(input);
+      assert.notEqual(called.isError, true);
+      const [, given] = called._meta.cloverWeb;
+      assert.ok(Buffer.from(given.blob, "base64").equals(readFileSync(path)));
+      await assert.rejects(
+        allowed.readResource({ uri: file(name) }),
+        /the viewer app's to read/,
+      );
+      assert.equal((await allowed.callTool(input)).isError, true);
+    });
+
+    it("are PDF.js's alone: no other file of the server's is given", async () => {
+      for (const [name, answer] of [
+        ["bin.mjs", { refused: "address" }],
+        ["..%2Fpackage.json", { refused: "address" }],
+        ["pdfjs-worker-AAAAAAAA.js", { status: 404, bytes: 0 }],
+      ]) {
+        const { contents } = await host.readResource({ uri: file(name) });
+        assert.equal(contents.length, 1, name);
+        assert.deepEqual(JSON.parse(contents[0].text), answer, name);
+      }
     });
   });
 

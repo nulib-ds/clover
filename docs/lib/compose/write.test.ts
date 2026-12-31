@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_URL, jsxToHtml } from "docs/lib/jsx-to-html.mjs";
 import { codeLines, textOf } from "docs/lib/live-code";
 import { sideOf } from "./arrange";
-import { type LayoutNode, NO_WAY_ON, blankTiles, checkLayout } from "./layout";
+import {
+  type LayoutNode,
+  NO_WAY_ON,
+  PDF_ON_PAGES,
+  blankTiles,
+  checkLayout,
+} from "./layout";
 import {
   BESIDE,
   COMPONENT,
@@ -885,6 +891,71 @@ describe("compose", () => {
     });
     expect(at([body], { resource: book(1) })).toEqual([]);
     expect(at([body], { resource: book(2) })).toEqual(["parts[0]"]);
+  });
+
+  it("says that a page shows a PDF only where its server lets it, of a resource given whole", () => {
+    const report = {
+      id: "https://example.org/report",
+      type: "Manifest",
+      items: [
+        {
+          id: "https://example.org/report/canvas",
+          type: "Canvas",
+          items: [
+            {
+              type: "AnnotationPage",
+              items: [
+                {
+                  type: "Annotation",
+                  motivation: "painting",
+                  body: {
+                    id: "https://archive.example.org/report.pdf",
+                    type: "Text",
+                    format: "application/pdf",
+                  },
+                  target: "https://example.org/report/canvas",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const book = {
+      id: "https://example.org/book",
+      type: "Manifest",
+      items: [{ id: "https://example.org/book/1", type: "Canvas" }],
+    };
+    const at = (layout: Record<string, unknown>, flavor?: "react" | "html") =>
+      code(layout, flavor)
+        .notes.filter(({ says }) => says === PDF_ON_PAGES)
+        .map((note) => note.at);
+    const parts: LayoutNode[] = [{ part: "Label" }, { part: "Body" }];
+    for (const flavor of ["react", "html"] as const) {
+      expect(at({ resource: report, viewer: {} }, flavor)).toEqual([
+        "resource",
+      ]);
+      expect(at({ resource: report, parts }, flavor)).toEqual(["resource"]);
+    }
+    // As its text, too, and by itself, with no Root.
+    expect(at({ resource: JSON.stringify(report), parts })).toEqual([
+      "resource",
+    ]);
+    expect(
+      at({ resource: report, root: false, parts: [{ part: "Pdf" }] }),
+    ).toEqual(["resource"]);
+    // Once, whichever of several it is.
+    expect(at({ resources: [book, report], parts })).toEqual(["resources[1]"]);
+    expect(at({ resources: [report, report], viewer: {} })).toEqual([
+      "resources[0]",
+    ]);
+    // Nothing where no PDF is shown, or where none is known of: an address is not read.
+    expect(at({ resource: book, viewer: {} })).toEqual([]);
+    expect(at({ resource: URL, viewer: {} })).toEqual([]);
+    expect(at({ resource: report, parts: [{ part: "Metadata" }] })).toEqual([]);
+    // What to do about it is said with it, and never that every page can.
+    expect(PDF_ON_PAGES).toMatch(/only where the PDF's server lets/);
+    expect(PDF_ON_PAGES).toMatch(/A copy on the page's own site.*shows\.$/);
   });
 
   it("titles a layout with a heading, and says where it titles a whole page", () => {

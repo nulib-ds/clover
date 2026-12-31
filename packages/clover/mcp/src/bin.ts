@@ -11,6 +11,7 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { HTTP_FLAG, readCommand, type Started, USAGE } from "./cli";
 import { serveHttp, servingNote } from "./http";
 import { CLOVER_VERSION, createCloverServer, SERVER_NAME } from "./server";
+import { MOST_OVER_STDIO } from "./web";
 
 let started: Started | undefined;
 try {
@@ -47,7 +48,15 @@ if (started?.run === "help") {
   }
 } else if (started) {
   const { allow } = started;
-  serveStdio(() => createCloverServer({ allow }), { onerror });
+  /*
+   * Each answer waits here for those before it to be written, listening for its turn. Each
+   * view in a conversation asks for six at once, so more wait than the ten that Node says,
+   * on standard error, may be a leak.
+   */
+  process.stdout.setMaxListeners(100);
+  serveStdio(() => createCloverServer({ allow, holds: MOST_OVER_STDIO }), {
+    onerror,
+  });
   // Started by hand, it would wait in silence for an agent that is not there.
   if (process.stdin.isTTY)
     console.error(

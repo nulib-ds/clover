@@ -40,7 +40,7 @@ export const pdfDocs: ElementDocs = {
   attributes: {
     "iiif-content": {
       description:
-        "A Canvas that paints a PDF, a Manifest (its first Canvas that does) or a content state, by URL, in any Presentation version.",
+        "A Canvas that paints a PDF, a Manifest (its first Canvas that does) or a content state, which can name a page of it (#page=6), by URL, in any Presentation version.",
     },
     label: {
       description:
@@ -87,7 +87,7 @@ export const pdfDocs: ElementDocs = {
     "clover-content-state-change": {
       detail: CONTENT_STATE_DETAIL,
       description:
-        "The Canvas shown, within its Manifest, as a IIIF content state, each time that changes. A content state carries no page of a PDF, so scrolling leaves it as it is.",
+        "The Canvas shown, within its Manifest, as a IIIF content state, each time that changes. It names no page of the PDF, so scrolling leaves it as it is.",
     },
   },
 };

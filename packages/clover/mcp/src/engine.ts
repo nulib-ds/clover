@@ -13,6 +13,7 @@ export {
   type Issue,
   type Layout,
   MOST_BESIDE,
+  PDF_ON_PAGES,
   STYLING_SCHEMA,
   TITLE_EACH,
   blankTiles,
