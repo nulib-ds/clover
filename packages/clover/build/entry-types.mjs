@@ -5,6 +5,12 @@
  * same type as from `@nulib/clover`, and the build bundles no declarations twice.
  * `build/types.test.mjs` compiles them; `build/consumer.test.mjs` holds their values to
  * `index`'s.
+ *
+ * And the names `index`'s own declarations lack: the parts that `parts.ts` renames on
+ * their way out (`CloverMap as Map`). `dts-bundle-generator` writes a rename only where
+ * the entry's own source has it, and `index` has its parts through `export *`, so until
+ * 2026-12-30 TypeScript said that `Clover.Map` does not exist. `index.ts` naming it too
+ * would load the map's module ahead of the parts (`parts.ts` says at what cost).
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -17,9 +23,10 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ts = createRequire(import.meta.url)("typescript");
 
 /**
- * The names a module exports, values and types apart, as its export declarations give them.
- * An entry names each (`export { … } from`): any other export (`export *`, `export const`,
- * `export default`) fails here, rather than go missing from its declarations and tests.
+ * The names a module exports, values and types apart, as its export declarations give them,
+ * and those it renames, as they give them too (`CloverMap as Map`). An entry names each
+ * (`export { … } from`): any other export (`export *`, `export const`, `export default`)
+ * fails here, rather than go missing from its declarations and tests.
  */
 export function exportedNames(file) {
   const source = ts.createSourceFile(
@@ -29,12 +36,18 @@ export function exportedNames(file) {
   );
   const values = [];
   const types = [];
+  const renames = [];
   for (const statement of source.statements) {
     if (ts.isExportDeclaration(statement) && statement.exportClause) {
-      for (const element of statement.exportClause.elements) {
-        (statement.isTypeOnly || element.isTypeOnly ? types : values).push(
-          element.name.text,
-        );
+      for (const { isTypeOnly, propertyName, name } of statement.exportClause
+        .elements) {
+        const type = statement.isTypeOnly || isTypeOnly;
+        (type ? types : values).push(name.text);
+        // A default export is no rename: it is declared by its own name.
+        if (propertyName && propertyName.text !== "default")
+          renames.push(
+            `${type ? "type " : ""}${propertyName.text} as ${name.text}`,
+          );
       }
     } else if (
       ts.isExportDeclaration(statement) ||
@@ -49,8 +62,15 @@ export function exportedNames(file) {
       );
     }
   }
-  return { values, types };
+  return { values, types, renames };
 }
+
+const { renames } = exportedNames(resolve(root, "src/parts.ts"));
+const declared = resolve(root, "dist/index.d.mts");
+const text = readFileSync(declared, "utf8");
+const renamed = `export { ${renames.join(", ")} };\n`;
+// Once: a test that imports this module runs it again.
+if (!text.endsWith(renamed)) writeFileSync(declared, `${text}\n${renamed}`);
 
 for (const entry of PART_ENTRIES) {
   const { values, types } = exportedNames(resolve(root, ENTRIES[entry]));
