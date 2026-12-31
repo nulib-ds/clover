@@ -1,12 +1,14 @@
-import { exportLayout } from "docs/lib/compose/export";
+import { exportLayout, workToRead } from "docs/lib/compose/export";
 import {
   type Issue,
   LAYOUT_TAKES,
+  SITE_NOTE,
   goesInLayout,
   unread,
 } from "docs/lib/compose/layout";
-import { readResource } from "docs/lib/compose/read-resource";
+import { readJson, readResource } from "docs/lib/compose/read-resource";
 import type { SkillTexts } from "docs/lib/compose/skills";
+import { structureOf } from "docs/lib/compose/structure";
 import { asksForWords, suggest } from "docs/lib/compose/suggest";
 import { compose } from "docs/lib/compose/write";
 
@@ -67,7 +69,12 @@ export const FLAVORS = ["react", "html"] as const;
 export const TAKES: Record<EngineTool, Record<string, string>> = {
   clover_suggest_layout: { needs: "", resource: "" },
   clover_compose_layout: { ...LAYOUT_TAKES, flavor: "" },
-  clover_export_layout: { ...LAYOUT_TAKES, formats: "", title: "" },
+  clover_export_layout: {
+    ...LAYOUT_TAKES,
+    formats: "",
+    title: "",
+    site: "",
+  },
 };
 
 /**
@@ -109,12 +116,18 @@ const layoutArguments = (
   input: Record<string, unknown>,
 ) => {
   const inLayout = goesInLayout(input);
-  return argumentsOf(tool, input, TAKES[tool], (key) =>
+  // What a layout's own file keeps for the next export: taken with it, and no argument.
+  const { numbered, ...asked } = input;
+  const { given, issues } = argumentsOf(tool, asked, TAKES[tool], (key) =>
     // Left by its name where it is no object (`layoutGiven`).
     key === "layout"
       ? 'A layout is an object, by itself or as `layout`: { "parts": [{ "part": "Body" }] }.'
       : inLayout(key),
   );
+  return {
+    given: numbered === undefined ? given : { ...given, numbered },
+    issues,
+  };
 };
 
 /** An answer; or where the call gives what goes unread, that, with what else is wrong. */
@@ -152,7 +165,7 @@ export async function runTool(
     }
     case "clover_compose_layout": {
       // The title of an exported page, which its layout's file has: `checkLayout` says of it.
-      const { title, ...asked } = layoutGiven(input);
+      const { title, site, ...asked } = layoutGiven(input);
       const { given, issues } = layoutArguments(name, asked);
       const { flavor: named, ...layout } = given;
       const flavor = FLAVORS.find(
@@ -164,11 +177,24 @@ export async function runTool(
           at: "flavor",
           says: "The flavors are react, and html, for Clover's web components.",
         });
-      return answered(compose({ ...layout, title }, flavor ?? "react"), issues);
+      const composed = compose({ ...layout, title }, flavor ?? "react");
+      if (composed.ok && site)
+        composed.notes.push({ level: "note", at: "site", says: SITE_NOTE });
+      return answered(composed, issues);
     }
     case "clover_export_layout": {
       const { given, issues } = layoutArguments(name, layoutGiven(input));
-      return answered(exportLayout(given), issues);
+      /*
+       * Annotations say which Manifest they are in, so that they open by themselves: read
+       * the work, where neither they nor the layout says whether it is one.
+       */
+      const work = issues.length ? undefined : workToRead(given);
+      const read = work && (await readJson(work, { signal, fetch }));
+      const manifest =
+        read && read.ok && structureOf(read.json)?.type === "Manifest"
+          ? work
+          : undefined;
+      return answered(exportLayout(given, manifest), issues);
     }
   }
 }

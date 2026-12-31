@@ -662,6 +662,47 @@ const PREVIEWS: State[] = [
       },
     }),
   ),
+  // And with each step to put them online, where the person has named a place.
+  {
+    name: "an export's files, with how they go online",
+    bare: true,
+    asked: {
+      export: {
+        resource: LOCAL_BOOK,
+        parts: [{ part: "Label" }, { part: "Body" }],
+        title: "A book",
+        site: "nulib/a-book",
+      },
+    },
+    ready: (page) =>
+      expect(
+        app(page).getByRole("heading", { level: 3, name: "Put them online" }),
+      ).toBeVisible(),
+  },
+  // And a link to send, by itself and over files that have no place yet, once it is copied.
+  ...[
+    { formats: ["link"] },
+    { formats: ["html", "json"], title: "A book" },
+  ].map(
+    (more): State => ({
+      name: `a link to send, with ${more.formats.length > 1 ? "a page's files" : "no file"}`,
+      bare: true,
+      asked: {
+        export: {
+          resource:
+            "https://iiif.io/api/cookbook/recipe/0009-book-1/manifest.json",
+          viewer: {},
+          ...more,
+        },
+      },
+      ready: async (page) => {
+        await app(page).getByRole("button", { name: "Copy link" }).click();
+        await expect(
+          app(page).locator(".clover-files-open").getByRole("status"),
+        ).toHaveText("Copied.");
+      },
+    }),
+  ),
 ];
 
 const STATES: State[] = [

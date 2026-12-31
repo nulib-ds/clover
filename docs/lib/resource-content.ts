@@ -77,6 +77,23 @@ export const rootAddress = (content: string) => {
   return typeof id === "string" ? webAddress(id.split("#")[0]) : undefined;
 };
 
+/**
+ * Annotations a link carries whole (`docs/lib/compose/carried.ts`), which no address
+ * answers for: their page's own label, and the Manifest the first of them is on.
+ */
+export const carriedAnnotations = (content: string) => {
+  if (webAddress(content)) return undefined;
+  const page = decodeContentState(content);
+  if (page?.type !== "AnnotationPage" || !Array.isArray(page.items))
+    return undefined;
+  const root = page.items[0] && namedRoot(page.items[0]);
+  const id = typeof root === "string" ? root : root?.id;
+  return {
+    label: page.label as unknown,
+    ...(typeof id === "string" && webAddress(id) && { on: id }),
+  };
+};
+
 /** A resource's `type`, or Presentation 2's `@type` without its `sc:`: "Manifest". */
 export const resourceType = (resource: any): string | undefined => {
   const type = resource?.type ?? resource?.["@type"];

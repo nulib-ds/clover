@@ -405,6 +405,27 @@ describe("the hotspots' order", () => {
       layer.remove();
     }
   });
+
+  /*
+   * What a link or the page adds is listed before the Manifest's own, and lies over it all
+   * the same: under the museum's tag, a person's own words had no pointer to reach them.
+   */
+  it("keeps one the page adds over the Manifest's own on the same region", async () => {
+    const region = `${canvas}#xywh=600,300,400,200`;
+    const twins = placeAnnotations(
+      [
+        { ...annotation("mine", region), added: true },
+        { ...annotation("theirs", region), added: false },
+        // A search's hit after both, over both, as it was asked for.
+        { ...annotation("hit", region), added: true },
+      ],
+      place,
+    );
+    const { hotspots } = await renderHotspots(twins, { active: "theirs" });
+    const [mine, theirs, hit] = hotspots().map(depth);
+    expect(mine).toBeGreaterThan(theirs);
+    expect(hit).toBeGreaterThan(mine);
+  });
 });
 
 /*

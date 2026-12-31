@@ -505,6 +505,37 @@ export const CALLS = {
       parts: TURNER_STORY,
     },
   },
+  /*
+   * Export: a page for a class about the three boats in The Great Wave, which its
+   * Manifest's summary counts, an annotation on each, its region read from the print (9568
+   * × 6583): under the wave at the left, in front, and beyond, under Mount Fuji. Exported
+   * as it is shown (`EXPORT_CALLS`).
+   */
+  boats: {
+    resource: PRINTS.wave,
+    needs: ["title", "annotations", "credit"],
+    title: "The three boats in The Great Wave",
+    annotations: [
+      {
+        canvas: 1,
+        region: [460, 3080, 1980, 1560],
+        text: "The first boat climbs into the great wave, its sides already under the foam.",
+        language: "en",
+      },
+      {
+        canvas: 1,
+        region: [3900, 4860, 3780, 1270],
+        text: "The second boat’s rowers bend low over their oars.",
+        language: "en",
+      },
+      {
+        canvas: 1,
+        region: [5230, 3420, 3400, 1520],
+        text: "The third boat comes down into the trough, where Mount Fuji stands behind it.",
+        language: "en",
+      },
+    ],
+  },
 } satisfies Record<string, Call>;
 
 export type CallKey = keyof typeof CALLS;
@@ -514,29 +545,27 @@ export const isBeside = (key: CallKey) =>
   Boolean((CALLS[key] as Call).resources);
 
 /**
- * What an assistant asks Clover's tools for to export a page: a resource, what the page
- * needs of it, in the words the person asked with, and the title the page is given.
+ * What an assistant exports: what a call of the page's shows, for the place it is to be
+ * online at, as the person names it (`site`).
  */
-export interface ExportCall {
-  resource: string;
-  needs?: readonly string[];
+export interface ExportCall extends Call {
   title: string;
+  site?: string;
 }
 
 /*
  * The page's export (Mat, 2026-12-21: "name this export instead of build"), of The Great
  * Wave off Kanagawa, which the build reads from its copy (`served.ts`), as the server
- * reads it from the web: its title over the print and its description beside it, a layout
- * with styles of its own, so it is exported as every format, its CSS among them.
+ * reads it from the web: a page online at an address of its own, with annotations that have
+ * one too (Mat, 2026-12-31: "currently the docs really just say downloading is the way in
+ * a prominent way. how can we make this easier for people", and "we should always make
+ * sure the annotation share is available to them at whatever URI they will host"). The
+ * username is Northwestern University Libraries' own on GitHub, as one that is nobody's is
+ * anyone's to take.
  */
 export const EXPORT_CALLS = {
-  /** Export: The Great Wave's page, as files for a site. */
-  wave: {
-    resource: PRINTS.wave,
-    needs: ["its title over the print", "its description beside it"],
-    title: "The Great Wave off Kanagawa",
-  },
-} as const satisfies Record<string, ExportCall>;
+  boats: { ...CALLS.boats, site: "nulib/great-wave" },
+} satisfies { [Key in CallKey]?: ExportCall };
 
 export type ExportCallKey = keyof typeof EXPORT_CALLS;
 

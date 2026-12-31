@@ -428,6 +428,20 @@ describe("annotation sets", () => {
         selectAnnotationSets(manifest, addedSets).map((set) => set.label),
       ).toEqual([{ en: ["X-ray"] }]);
     });
+    // Given by the host as well, the page is still the image's: on its Canvas, by its layer.
+    const { addedSets } = clover.store.get();
+    await clover.loadAnnotations({
+      ...layersJson.items[0].items[0].items[0].body.items[1].annotations![0],
+      "@context": layersJson["@context"],
+    } as never);
+    expect(clover.store.get().addedSets).toHaveLength(2);
+    expect(
+      selectAnnotationSets(
+        clover.store.get().manifest,
+        clover.store.get().addedSets,
+      ),
+    ).toEqual(addedSets);
+    await clover.loadAnnotations(null);
     // The next Manifest's are its own.
     await clover.load(simpleJson);
     expect(clover.store.get().addedSets).toEqual([]);
@@ -441,6 +455,64 @@ describe("annotation sets", () => {
     const sets = selectAnnotationSets(manifest, [again]);
     expect(sets.filter((set) => set.id === own[0].id)).toHaveLength(1);
     expect(sets.find((set) => set.id === own[0].id)?.source).toBe("manifest");
+  });
+
+  // A person's own annotations, opened by their address or on their page (2026-12-31).
+  it("lists what a link or a page adds first, then the Manifest's, its images' last", () => {
+    const manifest = p4(simpleJson);
+    const own = selectAnnotationSets(manifest, []);
+    expect(own.length).toBeGreaterThan(0);
+    const set = (id: string) => ({
+      id,
+      source: "added" as const,
+      entries: [],
+    });
+    const opened = {
+      ...set("https://nulib.github.io/van-gogh/annotations.json"),
+      content: {
+        id: "https://nulib.github.io/van-gogh/annotations.json",
+        type: "AnnotationPage" as const,
+      },
+    };
+    const image = { ...set("an-image-s"), source: "manifest" as const };
+    const sets = selectAnnotationSets(manifest, [
+      opened,
+      set("a-host-s"),
+      image,
+    ]);
+    expect(sets.map(({ id }) => id)).toEqual([
+      opened.id,
+      "a-host-s",
+      ...own.map(({ id }) => id),
+      image.id,
+    ]);
+    // One the Manifest holds already keeps the Manifest's place, however it was opened.
+    expect(
+      selectAnnotationSets(manifest, [
+        { ...own[0], source: "added", content: opened.content },
+      ]),
+    ).toEqual(own);
+  });
+
+  it("leaves the Manifest's own their numbers where a link opens one of them", () => {
+    const manifest = p4(simpleJson);
+    const own = selectAnnotationSets(manifest, []);
+    const [entry] = own[0].entries;
+    const link = (...entries: (typeof own)[0]["entries"]) => ({
+      id: "a-link#content-state",
+      source: "added" as const,
+      entries,
+    });
+    // After them, and there all the same: it shows where the others start hidden.
+    const again = link(entry);
+    const sets = selectAnnotationSets(manifest, [again]);
+    expect(sets).toEqual([...own, again]);
+    expect(
+      selectHiddenSets(manifest, [again], [], [], true).includes(again.id),
+    ).toBe(false);
+    // One that has something of its own as well comes first, as any does.
+    const more = link(entry, { ...entry, id: "https://example.org/mine#1" });
+    expect(selectAnnotationSets(manifest, [more])).toEqual([more, ...own]);
   });
 
   describe("a page more than one Canvas names", () => {

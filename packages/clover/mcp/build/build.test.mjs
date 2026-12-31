@@ -567,9 +567,9 @@ describe("the ready server, over stdio", () => {
       library.slice(library.lastIndexOf("</html>")),
       /\bimport\(/,
     );
-    // The app is in the package once, the library's, not here.
+    // The app is in the package once, the library's, most of what that holds, and not here.
     assert.ok(
-      text.length < 1_500_000,
+      text.length < library.length / 2,
       "dist/mcp/bin.mjs holds the viewer app: it is the library's, beside it",
     );
     // The docs' pages are the published site's.
@@ -603,10 +603,27 @@ describe("the ready server, over stdio", () => {
     );
   });
 
-  it("offers the docs' four tools, those that need no page word for word", async () => {
+  it("offers the docs' four tools, those that need no page word for word, but for what an export takes of a preview", async () => {
     const all = tools.agentTools();
     const defined = all.filter((tool) => engine.isEngineTool(tool.name));
     const { tools: offered } = await client.listTools();
+    // What a preview is given, an export takes here too (`src/as-shown.ts`): each said last
+    // in its schema, by the preview's own name for it.
+    const taken = offered.find((tool) => tool.name === "clover_export_layout")
+      .inputSchema.properties;
+    const ofPreview = Object.keys(taken).slice(-5);
+    assert.deepEqual(ofPreview, [
+      "needs",
+      "search",
+      "at",
+      "annotations",
+      "compare",
+    ]);
+    const shows = offered.find((tool) => tool.name === PREVIEW).inputSchema;
+    for (const name of ofPreview) {
+      assert.equal(taken[name].type, shows.properties[name].type);
+      delete taken[name];
+    }
     // By the docs' names, in the order an agent goes through them; then the viewer
     // app's own, which a host offers no model.
     assert.deepEqual(
@@ -1350,10 +1367,9 @@ describe("the ready server, over stdio", () => {
       assert.equal(page.items.length, 1);
       assert.equal(page.items[0].body.value, "Look <b>here</b>.");
       assert.equal(page.items[0].body.format, "text/plain");
-      assert.equal(
-        page.items[0].target,
-        "https://iiif.example.org/canvas/1#xywh=100,80,200,150&t=42",
-      );
+      // Its place says the Manifest it is in, as the content state's does, so that once
+      // the page is online, its address opens it over its work.
+      assert.deepEqual(page.items[0].target, state.target);
 
       const compared = previewOf(
         await call(host, {

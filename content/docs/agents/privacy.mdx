@@ -32,7 +32,10 @@ which are IIIF's word for each page, picture, film, or recording in a work, what
 and what else the library offers with it, such as a search of its words. If you ask for a
 book's words, it also opens up to three of the pages of annotations the Manifest names, to
 see whether the words are there. Before it writes a page for you to put online, it asks the
-site that holds the Manifest whether a page elsewhere may read it.
+site that holds the Manifest whether a page elsewhere may read it. If not, and your page is
+for a website of your own, it asks whether that website may. It tells no one a GitHub
+username. It works out your page's address from the username or the folder you give, and
+never looks at what is there.
 
 When Clover shows a Manifest, it tells your assistant the size and the address of its
 Canvases, and how the Manifest describes itself. A long summary or note is cut to about its
@@ -54,8 +57,8 @@ keeps none of it.
 
 One line for each request, for a year. It says which tool was asked for, how that went,
 which assistant asked, and which site the Manifest came from, and it counts what was shown
-rather than quote it. Some apps also leave a line when they connect, with the app's name and
-version. For the same print, with one annotation, a request's line is this:
+or exported rather than quote it. Some apps also leave a line when they connect, with the
+app's name and version. For the same print, with one annotation, a request's line is this:
 
 <KeptLine call="fuji" />
 
@@ -64,13 +67,29 @@ version. For the same print, with one annotation, a request's line is this:
 ## What it never keeps
 
 The line never has the Manifest or the rest of its address, the words of an annotation or a
-search, your IP address, or anything else that tells who asked. Where a request says what
+search, your IP address, or anything else that tells who asked. If you give a username or a
+folder for a page, the line says only whether it's on GitHub. Where a request says what
 you need, the line names it in Clover's words, such as `transcripts` or `maps`. Where Clover
 has nothing for it, the line has the first 40 characters of what was asked, to show what
 Clover still lacks, and not even those if they hold an address, an email, or a long number.
 
 Your assistant's app may not load every image, film, or PDF by itself. Clover's server
 fetches those for it, and keeps a line for each, with the site it came from.
+
+## What you put online
+
+Clover's server puts nothing online for you. You upload your page and your annotations
+yourself, and they're public from then on, as [Export](/docs/agents/export#put-a-page-online)
+says. Your page loads the work from the library or museum that holds it, and Clover, with
+any font you asked for, from jsDelivr, a public service for open-source code. A map comes from
+OpenFreeMap, and the shading of its hills from Amazon, which keeps a public set of the
+world's elevations. Your page tells Clover's server nothing of who visits.
+
+A link you send opens this site's homepage, with the work in Clover and your annotations on
+it. The site counts its visits with Google Analytics, and which Manifests are opened there,
+by their addresses. Of annotations on a service that gives people websites, such as GitHub,
+it counts only which service that is, and of an `annotations.json` on any other site,
+nothing at all. It never sends what they say.
 
 ## Manifests that aren't public
 
@@ -96,8 +115,13 @@ of the page you're on, and a preview changes only that page.
     note="Add Clover to Claude, ChatGPT, Claude Code, or Codex, and open your first Manifest."
   />
   <RelatedLink
+    href="/docs/agents/export"
+    title="Export"
+    note="Send a link, put a page and its annotations online, or use a site you already have, with no code."
+  />
+  <RelatedLink
     href="/docs/agents/build"
     title="Build"
-    note="Turn a layout from a conversation into a page on the web, with no code, or have a coding agent build with Clover."
+    note="Take a layout as code, or have a coding agent, or a server of your own, build with Clover."
   />
 </Related>

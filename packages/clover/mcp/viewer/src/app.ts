@@ -45,7 +45,13 @@ import {
 } from "./displayed";
 import { type PlaceTracker, pickedIn, trackPlace } from "./place";
 import { LOADS_ALONE, buildView, viewIn } from "./elements";
-import { buildFiles, filesIn, type ListedFile, savedAs } from "./files";
+import {
+  buildFiles,
+  filesIn,
+  type ListedFile,
+  onlineIn,
+  savedAs,
+} from "./files";
 import {
   type MediaKind,
   type MediaOptions,
@@ -1663,15 +1669,22 @@ export const start = async (
   };
 
   /**
-   * An export's files (`files.ts`), listed in place of what the last result showed: each
-   * saved by the host where it saves files, else its text to copy. Nothing IIIF is shown.
+   * An export's files (`files.ts`), listed in place of what the last result showed, with
+   * how they go online: each saved by the host where it saves files, else its text to
+   * copy. Nothing IIIF is shown.
    */
-  const list = (exported: ListedFile[]) => {
+  const list = (
+    exported: ListedFile[],
+    online: ReturnType<typeof onlineIn>,
+  ) => {
     forget();
     say("");
     wear(null);
     viewer = null;
-    place([buildFiles(doc, exported, canSave() ? saveFiles : null)], []);
+    place(
+      [buildFiles(doc, exported, canSave() ? saveFiles : null, online)],
+      [],
+    );
     publish();
   };
   const saveFiles = (files: ListedFile[]) =>
@@ -1727,7 +1740,7 @@ export const start = async (
     if (view && draw(view, styling)) return;
     // An export's files, where the result holds them.
     const exported = filesIn(result);
-    if (exported) return list(exported);
+    if (exported) return list(exported, onlineIn(result));
     const content = contentOf(result);
     if (content) show(content, styling);
     else if (!onPage.length) say(NO_CONTENT);

@@ -791,6 +791,107 @@ describe("Canvas", () => {
     );
   });
 
+  /*
+   * In a Root's order, whichever part a page has: what was opened first. Where a link has
+   * words of its own too, what it points at was left out (2027-01-01), as a Root leaves it.
+   */
+  it.each([
+    ["annotations given as the content", (mine: { id: string }) => mine],
+    [
+      "those that a link with words of its own points at",
+      ({ id }: { id: string }) => ({
+        "@context": "http://iiif.io/api/presentation/3/context.json",
+        id: "https://example.org/state/1",
+        type: "Annotation",
+        motivation: ["contentState"],
+        body: { type: "TextualBody", value: "Look", format: "text/plain" },
+        target: { id, type: "AnnotationPage" },
+      }),
+    ],
+  ])("has %s before the Canvas's own, over it", async (_, opened) => {
+    const id = "https://example.org/print/canvas/1";
+    const on = (name: string, value: string) => ({
+      id: `https://example.org/${name}`,
+      type: "Annotation",
+      motivation: ["commenting"],
+      body: { type: "TextualBody", value, format: "text/plain" },
+      target: {
+        type: "SpecificResource",
+        source: {
+          id,
+          type: "Canvas",
+          partOf: [{ id: "https://example.org/print", type: "Manifest" }],
+        },
+        selector: { type: "FragmentSelector", value: "xywh=600,600,100,80" },
+      },
+    });
+    const page = (name: string, items: unknown[]) => ({
+      "@context": "http://iiif.io/api/presentation/3/context.json",
+      id: `https://example.org/${name}`,
+      type: "AnnotationPage",
+      items,
+    });
+    const print = {
+      "@context": "http://iiif.io/api/presentation/3/context.json",
+      id: "https://example.org/print",
+      type: "Manifest",
+      label: { en: ["Print"] },
+      items: [
+        {
+          id,
+          type: "Canvas",
+          width: 1000,
+          height: 1000,
+          items: [
+            page("paint", [
+              {
+                id: "https://example.org/image",
+                type: "Annotation",
+                motivation: "painting",
+                body: {
+                  id: "https://example.org/1.jpg",
+                  type: "Image",
+                  format: "image/jpeg",
+                  width: 1000,
+                  height: 1000,
+                },
+                target: id,
+              },
+            ]),
+          ],
+          annotations: [page("tags", [on("tag", "Theirs")])],
+        },
+      ],
+    };
+    const added = page("mine", [on("mine#1", "Mine")]);
+    const fetch = vi.fn(
+      async (input: RequestInfo | URL) =>
+        new Response(
+          JSON.stringify(String(input) === added.id ? added : print),
+          { headers: { "Content-Type": "application/json" } },
+        ),
+    );
+    render(
+      <Canvas
+        iiifContent={opened(added) as never}
+        options={{ request: { fetch } }}
+      />,
+    );
+    await screen.findByTestId("clover-canvas-viewport", undefined, {
+      timeout: 3000,
+    });
+    await open();
+    await waitFor(() => expect(hotspot("Mine")).toBeInTheDocument());
+    const boxes = Array.from<HTMLElement>(
+      renderer.overlays.container.querySelectorAll(".clover-canvas-annotation"),
+    );
+    expect(boxes).toEqual([boxOf(hotspot("Mine")), boxOf(hotspot("Theirs"))]);
+    const [mine, theirs] = boxes.map((box) =>
+      Number(box.style.getPropertyValue("--clover-annotation-depth")),
+    );
+    expect(mine).toBeGreaterThan(theirs);
+  });
+
   // Cookbook 0022: its hotspot leads to the Manifest's other Canvas, which it then shows.
   it("follows a linking hotspot to another Canvas of what it loaded, focus kept on its viewport", async () => {
     render(<Canvas iiifContent={hotspotJson as any} />);

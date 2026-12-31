@@ -36,7 +36,7 @@ import {
   type ToolDefinition,
 } from "./engine";
 import { type GuardOptions, guardedFetch } from "./guard";
-import { asRecord } from "./iiif";
+import { asList, asRecord } from "./iiif";
 import { preview, type Previewed, previewTool } from "./preview";
 import { exportResult, previewResult, resultOf } from "./result";
 import {
@@ -52,6 +52,7 @@ import {
 } from "./record";
 import { SKILLS, skills } from "./skills";
 import type { Issue } from "./engine";
+import { asShown, takingShown } from "./as-shown";
 import { closedSaid } from "./closed";
 import { readViewerFile } from "./viewer-files";
 import { readWeb, WEB_FOR_APPS, webResult, wholeFiles } from "./web";
@@ -101,9 +102,14 @@ export const CLOVER_VERSION = __CLOVER_VERSION__;
 /** A tool this server offers as the docs define it: the engine answers it with no page. */
 export type ServerTool = ToolDefinition & { name: EngineTool };
 
-/** The docs' tools this server offers, as the docs define them. */
+/**
+ * The docs' tools this server offers, as the docs define them, but for what an export takes
+ * here besides: what was given to a preview, which the docs have no like of (`as-shown.ts`).
+ */
 export const serverTools = (): ServerTool[] =>
-  agentTools().filter((tool): tool is ServerTool => isEngineTool(tool.name));
+  agentTools()
+    .filter((tool): tool is ServerTool => isEngineTool(tool.name))
+    .map((tool) => (tool.name === EXPORT_TOOL ? takingShown(tool) : tool));
 
 /**
  * The one of those whose result the viewer app shows: the files it writes for a layout,
@@ -182,14 +188,16 @@ export const instructions = (
     "Clover (@nulib/clover) is a IIIF viewer and its parts, in React or as web components.",
     `To build a page with it, call ${builds.map((tool) => tool.name).join(", then ")}: the first finds the parts for what the page needs or for a IIIF resource, and the second checks a layout and writes its code.`,
     ...(exports
-      ? [`For files to download or commit, call ${exports.name}.`]
+      ? [
+          `Asked how to send or publish it, or for a web page, call ${exports.name} first, for a link, files, and each step to put them online.`,
+        ]
       : []),
     `To show IIIF content in the conversation, call ${shows.name}: a resource, published or one you make or reshape as JSON, in the Viewer, opened where an answer is, or in a layout. Where it answers a question, say in \`annotations\` what to see and why each image is there.`,
     `Clover has four skills: ${Object.keys(SKILLS).join(", ")}. Before you arrange a page, tell a story with one, give it a look or hand over its files, read the one that says how. If your app has not given them to you, ask ${builds[0].name} for "composing", "storytelling", "styling" or "exporting" in \`needs\`.`,
     "In brief: the title once and first, the picture largest, a record or a list (Annotations, Contents, Search, Transcript) beside it in a Split, Items where there is more than one Canvas, and the whole credit, RequiredStatement, always. Leave spaces, sizes and heights to Clover.",
-    'Title whatever you put together for what it holds, "Winslow Homer\'s watercolors", never with a stock title ("Results", "Gallery"): `title` names a set of resources, your annotations or an exported page.',
+    'Title whatever you put together for what it holds, "Winslow Homer\'s watercolors", never a stock title ("Results", "Gallery"): `title` names a set of resources, your annotations or an exported page.',
     "The view follows the host's theme and font: give `styling`, a site's colors and fonts, only if the user asks for a look or suggests one. Its code and its export wear it too.",
-    `The tools describe @nulib/clover ${CLOVER_VERSION}. Where a project has another version installed, go by that version's own guide, node_modules/@nulib/clover/llms.txt, if it has one.`,
+    `The tools describe @nulib/clover ${CLOVER_VERSION}. Where a project has another version, go by that version's own guide, node_modules/@nulib/clover/llms.txt, if it has one.`,
   ].join(" ");
 };
 
@@ -213,18 +221,34 @@ export const APPS_CAPABILITIES = {
 export const FILES_LISTED =
   "The person has these files in a list with this answer, each to open and copy, and to save where their app saves files. Say which to keep and what each is for, and leave the files' text out of your reply.";
 
-/** An export's answer, as it is said to a client that lists its files. */
+/** And said where the answer has the steps that put them online: the list has those too. */
+export const STEPS_LISTED =
+  "The steps in `online` are over the list too, each with its link.";
+
+/** Or a link to send, which may be 2,000 characters for a model to copy, and is there. */
+export const LINK_LISTED =
+  "The person has the link in `online.open` with this answer, to open or to copy with a press: give it exactly as it is, or say that it is there.";
+
+/** An export's answer, as it is said to a client that lists its files and its steps. */
 const listed = (answer: unknown) => {
   const given = asRecord(answer);
-  return given?.ok === true
-    ? {
-        ...given,
-        notes: [
-          { level: "note", at: "files", says: FILES_LISTED },
-          ...(Array.isArray(given.notes) ? given.notes : []),
-        ],
-      }
-    : answer;
+  if (given?.ok !== true) return answer;
+  const { steps, open } = asRecord(given.online) ?? {};
+  return {
+    ...given,
+    notes: [
+      {
+        level: "note",
+        at: "files",
+        says: [
+          ...(asList(given.files).length ? [FILES_LISTED] : []),
+          ...(steps ? [STEPS_LISTED] : []),
+          ...(open ? [LINK_LISTED] : []),
+        ].join(" "),
+      },
+      ...(Array.isArray(given.notes) ? given.notes : []),
+    ],
+  };
 };
 
 /** Whether a client's capabilities say it shows MCP Apps, as the extension has one say it. */
@@ -543,18 +567,32 @@ export const createCloverServer = ({
         recorded(
           tool.name,
           async (input, context: Called) => {
-            const files = (await answer(input, context)) as {
+            const { signal } = context.mcpReq;
+            const apps = showsApps(clientOf(context));
+            // Asked for as a preview is, it is of what that shows.
+            const asked = await asShown(input, { fetch, signal, apps });
+            if (!asked.ok) return asked;
+            const written = (await answer(asked.input, context)) as {
               ok?: boolean;
+              issues?: Issue[];
               notes?: Issue[];
+              files?: { about?: string }[];
             };
+            const { notes = [], files } = written;
             // A page has no server to read a record its site keeps to itself.
-            const closed = files.ok
-              ? await closedSaid(input, fetch, context.mcpReq.signal)
-              : [];
-            const told = closed.length
-              ? { ...files, notes: [...(files.notes ?? []), ...closed] }
-              : files;
-            return showsApps(clientOf(context)) ? listed(told) : told;
+            const told = await closedSaid(
+              {
+                ...written,
+                // A link opens the work alone, whatever it was laid out in.
+                ...(written.ok && {
+                  notes: files?.length ? [...asked.notes, ...notes] : notes,
+                }),
+              },
+              asked.input,
+              fetch,
+              signal,
+            );
+            return apps ? listed(told) : told;
           },
           exportResult,
         ),

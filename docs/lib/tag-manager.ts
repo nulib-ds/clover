@@ -1,3 +1,4 @@
+import { saysWhose, siteOnly } from "docs/lib/compose/personal-sites";
 import { rootAddress } from "docs/lib/resource-content";
 
 /** The public ID of a Tag Manager web container; an unset ID leaves it off. */
@@ -9,8 +10,8 @@ export function tagManagerId(value?: string) {
   return id;
 }
 
-/** Referrers without queries or fragments, which may name a reader's IIIF resource. */
-export function pageReferrer(value: string) {
+/** A web address without its query or fragment, which may name a reader's IIIF resource. */
+const withoutQuery = (value: string) => {
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" && url.protocol !== "http:") return "";
@@ -18,13 +19,34 @@ export function pageReferrer(value: string) {
   } catch {
     return "";
   }
+};
+
+/**
+ * The page a visit came from. A person's own page links here for its annotations
+ * (`docs/lib/compose/carried.ts`), so of one whose address says whose it is, its service
+ * or its site alone is said.
+ */
+export function pageReferrer(value: string) {
+  const address = withoutQuery(value);
+  if (!address || !saysWhose(new URL(address))) return address;
+  const site = siteOnly(new URL(address));
+  return site ? `https://${site}/` : "";
 }
 
-/** The homepage's explicit resource choices, separate from visits to the page. */
+/**
+ * The homepage's explicit resource choices, separate from visits to the page. A person's
+ * own annotations are shared by a link here (`docs/lib/compose/online.ts`), so an address
+ * that says whose it is is never sent: at a service that gives people sites, and at a
+ * person's own part of a site (`/~name/`), the site is counted alone, and annotations or
+ * a layout that Clover wrote for someone, anywhere else, not at all.
+ */
 export function resourceOpen(content: string, siteUrl: string) {
   const address = rootAddress(content);
   if (!address) return undefined;
-  const resource = new URL(address);
+  const given = new URL(address);
+  const site = siteOnly(given);
+  if (!site) return undefined;
+  const resource = saysWhose(given) ? new URL(`https://${site}/`) : given;
   resource.username = "";
   resource.password = "";
   resource.hash = "";
@@ -55,7 +77,7 @@ export function ctaClick(link: HTMLAnchorElement) {
     !["templates", "components", "why_clover", "install"].includes(section)
   )
     return undefined;
-  const destination = pageReferrer(link.href);
+  const destination = withoutQuery(link.href);
   if (!destination) return undefined;
   const label = link.cloneNode(true) as HTMLAnchorElement;
   label

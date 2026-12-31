@@ -4,11 +4,11 @@ import {
   CALLS,
   EXPORT_CALLS,
   type CallKey,
+  type ExportCall,
   type ExportCallKey,
 } from "docs/lib/agents-calls";
 import { local } from "docs/lib/agents-read";
-import type { Exported, ExportedFile } from "docs/lib/compose/export";
-import type { Layout } from "docs/lib/compose/layout";
+import type { Exported } from "docs/lib/compose/export";
 import { runTool } from "docs/lib/compose/run";
 import type { Line } from "docs/lib/live-code";
 
@@ -33,29 +33,26 @@ import { previewResult } from "../../../packages/clover/mcp/src/result";
  */
 
 /**
- * The files `clover_export_layout` writes for a call, through the engine: the layout
- * `clover_suggest_layout` gives for what was asked, exported with the page's title. The
- * build fails where either has nothing to give.
+ * What `clover_export_layout` answers for a call, as an assistant comes to it: the layout
+ * `clover_preview_layout` gives back with what it shows, the annotations added in it,
+ * exported with the page's title for the place it is to be online at. The build fails
+ * where either has nothing to give.
  */
-export async function filesOf(key: ExportCallKey): Promise<ExportedFile[]> {
-  const { resource, needs, title } = EXPORT_CALLS[key];
-  const suggested = (await runTool(
-    "clover_suggest_layout",
-    { resource, needs },
-    { fetch: local },
-  )) as { ok: boolean; says?: string; layout?: Layout };
-  if (!suggested.ok || !suggested.layout)
-    throw new Error(`No suggestion for ${key}: ${suggested.says ?? ""}`);
+export async function exportedFor(key: ExportCallKey) {
+  const { site, ...call }: ExportCall = EXPORT_CALLS[key];
+  const shown = await preview(call, { fetch: local, apps: true });
+  if (!shown.ok || !shown.answer.layout)
+    throw new Error(`No layout for ${key}: ${shown.ok ? "" : shown.says}`);
   const exported = (await runTool(
     "clover_export_layout",
-    { ...suggested.layout, title },
+    { layout: shown.answer.layout, title: call.title, ...(site && { site }) },
     { fetch: local },
   )) as Exported;
   if (!exported.ok)
     throw new Error(
       `No files for ${key}: ${exported.issues.map(({ says }) => says).join(" ")}`,
     );
-  return exported.files;
+  return exported;
 }
 
 /** The call as the server's preview takes it, and what it answers. */

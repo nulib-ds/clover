@@ -45,7 +45,8 @@ import { PartHead } from "docs/components/Clover4/PartHead";
 
 Inside a `Root`, it lists every Canvas's annotations, and those of pages the Root's
 `annotations` adds, by Canvas, under its label, whatever page each was published on and
-whatever it is for; with none, it renders nothing. Each has a picture of what it marks:
+whatever it is for; with none, it renders nothing. On each Canvas, the annotations your page
+adds, or a link opens, come before the Manifest's own. Each has a picture of what it marks:
 its region, cut by the image's server, or from a size the server lists where it cannot cut
 one; or all of its Canvas, for one on the whole Canvas. An image's own annotations, such as
 those of one image of a choice (an X-ray beside the natural light), are listed under its
@@ -208,8 +209,8 @@ manuscript's English is Ariela Marcus-Sells's translation.
 
 ### Pages of your own
 
-Give the Root `annotations`, an AnnotationPage or AnnotationCollection of your own, and
-its annotations are listed with the Manifest's.
+Give the Root `annotations`, an AnnotationPage or AnnotationCollection of your own, and on
+each Canvas its annotations are listed before the Manifest's.
 
 ```jsx
 <Clover.Root iiifContent={url} annotations={annotationPageUrl}>

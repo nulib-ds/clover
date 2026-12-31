@@ -290,6 +290,139 @@ describe("checkLayout", () => {
     expect(said({ resource: "https://example.org/m.json" })).toEqual([]);
   });
 
+  /*
+   * An export of a few annotations on a work has their page as its `resource`, and that is
+   * the layout brought back: one added there in a preview's words, or with its words in
+   * `text`, was numbered and published, and Clover never showed it (2027-01-01).
+   */
+  it("reads annotations given as the resource as it reads a Root's", () => {
+    const on = "https://example.org/canvas/1#xywh=1,2,3,4";
+    const words = { type: "TextualBody", value: "A sail" };
+    const page = (...items: object[]) => ({
+      id: "https://nulib.github.io/boats/annotations.json",
+      type: "AnnotationPage",
+      items,
+    });
+    const whole = { id: "a", type: "Annotation", body: words, target: on };
+    const given = (layout: object) => checkLayout({ viewer: {}, ...layout });
+    // As it was given where there is nothing to put right, and read where there is.
+    for (const resource of [page(whole), JSON.stringify(page(whole))])
+      expect(given({ resource }).layout?.resource).toBe(
+        JSON.stringify(page(whole)),
+      );
+    const { layout } = given({
+      resource: page(whole, { text: "An oar", target: on }),
+    });
+    expect(JSON.parse(layout!.resource!).items).toEqual([
+      whole,
+      {
+        id: "urn:clover-mcp:annotation:1",
+        type: "Annotation",
+        body: { ...words, value: "An oar", format: "text/plain" },
+        target: on,
+      },
+    ]);
+    const few = page(whole, { text: "An oar", canvas: 1 });
+    const says = expect.stringMatching(
+      /^The resource has a page where not every item says what it is on\./,
+    );
+    for (const [more, at] of [
+      [{ resource: few }, "resource"],
+      [{ viewer: { props: { iiifContent: few } } }, "resource"],
+      [{ resources: ["https://example.org/m", few] }, "resources[1]"],
+    ] as const)
+      expect(given(more).issues).toContainEqual({ level: "error", at, says });
+  });
+
+  it("refuses the page it shows with the same one put right beside it", () => {
+    const page = (value: string) => ({
+      id: "https://nulib.github.io/boats/annotations.json",
+      type: "AnnotationPage",
+      items: [
+        {
+          id: "https://nulib.github.io/boats/annotations.json#1",
+          type: "Annotation",
+          body: { type: "TextualBody", value },
+          target: "https://example.org/canvas/1",
+        },
+      ],
+    });
+    const issues = (annotations: unknown) =>
+      checkLayout({
+        resource: page("A sail"),
+        viewer: { props: { annotations } },
+      }).issues;
+    expect(issues(page("A sail, furled"))).toEqual([
+      {
+        level: "error",
+        at: "resource",
+        says: "The layout has the page at https://nulib.github.io/boats/annotations.json twice, and the two are not the same. Give that page once, as it is to be.",
+      },
+    ]);
+    expect(issues(page("A sail"))).toEqual([]);
+    // Two Manifests with one address, side by side, are two states of a work, say.
+    const work = (label: string) => ({
+      id: "https://example.org/manifest",
+      type: "Manifest",
+      label: { en: [label] },
+      items: [],
+    });
+    expect(
+      checkLayout({
+        viewer: {},
+        resources: [work("Before"), work("After")],
+      }).ok,
+    ).toBe(true);
+  });
+
+  it("takes the numbers each file of annotations had, and what it is without", () => {
+    const file = "https://nulib.github.io/boats/annotations.json";
+    const given = (kept: unknown) =>
+      checkLayout({ viewer: {}, numbered: { [file]: kept } });
+    for (const kept of [
+      // A copy's file has given none, and is the person's own.
+      0,
+      3,
+      { last: 3 },
+      { last: 3, without: [] },
+      { last: 3, without: [1, 2] },
+      // Of many in a row, the first and the last.
+      { last: 9, without: [1, [3, 7]] },
+      // And one the page has gone without, or left where it was, which is online still.
+      { last: 3, off: true },
+      { last: 0, off: true },
+      { last: 3, without: [1], off: true },
+      { last: 3, away: true },
+    ])
+      expect(given(kept).layout?.numbered).toEqual({ [file]: kept });
+    for (const kept of [
+      -1,
+      "3",
+      [3],
+      {},
+      { without: [1] },
+      { last: -1 },
+      { last: 3, without: "1" },
+      { last: 3, without: ["1"] },
+      { last: 3, without: [[2]] },
+      { last: 3, without: [[3, 2]] },
+      { last: 3, without: [[0, 2]] },
+      { last: 3, without: [[1, 2, 3]] },
+      { last: 3, off: "yes" },
+      { last: 3, away: 1 },
+      { off: true },
+    ])
+      expect(given(kept).issues).toEqual([
+        {
+          level: "error",
+          at: "numbered",
+          says: expect.stringMatching(
+            /^`numbered` is what clover-layout\.json/,
+          ),
+        },
+      ]);
+  });
+
   it("takes the Viewer in a template, its props the template's and the Viewer's", () => {
     expect(
       checkLayout({
@@ -1617,6 +1750,69 @@ describe("checkLayout", () => {
         ],
       }),
     ).toEqual([]);
+  });
+
+  /*
+   * A preview takes annotations in a few words of its own, beside the layout. Given so to
+   * a Root, the layout held, its code had them, and the page showed none (2026-12-31).
+   */
+  it("takes annotations as IIIF alone, and says where a preview makes a page of them", () => {
+    const page = { type: "AnnotationPage", items: [] };
+    const parts = [{ part: "Body" }, { part: "Annotations" }];
+    const errorsOf = (layout: object) => errors({ resource: URL, ...layout });
+    for (const annotations of [
+      page,
+      [page, "https://example.org/annotations.json"],
+      "https://example.org/annotations.json",
+      { type: "AnnotationCollection", first: "https://example.org/1.json" },
+      { "@type": "sc:AnnotationList", resources: [] },
+    ]) {
+      expect(errorsOf({ root: { annotations }, parts })).toEqual([]);
+      expect(errorsOf({ viewer: { props: { annotations } } })).toEqual([]);
+    }
+    const said = expect.stringMatching(
+      / `annotations` is the address of an AnnotationPage .* clover_preview_layout makes one/,
+    );
+    for (const annotations of [
+      [{ text: "The sign", xywh: "1,2,3,4" }],
+      { text: "The sign" },
+      [page, { text: "The sign" }],
+      { type: "Annotation", body: "The sign" },
+    ]) {
+      expect(errorsOf({ root: { annotations }, parts })).toEqual([
+        { level: "error", at: "root.annotations", says: said },
+      ]);
+      expect(errorsOf({ viewer: { props: { annotations } } })).toEqual([
+        { level: "error", at: "viewer.props.annotations", says: said },
+      ]);
+    }
+    // Beside the layout, they are a preview's to take, and it says where they go.
+    expect(errorsOf({ annotations: [{ text: "The sign" }], parts })).toEqual([
+      {
+        level: "error",
+        at: "annotations",
+        says: expect.stringMatching(/go in `root`, or in the Viewer's `props`/),
+      },
+    ]);
+  });
+
+  it("keeps where a layout's files go, as its own file has it, and lists it nowhere", () => {
+    const layout = {
+      resource: URL,
+      site: "nulib/corozal",
+      parts: [{ part: "Body" }],
+    };
+    const checked = checkLayout(layout);
+    expect(checked.layout).toMatchObject({ site: "nulib/corozal" });
+    expect(checked.issues.filter(({ at }) => at === "site")).toEqual([]);
+    expect(checkLayout({ ...layout, site: " " }).layout).not.toHaveProperty(
+      "site",
+    );
+    expect(checkLayout({ viewer: {}, site: "nulib/corozal" }).layout).toEqual(
+      expect.objectContaining({ site: "nulib/corozal" }),
+    );
+    // Its schema is the tools', where only an export's takes one.
+    expect(Object.keys(layoutSchema().properties)).not.toContain("site");
   });
 
   it("says what a layout is when it is not one", () => {

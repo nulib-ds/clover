@@ -735,11 +735,13 @@ describe("Annotations", () => {
         </Clover.Root>,
       );
       // By its place among the Canvas's annotations, as its hotspot and the Canvas's menu
-      // count it, whatever page it came on: the Manifest's own one is first.
+      // count it, whatever page it came on: what the page adds is first, then the
+      // Manifest's own one.
       expect(
-        await screen.findByRole("radio", { name: "2" }),
+        await screen.findByRole("radio", { name: "1" }),
       ).toBeInTheDocument();
-      expect(screen.getByRole("radio", { name: "3" })).toBeInTheDocument();
+      expect(screen.getByRole("radio", { name: "2" })).toBeInTheDocument();
+      expect(screen.getAllByRole("radio")).toHaveLength(3);
     });
   });
 

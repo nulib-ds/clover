@@ -7,7 +7,8 @@
 import { ModuleKind, JsxEmit, transpileModule } from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import { decodeContentState } from "../../src/core/content-state-reader";
-import { encodeContentState, runTool } from "./engine";
+import { AS_SHOWN, asShown } from "./as-shown";
+import { encodeContentState, layoutGiven, runTool } from "./engine";
 import { MOST_ANNOTATIONS } from "./places";
 import {
   CONVERSATION_COLLECTION,
@@ -371,6 +372,33 @@ describe("the layout shown, given back to the model", () => {
     expect(JSON.stringify(answer)).not.toMatch(/MARKED|IGNORE/);
   });
 
+  it.each(CALLS)(
+    "is what an export given the same call writes, for %s",
+    async (_, input) => {
+      const { answer, view } = await shown(input);
+      const { layout: own, ...beside } = input as { layout?: object };
+      const layout = answer.layout as { title?: string };
+      const expected = await exported(layout, layout.title);
+      // As a preview takes it, and with a layout's own parts where an export has them.
+      for (const call of [input, { ...own, ...beside }]) {
+        const asked = await asShown(call, {
+          fetch: answering(published),
+          apps: true,
+        });
+        if (!asked.ok) throw new Error(JSON.stringify(asked));
+        const given = layoutGiven(asked.input) as { title?: string };
+        const files = await exported(given, given.title);
+        expectSame(pageOf(files["index.html"]), view.map(saidByView));
+        // A layout with nothing beside it to show is an export's as it is.
+        if (asked.input !== call) {
+          expect(files).toEqual(expected);
+          expect(asked.notes[0].says).toContain(AS_SHOWN);
+        }
+        expect(JSON.stringify(asked.notes)).not.toMatch(/MARKED|IGNORE/);
+      }
+    },
+  );
+
   it("is not given back where it is as the call gave it, and its page is what was shown", async () => {
     // Each in a Viewer, titled together, with a line under one of them.
     const layout = {
@@ -626,7 +654,7 @@ describe("the layout shown, given back to the model", () => {
       const name = Object.keys(input).join(" and ");
       const { answer, view } = await shown(input);
       expect(answer.notes.at(-2), name).toBe(
-        `\`layout\` is what is shown, without the JSON you gave: ${back} before it is exported, composed or shown again.`,
+        `\`layout\` is what is shown, without the JSON you gave: ${back} before it is exported, composed or shown again. Or give clover_export_layout what you gave here, as it is.`,
       );
       const layout = answer.layout as Record<string, unknown>;
       expect(layout, name).not.toHaveProperty("resource");

@@ -41,6 +41,9 @@ export const exportResult = (answer: unknown): CallToolResult => {
     : { ...result, structuredContent: answer as Record<string, unknown> };
 };
 
+/** What a result says of a preview: all but the whole layout, which is for its files. */
+type Shown = Omit<Extract<Previewed, { ok: true }>, "whole">;
+
 /**
  * A preview as a tool's result. What the model reads is the answer, then each resource's
  * summary, bounded and labeled as retrieved, and it is said both ways a host hands a
@@ -53,7 +56,9 @@ export const exportResult = (answer: unknown): CallToolResult => {
  * specification has a tool's text and its structured content do. After the view, the look
  * the app's page wears for it (`cloverStyling`), where the conversation asked for one.
  */
-export const previewResult = (previewed: Previewed): CallToolResult => {
+export const previewResult = (
+  previewed: Shown | Extract<Previewed, { ok: false }>,
+): CallToolResult => {
   if (!previewed.ok) return resultOf(previewed);
   const { answer, described, view, styling } = previewed;
   return {

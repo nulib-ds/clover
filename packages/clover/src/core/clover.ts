@@ -124,7 +124,9 @@ export interface CloverState {
   /**
    * Sets beside the Manifest's own pages: its images' own (Cookbook 0326, read once it is
    * shown, their module loaded then), the host's through `annotations`, and a content
-   * state's own annotation.
+   * state's own annotation, or those given as the content. Of a page that comes twice the
+   * first is kept, so an image's stays the image's (`selectAnnotationSets`, which orders
+   * them).
    */
   addedSets: AnnotationSet[];
   /** A Content Search of the Manifest: its query, progress and hits. */

@@ -4,6 +4,7 @@ import {
   parseAnnotationTarget,
 } from "./annotations";
 import { type AnnotationBodyEntry, readBodies } from "./annotation-bodies";
+import { GROUPS } from "./painting";
 import { asArray } from "../lib/asArray";
 
 export type { AnnotationBodyEntry };
@@ -61,8 +62,8 @@ export interface AnnotationSet {
   id: string;
   label?: LanguageMapLike;
   /**
-   * Where it came from: the Manifest's Canvases, the host, a Content Search, or the
-   * regions the Manifest's Ranges name (`contentsSet`).
+   * Where it came from: the Manifest's Canvases and their images, a link or the host, a
+   * Content Search, or the regions the Manifest's Ranges name (`contentsSet`).
    */
   source: "manifest" | "added" | "search" | "contents";
   entries: AnnotationEntry[];
@@ -338,7 +339,24 @@ function manifestCollection(
 const allSets = new WeakMap<object, Map<unknown, AnnotationSet[]>>();
 const NO_SETS: AnnotationSet[] = [];
 
-/** The Manifest's sets, then the host's. */
+/**
+ * Sets in the order they are listed and numbered: what a link or a page adds, as it is what
+ * they are there to show, then the work's own (2026-12-31: a person's own annotations,
+ * opened by their address or on the page an export writes for them, came after every tag
+ * the work's record has). A link to one of the work's own adds nothing, so it stays after
+ * them, and leaves each the number it had.
+ */
+export function addedFirst<Each extends Pick<AnnotationSet, "entries">>(
+  own: readonly Each[],
+  added: readonly Each[],
+): Each[] {
+  const held = new Set(own.flatMap((set) => set.entries.map(({ id }) => id)));
+  const adds = ({ entries }: Each) =>
+    !entries.length || entries.some(({ id }) => !held.has(id));
+  return [...added.filter(adds), ...own, ...added.filter((set) => !adds(set))];
+}
+
+/** What a link or a page adds, and the Manifest's own sets, its images' last of those. */
 export function selectAnnotationSets(
   manifest: Manifest | null,
   added: AnnotationSet[],
@@ -356,10 +374,11 @@ export function selectAnnotationSets(
      * the Manifest's place, and is not listed twice.
      */
     const seen = new Set(own.map((set) => set.id));
-    sets = [
-      ...own,
-      ...added.filter((set) => !seen.has(set.id) && Boolean(seen.add(set.id))),
-    ];
+    const others = added.filter(({ id }) => !seen.has(id) && seen.add(id));
+    sets = addedFirst(
+      [...own, ...others.filter((set) => set.source !== "added")],
+      others.filter((set) => set.source === "added"),
+    );
     byAdded.set(added, sets);
   }
   return sets;
@@ -371,8 +390,9 @@ const drawnSets = new WeakMap<
 >();
 
 /**
- * Every set the Canvas draws: the Manifest's, the host's, then a search's hits. The
- * Annotations list leaves the search out; its hits are listed by `Search`.
+ * Every set the Canvas draws: those of `selectAnnotationSets`, in its order, then the
+ * regions the Ranges name, then a search's hits. The Annotations list leaves the search
+ * out; its hits are listed by `Search`.
  */
 export function selectDrawnSets(
   manifest: Manifest | null,
@@ -579,12 +599,16 @@ export function selectUnlistedSets(
 /** An entry by id, across sets. */
 /**
  * The Manifest an annotation's target says its Canvas is `partOf`, as annotations made
- * apart from any Manifest name it (a shared link, a page of tags across a collection).
+ * apart from any Manifest name it (a shared link, a page of tags across a collection):
+ * the first that says so, of one on several places, which the upgrader makes a group.
  */
 export function manifestOfAnnotation(
   annotation: Record<string, any>,
 ): string | undefined {
-  for (const target of asArray(annotation?.target) as Record<string, any>[]) {
+  const targets = (asArray(annotation?.target) as Json[]).flatMap((target) =>
+    GROUPS.includes(target?.type) ? (asArray(target.items) as Json[]) : target,
+  );
+  for (const target of targets) {
     const source = target?.type === "SpecificResource" ? target.source : target;
     const part = asArray(source?.partOf).find(
       (each: any) => each?.id && (!each.type || each.type === "Manifest"),

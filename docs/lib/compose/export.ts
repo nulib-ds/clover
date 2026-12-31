@@ -2,6 +2,7 @@ import {
   type LayoutNode,
   type Issue,
   type Layout,
+  annotationsGiven,
   isViewer,
   nodesOf,
   inPassages,
@@ -11,13 +12,36 @@ import {
   wayOnNotes,
   withElements,
 } from "docs/lib/compose/layout";
+import { labelOf } from "docs/lib/compose/fit";
 import { isBeside } from "docs/lib/compose/several";
+import { linkCarrying, linkTo, openIn } from "docs/lib/compose/carried";
+import {
+  type Place,
+  type Step,
+  LAYOUT_FILE,
+  isNearby,
+  listed,
+  placeOf,
+  stepsFor,
+} from "docs/lib/compose/online";
+import {
+  type FileThere,
+  type PublishedFile,
+  filesThere,
+  leftBefore,
+  namedAndHeld,
+  manifestsNamed,
+  onlyNamed,
+  published,
+  workUnnamed,
+} from "docs/lib/compose/published";
 import {
   addressOf,
   isWebAddress,
   jsonOf,
   wholeOf,
 } from "docs/lib/compose/read-resource";
+import { type Several, countOf, runsOf } from "docs/lib/compose/runs";
 import { marksIn } from "docs/lib/compose/space";
 import {
   STYLESHEET,
@@ -70,14 +94,19 @@ import { version } from "../../../packages/clover/package.json";
  * offers or commits them as they come.
  */
 
-/** The formats a layout is exported in, as they are asked for. */
+/**
+ * The formats a layout is exported in, as they are asked for, the least to do first: a link
+ * is no file, and asks nothing of whoever sends it (Mat, 2026-12-31: "I also want degrees of
+ * export/deploy.").
+ */
 export const EXPORT_FORMATS = [
+  "link",
+  "html",
+  "json",
   "react",
   "web-components",
-  "html",
   "css",
   "js",
-  "json",
 ] as const;
 
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
@@ -85,7 +114,7 @@ export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 export interface ExportedFile {
   /** Where it goes, in a folder of its own: `CloverLayout.jsx`. */
   path: string;
-  format: ExportFormat;
+  format: Exclude<ExportFormat, "link">;
   /** Its media type, as a download names it. */
   type: string;
   /** What it is, and how it is used, in a sentence or two. */
@@ -93,18 +122,41 @@ export interface ExportedFile {
   content: string;
 }
 
+/**
+ * Where the files are once they are online, and what puts them there (Mat, 2026-12-31:
+ * "how would a layperson do this?"): before the files in an answer, as it is what a
+ * person is told, and what a long answer must not lose.
+ */
+export interface Online {
+  /**
+   * What a person does to put the files there, in order, then opens and shares: the page,
+   * and the annotations by an address of their own.
+   */
+  steps?: Step[];
+  /** Each file's web address, by its path: the page's is its folder's. */
+  addresses?: Record<string, string>;
+  /**
+   * With no site, or where a `link` is asked for: what opens the work in Clover, on its own
+   * site, now (`linkTo`), or the annotations made on it, where they are few, which it carries
+   * (`linkCarrying`).
+   */
+  open?: string;
+}
+
 export type Exported =
   | {
       ok: true;
-      /**
-       * The files, those a page online needs first: the page, then the layout's own file,
-       * which brings it back to change; then the code, for a page of one's own; and last,
-       * a resource given whole, to publish.
-       */
-      files: ExportedFile[];
+      online?: Online;
+      /** What to say and ask of the files, before them: a long answer is cut at its end. */
+      notes: Issue[];
       /** What a project installs for the React, web components and JavaScript files. */
       install?: string;
-      notes: Issue[];
+      /**
+       * The files, those that go online first: the page, its annotations, and any other
+       * resource given whole; then the layout's own file, which brings it back to change;
+       * then the code, for a page of one's own.
+       */
+      files: ExportedFile[];
     }
   | { ok: false; issues: Issue[] };
 
@@ -129,21 +181,34 @@ export const NO_WORK: Issue = {
   says: "No work is named, so these files would show Clover's sample book. Give `resource` or `resources` with the layout: the work's address, or the JSON given to clover_preview_layout.",
 };
 
-/**
- * What a page reads from other sites as it opens, by address: each work a layout or a part
- * of its own names, by its address or a content state, and those that a Collection or
- * annotations given whole name, a member or the Manifest they are on. A Manifest given
- * whole is in the page itself.
- */
-export function worksRead({
-  resource,
-  resources = [],
-  parts = [],
-}: {
+/** A layout, as far as what it gives a page to read goes. */
+interface Reads {
   resource?: unknown;
-  resources?: readonly unknown[];
-  parts?: LayoutNode[];
-}): string[] {
+  resources?: readonly unknown[] | null;
+  parts?: LayoutNode[] | null;
+}
+
+/** What it gives: its works, and those of its parts and of a story's passages. */
+export const worksGiven = ({
+  resource,
+  resources,
+  parts,
+}: Reads): unknown[] => [
+  resource,
+  ...(resources ?? []),
+  ...nodesOf(parts ?? []).flatMap(({ props }) => [
+    props?.iiifContent,
+    props?.manifestId,
+  ]),
+];
+
+/**
+ * What a page reads from other sites as it opens, or as it is read, by address: each work a
+ * layout, a part of its own or a story's passage names, by its address or a content state,
+ * and those that a Collection or annotations given whole name, a member or the Manifest they
+ * are on. A Manifest given whole is in the page itself.
+ */
+export function worksRead(layout: Reads): string[] {
   const found = new Set<string>();
   const follow = (value: unknown, key = ""): void => {
     if (Array.isArray(value)) return value.forEach((each) => follow(each, key));
@@ -158,11 +223,7 @@ export function worksRead({
       found.add(String(id));
     else for (const [name, each] of Object.entries(record)) follow(each, name);
   };
-  for (const each of [
-    resource,
-    ...resources,
-    ...nodesOf(parts).map((node) => node.props?.iiifContent),
-  ]) {
+  for (const each of worksGiven(layout)) {
     const address = addressOf(each);
     if (address) found.add(address);
     const whole = wholeOf(each);
@@ -173,11 +234,99 @@ export function worksRead({
 }
 
 /**
+ * Why nobody else's browser reads a work by its address, where the address says so itself,
+ * and what to give in its place. Clover's site and GitHub's are at `https://`, from where a
+ * browser reads nothing at `http://` (mixed content): a conversation shows such a work, as
+ * its server reads it, and the page of it would open on an error (2026-12-31).
+ */
+const unreadAt = (at: string, whose: string): Unread | undefined => {
+  const { protocol, hostname } = new URL(at);
+  return isNearby(hostname)
+    ? {
+        why: `only the user's own computer or network answers at ${whose} address`,
+        give: "the address it is published at, or its JSON",
+      }
+    : protocol === "http:"
+      ? {
+          why: `${whose} address starts with http://, which no browser lets a page at https:// read`,
+          give: "its https:// address, if its site has one",
+        }
+      : undefined;
+};
+
+const unreadable = (work: string) => unreadAt(work, "the work's");
+
+interface Unread {
+  why: string;
+  give: string;
+}
+
+/**
+ * The same, said of what is to go online: a page, and where one was asked about, a link to
+ * it now (`linking`), or annotations alone, whose own address then opens them nowhere.
+ */
+const unreadableNote = (
+  reads: readonly string[],
+  page: boolean,
+  linking: boolean,
+): Issue | undefined => {
+  const unread = reads.map(unreadable).find(Boolean);
+  return (
+    unread && {
+      level: "note",
+      at: "resource",
+      says: `Online, ${
+        page
+          ? `a page with this opens on "Error loading resource."${linking ? ", and so would a link to it now" : ""}`
+          : "Clover can't open these annotations over the work"
+      }, as ${unread.why}. Give ${unread.give}.`,
+    }
+  );
+};
+
+/**
+ * And of annotations the page reads there beside its work, of which it has none: it shows
+ * the work alone, and says nothing of it (2027-01-01).
+ */
+const unmarkedNote = (layout: Layout): Issue | undefined => {
+  const why = (each: string) => unreadAt(each, "their")?.why;
+  const at = annotationsGiven(layout)
+    .flatMap((each) => onlyNamed(each) ?? [])
+    .find((each) => isWebAddress(each) && why(each));
+  return at === undefined
+    ? undefined
+    : {
+        level: "note",
+        at: "annotations",
+        says: `Online, a page with this shows none of the annotations at ${at}, and says nothing of it, as ${why(at)}. Give their JSON in place of that address, and the page holds them.`,
+      };
+};
+
+/** Whether annotations at an address, or what has some, open from it in Clover's own site. */
+const opensOnline = (each: PublishedFile | FileThere, reads: string[]) => {
+  const on = "json" in each ? manifestsNamed(each.json) : reads;
+  return (
+    each.opens &&
+    ![each.address ?? "", ...on].some(
+      (address) => isWebAddress(address) && unreadable(address),
+    )
+  );
+};
+
+/**
  * Said of a page that reads its work from its site as it opens. A site may refuse a browser
  * what it gave Clover's server: one's bot check did (2026-12-30), and nobody was told.
  */
 const OPEN_ONCE =
   'Open it once where it will be: it says "Error loading resource." if the work\'s own site refuses it to other pages.';
+
+/**
+ * And of one with a Map. A page opened from a folder is given no module worker by Chromium,
+ * and MapLibre's is one (`packages/clover/src/components/Map/MapView.tsx`), so the map waits
+ * for it, and nothing on the page says so. Firefox and Safari show it.
+ */
+const MAP_IN_A_FOLDER =
+  "In Chrome or Edge, its map stays empty until the page is online.";
 
 /** The most a title holds, as a tab or a bookmark shows one. */
 const TITLE_MOST = 200;
@@ -481,7 +630,72 @@ function groundOf({ nodes }: CodeTree): string[] {
   return [
     ...of(["colorScheme"], /^[a-z ]+$/),
     ...of(["background", "backgroundColor"], COLOR),
+    ...of(["color"], COLOR),
   ];
+}
+
+/** How tall the line under the Viewer is that links to the annotations' own file. */
+const LINK_LINE = "2.618rem";
+
+/** A file of annotations a page is online with: one kept there alone has no words here. */
+type Linked = Pick<PublishedFile, "path"> & Partial<PublishedFile>;
+
+/**
+ * A line under what is shown, with a link to each file of annotations a page is online
+ * with, by its label: so whoever opens the page finds the annotations themselves, to read
+ * in another viewer or to cite (Mat, 2026-12-31: "we should always make sure the
+ * annotation share is available"). Its words are the page's color, as its ground is a
+ * layout's own.
+ */
+function annotationsLine(files: readonly Linked[], viewer: boolean) {
+  if (!files.length) return undefined;
+  const links = files.map(({ path, json }, at) => {
+    const label = labelOf(json?.label) ?? {};
+    const said = wordsIn(label);
+    const [language = "none"] = Object.keys(label);
+    // In another language than the page's own words, and said to be (WCAG 3.1.2).
+    const marked = /^(?!(?:en|none)\b)[a-z]{2,8}(?:-[a-z\d]{1,8})*$/i.test(
+      language,
+    );
+    const words = !said
+      ? files.length > 1
+        ? `Annotations ${at + 1}`
+        : "These annotations"
+      : marked
+        ? `<span lang="${language}">${escaped(said)}</span>`
+        : escaped(said);
+    return `<a href="${path}">${words}, as IIIF data</a>`;
+  });
+  return {
+    markup: [
+      '      <p class="annotations-files">',
+      ...links.map((link) => `        ${link}`),
+      "      </p>",
+    ],
+    rules: [
+      "",
+      "      /* The annotations' own file, linked for anyone to read or cite. */",
+      "      .annotations-files {",
+      "        align-items: center;",
+      "        box-sizing: border-box;",
+      "        display: flex;",
+      "        flex-wrap: wrap;",
+      "        font-size: 0.875rem;",
+      "        gap: 0.618rem 1.618rem;",
+      `        margin: ${viewer ? "0" : "1.618rem 0 0"};`,
+      ...(viewer
+        ? [
+            `        min-block-size: ${LINK_LINE};`,
+            "        padding-inline: var(--clover-inset, 1.618rem);",
+          ]
+        : []),
+      "      }",
+      "",
+      "      .annotations-files a {",
+      "        color: inherit;",
+      "      }",
+    ],
+  };
 }
 
 /** The Gallery's title on a page of its own, whose title it is: the size of a layout's. */
@@ -511,16 +725,19 @@ const GALLERY_TITLE = `/* The Gallery's title is the page's. */
  *     more of it where the window has more, in place of the browser's margin. The Viewer
  *     has its own, to the window's edges, and in Document is as tall as the window; the
  *     Gallery, a page of pictures and no tool, has the room a layout's page has.
+ *
+ * Written for a place online, it links to its annotations' own files (`annotationsLine`).
  */
 const FALLBACK = ", system-ui, sans-serif";
 
-function pageOf(layout: Layout, title: string) {
+function pageOf(layout: Layout, title: string, annotations: readonly Linked[]) {
   const tree = treeOf(titling(layout));
   const look = lookOf(layout);
   const viewer = isViewer(layout);
   // The one template whose height is its own, and not what it holds.
   const template = viewer && !layout.resources && layout.viewer.template;
   const fills = template === "Document";
+  const line = annotationsLine(annotations, viewer);
   const empty = emptyRule(tree);
   const markup = textOf(
     codeLines({ ...tree, loaded: true, component: undefined }, [], {}, "html"),
@@ -575,7 +792,7 @@ function pageOf(layout: Layout, title: string) {
           "",
           "      /* The Document template, alone on the page, is as tall as the window. */",
           "      .clover-template-document {",
-          "        --clover-template-document-height: 100dvh;",
+          `        --clover-template-document-height: ${line ? `calc(100dvh - ${LINK_LINE})` : "100dvh"};`,
           "      }",
         ]
       : []),
@@ -599,11 +816,13 @@ function pageOf(layout: Layout, title: string) {
           "        padding: clamp(var(--clover-inset, 1.618rem), 5vw, 4.236rem);",
           "      }",
         ]),
+    ...(line?.rules ?? []),
     "    </style>",
     "  </head>",
     "  <body>",
     "    <main>",
     ...markup,
+    ...(line?.markup ?? []),
     "    </main>",
     "  </body>",
     "</html>",
@@ -611,32 +830,6 @@ function pageOf(layout: Layout, title: string) {
 }
 
 /* ── The layout as JSON ─────────────────────────────────────────────────────────── */
-
-/** A IIIF type as a file's name: `Manifest`, `manifest.json`. */
-const TYPE_FILES: Record<string, string> = {
-  Manifest: "manifest",
-  Collection: "collection",
-  Canvas: "canvas",
-  Timeline: "timeline",
-  Scene: "scene",
-  Range: "range",
-  Annotation: "annotation",
-  AnnotationPage: "annotation-page",
-  AnnotationCollection: "annotation-collection",
-  "sc:Manifest": "manifest",
-  "sc:Collection": "collection",
-  "sc:Canvas": "canvas",
-  "sc:Range": "range",
-  "sc:AnnotationList": "annotation-list",
-  "sc:Layer": "layer",
-  "oa:Annotation": "annotation",
-};
-
-/** A resource's type, as IIIF names it, never a string of the resource's own besides. */
-const typeOf = (resource: Record<string, unknown>) => {
-  const type = resource.type ?? resource["@type"];
-  return typeof type === "string" && TYPE_FILES[type] ? type : undefined;
-};
 
 /**
  * JSON over lines to a depth, and on one line past it: a resource's properties a line
@@ -684,62 +877,101 @@ const closeLayout = (data: Record<string, unknown>) =>
  * The layout as Clover's tools take it, a resource or a content state given as JSON the
  * object it is, so the file reads as JSON and goes back to the tools as it is, with the
  * page's title where it was given one, so the file alone exports the page it came from
- * (2026-12-21: given back by itself, it lost the title); and each resource given whole as
- * a file of its own, to publish: `manifest.json`, or by its place among several
- * (`manifest-2.json`). Over lines throughout, or, where the files run long, a resource
- * written `close`.
+ * (2026-12-21: given back by itself, it lost the title), and where it is online, so what
+ * is changed later is written for the same place. Over lines throughout, or, where the
+ * files run long, a resource written `close`.
  */
-function jsonFiles(
-  layout: Layout,
+function layoutFile(
+  given: Layout,
   title: string | undefined,
+  place: Place | undefined,
   close: boolean,
-): { own: ExportedFile; resources: ExportedFile[] } {
-  const shown = layout.resources ?? (layout.resource ? [layout.resource] : []);
-  const wholes = shown.map((each) => wholeOf(each));
+  /** The files it reads at their addresses, holding no copy: what comes back with it. */
+  reads: readonly string[] = [],
+): ExportedFile {
+  const { numbered, ...layout } = given;
+  delete layout.site;
   const opened = (each: string | undefined) => jsonOf(each) ?? each;
   const data = {
     ...(title && { title }),
+    ...(place && { site: place.kept }),
+    ...(numbered && { numbered }),
     ...layout,
     ...(layout.resource !== undefined && {
       resource: opened(layout.resource),
     }),
     ...(layout.resources && { resources: layout.resources.map(opened) }),
   };
-  const own: ExportedFile = {
-    path: "clover-layout.json",
+  return {
+    path: LAYOUT_FILE,
     format: "json",
     type: "application/json",
-    about:
-      "The layout itself. Keep it, and attach it to a conversation to change the page later: Clover's tools take it as it is.",
+    about: [
+      reads.length
+        ? `The layout itself, which reads ${listed(reads)} from ${reads.length > 1 ? "their addresses" : "its address"}. Attach ${reads.length > 1 ? "them all" : "both"} to a conversation to change this later: Clover's tools take them as they are.`
+        : "The layout itself. Attach it to a conversation to change this later: Clover's tools take it as it is.",
+      place
+        ? "It goes online with the others so that it isn't lost, and nothing there reads it."
+        : "Keep it.",
+    ].join(" "),
     content: `${close ? closeLayout(data) : JSON.stringify(data, null, 2)}\n`,
   };
-  const resources: ExportedFile[] = [];
-  const stems = wholes.map((whole) =>
-    whole ? (TYPE_FILES[typeOf(whole) ?? ""] ?? "resource") : undefined,
-  );
-  wholes.forEach((whole, index) => {
-    if (!whole) return;
-    const stem = stems[index]!;
-    const alike = stems.filter((each) => each === stem).length;
-    const place = stems.slice(0, index + 1).filter((each) => each === stem);
-    const type = typeOf(whole);
-    resources.push({
-      path: `${stem}${alike > 1 ? `-${place.length}` : ""}.json`,
-      format: "json",
-      type: "application/json",
-      about: `The ${type ? type.replace(/^\w+:/, "") : "resource"} given as JSON, to publish on a server of your own: its address can then take the JSON's place in the layout.`,
-      content: `${close ? closeJson(whole) : JSON.stringify(whole, null, 2)}\n`,
-    });
-  });
-  return { own, resources };
 }
+
+/** A resource given whole, as a file of its own: annotations made, or another resource. */
+function resourceFile(
+  {
+    path,
+    type = "resource",
+    annotations,
+    annotated,
+    json,
+    address,
+  }: PublishedFile,
+  close: boolean,
+): ExportedFile {
+  const what = annotations
+    ? "The annotations"
+    : `The ${type}${annotated ? ", with the annotations in it" : ""}`;
+  return {
+    path,
+    format: "json",
+    type: "application/json",
+    about: address
+      ? `${what}, as IIIF. Once this file is online, anyone can ${annotations ? "read or cite them" : "open or cite it"} at ${address}.`
+      : annotations
+        ? `${what}, as IIIF, in a file of their own. Keep it, give it to someone, or put it online.`
+        : `${what}, as IIIF. Once this file is online, its address can take its place in the layout.`,
+    content: `${close ? closeJson(json) : JSON.stringify(json, null, 2)}\n`,
+  };
+}
+
+/**
+ * What a file is, without what its `about` says of putting it online: for one that would
+ * show nothing there, as the site its work is on lets no other page read it (`closed.ts` in
+ * the server). It was told to people under the words that it would open on an error.
+ */
+export const aboutKept = (about: string) =>
+  about
+    .split(/(?<=\.) (?=[A-Z])/)
+    .filter((each) => each !== OPEN_ONCE && !/\bonline\b/.test(each))
+    .join(" ");
 
 /* ── The export ─────────────────────────────────────────────────────────────────── */
 
-/** The formats asked for, in their order, and those not known. */
-function formatsOf(given: unknown) {
+/**
+ * The formats asked for, in their order, and those not known. With none asked for, all of
+ * them; or, for a place online, what goes there: the page and the layout's own file, each
+ * with its annotations.
+ */
+function formatsOf(given: unknown, online: boolean) {
   if (given === undefined || (Array.isArray(given) && !given.length))
-    return { formats: [...EXPORT_FORMATS], unknown: [] as string[] };
+    return {
+      formats: EXPORT_FORMATS.filter(
+        (format) => !online || ONLINE.includes(format),
+      ),
+      unknown: [] as string[],
+    };
   const asked = (Array.isArray(given) ? given : [given]).map((each) =>
     String(each).trim().toLowerCase(),
   );
@@ -761,69 +993,112 @@ const figure = (count: number) => count.toLocaleString("en-US");
 const contentOf = (files: ExportedFile[]) =>
   files.reduce((sum, file) => sum + file.content.length, 0);
 
-/** Whether an answer that holds these files, handed twice, is within `ANSWER_ROOM`. */
-const hasRoom = (files: ExportedFile[]) =>
-  JSON.stringify(files).length * 2 <= ANSWER_ROOM;
+/** Whether an answer of these files and their steps, handed twice, is within `ANSWER_ROOM`. */
+const hasRoom = (answer: { online?: Online; files: ExportedFile[] }) =>
+  JSON.stringify(answer).length * 2 <= ANSWER_ROOM;
 
-/** That resources' own files are left out, and how to have them. */
-const leftOut = (files: ExportedFile[], alone: boolean): Issue => ({
-  level: "note",
-  at: "formats",
-  says: `Left out ${files.map(({ path }) => path).join(", ")}, to keep the answer short enough to read: clover-layout.json holds the same JSON. To publish it, save it from there under that name${alone ? ", or ask for `json` alone" : ""}.`,
-});
+/**
+ * That resources' own files are left out, where the rest hold the same (`holders`), and how
+ * to have them: saved from the layout's file, or as `json` alone, where that has room for
+ * both (`alone`), or for a place, where only its own file holds each.
+ */
+const leftOut = (
+  files: readonly PublishedFile[],
+  holders: readonly string[],
+  alone: boolean,
+): Issue => {
+  const several = files.length > 1;
+  const [it, save, own] = several
+    ? ["them", "save each", "files of their own"]
+    : ["it", "save it", "a file of its own"];
+  const kept = holders.includes(LAYOUT_FILE);
+  const says = kept
+    ? `${LAYOUT_FILE} holds the same JSON. To publish ${it}, ${save} from there under that name${alone ? ", or ask for `json` alone" : ""}.`
+    : `${listed(holders)} ${holders.length > 1 ? "hold" : "holds"} the same. For ${own}, ${alone ? "ask for `json` alone" : "give `site`, where it will all be online"}.`;
+  return {
+    level: "note",
+    at: "formats",
+    says: `Left out ${listed(files.map(({ path }) => path))}, to keep the answer short enough to read: ${says}`,
+  };
+};
 
-/** A page online, and the layout's own file, kept to change it by (`content/docs/agents/build.mdx`). */
+/** What goes online: a page, and the layout's own file, kept to change it by. */
 const ONLINE: readonly string[] = ["html", "json"];
 
 /**
- * What to do where the files are more than an answer holds: each one's size, and the
- * formats that fit when asked for alone, each with the stylesheet that comes with it, if
- * its code loads one. Of `json`, the layout's own file is enough. What makes them long is
- * a resource given as JSON (`whole`), which could be published, or the layout's own words.
+ * How annotations too long for one answer go in several. A set that has a file there
+ * already (`known`) stays as it is, by its address, and only what is added goes beside it:
+ * told to halve it, an assistant took a third of it out of its file, each a number someone
+ * may have cited, and was then refused the address it had been told to give (2027-01-01).
+ */
+function inSets(known: readonly PublishedFile[]) {
+  if (!known.length)
+    return "Make two sets of the annotations. With `site`, export the first alone, as `json`. Then put that file's address in its place, with the second set beside it, and export again.";
+  const [addresses, their, them] =
+    known.length > 1
+      ? ["their addresses", "their", "them"]
+      : ["its address", "its", "it"];
+  return `Give ${listed(known.map(({ path }) => path))} by ${addresses}, ${listed(known.map(({ address }) => `\`${address}\``))}, in place of ${their} JSON, with only those you add in a set of their own beside ${them}, and export again. Where you changed one that is in ${them}, export that file alone first, as \`json\`, with none added.`;
+}
+
+/**
+ * What to do where the files are more than an answer holds: each one's size, and which of
+ * the formats asked for `fits` alone, each found by writing it, as for a place one may
+ * read there what the others would hold. What makes them long is annotations or another
+ * resource given as JSON, which for a place online is in one file alone, or the layout's
+ * own words.
  */
 function tooLong(
   files: ExportedFile[],
-  asked: readonly string[],
-  whole: boolean,
+  asked: readonly ExportFormat[],
+  {
+    long,
+    placed,
+    known,
+  }: {
+    long: "annotations" | "resource" | "words";
+    placed: boolean;
+    known: readonly PublishedFile[];
+  },
+  fits: (more: { formats: readonly string[]; site?: string }) => boolean,
 ): Issue {
-  const loadsSheet = new Set<string>(CODE_FORMATS);
-  const fits = [...new Set(files.map(({ format }) => format))].filter(
-    (format) =>
-      (format !== "css" || asked.includes("css")) &&
-      contentOf(
-        files.filter(
-          (file) =>
-            file.format === format ||
-            (file.format === "css" && loadsSheet.has(format)),
-        ),
-      ) <= CONTENT_MOST,
-  );
+  // What goes online first, as it is what most ask for.
+  const alone =
+    asked.length > 1
+      ? asked.filter((format) => fits({ formats: [format] }))
+      : [];
+  const together =
+    asked.length > ONLINE.length &&
+    ONLINE.every((format) => (asked as readonly string[]).includes(format)) &&
+    fits({ formats: ONLINE });
+  const what = `the ${long}`;
+  const way = {
+    annotations: alone.length ? "Ask for one at a time." : inSets(known),
+    resource: `${alone.length ? "Ask for one at a time, or publish" : "Publish"} the resource and give its address in its place.`,
+    words: alone.length
+      ? "Ask for those you need."
+      : "Give the layout fewer words, or tell it as two pages.",
+  }[long];
   const sizes = files.map(
     ({ path, content }) => `${path} ${figure(content.length)}`,
   );
-  const online = files.filter(({ format }) => ONLINE.includes(format));
-  const together =
-    online.length === ONLINE.length &&
-    online.length < files.length &&
-    contentOf(online) <= CONTENT_MOST;
   const how = [
-    fits.length
-      ? `Each of these fits when asked for alone: ${fits.join(", ")}.`
-      : "None fits alone.",
+    alone.length
+      ? `Each of these fits when asked for alone: ${alone.join(", ")}.`
+      : asked.length > 1 && "None fits alone.",
     together &&
       "`html` and `json` fit together, and are all a page online needs.",
-    whole
-      ? fits.length
-        ? "Ask for one at a time, or publish the resource and give its address in its place."
-        : "Publish the resource, and give its address in its place."
-      : fits.length
-        ? "Ask for those you need."
-        : "Give the layout fewer words, or tell it as two pages.",
+    way,
+    // Any place will do to find out: what is written for one is as long for another.
+    long !== "words" &&
+      !placed &&
+      fits({ formats: asked, site: "nulib/page" }) &&
+      `To put it all online, give \`site\`: each file then reads ${what} there, and only ${long === "annotations" ? "their" : "its"} own holds ${long === "annotations" ? "them" : "it"}.`,
   ];
   return {
     level: "error",
     at: "formats",
-    says: `These files would hold ${figure(contentOf(files))} characters, more than an answer holds (${figure(CONTENT_MOST)}), as each writes out ${whole ? "the resource given as JSON" : "all the layout says"} (${sizes.join(", ")}). ${how.filter(Boolean).join(" ")}`,
+    says: `These files would hold ${figure(contentOf(files))} characters, more than an answer holds (${figure(CONTENT_MOST)}), as each writes out ${long === "words" ? "all the layout says" : `${what} given as JSON`} (${sizes.join(", ")}). ${how.filter(Boolean).join(" ")}`,
   };
 }
 
@@ -881,18 +1156,489 @@ function titling(layout: Layout): Layout {
   };
 }
 
+/** The first words of a text or a label, as a title is said by. */
+function wordsIn(given: unknown): string | undefined {
+  const [said] = Object.values(labelOf(given) ?? {}).flat();
+  return said?.trim().slice(0, TITLE_MOST) || undefined;
+}
+
 /**
- * A layout as an agent gives it, checked and, where it holds, written as the files asked
- * for (`formats`, all by default), the page titled as asked (`title`); else what is wrong
- * with each place, and how to put it right.
+ * Said first of files written for a place: whose it is, before anything is put there, as
+ * a name spelled otherwise is someone else's site; what is public once it is; and that the
+ * steps are a person's own, as they are, with a tool that could do them used on a yes to
+ * what it would write. Asked, a model gave steps of its own for a host nobody had chosen
+ * (2026-12-31: four of five did).
  */
-export function exportLayout(input: unknown): Exported {
+const writtenFor = (
+  { folder, github }: Place,
+  whole: PublishedFile | undefined,
+  changed: boolean,
+): Issue => ({
+  level: "note",
+  at: "site",
+  says: [
+    `These files are written for ${folder}, and this tool puts nothing there. Say that address to the user, and ask whether it is theirs: a name one letter off is someone else's. If it isn't, give this tool what you gave it here, with the right \`site\`.`,
+    "Then give them `online.steps` as they are, each with its link, and add none.",
+    `What they put there is public, and takes the place of any file there of the same name. Have them read the work's rights and its credit first${whole ? `, and ask whether the whole ${whole.type ?? "resource"} may be public` : ""}.`,
+    github &&
+      "With a tool that writes to GitHub, do it for them only once they say yes to that repository and these files.",
+    changed &&
+      `To change it later, in this conversation too, change the JSON of this ${LAYOUT_FILE}, and give this tool all of it, not an earlier \`layout\`: it keeps the address, and each annotation's number, which someone may have cited.`,
+  ]
+    .filter(Boolean)
+    .join(" "),
+});
+
+/**
+ * Said of annotations that had no number at their address before: right of a first export,
+ * and of one begun again from their words alone, a citation's number come to be another's.
+ * Two of three did that, one with the file it had made pasted in front of it (2026-12-31).
+ */
+const numberedAnew = (paths: readonly string[]): Issue => ({
+  level: "note",
+  at: "numbered",
+  says: `The annotations in ${listed(paths)} are numbered anew. If they are online there already, someone may have cited one by its number: make this call again with the JSON of the ${LAYOUT_FILE} from before, changed, or as you made it, with the \`id\` each has there, and none on one you add, so that each keeps its number.`,
+});
+
+/**
+ * Numbers as a sentence lists them: "#1, #2, and #3", or "#4 to #12"; and of many runs of
+ * them, the first three and how many more numbers.
+ */
+const numbersSaid = (numbers: readonly Several[]) =>
+  listed(
+    numbers.map((each) =>
+      typeof each === "number" ? `#${each}` : `#${each[0]} to #${each[1]}`,
+    ),
+    countOf(runsOf(numbers.slice(3))),
+  );
+
+/** The first of them. */
+const firstOf = ([first]: readonly Several[]) =>
+  typeof first === "number" ? first : first[0];
+
+/**
+ * Said of annotations none of which has a number there, where the layout says that some were
+ * given: those online would be written over, each cited number with them. An assistant asked
+ * to add one that gave back that one alone did so, and one that wrote a page again with no
+ * `id`s, told to give them after, was then asked for three that there had never been
+ * (2027-01-01). So none of it is written: others in their place go in a file beside it. Each
+ * is named as the layout has it, where the page goes to another place (`moved`): by the
+ * address it was to have there, it no longer said where it had been cited.
+ */
+const begunAgain = (
+  { path, address, moved = address, missing = [] }: PublishedFile,
+  numbered: Layout["numbered"] = {},
+): Issue => {
+  const folder = address!.slice(0, address!.lastIndexOf("/") + 1);
+  const fileOf = (count: number) => `${folder}annotations-${count}.json`;
+  let next = 2;
+  while (Object.hasOwn(numbered, fileOf(next))) next += 1;
+  return {
+    level: "error",
+    at: "annotations",
+    says: `${path} has ${numbersSaid(missing)} already, as this layout's \`numbered\` says, and none of these says that it is one of them, so each would be gone. Give those, changed or not, each with its \`id\` (\`${moved}#${firstOf(missing)}\`), and leave it out of one you add. For others in their place, give their page an \`id\` of its own, \`${fileOf(next)}\`, and those stay online as they are.`,
+  };
+};
+
+/** Said of a file that a layout only names, with some of what is in it beside that. */
+const heldBeside = (address: string): Issue => ({
+  level: "error",
+  at: "annotations",
+  says: `This layout reads ${address} there, and has some of its annotations beside it too. To change one, give the layout that file's JSON in place of its address, and change it there.`,
+});
+
+/**
+ * Said once of files of annotations that the page had, and has no more: those of its folder,
+ * or those it had in another place (`isElsewhere`), by their addresses, which a page that
+ * went from there is to have with it, and not read there.
+ */
+const offPage = (paths: readonly string[], isElsewhere: boolean): Issue => {
+  const [are, stay, they, their, addresses, them] =
+    paths.length > 1
+      ? ["are", "stay", "they were", "their", "addresses", "them"]
+      : ["is", "stays", "it was", "its", "address", "it"];
+  return {
+    level: "note",
+    at: "annotations",
+    says: `${listed(paths)} ${are} on this page no more, and ${stay} online as ${they}, as an export takes nothing down. Unless the user means that, give ${their} JSON${isElsewhere ? "" : `, or ${their} ${addresses},`} again where the layout had ${them}.`,
+  };
+};
+
+/**
+ * Said of annotations that came back with the numbers they have online, where some that may
+ * be there are not among them, or nothing says the last number given there (`after`). One
+ * corrected by its `id` alone was written as the whole of its file, and the last taken out,
+ * its number went to the next (2027-01-01). One that a person took out is said so once: the
+ * layout keeps what each file is without. The `id` to give is as it is there: one left out
+ * as a page went to another address was given by the one it had before, and took a new number.
+ */
+const numberedOn = ({
+  path,
+  address,
+  after,
+  missing = [],
+}: PublishedFile): Issue => {
+  const few = numbersSaid(missing);
+  const [that, it, its] =
+    countOf(runsOf(missing)) === 1
+      ? ["that number", "it", "with its"]
+      : ["those numbers", "them", "each with its"];
+  return {
+    level: "note",
+    at: "numbered",
+    says:
+      after === undefined
+        ? `${path} is without ${few} now: where it is online already, this takes its place, and nothing will be at ${that}. Unless the user means to take ${it} out, give ${it} too, ${its} \`id\` there (\`${address}#${firstOf(missing)}\`).`
+        : `${path} holds these annotations alone${few ? `, without ${few}` : ""}, and takes the place of the one online: any other that is there will be gone. Unless the user means to take them out, make this call again as you made it, with those too, each with its \`id\`. Nothing here says which number was the last given there either: if one taken out had a higher than #${after}, the next one made takes it, though someone may have cited it. The ${LAYOUT_FILE} from before has it: if there is one, give this tool its JSON, changed.`,
+  };
+};
+
+/**
+ * Said of a number the layout had as gone, which one of these has again by its `id` alone.
+ * It may be the one that was taken out; but an assistant that added one, and wrote the next
+ * number it knew of, gave it what the other had been cited by, with no word (2027-01-01).
+ */
+const backAgain = ({ path, again = [] }: PublishedFile): Issue => ({
+  level: "note",
+  at: "numbered",
+  says: `${path} has ${numbersSaid(again)} again, which it was without. A number is for the annotation that had it before, as someone may have cited it: if one is new, make this call again with its \`id\` left out, and it takes the next.`,
+});
+
+/**
+ * Said of a page that is somebody else's, and goes online with a person's own: whose it is,
+ * and what to do where it is theirs after all, from a place nothing here speaks of.
+ */
+const copied = ({ path, from, type }: PublishedFile): Issue => ({
+  level: "note",
+  at: "annotations",
+  says: `${path} is a copy of the annotations at ${from}, and says so (\`via\`): ask the user whether they may publish it. What they add goes in a set of their own.${
+    // None is added to a list of Presentation 2's, nor to an AnnotationCollection.
+    type === "AnnotationPage"
+      ? ` If that address was theirs, give this tool the ${LAYOUT_FILE} from there with this \`site\`, or take \`via\` off the page in this one, and it is theirs to add to.`
+      : ""
+  }`,
+});
+
+/**
+ * Said with a file of annotations. Asked what to send a colleague whose viewer is another,
+ * both models that were said that any viewer opens one (2026-12-31), and few do.
+ */
+const OTHER_VIEWERS: Issue = {
+  level: "note",
+  at: "files",
+  says: "Few viewers but Clover open annotations by themselves. To show these in another, whoever runs it names their address, once they are online, in `annotations` on the work's Canvas, in a Manifest of its own.",
+};
+
+/** Said where a place was given, and code alone asked for, which goes nowhere there. */
+const NONE_GO: Issue = {
+  level: "note",
+  at: "site",
+  says: "None of these files goes at `site`: the code goes in the user's own project. `html` and `json` are what go online there.",
+};
+
+/**
+ * What opens a layout's work now, or its annotations over it, from Clover's own site: a
+ * link, or why there is none. Asked for one, a model could only say that there was none
+ * (2026-12-31). `kept` is what the layout holds whole that a link has to carry.
+ */
+function linkOf(
+  layout: Layout,
+  kept: readonly PublishedFile[],
+  reads: readonly string[],
+): { open?: string } & Partial<Unread> {
+  const [first, ...more] = kept.filter(
+    ({ annotations, annotated }) => annotations && annotated,
+  );
+  const named = annotationsGiven(layout).some(
+    (each) => typeof each === "string",
+  );
+  if (more.length || (first && named))
+    return { why: "they are in more than one set" };
+  if (named)
+    return {
+      why: "it reads its annotations from an address of their own, which a link to the work would leave out",
+    };
+  if (first && (!first.opens || kept.length > 1))
+    return {
+      why:
+        first.opens || kept.some(({ needed }) => needed)
+          ? "the work they are on is not online itself"
+          : "they don't say which published Manifest their Canvas is in",
+    };
+  if (!first && (layout.resources?.length ?? 0) > 1) {
+    // Each alone, said here: asked for one link to two prints, a model had no other to give.
+    const each = layout
+      .resources!.filter(
+        (work) => !worksRead({ resource: work }).some(unreadable),
+      )
+      .flatMap((work) => linkTo(work) ?? []);
+    return {
+      why: `a link opens one work alone${each.length ? `. Each${each.length < layout.resources!.length ? " that is published" : ""} ${ITS_OWN} ${each.map((link) => `\`${link}\``).join(", ")}` : ""}`,
+    };
+  }
+  const unread = reads.map(unreadable).find(Boolean);
+  if (unread) return unread;
+  const open = first ? linkCarrying(first.json) : linkTo(layout.resource);
+  if (open) return { open };
+  return {
+    why: first
+      ? first.type === "AnnotationPage"
+        ? "they are more than a link can hold"
+        : "a link holds only an AnnotationPage"
+      : !layout.resource
+        ? "the layout names no one work"
+        : wholeOf(layout.resource)
+          ? "it shows a work given as JSON, which is not online itself"
+          : "its address is more than a link can hold",
+  };
+}
+
+/** Said before the link of each of several works, where one for them all was asked for. */
+const ITS_OWN = "has its own:";
+/**
+ * The same, with no link to these, which no other site can read, or which are not there:
+ * only a server can tell. Each goes by the work it opens, as one to a place in that work
+ * does: two places in one record that its library keeps to itself each had a link, said to
+ * be its own (2027-01-01). Where none is left, nothing is said of each having one.
+ */
+export const unlinked = (says: string, works: readonly string[]) =>
+  says
+    .replace(/`([^`\s]+)`/g, (quoted, link: string) => {
+      if (!link.startsWith(openIn(""))) return quoted;
+      const opened = new URL(link).searchParams.get("iiif-content");
+      const work = worksRead({ resource: opened }).find((each) =>
+        works.includes(each),
+      );
+      return work ? `none for ${work}` : quoted;
+    })
+    .replace(NONE_LEFT, "");
+/** What says that each has a link of its own, where every one of them has none. */
+const NONE_LEFT = new RegExp(
+  ` Each[^.:]* ${ITS_OWN} none for [^\`]*?\\.(?=\\s|$)`,
+);
+
+/** What a link is to do with, and for whom it opens, where nothing says it may not. */
+const TO_SEND = "is a link to send now:";
+const ANYONE = ", for anyone";
+
+/**
+ * What is said of a link (`linkSaid`) where only a browser can tell whether it opens, as
+ * the work's site gave Clover's server no record: one note had the user open it once before
+ * they sent it, and this one that it was to send now, for anyone (2027-01-01).
+ */
+export const toTry = (says: string) =>
+  says
+    .replace(TO_SEND, "is a link to try first, then send:")
+    .replace(ANYONE, "");
+
+/** Whether what is said is that there is no link to something until it is online. */
+export const isUntilOnline = (says: string) =>
+  /^There is no link to (?:this until it is|these annotations until they are) online, as /.test(
+    says,
+  );
+
+/**
+ * What is said of annotations that have an address already, which is best sent: to whom, and
+ * with what link, where one opens them from it (`opens`).
+ */
+const namedSaid = (named: string, opens = true) =>
+  `They have an address already, ${named}. If the user put them there, send that to whoever will name it in a Manifest of their own${opens ? `, and to anyone else \`${openIn(named)}\`, which opens them from it in Clover: both show` : ": it shows"} them as they are there, changed or not.`;
+
+/** The address a note says that of. */
+export const addressSaid = (says: string) =>
+  /They have an address already, (\S+)\. If the user put them there/.exec(
+    says,
+  )?.[1];
+
+/**
+ * The same note where that link would open on an error, which only a server can tell: the
+ * work they are on is one no other site reads, or they are themselves, or are not there, and
+ * then the address is no use to anyone (`isRead`). It said "to anyone else" (2027-01-01).
+ */
+export const unnamed = (says: string, named: string, isRead: boolean) =>
+  says
+    .replace(namedSaid(named), () => (isRead ? namedSaid(named, false) : ""))
+    .replace(/ {2,}/g, " ")
+    .trim();
+
+/** What is said of a link that there is: what it opens, and for whom. */
+const sending = (annotated: boolean) =>
+  `\`online.open\` ${TO_SEND} it opens ${annotated ? "these annotations, over the work," : "the work"} in Clover's Viewer, not in this layout${ANYONE}, with nothing to put online or sign up for.${annotated ? " It holds them, so whoever has it can read them, and a change to them needs a new link." : ""}`;
+
+/** The same note with none of it, where the link is left out after all (`closed.ts`). */
+export const unsent = (says: string) =>
+  says.replace(sending(true), "").replace(sending(false), "").trim();
+
+/**
+ * Said of files that could go online, where no place was given: the link there is already,
+ * to the work or to annotations a link holds, or why there is none; and what to ask for to
+ * put the rest (`goes`) online. A link opens Clover's own Viewer, never the layout, so no
+ * one is told that it does. Annotations that say they are online already (`named`) are best
+ * sent by that address, as a link that holds them is a copy, and soon an old one. Where no
+ * page online could read the work, what is asked for is an address that one can (`give`),
+ * and never a place to put it: a person was sent to GitHub for that first (2026-12-31).
+ */
+const linkSaid = (
+  goes: readonly string[],
+  annotated: boolean,
+  { open, why, give }: { open?: string } & Partial<Unread>,
+  named?: string,
+) =>
+  [
+    open
+      ? sending(annotated)
+      : give
+        ? `There is no link to ${annotated ? "these annotations" : "this"}, as ${why}. Give ${give}.`
+        : why &&
+          `There is no link to ${annotated ? "these annotations until they are" : "this until it is"} online, as ${why}.`,
+    named && namedSaid(named),
+    !give &&
+      goes.length > 0 &&
+      `Where the user wants ${listed(goes)} online, ask for their GitHub username (an account is free, at https://github.com/signup), for web space where they can add files, or, where it is online already, for its address. Then export again with that as \`site\`, and after a username a folder that you name, not the user: the answer has ${goes.length > 1 ? "an address for each" : `${annotated ? "their" : "its"} address`}, and each step there.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+/**
+ * Said of annotations that name no Manifest anyone can read: `all` of a set, which then
+ * opens nowhere, or some of one, which are left out of it where it opens.
+ */
+const unplaced = (all: boolean): Issue => ({
+  level: "note",
+  at: "annotations",
+  says: `${
+    all
+      ? "These annotations don't say which published Manifest their Canvas is in, so no viewer can open them by their own address."
+      : "Some of these annotations don't say which published Manifest their Canvas is in, so a viewer that opens the set by its own address may leave them out."
+  } Name it in each \`target\`: { "type": "SpecificResource", "source": { "id": the Canvas, "type": "Canvas", "partOf": [{ "id": the Manifest, "type": "Manifest" }] }, "selector": … }. In a Presentation 2 list, \`on\` has it: { "@type": "oa:SpecificResource", "full": the Canvas, "selector": …, "within": { "@id": the Manifest, "@type": "sc:Manifest" } }.`,
+});
+
+/** Said where a work's own address is given as the place its files go. */
+const WORKS_OWN =
+  "That is the work's own address. `site` is where the user's files will be: their GitHub username and a folder for the page (`nulib/van-gogh`), or a folder of web space where they can add files.";
+
+/**
+ * What a page does while what it reads online is not there, as a sentence ends: it says
+ * Clover's own words for what it cannot show, or, where only annotations are missing, it
+ * shows the work without them and says nothing (2026-12-31, when a page of sixty was said
+ * to give an error that it never gave).
+ */
+const notYet = (files: readonly PublishedFile[]) =>
+  files.some(({ shown }) => shown)
+    ? 'says "Error loading resource."'
+    : "opens without its annotations, and says nothing of them.";
+
+/** What a page is that reads files at their addresses, and then what is to be done with it. */
+const readsOf = (files: readonly { path: string }[], does: string) => [
+  `A page, which reads ${listed(files.map(({ path }) => path))} from ${files.length > 1 ? "their addresses" : "its address"}.`,
+  does,
+];
+
+/**
+ * Said where what is long is read from its address, in place of being in the layout's file,
+ * and, where it is longer still, in the page too, which is whole only once it is there.
+ */
+const readThere = (
+  files: readonly PublishedFile[],
+  { own, page }: { own: boolean; page: boolean },
+): Issue => {
+  const [their, that, are] =
+    files.length > 1
+      ? ["their addresses", "those files", "those are"]
+      : ["its address", "that file", "that is"];
+  const [reads, holds] = own && page ? ["read", "hold"] : ["reads", "holds"];
+  return {
+    level: "note",
+    at: "site",
+    says: [
+      `To keep the answer short enough to read, ${listed([...(page ? ["index.html"] : []), ...(own ? [LAYOUT_FILE] : [])])} ${reads} ${listed(files.map(({ path }) => path))} from ${their}, and ${holds} no copy.`,
+      page && `Until ${are} online, the page ${notYet(files)}`,
+      own &&
+        `To change the page later, bring ${that} back with ${page ? LAYOUT_FILE : "it"}.`,
+    ]
+      .filter(Boolean)
+      .join(" "),
+  };
+};
+
+/**
+ * Said where the layout reads a file that is in its folder already, as one brought back
+ * without the files `readThere` names does: none is written for it, and nobody is to think
+ * it is gone.
+ */
+const readAlready = (addresses: readonly string[]): Issue => {
+  const [their, them, those] =
+    addresses.length > 1
+      ? ["their", "they say", "those"]
+      : ["its", "it says", "that"];
+  return {
+    level: "note",
+    at: "site",
+    says: `This layout reads ${listed(addresses)}, and holds no copy, so none is among these files: leave ${those} online. To change what ${them}, give the file itself in ${their} address's place.`,
+  };
+};
+
+/**
+ * Said where a layout only names its annotations, as `readThere` has it, and was given
+ * another `site`: its page went online with none of them, or read them from the address of
+ * a stranger, and no word said so (2026-12-31).
+ */
+const leftThere = (addresses: readonly string[]) => {
+  const [these, each] =
+    addresses.length > 1
+      ? ["those files'", "their addresses"]
+      : ["that file's", "its address"];
+  return `This layout only names its annotations, at ${listed(addresses)}, where it was for before: a page at another \`site\` would have none of its own. Give the layout ${these} JSON in place of ${each}, and they go with it. To have it read them there, take ${each} out of \`numbered\`.`;
+};
+
+/** A layout's tool's input, with what is the export's own apart from the layout. */
+function parted(input: unknown) {
   const given =
     input && typeof input === "object" && !Array.isArray(input)
       ? (input as Record<string, unknown>)
       : {};
-  const { formats: asked, title: titled, ...rest } = given;
-  const { formats, unknown } = formatsOf(asked);
+  const { formats, title, ...rest } = given;
+  // The page's title is also what several works are together: the heading over them.
+  const together =
+    Array.isArray(rest.resources) && rest.resources.length > 1 && title;
+  const checked = readied(together ? { ...rest, title } : rest);
+  return { formats, title, site: given.site ?? undefined, checked };
+}
+
+/**
+ * The work to read before an export can say which Manifest its annotations are in
+ * (`workUnnamed`): `run.ts` reads it, and says so in turn if it is one.
+ */
+export const workToRead = (input: unknown): string | undefined => {
+  const { layout } = parted(input).checked;
+  return layout && workUnnamed(layout);
+};
+
+/** An address without what can differ in one of the same place: a query, and its end. */
+function bare(address: string) {
+  const [path] = address.split(/[?#]/, 1);
+  let end = path.length;
+  while (path[end - 1] === "/") end -= 1;
+  return path.slice(0, end);
+}
+
+/**
+ * A layout as an agent gives it, checked and, where it holds, written as the files asked
+ * for (`formats`), the page titled as asked (`title`), and all of them for the place they
+ * are to be online at (`site`); else what is wrong with each place, and how to put it
+ * right. `manifest` is the layout's work, where it was read to say so (`workToRead`).
+ */
+export const exportLayout = (input: unknown, manifest?: string): Exported =>
+  exportedAs(input, manifest);
+
+/** The same; `trying` it only to learn whether it fits, so that a refusal says nothing. */
+function exportedAs(
+  input: unknown,
+  manifest: string | undefined,
+  trying = false,
+): Exported {
+  const { formats: asked, title: titled, site, checked } = parted(input);
+  const { formats, unknown } = formatsOf(asked, site !== undefined);
   const notes: Issue[] = [];
   if (unknown.length)
     notes.push({
@@ -900,41 +1646,95 @@ export function exportLayout(input: unknown): Exported {
       at: "formats",
       says: `${formats.length ? "Left out" : "No file for"} ${unknown.map((each) => `\`${each}\``).join(", ")}: the formats are ${EXPORT_FORMATS.join(", ")}.`,
     });
-  // The page's title is also what several works are together: the heading over them.
-  const together =
-    Array.isArray(rest.resources) && rest.resources.length > 1 && titled;
-  const checked = readied(together ? { ...rest, title: titled } : rest);
   if (!formats.length)
     return { ok: false, issues: [...notes, ...checked.issues] };
   if (!checked.ok || !checked.layout)
     return { ok: false, issues: [...checked.issues, ...notes] };
-  const layout = checked.layout;
   const wants = new Set<ExportFormat>(formats);
   const coded = CODE_FORMATS.some((format) => wants.has(format));
   // A page Clover writes has the layout's title as its `h1` already (`titling`).
-  const own = titling(layout);
+  const own = titling(checked.layout);
   const heading = isViewer(own)
     ? undefined
     : nodesOf(own.parts).find(({ props }) => props?.as === "h1");
   const headed = Boolean(heading);
-  notes.unshift(
-    ...checked.issues.flatMap((issue) =>
-      !saysTitled(issue)
-        ? [issue]
-        : !coded
-          ? []
-          : wants.has("html") && headed
-            ? [{ ...issue, says: `${issue.says} In index.html it is.` }]
-            : [issue],
-    ),
-    ...wayOnNotes(layout),
-    ...pdfNotes(layout),
-    ...tileNotes(layout),
-  );
+  // A link opens the work in Clover's own Viewer: what is said of the layout is not of it.
+  const linkAlone = wants.size === 1 && wants.has("link");
+  if (!linkAlone)
+    notes.unshift(
+      ...checked.issues.flatMap((issue) =>
+        !saysTitled(issue)
+          ? [issue]
+          : !coded
+            ? []
+            : wants.has("html") && headed
+              ? [{ ...issue, says: `${issue.says} In index.html it is.` }]
+              : [issue],
+      ),
+      ...wayOnNotes(checked.layout),
+      ...pdfNotes(checked.layout),
+      ...tileNotes(checked.layout),
+    );
+  const title = wordsIn(titled);
+  // With none given, the page's is its heading's, where the layout writes that itself.
+  const pageTitle = title ?? wordsIn(heading?.props?.label);
 
-  const tree = treeOf(layout);
+  /*
+   * Where it is all to be online, and with it the address of each resource the layout
+   * holds whole, its annotations first: what each file says it is, from then on.
+   */
+  const reads = worksRead(
+    "parts" in checked.layout
+      ? checked.layout
+      : { ...checked.layout, parts: [] },
+  );
+  const placed = site === undefined ? undefined : placeOf(site);
+  const wrong = !placed
+    ? undefined
+    : !placed.ok
+      ? placed.says
+      : reads.some((work) => bare(work) === bare(String(site).trim()))
+        ? WORKS_OWN
+        : undefined;
+  if (wrong)
+    return {
+      ok: false,
+      issues: [{ level: "error", at: "site", says: wrong }, ...notes],
+    };
+  const place = placed?.ok ? placed.place : undefined;
+  // Annotations left where the layout was for before would go nowhere with the page.
+  const left = place ? leftBefore(checked.layout) : [];
+  const beside = place && namedAndHeld(checked.layout);
+  if (left.length || beside)
+    return {
+      ok: false,
+      issues: [
+        left.length
+          ? { level: "error", at: "annotations", says: leftThere(left) }
+          : heldBeside(beside!),
+        ...notes,
+      ],
+    };
+  const {
+    layout,
+    byAddress,
+    files: wholes,
+    off,
+  } = published(checked.layout, place, manifest);
+  const begun = wholes.find(({ anew, missing }) => anew && missing);
+  if (begun)
+    return {
+      ok: false,
+      issues: [begunAgain(begun, layout.numbered), ...notes],
+    };
+
+  // Code of a page's own reads them where they are, so its site and anyone else's read one.
+  const tree = treeOf(place ? byAddress : layout);
   // The page above all: it opened on a book nobody asked for, and nothing said so.
-  if ((coded || wants.has("html")) && overSample(layout, tree))
+  if (
+    (coded || wants.has("html") || wants.has("link")) &&
+    overSample(layout, tree)
+  )
     return { ok: false, issues: [NO_WORK, ...notes] };
   /*
    * With the stylesheet, the files that hold the markup take their styles from it. A
@@ -952,54 +1752,80 @@ export function exportLayout(input: unknown): Exported {
       says: `No stylesheet: this layout has no styles of its own, and Clover's elements bring theirs. Clover's variables change its colors, fonts and sizes: ${VARIABLES}`,
     });
   const marked = styled ? withClasses : tree;
-  const wordsIn = (given: unknown) => {
-    // A language map's first words, where that is how it was given.
-    const said =
-      given && typeof given === "object"
-        ? Object.values(given).flat()[0]
-        : given;
-    return typeof said === "string" && said.trim()
-      ? said.trim().slice(0, TITLE_MOST)
-      : undefined;
-  };
-  const title = wordsIn(titled);
-  // With none given, the page's is its heading's, where the layout writes that itself.
-  const pageTitle = title ?? wordsIn(heading?.props?.label);
   if (wants.has("html") && !pageTitle)
     return { ok: false, issues: [NO_TITLE, ...notes] };
-
-  const files: ExportedFile[] = [];
-  const read =
-    worksRead("parts" in layout ? layout : { ...layout, parts: [] }).length > 0;
-  if (wants.has("html")) {
-    files.push({
-      path: "index.html",
-      format: "html",
-      type: "text/html",
-      about: `A whole page that works by itself: open it in a browser, or put it on any server. It loads Clover ${version} from jsDelivr.${read ? ` ${OPEN_ONCE}` : ""}`,
-      content: `${pageOf(layout, pageTitle!)}\n`,
-    });
-    if (untitled(layout)) notes.push(UNHEADED);
-  }
+  if (wants.has("html") && untitled(layout)) notes.push(UNHEADED);
+  const mine = wholes.filter(({ annotations }) => annotations);
+  const names = listed(wholes.map(({ path }) => path));
+  /*
+   * What it reads in its folder already, as a layout brought back reads a set too long to
+   * hold twice: the annotations among it are still the page's to link to, and theirs to
+   * share. Changed and exported again, a page lost both (2026-12-31).
+   */
+  const there = place ? filesThere(checked.layout, place.folder) : [];
+  const linked: Linked[] = place
+    ? [...there.filter(({ annotations }) => annotations), ...mine]
+    : [];
+  const page = (held: Layout): ExportedFile[] =>
+    wants.has("html")
+      ? [
+          {
+            path: "index.html",
+            format: "html",
+            type: "text/html",
+            about: [
+              ...(held === layout
+                ? there.length
+                  ? readsOf(
+                      there,
+                      `Open it in a browser, or put it online, where ${there.length > 1 ? "those files are" : "that file is"}.`,
+                    )
+                  : [
+                      "A whole page, which needs no other file.",
+                      "Open it in a browser, or put it online.",
+                    ]
+                : readsOf(
+                    wholes,
+                    `Put ${wholes.length > 1 ? "them all" : "both"} online: until ${wholes.length > 1 ? "those are" : "that is"} there, the page ${notYet(wholes)}`,
+                  )),
+              `It loads Clover ${version} from jsDelivr.`,
+              ...(!isViewer(layout) &&
+              nodesOf(layout.parts).some(
+                (node) => "part" in node && node.part === "Map",
+              )
+                ? [MAP_IN_A_FOLDER]
+                : []),
+              ...(reads.length ? [OPEN_ONCE] : []),
+            ].join(" "),
+            content: `${pageOf(held, pageTitle!, linked)}\n`,
+          },
+        ]
+      : [];
+  const code: ExportedFile[] = [];
+  // What a page of one's own loads as it opens, and so has to be there first.
+  const loads =
+    place && wholes.length
+      ? ` It reads ${names} from ${wholes.length > 1 ? "their addresses" : "its address"}, so put ${wholes.length > 1 ? "those" : "that"} online first.`
+      : "";
   if (wants.has("react"))
-    files.push({
+    code.push({
       path: `${COMPONENT}.jsx`,
       format: "react",
       type: "text/javascript",
-      about: `A React component, its default export: save it, and render <${COMPONENT} />.${styled ? ` It imports ${STYLESHEET}.` : ""}`,
+      about: `A React component, its default export: save it, and render <${COMPONENT} />.${styled ? ` It imports ${STYLESHEET}.` : ""}${loads}`,
       content: `${codeOf(styled ? classed(tree, true).tree : tree, "react", styled)}\n`,
     });
   if (wants.has("web-components"))
-    files.push({
+    code.push({
       path: "clover-layout.html",
       format: "web-components",
       type: "text/html",
-      about: `Clover's web components, for a page built with a bundler: the script that loads them, then their markup.${styled ? ` It links ${STYLESHEET}.` : ""}`,
+      about: `Clover's web components, for a page built with a bundler: the script that loads them, then their markup.${styled ? ` It links ${STYLESHEET}.` : ""}${loads}`,
       content: `${codeOf(marked, "html", styled)}\n`,
     });
   // Its class names, the sheet, and the look are one file, whichever code loads it.
   if (styled)
-    files.push({
+    code.push({
       path: STYLESHEET,
       format: "css",
       type: "text/css",
@@ -1011,47 +1837,317 @@ export function exportLayout(input: unknown): Exported {
       content: `${stylesheetOf([...sheet, ...rules, ...empty], layout)}\n`,
     });
   if (wants.has("js"))
-    files.push({
+    code.push({
       path: "clover-layout.mjs",
       format: "js",
       type: "text/javascript",
-      about: `A JavaScript module for an app that builds its interface in script: mountCloverLayout(element) builds the layout in an element of the page's.${styled ? ` It imports ${STYLESHEET}.` : ""}`,
+      about: `A JavaScript module for an app that builds its interface in script: mountCloverLayout(element) builds the layout in an element of the page's.${styled ? ` It imports ${STYLESHEET}.` : ""}${loads}`,
       content: `${moduleOf(styled ? withClasses : tree, styled)}\n`,
     });
-  /*
-   * The layout's own file goes after the page, and the resources given whole last. Where
-   * that is more than an answer has room for, each resource is written closely, then left
-   * out as a file of its own, as the layout's file holds it.
-   */
-  const page = files.filter(({ format }) => format === "html");
-  const code = files.filter(({ format }) => format !== "html");
-  let written = files;
-  if (wants.has("json"))
-    for (const close of [false, true]) {
-      const { own, resources } = jsonFiles(layout, title, close);
-      written = [...page, own, ...code, ...resources];
-      if (hasRoom(written)) break;
-      if (!close || !resources.length) continue;
-      written = [...page, own, ...code];
-      notes.push(leftOut(resources, hasRoom([own, ...resources])));
-    }
 
-  if (contentOf(written) > CONTENT_MOST)
+  /*
+   * What the layout holds whole goes with every file but a stylesheet alone, so its
+   * annotations are never without a file of their own, nor without the Manifest they are
+   * on; any other resource with the layout's own file, or with code that reads it there.
+   */
+  const alone = formats.every((format) => format === "css");
+  /*
+   * And the layout's own comes with annotations written for a place, asked for or not: it
+   * keeps the last number given, for the next to go on from. With a component asked for by
+   * itself, a fourth was numbered that no file said, and the next was the fourth too
+   * (2027-01-01).
+   */
+  const keeps =
+    wants.has("json") || (place !== undefined && mine.length > 0 && !alone);
+  const kept = alone
+    ? []
+    : wholes.filter(
+        ({ annotations, annotated, needed }) =>
+          annotations || annotated || needed || keeps || (place && coded),
+      );
+  /*
+   * A link to send now, asked for, or for a page with no place yet, or annotations: asked
+   * for `html` alone, for something to text a father, there was none (2026-12-31).
+   */
+  const annotated = kept.some((each) => each.annotated);
+  const linking =
+    wants.has("link") || (!place && (wants.has("html") || annotated));
+  const link: ReturnType<typeof linkOf> = linking
+    ? linkOf(checked.layout, kept, reads)
+    : {};
+  // A page at an `http://` address of the person's own reads what is at one.
+  const isPlain = place?.folder.startsWith("http:");
+  const unread =
+    !isPlain &&
+    (wants.has("html") || (!linkAlone && place && annotated)) &&
+    unreadableNote(reads, wants.has("html"), linking);
+  const unmarked =
+    !isPlain && wants.has("html") && unmarkedNote(checked.layout);
+  notes.unshift(...[unread, unmarked].flatMap((each) => each || []));
+  const named = kept.find((each) => each.named && each.opens)?.named;
+  // On a Manifest given whole, they open once it is online too.
+  const lost = wholes.some(({ needed }) => needed)
+    ? []
+    : mine.filter((each) => each.unplaced);
+  if (lost.length) notes.unshift(unplaced(lost.some(({ opens }) => !opens)));
+  if (linkAlone) {
+    const at = link.open ? "site" : "formats";
+    const it = annotated ? "them" : "it";
+    const says = linkSaid(link.open ? [] : [it], annotated, link, named);
+    return link.open
+      ? {
+          ok: true,
+          online: { open: link.open },
+          notes: [{ level: "note", at, says }, ...notes],
+          files: [],
+        }
+      : { ok: false, issues: [{ level: "error", at, says }, ...notes] };
+  }
+  /*
+   * Where all of it is more than an answer has room for, each resource is written closely;
+   * then, for a place, the layout's file reads it there, and only then the page too, so
+   * that a page opens from a person's own computer, before it is online, for as long as it
+   * can (the page read it first until 2026-12-31, and 17 annotations were enough). With
+   * none, a resource's own file is left out, as the others hold the same: annotations' last.
+   */
+  const written = ({
+    pageHolds = layout,
+    ownHolds = layout,
+    resources = kept,
+    close = true,
+    says,
+  }: {
+    pageHolds?: Layout;
+    ownHolds?: Layout;
+    resources?: PublishedFile[];
+    close?: boolean;
+    says?: Issue;
+  } = {}) => {
+    const files = [
+      ...page(pageHolds),
+      ...resources.map((each) => resourceFile(each, close)),
+      ...(keeps
+        ? [
+            layoutFile(
+              ownHolds,
+              title,
+              place,
+              close,
+              ownHolds === layout ? [] : resources.map(({ path }) => path),
+            ),
+          ]
+        : []),
+      ...code,
+    ];
+    const steps = onlineOf(files, resources, there, place, coded, reads);
+    const { open } = link;
+    return {
+      online: open || steps ? { ...(open && { open }), ...steps } : undefined,
+      files,
+      says,
+    };
+  };
+  const without = (left: PublishedFile[]) => {
+    const answer = written({
+      resources: kept.filter((each) => !left.includes(each)),
+    });
+    const alone = [
+      ...kept.map((each) => resourceFile(each, true)),
+      layoutFile(layout, title, place, true),
+    ];
+    const holders = answer.files.filter(
+      ({ format, path }) =>
+        format !== "css" && !kept.some((each) => each.path === path),
+    );
+    return {
+      ...answer,
+      says: leftOut(
+        left,
+        holders.map(({ path }) => path),
+        hasRoom({ files: alone }),
+      ),
+    };
+  };
+  const others = kept.filter(({ annotations }) => !annotations);
+  const tries: (() => ReturnType<typeof written>)[] = [
+    () => written({ close: false }),
+    () => written(),
+    ...(place && wholes.length && !alone
+      ? [
+          { own: true, page: false },
+          { own: true, page: true },
+        ].flatMap(({ own, page: paged }) => {
+          const there = {
+            own: own && keeps,
+            page: paged && wants.has("html"),
+          };
+          return there.page || (there.own && !paged)
+            ? [
+                () =>
+                  written({
+                    pageHolds: there.page ? byAddress : layout,
+                    ownHolds: byAddress,
+                    resources: wholes,
+                    says: readThere(wholes, there),
+                  }),
+              ]
+            : [];
+        })
+      : []),
+    ...(!place && others.length && others.length < kept.length
+      ? [() => without(others)]
+      : []),
+    ...(!place && kept.length ? [() => without(kept)] : []),
+  ];
+  /*
+   * One longer than any answer holds is in every file but a stylesheet alone: the last try
+   * says so as well as all of them, which took seconds over a long Manifest (2027-01-01).
+   */
+  const tooMuch = kept.some(
+    ({ json }) => JSON.stringify(json).length > CONTENT_MOST * 2,
+  );
+  let answer: ReturnType<typeof written> | undefined;
+  for (const each of tooMuch ? tries.slice(-1) : tries) {
+    answer = each();
+    if (hasRoom(answer)) break;
+  }
+  const { online, files, says } = answer!;
+  if (contentOf(files) > CONTENT_MOST) {
+    if (trying) return { ok: false, issues: [] };
+    const size = (each: PublishedFile[]) =>
+      contentOf(each.map((one) => resourceFile(one, true)));
     return {
       ok: false,
       issues: [
         tooLong(
-          written,
-          given.formats ? formats : [],
-          (layout.resources ?? [layout.resource]).some((each) => wholeOf(each)),
+          files,
+          // The stylesheet comes with the code that loads it, unless it is asked for.
+          formats.filter(
+            (format) =>
+              format !== "link" && (format !== "css" || asked !== undefined),
+          ),
+          {
+            long: !wholes.length
+              ? "words"
+              : size(mine) * 2 > size(wholes)
+                ? "annotations"
+                : "resource",
+            placed: Boolean(place),
+            known: mine.filter(({ address = "" }) =>
+              Object.hasOwn(checked.layout!.numbered ?? {}, address),
+            ),
+          },
+          (more) =>
+            (!tooMuch || more.formats.every((format) => format === "css")) &&
+            exportedAs(
+              { ...(input as Record<string, unknown>), ...more },
+              manifest,
+              true,
+            ).ok,
         ),
       ],
     };
+  }
+  if (files.some(({ path }) => mine.some((each) => each.path === path)))
+    notes.push(OTHER_VIEWERS);
+  if (says) notes.push(says);
+  if (there.length)
+    notes.push(readAlready(there.map(({ address }) => address)));
 
+  const anew = kept.flatMap(({ anew: is, path }) => (is ? [path] : []));
+  if (placed?.ok)
+    notes.unshift(
+      ...(online?.steps
+        ? [
+            writtenFor(
+              placed.place,
+              kept.find(({ annotations }) => !annotations),
+              keeps,
+            ),
+            ...placed.notes.map((each) => ({
+              level: "note" as const,
+              at: "site",
+              says: each,
+            })),
+            ...kept.filter(({ from }) => from).map(copied),
+            ...(anew.length ? [numberedAnew(anew)] : []),
+            ...kept
+              .filter(({ after, missing }) => after || missing)
+              .map(numberedOn),
+            ...kept.filter(({ again }) => again).map(backAgain),
+          ]
+        : [NONE_GO]),
+      ...[false, true].flatMap((isElsewhere) => {
+        const paths = off.filter((each) => isWebAddress(each) === isElsewhere);
+        return paths.length ? [offPage(paths, isElsewhere)] : [];
+      }),
+    );
+  // Of a work that no page online could read, that is all there is to say (`unread`).
+  if (linking && !(unread && link.give)) {
+    // Where it goes is asked of what has no place yet.
+    const goes = place
+      ? []
+      : [
+          ...(wants.has("html") ? ["the page"] : []),
+          ...(annotated ? ["the annotations"] : []),
+        ];
+    const says = linkSaid(goes, annotated, link, named);
+    if (says) notes.unshift({ level: "note", at: "site", says });
+  }
   return {
     ok: true,
-    files: written,
-    ...(coded && { install: "npm install @nulib/clover" }),
+    ...(online && { online }),
     notes,
+    ...(coded && { install: "npm install @nulib/clover" }),
+    files,
+  };
+}
+
+/** Where the files are once they are online, and what puts them there. */
+function onlineOf(
+  files: readonly ExportedFile[],
+  resources: readonly PublishedFile[],
+  there: readonly FileThere[],
+  place: Place | undefined,
+  coded: boolean,
+  reads: string[],
+): Online | undefined {
+  if (!place) return undefined;
+  // Those there already first, as they came first.
+  const pages = [...there, ...resources].filter(
+    ({ annotations }) => annotations,
+  );
+  // What is theirs to share: annotations, or what has them in it, or what they made.
+  const made =
+    resources.find(({ annotated }) => annotated) ??
+    resources[0] ??
+    there.find(({ type }) => type);
+  const shared = pages.length ? pages : made ? [made] : [];
+  const page = files.some(({ format }) => format === "html");
+  if (!page && !shared.length) return undefined;
+  const [first] = shared;
+  const going = files
+    .filter(({ format }) => ONLINE.includes(format))
+    .map(({ path }) => path);
+  return {
+    steps: stepsFor(place, {
+      files: going,
+      page,
+      coded,
+      ...(first && {
+        share: {
+          what: first.annotations ? "annotations" : (first.type ?? "file"),
+          annotated: !first.annotations && first.annotated,
+          addresses: shared.map(({ address }) => address!),
+          ...(opensOnline(first, reads) && { open: openIn(first.address!) }),
+        },
+      }),
+    }),
+    addresses: Object.fromEntries(
+      going.map((path) => [
+        path,
+        path === "index.html" ? place.folder : place.folder + path,
+      ]),
+    ),
   };
 }

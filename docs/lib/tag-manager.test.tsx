@@ -194,6 +194,19 @@ describe("Tag Manager configuration", () => {
     expect(pageReferrer("")).toBe("");
     expect(pageReferrer("javascript:alert(1)")).toBe("");
   });
+
+  // A page Clover exported links to its annotations here (2026-12-31).
+  it("says of a person's own page only the service or the site it is on", () => {
+    for (const [address, said] of [
+      ["https://nulib.github.io/great-wave/", "https://github.io/"],
+      [
+        "https://people.example.edu/~ahalloran/kalighat/",
+        "https://people.example.edu/",
+      ],
+      ["https://halloran.example.edu/kalighat/annotations.json", ""],
+    ])
+      expect(pageReferrer(address), address).toBe(said);
+  });
 });
 
 describe("homepage resource opens", () => {
@@ -314,6 +327,35 @@ describe("homepage resource opens", () => {
         resourceOpen(tricky, siteUrl)!.resource_location,
       ).searchParams.get("iiif-content"),
     ).toBe(tricky);
+  });
+
+  // A page or annotations of a person's own, shared by a link to the homepage (2026-12-31).
+  it("never sends whose site a resource is on", () => {
+    const { resource_location, resource_url, resource_host } = resourceOpen(
+      "https://a-reader.github.io/van-gogh/annotations.json",
+      siteUrl,
+    )!;
+    expect([resource_location, resource_url, resource_host]).toEqual([
+      `${siteUrl}?iiif-content=https://github.io/`,
+      "https://github.io/",
+      "github.io",
+    ]);
+    // A person's own part of a university's site, whatever the file is called.
+    for (const tilde of ["~", "%7E"])
+      expect(
+        resourceOpen(
+          `https://people.example.edu/${tilde}a-reader/kalighat/notes.json`,
+          siteUrl,
+        ),
+      ).toMatchObject({
+        resource_location: `${siteUrl}?iiif-content=https://people.example.edu/`,
+        resource_url: "https://people.example.edu/",
+        resource_host: "people.example.edu",
+      });
+    // A file of Clover's own naming, at a host that may be a person's name.
+    expect(
+      resourceOpen("https://a-reader.org/van-gogh/annotations.json", siteUrl),
+    ).toBeUndefined();
   });
 
   it("identifies the parent Manifest of an encoded content state, without sending its annotation", () => {

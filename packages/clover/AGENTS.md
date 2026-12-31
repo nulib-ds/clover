@@ -2192,8 +2192,19 @@ in sight.
     annotation page this way as well"), its sets marked `content` as they load
     (`annotations-content.ts`) and taken first; its annotations are in hand, so only a
     Manifest's Collection loads lazily, and a list reads the other Manifests it names for
-    their pictures and titles;
-    a Manifest of one Canvas gets no Canvas labels or `aria-current` (`grouped`), which
+    their pictures and titles. What a host adds (`annotations`), then what a link opens,
+    is listed and numbered before the Manifest's own sets, its images' last (`addedFirst`,
+    `core/annotation-sets.ts`; 2026-12-31: a person's annotations, opened by the address
+    an export gives them, or on the page it writes, came after every tag the work's own
+    record has). A Canvas or a Timeline alone goes by the same rule (`annotationsOf`,
+    `LoadedCanvas.tsx`), but that it asks only whether its own Canvas holds them: a page
+    of nothing but the Manifest's own, on two of its Canvases, comes first there. Only
+    their stacking is as it was: on the same region they lie over the Manifest's (`added`,
+    `CanvasAnnotation`). A page the Manifest holds already stays the Manifest's, and is
+    not listed again. A link to one annotation of the Manifest's own stays after them all,
+    as it was, so that it moves none of their numbers, and is a set still, so that it
+    shows where the others start hidden (`hiddenByDefault`).
+    A Manifest of one Canvas gets no Canvas labels or `aria-current` (`grouped`), which
     would only repeat the item and push an annotation's headings a level deeper.
     The Canvases in view are `aria-current`, and told by their label's weight, bold where
     the rest are regular (Mat, 2026-12-22: "don't do a vertical line. make more subtle",
@@ -2815,7 +2826,8 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   AnnotationPage/AnnotationCollection (`ANNOTATIONS`) to `core/annotations-content.ts`,
   imported on demand (in `bundle.test.mjs` `LAZY_MODULES`), which reads it with
   `loadAnnotationSets` (a page's `next` followed too) and opens the Manifest of the first
-  annotation whose target names one (`manifestOfAnnotation`: the Canvas's `partOf`), or
+  annotation whose target names one (`manifestOfAnnotation`: the Canvas's `partOf`, the
+  first that says so of one on several places, which the upgrader makes a group), or
   the host's `manifestId` among them. `load` sets `stateSets` from the content (these, or
   a content state's own annotation) once per content; `arrive` never resets them, so moves between
   the Manifests they name keep them. `selectAnnotation` on a Canvas not in the Manifest
@@ -2824,12 +2836,13 @@ canvasKey`, set by `markDrawn` on `open`/`change`). Placement uses the planned s
   `show` picks it when the host's change arrives.
   The list's `useElsewhere` fetches the other Manifests (one promise per Root and id)
   only when the list shows, for names and thumbnails; `inOrder` keeps the annotations'
-  order whenever any group is elsewhere.
+  order whenever any group is elsewhere, so a spread's two Canvases may be apart in it, and
+  are gathered under one heading where they are numbered.
 - **A content state's own annotation.** `resolveContentState` keeps an Annotation's `body` as
   `annotation` (its own id and target); `loadContent` returns it, and `arrive` makes it a
   set of its own (`${id}#content-state`, `source: "added"`) and picks it, when its
-  Canvas is the one opened. The store's `addedSets` is `hostSets` then `stateSets`
-  (closures in `createClover`), so `loadAnnotations` never drops it. Its body is
+  Canvas is the one opened. The store's `addedSets` is `layerSets`, `hostSets`, then
+  `stateSets` (closures in `createClover`), so `loadAnnotations` never drops it. Its body is
   read by its declared `format`: Digital Collections' links write `<em>` in a
   `text/plain` body, which shows as written.
 - **A content state's search result** (Mat, 2026-11-12: "target the tenth result for
@@ -6198,8 +6211,8 @@ panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
   technology. The picked one's radio is the one checked, its box `data-selected`;
   `data-active` is only how it looks. Stacking is a `z-index` from
   `--clover-annotation-depth`:
-  - Rank is by area, largest lowest. Of two equal areas, the later stacks on top (the
-    sort is stable).
+  - Rank is by area, largest lowest. Of two equal areas, one a link or the page adds
+    stacks over the Manifest's own (`added`), else the later on top (the sort is stable).
   - The active hotspot goes over all. A hotspot is raised over it only if it lies within
     the active one and already stacks above it at rest.
   - Never raise a twin (same region) over the active hotspot. The pointer would land on

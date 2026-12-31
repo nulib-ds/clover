@@ -10,8 +10,9 @@ import { MOST_NEEDS, needWords } from "docs/lib/compose/suggest";
  * (`AgentTools.tsx`), and `llms.txt` lists them (`docs/lib/agents.ts`). What each does is
  * `run.ts`, which the page loads the first time one is called. The first three need no
  * page (`ENGINE_TOOLS`), and Clover for MCP servers offers them as they are defined here,
- * word for word, to an agent with no browser (`packages/clover/mcp/src/server.ts`): so
- * nothing in them says where they run.
+ * word for word, but for what an export takes there of a preview (`as-shown.ts`), to an
+ * agent with no browser (`packages/clover/mcp/src/server.ts`): so nothing in them says
+ * where they run.
  *
  * A new helper folds into one of these first (AGENTS.md, "Agent tools (WebMCP)",
  * "Built to grow"); a new tool is a name here, a definition below, a case in
@@ -112,7 +113,7 @@ export function agentTools(): ToolDefinition[] {
     {
       name: "clover_export_layout",
       title: "Export a Clover layout",
-      description: `Checks a Clover layout, as clover_compose_layout takes it, and writes it as files to save, download or commit, each its path and content: a React component, web components, a whole HTML page that works by itself, its CSS, a JavaScript module and the layout as JSON. Or says what to fix. ${CLOVER}`,
+      description: `Call this when the user asks how to send, share, keep or publish a layout, or wants a web page of it. Gives a link to send now, with nothing to sign up for, and files: an HTML page, its annotations as IIIF, React, web components, CSS, a JavaScript module and the layout. With a \`site\`, gives each address, and each step to put them online. Or says what to fix. ${CLOVER}`,
       inputSchema: {
         ...layout,
         properties: {
@@ -121,7 +122,12 @@ export function agentTools(): ToolDefinition[] {
             type: "array",
             items: { enum: [...EXPORT_FORMATS] },
             description:
-              "The files to write, all by default: react, web-components, html (a page that works by itself), css, js (a module) and json (the layout).",
+              "All by default, or html and json for a `site`: link (to send now), html (a whole page), json (the layout), react, web-components, css, js (a module).",
+          },
+          site: {
+            type: "string",
+            description:
+              "Where the files go online: the user's GitHub username, which you ask for, and a folder, which you name (`nulib/van-gogh`). Or a folder's web address.",
           },
           title: {
             type: "string",

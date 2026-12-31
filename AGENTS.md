@@ -592,11 +592,12 @@ deadline.
     center around the three main focuses of webmcp/mcp tools from the plan. blank slate
     the page and start fresh.", then "I also want the above the fold to be exciting and
     showcase the different pathways."). It is one long scroll, as the homepage is, a
-    folder whose index is the brochure and whose three pages under it hold the technical
+    folder whose index is the brochure and whose four pages under it hold the technical
     detail (Mat, the same day: "think about how the homepage is one long scroll. I want
     this page to be like that. there will be subpages for in-depth technical docs.";
-    `content/docs/agents/`, three as Styling's rule has it): Connect
-    (`/docs/agents/connect`, "Add Clover to Claude, ChatGPT, or Codex"), Build
+    `content/docs/agents/`, three as Styling's rule has it, four since 2026-12-31): Connect
+    (`/docs/agents/connect`, "Add Clover to Claude, ChatGPT, or Codex"), Export
+    (`/docs/agents/export`, "Put a IIIF page or annotations online"), Build
     (`/docs/agents/build`, "Build IIIF pages with an AI agent") and Privacy (`/docs/agents/privacy`, "What Clover's MCP server
     reads and keeps"), each with Next cards to the others. The index keeps to an outline,
     each thing said once (Mat, 2026-12-19: "build out an outline so that we do not repeat
@@ -604,7 +605,8 @@ deadline.
     be about half as long."): its lede; its three examples, to choose among; what Clover
     does, a story and one example each, Present, Answer, Compose and Export; then where to
     use it, Use Clover MCP, the page's close and its summary. How each way in is set up is
-    Connect's and Build's, and what the server reads and keeps is Privacy's: the index
+    Connect's and Build's, how what a person makes goes online is Export's, and what the
+    server reads and keeps is Privacy's: the index
     links there and says none of it, so it gives the server's address once and no command,
     and has no Next of its own, its close's cards and a call to action to Privacy being
     its links on. A story shows one example at a time, the one chosen, never two beside
@@ -838,25 +840,25 @@ deadline.
     is shown say what the story and the question have not, never the question again, and
     only what is shown. The chosen example's Present is the frame an agent's preview takes
     the place of, the first the page shows, and choosing an example puts a preview away,
-    so the stories show what was chosen. Then Export, "Download any layout as files for
-    your site." (`#export`; Mat, 2026-12-21: "name this export instead of build"; Build,
+    so the stories show what was chosen. Then Export, "Share what you made at an address of
+    your own." (`#export`; Mat, 2026-12-21: "name this export instead of build"; Build,
     "Let your coding agent write the page.", until then, a coding agent's React page for
-    Hokusai's series), what Clover's export gives, in one exchange (`Chat.tsx`), over The
-    Great Wave off Kanagawa whichever example is chosen, as Mat named Present, Answer and
-    Compose: a person asks for a page with its title over the print and its description
-    beside it, and the files for their site, the calls that answer are Suggest a Clover
-    layout and Export a Clover layout, by their titles, and what comes back is the files
-    the export writes, written as the page is built (`ExportedFiles`, `filesOf` in
-    `served.ts`, `EXPORT_CALLS`), six of them, as the layout has styles of its own, listed
-    as Clover's viewer app lists them in a conversation (`Files.tsx`): how many, each by
-    its name, its size and what it is, and its contents, shown on a press, as a code block
-    with Copy; once the page has its scripts, a press of a file's name downloads it, and
-    Download all downloads each in turn, which the Markdown and a page without scripts
-    leave out, and under its count the way online, as the list in a conversation says it
-    (below). Its words and Clover's reply tell the whole circle (Mat, 2026-12-21: "make it
-    full circle"): a page that works by itself, its code and the layout's own file, the
-    page put online with GitHub without code, and the layout brought back to change it.
-    A call to action to Build's Export a layout follows. So each tool is at
+    Hokusai's series; "Download any layout as files for your site." from then until
+    2026-12-31, when Mat said "currently the docs really just say downloading is the way in
+    a prominent way. how can we make this easier for people"), in one exchange
+    (`Chat.tsx`), over The Great Wave off Kanagawa whichever example is chosen, as Mat named
+    Present, Answer and Compose: a person asks for a page about the print's three boats, put
+    online, and says their GitHub username; the calls that answer are Suggest, Preview and
+    Export a Clover layout, by their titles; and what comes back is the page, live, in a
+    browser's window at the address it will have (`PageOnline.tsx`): the layout the preview
+    answers with, as the export writes it for that place (`exportedFor` in `served.ts`,
+    `EXPORT_CALLS`). The address, the files' count and the annotations' address said
+    under it are the export's own, which `agents-page.test.ts` holds. The window's address
+    is words and never a link, as the example's place, `nulib/great-wave`, is no page of
+    anyone's. Its words say the two things an export is for, a page at an address, free and
+    with no code, and its annotations at one of their own, and that a site a person has
+    takes the page as code. The list of files is Export's, the page (below), which a call to
+    action leads to. So each tool is at
     work in a story, as the call that answers, but for Write a Clover layout's code, which
     is at work where a card shows a coding agent writing a page (below), as Export took
     Build's place. Then where to use Clover, the page's close, "Use Clover MCP: Use Clover where
@@ -972,39 +974,59 @@ deadline.
     it too; Claude Desktop's settings file and a server behind a tunnel are its README's
     alone since 2026-12-24: "setup should not have many options or technical jargon."), never as a way to keep what is shown from the
     assistant, which is told of it either way;
-    Build first Export a layout, one workflow that comes full circle, for someone who is
-    not a developer, with no code, command or token (Mat, 2026-12-21: "what ever we do,
-    it must be fairly simple. someone who isn't a developer should be able to do this.
-    most researchers are smart enough to understand basics as long as steps are simple
+    Export, a page of its own since 2026-12-31 and until then the first part of Build, for
+    someone who is not a developer, with no code, command or token (Mat, 2026-12-21: "what
+    ever we do, it must be fairly simple. someone who isn't a developer should be able to do
+    this. most researchers are smart enough to understand basics as long as steps are simple
     and nontechnical.", then "make it full circle. wholistic. someone show be able to
-    understand fully the workflow."): four stages, numbered as Get started's steps are
-    (`docs-steps`), Make your layout in a conversation (a Manifest or a
-    Collection by its address, a layout described and changed until it is right),
-    Download its files (the two a page online needs, asked for by name, `index.html`, the
-    whole page, and `clover-layout.json`, the layout itself, kept to change it, how each
-    is saved, and `index.html` opened and looked at before it goes online: an assistant is
-    given the layout it showed, to export as it is, since 2026-12-21, "One engine, two
-    places", but may change it), Put the page online with GitHub
-    (four plain steps on
-    GitHub's website, its form for a new repository opened filled in, `github.com/new`'s
-    `name`, `visibility` and `owner`, the two files uploaded, then GitHub Pages, that
-    the page is public, and that the two work as well in web space an institution gives),
-    and Change the page later (`clover-layout.json` attached to a
-    conversation, or downloaded from the repository first, changed, exported again and
-    uploaded over the old files under their own names), which the
-    tools hold: given back, the layout's file is checked as it was and written again as
-    the same files, its title with it. What an export writes for a developer is a part of
-    its own after them, The same layout, as code, a table of its files by name, so no
-    stage turns into a developer's. `agents-page.test.ts` holds the four stages, the words
-    to say in each that happens in a conversation, none of those words,
-    GitHub's steps to five at the most, both files going online and coming back, and
-    every file an export writes named.
-    Clover's list of an export's files says the way online, in a conversation and on
-    AI + MCP alike, where the files hold a page: the two files to download, then a link
-    to that stage (`ONLINE_STEPS`, `onlineOf`, `packages/clover/mcp/viewer/src/files.ts`),
-    which `agents-page.test.ts` holds to a heading Build has. GitHub's own MCP server is
-    not offered for it: GitHub's guide says it cannot be added to Claude as a custom
-    connector, and elsewhere it takes a token and settings (read that day). Then
+    understand fully the workflow."). It opens on its degrees, Choose how far to go (Mat,
+    2026-12-31: "I also want degrees of export/deploy."), four cards, each what it takes and
+    the address it gives, then a part for each: Send a link now, a few annotations carried
+    in the link itself; Put a page online, in four stages numbered as Get started's are
+    (`docs-steps`), Make your layout in a conversation (a Manifest or a Collection by its
+    address, a layout described and changed until it is right), Save the files, which is the
+    first of the steps a conversation gives, by its name (an
+    account on GitHub, the username said and the address checked letter by letter, then the
+    three files a page online needs, as Clover lists them, `ExportedFiles`, how each is
+    saved, and `index.html` opened and looked at before it goes online), Put the page online
+    with GitHub (the rest of those steps, five, in its words and order, `stepsFor`)
+    and Change the page later (`clover-layout.json` and `annotations.json` attached, or saved
+    from the page's own address first, changed, exported again for the same place, and
+    uploaded over the old files); Share your annotations, what each address is and the annotations online by
+    themselves (Mat, 2026-12-31: "in some cases the user may most care about the annotations
+    being exported with clover as a vehicle for displaying them"); and Use a site you
+    already have, an institution's web space, a page inside another, the page opened from
+    its folder, or a developer's app, which is Build's. Take a page down comes last, as what
+    is public should be as plain to undo. One website holds every page a person makes,
+    `nulib.github.io/great-wave/`, in place of a repository a page, as that website is the
+    one GitHub turns Pages on for by itself (303 of the 304 made public on 2026-12-29 had
+    it on), so its settings are said only for when a page stays at 404, and then only for a
+    website made in these steps: they say how the whole site is published, and one a person
+    had before may be built by a workflow, or be on `gh-pages`, which that would turn off. An
+    older one may be on `master` too (152 of 292 made from 2015 to 2023), where the upload
+    page for `main` is not, so a person is told what they would see. Keeping an email address
+    private is the first step, as GitHub
+    publishes it with every upload made on its site unless told not to (300 of 348 looked at
+    that day), and it and the website are done once. `agents-page.test.ts` holds each degree
+    to its part, the stages and what to
+    say in each, the files going online and coming back, the steps to the export's own, five
+    at the most, and the page to no code, command or token.
+    Clover's list of an export's files has those steps over it in a conversation, each with
+    its link, and ends them on one to Export at the first of them, Save the files, or to the
+    page's top for a place that is not GitHub's (`onlineIn`, `ONLINE_STEPS`, `ONLINE_GUIDE`,
+    `packages/clover/mcp/viewer/src/files.ts`), which `agents-page.test.ts` holds to a
+    heading Export has; on Export the list shows the files alone (`Files.tsx`: how many, each
+    by its name, its size and what it is, its contents shown on a press), as the page says
+    the steps itself. It downloads none: they are an example's, right over the words that say
+    to press Download all, in a conversation, for one's own (2026-12-31).
+    GitHub's own MCP server is not offered as a way in: GitHub's guide says it cannot be
+    added to Claude as a custom connector, and elsewhere it takes a token and settings (read
+    2026-12-21). Where an assistant has a tool that can put files on GitHub already, the
+    skill has it offer to, and wait for a yes.
+    Build, for developers, first A layout as code: what to ask for, a table of the files by
+    name, every one an export writes (`agents-page.test.ts`), and that a layout exported for
+    an address has its code read its resources there. The addresses of its old parts go on
+    to Export's (`MovedSections`, `page="build"`). Then
     the guide the package carries and the line that points an agent at it, the docs
     for agents, which says they are written for agents as much as for people and can
     guide a build, from choosing a template to composing a layout, starting at
@@ -1056,7 +1078,12 @@ deadline.
     of a street in Corozal (`…/works/3510cac2-…?as=iiif`). Then Next, where to go on, as
     small link cards (`<Related>` and `<RelatedLink href title note />`,
     `docs/components/Related.tsx`; Mat, 2026-10-26: "we will use this type of thing for
-    related content/next steps"), the site's one way to list related pages. Nothing another page says (Mat: "don't repeat this from other parts of the
+    related content/next steps"), the site's one way to list related pages. Where the cards
+    are choices, each may say what comes of it at its foot (`gives`), and four go two by two
+    (`pairs`; Export's degrees, 2026-12-31). A card to a part of its own page is a plain link,
+    as Nextra's own there are, never Next's, which left the keyboard on the card (WCAG 2.4.3;
+    2027-01-01), and where any such link stops is clear of the navbar whatever has focus
+    (`layout.css`). Nothing another page says (Mat: "don't repeat this from other parts of the
     docs. focus on what we are doing"). JSX code blocks across the site run on past the
     block's edge, scrolling, rather than wrap (`code.css`).
   - The Viewer page reads as Radix Themes' component pages do (Mat, 2026-10-21): the title
@@ -2129,7 +2156,8 @@ after it, or stays React's, shown in both; `jsx react shows to React's readers a
   `x:`-prefixed classes; match them whole, `[class~="x:text-primary-600"]`. A layered
   `!important` beats any unlayered rule: meet it through the custom property it reads.
   Re-check `docs/styles/layout.css`'s fixes (focus ring, hidden sidebar and phone-menu
-  links, link colors, the solid navbar) after a Nextra upgrade.
+  links, link colors, the solid navbar, where a link on its own page stops) after a Nextra
+  upgrade.
 - The ground is the site's `--gray-1` (`Head`'s `backgroundColor`, `app/layout.tsx`), not
   Nextra's #fafafa. Code blocks use Shiki's `github-light-default` and
   `github-dark-default` (`next.config.mjs`), whose colors hold 4.5:1; Nextra's own do
@@ -2896,16 +2924,26 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   inline styles takes them (the Viewer in Clover's own look has none, and a note says so
   where one is asked for); a module whose `mountCloverLayout(element)` builds
   the layout in script (`clover-layout.mjs`, never `.js`, which Claude refuses to save);
-  and the layout as JSON (`clover-layout.json`), its page's `title` with it, which the
-  tools take again as it is, so that file alone exports the same page (2026-12-21; a page
-  brought back to be changed lost its title until then),
-  with a file for each resource given as JSON, named by its type. The two a page online
-  needs come first, `index.html` and `clover-layout.json`. `formats` asks for some
-  (`EXPORT_FORMATS`), all by default. A resource given as JSON is written into each file,
+  and the layout as JSON (`clover-layout.json`), its page's `title` and its `site` with it,
+  which the tools take again as it is, so that file alone exports the same page
+  (2026-12-21; a page brought back to be changed lost its title until then),
+  with a file for each resource given as JSON, named by its type, and `annotations.json`
+  for those its annotations are, with every format but the stylesheet by itself. The three
+  a page online needs come first, `index.html`, `annotations.json` and
+  `clover-layout.json`. `formats` asks for some (`EXPORT_FORMATS`), all by default, or for a
+  `site` the page and the layout (`ONLINE`), and `link` among them is no file, but the link
+  to send now (below). Where they are to be online is `site`
+  ("An export says how it goes online", below). A resource given as JSON is written into each file,
   so a long one is written closely (2026-12-21, when a page of ten Canvases could not
   give its two files at once): in HTML in the quotes that need the fewest escapes, and in
-  the JSON files, once the answer is past `ANSWER_ROOM`, a Canvas a line, then without
-  the resource's own file, which the layout's file holds already, a note saying so. Past
+  the JSON files, once the answer is past `ANSWER_ROOM`, a Canvas a line, then, for a
+  `site`, read at its address by the layout's file and, only past that, by the page too
+  (`readThere`), so that a page opens from a person's own computer for as long as it can,
+  and with none, without the resource's own file, which the layout's file holds already, a
+  note saying either. With a `site`, annotations always keep their file. Until what a page
+  reads there is online, it says it cannot load it, or, where that is only annotations beside
+  the work, opens without them and says nothing, so its `about` and the note say which
+  (`shown`, `notYet`). Past
   `CONTENT_MOST` it fails, giving each file's size and the formats that fit when asked for
   alone. A page or code over no resource is refused (`NO_WORK`, 2026-12-30: each was
   written over the docs' sample book, unsaid), and `index.html`'s `about` asks for it to be
@@ -2918,6 +2956,169 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   nothing, a part's page shows its part, and the Viewer's page the Viewer (Mat,
   2026-10-26). It changes that page and nothing else (`readOnlyHint: false`), and a page
   with no frame (Styling) is refused, naming pages that have one.
+- An export says how it goes online (2026-12-31; Mat: "how would a layperson do this? how
+  can clover mcp set them up for easy success here without being overly technical?").
+  Given a `site`, a GitHub username and a folder (`nulib/great-wave`) or a folder's web
+  address, its answer has `online`: `steps`, what to do in order, each with what to press
+  and, where it has one, its link (`stepsFor`, `online.ts`), and `addresses`, each file's. `online` and
+  the notes come before the files, as a long answer is cut at its end. The place is worked
+  out and never looked up (`placeOf`), and what no page could be at is refused, saying what
+  to ask the user for: a full name or an email in place of a username, one from an example,
+  a site's front page, an address with a password or a query, one on a person's own
+  computer, and a service that hosts no pages. The first note has the assistant say the
+  address, ask whether it is theirs, and give the steps as they are.
+  - What the layout holds whole takes its address there as its `id`, as IIIF has what is
+    published named (`published.ts`; Mat: "we should always make sure the annotation share
+    is available to them at whatever URI they will host. with github, we would know this."):
+    a resource its file's; a Canvas an address in the folder, never a fragment, which a
+    Canvas's id may not have; anything else in it, the file's and a fragment; and
+    annotations `annotations.json#1` and on ("An annotation's number", below). What
+    is given whole takes its file's address, a library's Manifest too, but in it only a
+    stand-in is replaced (`urn:clover-mcp:…`, an id that is no address, an example's host),
+    never a library's own id. An image and a published Canvas keep theirs (`keepsId`), as
+    the one is where its tiles are, and the other what its Manifest and its annotations call
+    it. An annotation's target names its
+    Manifest, so a page of them opens by itself: the one the others name and the layout is
+    of, where those are the same, and otherwise nothing, with a note (`unplaced`). The work is
+    read for that only where an annotation names none and nothing given says whether the
+    layout's address is a Manifest's (`workUnnamed`).
+  - An annotation's number may have been cited, so it is never given to another where that
+    can be told, and the answer says so where it cannot. Each keeps its own through later
+    changes, and the next takes the one after the last ever given, which
+    `clover-layout.json` keeps for each file, by its address (`numbered`), so that one taken
+    out leaves its own to none. It keeps which numbers a file is without besides (`Numbers`,
+    `layout.ts`), so that one gone since the last export is said, and said once: as runs of
+    them (`runs.ts`), since one lost past the 500 it kept by themselves was not said
+    (2027-01-01). And it keeps whether the page goes without the file (`off`), or left it
+    where it was as it went to another place (`away`). So the layout's own file comes with
+    annotations for a `site` whatever format is asked for (`keeps`): with a component alone,
+    no file said that a fourth had been numbered, and the next was the fourth too
+    (2027-01-01). By its address, as every export calls its annotations `annotations.json`:
+    kept by that name, a colleague's page took the numbers a person's own had been cited by
+    (2027-01-01). A new one has only a stand-in for an `id` until an export numbers it:
+    given the next number before that, it took that of one taken out. Where nothing says the
+    last given, it goes on from the highest there is, in another set of theirs by now or
+    not. In a set never exported, one made in a conversation keeps the number it had there,
+    so that exporting a set again as it is changed cites the same one; the last taken out
+    and one added would give a number twice, so the answer says to go on from
+    `clover-layout.json`, in the same conversation too. An assistant may begin again from
+    the words all the same, as two of three did in a round of 2026-12-31, one with the file
+    it had made pasted in front of it, and what had been cited as the beard's came to be the
+    ear's. So where none of them had a number there before, a note says that they are
+    numbered anew, and how to give each the one it has (`anew`, `numberedAnew`); and a page
+    begun again, its annotations each with the `id` it has online, takes that page's file
+    (`namesOf`), never a second beside it. A file holds the annotations it is given and no
+    other, so a note says which of its numbers are missing (`missing`, `numberedOn`), and,
+    where nothing says the last given there, that any other online will be gone, and that
+    one taken out may have had a higher (`after`). One corrected by its `id` alone was
+    written as the whole of its file, and no word said so (2027-01-01). One that has a
+    number again by its `id` alone, which the layout says its file was without, is said too
+    (`again`, `backAgain`), as an assistant that adds one may write the next number itself.
+  - An export that would lose a file's annotations by mistake is refused, with what to give,
+    as a note read once the files are made is read too late (2027-01-01): where the layout
+    has the numbers of the file, and none of these has one (`begunAgain`), as when an
+    assistant writes them again with no `id`, or gives the new one alone; where one is given
+    beside the address of the file that it is in (`heldBeside`), which was then the whole of
+    that file; and where two of a page have one `id` (`idTwice`). A set the page goes
+    without is online still, as an export takes nothing down: that is said, once for each
+    place the page is in (`off`, `offPage`), and no new set takes its file, a colleague's
+    copy's among them. So is a set that did not go with the page to another place, by its
+    address, unless the page's own Manifest has it still: a page went with one of two, and
+    no word said that the other was left. And a page that comes back without what it left
+    there says so, as what is online there has it still (2027-01-01).
+  - A set that grows past what an answer holds stays in its file, by its address, with what
+    is added in a set beside it, and the refusal says so (`inSets`, `export.ts`;
+    2027-01-01). Told to make two sets of it, as of one that is not online yet, an assistant
+    took a third out of the file they had been cited in, and was then refused the address it
+    had been told to give. One that moves is exported a half at a time, and the second,
+    which had no file there, is not said to be without what the first has in its own
+    (`apartFrom`, `published.ts`).
+  - Whose a page of annotations is goes by where it is (`ownFiles`, `isTheirs`; 2027-01-01).
+    A person's own is in the folder of its `site`, or is a file the layout has the numbers
+    of, or is on the same person's site on GitHub, and one with no `id` is the file its
+    annotations have their numbers in, where that is one of those (`addressHad`). One whose
+    `id` is no web address, a URN, is theirs too, as nobody has it anywhere. Anybody else's,
+    given whole for a page of the person's, is a copy, and says so: its file has the address
+    it was taken from (`via`, which IIIF's context defines for a page), whatever that page
+    says of where it came from itself, a note has the assistant ask whether they may publish
+    it (`copied`), and what the person adds, then or later, is a set of its own. Until then
+    it was theirs from its first export. With no `site`, one that may be theirs, given whole
+    or only named, is never added to, and a preview says what would have it so
+    (`maybeTheirs`, `setApartUntil`). Nor does a new file take the name of one before those
+    the layout knows, an `annotations.json` where it has the numbers of an
+    `annotations-2.json`, as that may be online still (`namesOf`); nor does a set from
+    another of the person's pages take the name of one that gave numbers here, unless some of
+    its annotations say that they were in it (`mayTake`).
+  - One published somewhere else keeps the id it has, and takes no number; a second of the
+    same, or one moved from another address, takes one, and says in `via` each address it has
+    had. In the person's own folder an `id` is kept only in its own file: put in another set
+    of theirs, one takes the next number there, and has its own again if it goes back, as
+    its `via` says (`keptIds`; 2027-01-01). A number goes with an annotation only as its
+    whole set goes to another address: moved alone, one brought its number into a file that
+    had given that to another, and what had been cited as the mast was the mountain. And an
+    `id` at nothing an export writes there (`…/annotations/1`), which a model makes up, is
+    only a stand-in (`isNowhere`).
+  - Given another `site`, a layout's sets go with it, each under the name its file had, with
+    the numbers it had, which are kept for the old address too, so that one that goes back
+    goes on from them, in the file it had there, whatever it was called since. Of several
+    sets with some of what was in one file, it goes to the one with the most (`namesOf`): by
+    the name a set had elsewhere, or as one mark of another was in it, a page that went back
+    left the address people had cited to a file no change would reach, or gave it to another
+    set (2027-01-01). A number that was another's at the address it goes to is not its own
+    for having it where it comes from, and it takes the next (`keptIds`): a mast was the
+    fourth at a page's first address, a flag at its second, with the mast taken out; and
+    back at the first, the flag had what the mast had been cited by (2027-01-01). One that
+    it only names, by its address, would be left where it was: with a name one letter off
+    put right in `clover-layout.json`, as the export's own note had it, the page went to its
+    new address and read a stranger's. So that is refused, saying to give the file's JSON in
+    its place, or how to have it read there (`leftBefore`, `leftThere`).
+  - The page has a copy of its annotations wherever an answer has room for it, so it works
+    from its folder, and a line under what it shows links to them, "…, as IIIF data"
+    (`annotationsLine`). A layout brought back that only reads them there keeps that link,
+    and the step that shares them (`filesThere`). The React, web
+    components and JavaScript files read them at their address, and with no `site` have
+    them whole.
+  - What a file's `about` says of putting it online is in sentences of its own, so a file
+    that would show nothing there is said to be what it is without them (`aboutKept`).
+  - With no `site`, there is a link to send now, `online.open`, which opens Clover's Viewer
+    on its own site and never the layout, as its note says: to the work, by its address or
+    by the content state that says where in it (`linkTo`), or, where the layout has
+    annotations, to those over the work, which the link holds, if they are in one set and
+    fit in 2,000 characters (`linkCarrying`, `carried.ts`, `LINK_MOST`; Mat: "keep in mind
+    that browsers have a 2000 character limit. large annotation pages and manifests would
+    easily go beyond things."). A note says what to ask for to go further, and why where
+    there is none (`linkOf`, `linkSaid`). `formats` of `link` asks for it alone, with no
+    file and no title, and is refused, saying why, where there is none; a page asked for
+    alone has it too, as an assistant asks for a page to have something to send. With a
+    `site`, the link names their address, so it is as short however many they are. That
+    there is a link at all is said where an assistant looks first: in the tool's
+    description, the server's instructions and the preview's own answer (`SHOWN`,
+    `packages/clover/mcp/src/preview.ts`). Asked "How do I send her this? I don't want to
+    sign up for anything.", one that had read none of it said that there was none, and never
+    called the export; another offered a page it could not make, at an address GitHub has
+    none of. So the last two say to call it first, before any answer. That the folder's name
+    is the assistant's to choose, never one more thing to ask, is in what `site` is and in
+    the note that a link comes with (`linkSaid`). For several works, one link opens one
+    alone, and the answer gives each its own. Annotations that say they have an address,
+    where no `site` is given, are said to (`named`), with the link that opens them from it,
+    as one that holds them is a copy, and soon an old one: but where that address, or their
+    work's, is one that no other site may read, as a server finds out (`unnamed`).
+  - What another viewer needs is said beside every file of annotations (`OTHER_VIEWERS`):
+    few but Clover open annotations by themselves, so whoever runs it names their address on
+    the work's Canvas, in a Manifest of its own (Cookbook 0269). Asked what to send a
+    colleague, both models that were said that any viewer opens them (2026-12-31).
+  - A work that nobody else's browser reads by its address has no link, and a page of it a
+    note (`unreadable`, 2026-12-31): one at `http://`, which no browser lets a page at
+    `https://` read, or one that only the person's own computer or network answers for
+    (`isNearby`). A conversation shows both, as the server reads them, so nothing on screen
+    says that the page would open on an error. It is said once, why and what to give in its
+    place (`give`), and asks for nobody's username, as no address would help. Annotations on
+    such a work, or for a `site` at `http://`, have their address to share and no link that
+    opens them in Clover (`opensOnline`). Those a page reads at such an address beside its
+    work are said too (`unmarkedNote`), as it shows the work alone, with no word of them
+    (2027-01-01).
+  - An address that says whose it is is a person's: Clover's log and its site's counts keep
+    a service's name and never the rest (`personal-sites.ts`).
 - A need is read as a person says it (2026-12-22, after 180 requests worded by agents who
   had never seen Clover were put to 4.16.5: "a timeline of the strike" came back as the
   part that plays a recording, "right up close" as Rights, and "who took it and when" as
@@ -2995,20 +3196,36 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   own.
 - A resource given whole is held to having something to show (2026-12-23): a Canvas in it
   with nothing painted on it, as one a model names by its `id` alone, as if Clover read it
-  from where it was published, is a note at the resource (`unpaintedNotes`, `layout.ts`),
+  from where it was published, is a note at the resource (`wholeNotes`, `layout.ts`),
   never an error, as a page may be blank on purpose. A layout whose view is its first
   Canvas, with nothing that goes to another (`staysAt`), is a note at that view with its
   code and its files (`wayOnNotes`), said of a work with more than one Canvas, as neither
-  reads the work; the server's preview, which does, says it outright.
+  reads the work; the server's preview, which does, says it outright. JSON that is no
+  resource Clover opens is an error, with what it does open (2027-01-01): a page of it
+  opened on one.
 - Nothing a call gives goes unread in silence (2026-12-21): a key a tool, a layout, a node,
   a place or an annotation does not take is an error at its place, naming what is taken
   there and, where it belongs elsewhere, where it goes (`unread`, `hinted`, `layout.ts`;
   `argumentsOf`, `run.ts`), never a note, which models pass over. So is a part put in one
   that shows none of it (`HOLDS`, `catalog.ts`). Until then each was dropped and answered
-  `ok`, and a mark meant for a region went on the whole Canvas. Two are no error: a
-  `style`, or a part's own prop, beside `part` or `element` is read as one of its `props`,
-  with a note, as it can mean nothing else; and what a host adds to every call of its own
-  (n8n's `sessionId`, a name that starts with `_`) is passed over.
+  `ok`, and a mark meant for a region went on the whole Canvas. Two are no error: a `style`,
+  or a part's own prop, beside `part` or `element` is read as one of its `props`, with a
+  note, as it can mean nothing else; and what a host adds to every call of its own (n8n's
+  `sessionId`, a name that starts with `_`) is passed over. Annotations a layout is given, a
+  Root's or the work itself (`resourceRead`, `layout.ts`), are read as Clover reads them
+  (`annotationsRead`, `annotations.ts`; 2027-01-01), held to its own reader by
+  `annotations.test.ts`. Where all one lacks is a word IIIF has every one say, a page's
+  `type`, an annotation's `type` or `id`, a Presentation 2 list's context, or a page in a
+  list is its JSON's text, it is put right. So are its words where no body has them, in a
+  preview's `text`, a `value`, a `label` or a `body` that is only text, in one language or
+  several, and in each item of a Choice (`worded`), but for a `body` that is an address, an
+  ARK or a DOI as much as a web one, as IIIF has it, which a word of a person's own before a
+  colon is not (`artist:Hokusai`, `isAddress`): a model that has just given a preview its
+  few words writes one so in a page too, and it was published and never listed. One that
+  says nothing of what it is on is refused with how IIIF writes it: in a page with a `type`
+  it was published with nothing in it. So are an AnnotationCollection with `items` and no
+  `first`, and two pages with one address that are not the same (`givenTwice`), as a page
+  put right beside the one it was to replace.
 - A layout's own words are read as Clover reads them (`words.ts`; 2026-12-23): Markdown only
   in a `Value` whose `format` says so. A model writes Markdown by habit and leaves the
   `format` out, so a `Value` with marks nobody types for anything else (`**`, a work's title
@@ -3342,7 +3559,8 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   and what else is the page's), and so does the server for coding agents in Clover for
   MCP servers (`packages/clover/mcp/src/engine.ts`, the one module there that imports
   the docs, the engine bundled into its build), so the two never answer differently.
-  The server gives each of those tools as it is defined here, word for word. So nothing
+  The server gives each of those tools as it is defined here, word for word, but for what
+  an export takes there of a preview (below). So nothing
   in such a tool says where it runs: no browser, page, preview or WebMCP in its name,
   title, description or schema (`tools.test.ts`), and its answers hold on a server too
   (a resource that could not be read says that, read from a web page, it must also
@@ -3369,7 +3587,13 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
   package's `AGENTS.md`, "The layout shown is given back"). So `clover_compose_layout`
   and `clover_export_layout` read a layout given by its name, `{ layout: {…}, formats }`,
   as one given by its fields (`layoutGiven`, `run.ts`): the preview takes and gives it
-  so. A docs page's preview gives none back: it draws what it was given, or a sample.
+  so, its `site` with it (`Kept`, `layout.ts`), which an export writes for, and the preview
+  tells a person's own annotations by (`isTheirs`). A docs page's preview gives none back: it draws what it was given, or a sample.
+  And an export given what the server's preview takes writes what that shows, on the server
+  alone (`packages/clover/mcp/src/as-shown.ts`; 2026-12-31), whose schema for it names each
+  (`takingShown`): the one place where the two answer a call apart, on purpose, as a docs
+  page has no such preview, and there the engine says where each goes in a layout
+  (`goesInLayout`).
   One thing is the server's alone to hand on, its skills, which speak of its own preview.
   The engine knows how a need asks for each (`docs/lib/compose/skills.ts`), and gives it
   whole where its caller has them (`skills`, `RunOptions`), and composing's with each layout
@@ -3587,6 +3811,10 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
     it: bounded, with a test that gives it the longest or the deepest and times it, as one
     layout, color or paragraph made for it could hold the server for everyone
     (`color.test.ts`, `words.test.ts`, `nodes.test.ts`, `structure.test.ts`; 2026-12-23).
+  - Anything that asks for the addresses a call or a resource names: no more than so many a
+    call (`MOST_ASKED`, `packages/clover/mcp/src/closed.ts`), with a test that names
+    thousands, as what is at an address is its author's to write, and the server for everyone
+    would ask whomever it named (2027-01-01).
   - A new part's place among its neighbors: its line in `KINDS` (`nodes.ts`), if it is
     words, a picture, a view, a record's facts or its links; a region of its own
     otherwise, which `space.test.ts` names. One that fills what it is in, with no size of

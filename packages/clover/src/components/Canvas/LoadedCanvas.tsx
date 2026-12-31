@@ -10,6 +10,7 @@ import { NoView } from "../Body/BodyAlert";
 import { loadAnnotationSets } from "../../core/annotation-collection";
 import {
   type AnnotationSet,
+  addedFirst,
   pageLabel,
   readPage,
 } from "../../core/annotation-sets";
@@ -272,9 +273,10 @@ export default function LoadedCanvas({
 }
 
 /**
- * The annotations on `canvas`: its own pages (embedded ones read as they are, since
- * upgrading them again breaks their targets' fragments; referenced ones fetched and
- * upgraded), a content state's own annotation, and annotations given as the content.
+ * The annotations on `canvas`, in the order a Root has them (`addedFirst`): a content
+ * state's own, those given as the content or that a content state points at, then its own
+ * pages (embedded ones read as they are, since upgrading them again breaks their targets'
+ * fragments; referenced ones fetched and upgraded).
  */
 async function annotationsOf(
   canvas: IIIFCanvas,
@@ -292,7 +294,8 @@ async function annotationsOf(
   const referenced = pages.filter((page) => !page.items).filter(once);
   // Each with its page's label, which the menu and a recording's cues show, and its id,
   // by which the menu hides it.
-  const sets: Array<Pick<AnnotationSet, "id" | "label" | "entries">> = [
+  type PageSet = Pick<AnnotationSet, "id" | "label" | "entries">;
+  const own: PageSet[] = [
     ...embedded.map((page, index) => ({
       id: page.id ?? `annotations-${index}`,
       label: pageLabel(page),
@@ -301,6 +304,8 @@ async function annotationsOf(
     ...(referenced.length
       ? await loadAnnotationSets(referenced, { request })
       : []),
+  ];
+  const opened: PageSet[] = [
     ...(content.annotation
       ? [
           {
@@ -311,13 +316,14 @@ async function annotationsOf(
       : []),
     ...(content.annotationSets ?? []),
   ];
-  return sets.flatMap((set) =>
+  return addedFirst(own, opened).flatMap((set) =>
     set.entries
       .filter((entry) => entry.canvasId === canvas.id)
       .map((entry) => ({
         annotation: entry.annotation as CanvasAnnotation["annotation"],
         targetIndex: 0,
         pageId: set.id,
+        added: opened.includes(set),
         ...(set.label ? { pageLabel: set.label } : {}),
         ...(entry.place ? { place: entry.place } : {}),
       })),

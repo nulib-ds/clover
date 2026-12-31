@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildContentState } from "../../packages/clover/src/core/content-state";
 import {
+  carriedAnnotations,
   contentStateNote,
   itemIds,
   loadable,
@@ -223,5 +224,50 @@ describe("where a content state opens, said in the homepage's field", () => {
     expect(
       itemIds({ type: "Collection", items: [{ id: manifestId }] }),
     ).toBeUndefined();
+  });
+});
+
+describe("annotations a link carries", () => {
+  const manifest = "https://iiif.example.museum/print/manifest.json";
+  const page = {
+    type: "AnnotationPage",
+    label: { en: ["What to see"] },
+    items: [
+      {
+        type: "Annotation",
+        target: {
+          type: "SpecificResource",
+          source: {
+            id: "https://iiif.example.museum/print/canvas/1",
+            type: "Canvas",
+            partOf: [{ id: manifest, type: "Manifest" }],
+          },
+          selector: { type: "FragmentSelector", value: "xywh=1,2,3,4" },
+        },
+      },
+    ],
+  };
+
+  it("say their own label and the Manifest they are on, with no address of their own", () => {
+    const content = encode(page);
+    expect(loadable(content)).toBe(content);
+    expect(rootAddress(content)).toBeUndefined();
+    expect(carriedAnnotations(content)).toEqual({
+      label: page.label,
+      on: manifest,
+    });
+  });
+
+  it("are no address, content state, or page with nothing in it to open", () => {
+    expect(carriedAnnotations(manifest)).toBeUndefined();
+    expect(
+      carriedAnnotations(encode({ ...page.items[0], id: "https://a.org/1" })),
+    ).toBeUndefined();
+    expect(
+      carriedAnnotations(encode({ type: "AnnotationPage" })),
+    ).toBeUndefined();
+    expect(carriedAnnotations(encode({ ...page, items: [] }))).toEqual({
+      label: page.label,
+    });
   });
 });

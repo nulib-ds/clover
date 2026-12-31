@@ -130,6 +130,17 @@ Each resource event supplies:
 - `resource_host`: the resource's hostname.
 - `resource_input`: `url` or `content_state`.
 
+An address can say whose it is, as a person's own annotations at
+`https://their-name.github.io/…` do, so that is never sent
+(`docs/lib/compose/personal-sites.ts`). At a service that gives people sites, both
+values are the service's alone (`https://github.io/`, `github.io`), and at a
+person's own part of a site (`https://people.example.edu/~name/…`), the site's. An
+`annotations.json` or a `clover-layout.json`, which Clover's export writes for a
+person, is not counted at any other host. Nor are annotations that a link carries
+whole, which have no address. A `manifest.json` at a person's own host is counted by
+its address, as nothing tells it from a library's. The referrer of a visit is said the
+same way.
+
 The data layer calls the first value `resource_location`; the resource tag maps
 it to GA4's `page_location`. Page-view events keep their canonical, query-free
 URL. Development, previews on another origin, and `noindex` pages do not track.

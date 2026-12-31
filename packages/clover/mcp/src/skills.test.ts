@@ -22,7 +22,7 @@ import { SKILLS as ASKED, passedOn } from "docs/lib/compose/skills";
 import { TAKES } from "docs/lib/compose/run";
 import { exportLayout } from "docs/lib/compose/export";
 import { describe, expect, it } from "vitest";
-import { EXPORT_FORMATS, SKILL_WORDS } from "./engine";
+import { EXPORT_FORMATS, SKILL_WORDS, placeOf } from "./engine";
 import { fontLoads } from "./fonts";
 import { previewTool } from "./preview";
 import { createCloverServer, instructions, serverTools } from "./server";
@@ -116,7 +116,11 @@ describe("the skills", () => {
       });
       expect([
         block,
-        page.ok && page.notes.filter(({ says }) => says !== NO_WAY_ON),
+        page.ok &&
+          page.notes.filter(
+            // Nor against it: a link to send now, and what to ask for to put it online.
+            ({ at, says }) => says !== NO_WAY_ON && at !== "site",
+          ),
       ]).toEqual([block, []]);
     }
   });
@@ -143,7 +147,15 @@ describe("the skills", () => {
       ),
       ...EXPORT_FORMATS,
       // The files an export writes, a layout's own words, and a IIIF property.
-      ...["index.html", "clover-layout.json"],
+      ...["index.html", "clover-layout.json", "annotations.json"],
+      // Where an export goes, one annotation at its address, and what its answer says.
+      ...["nulib/van-gogh", "annotations.json#2"],
+      // The branch GitHub gives a new website.
+      "main",
+      ...["online.open", "online.steps", "online: false", "about"],
+      ...["iframe", "height"],
+      // Who made an annotation and when, as the Web Annotation model says it.
+      ...["creator", "Person", "name", "created"],
       ...["layout", "notes", "section", "pager", "style", "gap", "summary"],
       ...["id", "h3"],
       // What a `style` takes, by React's names.
@@ -188,6 +200,12 @@ describe("the skills", () => {
         }
         if (/^\[[^\]]+\]\(https:\/\/example\.org\/[\w-]+\)$/.test(code))
           continue;
+        // A folder on another branch, as `site` takes it, and as a layout keeps it.
+        if (code.startsWith("https://github.com/")) {
+          const read = placeOf(code);
+          expect([code, read.ok && read.place.kept]).toEqual([code, code]);
+          continue;
+        }
         const variable = /^(?:var\()?(--[\w-]+)\)?$/.exec(code)?.[1];
         if (variable) {
           expect([variable, variables.has(variable)]).toEqual([variable, true]);

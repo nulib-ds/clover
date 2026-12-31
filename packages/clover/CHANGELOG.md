@@ -11,6 +11,113 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- **Put a page, and its annotations, online from a conversation.** Give
+  `clover_export_layout` a `site`: your GitHub username and a folder (`nulib/great-wave`),
+  or the web address of a folder of your own. The files are written for that place, and
+  the answer has each one's address and the steps there, with links to where each is done
+  on GitHub. There is no code to write, and no command or token. In a conversation
+  the steps are over the list of files. `clover-layout.json` keeps the `site`, so a page
+  you change later goes to the same address.
+  [Export](https://clover.iiif.library.northwestern.edu/docs/agents/export) takes you
+  through it.
+- **Annotations you make in a conversation are a file of their own.** An export has
+  `annotations.json` too, with every format but `css` and `link`: a IIIF AnnotationPage that
+  says which Manifest it is on. With a `site`, its `id` is its address there, the page links
+  to the file, and the React, web components and JavaScript files read it from its address.
+  Each annotation has a number (`annotations.json#2`), which it keeps as you add others and
+  take some out. Bring `clover-layout.json` back when you change them: it has the last
+  number given, so that none goes to another annotation, and where one has gone since, the
+  answer says which, once. It comes with them for a `site`, whatever format you ask for.
+  Given another `site`, they go with the page, and have their own file again if it comes
+  back. An export that would lose them all by mistake is refused, and says what to give. A
+  Manifest or a Collection given as JSON has its address the same way. Somebody else's
+  annotations, given as JSON, go online as a copy whose file says where it came from
+  (`via`), and yours beside them are a set of your own.
+- **Send a link, with nothing to put online.** Export a page with no `site`, and the
+  answer has `online.open`, which opens the work in Clover's Viewer, on Clover's own site,
+  with your annotations over it. `formats: ["link"]` asks for it alone, and in a
+  conversation a button copies it. The link holds your annotations, so it has room for a
+  few, in one set. Where they don't fit in its 2,000 characters, or your page reads them
+  at an address beside the work, or nobody else's browser could open the work, as where
+  its site lets no other site read its records, the answer gives no link, and says why.
+  Works side by side with no annotations have a link each.
+
+### Changed
+
+- **An export takes what the preview was given.** Call `clover_export_layout` on Clover's
+  MCP server with the resource, annotations, place, search or needs you gave
+  `clover_preview_layout`, and it writes the layout that shows. Such a call was refused.
+- **Annotations can be given as IIIF writes them.** The `annotations` of
+  `clover_preview_layout`, and of an export, take those of an `annotations.json` as well as a
+  text at a place. Either way each keeps the `id` it is given, so a set that is online goes
+  back to its address.
+- **A region of less than one pixel is refused**, where you give it in `annotations` or
+  `at`. A region is in the Canvas's own pixels. One written in fractions of it
+  (`[0.1, 0.2, 0.5, 0.5]`) was taken as it was, and marked a place too small to see.
+- **An export says where a page online can't read the work by its address**: one that
+  starts with `http://`, which no browser lets a page at `https://` read, or one that only
+  your own computer or network answers. The page was written with no word of it, and
+  opened on an error. Of works side by side on one site, it says too which is not there.
+  Where a site gives Clover's server no record (401 or 403), it says to open the page once
+  before you send it. All of this is said of each work a story goes on to, and of
+  annotations your page reads at an address, as the page opens without those and says
+  nothing. An export checks 24 addresses at the most, where it checked one on every site,
+  and says how many it left unchecked. Your page may have more.
+- **A file's text has a button that copies it**, where the app saves no files. It was to be
+  selected in its box, which the keyboard alone could not do.
+- **Annotations your page adds are listed before the Manifest's own.** Those you give a
+  `Viewer` or a `Root` in `annotations`, and those a link or an AnnotationPage opens
+  (`iiifContent`), come first on each Canvas: in `Annotations`, in the menu on the Canvas,
+  and in their numbers. They came after every one the Manifest has. In code,
+  `useAnnotationPages()` and `clover.annotationPages()` give the pages in that order, and a
+  `Transcript` reads text you add before the Manifest's: find a page by its `source`, never
+  by its place.
+- **Annotations added in a conversation join those a layout has.** Bring back a layout with
+  annotations of your own, and `clover_preview_layout` adds the new ones after them, in the
+  same set, the others keeping their numbers and their address. It made a second set, which
+  was not always listed. For a set apart, give the layout a second AnnotationPage. The view
+  opens at the new one, as it did, but the layout you get back, and a page exported from it,
+  opens where it did before you added any: give the place as `at` for it to open there.
+  Where the annotations are all the layout shows, the view opens at the first of them still.
+- **Annotations exported as what a layout shows are `annotations.json`.** They were
+  `annotation-page.json`, `annotation-collection.json`, `annotation-list.json` or
+  `layer.json`. And the first of several files of one type has no number: `manifest.json`,
+  then `manifest-2.json`.
+- **A layout whose `annotations` Clover can't read is refused.** The tools wrote its page or
+  its code, which showed none. Give an AnnotationPage or its address: the `layout` that
+  `clover_preview_layout` answers with has one. Where all that is missing is a `type`, an
+  annotation's `id` or a Presentation 2 list's `@context`, it is put in, and words given as
+  an annotation's `text`, as a `body` that is only text, or by their languages, are put in a
+  body Clover reads. Annotations given as the `resource` are read the same way. Two pages
+  with one address that are not the same are refused, as are two annotations of one page with
+  one number (`annotations.json#2`), and JSON that is no IIIF resource Clover opens.
+- **The server is some 41 kB larger**, gzipped, for what is added here: the budget of the
+  command, `clover mcp`, is 383,000 B, from 342,000, and the hosted service's 376,000 B,
+  from 335,000. The page it loads in a conversation is 2 kB larger, and its budget 1,120,000
+  B (`mcp/build/size-budget.json`). The `Viewer` and the parts that show annotations are at
+  most 0.16 kB larger to first view, for the order above and the fix below, and the budgets
+  that crosses are raised to the next 50 B (`build/size-budget.json`): the Default
+  template's are 93,950 B, and 110,150 to first view, and `<clover-viewer>`'s 121,800.
+
+### Fixed
+
+- **An export of a Viewer with `parts` given as `null` is written.** On Clover's MCP server
+  it failed with "Cannot read properties of null".
+- **An annotation on several places opens by its address.** A page of annotations whose
+  every `target` is a list of places was an error, "The annotations name no Manifest",
+  though each place named one. The Manifest is the first that a place names.
+
+### Documentation
+
+- **Export is a page of its own**, under AI + MCP: how far to go, a link to send now, a page
+  online with GitHub, your annotations at an address of their own, a site you already have,
+  and how to take a page down. Build is for developers now, and links to its old sections go
+  on to where they are.
+- **A link to a part of the same page stops below the header** in Firefox, and in Safari from
+  the keyboard, as it does in Chrome. The heading it goes to was behind the header.
+
 ## [4.18.3] - 2026-12-31
 
 ### Fixed

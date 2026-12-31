@@ -5,7 +5,7 @@ import type { CallKey, ExportCallKey } from "docs/lib/agents-calls";
 import { sizeOf } from "../../../packages/clover/mcp/viewer/src/files";
 import { CodeLines } from "./CodeLines";
 import { Files, type ShownFile } from "./Files";
-import { filesOf, jsonLine, lineOf, linesOf, summaryOf } from "./served";
+import { exportedFor, jsonLine, lineOf, linesOf, summaryOf } from "./served";
 
 /*
  * What comes back in AI + MCP's conversations that is written rather than drawn, each
@@ -29,10 +29,10 @@ const LANGUAGE: Record<string, string> = {
  * lists them in a conversation (`Files.tsx`), each its size as the app says it.
  */
 export async function ExportedFiles({ call }: { call: ExportCallKey }) {
-  const files: ShownFile[] = (await filesOf(call)).map(
-    ({ path, format, type, about, content }) => ({
+  const { files: written } = await exportedFor(call);
+  const files: ShownFile[] = written.map(
+    ({ path, format, about, content }) => ({
       path,
-      type,
       about,
       content,
       lang: LANGUAGE[format] ?? "text",
