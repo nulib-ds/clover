@@ -50,6 +50,12 @@ export const sitePath = (resource: string) =>
 
 const PAGED = "paged/manifest.json";
 
+/** The Body as each of several has it: a small one, its controls under one button. */
+const SMALL: LayoutNode = {
+  part: "Body",
+  props: { collapseControls: "always" },
+};
+
 /**
  * The Label, the Split, and the Body beside what was asked for: its pane named for what
  * it holds first, and shown and hidden by a toggle among the Body's controls, which a drag
@@ -299,7 +305,11 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     resources: ["tagging/manifest.json", "navplace/manifest.json"],
     rule: "compare",
     layout: {
-      parts: [{ part: "Label", props: { as: "h2" } }, { part: "Body" }],
+      parts: [
+        { part: "Label", props: { as: "h2" } },
+        SMALL,
+        { part: "RequiredStatement" },
+      ],
     },
   },
   {
@@ -311,12 +321,13 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     layout: {
       parts: [
         { part: "Label", props: { as: "h2" } },
-        { part: "Body" },
+        SMALL,
         {
           element: "div",
           props: { style: { maxHeight: "24rem", overflowY: "auto" } },
           children: [{ part: "Annotations" }],
         },
+        { part: "RequiredStatement" },
       ],
     },
   },
@@ -330,7 +341,7 @@ export const FIT_QUESTIONS: readonly FitQuestion[] = [
     layout: {
       parts: [
         { part: "Label", props: { as: "h2" } },
-        { part: "Body" },
+        SMALL,
         {
           element: "div",
           props: { style: { maxHeight: "24rem", overflowY: "auto" } },

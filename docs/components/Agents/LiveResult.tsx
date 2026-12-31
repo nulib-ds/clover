@@ -87,7 +87,7 @@ function Drawn({
       }
     >
       {layout.resources ? (
-        <Beside layout={layout} names={names}>
+        <Beside layout={layout} loaded={loaded} names={names}>
           {layout.resources.map((url, index) => (
             <DrawnLayout
               key={url}

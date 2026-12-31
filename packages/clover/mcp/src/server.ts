@@ -51,7 +51,9 @@ import {
   unreadOf,
 } from "./record";
 import { SKILLS, skills } from "./skills";
-import { readWeb, WEB_FOR_APPS, webResult } from "./web";
+import type { Issue } from "./engine";
+import { closedSaid } from "./closed";
+import { readWeb, WEB_FOR_APPS, webResult, wholeFiles } from "./web";
 import { APP_MIME_TYPE, WEB_TEMPLATE, WEB_TOOL } from "./wire";
 
 declare const __APP_ICON__: string;
@@ -248,11 +250,16 @@ const UNCHECKED: jsonSchemaValidator = {
 /**
  * A tool's hints as MCP names them. The docs' are WebMCP's: what reads a resource
  * answers with what the docs do not control (`untrustedContentHint`), which here is a
- * tool that reaches past the server (`openWorldHint`).
+ * tool that reaches past the server (`openWorldHint`). An export does too, and answers
+ * with none of what it reads: whether a page may read each work (`closed.ts`).
  */
-const annotationsOf = ({ annotations }: ToolDefinition): ToolAnnotations => ({
+const annotationsOf = ({
+  annotations,
+  name,
+}: ToolDefinition): ToolAnnotations => ({
   readOnlyHint: annotations.readOnlyHint,
-  openWorldHint: annotations.untrustedContentHint === true,
+  openWorldHint:
+    annotations.untrustedContentHint === true || name === EXPORT_TOOL,
 });
 
 /** The web, as the server lists what the viewer app reads through it. */
@@ -293,6 +300,12 @@ export const WEB_TOOL_CONFIG = {
 export const APP_ONLY = { ui: { visibility: ["app"] } };
 
 export interface CloverServerOptions extends GuardOptions {
+  /**
+   * The most of a file one answer holds, where the connection takes no more
+   * (`MOST_OVER_STDIO`): a larger one is asked for in parts, and one its site gives only
+   * whole is passed on in them.
+   */
+  holds?: number;
   /** What fetches a resource, in place of the guarded one: a test's stand-in. */
   fetch?: typeof globalThis.fetch;
   /**
@@ -323,6 +336,7 @@ interface Called {
  */
 export const createCloverServer = ({
   allow,
+  holds,
   hosted,
   fetch = guardedFetch({ allow, hosted }),
   client,
@@ -330,6 +344,7 @@ export const createCloverServer = ({
   revision,
   record,
 }: CloverServerOptions = {}): McpServer => {
+  const wholes = holds ? wholeFiles(holds) : undefined;
   const tools = serverTools();
   const shows = previewTool();
   const server = new McpServer(
@@ -447,6 +462,7 @@ export const createCloverServer = ({
       const read = await readWeb(uri, {
         fetch,
         signal: context.mcpReq.signal,
+        wholes,
       });
       say(record, () => readOf(via, uri, read, started, identity(context)));
       return read;
@@ -514,8 +530,18 @@ export const createCloverServer = ({
         recorded(
           tool.name,
           async (input, context: Called) => {
-            const files = await answer(input, context);
-            return showsApps(clientOf(context)) ? listed(files) : files;
+            const files = (await answer(input, context)) as {
+              ok?: boolean;
+              notes?: Issue[];
+            };
+            // A page has no server to read a record its site keeps to itself.
+            const closed = files.ok
+              ? await closedSaid(input, fetch, context.mcpReq.signal)
+              : [];
+            const told = closed.length
+              ? { ...files, notes: [...(files.notes ?? []), ...closed] }
+              : files;
+            return showsApps(clientOf(context)) ? listed(told) : told;
           },
           exportResult,
         ),

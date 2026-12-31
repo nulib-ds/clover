@@ -51,6 +51,7 @@
  * homepage's playground.
  */
 import {
+  PLACE_TITLE,
   type Hints,
   type Issue,
   type Layout,
@@ -99,6 +100,7 @@ import {
   wholeOf,
   saveSheet,
   writeLayout,
+  underBody,
 } from "./engine";
 import {
   asList,
@@ -194,7 +196,14 @@ export const previewTool = (): ToolDefinition => {
         },
         title: {
           type: ["string", "object"],
-          description: `What you show together is: "Winslow Homer's watercolors". It titles more than ${MOST_BESIDE} \`resources\`, or your \`annotations\`.`,
+          description:
+            'What you show together is, the heading over it: "Winslow Homer\'s watercolors". For `resources`, `compare`, or your `annotations`.',
+        },
+        context: {
+          type: "array",
+          items: { type: ["string", "object"] },
+          description:
+            "A line about each of `resources` or `compare`, in order, shown with it: who made it, when, and why it is here.",
         },
         needs: {
           type: "array",
@@ -267,8 +276,12 @@ const HINTS: Hints = [
     'It goes in `layout`: { "viewer": { "template": "Document" } }, or { "parts": [{ "part": "Body" }] }.',
   ],
   [
-    /^(label|heading|caption)$/i,
+    /^(label|heading)$/i,
     "What you show together is titled by `title`, and a resource by itself by its own label.",
+  ],
+  [
+    /^(captions?|descriptions?|lines?|reasons?|why)$/i,
+    "A line about each of several goes in `context`, a list in their order.",
   ],
 ];
 
@@ -312,7 +325,23 @@ const saidIn = (label: LabelMap): string => Object.values(label)[0]?.[0] ?? "";
 /** What is said of a gallery the call gave no title, and of a title with nothing to title. */
 export const TITLED_BY_ITEMS =
   "Titled by its first items, as no `title` was given: one that says what they are together reads better.";
-export const TITLE_LEFT = `\`title\` is left out: what is shown has its own label. It titles more than ${MOST_BESIDE} \`resources\` together, or your \`annotations\`.`;
+/** Said of places in one work with no title of their own: the view has the work's. */
+export const TITLED_BY_WORK =
+  "Under the work's own label, which `layout` leaves out, as no `title` was given: one that says what they show together reads better.";
+export const TITLE_LEFT =
+  "`title` is left out: what is shown has its own label. It titles several `resources` together, places to `compare`, or your `annotations`.";
+
+/** Said of `context` where one resource is shown, which has a line of its own nowhere. */
+export const CONTEXT_LEFT =
+  "`context` is left out: it is a line about each of several `resources`, or of the places to `compare`. Of one resource, say it in `annotations`.";
+
+/**
+ * Said of works shown together with nothing on the view that says why each is there (Mat,
+ * 2026-12-30: "I'd like more narrative context for these in the future. why are these four
+ * slides here?").
+ */
+export const NO_CONTEXT =
+  "Nothing on the view says why each is here. Where they answer a question, give `context`: a line about each, who made it, when, and why, shown with it.";
 
 /** A place as the answer says it back: figures alone, none of the resource's words. */
 const placeSaid = ({ container, region, time }: Placed, places: Places) => ({
@@ -705,18 +734,22 @@ const OVER_VIEWER = "numbers-viewer";
  * enters each, where a heading would say the same of each (WCAG 1.3.1, 4.1.2), and the
  * app shows it over each, as it is read (`viewer.css`). How many there are.
  */
-function numbered(view: View): number {
+function numbered(view: View, of: number): number {
   const [grid] = view.elements;
-  const cells = grid?.children ?? [];
-  if (grid)
-    grid.children = cells.map((given, index) => {
+  // What is over them all, their title, is none of them.
+  const cells = grid?.children?.slice(-of) ?? [];
+  if (grid) {
+    const over = grid.children?.slice(0, -of) ?? [];
+    const each = cells.map((given, index) => {
       const name = `${index + 1} / ${cells.length}`;
       const cell = {
         ...given,
         attrs: { ...given.attrs, "data-number": name },
       };
       const [root, ...more] = cell.children ?? [];
-      if (root && !more.length && NAMED_ROOTS.has(root.tag)) {
+      // A line about it may follow a Viewer.
+      const said = more.every(({ tag }) => tag === "div");
+      if (root && said && NAMED_ROOTS.has(root.tag)) {
         // Its number is its name: a name the layout gave it, alike in every copy, goes.
         const attrs = { ...root.attrs };
         delete attrs["aria-labelledby"];
@@ -729,7 +762,10 @@ function numbered(view: View): number {
         return {
           ...cell,
           ...over,
-          children: [{ ...root, attrs: { ...attrs, "aria-label": name } }],
+          children: [
+            { ...root, attrs: { ...attrs, "aria-label": name } },
+            ...more,
+          ],
         };
       }
       return {
@@ -737,6 +773,8 @@ function numbered(view: View): number {
         attrs: { ...cell.attrs, role: "group", "aria-label": name },
       };
     });
+    grid.children = [...over, ...each];
+  }
   return cells.length;
 }
 
@@ -846,6 +884,18 @@ export async function preview(
   const styled = restyled.styling
     ? { styling: look as Layout["styling"] }
     : undefined;
+  // What several are together, and a line about each: the call's, before a layout's own.
+  const aboutThem = {
+    title: given(asked.title)
+      ? typeof asked.title === "string"
+        ? asked.title.trim()
+        : together
+      : own?.title,
+    context: given(asked.context) ? asked.context : own?.context,
+  };
+  const worded = Object.fromEntries(
+    Object.entries(aboutThem).filter(([, said]) => given(said)),
+  ) as Pick<Layout, "title" | "context">;
   // Nothing to show is said before what goes unread, which may be what was meant to be.
   if (!given(asked.layout) && !resource && !given(asked.resources))
     return fail(
@@ -998,6 +1048,12 @@ export async function preview(
           `More than ${MOST_BESIDE} are one Collection made of their addresses: resource ${loose + 1} is given as JSON. Give each by its address, or make the Collection yourself, as JSON.`,
         );
       gathered = read as typeof gathered;
+      // A line about each is its summary, in the Collection made here: the Gallery shows it.
+      const lines = Array.isArray(aboutThem.context) ? aboutThem.context : [];
+      members.forEach((member, index) => {
+        const line = labelOf(lines[index]);
+        if (member && line) member.summary = line;
+      });
       layout = {
         ...result.layout,
         resource: JSON.stringify(
@@ -1013,6 +1069,8 @@ export async function preview(
         : result.layout;
     layout = { ...layout, ...styled };
   }
+
+  if (layout.resources) layout = { ...layout, ...worded };
 
   // The resource, said once: the tool's, or the layout's own.
   if (resource && layout.resources)
@@ -1243,13 +1301,23 @@ export async function preview(
     given(asked.layout) || fitted
       ? layout
       : compared.length
-        ? { parts: [{ part: "Body" }], ...styled }
+        ? {
+            parts: underBody([], {
+              items: false,
+              title: places!.containers.length > 1 ? PLACE_TITLE : undefined,
+            }),
+            ...styled,
+          }
         : layout;
   if (compared.length) {
     // Each place is a resource of its own: the one they are in is no longer the layout's.
     const rest: Partial<Layout> = { ...drawn };
     delete rest.resource;
-    drawn = { ...rest, resources: compared.map(state) } as Layout;
+    drawn = {
+      ...rest,
+      ...worded,
+      resources: compared.map(state),
+    } as Layout;
   } else if (content) {
     const page = pageOf(annotated, under, places);
     const text = JSON.stringify(page);
@@ -1279,7 +1347,9 @@ export async function preview(
     notes.push(SEARCH_GOES);
   if (fitted) notes.push(...fitted.notes);
   if (gathered.length && !together) notes.push(TITLED_BY_ITEMS);
-  if (together && !gathered.length && !annotated.length) notes.push(TITLE_LEFT);
+  const isSeveral = gathered.length > 0 || Boolean(drawn.resources);
+  if (together && !isSeveral && !annotated.length) notes.push(TITLE_LEFT);
+  if (given(asked.context) && !isSeveral) notes.push(CONTEXT_LEFT);
   // A Collection the model made, of members with no picture: what gives it theirs.
   if (!gathered.length)
     notes.push(...tileNotes(drawn).map(({ says }) => `${says} ${TILES_FOUND}`));
@@ -1291,11 +1361,40 @@ export async function preview(
     return fail(planned.says);
   }
   const { plan } = planned;
+  /*
+   * Places in one work, or its own `layout` shown again, with no title given: they are
+   * under the work's own label, on the view alone. A label is a publisher's words, which
+   * no answer says back, in a layout or in its code (2026-12-30: one was).
+   */
+  // The same work by its address, or by its own `id` where it was given as JSON.
+  const [named, ...others] = resources.map(
+    ({ address, json }) => address ?? asRecord(json)?.id,
+  );
+  const inOneWork =
+    compared.length > 0 ||
+    (Boolean(named) &&
+      others.length > 0 &&
+      others.every((other) => other === named));
+  const work =
+    inOneWork &&
+    Boolean(plan.layout.resources) &&
+    plan.layout.title === undefined &&
+    !isViewer(plan.layout) &&
+    !nodesOf(plan.layout.parts).some(
+      (node) =>
+        "part" in node &&
+        node.part === "Label" &&
+        (node.props?.of ?? "manifest") === "manifest",
+    )
+      ? labelOf(asRecord(resources[0].json)?.label)
+      : undefined;
+  if (work && apps) notes.push(TITLED_BY_WORK);
   // The page the view is on wears the look (`dress`, `app.ts`): its elements do not.
   const view = viewOf(
     treeOf({
       ...unstyled(plan.layout),
       ...(!plan.addresses && { resource: plan.address }),
+      ...(work && { title: work }),
     }),
   );
   if (plan.sample)
@@ -1304,7 +1403,7 @@ export async function preview(
     );
   if (compared.length) {
     // Places in one resource have one title between them: each is numbered by its place.
-    const of = numbered(view);
+    const of = numbered(view, compared.length);
     if (apps) notes.push(numberedSaid(of, "`compare`'s"));
   }
   notes.push(
@@ -1326,11 +1425,12 @@ export async function preview(
     !compared.length &&
     resources.length > 1 &&
     view.elements.length === 1 &&
-    view.elements[0].children?.length === resources.length;
+    (view.elements[0].children?.length ?? 0) >= resources.length;
   const alike = beside ? sameLabels(resources) : [];
-  const views = beside && apps ? numbered(view) : undefined;
+  const views = beside && apps ? numbered(view, resources.length) : undefined;
   if (alike.length) notes.push(alikeSaid(alike, views));
   else if (views) notes.push(numberedSaid(views, "`resources`'"));
+  if (isSeveral && !given(aboutThem.context)) notes.push(NO_CONTEXT);
   const { styling } = restyled;
   if (styling && apps)
     notes.push(lookSaid(styling), ...restyled.notes, STYLED_EACH_CALL);

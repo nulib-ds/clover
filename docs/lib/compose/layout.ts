@@ -8,7 +8,14 @@ import {
 } from "docs/lib/compose/catalog";
 import { colorNotes } from "docs/lib/compose/contrast";
 import { restyle } from "docs/lib/compose/look";
-import { LISTS, VIEWS, holdsView, once } from "docs/lib/compose/nodes";
+import {
+  LISTS,
+  VIEWS,
+  holdsView,
+  isPart as isNamed,
+  once,
+  readUnder,
+} from "docs/lib/compose/nodes";
 import { wholeOf } from "docs/lib/compose/read-resource";
 import { inRoom, roomNotes } from "docs/lib/compose/room";
 import { picturesOf, structureOf } from "docs/lib/compose/structure";
@@ -62,7 +69,20 @@ export interface ElementNode {
 
 export type LayoutNode = PartNode | ElementNode;
 
-export interface ViewerLayout {
+/** Words a page says of what it shows: text, or a language map where its language is to be known. */
+export type Said = string | Record<string, string[]>;
+
+/** What is said of several works side by side (`several.ts`). */
+interface Together {
+  /** What they are together: the heading over them. */
+  title?: Said;
+  /** And a line about each, in their order, under its view. */
+  context?: (Said | null)[];
+  /** The element of that heading, where it is not an `h2`: a page's own `h1` (`titling`). */
+  heading?: string;
+}
+
+export interface ViewerLayout extends Together {
   /**
    * What to show: a Manifest, Collection or Canvas by its address, a content state, or
    * the resource itself, given whole as JSON (`wholeOf`), held as its text.
@@ -75,7 +95,7 @@ export interface ViewerLayout {
   viewer: { template?: string; props?: Props };
 }
 
-export interface ComposedLayout {
+export interface ComposedLayout extends Together {
   resource?: string;
   /** Or several to compare, each in a Root of its own (or, alone, its own parts), side by side. */
   resources?: string[];
@@ -367,9 +387,9 @@ function listNotes(layout: Layout): Issue[] {
 }
 
 /**
- * What a layout is told where its title is only in a pane a narrow window shuts, so a
- * phone's page has none in sight, or for a screen reader to find, until the pane's toggle
- * is pressed.
+ * What a layout is told where its title is only in a pane a narrow window shuts, one its
+ * `float` says floats or one with more than words in it (`readUnder`), so a phone's page
+ * has none in sight, or for a screen reader to find, until the pane's toggle is pressed.
  */
 export const TITLE_IN_PANE =
   "The title is in a pane beside the view, which a phone shuts until its toggle is pressed, so the page there has no title in sight. Put the Label over the Split, or over the view in the view's own pane, where every window shows it.";
@@ -399,8 +419,20 @@ function titleNotes(layout: Layout): Issue[] {
     (node) => isUnset(node) && (node.props?.of ?? "manifest") === "manifest",
   );
   const titles = headings.length ? headings : first < 0 ? [] : [first];
+  // What goes under the view there is in sight (`readUnder`).
+  const under = new Set<LayoutNode>(
+    all.flatMap((node) =>
+      isNamed(node, "Split")
+        ? readUnder(
+            (node.children ?? []).filter((child): child is PartNode =>
+              isNamed(child, "SplitPane"),
+            ),
+          )
+        : [],
+    ),
+  );
   const panes = [...all.keys()]
-    .filter((at) => floats(all[at]))
+    .filter((at) => floats(all[at]) && !under.has(all[at]))
     .map((at) => `${places[at]}.`);
   const shut = titles.filter((at) =>
     panes.some((pane) => places[at].startsWith(pane)),
@@ -1560,6 +1592,8 @@ export const STYLING_SCHEMA = {
 export const LAYOUT_TAKES: Record<string, string> = {
   resource: "",
   resources: "",
+  title: "",
+  context: "",
   viewer: "",
   root: "",
   styling: "",
@@ -1602,7 +1636,24 @@ export function goesInLayout(input: Record<string, unknown>) {
  * export writes (`export.ts`), where what reads it writes no page.
  */
 export const TITLE_NOTE =
-  "`title` is the title of the page an export writes, and nothing here shows it: a Label shows the resource's.";
+  "`title` is the title of the page an export writes, and nothing here shows it: a Label shows the resource's. Over several `resources`, it is their heading.";
+
+/** Said of `context` with one resource. */
+export const CONTEXT_NOTE =
+  "Left out `context`: it is a line about each of several `resources`, side by side. For one, say it in a Value, or in annotations.";
+
+/** Text, or a language map with some in it, as it was given: else nothing. */
+const saidOf = (value: unknown): Said | undefined => {
+  if (typeof value === "string") return value.trim() || undefined;
+  if (!isObject(value)) return undefined;
+  const words = Object.entries(value).flatMap(([language, given]) => {
+    const texts = (Array.isArray(given) ? given : [given]).filter(
+      (each): each is string => typeof each === "string" && !!each.trim(),
+    );
+    return texts.length ? [[language, texts] as const] : [];
+  });
+  return words.length ? Object.fromEntries(words) : undefined;
+};
 
 /** Whether a layout is given something there: not `null`, nor an empty list or object. */
 const holdsSome = (value: unknown) =>
@@ -1676,19 +1727,17 @@ export function checkLayout(
     issues.push({ level: "error", at: "", says: "A layout is an object." });
     return done();
   }
-  const { title, ...asked } = input;
+  const { title } = input;
   const inLayout = goesInLayout(input);
   issues.push(
     ...unread(
-      asked,
+      input,
       "",
       "A layout",
       LAYOUT_TAKES,
       (key) => goes?.(key) ?? inLayout(key),
     ),
   );
-  if (title !== undefined && title !== null)
-    issues.push({ level: "note", at: "title", says: TITLE_NOTE });
   let resource = resourceText(input.resource);
   if (input.resource !== undefined && !resource)
     issues.push({
@@ -1732,6 +1781,44 @@ export function checkLayout(
       resource = undefined;
     }
   }
+  // What several are together, and a line about each.
+  const words: Pick<Layout, "title" | "context"> = {};
+  if (title !== undefined && title !== null) {
+    const said = saidOf(title);
+    if (!resources)
+      issues.push({ level: "note", at: "title", says: TITLE_NOTE });
+    else if (said) words.title = said;
+    else
+      issues.push({
+        level: "error",
+        at: "title",
+        says: "`title` says what the resources are together, as text, or as a language map where its language is to be known.",
+      });
+  }
+  if (isGiven(input, "context")) {
+    const lines = Array.isArray(input.context)
+      ? input.context.map((each) =>
+          each === null || each === "" ? null : saidOf(each),
+        )
+      : undefined;
+    if (!lines || lines.includes(undefined))
+      issues.push({
+        level: "error",
+        at: "context",
+        says: "`context` is a list, a line of text about each of `resources`, in their order: who made it, when, and why it is here.",
+      });
+    else if (!resources)
+      issues.push({ level: "note", at: "context", says: CONTEXT_NOTE });
+    else {
+      if (lines.length > resources.length)
+        issues.push({
+          level: "note",
+          at: "context",
+          says: `Left out ${lines.length - resources.length} of the lines in \`context\`: there are ${resources.length} resources.`,
+        });
+      words.context = (lines as (Said | null)[]).slice(0, resources.length);
+    }
+  }
   // A look asked for, held to WCAG's contrast as a conversation's is.
   let styling: Layout["styling"];
   if (isGiven(input, "styling")) {
@@ -1744,7 +1831,7 @@ export function checkLayout(
   }
   // What the layout shows, as its code reads it: the several, else the one, and its look.
   const shown = () => ({
-    ...(resources ? { resources } : resource && { resource }),
+    ...(resources ? { resources, ...words } : resource && { resource }),
     ...(styling && { styling }),
   });
   const {
@@ -1920,6 +2007,17 @@ export function layoutSchema() {
         items: { type: ["string", "object"] },
         description:
           "To compare: two to four in place of resource, each as resource takes one, shown in a Root or Viewer of its own, side by side.",
+      },
+      title: {
+        type: ["string", "object"],
+        description:
+          'What several resources are together, the heading over them: "Homer\'s women by the sea".',
+      },
+      context: {
+        type: "array",
+        items: { type: ["string", "object"] },
+        description:
+          "A line about each of `resources`, in order, shown under it: who made it, when, and why it is here.",
       },
       viewer: {
         type: "object",

@@ -11,6 +11,7 @@ import {
   PART_SIDES,
   SIDES,
   type Side,
+  PLACE_TITLE,
   besideBody,
   recordIn,
   recordOf,
@@ -826,7 +827,11 @@ export function fit({
       }`,
       {
         ...(run && { root: run }),
-        parts: underBody(beside ? side : [], { items: false }),
+        // Each place titled by its page, where there is more than one it might be on.
+        parts: underBody(beside ? side : [], {
+          items: false,
+          title: views > 1 ? PLACE_TITLE : undefined,
+        }),
       },
     );
 
@@ -993,6 +998,8 @@ export interface Gathered {
   id: string;
   type: "Manifest" | "Collection";
   label: Record<string, string[]>;
+  /** The page's own line about it, which the Gallery shows under its title. */
+  summary?: Record<string, string[]>;
   thumbnail?: {
     id: string;
     type: string;

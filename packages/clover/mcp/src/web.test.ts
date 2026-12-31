@@ -7,7 +7,13 @@ import {
   notPublic,
   REDIRECTS_OFF_THE_WEB,
 } from "./guard";
-import { MOST_WEB_BYTES, readWeb, WEB_WAIT } from "./web";
+import {
+  MOST_OVER_STDIO,
+  MOST_WEB_BYTES,
+  readWeb,
+  WEB_WAIT,
+  wholeFiles,
+} from "./web";
 import { type WebAnswer, webUri } from "./wire";
 
 const ADDRESS = "https://iiif.example.org/works/abc/manifest.json";
@@ -635,5 +641,142 @@ describe("the web, read for the viewer app", () => {
     await readWeb(URI, { fetch });
     // Nothing of the request is left to hold the server open.
     expect(signal?.aborted).toBe(true);
+  });
+});
+
+/** A site that gives a file only whole, to a server whose answers each hold less of it. */
+describe("a file that comes only whole, where an answer holds less", () => {
+  const PDF = "https://archive.example.org/pdf/a-long-report";
+  const FILE = Uint8Array.from({ length: 2500 }, (_, at) => at % 251);
+  const whole = (init: ResponseInit = {}, file = FILE) =>
+    answering(file, {
+      headers: { "content-type": "application/pdf" },
+      ...init,
+    });
+  const at = (from: number, last: number, address = PDF, accept?: string) =>
+    webUri({ address, accept, range: [from, last] });
+
+  it("is passed on a part at a time, and its site is asked for it once", async () => {
+    const fetch = whole();
+    const wholes = wholeFiles(1000);
+    const bytes: number[] = [];
+    for (const from of [0, 900, 1800]) {
+      const uri = at(from, from + 899);
+      const read = partsOf(await readWeb(uri, { fetch, wholes }));
+      expect(read.answer).toEqual({
+        status: 206,
+        bytes: Math.min(900, 2500 - from),
+        from,
+        of: 2500,
+      });
+      expect(read.uris).toEqual([uri, uri]);
+      expect(read.type).toBe("application/pdf");
+      bytes.push(...read.bytes!);
+    }
+    expect(Uint8Array.from(bytes)).toEqual(FILE);
+    // Past its end there is nothing, as a site that gives parts says.
+    const past = await readWeb(at(2500, 3399), { fetch, wholes });
+    expect(partsOf(past).answer).toEqual({ status: 416, bytes: 0 });
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("says of each part where a redirect led", async () => {
+    const moved = "https://files.example.org/a-long-report.pdf";
+    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+      Object.defineProperty(new Response(FILE), "url", { value: moved }),
+    );
+    const wholes = wholeFiles(1000);
+    for (const from of [0, 900])
+      expect(
+        partsOf(await readWeb(at(from, from + 899), { fetch, wholes })).answer,
+      ).toMatchObject({ from, of: 2500, at: moved });
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("is passed on whole where one answer holds it, or no less is said to be held", async () => {
+    const small = whole({}, FILE.slice(0, 1000));
+    const wholes = wholeFiles(1000);
+    for (const from of [0, 500])
+      expect(
+        partsOf(await readWeb(at(from, from + 499), { fetch: small, wholes }))
+          .answer,
+      ).toEqual({ status: 200, bytes: 1000 });
+    // Nothing of it was kept: its site was asked again.
+    expect(small).toHaveBeenCalledTimes(2);
+    expect(
+      partsOf(await readWeb(at(0, 499), { fetch: whole() })).answer,
+    ).toEqual({ status: 200, bytes: 2500 });
+  });
+
+  it("is refused where it is more than is read, and so is a part an answer cannot hold", async () => {
+    const wholes = wholeFiles(1000);
+    const fetch = whole();
+    expect(
+      partsOf(await readWeb(at(0, 899), { fetch, wholes, most: 2000 })).answer,
+    ).toEqual({ refused: "large" });
+    expect(fetch).toHaveBeenCalledOnce();
+    // Asked for, and nothing is read; or given to a request for less.
+    expect(
+      partsOf(await readWeb(at(0, 1000), { fetch, wholes })).answer,
+    ).toEqual({ refused: "large" });
+    expect(fetch).toHaveBeenCalledOnce();
+    const more = whole({ status: 206 });
+    expect(
+      partsOf(await readWeb(at(0, 899), { fetch: more, wholes })).answer,
+    ).toEqual({ refused: "large" });
+  });
+
+  it("is kept a minute from the last part asked of it, and eight are at once", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetch = whole();
+      const wholes = wholeFiles(1000);
+      const reads = (address?: string, accept?: string) =>
+        readWeb(at(0, 899, address, accept), { fetch, wholes });
+      await reads();
+      for (const wait of [59_000, 59_000]) {
+        await vi.advanceTimersByTimeAsync(wait);
+        await reads();
+      }
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await reads();
+      expect(fetch).toHaveBeenCalledTimes(2);
+      // Another type of what is there is another file.
+      await reads(PDF, "text/plain");
+      expect(fetch).toHaveBeenCalledTimes(3);
+      // The one asked for longest ago makes room.
+      for (let each = 1; each <= 7; each += 1) await reads(`${PDF}/${each}`);
+      expect(fetch).toHaveBeenCalledTimes(10);
+      await reads(PDF, "text/plain");
+      expect(fetch).toHaveBeenCalledTimes(10);
+      await reads();
+      expect(fetch).toHaveBeenCalledTimes(11);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is refused whole where an answer holds less, so that it is asked for in parts", async () => {
+    // A photograph as it was scanned, or a model: Clover asks for all of it at once.
+    const fetch = whole({ headers: { "content-type": "image/jpeg" } });
+    const wholes = wholeFiles(1000);
+    const uri = webUri({ address: "https://archive.example.org/scan.jpg" });
+    expect(partsOf(await readWeb(uri, { fetch, wholes })).answer).toEqual({
+      refused: "large",
+    });
+    // One an answer holds is passed on, and so is any where none is said to hold less.
+    const small = whole({}, FILE.slice(0, 1000));
+    expect(
+      partsOf(await readWeb(uri, { fetch: small, wholes })).answer,
+    ).toEqual({ status: 200, bytes: 1000 });
+    expect(partsOf(await readWeb(uri, { fetch })).answer).toEqual({
+      status: 200,
+      bytes: 2500,
+    });
+  });
+
+  it("holds, over stdio, what a message of the client's most does, as base64", () => {
+    expect((MOST_OVER_STDIO * 4) / 3).toBeLessThan(10 * 1024 * 1024 - 500_000);
   });
 });

@@ -88,7 +88,10 @@ captions and a transcript beside the video."
   for a page built with a bundler, a whole HTML page that works by itself, the layout's
   stylesheet, a JavaScript module that builds it in script, and the layout as JSON, all of them
   or those asked for (`formats`). The page is written only with a `title` that says what
-  it shows, or with a heading whose words the layout gives. In a host that shows MCP Apps, the conversation lists
+  it shows, or with a heading whose words the layout gives, and over several resources
+  that `title` is its heading too. No file is written where no resource is named. A page
+  reads its resources from their own sites as it opens, so the server asks each whether it
+  lets another site's page do so, and a note names one that does not. In a host that shows MCP Apps, the conversation lists
   them, each to download where the host saves files, and its text to copy where it does
   not, and where they hold a page, links the steps in Clover's docs that put it online
   with GitHub, with no code. A resource given as JSON is written into each file. Where
@@ -158,6 +161,10 @@ where to look. One call may carry several of these:
   twenty as one Collection made of them for the conversation, which no address answers
   for. Each of those has a picture from its own first image, which the answer gives as its
   `thumbnail`, for a gallery of them to export.
+- `context`: a line about each of several `resources`, or of the places to `compare`, a
+  list in their order: who made it, when, and why it is there. It is under each one's
+  picture, or its title in a gallery. Left out, the answer says that nothing on the view
+  says why each is there.
 - `layout`: the Viewer in a template, or parts in a Root, as `clover_compose_layout`
   checks one. Two to four resources go side by side, each in a view of its own.
 - `at`: where to open the resource: a Canvas, by its place among the resource's or by
@@ -177,9 +184,10 @@ where to look. One call may carry several of these:
   annotation, the answer says which.
 - `compare`: two to four places in one resource, side by side.
 - `title`: what you show together is, "Winslow Homer's watercolors", as text or as a
-  language map: it titles a gallery of more than four `resources`, or your `annotations`.
-  Left out, a gallery is titled by its first items, and annotations by the first one's
-  words. A resource by itself keeps its own label.
+  language map: the heading over several `resources` or places to `compare`, and the title
+  of your `annotations`. Left out, a gallery is titled by its first items, places by the
+  label of the resource they are in, and annotations by the first one's words. A resource
+  by itself keeps its own label.
 - `styling`: a look, only where you ask for one or suggest it: `theme` (`"dark"` or
   `"light"`), `accent`, `background` and `text` (colors as hexes, `"#4e2a84"`), and `font`
   and `titleFont`, the titles' own (families, as CSS lists them, `"Georgia, serif"`). A
@@ -215,8 +223,11 @@ there are views to move among. Two or more beside the Body share a Panel, a sect
 each. What sits beside the Body takes the golden share of the width, between 14rem and
 24rem, and scrolls in itself. A page and its own words take half each, the words between
 16rem and 40rem. A toggle among the Body's controls shows and hides what is beside it, and
-dragging the handle between them past half its narrowest closes it too; where the two
-do not fit side by side, it floats over the Body, opened by that toggle. A need the
+dragging the handle between them past half its narrowest closes it too. Where the two do
+not fit side by side, as on a phone, the record, the annotations, the contents, a search
+or a transcript go under the Body, a long list in a box that scrolls, and the toggle still
+shows and hides them. A layout of your own does the same, in its code and in its export,
+unless its `SplitPane` has a `float`. A need the
 resource cannot meet is said in the answer, never shown as an empty box, and the answer
 says which rule fitted the layout and why.
 
@@ -410,7 +421,9 @@ MCP Apps is given the code alone.
   map, the Map component's or the one a Body opens from its Map control, its basemap
   and a georeferenced image. What a publisher does not let other sites read comes the
   same way. The rule is the one above: the public web and each `--allow-origin`, with
-  nothing of yours sent. One answer is 16 MiB at the most, never a web page, which
+  nothing of yours sent. One answer is 16 MiB at the most (7 MiB over stdio, where a client
+  drops a longer message), and a larger file, a scanned photograph or a 3D model of up to
+  64 MiB, is read in parts where its site gives them. None is ever a web page, which
   Clover never opens (JSON a server labels a page still comes), and the server reads
   for a client that shows MCP Apps and for no other. The app tells the conversation that the
   server read for it, or which origin it did not read and why.
@@ -420,8 +433,14 @@ MCP Apps is given the code alone.
   map starts its worker from; and anything that needs a sign-in. Each loads only where
   the host lets the page reach its origin. Where it does not, the page says so, and the
   conversation is told which origin was refused.
+- **Whether a page you export may read a resource.** `clover_export_layout` asks each
+  resource's site for it, as a page on another site would, and reads only what the site
+  answers of who may. Of a site that refuses browsers for another reason, a bot check say,
+  it cannot tell: open a page once where it will be.
 - **Nothing else.** It reads no file, of your project or any other, runs nothing, and
-  keeps nothing between calls but, over HTTP, what each client said as it connected.
+  keeps nothing between calls but, over HTTP, what each client said as it connected, and,
+  as a command, a large file whose site gives it only whole, in memory for a minute after
+  the last part of it is asked for.
 
 ### The Clover it describes
 
@@ -646,6 +665,11 @@ what it declares: the read of the web that the package's own server gives its ap
   someone may come back to it many times. Each says whether someone chose the work or the
   Viewer opened it by default, as the first Manifest of a Collection is. Where a layout
   shows several resources, each is said.
+- **Says what is on screen in it**, in the same summary: the Canvas in view and its place
+  among the others ("Canvas 3 of 162"), the page it faces in a book, the region where it is
+  zoomed in on one, or the time, the words of the annotation picked,
+  and what was searched for, with how many results it found or that it found none. So "read
+  me this page" and "what is this?" have an answer. It is told once a move has settled.
 - **Describes any resource the Viewer opens**, as its publisher gives it. A Presentation
   2 Manifest is described by its own `@id`, with its `description` as the summary. A
   Canvas or an image service given by itself is the work displayed. Where the Viewer

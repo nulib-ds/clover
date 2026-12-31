@@ -7,8 +7,16 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { exportLayout } from "docs/lib/compose/export";
 import { describe, expect, it } from "vitest";
-import { TITLED_BY_ITEMS, TITLE_LEFT, preview } from "./preview";
+import {
+  CONTEXT_LEFT,
+  NO_CONTEXT,
+  TITLED_BY_ITEMS,
+  TITLED_BY_WORK,
+  TITLE_LEFT,
+  preview,
+} from "./preview";
 import { instructions } from "./server";
+import type { ViewElement } from "./wire";
 
 const SEA = [
   "The Gulf Stream",
@@ -99,6 +107,123 @@ describe("a gallery made of resources", () => {
     expect((await gallery(WOODS)).label).toEqual({
       en: ["Casting; The Rise +3"],
     });
+  });
+});
+
+/** The headings and the words of the page's own in a view, as it says them, in order. */
+const saysOf = (elements: ViewElement[]): string[] =>
+  elements.flatMap(({ tag, attrs, children }) => [
+    ...(tag === "clover-label"
+      ? [`${attrs?.as}: ${attrs?.label ?? `the ${attrs?.of ?? "work"}'s own`}`]
+      : tag === "clover-value"
+        ? [`${attrs?.as}: ${attrs?.value}`]
+        : []),
+    ...saysOf(children ?? []),
+  ]);
+const together = async (input: Record<string, unknown>) => {
+  const previewed = await preview(input, { fetch, apps: true });
+  if (!previewed.ok) throw new Error(JSON.stringify(previewed));
+  return {
+    answer: previewed.answer as { layout: object; notes: string[] },
+    says: saysOf(previewed.view!.elements),
+  };
+};
+
+describe("works side by side", () => {
+  const two = { resources: SEA.slice(0, 2).map(addressOf) };
+  const title = "Winslow Homer in the Bahamas";
+  const context = [
+    "Painted in 1899, of a man adrift.",
+    "From a summer in 1898.",
+  ];
+
+  it("are titled together by the call, each under that with a line that says why it is there", async () => {
+    const { answer, says } = await together({ ...two, title, context });
+    expect(says).toEqual([
+      `h2: ${title}`,
+      "h3: the work's own",
+      `p: ${context[0]}`,
+      "h3: the work's own",
+      `p: ${context[1]}`,
+    ]);
+    expect(answer.notes).not.toContain(NO_CONTEXT);
+    // And so is a page of it: its own title an `h1`, and each work's under it.
+    expect(answer.layout).toMatchObject({ title, context });
+    const page = exportLayout({ ...answer.layout, title, formats: ["html"] });
+    const [{ content }] = page.ok ? page.files : [];
+    const main = content.slice(content.indexOf("<main"));
+    expect(main.match(/as="h\d"|(?<=<clover-value[^>]*value=")[^"]+/g)).toEqual(
+      ['as="h1"', 'as="h2"', context[0], 'as="h2"', context[1]],
+    );
+  });
+
+  it("are said to have nothing that says why they are there, where they do not", async () => {
+    const { answer, says } = await together(two);
+    expect(says).toEqual(["h2: the work's own", "h2: the work's own"]);
+    expect(answer.notes).toContain(NO_CONTEXT);
+  });
+
+  it("are told of in the Collection made of them, where they are more than four", async () => {
+    const lines = SEA.map((each, at) => `Why ${each} is here, ${at + 1}.`);
+    const { content } = await shown({
+      resources: SEA.map(addressOf),
+      title,
+      context: lines,
+    });
+    const { items } = JSON.parse(content) as { items: { summary: unknown }[] };
+    expect(items.map(({ summary }) => summary)).toEqual(
+      lines.map((line) => ({ none: [line] })),
+    );
+  });
+});
+
+describe("places in one work, side by side", () => {
+  const places = {
+    resource: addressOf(SEA[0]),
+    compare: [
+      { canvas: 1, region: [0, 0, 200, 200] },
+      { canvas: 1, region: [400, 300, 200, 200] },
+    ],
+  };
+
+  it("are titled by the call, with a line about each", async () => {
+    const context = [
+      "The boat, its mast gone.",
+      "The ship, too far to see it.",
+    ];
+    const { answer, says } = await together({
+      ...places,
+      title: "What the sailor cannot see",
+      context,
+    });
+    // Both are on one Canvas, whose name would tell neither from the other.
+    expect(says).toEqual([
+      "h2: What the sailor cannot see",
+      `p: ${context[0]}`,
+      `p: ${context[1]}`,
+    ]);
+    expect(answer.notes).not.toContain(TITLED_BY_WORK);
+  });
+
+  it("are under their work's own label where it gives none, and says so without its words", async () => {
+    const { answer, says } = await together(places);
+    expect(says[0]).toBe(`h2: ${JSON.stringify({ en: [SEA[0]] })}`);
+    expect(answer.notes).toEqual(
+      expect.arrayContaining([TITLED_BY_WORK, NO_CONTEXT]),
+    );
+    // Its publisher's words go to the view alone, never to the assistant.
+    expect(JSON.stringify(answer)).not.toContain(SEA[0]);
+  });
+});
+
+describe("a line about a work by itself", () => {
+  it("is left out, and says where to put it", async () => {
+    const { answer } = await together({
+      resource: addressOf(SEA[0]),
+      context: ["Painted in 1899."],
+    });
+    expect(answer.notes).toContain(CONTEXT_LEFT);
+    expect(JSON.stringify(answer)).not.toContain("1899");
   });
 });
 

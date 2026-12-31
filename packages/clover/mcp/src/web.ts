@@ -6,9 +6,10 @@
  * its type and its bytes, so Clover reads it as it would have on a page: no string of it
  * is read here, and none goes to a model.
  *
- * A `Video` or a `Sound` by its file is larger than one answer holds, so the app asks
- * for it a part at a time (`WebRequest.range`), and the answer says which part of how
- * much came.
+ * A `Video`, a `Sound` or a PDF may be larger than one answer holds, so the app asks for
+ * its file a part at a time (`WebRequest.range`), and the answer says which part of how
+ * much came. Where a site gives a file only whole, and over stdio an answer holds less of
+ * it, the server cuts the parts itself (`wholeFiles`).
  *
  * A web page is never passed on (Mat, 2026-12-14: "Yes, make them"). Clover opens none,
  * so every IIIF item stays viewable, and the server's addresses are no way to read the
@@ -31,12 +32,21 @@ import {
   MOST_AGAIN,
   WEB_META_KEY,
   type WebAnswer,
+  type WebRange,
   type WebRefusal,
   webRequestOf,
+  webUri,
 } from "./wire";
 
 /** The most of an answer that is passed on: an image at its full size, a model, a text. */
 export const MOST_WEB_BYTES = 16 * 1024 * 1024;
+
+/**
+ * The most of a file one answer holds over stdio. The MCP SDK's client there takes no
+ * message past 10 MiB: it hangs up, and nothing asked after it in the conversation is
+ * answered (tried on 2026-12-30). A file's bytes are a third longer as base64.
+ */
+export const MOST_OVER_STDIO = 7 * 1024 * 1024;
 
 /** How long an answer is waited for. */
 export const WEB_WAIT = 30_000;
@@ -216,7 +226,7 @@ const againOf = (response: Response): Pick<WebAnswer, "again"> => {
  * they are a web page, told by its type and its first characters, as they come, so no
  * more of a page is read than tells it is one. A part of a file (`partial`) is told by
  * its type alone: its first characters may come after a page's first `<`, as a part
- * from its second byte on does. Only a `Video` or a `Sound` is read in parts.
+ * from its second byte on does. Clover reads media and PDFs in parts, and nothing else.
  */
 const bytesOf = async (
   response: Response,
@@ -241,6 +251,52 @@ const bytesOf = async (
   return Buffer.concat(chunks, size);
 };
 
+/** A file its site gave whole to a request for a part of it. */
+interface WholeFile extends Pick<WebAnswer, "at"> {
+  type: string;
+  bytes: Buffer;
+}
+
+/** How long such a file is kept from the last part asked of it, and how many are at once. */
+const KEPT_FOR = 60_000;
+const MOST_KEPT = 8;
+
+/**
+ * The files that came whole where a part was asked for, as from a site that gives no parts
+ * of one, and that are larger than one answer holds (`holds`). Each is kept a little while,
+ * so that the parts the app asks for next are cut from it, and its site is asked for it
+ * once.
+ */
+export const wholeFiles = (holds: number) => {
+  const files = new Map<
+    string,
+    { whole: WholeFile; timer: ReturnType<typeof setTimeout> }
+  >();
+  const drop = (file: string) => {
+    clearTimeout(files.get(file)?.timer);
+    files.delete(file);
+  };
+  const keep = (file: string, whole: WholeFile) => {
+    drop(file);
+    const timer = setTimeout(drop, KEPT_FOR, file);
+    // Nothing kept holds the server open.
+    timer.unref();
+    files.set(file, { whole, timer });
+    // The one asked for longest ago makes room.
+    if (files.size > MOST_KEPT) drop([...files.keys()][0]);
+  };
+  return {
+    holds,
+    keep,
+    /** A file that is kept, for a while longer. */
+    take(file: string): WholeFile | undefined {
+      const whole = files.get(file)?.whole;
+      if (whole) keep(file, whole);
+      return whole;
+    },
+  };
+};
+
 /** Why an address was not read, as the app is told it: never in a resource's words. */
 const refusalOf = (error: unknown): WebRefusal =>
   error instanceof NotPublic ? "private" : "unreachable";
@@ -252,6 +308,8 @@ export interface WebOptions {
   signal?: AbortSignal;
   most?: number;
   wait?: number;
+  /** Where an answer holds less than `most`: a larger file is passed on in parts. */
+  wholes?: ReturnType<typeof wholeFiles>;
 }
 
 /**
@@ -260,7 +318,7 @@ export interface WebOptions {
  */
 export const readWeb = async (
   uri: string,
-  { fetch, signal, most = MOST_WEB_BYTES, wait = WEB_WAIT }: WebOptions,
+  { fetch, signal, most = MOST_WEB_BYTES, wait = WEB_WAIT, wholes }: WebOptions,
 ): Promise<ReadResourceResult> => {
   const answered = (
     answer: WebAnswer,
@@ -274,12 +332,36 @@ export const readWeb = async (
     ],
   });
 
+  /** A part of a file that came whole, as a site that gives parts answers with one. */
+  const partIn = (
+    { type, bytes, ...where }: WholeFile,
+    [from, last]: WebRange,
+  ) => {
+    const part = bytes.subarray(from, last + 1);
+    return part.byteLength
+      ? answered(
+          {
+            status: 206,
+            bytes: part.byteLength,
+            from,
+            of: bytes.byteLength,
+            ...where,
+          },
+          { type, bytes: part },
+        )
+      : answered({ status: 416, bytes: 0 });
+  };
+
   const request = webRequestOf(uri);
   if (!request) return answered({ refused: "address" });
   const { range } = request;
   // A part is no larger than an answer: more is asked for in more parts.
-  if (range && range[1] - range[0] + 1 > most)
+  if (range && range[1] - range[0] + 1 > (wholes?.holds ?? most))
     return answered({ refused: "large" });
+  /** The file itself, whichever part of it is asked for. */
+  const file = webUri({ ...request, range: undefined });
+  const kept = range && wholes?.take(file);
+  if (kept) return partIn(kept, range);
   const headers = {
     ...(request.accept && { accept: request.accept }),
     ...(range && { range: `bytes=${range[0]}-${range[1]}` }),
@@ -299,12 +381,17 @@ export const readWeb = async (
       ...(Object.keys(headers).length > 0 && { headers }),
       signal: controller.signal,
     });
-    // A server that takes no range answers with the whole file, which may be too much.
+    // A server that takes no range answers with the whole file, which may be too much,
+    // or more than one answer holds: then only the part asked for is passed on.
     // What is judged a page is the answer read, where a redirect led the read too, and
     // a part asked for, or answered, is judged by its type alone.
+    /*
+     * A whole file is answered whole only where the connection holds it: a larger one is
+     * refused as such, and the app asks for it again in parts (`inParts`).
+     */
     const bytes = await bytesOf(
       response,
-      most,
+      wholes && !range ? Math.min(most, wholes.holds) : most,
       Boolean(range) || response.status === 206,
     );
     if (bytes === "large") return answered({ refused: "large" });
@@ -314,6 +401,16 @@ export const readWeb = async (
           ? { refused: "page" }
           : { status: response.status, bytes: 0, ...againOf(response) },
       );
+    if (range && wholes && bytes.byteLength > wholes.holds) {
+      if (response.status !== 200) return answered({ refused: "large" });
+      const whole = {
+        type: typeOf(response),
+        bytes,
+        ...movedTo(response, request.address),
+      };
+      wholes.keep(file, whole);
+      return partIn(whole, range);
+    }
     return answered(
       {
         status: response.status,

@@ -293,7 +293,10 @@ const RANGE = /^bytes=\d{1,15}-\d{1,15}$/;
  * for the types its caller names, where it names any, as the viewer app does for what
  * Clover asks for (`web.ts`): a publisher that answers by type then answers as it would
  * have to Clover on a page. And for the part of a file its caller names, as the app
- * does for a `Video` or a `Sound`: the file's own bytes then, never a packed copy's.
+ * does for a `Video` or a `Sound`: the file's own bytes then, never a packed copy's. And
+ * as a page of the site its caller names (`origin`), to learn what a site lets another
+ * read (`closed.ts`): some say it only to a request that names one, as Wellcome
+ * Collection's does.
  */
 const ask = (
   url: URL,
@@ -301,6 +304,7 @@ const ask = (
   signal: AbortSignal | undefined,
   accept: string | undefined,
   range: string | undefined,
+  origin: string | undefined,
 ) =>
   new Promise<IncomingMessage>((answered, failed) => {
     const { request } = url.protocol === "https:" ? https : http;
@@ -308,6 +312,7 @@ const ask = (
       ...HEADERS,
       ...(accept && { accept }),
       ...(range && { range, "accept-encoding": "identity" }),
+      ...(origin && { origin }),
     };
     request(url, { agent: false, headers, lookup, signal }, answered)
       .on("error", failed)
@@ -390,12 +395,13 @@ export const guardedFetch = ({
   const allowed = new Set(allow);
   return async (input, init) => {
     let url = new URL(input instanceof Request ? input.url : `${input}`);
-    // Of what a caller sends with a request, only the types it takes are sent on, and
-    // which part of a file it asks for.
+    // Of what a caller sends with a request, only the types it takes are sent on, which
+    // part of a file it asks for, and the site a page that asks would be on.
     const sent = new Headers(init?.headers);
     const accept = sent.get("accept") ?? undefined;
     const part = sent.get("range") ?? "";
     const range = RANGE.test(part) ? part : undefined;
+    const origin = sent.get("origin") ?? undefined;
     for (let followed = 0; ; followed += 1) {
       const answer = await ask(
         url,
@@ -403,6 +409,7 @@ export const guardedFetch = ({
         init?.signal ?? undefined,
         accept,
         range,
+        origin,
       );
       const location = REDIRECTS.has(answer.statusCode ?? 0)
         ? answer.headers.location

@@ -455,7 +455,7 @@ export function composeGuide({ tools = true }: { tools?: boolean } = {}) {
     "",
     `Each part's page lists its props, in both flavors. Composing, ${markdownUrl("/docs/composing")}, gives the \`Root\`'s props, and the Glossary, ${markdownUrl("/docs/composing/glossary")}, names every part. What only code gives a part, a renderer or a callback, is a prop in React, and in HTML a property of its element or an event it sends (\`clover-canvas-change\`): Helpers, ${markdownUrl("/docs/composing/helpers")}, lists the events and the hooks, and Customizing, ${markdownUrl("/docs/composing/customizing")}, covers the Panel's sections, panes and components of your own.${tools ? " In the user's browser, the tools below check a layout and write its code." : ""}`,
     "",
-    "To compare resources, give each a `Root` of its own, side by side: each loads, moves and zooms apart from the others. Title each with a `Label` as a heading, so one is told from the next.",
+    "To compare resources, give each a `Root` of its own, side by side: each loads, moves and zooms apart from the others. Title each with a `Label` as a heading, so one is told from the next. Over them all, put a heading of your own that says what they are together, and with each, in a `Value`, a line that says why it is there.",
     "",
     ...written(COMPARED),
   ];

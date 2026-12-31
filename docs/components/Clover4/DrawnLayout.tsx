@@ -35,7 +35,12 @@ import {
   isAccented,
   lookRules,
 } from "docs/lib/compose/stylesheet";
-import { BESIDE } from "docs/lib/compose/write";
+import {
+  besideOf,
+  eachOf,
+  lineUnder,
+  titleOver,
+} from "docs/lib/compose/several";
 import { loadMapWorker } from "docs/lib/map-worker";
 import { MOCK_SEARCH } from "docs/lib/mock-search";
 
@@ -235,36 +240,48 @@ function useLook(layout: Layout) {
   }, [styling, dark, lit, own, inset, accented, viewer]);
 }
 
-/** Whether what is drawn is one of several, whose look is worn around them all. */
-const InSeveral = createContext(false);
+/** Which of several what is drawn is, whose look is worn around them all: none, by itself. */
+const InSeveral = createContext<number | null>(null);
 
 /**
  * Several side by side, as their code lays them out (`treeOf`), each child a `DrawnLayout`
- * in a box of its own, on one ground where they have a look. Where each is numbered by its
- * place (`names`), the box shows it, over what the layout has.
+ * in a box of its own, on one ground where they have a look, under the title over them all.
+ * Where each is numbered by its place (`names`), the box shows it, over what the layout has.
  */
 export function Beside({
   layout,
+  loaded: { clover },
   names,
   children,
 }: {
   layout: Layout;
+  loaded: Loaded;
   names?: readonly string[];
   children: React.ReactNode;
 }) {
   const look = useLook(layout);
   const rows = useMemo(() => inRows(spaced(layout)), [layout]);
+  const { props: over, children: [title] = [] } = titleOver(layout) ?? {};
+  const Title = clover.Label as Component;
   return (
-    <InSeveral.Provider value={true}>
+    <>
       {look?.sheets}
-      <div className={look?.props.className} style={BESIDE}>
+      <div
+        className={look?.props.className}
+        style={besideOf(Children.count(children))}
+      >
+        {title && (
+          <div {...(over as React.HTMLAttributes<HTMLElement>)}>
+            <Title {...title.props} />
+          </div>
+        )}
         {Children.map(children, (child, index) => (
           <div data-number={names?.[index]} style={rows ? ROWS : undefined}>
-            {child}
+            <InSeveral.Provider value={index}>{child}</InSeveral.Provider>
           </div>
         ))}
       </div>
-    </InSeveral.Provider>
+    </>
   );
 }
 
@@ -302,19 +319,26 @@ export function DrawnLayout({
   viewerStyle?: React.CSSProperties;
 }) {
   const { clover, templates, Map, request } = loaded;
+  const several = useContext(InSeveral);
   // Spaced as its code is written (`write.ts`), its words set by the same sheet.
-  const layout = useMemo(() => spaced(asked), [asked]);
+  const layout = useMemo(
+    () => spaced(several === null ? asked : eachOf(asked, several)),
+    [asked, several],
+  );
   const { propsOf, toggledId } = useHeld(layout);
   const own = useLook(layout);
-  const several = useContext(InSeveral);
-  const look = several
-    ? own && { props: { ...own.props, className: undefined }, sheets: null }
-    : own;
+  const look =
+    several !== null
+      ? own && { props: { ...own.props, className: undefined }, sheets: null }
+      : own;
 
   if (isViewer(layout)) {
     const Viewer = clover.default as Component;
     const name = layout.viewer.template;
     const viewer = asReact("clover-viewer", layout.viewer.props);
+    // What is said of it, where it is one of several: a Viewer holds none of it.
+    const line = several === null ? undefined : lineUnder(asked, several);
+    const Line = clover.Value as Component;
     return (
       <>
         {look?.sheets}
@@ -329,6 +353,11 @@ export function DrawnLayout({
           {...classed(viewer, look?.props.className)}
           {...(label && { "aria-label": label })}
         />
+        {line && (
+          <div {...(line.props as React.HTMLAttributes<HTMLElement>)}>
+            <Line {...line.children?.[0].props} />
+          </div>
+        )}
       </>
     );
   }

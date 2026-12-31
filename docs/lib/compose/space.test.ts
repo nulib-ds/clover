@@ -12,6 +12,12 @@ import {
 } from "./layout";
 import { SPACES, between, hasBox, inRows, spaced } from "./space";
 
+import {
+  UNDER_BOX_CLASS,
+  UNDER_CLASS,
+  UNDER_INSET_CLASS,
+} from "../../../packages/clover/mcp/src/sheet";
+
 /** A column of parts, a space between each, or none. */
 const column = (space?: "s" | "m" | "l") => ({
   display: "flex",
@@ -62,6 +68,13 @@ const pane = (
 });
 /** What the view's pane takes, where neither pane says how wide it is. */
 const LEADS = { min: VIEW_LEAST };
+/** What a pane of words beside the view takes, which goes under it on a phone. */
+const UNDER = { className: UNDER_INSET_CLASS, float: "never" };
+/** And one that scrolls beside it, as tall as it, which has a height of its own there. */
+const UNDER_BOXED = {
+  ...UNDER,
+  className: `${UNDER_INSET_CLASS} ${UNDER_BOX_CLASS}`,
+};
 const split = (...children: LayoutNode[]): LayoutNode => ({
   part: "Split",
   children,
@@ -446,6 +459,7 @@ describe("spaced", () => {
     expect(propsAt(after, 0, 0)).toEqual(LEADS);
     expect(propsAt(after, 0, 2)).toEqual({
       ...SIDE_SHARE,
+      ...UNDER,
       style: { paddingInlineStart: "var(--clover-inset)" },
     });
     const before = spaced({ parts: [split(words, HANDLE, pane([body]))] });
@@ -458,6 +472,7 @@ describe("spaced", () => {
       parts: [split(pane([body]), HANDLE, words, HANDLE, words, pane([]))],
     });
     expect(propsAt(three, 0, 2)).toEqual({
+      ...UNDER,
       style: { paddingInline: "var(--clover-inset)" },
     });
     expect(propsAt(three, 0, 5)).toBeUndefined();
@@ -496,7 +511,8 @@ describe("spaced", () => {
       expect(one.props ?? {}).toEqual(a ?? {});
       const { style, ...rest } = other.props ?? {};
       expect(style).toBeDefined();
-      expect(rest).toEqual(b ?? {});
+      // One that says how it floats is left to, at every width.
+      expect(rest).toEqual({ ...(b && "float" in b ? {} : UNDER), ...b });
     }
     const [words] = given(undefined, undefined, pane([title]));
     expect(words.props).not.toHaveProperty("min");
@@ -526,6 +542,7 @@ describe("spaced", () => {
     });
     expect(propsAt(list, 0, 2)).toEqual({
       ...SIDE_SHARE,
+      ...UNDER_BOXED,
       style: {
         contain: "size",
         overflowY: "auto",
@@ -601,6 +618,7 @@ describe("spaced", () => {
     const whole = { ...scrolls, "--clover-summary-lines": "none" };
     const named = {
       ...SIDE_SHARE,
+      ...UNDER_BOXED,
       role: "group",
       "aria-label": "Details",
       tabIndex: 0,
@@ -617,11 +635,13 @@ describe("spaced", () => {
     // A list's own entries take focus, so its pane needs none.
     expect(beside(part("Annotations"), summary)).toEqual({
       ...SIDE_SHARE,
+      ...UNDER_BOXED,
       style: whole,
     });
     // A few words are as tall as they are.
     expect(beside(title, summary)).toEqual({
       ...SIDE_SHARE,
+      ...UNDER,
       style: { paddingInlineStart: "var(--clover-inset)" },
     });
   });
@@ -805,7 +825,17 @@ describe("spaced", () => {
         ),
       ],
     };
-    expect(spaced(own)).toEqual(own);
+    // All but where its words go on a phone, which is no space of its own.
+    expect(spaced(own)).toEqual({
+      ...own,
+      parts: own.parts.with(-1, {
+        ...split(
+          pane([body], { size: "50%" }),
+          pane([summary], { float: "never", style: { padding: 0 } }),
+        ),
+        props: { className: UNDER_CLASS },
+      }),
+    });
     // A pane's own padding is its inset, and what it holds is spaced in it.
     const padded = split(
       pane([body]),
@@ -814,6 +844,7 @@ describe("spaced", () => {
     expect(laid({ parts: [padded] }).parts[0].children![1]).toEqual(
       pane([group("s", title, summary)], {
         ...SIDE_SHARE,
+        float: "never",
         style: { padding: "2rem" },
       }),
     );

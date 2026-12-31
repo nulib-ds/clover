@@ -11,7 +11,35 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- **Works side by side have a title and a line about each, in Clover MCP.** Give
+  `clover_preview_layout`, or a layout of several `resources`, a `title` ("Homer's women by
+  the sea") and `context`, a list with a line for each: who made it, when, and why it is
+  there. The title is the heading over them, a page's `h1` when exported, and each line is
+  under its picture. Places to `compare` take both, and so does a gallery of more than four.
+  Until now a title for two to four was left out.
+- **An assistant knows what is on screen.** Clover MCP's app tells it which Canvas is in
+  view and which page it faces in a book, the region or the time, the annotation picked, and
+  how many results a search found or that it found none. "Read me this page" and "what is
+  this?" have an answer. The page Clover's MCP server loads in a conversation is 2 kB
+  larger, 1,133 kB, and its budget 1,134,000 B (`mcp/build/size-budget.json`).
+- **An export says which site would refuse its page.** `clover_export_layout` asks each
+  resource's site whether another site's page may read it, and names one that says no. A
+  page over it opened on "Error loading resource." with nothing to warn you.
+
 ### Changed
+
+- **On a phone, a layout from Clover's tools has its words under the picture.** The
+  annotations, a search's results, the contents, a transcript, the record and its credit
+  were behind the panel's button. They are under the picture now where the two do not fit
+  side by side, a long list in a box that scrolls. It is in the stylesheet of the layouts
+  `clover_preview_layout`, `clover_compose_layout` and `clover_export_layout` write; `Split`
+  itself is unchanged. To keep a pane behind its button, give its `SplitPane` a `float` of
+  `auto`.
+- **`clover_export_layout` writes no page or code with no resource named.** It wrote them
+  over the sample book from Clover's docs, without saying so. Give the layout its `resource`
+  or `resources`: an assistant that showed one as JSON puts it back first.
 
 - **An annotation's text over a Canvas matches the buttons there.** Its popover, at the
   annotation's box or at its mark on a recording's seek bar, is on the controls' own fill
@@ -32,6 +60,9 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A picture from a site with no CORS header has an empty `alt`.** The Canvas shows one in
+  an `img` of its own, which had no `alt`, so a screen reader could read its file's name
+  after the view's own (WCAG 1.1.1). Nothing to change.
 - **A film's captions stay clear of the labels over its seek bar.** Pointed at or pressed,
   an annotation's mark on the seek bar opened its label over the captions, and over the
   very words it repeats (nulib-ds/clover#573). The captions stay above it now, as they do
@@ -60,6 +91,17 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and some have no annotation, the answer says which, so that the assistant can say why each
   is there. A `layout`, a template or the Viewer asked for by name is shown as before.
   Nothing to change.
+- **A large file no longer ends Clover MCP's connection.** Over stdio, as in Claude Desktop
+  and Claude Code, a photograph of more than about 7.8 MB closed it, and every tool failed
+  until a restart. A 3D model of more than 16 MB could not be shown anywhere. A
+  file of up to 64 MB comes in parts now. Nothing to change.
+- **Clover MCP says what it cannot do.** `clover_suggest_layout` answered that a need was
+  handled when Clover has nothing for it (visitors annotating a work, saving annotations,
+  slower playback) or when the work has none of what was asked for (a map, where it names no
+  place). The first is under `unknown` and the second under `unmet`, each with why, and the
+  layout leaves out a part with nothing to show.
+- **The controls no longer cover works side by side.** In a layout Clover MCP fits to two to
+  four, each picture has one button that opens them, and each its credit under it.
 
 ## [4.18.1] - 2026-12-28
 

@@ -588,7 +588,7 @@ export const CAPABILITIES = {
     group: "research",
   },
   compare: {
-    says: "Comparing: resources side by side, each in a Root of its own, moved and zoomed apart; Canvases painted side by side in one view; one image of a Choice at a time (an X-ray, then the natural light); and annotation sets shown or hidden over the view.",
+    says: "Comparing: resources side by side, each in a Root of its own, moved and zoomed apart, under one title (`title`), a line about each (`context`); Canvases painted side by side in one view; one image of a Choice at a time (an X-ray, then the natural light); and annotation sets shown or hidden over the view.",
     words: [
       "comparison",
       "comparing",
@@ -1032,7 +1032,7 @@ export const CAPABILITIES = {
     resource: "paged",
   },
   panes: {
-    says: "Panes side by side, resized by drag or keyboard, a pane shown and hidden by its toggle (a PanelToggle naming it) or shut by dragging its handle; a pane that doesn't fit floats over the others, opened by its toggle.",
+    says: "Panes side by side, resized by drag or keyboard, a pane shown and hidden by its toggle (a PanelToggle naming it) or shut by dragging its handle; a pane that doesn't fit floats over the others, opened by its toggle, but one of words, in a layout written here, goes under the view.",
     words: ["split", "side by side", "resizable", "floating", "responsive"],
     passing: ["columns", "drawer"],
     parts: ["Split", "SplitPane", "SplitHandle"],
@@ -1446,12 +1446,66 @@ const TOLD = ["comments", "memory", "story", "message", "feedback"] as const;
 const THEIRS = ["add their", "add your", "share their", "share your"] as const;
 
 /**
+ * Who a page would let annotate. "Annotate the painting" is for the assistant to do, with
+ * the preview's `annotations`; "visitors annotate the painting" is for a page to take in.
+ */
+const WRITERS = [
+  "visitors",
+  "students",
+  "people",
+  "readers",
+  "users",
+  "anyone",
+  "everyone",
+  "the public",
+  "my class",
+] as const;
+
+/**
  * What a page is asked for that Clover has nothing for, where one of Clover's own words
  * would answer for it (2026-12-21: "a timeline of the strike" came back as the Timeline
  * that plays a recording). Each says so, and what the page does in its place. What holds
  * none of Clover's words ("a quiz") needs no entry, as nothing matches it.
  */
 export const BEYOND = {
+  annotating: {
+    says: "Clover shows annotations, and gives nobody a way to write or save them. The page, or an annotation editor, makes them; given to Clover, they show on the view and in a list.",
+    words: [
+      "annotation editor",
+      "annotation tool",
+      "annotation tools",
+      ...WRITERS.flatMap((who) => [
+        `${who} annotate`,
+        `${who} can annotate`,
+        `${who} to annotate`,
+      ]),
+    ],
+    together: [
+      {
+        say: ["annotation", "annotations"],
+        with: [
+          "save",
+          "saves",
+          "write",
+          "edit",
+          "create",
+          "creating",
+          "make",
+          ...THEIRS,
+        ],
+      },
+    ],
+  },
+  speed: {
+    says: "Clover plays a recording at its own speed, with no slower or faster playback. An annotation can mark a passage by its time, to go back to and hear again.",
+    words: ["playback speed", "playback rate", "slow motion"],
+    together: [
+      {
+        say: ["slower", "faster", "slowly", "speed", "slow"],
+        with: ["play", "plays", "playing", "playback", "listen", "watch"],
+      },
+    ],
+  },
   chronology: {
     says: "Clover has no timeline of events: its Timeline plays a recording. The page sets out the dates, and Clover shows the letter, photograph, or film each one is about.",
     words: ["chronology", "key dates"],

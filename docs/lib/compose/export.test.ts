@@ -12,6 +12,7 @@ import {
   EXPORT_FORMATS,
   type Exported,
   type ExportedFile,
+  NO_WORK,
   exportLayout,
 } from "./export";
 import { STYLESHEET } from "./stylesheet";
@@ -258,6 +259,67 @@ describe("exportLayout", () => {
       expect(
         rulesOf({ resource: FILM, root: { style: { background } }, parts }),
       ).not.toContain("background");
+  });
+
+  it("is refused with no work named, as the files would show the docs' sample book", () => {
+    const parts = [{ part: "Label", props: { as: "h1" } }, { part: "Body" }];
+    for (const layout of [{ parts }, { viewer: { template: "Document" } }])
+      for (const formats of [undefined, ["html"], ["react"], ["html", "json"]])
+        expect(
+          exportLayout({ ...layout, title: "The Pagoda Jewels", formats }),
+        ).toMatchObject({
+          ok: false,
+          issues: expect.arrayContaining([NO_WORK]),
+        });
+    // The layout's own file is written: it says the layout as it is, for its work to come.
+    expect(
+      exported({ parts, title: "The Pagoda Jewels", formats: ["json"] }).files,
+    ).toHaveLength(1);
+    // And one whose parts each name their own has its work.
+    const canvas = { iiifContent: FILM, label: "A film" };
+    expect(
+      exportLayout({
+        root: false,
+        parts: [{ part: "Canvas", props: canvas }],
+        title: "A film",
+      }).ok,
+    ).toBe(true);
+  });
+
+  it("says to open a page once where it will be, where it reads its work as it opens", () => {
+    const about = (resource: unknown) =>
+      fileOf(
+        exported({ resource, viewer: {}, title: "A film", formats: ["html"] }),
+        "index.html",
+      ).about;
+    expect(about(FILM)).toMatch(
+      /Open it once where it will be: it says "Error loading resource\." if /,
+    );
+    // One given whole is in the page itself, but for what it only names: a member of a
+    // Collection, and the work annotations are on.
+    expect(about(MADE)).not.toMatch(/Open it once/);
+    const members = [{ id: FILM, type: "Manifest", label: { en: ["A film"] } }];
+    expect(about({ id: "urn:a", type: "Collection", items: members })).toMatch(
+      /Open it once/,
+    );
+  });
+
+  it("titles several together, each under that with the line about it", () => {
+    const layout = {
+      resources: [FILM, SERIES],
+      context: ["The film, of 1959.", null],
+      parts: [{ part: "Label", props: { as: "h2" } }, { part: "Body" }],
+    };
+    const title = "A town, on film and in prints";
+    const files = exported({ ...layout, title });
+    const html = fileOf(files, "index.html").content;
+    expect(html).toContain(`<title>${title}</title>`);
+    expect(html).toContain(`<clover-label as="h1" label="${title}">`);
+    expect(html.match(/<clover-label as="h2">/g)).toHaveLength(2);
+    expect(html).toContain('<clover-value as="p" value="The film, of 1959."');
+    // The level is the page's: the layout's file holds what was asked for.
+    const saved = JSON.parse(fileOf(files, "clover-layout.json").content);
+    expect(saved).toEqual({ ...layout, title });
   });
 
   it("writes no page without a title that says what it shows (WCAG 2.4.2)", () => {

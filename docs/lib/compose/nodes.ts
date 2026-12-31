@@ -223,6 +223,32 @@ export const READ: ReadonlySet<Kind> = new Set<Kind>([
   "links",
 ]);
 
+/** Whether a node is there to read through: Clover's lists, or a record's words. */
+export const read = once((node): boolean =>
+  "part" in node && node.part !== "ReadMore"
+    ? LISTS.has(node.part) || READ.has(KINDS[node.part])
+    : Boolean(node.children?.length && node.children.every(read)),
+);
+
+/**
+ * The panes of a Split that go under its view where they do not fit beside it: those after
+ * it that are there to read, and do not say how they float (`splitApart`, `space.ts`).
+ * Pictures to pick from, before the view or after it, and a Map, are as the Split has them.
+ */
+export const readUnder = (panes: readonly PartNode[]): readonly PartNode[] => {
+  const view = panes.findIndex(holdsView);
+  return view < 0
+    ? []
+    : panes
+        .slice(view + 1)
+        .filter(
+          ({ props, children = [] }) =>
+            props?.float === undefined &&
+            children.length > 0 &&
+            children.every(read),
+        );
+};
+
 interface Related {
   kind: Kind;
   /**

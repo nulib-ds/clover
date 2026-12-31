@@ -43,6 +43,7 @@ import {
   type DisplayedWork,
   type DisplaySource,
 } from "./displayed";
+import { type PlaceTracker, pickedIn, trackPlace } from "./place";
 import { LOADS_ALONE, buildView, viewIn } from "./elements";
 import { buildFiles, filesIn, type ListedFile, savedAs } from "./files";
 import {
@@ -439,6 +440,9 @@ type ViewerElement = HTMLElement & {
   options?: Record<string, unknown> | null;
 };
 
+/** How long a place holds still before the assistant is told of it, in ms. */
+const PLACE_SETTLES = 700;
+
 /**
  * A Root or a Viewer on the page, or a part that loads by itself: what it shows, as its
  * own tracker follows it.
@@ -451,6 +455,8 @@ interface Shown {
   failed: boolean;
   /** The origin of the first address it asked for: where what it was given is. */
   asked: string | null;
+  /** Where someone is in it, which the assistant is told as it changes. */
+  place: PlaceTracker;
   /** Stop following it, once another result takes its place. */
   stop: () => void;
 }
@@ -1013,11 +1019,23 @@ export const start = async (
     ]
       .filter(Boolean)
       .join(" ");
+    // Where someone is in each: which it is, where there are several.
+    const places = shown.flatMap(({ place, displayed }, at) => {
+      const said = displayed ? place.said() : "";
+      return !said
+        ? []
+        : [
+            shown.length > 1
+              ? `In ${at + 1} of ${shown.length}: ${said}`
+              : said,
+          ];
+    });
     const text = works.length
       ? [
           works.length === 1
             ? describeDisplayed(works[0])
             : describeSeveral(works),
+          ...places,
           ...(could ? [could] : []),
         ].join("\n\n")
       : could;
@@ -1216,6 +1234,16 @@ export const start = async (
     files.clear();
   };
 
+  /*
+   * A place changes many times a second as someone moves, and the assistant is told of it
+   * once it has settled.
+   */
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  const settle = () => {
+    clearTimeout(settling);
+    settling = setTimeout(publish, PLACE_SETTLES);
+  };
+
   /**
    * A Root or a Viewer, followed: its requests kept, and what Clover says of it heard. A
    * part that loads by itself (`LOADS_ALONE`) is followed the same way, and sends no word
@@ -1226,15 +1254,21 @@ export const start = async (
    * (`NOT_LOADED`).
    */
   const follows = (element: ViewerElement): Shown => {
+    const place = trackPlace(settle, () => pickedIn(element));
     const entry: Shown = {
       element,
       displayed: null,
       failed: false,
       asked: null,
-      tracker: trackDisplayed((next) => {
-        entry.displayed = next;
-        publish();
-      }, loads.fetch),
+      place,
+      tracker: trackDisplayed(
+        (next) => {
+          entry.displayed = next;
+          publish();
+        },
+        loads.fetch,
+        place.reads,
+      ),
       stop: () => undefined,
     };
     const { tracker } = entry;
@@ -1247,7 +1281,16 @@ export const start = async (
       publish();
     };
     // The Gallery's grid, or a cell opened in its lightbox.
-    const leave = followGallery(element, tracker);
+    const left = followGallery(element, tracker);
+    const picks = new MutationObserver(place.picks);
+    picks.observe(element, {
+      attributeFilter: ["data-selected"],
+      subtree: true,
+    });
+    const leave = () => {
+      picks.disconnect();
+      left();
+    };
     entry.stop = leave;
     const alone = LOADS_ALONE[element.localName];
     const unsaid = alone && NOT_LOADED[element.localName];
@@ -1298,7 +1341,11 @@ export const start = async (
     };
     if (alone === "options") element.options = { ...element.options, request };
     else element.request = request;
+    element.addEventListener("clover-search-change", (event) =>
+      place.searches(asRecord((event as CustomEvent).detail)?.query),
+    );
     element.addEventListener("clover-content-state-change", (event) => {
+      place.at((event as CustomEvent).detail);
       const id = manifestIdFromContentState((event as CustomEvent).detail);
       if (id) tracker.shows(id);
     });
@@ -1376,8 +1423,9 @@ export const start = async (
     for (const element of plain) element.setAttribute("data-plain", "");
     shown = [...roots, ...alone].map((each) => follows(each as ViewerElement));
     // A resource given whole, as JSON, Clover asks for nothing of: each is told of it here.
-    for (const { element, tracker } of shown) {
+    for (const { element, tracker, place } of shown) {
       const content = givenTo(element);
+      place.reset(content || undefined);
       tracker.reset(content || undefined);
       if (element.localName === "clover-items" && !originOf(content))
         tracker.status("ready");
@@ -1542,6 +1590,7 @@ export const start = async (
     if (!viewer || onPage[0] !== viewer) viewer = mount();
     shown[0].failed = false;
     shown[0].asked = null;
+    shown[0].place.reset(content);
     shown[0].tracker.reset(content);
     viewer.iiifContent = content;
   };

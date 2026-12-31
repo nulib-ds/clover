@@ -15,7 +15,7 @@ A good layout answers three questions before anyone reads a word: what is this, 
 
 ## Put the parts in order
 
-1. `Label`, once and first, over everything else, a `Split` too: in the second pane, a phone hides it. It is the page's one large thing.
+1. `Label`, once and first, over everything else, a `Split` too: in the second pane, a phone puts it under the picture. It is the page's one large thing.
 2. `Summary`, where a sentence or two under the title helps.
 3. `Body`, the view. It takes the most room.
 4. `Items` under the Body, where the work has more than one Canvas. Without it, no one can reach the second page. Its `layout` as `pager` is one row tall.
@@ -72,7 +72,7 @@ A record or a list under the picture takes the picture out of sight as you read.
 }
 ```
 
-Give a `size` to the second pane alone, so the picture keeps the larger share. The `PanelToggle`, a button over the picture, shows and hides the pane whose `id` it `controls`. On a phone, the pane waits behind it. `Annotations`, `Contents`, `Search` or `Transcript` goes there in the same way, and two or more of them in one `Panel`, named in its `sections`.
+Give a `size` to the second pane alone, so the picture keeps the larger share. The `PanelToggle`, a button over the picture, shows and hides the pane whose `id` it `controls`. On a phone, the pane goes under the picture. `Annotations`, `Contents`, `Search` or `Transcript` goes there in the same way, and two or more of them in one `Panel`, named in its `sections`.
 
 **A page and its own words** are equals, read together line by line. Give the second pane `"size": "50%"`, `"min": "16rem"` and `"max": "40rem"`. It holds the `Transcript` where the page has a text file or OCR, and `Annotations` where a transcription or translation of it is annotated. By the preview's `needs`, "a book with its transcript side by side", Clover picks the right one.
 
@@ -93,13 +93,18 @@ Facts given so are a copy, and do not change with the record. Say so for a page 
 
 ## Set works side by side
 
-Give two to four `resources` and the parts once. Each work gets its own title, picture and facts, and the pictures start on one line:
+Give two to four `resources` and the parts once. Each work gets its own title, picture and facts, and the pictures start on one line. Say in `title` what they are together, the heading over them, and in `context` a line about each, in order: who made it, when, and why it is here:
 
 ```json
 {
   "resources": [
     "https://example.org/great-wave/manifest.json",
     "https://example.org/fine-wind/manifest.json"
+  ],
+  "title": "Hokusai's Fuji in storm and calm",
+  "context": [
+    "The storm: boats under a breaking wave, the mountain small behind them.",
+    "The calm: the mountain alone, red in the early light."
   ],
   "parts": [
     { "part": "Label", "props": { "as": "h2" } },
@@ -110,53 +115,9 @@ Give two to four `resources` and the parts once. Each work gets its own title, p
 }
 ```
 
-Where each needs facts or words of its own, leave the Root out, and give each a `section` in one grid, with its own `Canvas`. Its `Metadata` takes a `value`, as above:
+Where each needs facts of its own choosing too, leave the Root out, `"root": false`, and give each a `section` in one grid, with a `Label`, a `Canvas` by its `iiifContent`, a `Metadata` and a `RequiredStatement`, each with its own `value`.
 
-```json
-{
-  "root": false,
-  "parts": [
-    {
-      "element": "div",
-      "props": {
-        "style": {
-          "display": "grid",
-          "gridTemplateColumns": "repeat(auto-fit, minmax(min(100%, 19rem), 1fr))"
-        }
-      },
-      "children": [
-        {
-          "element": "section",
-          "children": [
-            {
-              "part": "Label",
-              "props": { "label": "The Great Wave off Kanagawa", "as": "h2" }
-            },
-            {
-              "part": "Canvas",
-              "props": {
-                "iiifContent": "https://example.org/great-wave/manifest.json",
-                "label": "The Great Wave off Kanagawa"
-              }
-            },
-            {
-              "part": "RequiredStatement",
-              "props": {
-                "value": {
-                  "label": { "en": ["Attribution"] },
-                  "value": { "en": ["Minneapolis Institute of Art"] }
-                }
-              }
-            }
-          ]
-        }
-      ]
-    }
-  ]
-}
-```
-
-To set two places in one work side by side, give `clover_preview_layout` its `compare`.
+`clover_preview_layout` takes both with `resources` and no layout, for more than four works too, and with `compare`, two places in one work side by side.
 
 ## Add words of the page's own
 

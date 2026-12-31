@@ -1218,7 +1218,7 @@ describe("checkLayout", () => {
     const AN_ELEMENT =
       "An element takes `element`, `props` (`id`, `className` and `style`) and `children`, and nothing else.";
     const A_LAYOUT =
-      "A layout takes `resource`, `resources`, `viewer`, `root`, `styling` and `parts`, and nothing else.";
+      "A layout takes `resource`, `resources`, `title`, `context`, `viewer`, `root`, `styling` and `parts`, and nothing else.";
     const BODY = { part: "Body" };
 
     it("reads a prop beside `props` as one of them, a style most of all, and says where it goes", () => {
@@ -1667,29 +1667,38 @@ describe("layoutSchema", () => {
     const TITLE = { part: "Label", props: { as: "h2" } };
     const SIDE = { size: "38.2%" };
     const at = "parts[0].children[2].children[0]";
-    expect(said([split(SIDE, [TITLE, { part: "Metadata" }])])).toEqual([at]);
+    // A strip of pictures waits behind its toggle there, and so does what is with it.
+    const STRIP = { part: "Items" };
+    expect(said([split(SIDE, [TITLE, STRIP])])).toEqual([at]);
     // The Label that would be made the heading, and one in a box of the page's own.
-    expect(said([split(SIDE, [{ part: "Label" }])])).toEqual([at]);
+    expect(said([split(SIDE, [{ part: "Label" }, STRIP])])).toEqual([at]);
     expect(
-      said([split(SIDE, [{ element: "header", children: [TITLE] }])]),
+      said([split(SIDE, [{ element: "header", children: [TITLE] }, STRIP])]),
     ).toEqual([`${at}.children[0]`]);
-    // A pane with a Panel floats too, and one told to at every width.
-    expect(
-      said([split({}, [TITLE, { part: "Panel", props: { layout: "tabs" } }])]),
-    ).toEqual([at]);
+    // A pane told to float at every width, or where it says.
     expect(said([split({ float: "always" }, [TITLE])])).toEqual([at]);
+    expect(said([split({ float: "30rem" }, [TITLE])])).toEqual([at]);
+    // A pane of words goes under the view, its title in sight (2026-12-30).
+    for (const words of [
+      [TITLE, { part: "Metadata" }],
+      [TITLE, { part: "Panel", props: { layout: "tabs" } }],
+      [{ element: "header", children: [TITLE] }],
+    ])
+      expect(said([split(SIDE, words)])).toEqual([]);
 
     // Over the Split, or over the view in its own pane, it is always in sight.
-    expect(said([TITLE, split(SIDE, [{ part: "Metadata" }])])).toEqual([]);
-    expect(said([split(SIDE, [{ part: "Metadata" }], [TITLE])])).toEqual([]);
+    expect(said([TITLE, split(SIDE, [STRIP])])).toEqual([]);
+    expect(said([split(SIDE, [STRIP], [TITLE])])).toEqual([]);
     // Another beside it is a title of what the pane holds.
-    expect(said([TITLE, split(SIDE, [TITLE])])).toEqual([]);
+    expect(said([TITLE, split(SIDE, [TITLE, STRIP])])).toEqual([]);
     // A pane that stays in the row shuts nothing.
-    expect(said([split({ ...SIDE, float: "never" }, [TITLE])])).toEqual([]);
-    expect(said([split({}, [TITLE])])).toEqual([]);
+    expect(said([split({ ...SIDE, float: "never" }, [TITLE, STRIP])])).toEqual(
+      [],
+    );
+    expect(said([split({}, [TITLE, STRIP])])).toEqual([]);
     // A caption is no title.
     expect(
-      said([split(SIDE, [{ part: "Label", props: { of: "canvas" } }])]),
+      said([split(SIDE, [{ part: "Label", props: { of: "canvas" } }, STRIP])]),
     ).toEqual([]);
   });
 

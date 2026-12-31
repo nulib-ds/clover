@@ -59,6 +59,31 @@ describe("loadImage", () => {
     }
   });
 
+  it("gives an image with no CORS header an empty alt, as its view has its name", async () => {
+    const image = document.createElement("img");
+    Object.defineProperty(image, "src", {
+      set: () => queueMicrotask(() => image.onload?.(new Event("load"))),
+    });
+    const { Image } = globalThis;
+    globalThis.Image = function () {
+      return image;
+    } as any;
+    try {
+      const loaded = await loadImage("https://no-cors.example.org/photo.jpg", {
+        request: {
+          fetch: async () => {
+            throw new TypeError("Failed to fetch");
+          },
+        },
+      });
+      // The picture itself, on the page: with none, a screen reader reads its file's name.
+      expect(loaded).toMatchObject({ kind: "element", source: image });
+      expect(image).toHaveAttribute("alt", "");
+    } finally {
+      globalThis.Image = Image;
+    }
+  });
+
   it("lets a refused tile's body go, so the browser closes its request", async () => {
     // A restricted image's tiles answer 403 (Northwestern's do, 2026-11-06).
     const response = new Response("Forbidden", { status: 403 });
