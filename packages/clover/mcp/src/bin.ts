@@ -11,6 +11,7 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { HTTP_FLAG, readCommand, type Started, USAGE } from "./cli";
 import { serveHttp, servingNote } from "./http";
 import { CLOVER_VERSION, createCloverServer, SERVER_NAME } from "./server";
+import { MOST_OVER_STDIO } from "./web";
 
 let started: Started | undefined;
 try {
@@ -47,7 +48,9 @@ if (started?.run === "help") {
   }
 } else if (started) {
   const { allow } = started;
-  serveStdio(() => createCloverServer({ allow }), { onerror });
+  serveStdio(() => createCloverServer({ allow, holds: MOST_OVER_STDIO }), {
+    onerror,
+  });
   // Started by hand, it would wait in silence for an agent that is not there.
   if (process.stdin.isTTY)
     console.error(

@@ -192,6 +192,9 @@ function loadElement(
     }
     const img = new Image();
     img.decoding = "async";
+    // Shown as it is where its site sends no CORS header. The view it is in has its name,
+    // and with no `alt` a screen reader reads its file's (WCAG 1.1.1).
+    img.alt = "";
     if (cors)
       img.crossOrigin = withCredentials ? "use-credentials" : "anonymous";
 

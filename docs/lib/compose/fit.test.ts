@@ -893,11 +893,15 @@ describe("fit", () => {
   it("boxes what is under each Body side by side, so the resources stay level", () => {
     const fitted = fit({ needs: ["tags"], structures: [PAGED, PAGED] });
     if (!fitted.ok || isViewer(fitted.layout)) throw new Error("no parts");
-    expect(fitted.layout.parts.at(-1)).toEqual({
-      element: "div",
-      props: { style: { maxHeight: BOX_MOST, overflowY: "auto" } },
-      children: [{ part: "Annotations" }],
-    });
+    expect(fitted.layout.parts.slice(-2)).toEqual([
+      {
+        element: "div",
+        props: { style: { maxHeight: BOX_MOST, overflowY: "auto" } },
+        children: [{ part: "Annotations" }],
+      },
+      // Each says whose it is, after what was asked for.
+      { part: "RequiredStatement" },
+    ]);
   });
 });
 

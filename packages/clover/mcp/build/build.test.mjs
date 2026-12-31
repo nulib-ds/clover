@@ -619,6 +619,7 @@ describe("the ready server, over stdio", () => {
       "resource",
       "resources",
       "title",
+      "context",
       "needs",
       "search",
       "layout",
@@ -1212,9 +1213,16 @@ describe("the ready server, over stdio", () => {
       assert.equal(compared.answer.ok, true);
       const [grid] = compared.view.elements;
       assert.equal(grid.tag, "div");
+      // Over them, their work's own label where the call gives no title: in the view alone.
+      const [over, ...cells] = grid.children;
+      const [{ tag, attrs: title }] = over.children;
+      assert.equal(tag, "clover-label");
+      assert.equal(title.as, "h2");
+      assert.ok(title.label);
+      assert.equal(compared.answer.layout.title, undefined);
       // Each view's Root named by its place, which its landmarks add to their names.
       assert.deepEqual(
-        grid.children.map((cell) => [
+        cells.map((cell) => [
           cell.attrs,
           cell.children[0].tag,
           cell.children[0].attrs["aria-label"],
@@ -1225,7 +1233,7 @@ describe("the ready server, over stdio", () => {
         ],
       );
       assert.deepEqual(
-        grid.children.map((cell) => {
+        cells.map((cell) => {
           const { source, selector } = stateOf(
             cell.children[0].attrs["iiif-content"],
           ).target;

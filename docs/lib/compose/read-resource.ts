@@ -65,7 +65,7 @@ export const MOST_SAMPLED = 3;
  */
 export class Refused extends Error {}
 
-const isWebAddress = (value: string) => {
+export const isWebAddress = (value: string) => {
   try {
     const { protocol, hostname } = new URL(value);
     return (protocol === "http:" || protocol === "https:") && hostname !== "";

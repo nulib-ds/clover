@@ -147,6 +147,8 @@ const addressOf = (input: RequestInfo | URL): string =>
 export const trackDisplayed = (
   onChange: (displayed: DisplayedWork | null) => void,
   fetcher: typeof fetch = (input, init) => fetch(input, init),
+  /** Told of each resource read, and the addresses that answered with it. */
+  onRead: (resource: unknown, addresses: string[]) => void = () => undefined,
 ): Displayed => {
   const manifests = new Map<string, IIIFResource>();
   let collections: IIIFResource[] = [];
@@ -274,6 +276,7 @@ export const trackDisplayed = (
         // A copy is read, so Clover has the answer as it came.
         const resource: unknown = await response.clone().json();
         if (resource && typeof resource === "object") {
+          onRead(resource, [addressOf(input), response.url]);
           keep(resource as IIIFResource, [addressOf(input), response.url]);
         }
       } catch {

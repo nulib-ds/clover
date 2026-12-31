@@ -2881,8 +2881,9 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   each its path, its media type, what it is (`about`) and its text (`export.ts`): a
   React component (`CloverLayout.jsx`) and web components for a page built with a
   bundler (`clover-layout.html`), each compose's code; a whole page that works by itself
-  (`index.html`), loading Clover by its exact release from jsDelivr, titled by `title`
-  (else "Clover", with a note), with the room around a layout of parts, more of it where
+  (`index.html`), loading Clover by its exact release from jsDelivr, titled by `title`, or
+  by its heading where the layout writes that itself, and not written without either
+  (`NO_TITLE`, 2026-12-30), with the room around a layout of parts, more of it where
   the window has more, and the ground a conversation shows it with (`pageOf`, `groundOf`;
   2026-12-21: until then a dark layout was a box on a white page), and as there, how its
   titles and words look and its look ("Layouts look as Clover's templates do", below), and
@@ -2906,7 +2907,10 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   the JSON files, once the answer is past `ANSWER_ROOM`, a Canvas a line, then without
   the resource's own file, which the layout's file holds already, a note saying so. Past
   `CONTENT_MOST` it fails, giving each file's size and the formats that fit when asked for
-  alone. Clover for MCP servers lists the files in the conversation, to download where the host saves files
+  alone. A page or code over no resource is refused (`NO_WORK`, 2026-12-30: each was
+  written over the docs' sample book, unsaid), and `index.html`'s `about` asks for it to be
+  opened once where it will be (`OPEN_ONCE`), as only a browser can tell that a work's own
+  site refuses a page. Clover for MCP servers lists the files in the conversation, to download where the host saves files
   (its `AGENTS.md`, "An export's files are listed in the viewer app"). All three are
   read-only, the first marked
   `untrustedContentHint`. `clover_preview_layout` draws a layout, or a capability over a
@@ -3015,12 +3019,16 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
 - Comparing is resources side by side (2026-12-06): a layout takes `resources`, two to
   four addresses (`MOST_BESIDE`: each loads apart, and a browser keeps only so many WebGL
   contexts), in place of `resource`, and is written once for each, in a Root or a Viewer
-  of its own, in a grid that stacks where the page is narrow (`BESIDE`, `write.ts`; WCAG
-  1.4.10), each moved and zoomed apart. `compare` in `capabilities.ts` says what else
+  of its own, in a grid that stacks where the page is narrow (`besideOf`, `several.ts`;
+  WCAG 1.4.10), as many columns as there are works and never a spare one, each moved and
+  zoomed apart. `compare` in `capabilities.ts` says what else
   comparing is in Clover (Canvases side by side in one view, a Choice's images, annotation
   sets shown or hidden) and names two samples (`resource` and `beside`, Hokusai's Great
   Wave and Fine Wind, Clear Morning, as Understory publishes them), which a preview of it
-  shows. Each is titled, so one is told from the next: side by side, two views read alike
+  shows. `title` is the heading over them, and `context` a line about each, under its view
+  (`several.ts`, 2026-12-30, after Mat's "I'd like more narrative context for these in the
+  future. why are these four slides here?"): a person sees what they are together, and why
+  each is there. Each is titled, so one is told from the next: side by side, two views read alike
   to assistive technology (each a figure, its controls named the same) until a heading
   tells them apart. A layout of several in Roots with no Label as a heading gets a note
   saying so with its code (`TITLE_EACH`, `layout.ts`); a preview gives its Label a heading
@@ -3066,7 +3074,9 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   AnnotationCollection is told by its first page, which its caller reads
   (`structureRead`). A Collection is the Gallery,
   whatever is asked of it. A need a resource cannot meet is said, never drawn as an
-  empty box, and one that what Clover reads only as it opens may meet (a Collection's
+  empty box, by `clover_suggest_layout` too, of any resource it reads (`unmet`, 2026-12-30:
+  until then it answered that a map was handled for a work with no place), and one that what
+  Clover reads only as it opens may meet (a Collection's
   members, the Manifests annotations are on) is said not to be known, never to be
   missing. One for words of the asker's own, a story's or an introduction's, is said to be
   theirs to write, with the part it goes in (`YOURS`; 2026-12-22), as no resource has them.
@@ -3076,8 +3086,12 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   2026-12-18) and arranges what it places the same way (`arrange.ts`): the title over a
   Split, the Body and Items as a pager in its first pane, what sits beside it in its
   second, the golden share of the width (38.2%, between 14rem and 24rem), scrolling in
-  itself and floating over the Body where the two do not
-  fit. That pane has a toggle among the Body's controls, and its handle dragged past
+  itself. Where the two do not fit, as on a phone, what is there to read goes under the
+  Body, a long list in a box that scrolls (`readUnder`, `nodes.ts` and `space.ts`;
+  2026-12-30: it was behind the toggle, with nothing on the page to say so). It is a rule
+  of the stylesheet these layouts come with, never of `Split`, which floats a pane that
+  does not fit or hides it, by Mat's decision of 2026-12-04, and a pane with a `float` of
+  its own is left to it. That pane has a toggle among the Body's controls, and its handle dragged past
   half its narrowest shuts it (Mat, 2026-12-12: "lean into building panes with visible
   toggles and ones that can be dragged to close using the split."): a `PanelToggle`
   naming the pane by its `id` (`toggleFor`), whose state React's code holds (`open`,
@@ -3147,7 +3161,7 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
     and a record's facts, which are rows; `s` a title and its summary, the page's own words
     and those beside them, a picture and its title, or a layout's own Previous, Position and
     Next, in one row under the view; `m` the view and its strip or its caption, the page's
-    own words under it among them, and a title or a summary and the facts under it; `l` one region and the next; `xl` one work and the next, side by side (`BESIDE`)
+    own words under it among them, and a title or a summary and the facts under it; `l` one region and the next; `xl` one work and the next, side by side (`besideOf`)
     or one under another, farther than anything of one is from the rest of it. Side by
     side, in a grid of the layout's own too, each view starts where the next does, however
     long the titles over them (`inTwoRows`, two rows of the grid around them, `subgrid`).
@@ -3242,8 +3256,8 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
     test holds it to what Chromium, Firefox and WebKit make of each) and one that cannot be
     told, a picture or a variable of the page's, said not to have been checked; and a list under the view or in a row beside it, which
     takes the view out of sight as it is read, with the Split to write (`listNote`,
-    `layout.ts`); and a title only in a pane beside the view, which a phone shuts until its
-    toggle is pressed (`TITLE_IN_PANE`). Each is a note with the code. Such colors were chosen for a page, which
+    `layout.ts`); and a title only in a pane that floats beside the view, which a phone
+    shuts until its toggle is pressed (`TITLE_IN_PANE`). Each is a note with the code. Such colors were chosen for a page, which
     is light: where they read there and not on a dark one, a conversation and the docs
     show the layout in light, whatever their theme (`readsInLight`).
 - What a page builds with Clover is answered with Clover, and with what is the page's

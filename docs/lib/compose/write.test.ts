@@ -5,14 +5,15 @@ import { codeLines, textOf } from "docs/lib/live-code";
 import { sideOf } from "./arrange";
 import { type LayoutNode, NO_WAY_ON, blankTiles, checkLayout } from "./layout";
 import {
-  BESIDE,
   COMPONENT,
   DEFAULT_RESOURCE,
+  SAMPLE_READ,
   codeAlone,
   compose,
   readied,
   treeOf,
 } from "./write";
+import { besideOf } from "docs/lib/compose/several";
 import { encodeContentState } from "../../../packages/clover/src/core/content-state";
 import { SPECS } from "../../../packages/clover/src/web-components/specs";
 
@@ -389,7 +390,7 @@ describe("compose", () => {
         "    <div",
         "      style={{",
         '        display: "grid",',
-        `        gridTemplateColumns: "${BESIDE.gridTemplateColumns}",`,
+        `        gridTemplateColumns: "${besideOf(2).gridTemplateColumns}",`,
         '        gap: "var(--clover-space-xl)",',
         "      }}",
         "    >",
@@ -439,14 +440,15 @@ describe("compose", () => {
       "html",
     ).code;
     expect(html).toContain(
-      `style="display: grid; grid-template-columns: ${BESIDE.gridTemplateColumns}; gap: ${BESIDE.gap}">`,
+      `style="display: grid; grid-template-columns: ${besideOf(2).gridTemplateColumns}; gap: ${besideOf(2).gap}">`,
     );
     expect(html.match(/<clover-viewer/g)).toHaveLength(2);
     expect(html).toContain(`iiif-content="${URL}"`);
     expect(html).toContain(`iiif-content="${OTHER}"`);
-    // A column never narrower than a phone's width, nor wider than its page (1.4.10).
-    expect(BESIDE.gridTemplateColumns).toBe(
-      "repeat(auto-fit, minmax(min(100%, 19rem), 1fr))",
+    // A column never narrower than a phone's width, nor wider than its page (1.4.10), and
+    // never more of them than there are resources, as the title is across them all.
+    expect(besideOf(2).gridTemplateColumns).toBe(
+      "repeat(auto-fit, minmax(min(100%, max(19rem, (100% - var(--clover-space-xl)) / 2 - 1px)), 1fr))",
     );
   });
 
@@ -491,7 +493,7 @@ describe("compose", () => {
         `      iiifContent="${URL}"`,
         '      className="clover-layout"',
         "    >",
-        "      <Clover.Split>",
+        '      <Clover.Split className="clover-under">',
         "        <Clover.SplitPane>",
         "          <Clover.Body>",
         "            <Clover.PanelToggle",
@@ -506,6 +508,8 @@ describe("compose", () => {
         '          id="side"',
         "          hidden={!open}",
         '          size="24rem"',
+        '          className="clover-under-inset clover-under-box"',
+        '          float="never"',
         "          style={{",
         '            contain: "size",',
         '            overflowY: "auto",',
@@ -526,7 +530,7 @@ describe("compose", () => {
       '<clover-body> <clover-panel-toggle controls="side"></clover-panel-toggle></clover-body>',
     );
     expect(flat(html.code)).toContain(
-      '<clover-split-pane id="side" size="24rem" style="contain: size; overflow-y: auto; padding-inline-start: var(--clover-inset)">',
+      '<clover-split-pane id="side" size="24rem" class="clover-under-inset clover-under-box" float="never" style="contain: size; overflow-y: auto; padding-inline-start: var(--clover-inset)">',
     );
     expect(html.code).not.toMatch(/open|hidden|useState/);
     // A preview's code, a statement elsewhere, is the component where it holds state.
@@ -1052,6 +1056,23 @@ describe("compose", () => {
       expect(alone).toContain("mine");
       expect(alone).toContain("--clover-space-s");
     }
+  });
+
+  it("says so where it reads the docs' sample, no work being named", () => {
+    const says = (input: unknown) =>
+      code(input).notes.filter(({ says }) => says === SAMPLE_READ).length;
+    expect(says({ parts: [{ part: "Body" }] })).toBe(1);
+    expect(says({ viewer: {} })).toBe(1);
+    expect(says({ resource: URL, parts: [{ part: "Body" }] })).toBe(0);
+    expect(says({ resources: [URL, OTHER], viewer: {} })).toBe(0);
+    // Each part reads one of its own, or the sample is what was asked for.
+    const canvas = (iiifContent: string) => ({
+      root: false,
+      parts: [{ part: "Canvas", props: { iiifContent, label: "A page" } }],
+    });
+    expect(says(canvas(CANVAS))).toBe(0);
+    expect(says(canvas(DEFAULT_RESOURCE))).toBe(0);
+    expect(says({ resource: DEFAULT_RESOURCE, viewer: {} })).toBe(0);
   });
 
   it("reads, with no resource, the book the docs' examples read", () => {

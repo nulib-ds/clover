@@ -36,10 +36,12 @@ import {
   marginsOf,
   named,
   once,
+  read,
   relatedOf,
   scrolls,
   sets,
   styleOf,
+  readUnder,
 } from "docs/lib/compose/nodes";
 import { boxFor, withRoom } from "docs/lib/compose/room";
 
@@ -53,6 +55,9 @@ import {
   STORY_CLASS,
   MARKED_RULES,
   ONE_COLOR_CLASS,
+  UNDER_CLASS,
+  UNDER_BOX_CLASS,
+  UNDER_INSET_CLASS,
 } from "../../../packages/clover/mcp/src/sheet";
 
 /**
@@ -94,7 +99,7 @@ import {
  *   - A box of words with a ground of its own keeps the region's inset inside its edges
  *     (`grounded`), where it is given no padding.
  *   - Columns are regions, `l` apart, and Items as a pager keeps its own room under the
- *     Body (`s`, `Pager.css`). Works side by side (`BESIDE`, `write.ts`), in a grid of the
+ *     Body (`s`, `Pager.css`). Works side by side (`besideOf`, `several.ts`), in a grid of the
  *     layout's own too, are `xl` apart, beside or under one another: farther than anything
  *     of one is from the rest of it. Each one's view starts where the next one's does
  *     (`inTwoRows`).
@@ -115,7 +120,7 @@ import {
 /**
  * Clover's spaces, as a layout writes them, from the nearest to the farthest: what `xs`
  * to `l` hold apart is `between`'s to say. `xl` is a whole layout's from the next, one
- * under another (`BESIDE`, `write.ts`), and `inset` a region's (what sits in a pane, from
+ * under another (`besideOf`, `several.ts`), and `inset` a region's (what sits in a pane, from
  * the pane beside it).
  */
 export const SPACES = {
@@ -519,13 +524,6 @@ const holds = (node: LayoutNode, name: string): boolean =>
   isPart(node, name) ||
   Boolean(node.children?.some((child) => holds(child, name)));
 
-/** Whether a node is there to read through: Clover's lists, or a record's words. */
-const read = once((node): boolean =>
-  "part" in node && node.part !== "ReadMore"
-    ? LISTS.has(node.part) || READ.has(KINDS[node.part])
-    : Boolean(node.children?.length && node.children.every(read)),
-);
-
 /** Whether a node runs on as long as a resource has it: a list, or a record's facts. */
 const runsOn = once((node): boolean =>
   "part" in node && node.part !== "ReadMore"
@@ -555,7 +553,7 @@ const STORY = 500;
  * be as tall as, once it is as tall as a list under a Body grows (`BOX_MOST`), so the bar
  * between two stays in reach.
  */
-const scrolling = (pane: LayoutNode, viewed: boolean): LayoutNode =>
+const scrolling = (pane: PartNode, viewed: boolean): PartNode =>
   heldBy(pane.props) ||
   !pane.children?.every(read) ||
   !(pane.children.some(runsOn) || ownWords(pane.children) > STORY)
@@ -666,6 +664,13 @@ function golden(panes: PartNode[]): PartNode[] {
  * A Split, each pane that holds parts, but the Body's, keeping the region's inset from
  * the panes beside it, on the side each is (`paddingInlineStart` after one,
  * `paddingInlineEnd` before one), which a page that reads the other way turns with it.
+ *
+ * What is read beside the view, an answer's words among it, goes under it where the two do
+ * not fit, as on a phone (`readUnder`, `UNDER_CLASS`), where the Split by itself shuts it
+ * behind a toggle, and nothing on the page says it is there (2026-12-30). The Split is as
+ * it was: the pane is told to stay in its row (`float`), and the layout's stylesheet makes
+ * a column of a row that is too narrow. What the pane has only for being beside the view,
+ * its inset and its height, goes there.
  */
 function splitApart(split: PartNode): PartNode {
   const given = split.children ?? [];
@@ -678,13 +683,27 @@ function splitApart(split: PartNode): PartNode {
     isPane(child) ? panes[next++] : child,
   );
   const viewed = panes.some(holdsView);
+  const under = new Set<LayoutNode>(readUnder(panes));
   return {
     ...split,
+    ...(under.size > 0 && { props: classed(split.props, UNDER_CLASS) }),
     children: children.map((given) => {
       const held = given.children ?? [];
       if (!isPart(given, "SplitPane") || !held.length || holdsView(given))
         return within(given);
-      const child = scrolling(given, viewed);
+      const goes = under.has(given);
+      const beside = scrolling(given, viewed);
+      const child: PartNode = !goes
+        ? beside
+        : {
+            ...beside,
+            props: {
+              ...(styleOf(beside.props).contain === "size"
+                ? classed(beside.props, UNDER_BOX_CLASS)
+                : beside.props),
+              float: "never",
+            },
+          };
       // A Panel keeps its own inset: what sits beside it in the pane takes the same.
       if (holds(child, "Panel"))
         return within({
@@ -709,7 +728,11 @@ function splitApart(split: PartNode): PartNode {
             ? "paddingInlineStart"
             : "paddingInlineEnd";
       const box = within(child);
-      return { ...box, props: adding(box.props, { [side]: SPACES.inset }) };
+      const props = adding(box.props, { [side]: SPACES.inset });
+      return {
+        ...box,
+        props: goes ? classed(props, UNDER_INSET_CLASS) : props,
+      };
     }),
   };
 }

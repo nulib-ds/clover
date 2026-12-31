@@ -31,7 +31,8 @@ no sign-in. To fit a layout, it looks only at how the work is put together: its 
 which are IIIF's word for each page, picture, film, or recording in a work, what's on them,
 and what else the library offers with it, such as a search of its words. If you ask for a
 book's words, it also opens up to three of the pages of annotations the Manifest names, to
-see whether the words are there.
+see whether the words are there. Before it writes a page for you to put online, it asks the
+site that holds the Manifest whether a page elsewhere may read it.
 
 When Clover shows a Manifest, it tells your assistant the size and the address of its
 Canvases, and how the Manifest describes itself. A long summary or note is cut to about its
@@ -41,6 +42,11 @@ long list is cut short, and your assistant is told so. The Great Wave off Kanaga
 itself this way:
 
 <GivenSummary call="fuji" />
+
+As you look through a work, Clover also tells your assistant what you have in front of you, so
+you can ask "What does this page say?" That's the Canvas, the part of it or the time, the
+annotation you chose, and the words you searched for, with how many results there were. Clover
+keeps none of it.
 
 </Turn>
 

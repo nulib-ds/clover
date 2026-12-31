@@ -28,6 +28,7 @@ import {
   CONVERSATION_COLLECTION,
   LAYOUT_SAID,
   MOST_WORKS,
+  NO_CONTEXT,
   NO_FULL_SCREEN,
   NOT_SHOWN,
   NOT_SHOWN_LINK,
@@ -41,12 +42,14 @@ import {
   SHOWN_IN_LIGHT,
   STYLED_EACH_CALL,
   TILES_FOUND,
+  TITLED_BY_WORK,
   alikeSaid,
   preview,
   previewTool,
   sameLabels,
   type Previewed,
 } from "./preview";
+import { LAYOUT_CLASS } from "./sheet";
 import { askedHolds, stylingHolds } from "./styling";
 import type { Looks, Styling, ViewElement } from "./wire";
 
@@ -158,6 +161,13 @@ const find = (
   return undefined;
 };
 
+/** The names of Clover's elements in one, in order, whatever boxes they are in. */
+const tagsIn = (element: ViewElement): string[] =>
+  (element.children ?? []).flatMap((child) => [
+    ...(child.tag.startsWith("clover-") ? [child.tag] : []),
+    ...tagsIn(child),
+  ]);
+
 /** Where a view's Root or Viewer opens, as Clover reads what it was given. */
 const opens = (element: ViewElement | undefined) => {
   const state = decodeContentState(element?.attrs?.["iiif-content"] ?? "");
@@ -212,6 +222,7 @@ describe("the tool, as a server lists it", () => {
       "resource",
       "resources",
       "title",
+      "context",
       "needs",
       "search",
       "layout",
@@ -1926,7 +1937,7 @@ describe("a story, shown in the conversation", () => {
  */
 describe("what a call gives that goes unread", () => {
   const TAKES =
-    "`clover_preview_layout` takes `resource`, `resources`, `title`, `needs`, `search`, `layout`, `at`, `annotations`, `compare` and `styling`, and nothing else.";
+    "`clover_preview_layout` takes `resource`, `resources`, `title`, `context`, `needs`, `search`, `layout`, `at`, `annotations`, `compare` and `styling`, and nothing else.";
   /** What is said of a call that is refused, with nothing read for it. */
   const refused = async (input: unknown) => {
     const fetch = answering();
@@ -1958,6 +1969,10 @@ describe("what a call gives that goes unread", () => {
         "heading",
         " What you show together is titled by `title`, and a resource by itself by its own label.",
       ],
+      ...["caption", "description", "why"].map((key) => [
+        key,
+        " A line about each of several goes in `context`, a list in their order.",
+      ]),
       ["annotation", " Did you mean `annotations`?"],
       ["query", ""],
     ])
@@ -1970,7 +1985,7 @@ describe("what a call gives that goes unread", () => {
     const parts = [{ part: "Body" }];
     const said = (layout: unknown) => refused({ resource: ADDRESS, layout });
     const A_LAYOUT =
-      "A layout takes `resource`, `resources`, `viewer`, `root`, `styling` and `parts`, and nothing else.";
+      "A layout takes `resource`, `resources`, `title`, `context`, `viewer`, `root`, `styling` and `parts`, and nothing else.";
     expect(await said({ parts, columns: 2 })).toEqual([["columns", A_LAYOUT]]);
     expect(await said({ parts, annotations: [] })).toEqual([
       ["annotations", `${A_LAYOUT} It goes beside \`layout\`, not in it.`],
@@ -2452,15 +2467,28 @@ describe("an answer, drawn in the resource", () => {
       ["display", "grid"],
       [
         "grid-template-columns",
-        "repeat(auto-fit, minmax(min(100%, 19rem), 1fr))",
+        "repeat(auto-fit, minmax(min(100%, max(19rem, (100% - var(--clover-space-xl)) / 2 - 1px)), 1fr))",
       ],
       ["gap", "var(--clover-space-xl)"],
     ]);
-    expect(grid.children?.map(({ tag, attrs }) => ({ tag, attrs }))).toEqual([
+    const [over, ...cells] = grid.children!;
+    expect(cells.map(({ tag, attrs }) => ({ tag, attrs }))).toEqual([
       { tag: "div", attrs: { "data-number": "1 / 2" } },
       { tag: "div", attrs: { "data-number": "2 / 2" } },
     ]);
-    const roots = grid.children!.map((cell) => cell.children![0]);
+    // Over them, across their columns, the label of the work they are both in.
+    expect(over).toEqual({
+      tag: "div",
+      attrs: { class: LAYOUT_CLASS },
+      style: [["grid-column", "1 / -1"]],
+      children: [
+        {
+          tag: "clover-label",
+          attrs: { as: "h2", label: JSON.stringify(MANIFEST.label) },
+        },
+      ],
+    });
+    const roots = cells.map((cell) => cell.children![0]);
     expect(roots.map((root) => root.tag)).toEqual([
       "clover-root",
       "clover-root",
@@ -2470,16 +2498,19 @@ describe("an answer, drawn in the resource", () => {
       "1 / 2",
       "2 / 2",
     ]);
-    expect(roots.map((root) => root.children)).toEqual([
-      [{ tag: "clover-body" }],
-      [{ tag: "clover-body" }],
-    ]);
+    // Each named by its Canvas, its controls under one button, and its credit under it.
+    for (const root of roots)
+      expect(tagsIn(root)).toEqual([
+        "clover-label",
+        "clover-body",
+        "clover-required-statement",
+      ]);
     expect(roots.map((root) => opens(root)?.target)).toMatchObject([
       { canvasId: VIDEO, time: 42 },
       { canvasId: PAGE, region: { x: 0, y: 0, w: 400, h: 500 } },
     ]);
     expect(previewed.answer).toMatchObject({
-      shows: "Body, for 2 places side by side",
+      shows: "Label, Body and RequiredStatement, for 2 places side by side",
       resource: { address: ADDRESS },
       compares: [
         { canvas: 1, time: [42] },
@@ -2487,7 +2518,9 @@ describe("an answer, drawn in the resource", () => {
       ],
     });
     expect(previewed.answer.notes).toEqual([
+      TITLED_BY_WORK,
       "Numbered each view by its place, 1 / 2 to 2 / 2, over it and to a screen reader, in `compare`'s order.",
+      NO_CONTEXT,
       REGION_SAID,
       LAYOUT_SAID,
       SHOWN,
@@ -3217,9 +3250,9 @@ describe("a resource given whole, as JSON, made or reshaped in the conversation"
         compare: [{ time: 42 }, { canvas: 2, region: [0, 0, 400, 500] }],
       }),
     );
-    const roots = previewed.view!.elements[0].children!.map(
-      (cell) => cell.children![0],
-    );
+    const roots = previewed
+      .view!.elements[0].children!.slice(-2)
+      .map((cell) => cell.children![0]);
     expect(roots.map((root) => content(root).start)).toEqual([
       {
         id: `${VIDEO}#t=42`,
@@ -3235,7 +3268,7 @@ describe("a resource given whole, as JSON, made or reshaped in the conversation"
       },
     ]);
     expect(previewed.answer).toMatchObject({
-      shows: "Body, for 2 places side by side",
+      shows: "Label, Body and RequiredStatement, for 2 places side by side",
       resource: { type: "Manifest", untrusted: true },
     });
   });
@@ -4184,9 +4217,13 @@ describe("a client that has not said it shows MCP Apps", () => {
       }),
     );
     expect(beside.answer).not.toHaveProperty("link");
-    expect(beside.answer.code).toContain("<Clover.Body />");
-    // Numbered only where shown: the code names no view by its place.
-    expect(beside.answer.notes).toEqual([saved]);
+    expect(beside.answer.code).toContain(
+      '<Clover.Body collapseControls="always" />',
+    );
+    // Numbered only where shown: the code names no view by its place, and has no title
+    // over them but one it is given, never its publisher's words.
+    expect(beside.answer.notes).toEqual([NO_CONTEXT, saved]);
+    expect(beside.answer.code).not.toContain("MARKED");
     expect(beside.answer.code).not.toMatch(/1 \/ 2|aria-label/);
   });
 

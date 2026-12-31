@@ -225,6 +225,8 @@ export type Suggested =
       /** What the resource has, as Clover's capabilities, each with its evidence. */
       has?: { capability: string; evidence: string }[];
       handled: Handled[];
+      /** What the resource has nothing for, and why: Clover can do it with another. */
+      unmet?: { need: string; says: string }[];
       /**
        * Needs it could not match, each with what it might have meant, and what Clover has
        * nothing for, each with what the page does in its place.
@@ -1596,9 +1598,47 @@ export function suggest(
     }
     if (!placed.includes("Label")) placed.unshift("Label");
     notes.push(
-      "To compare resources side by side, give the layout `resources`, two to four, each an address or the resource itself as JSON, in place of `resource`: each is shown in a Root, or a Viewer, of its own. Give its Label `as`, a heading, so each is titled.",
+      "To compare resources side by side, give the layout `resources`, two to four, each an address or the resource itself as JSON, in place of `resource`: each is shown in a Root, or a Viewer, of its own. Give its Label `as`, a heading, so each is titled. The layout\'s `title` is the heading over them all, and its `context` a line about each: who made it, when, and why it is here.",
     );
   }
+  /*
+   * A story starts from its own (`storyToTell`), whatever the resource is: of several works
+   * for a Collection, or annotations on several, whose first alone the Body would show; but
+   * for annotations that name no Manifest, which has no view to move.
+   */
+  const { members, targets } = read?.structure ?? {};
+  const told = story && !pair && !(targets && !targets.Manifest);
+  /*
+   * What the resource has nothing for, whatever its layout is started from, is not handled,
+   * whatever another's would be, and no part of the layout is there for it (2026-12-30: a
+   * map was handled, of a recording with no place to its name). What no resource has is
+   * for whoever asks to give: what the page does for itself (`page`), words of its own
+   * (`given`), or a second resource to compare (`beside`).
+   */
+  const isTheirs = (capability?: string) => {
+    const {
+      page,
+      given: words,
+      beside,
+    } = (capability && all[capability]) || {};
+    return Boolean(page || words || beside);
+  };
+  const fits =
+    read && !told
+      ? fit({ needs: given, structures: [read.structure], level })
+      : undefined;
+  const unmet = (fits?.ok ? (fits.unmet ?? []) : []).filter(
+    ({ need }) =>
+      !handled.some((each) => each.need === need && isTheirs(each.capability)),
+  );
+  const lacking = new Set(unmet.map(({ need }) => need));
+  const met = handled.filter(({ need }) => !lacking.has(need));
+  const shows = new Set(met.flatMap(({ parts }) => parts));
+  const nothing = new Set(
+    handled
+      .filter(({ need }) => lacking.has(need))
+      .flatMap(({ parts }) => parts.filter((name) => !shows.has(name))),
+  );
   /*
    * From a resource: its title, its Body and its views first, then what was asked for,
    * then a Panel, which shows a section for each of the rest it has (About, Contents,
@@ -1619,7 +1659,9 @@ export function suggest(
       ...(views || structure.members || structure.targets ? ["Body"] : []),
       ...(views >= 2 || (structure.targets?.views ?? 0) >= 2 ? ["Items"] : []),
     ];
-    const rest = placed.filter((name) => !first.includes(name));
+    const rest = placed.filter(
+      (name) => !first.includes(name) && !nothing.has(name),
+    );
     const panelled = [
       ...has.map(({ capability }) => capability),
       ...structure.properties.filter((property) => property in all),
@@ -1677,21 +1719,8 @@ export function suggest(
    * are what the suggestion places; for the Viewer, the parts placed are for a layout of
    * your own.
    */
-  /*
-   * A story starts from its own (`storyToTell`), whatever the resource is: of several works
-   * for a Collection, or annotations on several, whose first alone the Body would show; but
-   * for annotations that name no Manifest, which has no view to move.
-   */
-  const { members, targets } = read?.structure ?? {};
-  const told = story && !pair && !(targets && !targets.Manifest);
   const several = Boolean(members || (targets && targets.Manifest > 1));
-  const fitted =
-    read && !told
-      ? byWhatItIs(
-          fit({ needs: given, structures: [read.structure], level }),
-          read,
-        )
-      : undefined;
+  const fitted = read && fits && byWhatItIs(fits, read);
   if (fitted && !isViewer(fitted.layout))
     placed.splice(0, placed.length, ...placedIn(fitted.layout.parts));
   const arrangedNotes: string[] = [];
@@ -1795,7 +1824,8 @@ export function suggest(
       },
       has,
     }),
-    handled,
+    handled: met,
+    ...(unmet.length && { unmet }),
     ...(unknown.length && { unknown }),
     /*
      * Each part the layout places, or a need named, whole: an agent sets its props from

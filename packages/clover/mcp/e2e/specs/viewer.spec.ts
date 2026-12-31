@@ -1176,12 +1176,17 @@ test.describe("whichever kind of resource, in whichever version", () => {
       `ID: ${BOOK_ID}`,
       `Label: ${BOOK_TITLE}`,
     ]);
-    expect(lines.slice(-5, -1)).toEqual([
-      "The annotations the viewer was given, as this AnnotationPage:",
+    const given =
+      "The annotations the viewer was given, as this AnnotationPage:";
+    const at = lines.indexOf(given);
+    expect(lines.slice(at, at + 4)).toEqual([
+      given,
       `ID: ${NOTES}`,
       `Label: ${NOTES_TITLE}`,
       "Items: 1",
     ]);
+    // Last, where someone is in it.
+    expect(lines.at(-1)).toMatch(/^On screen now: /);
     expect((await tools(page))[0].description).toContain(
       `Currently displaying: ${BOOK_TITLE}.`,
     );

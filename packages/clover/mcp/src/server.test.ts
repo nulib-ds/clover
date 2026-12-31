@@ -75,6 +75,15 @@ const answering = () =>
     async () => new Response(JSON.stringify(MANIFEST)),
   );
 
+/** And one whose site lets any page read it, as IIIF asks. */
+const open = () =>
+  vi.fn<typeof globalThis.fetch>(
+    async () =>
+      new Response(JSON.stringify(MANIFEST), {
+        headers: { "access-control-allow-origin": "*" },
+      }),
+  );
+
 /* A server of the test's own, on this computer: read only where its origin is allowed. */
 let http: Server;
 let local: string;
@@ -191,7 +200,7 @@ describe("Clover's agent tools on an MCP server", () => {
     await close();
   });
 
-  it("says of each that it changes nothing, and of the one that reads a resource that it reaches past the server", async () => {
+  it("says of each that it changes nothing, and of those that ask a work's site for it that they reach past the server", async () => {
     const { client, close } = await connect();
     const { tools } = await client.listTools();
     expect(
@@ -199,7 +208,7 @@ describe("Clover's agent tools on an MCP server", () => {
     ).toEqual({
       clover_suggest_layout: { readOnlyHint: true, openWorldHint: true },
       clover_compose_layout: { readOnlyHint: true, openWorldHint: false },
-      clover_export_layout: { readOnlyHint: true, openWorldHint: false },
+      clover_export_layout: { readOnlyHint: true, openWorldHint: true },
       clover_preview_layout: { readOnlyHint: true, openWorldHint: true },
       clover_read_web: { readOnlyHint: true, openWorldHint: true },
     });
@@ -233,7 +242,7 @@ describe("Clover's agent tools on an MCP server", () => {
   });
 
   it("answers an export as the engine does, the same in the structured content the viewer app lists", async () => {
-    const { client, close } = await connect();
+    const { client, close } = await connect({ fetch: open() });
     const input = {
       resource: ADDRESS,
       viewer: { template: "Gallery" },
@@ -255,7 +264,7 @@ describe("Clover's agent tools on an MCP server", () => {
     ).toEqual(["index.html", "clover-layout.json", "CloverLayout.jsx"]);
 
     // Where the client shows the list, the model is told so, and leaves the files to it.
-    const shown = await connect(undefined, SHOWS_APPS);
+    const shown = await connect({ fetch: open() }, SHOWS_APPS);
     const listed = answerOf(
       await shown.client.callTool({ name: EXPORT_TOOL, arguments: input }),
     ) as { notes: unknown[] };
@@ -288,6 +297,35 @@ describe("Clover's agent tools on an MCP server", () => {
     expect(exportResult({ ok: false, issues: [] })).toEqual(
       resultOf({ ok: false, issues: [] }),
     );
+    await close();
+  });
+
+  it("says of an export which work's site keeps its record to itself, with none of its words", async () => {
+    // It gives the server the record, and no page on another site.
+    const fetch = answering();
+    const { client, close } = await connect({ fetch });
+    const input = { resource: ADDRESS, viewer: {}, title: "A catalog" };
+    const call = (given: Record<string, unknown>) =>
+      client.callTool({ name: EXPORT_TOOL, arguments: given });
+    const result = await call({ ...input, formats: ["html"] });
+    const answer = sent(
+      await runTool(EXPORT_TOOL, { ...input, formats: ["html"] }),
+    ) as { notes: unknown[] };
+    const closed = {
+      level: "note",
+      at: "resource",
+      says: expect.stringMatching(/lets no other site read its record/),
+    };
+    expect(answerOf(result)).toEqual({
+      ...answer,
+      notes: [...answer.notes, closed],
+    });
+    expect(result.structuredContent).toEqual(answerOf(result));
+    expect(JSON.stringify(result)).not.toMatch(/MARKED|IGNORE/);
+    expect(fetch).toHaveBeenCalledOnce();
+    // What does not hold has no page to open, so no site is asked.
+    expect((await call({ parts: [{ part: "Nope" }] })).isError).toBe(true);
+    expect(fetch).toHaveBeenCalledOnce();
     await close();
   });
 
@@ -348,7 +386,12 @@ describe("Clover's agent tools on an MCP server", () => {
       ],
       [
         "clover_export_layout",
-        { parts: [{ part: "Body" }], title: "A page", format: "react" },
+        {
+          resource: ADDRESS,
+          parts: [{ part: "Body" }],
+          title: "A page",
+          format: "react",
+        },
         /Did you mean `formats`\?$/,
       ],
       [
@@ -861,6 +904,37 @@ describe("the web, read for the viewer app", () => {
     expect(asked).toBe(ADDRESS);
     expect(new Headers(init?.headers).get("accept")).toBe(accept);
     await close();
+  });
+
+  it("passes on no more at once than its connection holds, and the rest in parts", async () => {
+    // Over stdio a client lets go of a message past 10 MiB, and of the server with it.
+    const file = "%PDF-1.7 ".repeat(200);
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      async () =>
+        new Response(file, { headers: { "content-type": "application/pdf" } }),
+    );
+    const { client, close } = await connect({ fetch, holds: 1000 }, SHOWS_APPS);
+    const reads = async (range?: [number, number]) =>
+      partsOf(
+        await client.readResource({ uri: webUri({ address: ADDRESS, range }) }),
+      );
+    expect((await reads()).answer).toEqual({ refused: "large" });
+    const part = await reads([900, 1799]);
+    expect(part.answer).toEqual({
+      status: 206,
+      bytes: 900,
+      from: 900,
+      of: file.length,
+    });
+    expect(part.body).toBe(file.slice(900));
+    await close();
+    // A server with no such limit passes it on whole.
+    const whole = await connect({ fetch }, SHOWS_APPS);
+    const read = partsOf(
+      await whole.client.readResource({ uri: webUri({ address: ADDRESS }) }),
+    );
+    expect(read.body).toBe(file);
+    await whole.close();
   });
 
   it("is the app's alone: a client that has not said it shows MCP Apps is read nothing", async () => {
