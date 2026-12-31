@@ -60,6 +60,10 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **TypeScript knows `Clover.Map`.** With `import * as Clover from "@nulib/clover"`, or
+  `import { Map }`, it said that `Map` does not exist, though the map worked. Only
+  `@nulib/clover/map` had its type. If you added a cast or a `@ts-expect-error` for it, take
+  it out.
 - **A picture from a site with no CORS header has an empty `alt`.** The Canvas shows one in
   an `img` of its own, which had no `alt`, so a screen reader could read its file's name
   after the view's own (WCAG 1.1.1). Nothing to change.

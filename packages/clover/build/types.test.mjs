@@ -18,6 +18,7 @@ import { ENTRIES as PACKAGE_ENTRIES } from "./entries.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(resolve(root, "package.json"));
+const ts = require("typescript");
 // The web components' own are written from their specs (`custom-elements.mjs`).
 const ELEMENTS = ["web-components/index", "web-components/viewer/index"];
 const ENTRIES = [...Object.keys(PACKAGE_ENTRIES), ...ELEMENTS].map((entry) =>
@@ -67,6 +68,49 @@ test("every entry's declarations compile with skipLibCheck off", () => {
     (line) => line.includes("/dist/") || line.startsWith("dist/"),
   );
   assert.deepEqual(ours, [], ours.join("\n"));
+});
+
+/*
+ * A name that the declarations lack still works, and TypeScript says that it does not
+ * exist: `Clover.Map`, until 2026-12-30 (`build/entry-types.mjs`). Each entry's are held to
+ * what it exports as it runs, the elements' and the MCP server's too.
+ */
+test("every entry's declarations name what it exports", () => {
+  const entries = Object.entries(require("./package.json").exports).filter(
+    ([, to]) => to.types,
+  );
+  const at = (file) => resolve(root, file);
+  const program = ts.createProgram(
+    entries.flatMap(([, to]) => [at(to.import), at(to.types)]),
+    {
+      allowJs: true,
+      noEmit: true,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      target: ts.ScriptTarget.ES2022,
+      types: [],
+    },
+  );
+  const checker = program.getTypeChecker();
+  /** What a page can use of a module as it runs: its types alone left out. */
+  const values = (file) =>
+    checker
+      .getExportsOfModule(
+        checker.getSymbolAtLocation(program.getSourceFile(at(file))),
+      )
+      .filter((name) => {
+        const alias = name.flags & ts.SymbolFlags.Alias;
+        const { flags } = alias ? checker.getAliasedSymbol(name) : name;
+        return flags & ts.SymbolFlags.Value;
+      })
+      .map(({ name }) => name)
+      .sort();
+  for (const [entry, to] of entries)
+    assert.deepEqual(
+      values(to.types),
+      values(to.import),
+      `${entry}: its declarations (${to.types}) do not name what it exports. A name renamed on its way out is written by build/entry-types.mjs.`,
+    );
 });
 
 /*
