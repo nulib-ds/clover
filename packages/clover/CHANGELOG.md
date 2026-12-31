@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.18.2] - 2026-12-31
+
 ### Added
 
 - **Clover MCP shows a PDF in the conversation.** Where a Canvas paints a PDF, its pages are
