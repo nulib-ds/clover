@@ -29,15 +29,18 @@ const POINTS = [
     "an image's point",
     "components/Canvas/Annotations.css",
     "clover-canvas-annotation-point",
+    "var(--clover-color-accent, #0065c3)",
   ],
   [
     "the seek bar's point",
     "components/Canvas/media/Transport.css",
     "clover-canvas-transport-mark-point",
+    // The bar's, which shows on its dark (`ui/Rail.test.ts`).
+    "var(--clover-transport-accent)",
   ],
 ] as const;
 
-describe.each(POINTS)("%s", (_, path, name) => {
+describe.each(POINTS)("%s", (_, path, name, accent) => {
   const own = rules(path).filter(({ selector }) =>
     selector.includes(`.${name}`),
   );
@@ -57,14 +60,14 @@ describe.each(POINTS)("%s", (_, path, name) => {
 
   it("keeps that ring and edge while it is active, around the accent", () => {
     const active = own.filter(({ body }) =>
-      /background-color:\s*var\(--clover-color-accent, #0065c3\);/.test(body),
+      body.replace(/\s+/g, " ").includes(`background-color: ${accent};`),
     );
     expect(active.length).toBeGreaterThan(0);
     for (const { body } of active) {
       // Its ring is its border, which the rule at rest gives it.
       expect(body).not.toMatch(/border(?:-color)?:/);
-      expect(body.replace(/\s+/g, " ")).toMatch(
-        /box-shadow: 0 0 0 2px var\(--clover-color-accent, #0065c3\), 0 0 0 3px var\(--clover-color-control, #1a1d1e\);/,
+      expect(body.replace(/\s+/g, " ")).toContain(
+        `box-shadow: 0 0 0 2px ${accent}, 0 0 0 3px var(--clover-color-control, #1a1d1e);`,
       );
     }
   });

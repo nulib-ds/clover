@@ -11,6 +11,32 @@
 :where(.clover-canvas-transport, .clover-pdf-seek) {
   --clover-transport-thumb: 12px;
   --clover-transport-track: var(--clover-space-xs);
+  /*
+   * The accent here, for the rail and a recording's buttons, marks and menus: the player's
+   * own (`--clover-player-accent`) where a page gives one, else the page's.
+   */
+  --clover-transport-accent: var(
+    --clover-player-accent,
+    var(--clover-color-accent, #0065c3)
+  );
+}
+
+/*
+ * The bar is dark on every page, and a page's accent may be as dark: a full rail in black
+ * was lost on it, 1.2:1 (WCAG 1.4.11; `ACCESSIBILITY.md`, N123). So the page's accent is no
+ * darker here than lightness 45, 3:1 on the bar's dark (`#1a1d1e`) and 5:1 under a white
+ * glyph. A blue looks darker than its lightness says, so a strong one is held higher.
+ * A lighter accent, and the player's own, stay as given. `Rail.test.ts` works it out.
+ */
+@supports (color: lab(from red max(l, 45, 39 - b * 0.07) a b)) {
+  :where(.clover-canvas-transport, .clover-pdf-seek) {
+    --clover-transport-accent: var(
+      --clover-player-accent,
+      lab(
+        from var(--clover-color-accent, #0065c3) max(l, 45, 39 - b * 0.07) a b
+      )
+    );
+  }
 }
 
 /*
@@ -24,8 +50,8 @@
  * Solid, with no edge (Mat, 2026-10-19): the rail is 65% white where nothing is loaded and
  * 90% where it is, the thumb white. Over the scrim (60% black or more at the seek bar,
  * `Transport.css`), on the lightest picture, that is 3.5:1, 5:1 and 5.7:1 (WCAG 1.4.11);
- * a PDF's bar has colors of its own (`Pdf.css`). The filled span, in the accent, meets the
- * rail at 3.5:1, and the thumb marks it.
+ * a PDF's bar has colors of its own (`Pdf.css`). The filled span, in the accent (above),
+ * meets the rail at 3.1:1 in Clover's own, and the thumb marks it.
  */
 :where(.clover-canvas-transport, .clover-pdf-seek) input[type="range"] {
   appearance: none;
@@ -44,7 +70,7 @@
   border-radius: var(--clover-radius, 3px);
   background: linear-gradient(
     to right,
-    var(--clover-color-accent, #0065c3) var(--clover-transport-progress, 0%),
+    var(--clover-transport-accent) var(--clover-transport-progress, 0%),
     rgb(255 255 255 / 90%) var(--clover-transport-progress, 0%),
     rgb(255 255 255 / 90%) var(--clover-transport-loaded, 0%),
     var(--clover-player-track, rgb(255 255 255 / 65%))
@@ -59,7 +85,7 @@
   border-radius: var(--clover-radius, 3px);
   background: linear-gradient(
     to right,
-    var(--clover-color-accent, #0065c3) var(--clover-transport-progress, 0%),
+    var(--clover-transport-accent) var(--clover-transport-progress, 0%),
     rgb(255 255 255 / 90%) var(--clover-transport-progress, 0%),
     rgb(255 255 255 / 90%) var(--clover-transport-loaded, 0%),
     var(--clover-player-track, rgb(255 255 255 / 65%))
@@ -98,7 +124,7 @@
 :where(.clover-canvas-transport, .clover-pdf-seek)
   input[type="range"]:focus-visible::-webkit-slider-thumb {
   box-shadow:
-    0 0 0 2px var(--clover-color-accent, #0065c3),
+    0 0 0 2px var(--clover-transport-accent),
     0 0 0 4px var(--clover-player-text, #fff),
     0 0 0 6px rgb(0 0 0 / 60%);
 }
@@ -106,7 +132,7 @@
 :where(.clover-canvas-transport, .clover-pdf-seek)
   input[type="range"]:focus-visible::-moz-range-thumb {
   box-shadow:
-    0 0 0 2px var(--clover-color-accent, #0065c3),
+    0 0 0 2px var(--clover-transport-accent),
     0 0 0 4px var(--clover-player-text, #fff),
     0 0 0 6px rgb(0 0 0 / 60%);
 }

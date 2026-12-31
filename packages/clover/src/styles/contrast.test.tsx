@@ -45,7 +45,7 @@ const classes = (selector: string) =>
   new Set(selector.match(/\.clover-[\w-]+/g)?.map((name) => name.slice(1)));
 
 const FILLED =
-  /(?:background(?:-color)?|--clover-scene-ball):\s*var\(--clover-color-accent, #0065c3\)/;
+  /(?:background(?:-color)?|--clover-scene-ball):\s*var\((?:--clover-color-accent, #0065c3|--clover-transport-accent)\)/;
 
 describe("the higher-contrast mode", () => {
   it.each(stylesheets(SRC).map((path) => [relative(SRC, path), path]))(

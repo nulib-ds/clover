@@ -11,6 +11,35 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- **A dark accent shows on the media player** (nulib-ds/clover#460). The player is dark on
+  every page, and took the page's `--clover-color-accent` as it was. In black, a full volume
+  slider looked like no slider at all, what had played was lost on the bar, and a button
+  under the pointer looked as it does at rest. A dark accent is lightened there now, in its
+  own hue, to at least 3:1 on the player's dark (WCAG 1.4.11): the sliders, the buttons
+  under the pointer or focused, the seek bar's marks and the Captions menu. A PDF's seek bar
+  does the same. The rest of the page keeps your accent, and a lighter one is as it was.
+  Clover's own blue is a touch lighter on the player, `#1a6ccb` for `#0065c3`, as it was
+  2.9:1. Browsers before Chrome 119, Safari 18 and Firefox 128 show the accent as before.
+
+  To choose the color yourself, set the new `--clover-player-accent`, which is used as you
+  give it. Keep it 3:1 or more on `#1a1d1e`, and 4.5:1 under the buttons' white glyphs:
+
+  ```css
+  :root {
+    --clover-color-accent: #000;
+    --clover-player-accent: #b0487a;
+  }
+  ```
+
+  If you set `--clover-color-accent` on `.clover-canvas-media` to get round this, it still
+  works, and you can set `--clover-player-accent` in its place.
+
+  A page with a recording or a PDF loads about 0.1 kB more. Budgets raised to the next 50 B
+  over what is measured (`build/size-budget.json`): a Timeline to first view 60,700 B gzip,
+  and a PDF 59,400.
+
 ## [4.18.2] - 2026-12-31
 
 ### Added

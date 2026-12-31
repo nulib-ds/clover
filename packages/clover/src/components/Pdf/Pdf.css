@@ -81,9 +81,11 @@
   font-size: var(--clover-text-s);
   /*
    * The rail is a recording's (`ui/Rail.css`), in the pill's own colors: 9.9:1 on it, the
-   * thumb 17:1, and the pages passed, in the accent, 3.4:1 on the rest (WCAG 1.4.11). Whole
-   * where a browser mixes no colors.
+   * thumb 17:1, and the pages passed, in the accent, 3:1 on the rest (WCAG 1.4.11). Whole
+   * where a browser mixes no colors. The player's own accent is not for it: a page picks
+   * that for the player's dark, and gives this pill a color of its own.
    */
+  --clover-player-accent: initial;
   --clover-player-text: var(--clover-color-control-glyph, #fff);
   --clover-player-track: var(--clover-color-control-glyph, #fff);
   --clover-player-track-shadow: none;

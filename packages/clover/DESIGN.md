@@ -497,6 +497,11 @@ The stylesheet's size is part of the design.
   glyph instead: the captions card outlined while off and filled while they show, the eye
   struck through while the page is hidden. Any new toggle takes the bar, or a glyph whose
   shape changes with its state.
+- **The transport's accent is `--clover-transport-accent`** (`ui/Rail.css`), never the
+  page's as it is: its dark is dark on every page, and a page's accent may be as dark. It is
+  `--clover-player-accent` where a page gives one, as given; else the page's accent, no
+  darker than 3:1 on `#1a1d1e` (WCAG 1.4.11). Its sliders, its buttons, the seek bar's marks
+  and the Captions menu take it, and a PDF's seek bar the page's, lightened alike.
 - **`button.x`, not `.x`.** One class ties with a reset's `[type="button"]`. The element
   type breaks the tie whichever stylesheet loads last. A PDF's Open is a link among the
   buttons, `a.clover-canvas-button`, and looks as they do: its glyph takes the controls'
