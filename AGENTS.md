@@ -2950,8 +2950,11 @@ Agents make code changes. Committing, versioning and releasing are done by a hum
   size where every pane has one, the view's, as 60% and 40% with a handle never fit. It is
   never refused, so a `clover-layout.json` saved with such a Split comes out whole. A
   Panel holding what is in no Tab is refused, with the Tab to write, as a tab's name is
-  the page's to give, as an Inset's is (`NEEDS`). A Split with one pane, with no handle,
-  or with no size is left as it is: each lays out.
+  the page's to give, as an Inset's is (`NEEDS`). So is a Tab with no `label`, or a blank
+  one (nulib-ds/clover#540; 2026-12-30); one with no `value`, or another's, is given its
+  own from its label, with a note, as that is none of the page's words (`toldApart`): until
+  then React's Panel never opened the first, and had the others open at once. A Split with
+  one pane, with no handle, or with no size is left as it is: each lays out.
 - A part that takes one element holds one (`oneElement`, `layout.ts`, for what `HOLDS`,
   `catalog.ts`, gives as `"one element"`; 2026-12-22): a ReadMore, whose React part takes
   one child (`React.Children.only`) and whose element marks its first. Several are put
@@ -3514,10 +3517,12 @@ false`, and what is wrong, how to fix it), never a thrown error (`run.ts`).
     that says where a part opens, which its part holds as given with a `defaultX` beside
     it (a Panel's `value`), goes in `OPENS_AT` (`catalog.ts`), so React's code writes
     its `defaultX`: the same test reads the part's props, and says which to add. A prop
-    React's part must be given and a layout can give (an Inset's `label`) goes in
+    React's part must be given and a layout can give (an Inset's `label`, a Tab's) goes in
     `NEEDS` (`layout.ts`); what React's part needs that only code gives (a callback),
     the writer gives where it can, as it does a Panel's `onClose` and an Inset's
-    `onExpand` (`write.ts`).
+    `onExpand` (`write.ts`). Which parts need what is read from their types (`NEEDED`,
+    `write.test.ts`): one more fails `npm run typecheck` until it is there, said to be
+    asked for, written or noted, and the test until it is.
   - A new format or feature: an entry in `capabilities.ts`, with a sample that has it, and
     its `group` where it is a format Clover shows (`modality`) or is for research
     (`research`): the first tool's examples, its answer given nothing and `llms.txt` then

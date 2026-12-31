@@ -3533,7 +3533,12 @@ test.describe("what does not hold", () => {
   for (const { name, preview, at } of [
     {
       name: "a layout",
-      preview: { layout: { resource: LOCAL_BOOK, parts: [{ part: "Tab" }] } },
+      preview: {
+        layout: {
+          resource: LOCAL_BOOK,
+          parts: [{ part: "Tab", props: { label: "About" } }],
+        },
+      },
       at: "parts[0]",
     },
     {

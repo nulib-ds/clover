@@ -102,6 +102,17 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   layout leaves out a part with nothing to show.
 - **The controls no longer cover works side by side.** In a layout Clover MCP fits to two to
   four, each picture has one button that opens them, and each its credit under it.
+- **Clover's tools ask for a `Tab`'s `label`.** `clover_compose_layout`,
+  `clover_preview_layout` and `clover_export_layout` answered that a `Panel` held with a
+  `Tab` that had none, or a blank one. They say at its place what is missing now, as they do
+  for an `Inset`, and for a `Tip` too. A `Tab` with no `value`, or with the same one as
+  another, is given its own, from its label, with a note. If you saved such a layout, give
+  each `Tab` a `label` (nulib-ds/clover#540).
+- **Every tab in a `Panel` has a name, and opens.** In React a `Tab` with no `label` had no
+  name, and one with no `value` showed nothing when pressed. One with no `value` goes by its
+  place now ("0" for the first), and one with no `label`, or a blank one, is named by its
+  `value`, as `<clover-tab>` was with no `label` at all (WCAG 4.1.2, 2.1.1). Types still ask
+  for both. Nothing to change.
 
 ## [4.18.1] - 2026-12-28
 
