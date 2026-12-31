@@ -5756,11 +5756,14 @@ nothing to set up, and as `Pdf`, by itself or in a Root. How PDF.js is built and
   - **The containers** (`specs/containers.ts`). `<clover-panel>` (`elements/
 panel.tsx`) reads its `<clover-tab>` children, watched (`useWatched` in
     `elements/nodes.tsx`, one observer on the element, the same value until what is read
-    changes), and draws a `Tab` for each; a tab's own nodes move into its section when the
-    section first opens (`Moved`: the page's nodes, never copies, and back when it goes),
-    and a `slot="label"` child is copied into the tab (`Copy`). `<clover-tab>` is a
-    `config` element: defined (for its attributes, the types and the manifest), never
-    hosted, loading nothing. `value` is where it opens, as React's `defaultValue` is, and
+    changes), and draws a `Tab` for each, its value and label as they are: the Panel calls
+    one with no value by its place, and names one with no words by its value, in React too
+    (nulib-ds/clover#540; until 2026-12-30 the element alone did). A tab's own nodes move
+    into its section when the section first opens (`Moved`: the page's nodes, never copies,
+    and back when it goes), and a `slot="label"` child is copied into the tab (`Copy`).
+    `<clover-tab>` is a `config` element: defined (for its attributes, the types and the
+    manifest), never hosted, loading nothing. `value` is where it opens, as React's
+    `defaultValue` is, and
     the Panel holds its own section (Mat, 2026-12-19: "Match React"): so a search started
     outside its Search section opens it, and a Range's region picked opens Contents,
     ahead of `value` and after any tab was chosen, as in React. Until then the element

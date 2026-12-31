@@ -137,6 +137,24 @@ describe("The panel and its tabs, as elements", () => {
     );
   });
 
+  it("names a clover-tab with no words of its own by its value, or its place", async () => {
+    const element = root(`
+      <clover-panel>
+        <clover-tab><p>First</p></clover-tab>
+        <clover-tab value="facts" label=" "><p>Second</p></clover-tab>
+        <clover-tab label="Credit"><p>Third</p></clover-tab>
+      </clover-panel>
+    `);
+    const tablist = await within(element).findByRole("tablist");
+    const [first, , third] = ["0", "facts", "Credit"].map((name) =>
+      within(tablist).getByRole("tab", { name }),
+    );
+    expect(first).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(third);
+    await waitFor(() => expect(third).toHaveAttribute("aria-selected", "true"));
+    expect(first).toHaveAttribute("aria-selected", "false");
+  });
+
   it("closes as the page lets it, hiding what its toggle shows, or itself", async () => {
     const element = root(`<clover-panel closable></clover-panel>`);
     const panel = element.querySelector("clover-panel") as HTMLElement;

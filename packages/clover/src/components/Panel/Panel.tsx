@@ -105,7 +105,7 @@ export type PanelSectionLabels = Partial<
 export interface TabProps {
   /** Identifies the tab, for `value` / `defaultValue` on the panel. */
   value: string;
-  /** What the tab says. */
+  /** What the tab says: its name. Left blank, its `value` names it, never nothing. */
   label: React.ReactNode;
   children?: React.ReactNode;
 }
@@ -334,12 +334,20 @@ export const Panel = forwardRef<HTMLElement, PanelProps>(function Panel(
       />
     ) : undefined;
   const tabs: SectionSpec[] = given.length
-    ? given.map(({ props }) => ({
-        value: props.value,
-        label: props.label,
-        content: props.children,
-        ...(props.value === "about" && { actions: aboutActions }),
-      }))
+    ? given.map(({ props }, index) => {
+        /*
+         * One with no `value` is called by its place, or its section would never open; and
+         * one with no words of its own is named by its value (WCAG 4.1.2). Types ask for
+         * both, which plain JavaScript and HTML do not (nulib-ds/clover#540).
+         */
+        const value = props.value || String(index);
+        return {
+          value,
+          label: String(props.label || "").trim() ? props.label : value,
+          content: props.children,
+          ...(value === "about" && { actions: aboutActions }),
+        };
+      })
     : offered.map((section) => ({
         value: section,
         label: sectionLabel(section, SECTION_LABELS[section]),

@@ -1380,6 +1380,9 @@ built over, and its sizes, and before its guide; `npm run build` runs it with th
   of, and words under the picture the rest. The page took 2.4 kB more (`place.ts`, with
   Clover's rule for a book's spreads, and `through-server.ts`), 1,133,074 B, and its budget
   is 1,134,000 B.
+  A Tab's `label` asked for, and a `value` of its own made for each Tab (the same day;
+  nulib-ds/clover#540; `NEEDS` and `toldApart`, `docs/lib/compose/layout.ts`), took them to
+  339,106 B and 332,321 B, and their budgets to 340,000 B and 333,000 B.
   Measured on 2026-12-13 on Node 24, as Lambda runs it, it loads in 42 ms, and the most
   one request holds, a file of 16 MiB read for the viewer app, comes to about 500 MB,
   which the function's 1,024 MB holds.
