@@ -376,7 +376,7 @@ export function homeStructuredData({
         runtimePlatform: ["React", "Web Components"],
         license: "https://github.com/nulib-ds/clover/blob/main/LICENSE",
         copyrightHolder: { "@id": publisher["@id"] },
-        copyrightYear: 2026,
+        copyrightYear: 2027,
         publisher: { "@id": publisher["@id"] },
         keywords: [
           "IIIF",
