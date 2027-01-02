@@ -85,7 +85,7 @@ export function toldOf(told: Telling, manifests: unknown[], issues: Issue[]) {
     (each, index) =>
       annotationOf(each, `told.annotations[${index}]`, places, issues) ?? [],
   );
-  const page = pageOf(annotated, { en: [told.label] });
+  const page = pageOf(annotated, { en: [told.label] }, places);
   const written = page.items as Record<string, unknown>[];
   return {
     ...made,

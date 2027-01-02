@@ -67,8 +67,24 @@ const STYLING: Record<string, string> = {
   templates: VARIABLES,
 };
 
+const EXPORT = "/docs/agents/export";
+
+/**
+ * Build's Export a layout, which became a page of its own (Mat, 2026-12-31), by its old
+ * anchors. Clover's list of an export's files linked the third of them, from 4.16.4 to
+ * 4.18.1, in every conversation that has one. The layout as code stays on the page.
+ */
+const BUILD: Record<string, string> = {
+  "export-a-layout": EXPORT,
+  "make-your-layout-in-a-conversation": EXPORT,
+  "download-its-files": EXPORT,
+  "put-the-page-online-with-github": EXPORT,
+  "change-the-page-later": EXPORT,
+  "the-same-layout-as-code": "/docs/agents/build",
+};
+
 /** Each page's moved sections, and the new anchor where a section's id changed ("" for the page's top). */
-const PAGES = {
+export const PAGES = {
   composing: {
     moved: COMPOSING,
     renamed: {
@@ -94,10 +110,18 @@ const PAGES = {
       "items-summary-logo-map-and-search": "items-summary-logo-and-map",
     } as Record<string, string>,
   },
+  build: {
+    moved: BUILD,
+    renamed: {
+      "export-a-layout": "put-a-page-online",
+      "download-its-files": "save-the-files",
+      "the-same-layout-as-code": "a-layout-as-code",
+    } as Record<string, string>,
+  },
 };
 
 /**
- * On a page whose sections moved (`page`: Composing's, Styling's), a link to an old
+ * On a page whose sections moved (`page`: Composing's, Styling's, Build's), a link to an old
  * section goes on to its new page, at its anchor, or at the page's top where the section
  * became the page.
  */

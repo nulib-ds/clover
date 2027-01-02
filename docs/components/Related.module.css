@@ -13,6 +13,14 @@
   padding: 0;
 }
 
+/* Four choices, two by two where two fit: three and one leaves the last by itself. */
+.pairs {
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(max(14rem, (100% - 1rem) / 2), 100%), 1fr)
+  );
+}
+
 .card {
   margin: 0;
 }
@@ -24,6 +32,7 @@
   color: inherit;
   display: grid;
   gap: 0.236rem;
+  grid-template-rows: auto 1fr;
   height: 100%;
   padding: 1rem 2.618rem 1.236rem 1.236rem;
   position: relative;
@@ -55,8 +64,24 @@
 
 .note {
   color: var(--gray-11);
+  display: grid;
   font-size: 0.875rem;
+  gap: 0.618rem;
+  grid-template-rows: 1fr auto;
   line-height: 1.5;
+}
+
+/*
+ * What comes of a choice, on a line of its own at the card's foot, breaking wherever the
+ * line ends.
+ */
+.gives {
+  background: none;
+  border: 0;
+  color: var(--gray-12);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+  padding: 0;
 }
 
 /* Drawn only, in the muted text's gray (5.9:1 on white): a press on it is the link's. */

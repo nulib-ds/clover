@@ -4,7 +4,8 @@ import type { AddressInfo } from "node:net";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { SKILLS_EXTENSION_ID } from "@modelcontextprotocol/client/ext/skills";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { agentTools, ENGINE_TOOLS, runTool } from "./engine";
+import { AS_SHOWN, takingShown } from "./as-shown";
+import { aboutKept, agentTools, ENGINE_TOOLS, runTool } from "./engine";
 import { notPublic } from "./guard";
 import { RETRIEVED } from "./iiif";
 import {
@@ -34,6 +35,8 @@ import {
   WEB_RESOURCE,
   WEB_TOOL_CONFIG,
   FILES_LISTED,
+  LINK_LISTED,
+  STEPS_LISTED,
 } from "./server";
 import { SKILLS, skillAddress } from "./skills";
 import viewerHtml from "./viewer-html";
@@ -160,12 +163,12 @@ const appOnly = (tool: { _meta?: Record<string, unknown> }): boolean => {
 };
 
 describe("Clover's agent tools on an MCP server", () => {
-  it("offers the docs' tools that need no page, each as the docs define it, word for word", async () => {
+  it("offers the docs' tools that need no page, each as the docs define it, word for word, but for what an export takes of a preview", async () => {
     const { client, close } = await connect();
     const { tools } = await client.listTools();
-    const defined = agentTools().filter((tool) =>
-      (ENGINE_TOOLS as readonly string[]).includes(tool.name),
-    );
+    const defined = agentTools()
+      .filter((tool) => (ENGINE_TOOLS as readonly string[]).includes(tool.name))
+      .map((tool) => (tool.name === EXPORT_TOOL ? takingShown(tool) : tool));
     // The docs' three, by the docs' names, in the order they go in: what a model is
     // offered. Then the viewer app's own, which a host offers no model.
     expect(tools.map((tool) => tool.name)).toEqual([
@@ -275,7 +278,12 @@ describe("Clover's agent tools on an MCP server", () => {
     expect(listed).toEqual({
       ...(answer as object),
       notes: [
-        { level: "note", at: "files", says: FILES_LISTED },
+        {
+          level: "note",
+          at: "files",
+          // Its link is up to 2,000 characters for a model to copy: it is there to open.
+          says: `${FILES_LISTED} ${LINK_LISTED}`,
+        },
         ...(answer as { notes: unknown[] }).notes,
       ],
     });
@@ -284,6 +292,25 @@ describe("Clover's agent tools on an MCP server", () => {
       arguments: { parts: [{ part: "Nope" }] },
     });
     expect(JSON.stringify(wrong)).not.toContain(FILES_LISTED);
+    // With a place, the steps to it are over the files, and code alone has only its files.
+    const first = async (more: Record<string, unknown>) =>
+      (
+        answerOf(
+          await shown.client.callTool({
+            name: EXPORT_TOOL,
+            arguments: { ...input, ...more },
+          }),
+        ) as { notes: { says: string }[] }
+      ).notes[0].says;
+    expect(await first({ site: "nulib/catalog", formats: ["html"] })).toBe(
+      `${FILES_LISTED} ${STEPS_LISTED}`,
+    );
+    expect(await first({ formats: ["react"] })).toBe(FILES_LISTED);
+    // A link by itself is no list of files, and beside the steps it is there too.
+    expect(await first({ formats: ["link"] })).toBe(LINK_LISTED);
+    expect(
+      await first({ formats: ["link", "html"], site: "nulib/catalog" }),
+    ).toBe(`${FILES_LISTED} ${STEPS_LISTED} ${LINK_LISTED}`);
     await shown.close();
 
     // A layout that does not hold has nothing to list.
@@ -304,6 +331,73 @@ describe("Clover's agent tools on an MCP server", () => {
     await close();
   });
 
+  /*
+   * The first call an assistant makes after a preview is the preview's again, with the
+   * tool's name changed: refused, it told a person that there was no link (2026-12-31).
+   */
+  it("takes an export asked for as a preview is, and writes what that shows", async () => {
+    const fetch = open();
+    const { client, close } = await connect({ fetch }, SHOWS_APPS);
+    const input = {
+      resource: ADDRESS,
+      title: "A binding",
+      annotations: [
+        { text: "The binder's stamp.", canvas: 2, region: [10, 20, 30, 40] },
+      ],
+    };
+    // A preview's answer is its first text, and the work's summary, marked, another.
+    const call = async (name: string, given: object) => {
+      const { content } = await client.callTool({
+        name,
+        arguments: given as typeof input,
+      });
+      return JSON.parse((content[0] as { text: string }).text) as {
+        ok: boolean;
+        layout: object;
+        notes: { at: string; says: string }[];
+        files: { path: string; content: string }[];
+      };
+    };
+    const { layout } = await call(PREVIEW_TOOL, input);
+    const formats = ["html", "json"];
+    const [asked, given] = await Promise.all(
+      [input, { layout, title: input.title }].map((each) =>
+        call(EXPORT_TOOL, { ...each, formats }),
+      ),
+    );
+    expect(asked.files).toEqual(given.files);
+    expect(asked.files[1]).toMatchObject({
+      path: "annotations.json",
+      content: expect.stringContaining("The binder's stamp."),
+    });
+    // What it was laid out by is said after the list, before what the export says.
+    expect(asked.notes.slice(1)).toEqual([
+      { level: "note", at: "layout", says: AS_SHOWN },
+      ...given.notes.slice(1),
+    ]);
+    expect(JSON.stringify(asked)).not.toMatch(/MARKED|IGNORE/);
+    // A link opens the work alone, so nothing is said of a layout.
+    const link = await call(EXPORT_TOOL, {
+      resource: ADDRESS,
+      formats: ["link"],
+    });
+    expect(link).toMatchObject({ ok: true, files: [] });
+    expect(link.notes.map(({ at }) => at)).toEqual(["files", "site"]);
+    // And what does not hold is said as the preview says it.
+    const wrong = await call(EXPORT_TOOL, {
+      ...input,
+      annotations: [{ text: "Past its end.", canvas: 9 }],
+    });
+    expect(wrong).toEqual(
+      await call(PREVIEW_TOOL, {
+        ...input,
+        annotations: [{ text: "Past its end.", canvas: 9 }],
+      }),
+    );
+    expect(wrong.ok).toBe(false);
+    await close();
+  });
+
   it("says of an export which work's site keeps its record to itself, with none of its words", async () => {
     // It gives the server the record, and no page on another site.
     const fetch = answering();
@@ -314,22 +408,45 @@ describe("Clover's agent tools on an MCP server", () => {
     const result = await call({ ...input, formats: ["html"] });
     const answer = sent(
       await runTool(EXPORT_TOOL, { ...input, formats: ["html"] }),
-    ) as { notes: unknown[] };
+    ) as { online?: object; files: { about: string }[] };
+    expect(answer.online).toHaveProperty("open");
     const closed = {
       level: "note",
       at: "resource",
-      says: expect.stringMatching(/lets no other site read its record/),
+      says: expect.stringMatching(
+        /lets no other site read its record, .* leaves out the link that would open it\.$/,
+      ),
     };
     expect(answerOf(result)).toEqual({
       ...answer,
-      notes: [...answer.notes, closed],
+      online: false,
+      // Nor is there anything to say of the link, or of a place to put it online.
+      notes: [closed],
+      files: answer.files.map((file) => ({
+        ...file,
+        about: aboutKept(file.about),
+      })),
     });
     expect(result.structuredContent).toEqual(answerOf(result));
     expect(JSON.stringify(result)).not.toMatch(/MARKED|IGNORE/);
     expect(fetch).toHaveBeenCalledOnce();
+    // A link by itself would open on that alone: it is refused, with what to send instead.
+    expect(answerOf(await call({ ...input, formats: ["link"] }))).toEqual({
+      ok: false,
+      issues: [
+        {
+          level: "error",
+          at: "resource",
+          says: expect.stringMatching(
+            /so a link to it opens on "Error loading resource\." .* the work's own page to send\.$/,
+          ),
+        },
+      ],
+    });
+    fetch.mockClear();
     // What does not hold has no page to open, so no site is asked.
     expect((await call({ parts: [{ part: "Nope" }] })).isError).toBe(true);
-    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch).not.toHaveBeenCalled();
     await close();
   });
 
@@ -517,7 +634,7 @@ describe("Clover's agent tools on an MCP server", () => {
       "call clover_suggest_layout, then clover_compose_layout:",
     );
     expect(said).toContain(
-      "For files to download or commit, call clover_export_layout.",
+      "Asked how to send or publish it, or for a web page, call clover_export_layout first,",
     );
     expect(said).toContain(
       "To show IIIF content in the conversation, call clover_preview_layout",

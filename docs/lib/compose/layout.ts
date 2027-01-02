@@ -1,3 +1,10 @@
+import {
+  TWICE,
+  annotationRead,
+  annotationsRead,
+  givenTwice,
+  isAnnotations,
+} from "docs/lib/compose/annotations";
 import { SIDE_SHARE, TO_WRITE, VIEW_LEAST } from "docs/lib/compose/arrange";
 import {
   type PartInfo,
@@ -16,9 +23,19 @@ import {
   once,
   readUnder,
 } from "docs/lib/compose/nodes";
-import { wholeOf } from "docs/lib/compose/read-resource";
+import {
+  CLOVER_OPENS,
+  isWebAddress,
+  jsonOf,
+  wholeOf,
+} from "docs/lib/compose/read-resource";
 import { inRoom, roomNotes } from "docs/lib/compose/room";
-import { picturesOf, structureOf } from "docs/lib/compose/structure";
+import type { Several } from "docs/lib/compose/runs";
+import {
+  type Structure,
+  picturesOf,
+  structureOf,
+} from "docs/lib/compose/structure";
 import { wordsRead } from "docs/lib/compose/words";
 import { reactProperty } from "docs/lib/live-code";
 
@@ -72,8 +89,37 @@ export type LayoutNode = PartNode | ElementNode;
 /** Words a page says of what it shows: text, or a language map where its language is to be known. */
 export type Said = string | Record<string, string[]>;
 
+/** What any layout has beside what it shows and how. */
+interface Kept {
+  /**
+   * Where its files are online, or are to be, as `clover-layout.json` has it: what an
+   * export writes for (`online.ts`), and what a preview tells a person's own annotations by
+   * (`isTheirs`, `published.ts`). Whatever else is given it hands it on, so a layout brought
+   * back to be changed is written for the same place.
+   */
+  site?: string;
+  /**
+   * The last number an export has given an annotation, by the address of the file it is in,
+   * kept the same way (`published.ts`): the next goes on from it, so one that was taken out,
+   * and that someone may have cited, leaves its number to no other. It says which files are
+   * the person's own besides, wherever they are (`isTheirs`).
+   */
+  numbered?: Record<string, Numbers>;
+}
+
+/**
+ * What is kept of a file's numbers: the last given in it, 0 for a copy whose annotations
+ * keep their own addresses; where any has gone from it, those it is `without`, so that one
+ * left out since is said, and only once; and whether the page has gone without the file
+ * since (`off`), or to another place, and left it where it was (`away`). Either way it stays
+ * online as it was, and is no other set's to take.
+ */
+export type Numbers =
+  | number
+  | { last: number; without?: Several[]; off?: boolean; away?: boolean };
+
 /** What is said of several works side by side (`several.ts`). */
-interface Together {
+interface Together extends Kept {
   /** What they are together: the heading over them. */
   title?: Said;
   /** And a line about each, in their order, under its view. */
@@ -244,6 +290,15 @@ export function withElements(
 /** Every node of a layout's, in the order they are read. */
 export const nodesOf = (nodes: readonly LayoutNode[]): LayoutNode[] =>
   nodes.flatMap((node) => [node, ...nodesOf(node.children ?? [])]);
+
+/** What a layout is given beside what it shows, whole or by an address: its annotations. */
+export function annotationsGiven(layout: Layout): unknown[] {
+  const own = isViewer(layout) ? layout.viewer?.props : layout.root;
+  const nodes = isViewer(layout) ? [] : nodesOf(layout.parts ?? []);
+  return [own, ...nodes.map(({ props }) => props)].flatMap(
+    (props) => (props && props.annotations) ?? [],
+  );
+}
 
 /** The first Manifest a story's passages name, by its address, in the order they are read. */
 const firstWork = (parts: readonly LayoutNode[]): string | undefined =>
@@ -925,7 +980,10 @@ function checkProps(props: unknown, check: PropsCheck): Props {
         at: where,
         says: `Read \`${given}\` as \`${info.prop}\`.`,
       });
-    const read = valueOf(info, value);
+    const read =
+      info.prop === "annotations"
+        ? annotationsRead(value)
+        : valueOf(info, value);
     if ("error" in read) {
       issues.push({
         level: "error",
@@ -1609,7 +1667,7 @@ const RESOURCE_NOTE =
  * JSON's text on one line, which the code writes (`write.ts`) and Clover reads as it
  * reads a content state's.
  */
-export const resourceText = (value: unknown): string | undefined => {
+const resourceText = (value: unknown): string | undefined => {
   if (isObject(value)) return JSON.stringify(value);
   if (typeof value !== "string") return undefined;
   // Its JSON's text, as one line, however it was laid out.
@@ -1618,21 +1676,54 @@ export const resourceText = (value: unknown): string | undefined => {
 };
 
 /**
- * What is said of a resource given whole whose Canvases have nothing to show: a model that
- * makes one of several works' Canvases often names them, by `id` alone, as if Clover read
- * each from where it was published, and what came was an empty box (2026-12-23). A Canvas
- * may be blank on purpose, for a page that is lost, so it is a note, never an error.
+ * A resource as a layout holds it (`resourceText`), or what is wrong with it. Annotations
+ * given whole are read as a Root's are (`annotationsRead`): an export of a few on a work
+ * has the page of them as its `resource`, and one a model added there in words Clover does
+ * not read was published, and never shown (2027-01-01). One by itself is read the same way,
+ * and in a layout (`paged`) is a page of one, so that it has a file to be shared from.
  */
-const unpaintedNotes = ({ resource, resources }: Layout): Issue[] =>
-  (resources ?? [resource]).flatMap((each, index) => {
-    const says = each && unpainted(each);
+export const resourceRead = (
+  value: unknown,
+  paged = false,
+): { text?: string } | { error: string } => {
+  const text = resourceText(value);
+  const json = text ? jsonOf(text) : undefined;
+  const alone = annotationRead(json);
+  if (alone && !paged) return { text: JSON.stringify(alone) };
+  const page = alone ? { type: "AnnotationPage", items: [alone] } : json;
+  if (!isAnnotations(page)) return { text };
+  const read = annotationsRead(page);
+  return "error" in read ? read : { text: resourceText(read.value) };
+};
+
+/**
+ * What is said of a resource given whole: that it is none Clover opens, where it is not,
+ * and of one whose Canvases have nothing to show. A model that makes one of several works'
+ * Canvases often names them, by `id` alone, as if Clover read each from where it was
+ * published, and what came was an empty box (2026-12-23). A Canvas may be blank on purpose,
+ * for a page that is lost, so that is a note, never an error.
+ */
+const wholeNotes = ({ resource, resources }: Layout): Issue[] =>
+  (resources ?? [resource]).flatMap((each, index): Issue[] => {
+    const whole = wholeOf(each);
+    const structure = whole && structureOf(whole);
     const at = resources ? `resources[${index}]` : "resource";
-    return says ? [{ level: "note" as const, at, says }] : [];
+    if (whole && !structure)
+      return [
+        {
+          level: "error",
+          at,
+          says: `The JSON given is not a IIIF resource Clover opens: ${CLOVER_OPENS}.`,
+        },
+      ];
+    const says = structure && unpainted(structure);
+    return says ? [{ level: "note", at, says }] : [];
   });
 
-const unpainted = (resource: string): string | undefined => {
-  const whole = wholeOf(resource);
-  const { unpainted, containers } = (whole && structureOf(whole)) || {};
+const unpainted = ({
+  unpainted,
+  containers,
+}: Structure): string | undefined => {
   if (!unpainted || !containers) return undefined;
   const all = unpainted === containers.Canvas;
   return `${
@@ -1694,6 +1785,10 @@ const LAYOUT_HINTS: Hints = [
     /^(theme|look|palette|colou?rs?|accent|background|text|(title|heading)?[_-]?fonts?)$/i,
     'A look goes in `styling`: { "accent": "#4e2a84", "font": "Georgia, serif" }.',
   ],
+  [
+    /^annotations$/i,
+    "As an AnnotationPage, they go in `root`, or in the Viewer's `props`. In a conversation, clover_preview_layout makes one of them, and the `layout` it answers with holds it.",
+  ],
 ];
 
 /**
@@ -1722,6 +1817,10 @@ export function goesInLayout(input: Record<string, unknown>) {
 export const TITLE_NOTE =
   "`title` is the title of the page an export writes, and nothing here shows it: a Label shows the resource's. Over several `resources`, it is their heading.";
 
+/** What a layout's code is told of its `site`, where its files go and its code does not. */
+export const SITE_NOTE =
+  "`site` is where an export's files go: this code is written the same without it.";
+
 /** Said of `context` with one resource. */
 export const CONTEXT_NOTE =
   "Left out `context`: it is a line about each of several `resources`, side by side. For one, say it in a Value, or in annotations.";
@@ -1738,6 +1837,37 @@ const saidOf = (value: unknown): Said | undefined => {
   });
   return words.length ? Object.fromEntries(words) : undefined;
 };
+
+/**
+ * The numbers an export has given, by each file's address, as `clover-layout.json` keeps
+ * them: read as that has them, or said, as with one left out a number that someone cited
+ * would go to another.
+ */
+const isNumber = (value: unknown, least = 1): value is number =>
+  Number.isInteger(value) && (value as number) >= least;
+const isSeveral = (value: unknown): value is Several =>
+  isNumber(value) ||
+  (Array.isArray(value) &&
+    value.length === 2 &&
+    isNumber(value[0]) &&
+    isNumber(value[1], value[0]));
+const isFlag = (value: unknown) =>
+  value === undefined || typeof value === "boolean";
+const isNumbers = (value: unknown): value is Record<string, Numbers> =>
+  isObject(value) &&
+  Object.entries(value).every(
+    ([file, kept]) =>
+      isWebAddress(file) &&
+      (isNumber(kept, 0) ||
+        (isObject(kept) &&
+          isNumber(kept.last, 0) &&
+          isFlag(kept.off) &&
+          isFlag(kept.away) &&
+          (kept.without === undefined ||
+            (Array.isArray(kept.without) && kept.without.every(isSeveral))))),
+  );
+const NOT_NUMBERS =
+  "`numbered` is what clover-layout.json keeps for the next export: each file of annotations by its address, with the last number given in it, any it is without, and whether the page goes without it, or has gone to another place. Give it as it is there, or leave it out.";
 
 /** Whether a layout is given something there: not `null`, nor an empty list or object. */
 const holdsSome = (value: unknown) =>
@@ -1789,6 +1919,20 @@ export function checkLayout(
     const { layout, notes } = given
       ? wordsRead(given)
       : { layout: undefined, notes: [] };
+    // The page a layout shows, and the same one put right beside it, are two of one.
+    const twice =
+      layout &&
+      givenTwice([
+        layout.resource,
+        ...(layout.resources ?? []),
+        ...annotationsGiven(layout),
+      ]);
+    if (twice)
+      issues.push({
+        level: "error",
+        at: "resource",
+        says: `The layout ${TWICE(twice)}`,
+      });
     if (layout)
       issues.push(
         ...evenNotes(layout),
@@ -1797,7 +1941,7 @@ export function checkLayout(
         ...roomNotes(layout),
         ...titleNotes(layout),
         ...storyNotes(layout),
-        ...unpaintedNotes(layout),
+        ...wholeNotes(layout),
         ...notes,
         ...colorNotes(layout),
       );
@@ -1811,18 +1955,29 @@ export function checkLayout(
     issues.push({ level: "error", at: "", says: "A layout is an object." });
     return done();
   }
-  const { title } = input;
+  // These are an export's, and no part of what is shown: taken, and never listed.
+  const { site, numbered, ...read } = input;
+  const { title } = read;
   const inLayout = goesInLayout(input);
   issues.push(
     ...unread(
-      input,
+      read,
       "",
       "A layout",
       LAYOUT_TAKES,
       (key) => goes?.(key) ?? inLayout(key),
     ),
   );
-  let resource = resourceText(input.resource);
+  if (holdsSome(numbered) && !isNumbers(numbered))
+    issues.push({ level: "error", at: "numbered", says: NOT_NUMBERS });
+  /** One resource, as the layout holds it: what is wrong with annotations given so is said. */
+  const held = (value: unknown, at: string) => {
+    const read = resourceRead(value, true);
+    if (!("error" in read)) return read.text;
+    issues.push({ level: "error", at, says: `The resource ${read.error}` });
+    return resourceText(value);
+  };
+  let resource = held(input.resource, "resource");
   if (input.resource !== undefined && !resource)
     issues.push({
       level: "error",
@@ -1833,7 +1988,9 @@ export function checkLayout(
   let resources: string[] | undefined;
   if (input.resources !== undefined) {
     const given = Array.isArray(input.resources)
-      ? input.resources.map((each) => resourceText(each) ?? "")
+      ? input.resources.map(
+          (each, index) => held(each, `resources[${index}]`) ?? "",
+        )
       : undefined;
     if (!given || given.some((each) => !each))
       issues.push({
@@ -1915,6 +2072,8 @@ export function checkLayout(
   }
   // What the layout shows, as its code reads it: the several, else the one, and its look.
   const shown = () => ({
+    ...(typeof site === "string" && site.trim() && { site }),
+    ...(isNumbers(numbered) && { numbered }),
     ...(resources ? { resources, ...words } : resource && { resource }),
     ...(styling && { styling }),
   });
@@ -1983,9 +2142,10 @@ export function checkLayout(
       },
       [CSS_HINT],
     );
-    const iiifContent = resourceText(
+    const iiifContent = held(
       (isObject(given.props) ? given.props.iiifContent : undefined) ??
         given.iiifContent,
+      "resource",
     );
     if (!resource && !resources && iiifContent) resource = iiifContent;
     return done({
@@ -2017,7 +2177,7 @@ export function checkLayout(
         issues,
       });
   const iiifContent = isObject(input.root)
-    ? resourceText(input.root.iiifContent)
+    ? held(input.root.iiifContent, "resource")
     : undefined;
   if (!resource && !resources && iiifContent) resource = iiifContent;
   const parts = checkNodes(input.parts, "parts", !alone, undefined, issues);

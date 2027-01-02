@@ -80,11 +80,16 @@ import {
   gatheredOf,
   hinted,
   indefinite,
+  isOwnFile,
   labelOf,
+  isTheirs,
   isViewer,
+  manifestsNamed,
+  maybeTheirs,
   nodePlaces,
   nodesOf,
   staysAt,
+  onlyNamed,
   tileNotes,
   jsonOf,
   marksIn,
@@ -92,7 +97,7 @@ import {
   planPreview,
   readJson,
   resolveContentState,
-  resourceText,
+  resourceRead,
   readsInLight,
   restyle,
   structureOf,
@@ -121,13 +126,18 @@ import {
   type Annotated,
   type Beginning,
   type LabelMap,
+  IN_A_LAYOUT,
   MOST_ANNOTATIONS,
+  PAGE_GOES,
   type Placed,
   type Places,
+  addedTo,
+  alreadyIn,
   annotationOf,
   beginningAt,
   firstWords,
   fragmentOf,
+  isPaged,
   isVersion2,
   noPlaces,
   noStart,
@@ -232,9 +242,18 @@ export const previewTool = (): ToolDefinition => {
         },
         annotations: {
           type: "array",
-          items: { type: "object" },
+          items: {
+            type: "object",
+            properties: {
+              id: {
+                type: "string",
+                description:
+                  "Only for one online already: the `id` it has in its annotations.json, by which it keeps its number.",
+              },
+            },
+          },
           description:
-            'Yours: what to see, and why each image is here. { "text": "…", "canvas": 2, "region": [x, y, width, height] } each, placed as `at` is. Not saved.',
+            'Yours: what to see, why each image is here. { "text": "…", "canvas": 2, "region": [x, y, width, height] } each, placed as `at` is. Exports keep them.',
         },
         compare: {
           type: "array",
@@ -294,6 +313,10 @@ const HINTS: Hints = [
     /^(captions?|descriptions?|lines?|reasons?|why)$/i,
     "A line about each of several goes in `context`, a list in their order.",
   ],
+  [
+    /^(site|numbered)$/,
+    'It goes in `layout`, by itself where you give no other: { "site": "nulib/great-wave" }.',
+  ],
 ];
 
 export interface PreviewContext {
@@ -303,6 +326,12 @@ export interface PreviewContext {
   /** The client said it shows MCP Apps: the view is drawn in the conversation. */
   apps: boolean;
 }
+
+/**
+ * What a layout says of where its files go, and of the numbers given there: nothing of what
+ * it shows, and what tells whose the annotations shown are.
+ */
+export const GOES = ["site", "numbered"];
 
 /** What the tool answers, before it is a tool's result (`server.ts`). */
 export type Previewed =
@@ -316,6 +345,13 @@ export type Previewed =
        * as retrieved. One given whole, as JSON, is the model's own, and is not said back.
        */
       described: string[];
+      /**
+       * The layout shown, whole, as an export takes one: what was given as JSON is in it, and
+       * no answer says it back. Or why no file can be written of it (`as-shown.ts`).
+       */
+      whole:
+        | { layout: Record<string, unknown>; notes: string[] }
+        | { says: string };
       /** What the viewer app draws, for a client that shows it. */
       view?: View;
       /** And the look its page wears for it, where the conversation asked for one. */
@@ -332,6 +368,10 @@ export const CONVERSATION_COLLECTION = "urn:clover-mcp:collection";
 
 /** A label's words, in the first language it is in. */
 const saidIn = (label: LabelMap): string => Object.values(label)[0]?.[0] ?? "";
+
+/** What a page of annotations is titled, in any version's label: nothing, where it has none. */
+const titleOf = (page: Record<string, unknown>): string =>
+  saidIn(labelOf(page.label) ?? {});
 
 /** What is said of a gallery the call gave no title, and of a title with nothing to title. */
 export const TITLED_BY_ITEMS =
@@ -426,15 +466,17 @@ const withProps = (layout: Layout, more: Record<string, unknown>): Layout => {
  * conversation's annotations, as the JSON it is (`ours`, by the text the layout holds it
  * as), which a model reads, and changes, more surely than it copies a content state
  * encoded. A resource given whole is left out, and any beside it: it is the model's own,
- * or a Collection made of its publishers' words.
+ * or a Collection made of its publishers' words. For the files of it, it is in it (`whole`).
  */
 const givenBack = (
   { resource, resources, ...layout }: Layout,
   ours: ReadonlyMap<string, Record<string, unknown>>,
+  whole = false,
 ) => {
   const said = (resources ?? (resource ? [resource] : [])).map(
     (each) =>
-      ours.get(each) ?? (wholeOf(each) ? undefined : (jsonOf(each) ?? each)),
+      ours.get(each) ??
+      (wholeOf(each) ? (whole ? each : undefined) : (jsonOf(each) ?? each)),
   );
   return {
     ...(!said.includes(undefined) &&
@@ -482,8 +524,15 @@ export const NOT_SHOWN =
 export const NOT_SHOWN_LINK = `${NOT_SHOWN} The link opens it in the playground on Clover's site.`;
 
 /** And one that has, of what the model cannot see for itself. */
-export const SHOWN =
+export const ON_SCREEN =
   "Shown in the conversation by the viewer app, which says what loaded, or what could not, once it is on screen.";
+
+/**
+ * And last, what to do when a person asks how to send it. Asked that, models answered from
+ * what they know of the web: one offered a page it could not make, at an address that
+ * GitHub has none of, and never called the tool that has the link (2026-12-31).
+ */
+export const SHOWN = `${ON_SCREEN} When the user asks how to send, share or publish it, or for a web page of it, call clover_export_layout first, with all you gave here, annotations too: its answer has a link to send now, and says what to ask them for.`;
 
 /**
  * And where the call gives a region, what it is measured in: one measured on a smaller
@@ -504,9 +553,98 @@ const marksSaid = (marks: string[]) =>
 export const SEARCH_GOES =
   "Search then goes to its first result: on the Canvas opened at, or where that has none, the first of all.";
 
+/**
+ * And where the layout has annotations of the person's own already, that these are among
+ * them, and how they are renamed or a set is kept apart: by the layout, since a `title`
+ * said of the page asked for a set of its own by accident (2026-12-31).
+ */
+export const ADDED_TO =
+  "Added at the end of the annotations this layout has, which keep their numbers: they are one set. To rename it, change its `label`. For a set apart, put a second AnnotationPage beside it, in the `annotations` of the layout's `root` or of its Viewer's `props`, with an `id` of its own.";
+/** And of one given with the id of one that is there already, which it does not replace. */
+export const ID_TAKEN =
+  "Another annotation here has this `id`. To change that one, change it where it is; one more has an `id` of its own, or none.";
+/** And of those given that the set has already, as a call may give both it and them. */
+export const alreadySaid = (count: number) =>
+  `${count === 1 ? "One annotation" : `${count} annotations`} you gave ${count === 1 ? "is" : "are"} in this layout already, and ${count === 1 ? "is" : "each is"} there once.`;
+/** And of one from a set that the layout only names: what it says is not here to change. */
+export const namedOnly = (address: string) =>
+  `This is one of those at ${address}, which this layout only names. To change it, give the layout that file's JSON in place of its address, and change it there.`;
+/** And where the call's `title` is neither that set's nor the layout's, which has its own. */
+export const TITLE_KEPT =
+  "`title` is left out: this layout has one of its own, to change there.";
+
+/**
+ * And where the view opens, where that is at what was added. A person asks to see it, and
+ * the view opened as the layout did, with what was added nowhere in sight and no word said
+ * (2027-01-01). The layout still does, as no page is to begin at the last thing added.
+ */
+export const OPENS_AT_ADDED =
+  "The view opens at what was added. The layout given back opens as it did before, and so does a page made of it: for those to open there too, give the place as `at`.";
+/** And where the layout shows a set by itself, and goes to each, beside the one added to. */
+export const OPENS_AS_BEFORE =
+  "Opens as it did before, at the first of the annotations it shows by themselves.";
+/** And where it opens in a page of them, one at a time, and how it would at what was added. */
+export const AT_FIRST =
+  "Opens at the first annotation, picked, and goes to each in turn.";
+export const ADDED_AFTER =
+  "What was added comes after those there: to open at it, give its place as `at`.";
+
+/**
+ * And how each of the notes below ends. The layout an answer gives back has the new ones in
+ * a page of their own by then: an assistant that did what the note said to that one, as the
+ * answer had it change, had two sets still, and a link to the smaller (2027-01-01).
+ */
+const AS_MADE =
+  "This answer's layout has them apart, so don't start from that.";
+
+/** And of a set of theirs the layout only names, which none is added to from here. */
+export const setApart = (address: string) =>
+  `These are a set of their own, beside the one at ${address}, which this layout only names. To add them to that one, make this call again as you made it, but with that file's JSON in place of its address. ${AS_MADE}`;
+/** What a layout is to say for a file to be told for the person's own: the folder it is in. */
+const inItsFolder = (address: string) =>
+  `\`"site": "${address.slice(0, address.lastIndexOf("/") + 1)}"\` in its \`layout\``;
+/**
+ * And of one that may be theirs, where the layout does not say where their files go. An
+ * annotation added to a person's own page so was a file apart once it was exported, and no
+ * word said so (2027-01-01). One that the layout only names (`isNamed`) is to be given too.
+ */
+export const setApartUntil = (address: string, isNamed = false) =>
+  `These are a set of their own, beside the one at ${address}, as nothing here says whose that is. If it is the user's, make this call again as you made it, but with ${isNamed ? "that file's JSON in place of its address, and " : ""}${inItsFolder(address)}, and these go in that one. ${AS_MADE}`;
+
+/** And of a copy of somebody else's, which an export said of itself (`via`), and its address. */
+export const setApartFrom = (address: string, copy?: string) =>
+  `These are a set of their own, beside a copy of the annotations at ${address}. If those are the user's too, make this call again as you made it, but with \`via\` taken off their page${copy ? `, and ${inItsFolder(copy)}` : ""}, and these go in it. ${AS_MADE}`;
+
+/** And of a file of theirs that is not where it is to be: most often, not there yet. */
+export const NOT_THERE_YET =
+  "It is one of the user's own, which may not be online yet: give its JSON in place of its address.";
+
+/**
+ * Which of those is said of annotations made a set of their own, beside these: each only
+ * where what it says to do would have them in that set. Of a copy called `sails.json`, what
+ * it said left them apart again, with no word the next time (2027-01-01).
+ */
+const saidApart = (pages: unknown[], layout: Layout): string | undefined => {
+  for (const each of pages) {
+    const named = onlyNamed(each);
+    if (named && isOwnFile(named, layout)) return setApart(named);
+    const maybe = maybeTheirs(each, layout);
+    if (maybe && named) return setApartUntil(named, true);
+    // What is added goes in a page of IIIF 3's, never in a list or a Collection of pages.
+    const whole = wholeOf(each);
+    const from =
+      whole?.type === "AnnotationPage" ? addressOf(whole.via) : undefined;
+    if (from) {
+      const ready = isTheirs({ ...whole, via: undefined }, layout);
+      if (ready || maybe) return setApartFrom(from, maybe);
+    } else if (maybe) return setApartUntil(maybe);
+  }
+  return undefined;
+};
+
 /** And of the layout the answer gives it back, what it is and what to do with it. */
 export const LAYOUT_SAID =
-  "`layout` is what is shown: as it is, clover_export_layout writes its files and clover_compose_layout its code, and changed, it can be shown again.";
+  "`layout` is what is shown. clover_export_layout takes it as it is too, clover_compose_layout writes its code, and changed, it can be shown again.";
 
 /** Where a Collection's members can be given their pictures, said with `tileNotes`. */
 export const TILES_FOUND = `Given as \`resources\`, more than ${MOST_BESIDE}, each member's is found, and is in the answer.`;
@@ -514,12 +652,18 @@ export const TILES_FOUND = `Given as \`resources\`, more than ${MOST_BESIDE}, ea
 /** The same, where a resource is left out of it: which, and how to put it back. */
 const layoutWithout = (what: string, back: string) =>
   `\`layout\` is what is shown, without ${what}: ${back} before it is exported, composed or shown again.`;
+/** Which an export has no need of, but where the resource is one made here. */
+const EXPORTS_AS_GIVEN =
+  "Or give clover_export_layout what you gave here, as it is.";
 
 /** And where it is not given back at all, why. */
 export const LAYOUT_UNNAMED =
   "The layout shown is not given back: a Canvas in it has an id that is not a web address.";
 export const LAYOUT_LONG =
-  "The layout shown is not given back: with this many annotations it is longer than an answer should be. With fewer, it is.";
+  "The layout shown is not given back: with this many annotations it is longer than an answer should be. For its files, or a link to send, give clover_export_layout what you gave here.";
+
+/** And why an export has nothing to write of a Collection made here (`gathered`). */
+export const GATHERED_UNWRITTEN = `More than ${MOST_BESIDE} are shown as one Collection made for the conversation, in their publishers' words, so there is no file or link of it. Make one of your own, as JSON, each member with its \`id\`, \`type\`, \`label\` and the \`thumbnail\` clover_preview_layout answers with, and give it as the \`resource\`.`;
 
 /**
  * The most a layout given back holds, in characters: about 6,000 tokens. Only many
@@ -793,14 +937,32 @@ function numbered(view: View, of: number): number {
 }
 
 /**
+ * Whether what came as a layout lays anything out. One that says where its files go, and no
+ * more, does not: one is fitted, as with none. An answer asked for the `site` of the layout
+ * of a call that had given none, and with that alone in it the call was refused
+ * (2027-01-01).
+ */
+const laysOut = (layout: unknown) => {
+  const says = Object.entries(asRecord(layout) ?? {}).filter(([, each]) =>
+    given(each),
+  );
+  return (
+    given(layout) && !(says.length && says.every(([key]) => GOES.includes(key)))
+  );
+};
+
+/**
  * Several resources given beside a layout that names none are that layout's, as one
  * `resource` is: a model gave them so (2026-12-22), and was told to call again. More than
- * a layout takes, or beside one that has its own, they are for a layout to be fitted to.
+ * a layout takes, or beside one that has its own or that lays nothing out, they are for a
+ * layout to be fitted to: two works side by side were refused once their page had an
+ * address (2027-01-01).
  */
 const withResources = (called: Record<string, unknown>) => {
   const { resources, ...rest } = called;
   const layout = asRecord(called.layout);
   return layout &&
+    laysOut(layout) &&
     Array.isArray(resources) &&
     resources.length <= MOST_BESIDE &&
     !given(layout.resources) &&
@@ -833,9 +995,13 @@ export async function preview(
     says,
     ...(issues.length > 0 && { issues }),
   });
+  const own = asRecord(asked.layout);
+  const isLaidOut = laysOut(asked.layout);
 
   // An address or a content state, as text, or the resource itself, given whole as JSON.
-  const resource = resourceText(asked.resource) ?? "";
+  const resourced = resourceRead(asked.resource);
+  if ("error" in resourced) return fail(`\`resource\` ${resourced.error}`);
+  const resource = resourced.text ?? "";
   if (given(asked.resource) && !resource)
     return fail(
       "`resource` is a IIIF resource's address or a content state, as text, or the resource itself, as JSON.",
@@ -850,7 +1016,12 @@ export async function preview(
         `\`resources\` is a list of 2 to ${MOST_GATHERED}, each as \`resource\` takes one.`,
       );
     else {
-      several = list.map((each) => resourceText(each) ?? "");
+      several = list.map((each, index) => {
+        const read = resourceRead(each);
+        if (!("error" in read)) return read.text ?? "";
+        wrong(`resources[${index}]`, `This ${read.error}`);
+        return JSON.stringify(each);
+      });
       several.forEach((each, index) => {
         if (!each)
           wrong(
@@ -861,13 +1032,13 @@ export async function preview(
     }
     if (resource)
       wrong("resources", "Give `resource` or `resources`, not both.");
-    if (given(asked.layout))
+    if (isLaidOut)
       wrong(
         "resources",
         "A layout given names its own `resources`: leave `layout` out to fit one to these.",
       );
   }
-  if (given(asked.needs) && given(asked.layout))
+  if (given(asked.needs) && isLaidOut)
     wrong(
       "needs",
       "A layout is fitted to `needs`, or given as `layout`: give one or the other.",
@@ -887,7 +1058,6 @@ export async function preview(
    * A look the person asked for, held to WCAG's contrast: none is chosen here. The call's
    * own comes before a layout's, which an earlier call may have been given.
    */
-  const own = asRecord(asked.layout);
   const look = given(asked.styling) ? asked.styling : own?.styling;
   const restyled: Restyled = given(look)
     ? restyle(look, (at, says) =>
@@ -911,7 +1081,7 @@ export async function preview(
     Object.entries(aboutThem).filter(([, said]) => given(said)),
   ) as Pick<Layout, "title" | "context">;
   // Nothing to show is said before what goes unread, which may be what was meant to be.
-  if (!given(asked.layout) && !resource && !given(asked.resources))
+  if (!isLaidOut && !resource && !given(asked.resources))
     return fail(
       "Give a `resource` to show, a `layout` to show it in, or both.",
     );
@@ -937,10 +1107,8 @@ export async function preview(
    * under the record, as Default has them, they answered nothing (Mat, 2026-12-30: "why
    * are these four slides here?").
    */
-  let layout: Layout = {
-    viewer: answering ? {} : { template: PRESENTING },
-    ...styled,
-  };
+  const viewer = answering ? {} : { template: PRESENTING };
+  let layout: Layout = { viewer, ...styled };
   // What the engine put right in the layout given, each said at its place. The plan's own
   // check reads the layout as it was put right, and finds none of it.
   let righted: string[] = [];
@@ -949,11 +1117,13 @@ export async function preview(
   if (given(asked.layout)) {
     // Checked in the look it is shown in, which the page wears, and the tree does not say.
     const checked = checkLayout(
-      own ? { ...own, ...styled } : asked.layout,
+      own ? { ...(!isLaidOut && { viewer }), ...own, ...styled } : asked.layout,
       (key) =>
-        Object.keys(previewTakes()).includes(key)
-          ? "It goes beside `layout`, not in it."
-          : hinted(INSIDE_HINTS)(key),
+        key === "annotations"
+          ? "Those to make, each its `text` at a place, go beside `layout`. As an AnnotationPage, they go in `root`, or in the Viewer's `props`."
+          : Object.keys(previewTakes()).includes(key)
+            ? "It goes beside `layout`, not in it."
+            : hinted(INSIDE_HINTS)(key),
       Boolean(resource),
     );
     if (!checked.ok || !checked.layout) {
@@ -966,6 +1136,13 @@ export async function preview(
       .filter(({ at, says }) => at !== "styling" && !still.includes(says))
       .map(({ at, says }) => `${at}: ${says}`);
   }
+  // What holds whatever it is shown in: its look, and where its files go.
+  const { site, numbered: numbers } = layout;
+  const lasting = {
+    ...styled,
+    ...(site && { site }),
+    ...(numbers && { numbered: numbers }),
+  };
 
   /*
    * A layout fitted to the question, where none is given and the call says what the
@@ -977,7 +1154,7 @@ export async function preview(
    */
   const alone =
     Boolean(resource) &&
-    !given(asked.layout) &&
+    !isLaidOut &&
     !given(asked.needs) &&
     search === undefined &&
     !answering;
@@ -986,7 +1163,7 @@ export async function preview(
   // More than four, read as members of the Collection made of them.
   let gathered: { address: string; type: string; json: unknown }[] = [];
   if (
-    !given(asked.layout) &&
+    !isLaidOut &&
     (given(asked.needs) || search !== undefined || several || alone || noted)
   ) {
     const list = several ?? [resource];
@@ -1081,7 +1258,7 @@ export async function preview(
       layout = several
         ? { ...result.layout, resources: several }
         : result.layout;
-    layout = { ...layout, ...styled };
+    layout = { ...layout, ...lasting };
   }
 
   if (layout.resources) layout = { ...layout, ...worded };
@@ -1145,7 +1322,12 @@ export async function preview(
   for (const [index, answered] of read.entries()) {
     const at = layout.resources ? `layout.resources[${index}]` : "resource";
     if (!answered.ok) {
-      wrong(at, answered.says);
+      wrong(
+        at,
+        isOwnFile(addresses[index], layout)
+          ? `${answered.says} ${NOT_THERE_YET}`
+          : answered.says,
+      );
       continue;
     }
     const type = resourceType(answered.json);
@@ -1169,6 +1351,31 @@ export async function preview(
         : "The resource could not be read.",
     );
 
+  /*
+   * What an answer is in: the one resource, or, where that is annotations, the Manifest
+   * they are on, as a layout brought back shows a person's own (`held`).
+   */
+  let subject = resources[0];
+  let held: Record<string, unknown> | undefined;
+  if (answers.length && /^Annotation/.test(subject.type)) {
+    const shown = asRecord(subject.json)!;
+    const on = manifestsNamed(shown);
+    // By an address alone, as the layout given back names it: never words of a publisher's.
+    if (on.length === 1 && isAddress(on[0])) {
+      const answered = await readJson(on[0], { fetch, signal });
+      if (!answered.ok)
+        return fail(
+          `The Manifest these annotations are on could not be read. ${answered.says}`,
+        );
+      held = shown;
+      subject = {
+        address: on[0],
+        type: resourceType(answered.json),
+        json: answered.json,
+      };
+    }
+  }
+
   // Where to open it, annotations for it and places to compare, each checked against it.
   let places: Places | undefined;
   let at: Placed | undefined;
@@ -1176,17 +1383,19 @@ export async function preview(
   let compared: Placed[] = [];
   // The one resource, given whole: it opens at a place by its own `start`, on a copy.
   const whole =
-    answers.length && !resources[0].address
-      ? (resources[0].json as Record<string, unknown>)
+    answers.length && !subject.address
+      ? (subject.json as Record<string, unknown>)
       : undefined;
   if (answers.length) {
-    places = placesOf(resources[0].json, resources[0].address);
+    places = placesOf(subject.json, subject.address);
     const none = noPlaces(places) ?? (whole && noStart(whole, places));
     if (none) return fail(none);
     if (given(asked.at)) at = placeOf(asked.at, "at", places, issues);
     if (given(asked.annotations)) {
       const list = asked.annotations;
-      if (!Array.isArray(list) || !list.length)
+      if (isPaged(list) || isAddress(String(list)))
+        wrong("annotations", PAGE_GOES);
+      else if (!Array.isArray(list) || !list.length)
         wrong(
           "annotations",
           'Annotations are a list, each its text at a place: [{ "text": "…", "region": [x, y, width, height] }].',
@@ -1194,7 +1403,7 @@ export async function preview(
       else if (list.length > MOST_ANNOTATIONS)
         wrong(
           "annotations",
-          `A view takes ${MOST_ANNOTATIONS} annotations at the most: this is ${list.length}.`,
+          `A view takes ${MOST_ANNOTATIONS} annotations at the most, and this is ${list.length}. More go in a layout: ${IN_A_LAYOUT}`,
         );
       else
         annotated = list.flatMap(
@@ -1283,8 +1492,61 @@ export async function preview(
    * a Root for each.
    */
   const notes: string[] = [];
-  // What the conversation's annotations are titled: never a stock title.
-  const under = together ?? firstWords(annotated);
+  /*
+   * The annotations beside what is shown: the layout's own, after any shown by themselves.
+   * What is added always joins the person's own among these (`isTheirs`), so a layout
+   * brought back has the sets it had, each at one address: the set the call's `title`
+   * names, else the one shown, else the last. One the layout only names is left as it is,
+   * with a set beside it: its words are at its address, which no answer says back, and one
+   * that is too long for the layout's file is too long for an answer.
+   */
+  const shownAt = held && resources[0].address;
+  let pages = [...(held ? [shownAt ?? held] : []), ...annotationsOf(layout)];
+  const wholes = annotated.length
+    ? pages.flatMap((each, index) => {
+        const page = wholeOf(each);
+        return page ? [{ page, index }] : [];
+      })
+    : [];
+  const sets = wholes.flatMap(({ page, index }) =>
+    isTheirs(page, layout) ? [{ page, index, titled: titleOf(page) }] : [],
+  );
+  const asTitled = together && saidIn(together);
+  const pageTitled = given(title) ? saidIn(labelOf(title) ?? {}) : "";
+  const into =
+    sets.find(({ titled }) => titled && titled === asTitled) ??
+    sets.find(({ index }) => held && index === 0) ??
+    sets.at(-1);
+  // In any set here, whoever's: with no `site` to say whose it is, one corrected by its
+  // `id` made a second page of that address, and the words shown were the old (2027-01-01).
+  const again = new Set(
+    wholes.flatMap(({ page }) => alreadyIn(page, annotated, places!)),
+  );
+  // One given with an id another has, in a set or in this call, would be there twice; and
+  // one of a set that is only named would be a file of one, over all those online.
+  const ids = new Set(
+    wholes.flatMap(({ page }) => asList(page.items).map(resourceId)),
+  );
+  const elsewhere = new Set(pages.map(onlyNamed));
+  for (const [index, each] of annotated.entries()) {
+    const { id } = each;
+    if (!id || again.has(each)) continue;
+    const [set] = id.split("#");
+    if (ids.has(id)) wrong(`annotations[${index}].id`, ID_TAKEN);
+    else if (elsewhere.has(set))
+      wrong(`annotations[${index}].id`, namedOnly(set));
+    else ids.add(id);
+  }
+  if (issues.length) return fail("What to show does not hold.");
+  annotated = annotated.filter((each) => !again.has(each));
+  const adding = annotated.length ? into : undefined;
+  // The conversation's own annotations, in the set they are in, by its label: never a
+  // stock title.
+  const page = !annotated.length
+    ? undefined
+    : adding
+      ? addedTo(adding.page, annotated, places!)
+      : pageOf(annotated, together ?? firstWords(annotated), places!);
   // What is written here, by the text the layout holds it as, which the answer says as JSON.
   const ours = new Map<string, Record<string, unknown>>();
   const state = (placed: Placed) => {
@@ -1294,30 +1556,50 @@ export async function preview(
     ours.set(text, json);
     return text;
   };
-  // Annotations say where to look, unless the call says where, or how, itself.
+  /*
+   * Annotations say where to look, unless the call says where, or how, itself. A place a
+   * layout has is where an answer before this one opened: what is added is what is asked
+   * about now, and the view stayed there, with it out of sight (2027-01-01).
+   */
   const lead =
     annotated.length > 0 &&
     !at &&
     !compared.length &&
     Boolean(places) &&
-    (Boolean(whole) || addressOf(one) === one);
+    (Boolean(whole) ||
+      Boolean(held) ||
+      addressOf(one) === one ||
+      (Boolean(adding) && !resource));
   /*
    * Where the app shows it, annotations that lead are the view's content themselves, in
    * their page: Clover opens annotations given as its content at the first, picked, its
    * words on the Body, and goes to each in turn, through the Manifest each target says
    * it is part of. As text, which the app sets as it is: encoded as a link carries a
    * content state, a page of annotations in a script that takes several bytes a
-   * character would run to hundreds of thousands of characters.
+   * character would run to hundreds of thousands of characters. Those added to a set the
+   * layout has leave the layout opening as it did: at that set's first, where it shows
+   * that, and at another's, where it shows that one (`stays`); over the work, the view
+   * alone opens at what was added (`atAdded`).
    */
-  const content = lead && apps && Boolean(places?.manifest);
+  const content =
+    lead &&
+    (adding
+      ? Boolean(held) && adding.index === 0
+      : apps && Boolean(places?.manifest));
+  const stays = lead && Boolean(held) && Boolean(adding?.index);
   // Where it would open by itself, which a place the call names is held against.
-  const begins = places && openingOf(one, resources[0].json, places, layout);
+  const begins = places && openingOf(one, subject.json, places, layout);
   const isMove = (placed: Placed) => isPlace(placed, places!, begins);
   // In code they are a page the Root is given, opened at the first with a place.
-  const opens = at ?? (lead && !content ? annotated.find(isMove) : undefined);
+  const opens =
+    at ?? (lead && !content && !adding ? annotated.find(isMove) : undefined);
   const moves = Boolean(opens && isMove(opens));
+  const atAdded =
+    apps && lead && adding && !content && !stays
+      ? annotated.find(isMove)
+      : undefined;
   let drawn: Layout =
-    given(asked.layout) || fitted
+    isLaidOut || fitted
       ? layout
       : compared.length
         ? {
@@ -1325,7 +1607,7 @@ export async function preview(
               items: false,
               title: places!.containers.length > 1 ? PLACE_TITLE : undefined,
             }),
-            ...styled,
+            ...lasting,
           }
         : layout;
   if (compared.length) {
@@ -1338,28 +1620,53 @@ export async function preview(
       resources: compared.map(state),
     } as Layout;
   } else if (content) {
-    const page = pageOf(annotated, under, places);
     const text = JSON.stringify(page);
-    ours.set(text, page);
+    ours.set(text, page!);
     drawn = { ...drawn, resource: text };
     notes.push(
-      annotated.length > 1
-        ? "Opens at the first annotation, picked, and goes to each in turn."
+      asList(page!.items).length > 1
+        ? adding
+          ? `${AT_FIRST} ${ADDED_AFTER}`
+          : AT_FIRST
         : "Opens at the annotation, picked.",
     );
   } else if (opens && moves) {
     drawn = { ...drawn, resource: state(opens) };
     if (!at)
       notes.push("Opens at the first annotation with a place of its own.");
-  } else if (one) {
+  } else if (stays) {
+    // Handed back with the layout as it was given, as the set beside it is.
+    if (!shownAt) ours.set(one, held!);
     drawn = { ...drawn, resource: one };
+  } else if (one) {
+    drawn = { ...drawn, resource: held ? subject.address : one };
   }
   const marks = [...new Set(annotated.flatMap(({ text }) => marksIn(text)))];
   if (marks.length) notes.push(marksSaid(marks));
-  if (annotated.length && !content)
-    drawn = withProps(drawn, {
-      annotations: [...annotationsOf(drawn), pageOf(annotated, under)],
-    });
+  // A layout keeps a title it has, whatever is said of what is added to it.
+  const keepsTitle = Boolean(adding && pageTitled);
+  if (again.size) notes.push(alreadySaid(again.size));
+  if (adding) notes.push(ADDED_TO);
+  if (atAdded) notes.push(OPENS_AT_ADDED);
+  if (stays) notes.push(OPENS_AS_BEFORE);
+  if (
+    keepsTitle &&
+    asTitled &&
+    asTitled !== adding!.titled &&
+    asTitled !== pageTitled
+  )
+    notes.push(TITLE_KEPT);
+  // And what is made a set of its own beside another they may take it to be in.
+  const apart = page && !adding ? saidApart(pages, layout) : undefined;
+  if (apart) notes.push(apart);
+  // The page beside the work, where it is not the view's content: in its set's place, or last.
+  if (page && adding)
+    pages = pages
+      .map((each, index) => (index === adding.index ? page : each))
+      .slice(content || stays ? 1 : 0);
+  else if (page && !content) pages = [...pages, page];
+  if (pages.length && (held || !content))
+    drawn = withProps(drawn, { annotations: pages });
   // Words to search for, in a layout given: its Root or its Viewer runs them.
   if (search && !fitted) drawn = withProps(drawn, { searchQuery: search });
   if ((opens || content || compared.length) && propsOf(drawn).searchQuery)
@@ -1405,7 +1712,7 @@ export async function preview(
         node.part === "Label" &&
         (node.props?.of ?? "manifest") === "manifest",
     )
-      ? labelOf(asRecord(resources[0].json)?.label)
+      ? labelOf(asRecord(subject.json)?.label)
       : undefined;
   if (work && apps) notes.push(TITLED_BY_WORK);
   // The page the view is on wears the look (`dress`, `app.ts`): its elements do not.
@@ -1413,6 +1720,7 @@ export async function preview(
     treeOf({
       ...unstyled(plan.layout),
       ...(!plan.addresses && { resource: plan.address }),
+      ...(atAdded && { resource: state(atAdded) }),
       ...(work && { title: work }),
     }),
   );
@@ -1472,12 +1780,18 @@ export async function preview(
     !opens &&
     !content &&
     !compared.length &&
-    stopsAtFirst(plan.layout, resources[0].json, places)
+    stopsAtFirst(plan.layout, subject.json, places)
   )
     notes.push(FIRST_VIEW_ALONE);
-  // Canvases a person goes to with nothing said of why they are there.
-  if (annotated.length && !compared.length && goesToEach(plan.layout)) {
-    const unsaid = unsaidIn(places!, annotated, resources[0].json);
+  // Canvases a person goes to with nothing said of why they are there, where all that is
+  // said of them is the call's.
+  if (
+    annotated.length &&
+    !adding &&
+    !compared.length &&
+    goesToEach(plan.layout)
+  ) {
+    const unsaid = unsaidIn(places!, annotated, subject.json);
     if (unsaid.length)
       notes.push(unsaidCanvases(unsaid, places!.containers.length));
   }
@@ -1490,6 +1804,7 @@ export async function preview(
     return work ? [describeWork(withWholeCredit(work, resource))] : [];
   });
   const openings = [...(opens ? [opens] : []), ...compared];
+  const openedAt = opens ?? atAdded;
   // Each with the size of its Canvases, first those shown: a place is in the one resource.
   const placed = [...openings, ...annotated];
   const namedBy = gathered.length && several ? several : addresses;
@@ -1510,7 +1825,10 @@ export async function preview(
       ...sizesOf(
         own,
         (opening ? [opening] : placed).map(({ container }) => container),
-        { most: sizedOf(shownOf.length), ids: Boolean(address) },
+        {
+          most: sizedOf(shownOf.length),
+          ids: Boolean(held ? subject.address : address),
+        },
       ),
     };
   });
@@ -1551,20 +1869,37 @@ export async function preview(
         ...sizesOf(own, [], { most: sizedOf(works.size), ids: true }),
       })),
     }),
-    ...(content && { opensAt: placeSaid(annotated[0], places!) }),
-    ...(opens && { opensAt: placeSaid(opens, places!) }),
+    ...(content && !adding && { opensAt: placeSaid(annotated[0], places!) }),
+    ...(openedAt && { opensAt: placeSaid(openedAt, places!) }),
     ...(compared.length > 0 && {
       compares: compared.map((each) => placeSaid(each, places!)),
     }),
     ...(annotated.length > 0 && {
       annotations: {
         added: annotated.length,
+        ...(adding && { total: asList(page!.items).length }),
         // The Viewer shows their title over the walk through them; no part of a layout does.
-        [isViewer(layout) ? "listedUnder" : "titled"]: saidIn(under),
+        ...(titleOf(page!) && {
+          [isViewer(layout) ? "listedUnder" : "titled"]: titleOf(page!),
+        }),
       },
     }),
   };
 
+  // An export titles its page by it: the call's own, before a layout's, but where it is
+  // said of annotations the layout has, whose page has a title already.
+  const titledBy =
+    together && !keepsTitle
+      ? { title: saidIn(together) }
+      : typeof title === "string"
+        ? { title }
+        : {};
+  /** Whether it names a Canvas by an id that is no address: a publisher's words, it may be. */
+  const isUnnamed = () =>
+    !whole &&
+    [...openings, ...annotated].some(
+      ({ container }) => !isAddress(container.id),
+    );
   /*
    * The layout shown, for the model to hand on or to change: the one fitted or chosen
    * here, or the call's own with what was written in it. Shown as the call gave it (its
@@ -1575,7 +1910,7 @@ export async function preview(
       ? layout
       : { ...layout, resource: one || plan.address };
     if (
-      given(asked.layout) &&
+      isLaidOut &&
       asked === called &&
       !righted.length &&
       // Its look among it, as the call gave it.
@@ -1584,16 +1919,8 @@ export async function preview(
         JSON.stringify({ ...plan.tree, sheet: undefined })
     )
       return {};
-    const named = whole ? [] : [...openings, ...annotated];
-    if (named.some(({ container }) => !isAddress(container.id)))
-      return { says: LAYOUT_UNNAMED };
-    const told = {
-      // An export titles its page by it: the call's own, before a layout's.
-      ...(together
-        ? { title: saidIn(together) }
-        : typeof title === "string" && { title }),
-      ...givenBack(plan.layout, ours),
-    };
+    if (isUnnamed()) return { says: LAYOUT_UNNAMED };
+    const told = { ...titledBy, ...givenBack(plan.layout, ours) };
     if (JSON.stringify(told).length > LAYOUT_MOST) return { says: LAYOUT_LONG };
     if (gathered.length)
       return {
@@ -1603,7 +1930,7 @@ export async function preview(
           "give it one of your own, as JSON, as its `resource`, each member with its `thumbnail` here,",
         ),
       };
-    if (resources.every(({ address }) => address))
+    if (held || resources.every(({ address }) => address))
       return { layout: told, says: LAYOUT_SAID };
     const start =
       whole && isVersion2(whole)
@@ -1616,8 +1943,38 @@ export async function preview(
         : moves
           ? `put it back as its \`resource\`, ${start} at the place,`
           : "put it back as its `resource`";
-    return { layout: told, says: layoutWithout("the JSON you gave", again) };
+    return {
+      layout: told,
+      says: `${layoutWithout("the JSON you gave", again)} ${EXPORTS_AS_GIVEN}`,
+    };
   };
+  // The same whole, for the files of it, and its code: with what it is of, given as JSON.
+  const complete: Layout = plan.addresses
+    ? plan.layout
+    : { ...plan.layout, resource: plan.address };
+  const wholly: Extract<Previewed, { ok: true }>["whole"] = gathered.length
+    ? { says: GATHERED_UNWRITTEN }
+    : isUnnamed()
+      ? { says: LAYOUT_UNNAMED }
+      : {
+          // Over a sample it names nothing, which the export says.
+          layout: {
+            ...titledBy,
+            ...givenBack(plan.sample ? plan.layout : complete, ours, true),
+          },
+          // What was said of the layout, and so of its files, but of the view alone.
+          notes: notes.filter(
+            (each) =>
+              each === CONTEXT_LEFT ||
+              (adding && each === ADDED_TO) ||
+              (again.size > 0 && each === alreadySaid(again.size)) ||
+              (marks.length > 0 && each === marksSaid(marks)) ||
+              each === apart ||
+              // A page has the title that no view of its layout does.
+              (righted.includes(each) && !each.startsWith("title: ")) ||
+              fitted?.notes.includes(each),
+          ),
+        };
 
   const showsPdf =
     [...shownOf.map(({ json }) => json), ...otherWorks].some(
@@ -1636,25 +1993,24 @@ export async function preview(
           ...(showsPdf ? [PDF_SHOWN_HERE] : []),
           ...(asksControls(view.elements) ? [NO_FULL_SCREEN] : []),
           ...(says ? [says] : []),
-          SHOWN,
+          // Of a Collection made here there is no link, and no file, which is said above.
+          gathered.length ? ON_SCREEN : SHOWN,
         ],
       },
       described,
+      whole: wholly,
       view,
       ...(shownIn && { styling: shownIn }),
     };
   }
 
   // A client that draws nothing: the layout's code, and where the Viewer opens it.
-  const complete: Layout = plan.addresses
-    ? plan.layout
-    : { ...plan.layout, resource: plan.address };
   const written = writeLayout(complete);
   // The playground opens a resource by its address: one given whole is in the code. It
   // opens one with annotations made for it too, but for those, which is said.
   const viewed = isViewer(complete);
   const link =
-    (viewed || (noted && !given(asked.layout))) &&
+    (viewed || (noted && !isLaidOut)) &&
     complete.resource &&
     !wholeOf(complete.resource)
       ? playgroundLink(
@@ -1684,5 +2040,6 @@ export async function preview(
       ...(notes.length > 0 && { notes }),
     },
     described,
+    whole: wholly,
   };
 }

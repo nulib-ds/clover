@@ -83,21 +83,34 @@ captions and a transcript beside the video."
   it loads, how to install it and what each part loads. A layout that does not hold comes back with what is wrong
   at each place, and no code. One with a single way to put it right, such as a `Split`
   whose sides are in no `SplitPane`, is put right, with a note at the place.
-- `clover_export_layout` checks a layout as `clover_compose_layout` does, and writes it
-  as files, each its name, what it is and its text: a React component, web components
-  for a page built with a bundler, a whole HTML page that works by itself, the layout's
-  stylesheet, a JavaScript module that builds it in script, and the layout as JSON, all of them
-  or those asked for (`formats`). The page is written only with a `title` that says what
-  it shows, or with a heading whose words the layout gives, and over several resources
-  that `title` is its heading too. No file is written where no resource is named. A page
-  reads its resources from their own sites as it opens, so the server asks each whether it
-  lets another site's page do so, and a note names one that does not. In a host that shows MCP Apps, the conversation lists
-  them, each to download where the host saves files, and its text to copy where it does
-  not, and where they hold a page, links the steps in Clover's docs that put it online
-  with GitHub, with no code. A resource given as JSON is written into each file. Where
-  that makes a long answer, its own file (`manifest.json`) is left out and a note says so,
-  as `clover-layout.json` holds the same; where it is more than an answer holds, the
-  answer gives each file's size and the formats that fit when asked for alone.
+- `clover_export_layout` checks a layout as `clover_compose_layout` does, and writes it as
+  files, each its name, what it is and its text: a whole HTML page that works by itself, the
+  annotations made for it, as IIIF, the layout as JSON, a React component, web components
+  for a page built with a bundler, the layout's stylesheet, and a JavaScript module that
+  builds it in script, all of them or those asked for (`formats`). Given what you gave
+  `clover_preview_layout`, a resource with annotations, a place or needs, it writes what
+  that shows. Given where they will be online (`site`), it writes them for that place, with
+  the steps there ("Put a page and its annotations online", below). The page is written only
+  with a `title` that says what it shows, or with a heading whose words the layout gives,
+  and over several resources that `title` is its heading too. No page and no code is written
+  where no resource is named. A page reads its resources from their own sites as it opens,
+  and annotations it is given by their address, so the server asks for each as a page on
+  another site would, and for one work on each site that a Collection given as JSON, or
+  annotations shown by themselves or sent in a link, name. A note names a site that does
+  not let that page read it. The server asks for 24 addresses at the most, and a note says
+  how many more it would have asked for. In a host that shows MCP Apps, the conversation
+  lists the files, each to download where the host saves files, and elsewhere with a
+  button that copies it. A resource given as JSON, annotations made for the page among
+  them, is written into each file, but for the React, web components and JavaScript files
+  written for a `site`, which read it at its address there. Where that makes a long
+  answer, a note says what was done to shorten it: with no `site`, the resource's own file
+  (`annotations.json`, `manifest.json`) is left out, as `clover-layout.json` holds the
+  same; with one, the layout's file reads it at its address too, and past that the page
+  does, so bring its file back with the layout. Where it is still more than an answer
+  holds, the answer gives each file's size and the formats that fit when asked for alone,
+  and says how long annotations go in two sets: one that is online already stays in its
+  file, with what you add in another beside it. Where the page would have no work to show
+  online, as each one's site keeps its record to itself, the answer has `online: false`.
 - `clover_preview_layout` shows IIIF content in the conversation it is called from, in a
   host that shows MCP Apps: a resource in Clover's Viewer, or in a layout as
   `clover_compose_layout` takes one, opened where an answer is. "Show in the
@@ -106,7 +119,7 @@ captions and a transcript beside the video."
 The first three are the tools
 [Clover's documentation](https://clover.iiif.library.northwestern.edu/docs) offers an
 agent in a browser, in the same words and with the same answers, but for the skills
-below. The fourth has the name
+below, and for an export given what a preview takes. The fourth has the name
 of the documentation's tool that draws a layout on one of its pages, and a description
 of its own, since it shows one in a conversation. All four only read: nothing is
 written to a resource. Each answers in JSON, as text, and the export and the preview in
@@ -123,8 +136,8 @@ The server comes with four skills, in the
   read, in one work or from work to work, its places chosen by looking, and its sources.
 - `styling-clover-layouts`: which of a site's colors and fonts to give, and what stays
   readable.
-- `exporting-clover-pages`: which files to give, what to say of them, and how to change a
-  page later.
+- `exporting-clover-pages`: how to put a page and its annotations online, which files to
+  give, what to say of them, and how to change a page later.
 
 There is nothing to install. A client that reads a server's skills, by the
 [MCP Skills extension](https://modelcontextprotocol.io/extensions/skills/overview), finds
@@ -176,13 +189,22 @@ where to look. One call may carry several of these:
   result: on that Canvas, or where it has none, the first of all. The answer gives each
   Canvas's size to measure a region and a time by (below).
 - `annotations`: annotations made in the conversation, each plain text at a place, given
-  beside its `text` or as an `at` of its own. They are listed in a page of their own,
-  under the call's `title`, apart from the resource's. Given with no `at` beside
-  them, the view opens at the first, picked, with its words beside its region, and goes
-  on to each. With no `layout` either, they are beside the picture, over the summary, the facts and the
-  credit of its record, whatever else is asked for: an answer says there what to see, and
-  why each image is shown. Where up to eight Canvases are shown and some have no
-  annotation, the answer says which.
+  beside its `text` or as an `at` of its own, or each as IIIF writes one. One that is online
+  already keeps the `id` it has in its `annotations.json`: give it either way. They are
+  listed in a page of their own, under the call's `title`, apart from the resource's. Given
+  with no `at` beside them, the view opens at the first, picked, with its words beside its
+  region, and goes on to each. With no `layout` either, they are beside the picture, over
+  the summary, the facts and the credit of its record, whatever else is asked for: an answer
+  says there what to see, and why each image is shown. Where up to eight Canvases are shown
+  and some have no annotation, the answer says which. With a `layout` that has annotations
+  of your own already, they are added after those, in the same set, each with the next
+  number: the set the call's `title` names, else the one the layout opens on, else its last.
+  A set the layout only names, by its address, is left as it is, with these in a second
+  beside it, and so is one that is online where the layout has no `site` to say that it is
+  yours: a note says how to make them one. The view opens at the first of the new ones, and
+  the layout given back, and so a page made of it, as it did before: give `at` to have those
+  open there too. Where the annotations are all the layout shows (they are its `resource`),
+  the view opens at the first of them still.
 - `compare`: two to four places in one resource, side by side.
 - `title`: what you show together is, "Winslow Homer's watercolors", as text or as a
   language map: the heading over several `resources` or places to `compare`, and the title
@@ -383,6 +405,91 @@ declares before the markup, in HTML its JSON in the element's `iiif-content`. Th
 playground on Clover's site opens a resource by its address, so a host that shows no
 MCP Apps is given the code alone.
 
+### Put a page and its annotations online
+
+Give `clover_export_layout` a `site`, where the files will be, and it writes them for that
+place, with the steps that put them there. It puts nothing there itself, and looks nothing
+up: an address is worked out from what you gave.
+
+- **A GitHub username and a folder**, `nulib/great-wave`: the page will be at
+  `https://nulib.github.io/great-wave/`, in the free website GitHub gives each person, the
+  repository `nulib.github.io`. A repository's address does as well, for a site of its own.
+- **The web address of a folder you can add files to**,
+  `https://library.example.edu/great-wave/`.
+
+With a `site` and no `formats`, the files are the page (`index.html`), the annotations
+(`annotations.json`) and the layout (`clover-layout.json`). With annotations, the last two
+come with any other format you ask for too, but for `css` by itself. The answer has, before
+them:
+
+- `online.steps`: what to do, in order, each with what it does (`do`), what to press
+  (`says`) and, where it has one, the page to do it on (`at`). GitHub's form for a new
+  website opens filled in.
+- `online.addresses`: each file's address, once it is there.
+
+Each resource the layout holds whole takes its address as its `id`, as IIIF has it: the
+annotations you made (`…/great-wave/annotations.json`, each of them a number after it,
+`#1`), and a Manifest or a Collection you gave as JSON. An image, and a Canvas published
+already, keep theirs. Each annotation names the Manifest
+it is on, so the page of them opens by itself in Clover. Few other viewers open one: a
+colleague who runs one names its address in a Manifest of their own, in `annotations` on the
+work's Canvas.
+`index.html` links to the file, and holds a copy of it unless the answer would be too long,
+and the React, web components and JavaScript files read it from its address.
+
+`clover-layout.json` keeps the `site` and the page's title. Give it back, whole and changed,
+and the page is written again for the same place. Go on from it in the same conversation
+too, as a layout from before the export has neither. An annotation keeps its number, and
+none is given to another: `numbered` has the last number given in each file, by its address,
+those the file is without (`[4, 9]` is 4 to 9), and whether your page goes without the file
+(`off`), or left it where it was as it went to another place (`away`). The annotations you
+give are the whole of their file, each with the `id` it has there, and one you add with
+none.
+
+- **Where any has gone since the last export**, the answer says which, once, in case it was
+  left out by mistake. Where none has its `id`, or some are given beside the address of the
+  file they are in, the export is refused, and says what to give, as the rest would be lost.
+  Where a file has a number again that it was without, the answer says so, in case you meant
+  a new annotation.
+- **One put in another set** takes a number there, and says where it was (`via`).
+- **A set you leave off the page** stays online as it is, and the answer says so, once. No
+  other set takes its file.
+- **With only an `annotations.json`**, give all of it, each annotation with the `id` it has
+  there, and a new one none. The new one is numbered on from the highest there. The answer
+  says which numbers are missing, and that one taken out since may have had a higher. Where
+  none is given its `id`, they are numbered from 1, and the answer says that.
+- **Somebody else's annotations**, given as JSON, are published as a copy, whose file says
+  where it came from (`via`). Ask whether you may. What you add goes in a set of your own
+  beside it.
+- **For another place**, give it another `site`, and the annotations go there with their
+  numbers, but for one whose number was another's there, which takes the next and says where
+  it was (`via`). A set that goes back has its own file again. The answer says which sets
+  did not go with the page, or did not come back with it. Where the layout only names them,
+  by their address, that is refused until you give it the JSON of their file in place of the
+  address, as they would be left where they were.
+
+With no `site`, an export of a page has `online.open` instead, a link to send now: it opens
+the work in Clover's Viewer, on Clover's own site, where the content state you gave says,
+with nothing to put online. Where the layout has annotations, it opens them over the work.
+The link holds them, so whoever has it can read them. Ask for `formats: ["link"]` to have the
+link alone, with no files. In a host that shows MCP Apps, the conversation has it too, with a
+button that copies it.
+
+There is no link to annotations in more than one set, or to more of them than fit in 2,000
+characters, until they are online. Works side by side with no annotations have a link
+each. One set of annotations has one link, which opens the first work they are on, goes on
+to the rest, and opens no others. There is no link where a page reads annotations at an
+address of their own beside its work, as it would leave them out. Nor is there one to a
+work given as JSON, or to one that other people's browsers can't read by its address: one
+that only your own computer or network answers, one that starts with `http://`, which no
+browser lets a page at `https://` read, or one whose site lets no other site read its
+records. The answer says which. A page you put online can't read those three either,
+unless the work's site lets yours, and a note says so. For annotations on several works,
+the link goes by the first, and a note names any other that it can't open.
+
+[Export](https://clover.iiif.library.northwestern.edu/docs/agents/export), in Clover's docs,
+takes a person through all of it.
+
 ### What the server reads
 
 - **A resource's structure, never its words.** Given a resource's address, the server
@@ -406,8 +513,8 @@ MCP Apps is given the code alone.
 
   `--allow-origin` may be given more than once, an origin each.
 
-- **Nothing of yours goes with a request**: no cookie and no credentials. The server
-  names itself in each one, `clover-mcp` and its version.
+- **No cookie and no credentials go with a request.** The server names itself in each one,
+  `clover-mcp` and its version.
 - **What it shows, the viewer app loads**, in the host's frame: the resource, its
   images and its media, from any address on HTTPS (`https://*`) and from each
   `--allow-origin`. Those are the origins the server declares for the app, and a host
@@ -443,9 +550,15 @@ MCP Apps is given the code alone.
   the page reach their origin. Where one of these does not load, the page says so and the
   conversation is told, with the origin where one was refused.
 - **Whether a page you export may read a resource.** `clover_export_layout` asks each
-  resource's site for it, as a page on another site would, and reads only what the site
-  answers of who may. Of a site that refuses browsers for another reason, a bot check say,
-  it cannot tell: open a page once where it will be.
+  resource's site for it, as a page on another site would. Where that is refused, and your
+  page is for a website of your own, it asks again as that website, which the request
+  names. It never sends a GitHub username. It reads what the site answers of who may, and
+  enough of what is there to tell whether it is annotations. Of those it reads which works
+  they are on, and where they are what the page or a link shows, it asks for those too. Of
+  a site that refuses browsers for another reason, a bot check say, it cannot tell: open a
+  page once where it will be.
+- **The work your annotations are on**, as you export them, where neither they nor the
+  layout says whether its address is a Manifest's: they are to name it.
 - **Nothing else.** It reads no file, of your project or any other, but the package's
   own: PDF.js, which the app asks for as it first shows a PDF. It runs nothing, and
   keeps nothing between calls but, over HTTP, what each client said as it connected, and,

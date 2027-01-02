@@ -11,6 +11,7 @@ import { resources } from "docs/components/Playground/playground-config";
 import styles from "docs/components/Playground/Playground.module.css";
 import { example } from "docs/lib/example";
 import {
+  carriedAnnotations,
   contentStateNote,
   itemIds,
   loadable,
@@ -99,7 +100,7 @@ const noteRoom = ([first, ...rest]: NotePart[]) =>
  * What the reader's own resources name at their root: each Manifest's or Collection's own
  * `label` and `thumbnail`, never one of its Canvases' or members', and a Manifest's
  * Canvases. One request for each, which the Viewer makes too; nothing where it names
- * none, or cannot be read.
+ * none, or cannot be read. Annotations a link carries say their label themselves.
  */
 function useDetails(contents: string[]) {
   const [details, setDetails] = useState<Record<string, Details>>({});
@@ -109,6 +110,12 @@ function useDetails(contents: string[]) {
       if (asked.current.has(content)) continue;
       asked.current.add(content);
       const address = rootAddress(content);
+      const carried = address ? undefined : carriedAnnotations(content);
+      if (carried)
+        setDetails((known) => ({
+          ...known,
+          [content]: { label: firstLabel(carried.label) },
+        }));
       if (!address) continue;
       fetch(address)
         .then((response) => (response.ok ? response.json() : undefined))
@@ -299,12 +306,14 @@ export default function ResourceField({
           selected: false,
         },
         ...provided.map((content, index) => {
-          const address = rootAddress(content);
+          const address =
+            rootAddress(content) ?? carriedAnnotations(content)?.on;
           return {
             // Counted from the first given, so each keeps its key as more arrive.
             key: `own-${provided.length - 1 - index}`,
             label: details[content]?.label ?? { text: address ?? content },
-            // Its address: for a content state, the Manifest or Collection it opens.
+            // Its address: for a content state, the Manifest or Collection it opens, and
+            // for annotations a link carries, the one they are on.
             about: address ?? content,
             thumbnail: details[content]?.thumbnail,
             content,

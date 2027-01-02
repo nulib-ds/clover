@@ -17,13 +17,14 @@ export {
   PDF_ON_PAGES,
   STYLING_SCHEMA,
   TITLE_EACH,
+  annotationsGiven,
   blankTiles,
   checkLayout,
   hinted,
   isViewer,
   nodesOf,
   placesOf as nodePlaces,
-  resourceText,
+  resourceRead,
   staysAt,
   tileNotes,
   unread,
@@ -80,7 +81,36 @@ export {
 export { findPart, findTemplate } from "docs/lib/compose/catalog";
 export { saveSheet, treeOf, writeLayout } from "docs/lib/compose/write";
 // The files a layout is exported as, which the service records a call's by.
-export { EXPORT_FORMATS, worksRead } from "docs/lib/compose/export";
+export {
+  EXPORT_FORMATS,
+  NO_WORK,
+  aboutKept,
+  addressSaid,
+  isUntilOnline,
+  toTry,
+  unlinked,
+  unnamed,
+  unsent,
+  worksGiven,
+  worksRead,
+} from "docs/lib/compose/export";
+// And where a person says they will be online, read as the export reads it.
+export {
+  LAYOUT_FILE,
+  type Step,
+  placeOf,
+  unopened,
+} from "docs/lib/compose/online";
+export { siteOnly } from "docs/lib/compose/personal-sites";
+// Annotations a person has already, in a layout brought back: whose, whether the layout
+// holds them, and of which work.
+export {
+  isOwnFile,
+  isTheirs,
+  manifestsNamed,
+  maybeTheirs,
+  onlyNamed,
+} from "docs/lib/compose/published";
 export {
   type CodeNode,
   type CodeTree,

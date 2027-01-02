@@ -1,0 +1,252 @@
+---
+title: Put a IIIF page or annotations online
+description: Share what you made with Clover in Claude or ChatGPT. Send a link, or put a page and its annotations online with GitHub, free and with no code.
+codeSwitch: false
+---
+
+import { ExportedFiles } from "docs/components/Agents/Answers";
+import { Say } from "docs/components/Agents/Say";
+import { Related, RelatedLink } from "docs/components/Related";
+
+# Export
+
+<div className="docs-lede">
+  What you make in a conversation can leave it. Send a link today, put a page of
+  your own on the web, or add it to a site you already have. Your annotations go
+  with it, at an address others can open and cite.
+</div>
+
+## Choose how far to go
+
+Each of these is something to ask for in your conversation. Start with the first, if you
+like, and go further when you're ready.
+
+<Related pairs>
+  <RelatedLink
+    href="#send-a-link-now"
+    title="Send a link now"
+    note="A work, or a few annotations of yours on it, open in Clover for anyone who has the link. You need nothing else."
+    gives="clover.iiif.library.northwestern.edu/?iiif-content=…"
+  />
+  <RelatedLink
+    href="#put-a-page-online"
+    title="Put a page online"
+    note="A page of your own, free and with no code. You need an account on GitHub, which is free too."
+    gives="nulib.github.io/great-wave"
+  />
+  <RelatedLink
+    href="#share-your-annotations"
+    title="Share your annotations"
+    note="With your page or by themselves, for others to open, cite, or build on."
+    gives="nulib.github.io/great-wave/annotations.json"
+  />
+  <RelatedLink
+    href="#use-a-site-you-already-have"
+    title="Use a site you already have"
+    note="Your institution's web space, a page inside another one, or a developer's app."
+    gives="library.example.edu/great-wave"
+  />
+</Related>
+
+## Send a link now
+
+When a colleague should see what you're looking at, and you don't need a page, ask for a link:
+
+<Say text="Give me a link to this, to send to a colleague." />
+
+Clover shows the link in your conversation, with a button that copies it. The link opens the
+work in Clover, with your annotations on it, if the work is already on the web. It doesn't
+keep your layout: a page of your own does that. It holds your annotations itself, so nothing
+goes online, and anyone you give it to can read them. That leaves room for only a few. For
+more of them, or for a link that stays the same as you change them, [give them an
+address](#share-your-annotations).
+
+## Put a page online
+
+You'll need Clover in Claude or ChatGPT, as [Connect](/docs/agents/connect) shows, and a free
+account on GitHub, which will keep your page. There are four stages, and none of them needs
+code.
+
+<div className="docs-steps">
+
+### Make your layout in a conversation
+
+Give your assistant a Manifest or a Collection by its address, and say who the page is for
+and what to point out:
+
+<Say text="Make my class a page about the three boats in this print, with an annotation on each: https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json" />
+
+Clover shows the page in your conversation. Ask for changes until it's right, and check each
+annotation against the work, as you would a quotation. The page can look like your own site,
+too, if you say its colors and its fonts:
+
+<Say text="Put it on our library's cream, #faf6ee, with our dark red, #8b1e1e, and its titles in EB Garamond." />
+
+If the Manifest holds a PDF, your conversation shows its pages, but the page you export can
+only where the PDF's server lets other sites read the file, and many archives' servers
+don't. Where one doesn't, visitors get a link that opens the PDF. If visitors may print the
+images, or save them as a PDF, ask for [Print](/docs/download#print), which Clover leaves
+out until you do.
+
+### Save the files
+
+If you're new to GitHub, [make an account](https://github.com/signup) first, and confirm the
+email it sends you. Your page's address begins with your username, so choose one you'd be
+glad to see in print. Then tell your assistant what it is, and what to call the page:
+
+<Say text="Put this page online for me. My GitHub username is nulib, and call it great-wave." />
+
+Your assistant says the address your page will have. Check it letter by letter, since a
+username one letter off is someone else's. Clover then lists the page's files. For the page
+about the three boats, they're these:
+
+<ExportedFiles call="boats" />
+
+In your conversation, press **Download all**, and open `index.html` in your browser. That's
+your page, as it will be online, though Chrome and Edge leave a map on it empty until then.
+If something isn't right, say so in your conversation, and export it again.
+
+If the page says "Error loading resource.", the library or museum that holds the work may not
+let other sites show it. Ask them to allow it, or link to the work on their own site. A page
+with a great many annotations reads them from `annotations.json` online, so until that file
+is there, it opens without them, or says the same. Your assistant tells you when yours will.
+
+If your app has no **Download all**, press **Copy** beside each file's name, and paste it into
+a new file in TextEdit or Notepad. In TextEdit, choose **Format**, then **Make Plain Text**,
+before you paste. In Notepad, choose **All files** under **Save as type** when you save. Give
+each file the name Clover gives it.
+
+### Put the page online with GitHub
+
+What you put online is public, so read the work's rights and its credit first. Then go
+through these steps in order. Your conversation has them too, over the list of files, each
+with a link to where it's done, and with GitHub's form filled in for you. The first two are
+only for your first page, and your conversation says so beside each.
+
+1. **Keep your email address private.** In [GitHub's email
+   settings](https://github.com/settings/emails), turn on **Keep my email addresses
+   private**. Without it, GitHub shows your address with everything you upload.
+
+2. **Make your website on GitHub.** Open [GitHub's form for a new
+   repository](https://github.com/new?visibility=public&owner=@me), its word for a project's
+   folder. Name it with your username, then `.github.io`, as in `nulib.github.io`. Leave it
+   **Public**, turn on **Add README**, and press **Create repository**. If GitHub says you
+   have one by that name, go on.
+
+3. **Upload the files.** Go to `github.com/nulib/nulib.github.io/upload/main/great-wave`, with
+   your username in both places and your page's name at the end. Press **choose your
+   files**, pick `index.html`, `annotations.json`, and `clover-layout.json`, and press
+   **Commit changes**, which is how GitHub says save. If you see a list of your website's
+   files instead, put `master` in place of `main`, as an older website may need.
+
+4. **Open your page.** Its address is the one to send people, such as
+   `https://nulib.github.io/great-wave/`. Give it a minute or two, though GitHub says it can
+   take ten. Until then, it says 404.
+
+5. **Share the annotations.** They have [an address of their own](#share-your-annotations),
+   and the last of the steps in your conversation opens them in Clover.
+
+If your page still says 404 after ten minutes, check that you confirmed your email. If you
+made your website just now, open `github.com/nulib/nulib.github.io/settings/pages`, with your
+username in both places. Under **Source**, choose **Deploy from a branch**, then **main**, and
+press **Save**. If you had the website before, leave that setting alone, since it says how
+the whole site is published. Tell your assistant how the site is built, and it can say where
+your page's files go.
+
+### Change the page later
+
+Your page stays as it is until you change it, and changing it starts where you began, in a
+conversation:
+
+1. Attach `clover-layout.json` and `annotations.json` to a conversation with Clover in it, and
+   say what you'd like to change. If you no longer have them, they're online with your page.
+   Open your page's address with each file's name at its end, and save it from there.
+
+   <Say text="This is my page, made with Clover. Add an annotation on Mount Fuji, behind the third boat." />
+
+2. When it's right, ask to export it again. The layout keeps the address it's for, so you
+   don't have to say it. If your assistant asks, give it your page's address.
+3. Move the old files out of your Downloads folder, so that the new ones keep their names.
+   Then save `index.html`, `annotations.json`, and `clover-layout.json`, and upload all three
+   as before. They take the old files' place. Until GitHub is done, which can take ten
+   minutes, your page shows what it did before.
+
+</div>
+
+## Share your annotations
+
+Your annotations are worth sharing in their own right, and Clover is only one way to see
+them. Once your files are online, these are the addresses to give people:
+
+- `https://nulib.github.io/great-wave/` is your page, for anyone to open.
+- `https://nulib.github.io/great-wave/annotations.json` is all of your annotations, as IIIF,
+  for other sites and viewers to read.
+- `https://nulib.github.io/great-wave/annotations.json#2` is the second of them, to cite.
+
+The work stays where it is. Your annotations point to its Manifest, so whoever opens them
+sees the work from the library or museum that holds it, with what you said about it. They
+keep their address and their numbers as you add more.
+
+Few viewers open annotations by themselves yet. Clover does, so when you'd like someone to
+see them, send the link in your last step, which opens them in Clover. To show them in
+another viewer, whoever runs it adds their address to a Manifest,
+[as the IIIF Cookbook does](https://iiif.io/api/cookbook/recipe/0269-embedded-or-referenced-annotations/).
+
+If the annotations are all you need online, ask for them without the page:
+
+<Say text="Put only these annotations online. My GitHub username is nulib, and call them great-wave-boats." />
+
+The steps are the same, but for the one that opens your page, as there's no page to open.
+Upload two files, `annotations.json` and `clover-layout.json`, and send people the link in
+the last step. Try it yourself first: until GitHub is done, Clover says "Error loading
+resource."
+
+## Use a site you already have
+
+If your institution gives you web space, tell your assistant the address of a folder there,
+in place of a username. Then put the files in it as you put others:
+
+<Say text="Put this page online for me, in the folder https://library.example.edu/great-wave/." />
+
+Your page works there as it is. For other sites to read your annotations, though, the server
+has to let them. Ask whoever runs it to send `Access-Control-Allow-Origin: *` with the files
+in that folder. They'll know what it means, and one of the steps in your conversation has the
+same words.
+
+To show your page inside another one, put it online first, then ask for the code to embed it.
+Not every site takes such code. Where yours doesn't, link to your page instead.
+
+You can also show the page from your own computer, in class, say. Open `index.html` from its
+folder. It needs the internet, since Clover and the pictures come from the web. If it has a
+map, open it in Firefox or Safari.
+
+If you have a site or an app that a developer looks after, Clover writes the same layout as
+code for it. [Build](/docs/agents/build#a-layout-as-code) says what each file is.
+
+## Take a page down
+
+Open your page's folder on GitHub, `github.com/nulib/nulib.github.io/tree/main/great-wave`,
+with your username in both places and your page's name at the end. Press the three dots at its
+top right, and choose **Delete directory**, then **Commit changes**. The page is gone within a
+few minutes. GitHub keeps the earlier versions of its files, though, where anyone can still
+find them.
+
+## Next
+
+<Related>
+  <RelatedLink
+    href="/docs/agents/connect"
+    title="Connect"
+    note="Add Clover to Claude, ChatGPT, Claude Code, or Codex, and open your first Manifest."
+  />
+  <RelatedLink
+    href="/docs/agents/build"
+    title="Build"
+    note="Take a layout as code, or have a coding agent, or a server of your own, build with Clover."
+  />
+  <RelatedLink
+    href="/docs/agents/privacy"
+    title="Privacy"
+    note="What Clover's server sees of your conversation, what it reads, and the one line it keeps for each request."
+  />
+</Related>

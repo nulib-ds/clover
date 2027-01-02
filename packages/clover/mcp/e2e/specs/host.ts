@@ -169,6 +169,25 @@ export const missing = (route: Route) =>
   route.fulfill({ status: 404, headers: CORS, body: "Not found" });
 
 /**
+ * Keeps what a test copies off the clipboard of whoever runs it: WebKit's is the Mac's own,
+ * with no window open too, and a test took what a person had copied there (2026-12-31). The
+ * page is asked what it would copy, as the browser asks it, and nothing is written.
+ */
+async function sparesClipboard(page: Page) {
+  if (page.context().browser()?.browserType().name() !== "webkit") return;
+  await page.addInitScript(() => {
+    Document.prototype.execCommand = function (command) {
+      const event = new ClipboardEvent(command, {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: new DataTransfer(),
+      });
+      return !(this.activeElement ?? this.body).dispatchEvent(event);
+    };
+  });
+}
+
+/**
  * Opens the test host over IIIF served from disk, and waits until the app has said it is
  * ready, after which the host sends it the result that names `content`. `answers` are a
  * test's own, by address: registered last, so each answers before the fixtures do.
@@ -178,6 +197,7 @@ export async function open(
   asked: Asked = {},
   answers: Record<string, (route: Route) => Promise<void>> = {},
 ) {
+  await sparesClipboard(page);
   await serveIIIF(page);
   // Every picture as one a browser can decode, so a Canvas shows it has its image.
   await page.route(

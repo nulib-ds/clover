@@ -151,6 +151,20 @@ export function addressOf(given: unknown) {
   return id && isWebAddress(id) ? id : undefined;
 }
 
+/**
+ * The Manifest a content state opens, which `addressOf` is not where that is in a
+ * Collection: what the Canvas it goes to is in. Nothing for any other way of naming a
+ * resource, whose address alone does not say what it is.
+ */
+export function manifestOpened(given: unknown) {
+  if (wholeOf(given)) return undefined;
+  const text = typeof given === "string" ? given.trim() : JSON.stringify(given);
+  const state = text && !isWebAddress(text) ? decodeContentState(text) : null;
+  const opened = state ? resolveContentState(state) : undefined;
+  const id = opened?.type === "Manifest" ? opened.id : opened?.manifestId;
+  return id && isWebAddress(id) ? id : undefined;
+}
+
 /** What a resource given whole weighs, in bytes: its text, as it came. */
 const bytesOf = (given: unknown) =>
   new TextEncoder().encode(

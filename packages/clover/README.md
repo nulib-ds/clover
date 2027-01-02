@@ -130,9 +130,10 @@ Before writing code with `@nulib/clover`, read `node_modules/@nulib/clover/llms.
 ## Clover for MCP servers
 
 The package's command, `clover mcp`, is an MCP server for an agent such as Claude Code or
-Codex: Clover's agent tools, which find the parts for what a page needs and write a
-layout's code, and, in a host that shows MCP Apps, IIIF content shown in the
-conversation, in Clover's Viewer or a layout of its parts.
+Codex: Clover's agent tools, which find the parts for what a page needs, write a layout's
+code, and export a page and its annotations with the steps that put them online, and, in a
+host that shows MCP Apps, IIIF content shown in the conversation, in Clover's Viewer or a
+layout of its parts.
 
 ```bash
 claude mcp add clover -- npx -y @nulib/clover@latest mcp

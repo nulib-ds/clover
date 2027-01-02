@@ -1241,10 +1241,61 @@ figure.focus:not([data-previewed]) {
 }
 
 /*
+ * A page online, in a browser's window (`PageOnline.tsx`): one frame around the bar and
+ * the page, the bar a shade off the page's ground, three dots at its start, as the scenes'
+ * windows have, then the address in a field, breaking wherever its line ends.
+ */
+.window {
+  background: var(--color-background);
+  border: 1px solid var(--gray-6);
+  border-radius: var(--radius-3);
+  box-sizing: border-box;
+  overflow: clip;
+}
+
+.windowBar {
+  align-items: center;
+  background: var(--gray-3);
+  border-bottom: 1px solid var(--gray-6);
+  display: flex;
+  gap: var(--clover-space-s, 0.618rem);
+  margin: 0;
+  padding: var(--clover-space-xs, 0.382rem) var(--clover-space-s, 0.618rem);
+}
+
+.windowBar::before {
+  background: radial-gradient(
+      circle closest-side,
+      var(--gray-8) 96%,
+      transparent
+    )
+    0 0 / 0.875rem 0.5rem repeat-x;
+  content: "";
+  flex: none;
+  height: 0.5rem;
+  width: 2.625rem;
+}
+
+.windowAddress {
+  background: var(--color-background);
+  border-radius: var(--radius-2);
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: var(--clover-text-s, 0.854rem);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: var(--clover-space-xs, 0.382rem) var(--clover-space-s, 0.618rem);
+}
+
+.window > .result {
+  border: 0;
+  border-radius: 0;
+}
+
+/*
  * What an export writes, as Clover's viewer app lists it (`Files.tsx`,
  * `packages/clover/mcp/viewer/src/viewer.css`): on the page's ground with a hairline, as
- * what Clover shows is; how many files, small, bold and muted; each file's name a press in
- * the accent's text, underlined, as a link is, 24px tall at the least (WCAG 2.5.8); its
+ * what Clover shows is; how many files, small, bold and muted; each file's name, with its
  * size and what it is muted; and its contents, shown on a press, as a code block.
  */
 .files {
@@ -1257,32 +1308,11 @@ figure.focus:not([data-previewed]) {
   padding: var(--clover-space-m, 1rem) var(--clover-space-l, 1.618rem);
 }
 
-.filesHead {
-  align-items: baseline;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--clover-space-xs, 0.382rem) var(--clover-space-m, 1rem);
-  justify-content: space-between;
-  min-height: 24px;
-}
-
 .filesCount {
   color: var(--gray-11);
   font-size: var(--clover-text-s, 0.854rem);
   font-weight: 700;
   margin: 0;
-}
-
-/* The page's way online, in the app's words, its link the accent's text, underlined. */
-.filesOnline {
-  font-size: var(--clover-text-s, 0.854rem);
-  margin: 0;
-}
-
-.filesOnline a {
-  color: var(--accent-11);
-  text-decoration-line: underline;
-  text-underline-offset: var(--clover-space-3xs, 0.146rem);
 }
 
 .filesList {
@@ -1293,9 +1323,11 @@ figure.focus:not([data-previewed]) {
   padding: 0;
 }
 
+/* Its one column never wider than the list, so an address in what it is breaks there. */
 .file {
   display: grid;
   gap: var(--clover-space-2xs, 0.236rem);
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 
@@ -1307,26 +1339,8 @@ figure.focus:not([data-previewed]) {
   margin: 0;
 }
 
-.fileSave {
-  background: none;
-  border: 0;
-  color: var(--accent-11);
-  cursor: pointer;
-  font: inherit;
-  min-height: 24px;
-  padding: 0;
-  text-align: start;
-  text-decoration-line: underline;
-  text-underline-offset: var(--clover-space-3xs, 0.146rem);
-}
-
-.fileSave code,
 .fileName {
   overflow-wrap: anywhere;
-}
-
-.fileSave code {
-  color: inherit;
 }
 
 .fileSize,

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { relative, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   EXAMPLES,
@@ -9,6 +9,8 @@ import {
   PREVIEW_TOOL,
 } from "docs/components/Agents/focuses";
 import { WAYS } from "docs/components/Agents/ways";
+import { exportedFor } from "docs/components/Agents/served";
+import { PAGES as MOVED } from "docs/components/Clover4/MovedSections";
 import {
   CALLS,
   EXPORT_CALLS,
@@ -22,9 +24,16 @@ import {
 } from "./agents-calls";
 import { ONLINE_STEPS } from "../../packages/clover/mcp/viewer/src/files";
 import { fileOf } from "./agents-read";
+import { placeOf, stepsFor } from "./compose/online";
 import { runTool } from "./compose/run";
 import { MCP_ADDRESS } from "./mcp-server";
 import { agentTools } from "./webmcp/tools";
+
+// What keeps the pages' server modules from a browser, which a test is not.
+vi.mock("server-only", () => ({}));
+
+/** What goes online of the page about the three boats, the example of both pages. */
+const GOING = ["index.html", "annotations.json", "clover-layout.json"];
 
 const read = (file: string) =>
   readFileSync(resolve(__dirname, "../../content/docs/agents", file), "utf8");
@@ -32,8 +41,25 @@ const read = (file: string) =>
 /* AI + MCP, one long scroll of stories (`Story.tsx`), and the pages under it. */
 const landing = read("index.mdx");
 const connect = read("connect.mdx");
+const exporting = read("export.mdx");
 const build = read("build.mdx");
-const pages = { landing, connect, build, privacy: read("privacy.mdx") };
+const pages = {
+  landing,
+  connect,
+  export: exporting,
+  build,
+  privacy: read("privacy.mdx"),
+};
+
+/** A heading's address, as the site makes one from its words. */
+const slug = (heading: string) =>
+  heading
+    .toLowerCase()
+    .replace(/[^a-z0-9 -]/g, "")
+    .trim()
+    .replace(/ +/g, "-");
+const slugsOf = (page: string) =>
+  [...page.matchAll(/^#{2,4} (.+)$/gm)].map(([, words]) => slug(words));
 
 /** One of AI + MCP's stories, by its address, from its opening to its close. */
 const story = (id: string) => {
@@ -134,106 +160,217 @@ describe("the tools, as AI + MCP names them", () => {
       tools.find(({ name }) => name === "clover_preview_layout")?.title,
     ).toBe(PREVIEW_TOOL);
   });
+});
 
-  /**
-   * Exporting is one whole workflow, for anyone, not only a developer (Mat, 2026-12-21:
-   * "what ever we do, it must be fairly simple. someone who isn't a developer should be
-   * able to do this.", then "make it full circle. wholistic. someone show be able to
-   * understand fully the workflow."): Build's Export a layout is four numbered stages,
-   * from a conversation to a page online and back to the conversation with the layout's
-   * file, with no code to write, no command and no token, and its steps on GitHub's
-   * website few.
-   */
-  it("exports a layout as one workflow that comes full circle", () => {
-    const exported = part(build, "## Export a layout");
+/**
+ * Exporting is one whole workflow, for anyone, not only a developer (Mat, 2026-12-21:
+ * "what ever we do, it must be fairly simple. someone who isn't a developer should be
+ * able to do this.", then "make it full circle. wholistic. someone show be able to
+ * understand fully the workflow."), and each degree of it a choice of its own (Mat,
+ * 2026-12-31: "I also want degrees of export/deploy."): a link to send, a page online,
+ * annotations at an address of their own, and a site a person has already. A page online
+ * is four numbered stages, from a conversation to the web and back to the conversation
+ * with the layout's file, with no code to write, no command and no token, and its steps
+ * on GitHub's website few.
+ */
+describe("exporting, as Export tells it", () => {
+  const ONLINE = "## Put a page online";
+  const GITHUB = "### Put the page online with GitHub";
+  /** A conversation's first step, and the stage of the page's own that takes it. */
+  const SAVED = "Save the files";
+
+  it("offers each degree of it first, a card for each, to a part of the page", () => {
+    const cards = part(exporting, "## Choose how far to go");
+    const hrefs = [...cards.matchAll(/href="#([^"]+)"/g)].map(([, to]) => to);
+    expect(hrefs).toEqual([
+      "send-a-link-now",
+      "put-a-page-online",
+      "share-your-annotations",
+      "use-a-site-you-already-have",
+    ]);
+    for (const href of hrefs) expect(slugsOf(exporting)).toContain(href);
+    // Each says what comes of it, as an address.
+    expect(cards.match(/ gives="[^"]+"/g)?.length).toBe(hrefs.length);
+  });
+
+  it("puts a page online as one workflow that comes full circle", () => {
+    const exported = part(exporting, ONLINE);
     const stages = [...exported.matchAll(/^### (.+)$/gm)].map(
       ([, name]) => name,
     );
     expect(stages).toEqual([
       "Make your layout in a conversation",
-      "Download its files",
+      SAVED,
       "Put the page online with GitHub",
       "Change the page later",
     ]);
     expect(exported, "its stages are not numbered").toContain(
       '<div className="docs-steps">',
     );
-    expect(exported).not.toMatch(
-      /```|\btoken\b|terminal|command|\bgit\b|npm|npx/i,
-    );
-    const online = part(build, "### Put the page online with GitHub");
-    const steps = online.match(/^\d+\. /gm) ?? [];
-    expect(steps.length).toBeGreaterThan(0);
-    expect(steps.length, "more than five steps").toBeLessThanOrEqual(5);
     // The page and the layout's own file go online together, and the file brings it back.
-    for (const file of ["index.html", "clover-layout.json"]) {
-      expect(online, `${file} is not put online`).toContain(`\`${file}\``);
-      expect(
-        part(build, "### Change the page later"),
-        `${file} does not come back`,
-      ).toContain(`\`${file}\``);
+    for (const file of GOING)
+      for (const stage of [GITHUB, "### Change the page later"])
+        expect(
+          part(exporting, stage),
+          `${file} is not in "${stage}"`,
+        ).toContain(`\`${file}\``);
+  });
+
+  it("asks for no code, no command and no token, anywhere on the page", () => {
+    expect(exporting.replace(/^---[\s\S]*?---/, "")).not.toMatch(
+      /```|\btoken\b|terminal|\bcommand\b|\bgit\b|npm|npx/i,
+    );
+  });
+
+  /*
+   * The steps the page gives are the ones a conversation does, by the same names and in
+   * the same order (`stepsFor`), so a person following either knows where they are: the
+   * first, saving the files, is the stage before GitHub's.
+   */
+  it("gives the steps that a conversation gives, by name", () => {
+    const { site } = EXPORT_CALLS.boats;
+    const placed = placeOf(site);
+    if (!placed.ok) throw new Error(placed.says);
+    const { folder } = placed.place;
+    const steps = stepsFor(placed.place, {
+      files: GOING,
+      page: true,
+      share: {
+        what: "annotations",
+        addresses: [`${folder}annotations.json`],
+      },
+    });
+    const online = part(exporting, GITHUB);
+    const named = [...online.matchAll(/^\d+\. \*\*([^*]+)\.\*\*/gm)].map(
+      ([, name]) => name,
+    );
+    expect([SAVED, ...named]).toEqual(steps.map((step) => step.do));
+    expect(named.length, "more than five steps").toBeLessThanOrEqual(5);
+    // And each button they name, the page names too, as GitHub's site has it.
+    for (const pressed of [
+      "Keep my email addresses private",
+      "Add README",
+      "Create repository",
+      "choose your files",
+      "Commit changes",
+    ]) {
+      expect(steps.map(({ says }) => says).join(" ")).toContain(pressed);
+      expect(online.replace(/\s+/g, " ")).toContain(`**${pressed}**`);
     }
+    // Its addresses are the export's own.
+    expect(online).toContain(folder);
+    const shared = part(exporting, "## Share your annotations");
+    expect(shared).toContain(`\`${folder}\``);
+    expect(shared).toContain(`\`${folder}annotations.json\``);
   });
 
   /*
    * Each stage that happens in a conversation gives the words to say in it, to copy
    * (`Say.tsx`; Mat, 2026-12-21: "make sure things are clear to researchers and workflows
-   * make sense"), the last with the layout's own file attached.
+   * make sense"), the last with the layout's own file attached; and so does each other
+   * degree.
    */
-  it("says what to ask at each stage of an export", () => {
-    for (const stage of [
+  it("says what to ask, at each stage and for each degree", () => {
+    for (const heading of [
+      "## Send a link now",
       "### Make your layout in a conversation",
-      "### Download its files",
+      `### ${SAVED}`,
       "### Change the page later",
+      "## Share your annotations",
+      "## Use a site you already have",
     ])
-      expect(part(build, stage), stage).toMatch(/<Say text="[A-Z][^"]+" \/>/);
-    const asked = /<Say text="([^"]+)" \/>/.exec(
-      part(build, "### Download its files"),
-    )?.[1];
-    for (const file of ["index.html", "clover-layout.json"])
-      expect(asked, "asks for a file by its name").toContain(file);
+      expect(part(exporting, heading), heading).toMatch(
+        /<Say text="[A-Z][^"]+" \/>/,
+      );
+    const asked = (heading: string) =>
+      /<Say text="([^"]+)" \/>/.exec(part(exporting, heading))?.[1] ?? "";
+    // A username and a name for the page, which is all Clover needs, and no file's name.
+    const saved = asked(`### ${SAVED}`);
+    const [name, folder] = EXPORT_CALLS.boats.site.split("/");
+    expect(saved).toContain(name);
+    expect(saved).toContain(folder);
+    expect(saved).not.toMatch(/\.(html|json)\b/);
+  });
+
+  /** An address in what is said to an assistant is one Clover takes as a site. */
+  it("names a folder Clover can write for, where it uses a site there is", () => {
+    const own = part(exporting, "## Use a site you already have");
+    const [address] =
+      /https:\/\/[^\s"]+[^\s".,]/.exec(
+        /<Say text="([^"]+)" \/>/.exec(own)?.[1] ?? "",
+      ) ?? [];
+    expect(placeOf(address)).toMatchObject({
+      ok: true,
+      place: { folder: address },
+    });
   });
 
   /*
-   * What a developer is told of an export's files is every file it writes, by its name: a
-   * layout with styles of its own, over a Manifest given as JSON, has one of each.
+   * What a developer is told of an export's files is every file it writes, by its name,
+   * on Build: a layout with styles of its own, annotations made for it and a Manifest
+   * given as JSON has one of each.
    */
-  it("names every file an export writes, the page's two in its stages", async () => {
+  it("names every file an export writes on Build, for a developer", async () => {
     const exported = (await runTool("clover_export_layout", {
       title: "A page",
       resource: { id: "https://example.org/1", type: "Manifest", items: [] },
+      root: {
+        annotations: {
+          id: "https://example.org/1/notes",
+          type: "AnnotationPage",
+          items: [
+            {
+              id: "https://example.org/1/notes/1",
+              type: "Annotation",
+              motivation: "commenting",
+              body: { type: "TextualBody", value: "A name on the flyleaf." },
+              target: "https://example.org/1/canvas#xywh=1,2,3,4",
+            },
+          ],
+        },
+      },
       parts: [
         { part: "Label", props: { style: { padding: "1rem" } } },
         { part: "Body" },
       ],
     })) as { files: { path: string }[] };
     const files = exported.files.map(({ path }) => path);
-    expect(files.length).toBe(7);
-    const code = part(build, "## The same layout, as code");
-    const stages = part(build, "## Export a layout");
+    expect(files.length).toBe(8);
+    const code = part(build, "## A layout as code");
     for (const file of files)
-      expect(
-        ["index.html", "clover-layout.json"].includes(file) ? stages : code,
-        `Build never names ${file}`,
-      ).toContain(`\`${file}\``);
+      expect(code, `Build never names ${file}`).toContain(`\`${file}\``);
   });
 
   /**
-   * Clover's list of an export's files, in a conversation and on AI + MCP, links the
-   * steps that put the page online (`ONLINE_STEPS`): an address on this site, so a heading
-   * renamed on Build would leave the link going nowhere in every conversation.
+   * Clover's list of an export's files, in a conversation, links the steps that put them
+   * online (`ONLINE_STEPS`): an address on this site, so a heading renamed on Export would
+   * leave the link going nowhere in every conversation. Releases before it had a page of
+   * its own link Build's, which sends them on (`MovedSections.tsx`).
    */
-  it("links the steps online from Clover's list of files, to a heading Build has", () => {
+  it("links the steps online from Clover's list of files, to a heading Export has", () => {
     const steps = new URL(ONLINE_STEPS);
     expect(steps.origin).toBe(new URL(MCP_ADDRESS).origin);
-    expect(steps.pathname).toBe("/docs/agents/build");
-    const slugs = [...build.matchAll(/^#{2,4} (.+)$/gm)].map(([, name]) =>
-      name
-        .toLowerCase()
-        .replace(/[^a-z0-9 -]/g, "")
-        .replace(/ /g, "-"),
-    );
-    expect(slugs).toContain(steps.hash.slice(1));
+    expect(steps.pathname).toBe("/docs/agents/export");
+    expect(slugsOf(exporting)).toContain(steps.hash.slice(1));
+  });
+
+  it("sends a link to a part that was on Build on to where it is now", () => {
+    expect(build).toContain('<MovedSections page="build" />');
+    const { moved, renamed } = MOVED.build;
+    for (const old of [
+      "export-a-layout",
+      "make-your-layout-in-a-conversation",
+      "download-its-files",
+      "put-the-page-online-with-github",
+      "change-the-page-later",
+      "the-same-layout-as-code",
+    ]) {
+      const page = moved[old] === "/docs/agents/export" ? exporting : build;
+      expect(moved[old], old).toMatch(/^\/docs\/agents\/(export|build)$/);
+      expect(slugsOf(page), old).toContain(renamed[old] ?? old);
+      // Nothing of its own is there to be sent away from.
+      expect(slugsOf(build), old).not.toContain(old);
+    }
   });
 });
 
@@ -309,7 +446,7 @@ describe("what AI + MCP's conversations show", () => {
   const answers = Object.values(pages)
     .flatMap((page) => [
       ...page.matchAll(
-        /<(Result|ExportedFiles|GivenSummary|KeptLine) call="([^"]+)"/g,
+        /<(Result|ExportedFiles|PageOnline|GivenSummary|KeptLine) call="([^"]+)"/g,
       ),
     ])
     .map(([, of, call]) => ({ of, call }));
@@ -317,7 +454,9 @@ describe("what AI + MCP's conversations show", () => {
   it("names a call of the page's for each", () => {
     expect(answers.length).toBeGreaterThan(2);
     for (const { of, call } of answers) {
-      const calls = of === "ExportedFiles" ? EXPORT_CALLS : CALLS;
+      const calls = /^(ExportedFiles|PageOnline)$/.test(of)
+        ? EXPORT_CALLS
+        : CALLS;
       expect(Object.keys(calls), `<${of} call="${call}">`).toContain(call);
     }
   });
@@ -335,7 +474,11 @@ describe("what AI + MCP's conversations show", () => {
       answers
         .filter(({ of }) => components.includes(of))
         .map(({ call }) => call);
-    const shown = [...turns, ...named(["Result", "GivenSummary", "KeptLine"])];
+    // A page online is its call's result, at its address (`PageOnline.tsx`).
+    const shown = [
+      ...turns,
+      ...named(["Result", "PageOnline", "GivenSummary", "KeptLine"]),
+    ];
     for (const key of Object.keys(CALLS))
       expect(shown, `no page shows the call "${key}"`).toContain(key);
     for (const key of Object.keys(EXPORT_CALLS))
@@ -380,7 +523,7 @@ describe("what AI + MCP's conversations show", () => {
     for (const exchange of exchanges) {
       const body = exchange.slice(0, exchange.indexOf("</Exchange>"));
       expect(body, "an exchange with nothing to show").toMatch(
-        /<(Result|ExportedFiles) call=/,
+        /<(Result|ExportedFiles|PageOnline) call=/,
       );
     }
   });
@@ -441,11 +584,13 @@ describe("what AI + MCP's conversations show", () => {
       for (const address of addresses(call))
         expect(SERIES_ADDRESSES, `${key} reads ${address}`).toContain(address);
     const all = Object.values(READS).flat();
-    // What each page asks, and gives to say (`Say.tsx`).
+    // What each page asks, and gives to say (`Say.tsx`): one of these, or where a
+    // person's own files will be, which is nobody's (RFC 2606).
     for (const page of Object.values(pages))
       for (const [, asked] of page.matchAll(/ (?:ask|text)="([^"]+)"/g))
         for (const [address] of asked.matchAll(ADDRESS))
-          expect(all, `"${asked}"`).toContain(address);
+          if (!/^https:\/\/library\.example\.edu\//.test(address))
+            expect(all, `"${asked}"`).toContain(address);
   });
 
   /* Compose's words end on refining a layout, so each example's shows one refined. */
@@ -577,7 +722,8 @@ describe("what AI + MCP's conversations show", () => {
     for (const exchange of landing.split("<Exchange").slice(1)) {
       const ask = /ask="([^"]+)"/.exec(exchange)?.[1] ?? "";
       const [, of, key] =
-        /<(Result|ExportedFiles) call="([^"]+)"/.exec(exchange) ?? [];
+        /<(Result|ExportedFiles|PageOnline) call="([^"]+)"/.exec(exchange) ??
+        [];
       const call: Reading =
         of === "Result"
           ? CALLS[key as keyof typeof CALLS]
@@ -585,6 +731,34 @@ describe("what AI + MCP's conversations show", () => {
       for (const [address] of ask.matchAll(ADDRESS))
         expect(addresses(call), `"${ask}"`).toContain(address);
     }
+  });
+
+  /*
+   * The story of a page put online says where it will be and where its annotations will,
+   * which are the addresses the export gives them (`PageOnline.tsx` shows the first), and
+   * goes on to the page that says how (Mat, 2026-12-31: "we should always make sure the
+   * annotation share is available to them at whatever URI they will host.").
+   */
+  it("says where the page and its annotations will be, as the export has it", async () => {
+    const told = story("export");
+    const reply = / reply="([^"]+)"/.exec(told)?.[1] ?? "";
+    const { site } = EXPORT_CALLS.boats;
+    const placed = placeOf(site);
+    if (!placed.ok) throw new Error(placed.says);
+    const shown = placed.place.folder.replace(/^https:\/\/|\/$/g, "");
+    expect(reply).toContain(`at ${shown}.`);
+    expect(reply).toContain(`${shown}/annotations.json`);
+    // And how many files there are to save: the ones Export has a person upload, by name.
+    const { files } = await exportedFor("boats");
+    expect(files.map(({ path }) => path)).toEqual(GOING);
+    const counted = ["no", "one", "two", "three", "four", "five"];
+    expect(reply).toContain(`Save its ${counted[files.length]} files, `);
+    expect(told).toContain(`given: "for ${site}"`);
+    // Its ask names the username, and nothing Clover would have to guess.
+    expect(/ ask="([^"]+)"/.exec(told)?.[1]).toContain(
+      `username is ${site.split("/")[0]}`,
+    );
+    expect(told).toContain('<More href="/docs/agents/export">');
   });
 
   /*
@@ -676,21 +850,12 @@ describe("what AI + MCP's conversations show", () => {
    * to the part of Connect or Build that sets it up.
    */
   it("offers each way in with its job, linked to where it is set up", () => {
-    /** A heading's address, as the site makes one from its words. */
-    const slug = (heading: string) =>
-      heading
-        .toLowerCase()
-        .replace(/[^a-z0-9 -]/g, "")
-        .trim()
-        .replace(/ +/g, "-");
-    const headings = (page: string) =>
-      [...page.matchAll(/^#{2,3} (.+)$/gm)].map(([, words]) => slug(words));
     expect(WAYS.length).toBe(4);
     for (const way of WAYS) {
       const [, name, anchor] =
         /^\/docs\/agents\/(connect|build)#(.+)$/.exec(way.href) ?? [];
       expect(
-        headings(pages[name as "connect" | "build"]),
+        slugsOf(pages[name as "connect" | "build"]),
         `${way.href} is no part of its page`,
       ).toContain(anchor);
       const { scene, ...said } = way;

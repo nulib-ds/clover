@@ -186,6 +186,7 @@ const ConnectedCanvas: React.FC<CanvasViewProps> = ({
           annotation: entry.annotation as CanvasAnnotation["annotation"],
           targetIndex: shown.indexOf(entry.canvasId),
           pageId: set.id,
+          added: set.source !== "manifest",
           ...(set.label ? { pageLabel: set.label } : {}),
           ...(entry.place ? { place: entry.place } : {}),
           ...(entry.layer ? { layer: entry.layer } : {}),

@@ -36,6 +36,8 @@ export interface CanvasAnnotation {
   pageLabel?: LanguageMapLike;
   /** Its AnnotationPage's `id`, by which the menu hides its page (`hiddenPages`). */
   pageId?: string;
+  /** Whether it is not the Manifest's own, and so lies over one of its on the same region. */
+  added?: boolean;
   /** A Range's region: its place among the Range's parts (`AnnotationEntry`'s). */
   place?: { index: number; total: number };
   /**
@@ -398,11 +400,15 @@ const Annotations: React.FC<AnnotationsProps> = ({
   // What each hotspot shows of the numbers, which their own code says as it places them.
   const [marked, setMarked] = useState<NumberMarks | null>(null);
   const numbers = drawNumbers ? marked : null;
-  // Each hotspot's rank by size, largest first, and of two alike the later over the
-  // earlier (the sort is stable): the order they stack in, but as their numbers need.
+  // Each hotspot's rank by size, largest first, and of two alike one a link or the page
+  // adds over the Manifest's own, else the later over the earlier (the sort is stable): the
+  // order they stack in, but as their numbers need.
   const rank = useMemo(() => {
     const ranks = new Map<PlacedAnnotation, number>();
-    const bySize = [...placed].sort((a, b) => area(b) - area(a));
+    const added = ({ source }: PlacedAnnotation) => (source?.added ? 1 : 0);
+    const bySize = [...placed].sort(
+      (a, b) => area(b) - area(a) || added(a) - added(b),
+    );
     (numbers?.stack(bySize) ?? bySize).forEach((entry, index) =>
       ranks.set(entry, index),
     );

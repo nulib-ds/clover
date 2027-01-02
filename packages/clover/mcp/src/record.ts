@@ -13,13 +13,14 @@
  * the engine reads it); of a need Clover had nothing for, its first words, lowercase and
  * cut short, unless they hold what could tell who asked or where (an address, an email,
  * a long number); the resources by how many, their hosts and their types, never an
- * address or the JSON given; and what else the call asked for, as a count or a yes
- * (words to search for, a place, annotations, places to compare, a look), never its
- * words. Of a read: its host, or the file of the app's own it gave, what the web answered
- * and how much. Of the client: the name and version it gave itself, the revision of MCP it
- * speaks, and whether it shows MCP Apps. Nothing that tells who asked: no address on the
- * network (the service reads none), no session's id, no words to search for, no
- * annotation's text.
+ * address or the JSON given, and nothing of a site that names a person (`siteOnly`); of
+ * an export, whether it was for a site on GitHub or one of another kind, never which; and
+ * what else the call asked for, as a count or a yes (words to search for, a place,
+ * annotations, places to compare, a look), never its words. Of a read: its host, or the
+ * file of the app's own it gave, what the web answered and how much. Of the client: the
+ * name and version it gave itself, the revision of MCP it speaks, and whether it shows
+ * MCP Apps. Nothing that tells who asked: no address on the network (the service reads
+ * none), no session's id, no words to search for, no annotation's text.
  *
  * Only the service records (`lambda.ts`, which writes each line to its log). A server a
  * person runs on their own computer, over stdio or `--http`, is given no recorder, and
@@ -38,7 +39,9 @@ import {
   layoutGiven,
   type Meaning,
   needsWrong,
+  placeOf,
   readNeeds,
+  siteOnly,
   wholeOf,
 } from "./engine";
 import { asRecord } from "./iiif";
@@ -116,10 +119,13 @@ export interface CallRecord extends Identity {
   layout?: string;
   /** Whether a preview showed a view in the conversation, or gave code. */
   shown?: boolean;
-  /** Whether a preview was given words to search for, and a place to open at. */
+  /**
+   * Whether a preview, or an export asked for as one is, was given words to search for,
+   * and a place to open at.
+   */
   search?: boolean;
   at?: boolean;
-  /** How many annotations a preview was given, and places to compare. */
+  /** How many annotations it was given, and places to compare. */
   annotations?: number;
   compare?: number;
   /** Whether a preview was asked for a look of its own. */
@@ -130,6 +136,8 @@ export interface CallRecord extends Identity {
   /** An export's: the formats asked for, by Clover's words, and whether a title was given. */
   formats?: string[];
   title?: boolean;
+  /** And where its files are to be online: on GitHub, or on a site of the person's own. */
+  site?: "github" | "own";
   /** What was asked, in Clover's words: capabilities, parts, templates, the Viewer. */
   asked?: string[];
   /** The first words of each need Clover had nothing for, cut short (`wordsOf`). */
@@ -214,6 +222,7 @@ export const FIELDS = [
   "flavor",
   "formats",
   "title",
+  "site",
   "template",
   "host",
   "file",
@@ -357,12 +366,14 @@ export const hostOf = (address: unknown): string | undefined => {
     OWN_NETWORK.test(name)
   )
     return undefined;
-  return url.host.toLowerCase().slice(0, 253);
+  return siteOnly(url)?.slice(0, 253);
 };
 
 /**
  * What could tell who asked, or where, in a need's words: an email, an address on the
- * web, a domain's name, a long number (a telephone's, an account's, a postal code).
+ * web, a domain's name, a long number (a telephone's, an account's, a postal code), and
+ * a service people have sites at, which a name of theirs goes with ("put it on my GitHub,
+ * nulib").
  */
 const TELLS = [
   /@/,
@@ -371,6 +382,7 @@ const TELLS = [
   /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b/,
   /\d{5,}/,
   /(?:\d[\s().+-]*){7,}/,
+  /\b(?:git ?hub|git ?lab|codeberg|netlify|vercel|neocities|wordpress)\b/,
 ];
 
 /**
@@ -432,17 +444,22 @@ const askedOf = (needs: unknown): Partial<CallRecord> => {
 
 /**
  * The resources a call names, each as a tool takes one: how many, how many whole, as
- * JSON, and the hosts of the others, by their addresses or a content state's.
+ * JSON, and the hosts of the others, by their addresses or a content state's. One at the
+ * place the page is for (`site`) has none: a layout brought back reads what is long from
+ * there, and that place is a person's, never said.
  */
-const resourcesOf = (list: unknown[]): Partial<CallRecord> => {
+const resourcesOf = (list: unknown[], site?: unknown): Partial<CallRecord> => {
   const named = list.filter((each) => given(each) && each !== "");
+  const placed = placeOf(site);
+  const theirs = placed.ok ? new URL(placed.place.folder).host : undefined;
   let json = 0;
   const hosts: string[] = [];
   for (const each of named) {
     if (wholeOf(each)) json += 1;
     else {
-      const host = hostOf(addressOf(each));
-      if (host) hosts.push(host);
+      const address = addressOf(each);
+      const host = hostOf(address);
+      if (host && new URL(address!).host !== theirs) hosts.push(host);
     }
   }
   const where = unique(hosts).slice(0, MOST_LISTED);
@@ -515,6 +532,10 @@ const FAILURES: [RegExp, Failure][] = [
   ],
 ];
 
+/** Where an export's call is wrong, and its layout is not. */
+const BESIDE_A_LAYOUT =
+  /^(formats|site|needs|search|at|annotations|compare)(?![\w-])/;
+
 /** What a failed answer says went wrong: its kind, a status, how many issues. */
 export const failureOf = (
   tool: string,
@@ -540,11 +561,11 @@ export const failureOf = (
       ...counted,
     };
   }
-  // A layout written as code or files, but for an export's formats alone.
+  // A layout written as code or files, but for what an export takes beside one.
   const writes =
     tool === "clover_compose_layout" ||
     (tool === "clover_export_layout" &&
-      !errors.every((issue) => issue.at === "formats"));
+      !errors.every(({ at }) => BESIDE_A_LAYOUT.test(String(at))));
   const layout =
     writes ||
     texts.some((text) => text.startsWith("The layout does not hold")) ||
@@ -583,7 +604,7 @@ const suggestOf = (asked: Record<string, unknown>, answer: unknown) => {
 /** What a call of `clover_compose_layout` asked for: its flavor and what its layout holds. */
 const composeOf = (asked: Record<string, unknown>) => ({
   flavor: asked.flavor === "html" ? "html" : "react",
-  ...resourcesOf([asked.resource, ...listOf(asked.resources)]),
+  ...resourcesOf([asked.resource, ...listOf(asked.resources)], asked.site),
   ...layoutOf(asked),
 });
 
@@ -593,10 +614,27 @@ const formatOf = (word: string) =>
   /^web ?components$/.test(word) ? "web-components" : word;
 
 /**
- * What a call of `clover_export_layout` asked for: the formats, by Clover's words alone,
- * whether the page was titled, never the title itself, and what its layout holds.
+ * What a call says beside a layout of what to show: that it has words to search for and a
+ * place, and how many annotations and places to compare, with none of their words.
  */
-const exportOf = (asked: Record<string, unknown>) => {
+const showsOf = ({
+  search,
+  at,
+  annotations,
+  compare,
+}: Record<string, unknown>): Partial<CallRecord> => ({
+  ...(typeof search === "string" && search.trim() && { search: true }),
+  ...(given(at) && { at: true }),
+  ...(Array.isArray(annotations) && { annotations: annotations.length }),
+  ...(Array.isArray(compare) && { compare: compare.length }),
+});
+
+/**
+ * What a call of `clover_export_layout` asked for: the formats, by Clover's words alone,
+ * whether the page was titled and what kind of site it is for, never the title or the
+ * site, and what its layout holds, or what a preview would show it by (`as-shown.ts`).
+ */
+const exportOf = (asked: Record<string, unknown>): Partial<CallRecord> => {
   const formats = unique(
     listOf(asked.formats).flatMap((each) => {
       const word =
@@ -604,11 +642,15 @@ const exportOf = (asked: Record<string, unknown>) => {
       return FORMATS.has(word) ? [word] : [];
     }),
   );
+  const placed = placeOf(asked.site);
   return {
     ...(formats.length > 0 && { formats }),
     ...(typeof asked.title === "string" &&
       asked.title.trim() !== "" && { title: true }),
-    ...resourcesOf([asked.resource, ...listOf(asked.resources)]),
+    ...(placed.ok && { site: placed.place.github ? "github" : "own" }),
+    ...askedOf(asked.needs),
+    ...resourcesOf([asked.resource, ...listOf(asked.resources)], asked.site),
+    ...showsOf(asked),
     ...layoutOf(asked),
   };
 };
@@ -623,16 +665,18 @@ const previewOf = (asked: Record<string, unknown>, answered: unknown) => {
   const answer = asRecord(asRecord(answered)?.answer);
   const fitted = asRecord(answer?.fitted);
   const rule = fitted?.rule;
-  const search = asked.search;
   return {
     ...askedOf(asked.needs),
     ...(Array.isArray(fitted?.unmet) && { unmet: fitted.unmet.length }),
-    ...resourcesOf([
-      asked.resource,
-      ...listOf(asked.resources),
-      layout?.resource,
-      ...listOf(layout?.resources),
-    ]),
+    ...resourcesOf(
+      [
+        asked.resource,
+        ...listOf(asked.resources),
+        layout?.resource,
+        ...listOf(layout?.resources),
+      ],
+      layout?.site,
+    ),
     ...(answer && {
       layout:
         typeof rule === "string" && WORD.test(rule)
@@ -644,12 +688,7 @@ const previewOf = (asked: Record<string, unknown>, answered: unknown) => {
               : "viewer",
       shown: answer.shown === true,
     }),
-    ...(typeof search === "string" && search.trim() && { search: true }),
-    ...(given(asked.at) && { at: true }),
-    ...(Array.isArray(asked.annotations) && {
-      annotations: asked.annotations.length,
-    }),
-    ...(Array.isArray(asked.compare) && { compare: asked.compare.length }),
+    ...showsOf(asked),
     ...(given(asked.styling) && { styling: true }),
     ...typesOf([
       asRecord(answer?.resource)?.type,

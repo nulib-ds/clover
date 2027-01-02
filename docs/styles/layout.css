@@ -101,6 +101,16 @@
 }
 
 /*
+ * A heading gone to by a link on its own page comes to rest under the navbar, whatever has
+ * focus. Nextra leaves room for the navbar only while nothing has, and Firefox, and Safari
+ * where the link is pressed by key, go there while the link still does: the heading came to
+ * rest behind it. By `:focus-within`, as no `:has()` is on the page's root.
+ */
+html:focus-within :target {
+  scroll-margin-top: var(--nextra-navbar-height);
+}
+
+/*
  * Nextra's primary text (prose and callout links, the current sidebar and TOC entries,
  * search results, tabs) is the accent at 45% lightness in both themes: under 3:1 on its
  * dark ground, and under 4.5:1 on white for some accents. It takes the text accent

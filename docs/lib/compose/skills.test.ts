@@ -53,6 +53,26 @@ describe("a need for a skill", () => {
       ["exporting", exporting],
       ["export the page as html", exporting],
       ["save the files for our website", exporting],
+      // As people say it of what they made (the export's run-throughs, 2026-12-31).
+      ["put this online so I can email everyone a link", exporting],
+      ["put this on my GitHub, nulib", exporting],
+      ["publish this page", exporting],
+      ["publish my annotations", exporting],
+      ["host this on our site", exporting],
+      ["share my annotations", exporting],
+      ["share this with my students", exporting],
+      ["share my page", exporting],
+      ["publish this page with its rights statement", exporting],
+      ["save this page for our website", exporting],
+      ["download my page", exporting],
+      ["send my colleagues a link", exporting],
+      ["a permanent address for the annotations", exporting],
+      ["cite my annotations", exporting],
+      ["download my annotations", exporting],
+      ["make this a website of my own", exporting],
+      ["save this page", exporting],
+      ["embed this in our LibGuide", exporting],
+      ["can I use it with WordPress", exporting],
     ] as const)
       expect([need, found(need)]).toEqual([
         need,
@@ -80,11 +100,59 @@ describe("a need for a skill", () => {
       "a layout for a wall label",
       "the captions as files",
       "the red ink of the title page",
+      // Who published a work, or may, and what a page's visitors would do.
+      "can I publish this photograph",
+      "may we publish it",
+      "who published this book",
+      "published in 1890",
+      "the date this was published",
+      "author and date it was published",
+      "the publish date of this page",
+      "the publisher's name",
+      "visitors share their memories",
+      "let visitors share their annotations",
+      // A place in the work, sent as a content state, and the works' own files.
+      "share this view",
+      "send this page to a colleague",
+      "a link to the passage",
+      "share page 12 of the diary",
+      "let people share the page they are on",
+      "let people download this page",
+      "download the photographs on our website",
+      "download the image",
+      "download the pdf",
+      "a page of the book",
+      "the host of the banquet",
+      "the host of angels in this panel",
+      "the online catalog",
     ])
       expect([need, found(need).filter((each) => skills.has(each))]).toEqual([
         need,
         [],
       ]);
+  });
+
+  /*
+   * A need that had one of these words was read as one to publish, and as nothing else: a
+   * work's date went from beside its picture, and a page's download with it (2027-01-01).
+   */
+  it("leaves what is asked of the work to the parts that have it", () => {
+    for (const [need, part] of [
+      ["the date this was published", "Metadata"],
+      ["the publish date of this page", "Metadata"],
+      ["let people download this page", "Download"],
+      ["download the photographs on our website", "Download"],
+      ["share page 12 of the diary", "Body"],
+      ["publish this page with its rights statement", "Rights"],
+    ] as const) {
+      const answer = suggest({ needs: [need] }) as {
+        parts: { name: string }[];
+      };
+      expect([need, answer.parts.map(({ name }) => name)]).toEqual([
+        need,
+        expect.arrayContaining([part]),
+      ]);
+    }
   });
 
   it("is answered whole where the caller has it, and with the docs that say it", () => {

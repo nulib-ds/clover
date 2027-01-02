@@ -106,6 +106,10 @@ describe("What the service records", () => {
       "call me at (847) 491-7658",
       "account 12345678",
       "sent to 60208",
+      // A service people have sites at goes with a name of theirs.
+      "put it on my GitHub, nulib",
+      "Git Hub username nulib",
+      "nulib on netlify",
       // Found though the cut would halve it.
       `${"x".repeat(MOST_WORDS - 4)} jane@example.org`,
     ])
@@ -118,6 +122,14 @@ describe("What the service records", () => {
     expect(
       hostOf("https://iiif.io/api/cookbook/recipe/0001/manifest.json"),
     ).toBe("iiif.io");
+    // A site GitHub gives a person is at their name, which is not kept, and neither is
+    // any site of a file an export wrote for someone.
+    expect(hostOf("https://nulib.github.io/van-gogh/manifest.json")).toBe(
+      "github.io",
+    );
+    expect(
+      hostOf("https://people.example.edu/~ahalloran/kalighat/annotations.json"),
+    ).toBeUndefined();
     expect(hostOf("https://media.v2.example.org/x")).toBe(
       "media.v2.example.org",
     );
@@ -256,7 +268,7 @@ describe("What the service records", () => {
       failure: "layout",
       issues: 1,
     });
-    // An export's layout is a layout's failure; its formats alone, what was given.
+    // An export's layout is a layout's failure; its formats or its site, what was given.
     expect(
       failureOf(
         "clover_export_layout",
@@ -271,6 +283,25 @@ describe("What the service records", () => {
           formats: ["pdf"],
         }),
       ),
+    ).toEqual({ failure: "input", issues: 1 });
+    expect(
+      failureOf(
+        "clover_export_layout",
+        await runTool("clover_export_layout", {
+          resource: ADDRESS,
+          viewer: {},
+          title: "A film",
+          site: "Rosa Martinez",
+        }),
+      ),
+    ).toEqual({ failure: "input", issues: 1 });
+    // Nor is a place that does not hold, in an export asked for as a preview is.
+    expect(
+      failureOf("clover_export_layout", {
+        ok: false,
+        says: "What to show does not hold.",
+        issues: [{ level: "error", at: "annotations[0].canvas", says: "9" }],
+      }),
     ).toEqual({ failure: "input", issues: 1 });
     expect(
       failureOf("clover_export_layout", {
@@ -408,26 +439,84 @@ describe("What the service records", () => {
       template: "Document",
     });
 
-    // An export by the formats it knows, and that the page was titled, never the title.
+    // An export by the formats it knows, and that the page was titled, never the title;
+    // and by what kind of site it is for, never which: a GitHub username is a person's.
+    for (const [site, kind] of [
+      ["SECRET-NAME/secret-folder", "github"],
+      ["https://secret-name.github.io/secret-folder/", "github"],
+      ["https://people.secret.edu/~secret/secret-folder/", "own"],
+    ]) {
+      await client.callTool({
+        name: "clover_export_layout",
+        arguments: {
+          resource: ADDRESS,
+          viewer: { template: "gallery" },
+          formats: ["React", "web components", "SECRET FORMAT"],
+          title: "SECRET TITLE",
+          site,
+        },
+      });
+      const exported = lastOf(lines);
+      expect(exported).toMatchObject({
+        tool: "clover_export_layout",
+        outcome: "ok",
+        formats: ["react", "web-components"],
+        title: true,
+        site: kind,
+        template: "Gallery",
+        hosts: ["iiif.example.org"],
+      });
+      expect(JSON.stringify(exported)).not.toMatch(/secret/i);
+    }
+
+    // Asked for as a preview is, it is by what it gave, as a preview's line is: how many
+    // annotations and never their words, and what a need means in Clover's own.
     await client.callTool({
       name: "clover_export_layout",
       arguments: {
         resource: ADDRESS,
-        viewer: { template: "gallery" },
-        formats: ["React", "web components", "SECRET FORMAT"],
-        title: "SECRET TITLE",
+        needs: ["annotations", "SECRET NEED"],
+        search: "SECRET WORDS",
+        at: { canvas: 1 },
+        annotations: [
+          { text: "SECRET TEXT", canvas: 1 },
+          { text: "SECRET TOO", canvas: 1 },
+        ],
+        formats: ["link"],
       },
     });
-    const exported = lastOf(lines);
-    expect(exported).toMatchObject({
+    const shownAs = lastOf(lines);
+    expect(shownAs).toMatchObject({
       tool: "clover_export_layout",
-      outcome: "ok",
-      formats: ["react", "web-components"],
-      title: true,
-      template: "Gallery",
+      formats: ["link"],
+      needs: 2,
+      asked: ["annotations"],
+      annotations: 2,
+      search: true,
+      at: true,
+      resources: 1,
       hosts: ["iiif.example.org"],
     });
-    expect(JSON.stringify(exported)).not.toMatch(/SECRET/);
+    expect(JSON.stringify(shownAs)).not.toMatch(/SECRET (?:TEXT|TOO|WORDS)/);
+
+    // A layout brought back reads what is long at the place it is for, which is theirs.
+    const kept = {
+      resource: "https://secret-name.org/secret-folder/manifest.json",
+      parts: [{ part: "Body" }],
+      title: "SECRET TITLE",
+      site: "https://secret-name.org/secret-folder/",
+    };
+    for (const [name, given] of [
+      ["clover_export_layout", kept],
+      ["clover_compose_layout", kept],
+      [PREVIEW_TOOL, { layout: kept }],
+    ] as const) {
+      await client.callTool({ name, arguments: given });
+      const line = lastOf(lines);
+      expect(line, name).toMatchObject({ tool: name, resources: 1 });
+      expect(line, name).not.toHaveProperty("hosts");
+      expect(JSON.stringify(line), name).not.toMatch(/secret/i);
+    }
 
     await client.callTool({
       name: PREVIEW_TOOL,

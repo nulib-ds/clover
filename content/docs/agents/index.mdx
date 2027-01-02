@@ -5,10 +5,10 @@ codeSwitch: false
 asIndexPage: true
 ---
 
-import { ExportedFiles } from "docs/components/Agents/Answers";
 import { Chat, Exchange } from "docs/components/Agents/Chat";
 import { ExamplePicker } from "docs/components/Agents/ExamplePicker";
 import { FocusExample } from "docs/components/Agents/FocusExample";
+import { PageOnline } from "docs/components/Agents/PageOnline";
 import { More, Story } from "docs/components/Agents/Story";
 import { ServerAddress, Ways } from "docs/components/Agents/Ways";
 
@@ -20,7 +20,7 @@ import { ServerAddress, Ways } from "docs/components/Agents/Ways";
   Clover is a IIIF viewer your AI assistant can use. IIIF is how libraries,
   museums, and archives share their pictures, books, and films on the web. Ask
   Claude or ChatGPT about one, and it opens in your conversation, right where
-  the answer is. Then compare it, tell its story, and put it on your site.
+  the answer is. Then compare it, tell its story, or put it online.
 </div>
 
 <ExamplePicker />
@@ -58,25 +58,30 @@ for you. Then refine it in plain words.
 
 </Story>
 
-<Story id="export" label="Export" title="Download any layout as files for your site." mark="files for your site">
+<Story id="export" label="Export" title="Share what you made at an address of your own." mark="your own">
 
-When you like a layout, ask for its files. One is a whole page, ready for your site with no
-code to write. Others give a developer the same layout as code.
+Put your page on the web for free, with no code, and Clover takes you through each step.
+Your annotations get an address of their own there, for anyone to open, cite, or build on.
+Have a site or an app already? Take the page as code.
 
-<Chat label="Exporting a page as files">
+<Chat label="Putting a page online">
   <Exchange
-    ask="Make a page for The Great Wave off Kanagawa, with its title over the print and its description beside it, and give me the files for our site: https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json"
+    ask="Make my class a page about the three boats in this print, and put it online. My GitHub username is nulib: https://iiif-understory.dc.library.northwestern.edu/published/presentation/manifest/12e964fd-532c-4c17-8f09-da8ec9d3bbe1/manifest.json"
     calls={[
       { title: "Suggest a Clover layout", given: "with the Manifest" },
-      { title: "Export a Clover layout", given: "with the layout" },
+      {
+        title: "Preview a Clover layout",
+        given: "with an annotation on each boat",
+      },
+      { title: "Export a Clover layout", given: "for nulib/great-wave" },
     ]}
-    reply="Here are the page's files. Open index.html in a browser to see it working, and keep clover-layout.json, which brings the layout back when you want to change it."
+    reply="Here's your page as it will be online, at nulib.github.io/great-wave. Save its three files, then follow the steps that come with them, each with a link to where it's done. Your annotations will have an address too, nulib.github.io/great-wave/annotations.json."
   >
-    <ExportedFiles call="wave" />
+    <PageOnline call="boats" level={3} />
   </Exchange>
 </Chat>
 
-<More href="/docs/agents/build#export-a-layout">Export a layout</More>
+<More href="/docs/agents/export">Put your own page online</More>
 
 </Story>
 

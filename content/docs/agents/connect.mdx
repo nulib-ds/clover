@@ -104,8 +104,8 @@ it in your browser.
 
 ## Claude Code and Codex
 
-If you came for your research, you're all set, and can stop here. To put what you make
-online, go on to [Build](/docs/agents/build#export-a-layout).
+If you came for your research, you're all set, and can stop here. To share what you make,
+go on to [Export](/docs/agents/export).
 
 A coding agent answers with code for your project. One command, typed in a terminal, adds
 Clover to Claude Code, for the project you're in:
@@ -132,12 +132,12 @@ carries for your agent.
 You never need these names, as your assistant chooses among Clover's four tools by what you
 ask. They're here for settings that list tools by name:
 
-| Tool                         | Name                    | What it does                                                                                                |
-| ---------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Suggest a Clover layout      | `clover_suggest_layout` | Finds Clover's components for what a page needs, or for what a Manifest holds.                              |
-| Write a Clover layout's code | `clover_compose_layout` | Checks a layout and writes it as code to save, in React or as web components, with its stylesheet.          |
-| Export a Clover layout       | `clover_export_layout`  | Checks a layout and writes it as files to download: React, web components, HTML, CSS, JavaScript, and JSON. |
-| Preview a Clover layout      | `clover_preview_layout` | Shows a Manifest, a Collection, or a layout in the conversation, at the answer.                             |
+| Tool                         | Name                    | What it does                                                                                                                                    |
+| ---------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Suggest a Clover layout      | `clover_suggest_layout` | Finds Clover's components for what a page needs, or for what a Manifest holds.                                                                  |
+| Write a Clover layout's code | `clover_compose_layout` | Checks a layout and writes it as code to save, in React or as web components, with its stylesheet.                                              |
+| Export a Clover layout       | `clover_export_layout`  | Checks a layout and writes it as files to download or put online, with each step there: React, web components, HTML, CSS, JavaScript, and JSON. |
+| Preview a Clover layout      | `clover_preview_layout` | Shows a Manifest, a Collection, or a layout in the conversation, at the answer.                                                                 |
 
 ## Its skills
 
@@ -149,7 +149,7 @@ there is nothing more for you to add:
 | `composing-clover-layouts` | How to arrange a page: the picture first, its record beside it, works side by side, the credit in full. |
 | `storytelling-with-clover` | How to tell a story whose picture moves to each place as you read about it.                             |
 | `styling-clover-layouts`   | How to take on your site's colors and fonts, and keep every word readable.                              |
-| `exporting-clover-pages`   | Which files to give you, what each is for, and how to change a page later.                              |
+| `exporting-clover-pages`   | How to put a page and its annotations online, which files to give you, and how to change a page later.  |
 
 Your assistant reads the one it needs as it works. To have it start from one, ask:
 
@@ -196,9 +196,14 @@ and what each tool takes.
 
 <Related>
   <RelatedLink
+    href="/docs/agents/export"
+    title="Export"
+    note="Send a link, put a page and its annotations online, or use a site you already have, with no code."
+  />
+  <RelatedLink
     href="/docs/agents/build"
     title="Build"
-    note="Turn a layout from a conversation into a page on the web, with no code, or have a coding agent build with Clover."
+    note="Take a layout as code, or have a coding agent, or a server of your own, build with Clover."
   />
   <RelatedLink
     href="/docs/agents/privacy"

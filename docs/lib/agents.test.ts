@@ -231,8 +231,8 @@ describe("what both guides for agents say first", () => {
   });
 
   // Clover's MCP server, after the page's tools: the engine's tools by name, its own
-  // preview, its address for everyone and its command, and the page that says how to add
-  // it to each host.
+  // preview, its address for everyone and its command, and the pages that say how to add
+  // it to each host and how a page made with it goes online.
   it("names Clover's MCP server after the page's tools", async () => {
     const site = await llmsTxt();
     const note = serverNote();
@@ -246,6 +246,7 @@ describe("what both guides for agents say first", () => {
     for (const name of ENGINE_TOOLS) expect(note).toContain(`\`${name}\``);
     expect(note).toContain("`clover_preview_layout`");
     expect(note).toContain(`${siteUrl}/docs/agents/connect.md`);
+    expect(note).toContain(`${siteUrl}/docs/agents/export.md`);
     expect(note).toContain(`\`${cloverPackage.name}/mcp\``);
   });
 });

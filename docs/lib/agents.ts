@@ -644,11 +644,12 @@ export function packageGuide() {
 /**
  * What `llms.txt` says of Clover's MCP server, after the page's tools (Mat, 2026-12-24:
  * "the AI MCP page comes back into view. in menus and for search engines / agents"): an
- * agent with no browser gets the engine's tools from it, word for word, and a preview of
- * its own, which shows in the conversation. The tools are named as the engine names them
+ * agent with no browser gets the engine's tools from it, and a preview of its own, which
+ * shows in the conversation. The tools are named as the engine names them
  * (`ENGINE_TOOLS`), so a tool the server comes to offer is said here with no more. Its
  * address for everyone comes first, then the command that runs it yourself, as AI + MCP's
- * Connect gives them (`docs/lib/mcp-server.ts`), and that page for each host's steps.
+ * Connect gives them (`docs/lib/mcp-server.ts`), and that page for each host's steps, then
+ * Export's for a page put online (2026-12-31).
  */
 export function serverNote(): string {
   const tools = agentTools();
@@ -659,7 +660,7 @@ export function serverNote(): string {
   );
   const shows = tools.find((tool) => !isEngineTool(tool.name));
   const name = cloverPackage.name;
-  return `An agent with no browser, in Claude, ChatGPT, Codex or another MCP host, has them too, from Clover's MCP server: ${answered}, as above${shows ? `, and its own \`${shows.name}\`, which shows IIIF content in the conversation where the host shows MCP Apps, and gives the layout's code where it does not` : ""}. Northwestern University Libraries runs it for everyone at \`${MCP_ADDRESS}\`, which a host takes with no authentication, and \`npx -y ${name}@latest mcp\` runs it on your own computer. How to add it to each host: ${markdownUrl("/docs/agents/connect")}. A server of your own shows Clover's Viewer through \`${name}/mcp\`.`;
+  return `An agent with no browser, in Claude, ChatGPT, Codex or another MCP host, has them too, from Clover's MCP server: ${answered}, as above${shows ? `, and its own \`${shows.name}\`, which shows IIIF content in the conversation where the host shows MCP Apps, and gives the layout's code where it does not` : ""}. Northwestern University Libraries runs it for everyone at \`${MCP_ADDRESS}\`, which a host takes with no authentication, and \`npx -y ${name}@latest mcp\` runs it on your own computer. How to add it to each host: ${markdownUrl("/docs/agents/connect")}. How a person puts a page made with it, and its annotations, online: ${markdownUrl("/docs/agents/export")}. A server of your own shows Clover's Viewer through \`${name}/mcp\`.`;
 }
 
 /**

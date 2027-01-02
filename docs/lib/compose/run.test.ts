@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { exportLayout } from "./export";
+import { type Exported, exportLayout } from "./export";
+import { SITE_NOTE } from "./layout";
 import { Refused } from "./read-resource";
 import {
   ENGINE_TOOLS,
@@ -242,7 +243,7 @@ describe("runTool", () => {
       title: "A page",
     };
     const EXPORT =
-      "`clover_export_layout` takes `resource`, `resources`, `title`, `context`, `viewer`, `root`, `styling`, `parts` and `formats`, and nothing else.";
+      "`clover_export_layout` takes `resource`, `resources`, `title`, `context`, `viewer`, `root`, `styling`, `parts`, `formats` and `site`, and nothing else.";
     expect(
       await said("clover_export_layout", { ...page, format: "react" }),
     ).toEqual([["format", `${EXPORT} Did you mean \`formats\`?`]]);
@@ -434,6 +435,113 @@ describe("runTool", () => {
     expect(named(html.code).every((found) => gallery.includes(found))).toBe(
       true,
     );
+  });
+
+  /*
+   * What is wrong with annotations shared by their own address is that nothing says which
+   * Manifest their Canvas is in: a layout's own address may be a Collection's, so it is
+   * read once to say so, and only where nothing already does.
+   */
+  it("reads a layout's work once, where its annotations do not say which Manifest they are in", async () => {
+    const target = `${ADDRESS}/canvas/1#xywh=1,2,3,4`;
+    const page = (on: unknown) => ({
+      type: "AnnotationPage",
+      items: [
+        {
+          type: "Annotation",
+          motivation: "commenting",
+          body: {
+            type: "TextualBody",
+            value: "The sign",
+            format: "text/plain",
+          },
+          target: on,
+        },
+      ],
+    });
+    const layout = (on?: unknown) => ({
+      resource: ADDRESS,
+      ...(on !== undefined && { root: { annotations: page(on) } }),
+      parts: [{ part: "Body" }, { part: "Annotations" }],
+      title: "The sign",
+      formats: ["json"],
+      site: "nulib/the-sign",
+    });
+    const partOf = async (
+      given: unknown,
+      fetch: typeof globalThis.fetch,
+    ): Promise<unknown> => {
+      const answer = (await runTool("clover_export_layout", given, {
+        fetch,
+      })) as Exported;
+      if (!answer.ok) throw new Error(JSON.stringify(answer.issues));
+      const file = answer.files.find(({ path }) => path === "annotations.json");
+      return file && JSON.parse(file.content).items[0].target.source?.partOf;
+    };
+    const asked = answering();
+    expect(await partOf(layout(target), asked)).toEqual([
+      { id: ADDRESS, type: "Manifest" },
+    ]);
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(asked.mock.calls[0][0]).toBe(ADDRESS);
+
+    // Said already, or with none to say it of, nothing is read.
+    const none = answering();
+    const partOfSaid = [{ id: ADDRESS, type: "Manifest" }];
+    const said = {
+      id: `${ADDRESS}/canvas/1`,
+      type: "Canvas",
+      partOf: partOfSaid,
+    };
+    expect(
+      await partOf(layout({ type: "SpecificResource", source: said }), none),
+    ).toEqual(partOfSaid);
+    expect(await partOf(layout(), none)).toBeUndefined();
+    // Nor for a call that does not hold.
+    await runTool(
+      "clover_export_layout",
+      { ...layout(target), format: "html" },
+      { fetch: none },
+    );
+    expect(none).not.toHaveBeenCalled();
+
+    // A Collection's address is never called a Manifest's, nor one that will not answer.
+    for (const answer of [
+      async () =>
+        new Response(JSON.stringify({ ...MANIFEST, type: "Collection" })),
+      async () => new Response("", { status: 403 }),
+      async () => {
+        throw new TypeError("Failed to fetch");
+      },
+    ])
+      expect(await partOf(layout(target), vi.fn(answer))).toBeUndefined();
+  });
+
+  it("takes a layout's own file, whose site is an export's alone", async () => {
+    const parts = [{ part: "Label" }, { part: "Body" }];
+    const file = {
+      title: "A street in Corozal",
+      site: "nulib/corozal",
+      resource: ADDRESS,
+      parts,
+    };
+    const composed = (await runTool("clover_compose_layout", file)) as Composed;
+    const plain = compose({ resource: ADDRESS, parts }, "react");
+    if (!composed.ok || !plain.ok) throw new Error("It does not hold.");
+    expect(composed.code).toBe(plain.code);
+    expect(composed.notes).toContainEqual({
+      level: "note",
+      at: "site",
+      says: SITE_NOTE,
+    });
+    // And an export of it is for the place it says.
+    const exported = (await runTool("clover_export_layout", file)) as Exported;
+    if (!exported.ok) throw new Error(JSON.stringify(exported.issues));
+    expect(exported.online?.addresses).toEqual({
+      "index.html": "https://nulib.github.io/corozal/",
+      "clover-layout.json":
+        "https://nulib.github.io/corozal/clover-layout.json",
+    });
   });
 
   it("answers with why a fetch will not read an address, in its own words", async () => {

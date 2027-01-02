@@ -79,7 +79,7 @@ const manifest = {
 
 beforeEach(() => initCloverI18n({ lng: "en" }));
 
-const numbersIn = (page: string) =>
+const numbersIn = (page: string | RegExp) =>
   within(screen.getByRole("group", { name: page }))
     .getAllByRole("listitem")
     .map(
@@ -112,6 +112,69 @@ describe("Annotations numbered", () => {
         .querySelector(".clover-annotations-number")
         ?.getAttribute("aria-hidden"),
     ).toBe("true");
+  });
+
+  /*
+   * Annotations opened by their address, on this book and on another: theirs is the order
+   * the list keeps, so the spread's right page comes first and its left after the other's.
+   */
+  it("heads a spread once where its pages are apart, its numbers one count", async () => {
+    const OTHER = "https://example.org/other";
+    const mine = (n: number, base: string) => ({
+      id: `https://example.org/mine#${n}`,
+      type: "Annotation",
+      motivation: "commenting",
+      body: { type: "TextualBody", value: `Mine ${n}`, format: "text/plain" },
+      target: {
+        type: "SpecificResource",
+        source: {
+          id: `${base}/canvas/3`,
+          type: "Canvas",
+          partOf: [{ id: `${base}/manifest`, type: "Manifest" }],
+        },
+        selector: { type: "FragmentSelector", value: "xywh=500,500,100,100" },
+      },
+    });
+    const other = JSON.parse(
+      JSON.stringify({
+        ...manifest,
+        label: { en: ["Other"] },
+        items: [canvas(3, [])],
+      }).replaceAll(BASE, OTHER),
+    );
+    render(
+      <Clover.Root
+        iiifContent={
+          {
+            "@context": "http://iiif.io/api/presentation/3/context.json",
+            id: "https://example.org/mine",
+            type: "AnnotationPage",
+            items: [mine(1, BASE), mine(2, OTHER)],
+          } as never
+        }
+        annotationNumbers
+        request={{
+          fetch: (async (input: Request | string) =>
+            new Response(
+              JSON.stringify(
+                String((input as Request).url ?? input).startsWith(OTHER)
+                  ? other
+                  : manifest,
+              ),
+            )) as never,
+        }}
+      >
+        <Clover.Annotations />
+      </Clover.Root>,
+    );
+    expect(
+      await screen.findByRole("radio", { name: "1 Mine 1" }),
+    ).toBeInTheDocument();
+    // Each headed by its Manifest too, as there are two.
+    const spread = /^Numbers.*Page 2 Page 3$/;
+    expect(screen.getAllByRole("heading", { name: spread })).toHaveLength(1);
+    expect(numbersIn(spread)).toEqual(["1", "2", "3", "4"]);
+    expect(numbersIn("Other")).toEqual(["1"]);
   });
 
   it("numbers nothing where the page does not ask, and heads each page", async () => {

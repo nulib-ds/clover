@@ -127,6 +127,19 @@ const boxes = async (page: Page, selector: string) =>
     selector,
   );
 
+/** How long one press is given to scroll. */
+const SOON = { timeout: 1500 };
+
+/**
+ * Presses a key that scrolls until what it brings is `there`: now and then Chromium drops
+ * the scroll of one pressed just after focus (1 run in 36; 2027-01-01).
+ */
+const scrollBy = (page: Page, key: string, there: () => Promise<void>) =>
+  expect(async () => {
+    await page.keyboard.press(key);
+    await there();
+  }).toPass();
+
 /** A page of the test host's own, as a person opens the file they saved. */
 const EXPORTED = "/exported/index.html";
 /** What that page is titled. */
@@ -145,9 +158,10 @@ async function exported(page: Page, layout: unknown, width: number) {
     },
   });
   const { files } = JSON.parse((await result.json()).content[0].text);
-  expect(files.map(({ path }: { path: string }) => path)).toEqual([
-    "index.html",
-  ]);
+  // The page, with a file of its own for each page of annotations the layout holds.
+  const [{ path: first }, ...rest] = files as { path: string }[];
+  expect(first).toBe("index.html");
+  for (const { path } of rest) expect(path).toMatch(/^annotations.*\.json$/);
   await page.route(`**${EXPORTED}`, (route) =>
     route.fulfill({ contentType: "text/html", body: files[0].content }),
   );
@@ -1647,10 +1661,11 @@ test.describe("a layout fitted to the question", () => {
     await viewer.getByRole("separator").focus();
     await page.keyboard.press("Tab");
     await expect(record).toBeFocused();
-    await page.keyboard.press("PageDown");
-    await expect
-      .poll(() => record.evaluate((box) => box.scrollTop))
-      .toBeGreaterThan(50);
+    await scrollBy(page, "PageDown", () =>
+      expect
+        .poll(() => record.evaluate((box) => box.scrollTop), SOON)
+        .toBeGreaterThan(50),
+    );
     expect(await overflow(page)).toBe(0);
     expect(await violations(page)).toEqual([]);
   });
@@ -1710,8 +1725,7 @@ test.describe("a layout fitted to the question", () => {
       .getByRole("radio")
       .first()
       .focus();
-    await page.keyboard.press("End");
-    await expect(last).toBeInViewport();
+    await scrollBy(page, "End", () => expect(last).toBeInViewport(SOON));
     expect(await overflow(page)).toBe(0);
     expect(await violations(page)).toEqual([]);
   });
@@ -2205,8 +2219,8 @@ test.describe("a look the conversation asked for", () => {
     const { answer } = await answered(page);
     // The layout shown, and that it is on screen: nothing of a look.
     expect(answer.notes).toEqual([
-      "`layout` is what is shown: as it is, clover_export_layout writes its files and clover_compose_layout its code, and changed, it can be shown again.",
-      "Shown in the conversation by the viewer app, which says what loaded, or what could not, once it is on screen.",
+      "`layout` is what is shown. clover_export_layout takes it as it is too, clover_compose_layout writes its code, and changed, it can be shown again.",
+      "Shown in the conversation by the viewer app, which says what loaded, or what could not, once it is on screen. When the user asks how to send, share or publish it, or for a web page of it, call clover_export_layout first, with all you gave here, annotations too: its answer has a link to send now, and says what to ask them for.",
     ]);
     await expect(
       app(page).getByRole("listbox", { name: "Items" }),
@@ -2711,8 +2725,9 @@ test.describe("a story that follows the scroll", () => {
         ["End", 3],
         ["Home", 0],
       ] as const) {
-        await page.keyboard.press(key);
-        await expect.poll(() => now(view)).toEqual({ read, inSight: true });
+        await scrollBy(page, key, () =>
+          expect.poll(() => now(view), SOON).toEqual({ read, inSight: true }),
+        );
         await expect
           .poll(() =>
             story.evaluate(
@@ -2773,8 +2788,9 @@ test.describe("a story that follows the scroll", () => {
         await expect.poll(() => now(page)).toEqual({ read: at, inSight: true });
       }
       // What comes after it is reached, and the credit is not under the picture.
-      await page.keyboard.press("End");
-      await expect(page.locator("clover-required-statement")).toBeInViewport();
+      await scrollBy(page, "End", () =>
+        expect(page.locator("clover-required-statement")).toBeInViewport(SOON),
+      );
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth - innerWidth,
@@ -3104,8 +3120,9 @@ test.describe("a story that follows the scroll", () => {
           Math.round(box.scrollHeight - box.clientHeight - box.scrollTop),
         );
       if (width < 400) expect(await left()).toBeGreaterThan(0);
-      await page.keyboard.press("End");
-      await expect.poll(left).toBeLessThanOrEqual(1);
+      await scrollBy(page, "End", () =>
+        expect.poll(left, SOON).toBeLessThanOrEqual(1),
+      );
       expect(await overflow(page)).toBe(0);
       expect(await violations(page)).toEqual([]);
     });
@@ -3389,8 +3406,9 @@ test("keeps a layout with a height in shares of the window to a window of its ow
   // What is past its foot is a scroll away, by the keyboard too.
   const box = view.locator("main[data-window]");
   await box.focus();
-  await page.keyboard.press("End");
-  await expect(view.locator("clover-metadata")).toBeInViewport();
+  await scrollBy(page, "End", () =>
+    expect(view.locator("clover-metadata")).toBeInViewport(SOON),
+  );
   expect(await violations(page)).toEqual([]);
 });
 

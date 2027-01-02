@@ -50,6 +50,63 @@ const COLORED = [
 ] as const;
 
 /**
+ * What is said of who may show a work, or who did, and of what a page's visitors do:
+ * "can I publish this photograph" asks for its rights, and "visitors share their
+ * memories" for nothing Clover has.
+ */
+const NOT_THEIRS = [
+  "can i",
+  "may i",
+  "can we",
+  "may we",
+  "allowed",
+  "permission",
+  "who",
+  "publisher",
+  "visitors",
+  "share their",
+  "share your",
+  "add their",
+  "add your",
+] as const;
+
+/** The works' own files, which are theirs to give, and no page's. */
+const FILES = [
+  "image",
+  "photo",
+  "photograph",
+  "picture",
+  "audio",
+  "video",
+  "pdf",
+  "sound",
+] as const;
+
+/** Whom they send it to. */
+const PEOPLE = [
+  "colleague",
+  "everyone",
+  "my class",
+  "my students",
+  "the board",
+  "friend",
+  "family",
+] as const;
+
+/** What someone made in a conversation, as they speak of it. */
+const MADE = [
+  "annotation",
+  "page",
+  "webpage",
+  "layout",
+  "exhibit",
+  "website",
+  "web",
+  "site",
+  "online",
+] as const;
+
+/**
  * The skills Clover for MCP servers comes with (Mat, 2026-12-22: "the findings should be
  * rules and developed skills.", "for styling", then "this skills should plugin
  * automatically when someone uses clover mcp"): how to arrange a page, how to give it a
@@ -187,8 +244,8 @@ export const SKILLS = {
     ],
   },
   "exporting-clover-pages": {
-    says: "How to give a page as files for a website, and change it later.",
-    docs: "/docs/composing",
+    says: "How to put a page or a person's annotations online at an address of their own, or give them as files, and change them later.",
+    docs: "/docs/agents/export",
     words: [
       "exporting",
       "export",
@@ -197,15 +254,90 @@ export const SKILLS = {
       "standalone page",
       "index.html",
       "clover-layout.json",
+      "annotations.json",
+      "github",
       "github pages",
       "put online",
       "put it online",
+      "put this online",
+      "deploy",
+      "web hosting",
+      "iframe",
+      "wordpress",
+      "libguide",
     ],
     together: [
       {
         say: ["file", "code"],
         with: ["save", "host", "publish", "commit", "page", "site", "website"],
-        without: ["image", "audio", "video", "pdf", "sound"],
+        without: FILES,
+      },
+      // What someone made, put where others find it: never a work's own publication, which
+      // its record says ("the date this was published").
+      {
+        say: ["publish", "host"],
+        with: [...MADE, "it", "this", "myself"],
+        without: [
+          ...NOT_THEIRS,
+          "published",
+          "publish date",
+          "host of",
+          "banquet",
+          "dinner",
+        ],
+      },
+      {
+        say: ["put", "post"],
+        with: ["online", "website", "web", "our site", "my site"],
+        without: [...NOT_THEIRS, "blog"],
+      },
+      // And sent to them, or cited: a link to a place in the work is a content state's, and
+      // "send this page to a colleague" is of a page of the work's, in view.
+      {
+        say: ["share", "send", "email"],
+        with: [
+          "my page",
+          "our page",
+          ...MADE.filter((each) => each !== "page"),
+          ...PEOPLE,
+        ],
+        without: [
+          ...NOT_THEIRS,
+          "this page",
+          "view",
+          "moment",
+          "time",
+          "passage",
+          "region",
+        ],
+      },
+      {
+        say: ["address", "url", "link", "cite", "citation", "download"],
+        with: ["annotation"],
+        without: [...NOT_THEIRS, ...FILES],
+      },
+      {
+        say: ["website", "webpage", "web page"],
+        with: [
+          "make this",
+          "make it",
+          "turn",
+          "of my own",
+          "of our own",
+          "of this",
+        ],
+        without: ["look", "match", "color", "colour", "font", "visit"],
+      },
+      {
+        say: ["save"],
+        with: ["this page", "my page", "our page", "layout", "website"],
+        without: [...NOT_THEIRS, ...FILES],
+      },
+      // "Let readers download this page" is the work's own, which Download gives.
+      {
+        say: ["download"],
+        with: ["my page", "our page", "my layout", "this layout", "website"],
+        without: [...NOT_THEIRS, ...FILES],
       },
     ],
   },

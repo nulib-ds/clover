@@ -1140,7 +1140,7 @@ describe("suggest", () => {
       "the sticky tape on the letter",
       "a donation button",
       // Asked of Clover, never of a photograph's rights, or of two maps.
-      "can I use it with WordPress",
+      "can I use it with Drupal",
       "how do I change the color",
     ])
       expect(named(need), need).toEqual([]);

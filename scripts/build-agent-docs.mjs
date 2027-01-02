@@ -199,7 +199,8 @@ function clean(node) {
     );
     if (!note) return [child];
     child.children = child.children.filter((each) => each !== note);
-    return [child, { type: "text", value: ": " }, ...note.children];
+    const words = note.children.filter(({ type }) => type !== "comment");
+    return [child, { type: "text", value: ": " }, ...words];
   });
   /*
    * An entry of the package's tree (`ProjectStructure.tsx`): its note after its name,

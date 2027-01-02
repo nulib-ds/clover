@@ -17,7 +17,11 @@ import {
   CONVERSATION_PAGE,
   DESCRIPTIVE,
   MOST_TEXT,
+  PAGE_GOES,
+  addedTo,
+  alreadyIn,
   annotationOf,
+  firstWords,
   fragmentOf,
   noPlaces,
   noStart,
@@ -237,7 +241,7 @@ describe("what a resource gives a place to be in", () => {
     expect(
       noPlaces(placesOf({ id: ADDRESS, type: "AnnotationPage" }, ADDRESS)),
     ).toBe(
-      "A place is in a Manifest's Canvases, and this resource is an AnnotationPage.",
+      "A place is in a Manifest's Canvases, and these annotations name no Manifest, or several: give the one it is in as the resource, and them in a layout, as the `annotations` of its `root` or of its Viewer's `props`.",
     );
   });
 });
@@ -415,6 +419,16 @@ describe("a place, checked against the resource", () => {
       expect(placed({ region }).issues[0].says, String(region)).toBe(
         "A region's x and y are 0 or more, and its width and height more than 0.",
       );
+    // As shares of the picture, one was written at `xywh=0,0,0,0` (2026-12-31).
+    for (const region of [
+      [0.1, 0.2, 0.3, 0.4],
+      [0, 0, 1, 1],
+      [120, 80, 200, 0.4],
+    ])
+      expect(placed({ region }).issues[0].says, String(region)).toBe(
+        "A region is in the Canvas's own pixels, and this is less than one of them: Canvas 1 is 480 by 360.",
+      );
+    expect(placed({ region: [0.4, 0, 10.5, 9.6] }).issues).toEqual([]);
     for (const region of [[1, 2, 3], "left half", { x: 1 }, [1, 2, 3, "4"], 5])
       expect(placed({ region }).issues[0].says, JSON.stringify(region)).toBe(
         "`region` is [x, y, width, height]: four numbers, in the Canvas's own pixels.",
@@ -708,7 +722,7 @@ describe("an annotation made in the conversation, checked", () => {
         {
           level: "error",
           at: `annotations[0].${key}`,
-          says: `An annotation takes \`text\`, \`language\`, \`at\` (its place), \`canvas\` (1 is the first, or its id), \`region\` ([x, y, width, height]), \`time\` (seconds, or [from, to]) and \`pdfPage\` (1 is the file's first), and nothing else.${goes}`,
+          says: `An annotation takes \`text\`, \`id\` (the one it has online), \`language\`, \`at\` (its place), \`canvas\` (1 is the first, or its id), \`region\` ([x, y, width, height]), \`time\` (seconds, or [from, to]) and \`pdfPage\` (1 is the file's first), and nothing else.${goes}`,
         },
       ]);
     }
@@ -764,6 +778,217 @@ describe("an annotation made in the conversation, checked", () => {
       "annotations[0].canvas",
       "annotations[0].text",
     ]);
+  });
+
+  /*
+   * As IIIF writes one: what an export's file holds, and a link's own state, which a model
+   * that has read either gives back.
+   */
+  const body = { type: "TextualBody", value: "Hess is led out of the dock." };
+  const iiif = (more: object) => ({ type: "Annotation", body, ...more });
+  const selected = (...selector: object[]) => ({
+    type: "SpecificResource",
+    source: { id: VIDEO, type: "Canvas", partOf: [{ id: ADDRESS }] },
+    selector,
+  });
+  const FRAGMENT = "xywh=120,80,200,180&t=42,50";
+
+  it("is read where it is written as IIIF has it, by the words and the place it has", () => {
+    const text = body.value;
+    const place = { region: [120, 80, 200, 180], time: [42, 50] };
+    const made = annotated({ text, ...place });
+    expect(made.annotation).toBeDefined();
+    for (const target of [
+      `${VIDEO}#${FRAGMENT}`,
+      [`${VIDEO}#xywh=pixel:120,80,200,180&t=42,50`],
+      { id: `${VIDEO}#${FRAGMENT}`, type: "Canvas", partOf: [{ id: ADDRESS }] },
+      selected({ type: "FragmentSelector", value: FRAGMENT }),
+      {
+        ...selected({ type: "FragmentSelector", value: FRAGMENT }),
+        source: VIDEO,
+      },
+    ])
+      expect(annotated(iiif({ target })), JSON.stringify(target)).toEqual(made);
+    // Its language, a page of a PDF, and a Canvas as a whole.
+    expect(
+      annotated(iiif({ body: [{ ...body, language: "en" }], target: PAGE }))
+        .annotation,
+    ).toEqual({ container: PLACES.containers[1], text, language: "en" });
+    const issues: Issue[] = [];
+    expect(
+      annotationOf(iiif({ target: `${REPORT}#page=12` }), "a", PDFS, issues),
+    ).toEqual({ container: PDFS.containers[1], text, pdfPage: 12 });
+    expect(issues).toEqual([]);
+  });
+
+  it("keeps what it is for, and an id that an export or a preview gave it", () => {
+    const target = `${VIDEO}#t=42`;
+    const kept = (more: object) => {
+      const { annotation } = annotated(iiif({ target, ...more }));
+      const { id, motivation } = annotation!;
+      return { id, motivation };
+    };
+    for (const id of [
+      "https://nulib.github.io/hess/annotations.json#3",
+      `${CONVERSATION_PAGE}:3`,
+    ])
+      expect(kept({ id, motivation: ["describing"] })).toEqual({
+        id,
+        motivation: ["describing"],
+      });
+    // What a link has in place of one is none, as nothing would find it by it.
+    for (const id of ["#1", "urn:clover", undefined])
+      expect(kept({ id })).toEqual({ id: undefined, motivation: undefined });
+  });
+
+  it("keeps that id beside its text too, and says what one is where it is no address", () => {
+    // Written again from an annotations.json, two of three lost theirs (2026-12-31).
+    const id = "https://nulib.github.io/hess/annotations.json#3";
+    const text = "Hess is led out of the dock.";
+    expect(annotated({ id, text, canvas: 1, time: 42 })).toEqual({
+      annotation: { container: PLACES.containers[0], text, time: [42], id },
+      issues: [],
+    });
+    for (const [at, wrong] of ["#3", "3", 3, "annotations.json#3"].entries())
+      expect(annotated({ id: wrong, text }), String(at)).toEqual({
+        annotation: undefined,
+        issues: [
+          {
+            level: "error",
+            at: "annotations[0].id",
+            says: 'An annotation\'s `id` is the address it has online, in an annotations.json, by which it keeps its number: "https://…/annotations.json#3". Leave it out of a new one.',
+          },
+        ],
+      });
+  });
+
+  it("is never read in part: one that says more is told where it goes, at what it was", () => {
+    const target = `${VIDEO}#t=42`;
+    // In a page, as a layout takes no annotation by itself: sent there without one, a model
+    // was refused again, and told to come back here (2026-12-31).
+    const goes =
+      / goes in a layout as it is, with the others of its set: in a page, \{ "type": "AnnotationPage", "items": \[…\] \}, as the `annotations` /;
+    const svg = { type: "SvgSelector", value: "<svg/>" };
+    const fragment = { type: "FragmentSelector", value: "t=42" };
+    for (const [more, at] of [
+      [{ target: selected(svg) }, "target"],
+      [{ target: selected(fragment, svg) }, "target"],
+      [{ target: selected({ ...fragment, refinedBy: svg }) }, "target"],
+      [{ target: { ...selected(fragment), styleClass: "red" } }, "target"],
+      [{ target: { id: VIDEO, type: "Canvas", selector: svg } }, "target"],
+      [{ target: [target, PAGE] }, "target"],
+      [{ target: `${VIDEO}#hess` }, "target"],
+      [{ target: { type: "Canvas" } }, "target"],
+      [{ target, body: [body, body] }, "body"],
+      [{ target, body: { ...body, format: "text/html" } }, "body"],
+      // With no `format`, HTML by IIIF's rule: read as plain text, its tags showed.
+      [
+        { target, body: { ...body, value: " <p>He <b>leaves</b>.</p> " } },
+        "body",
+      ],
+      [{ target, body: { type: "Image", id: VIDEO } }, "body"],
+      [{ target, body: undefined }, "body"],
+      [{ target, body: "Hess" }, "body"],
+      [{ target, body: { ...body, purpose: "tagging" } }, "body.purpose"],
+      [{ target, creator: "Me" }, "creator"],
+    ] as const) {
+      const { annotation, issues } = annotated(iiif(more));
+      expect(annotation, JSON.stringify(more)).toBeUndefined();
+      expect(issues, JSON.stringify(more)).toEqual([
+        {
+          level: "error",
+          at: `annotations[0].${at}`,
+          says: expect.stringMatching(goes),
+        },
+      ]);
+    }
+  });
+
+  it("is refused where Clover would list none of it, and told what does show it", () => {
+    const region = `${PAGE}#xywh=10,10,200,40`;
+    const said = (motivation: unknown, target = region) =>
+      annotated(iiif({ target, motivation })).issues;
+    for (const motivation of ["supplementing", ["supplementing"]])
+      expect(said(motivation)).toEqual([
+        {
+          level: "error",
+          at: "annotations[0].motivation",
+          says: expect.stringMatching(
+            /in its Transcript and doesn't list .* a Transcript among its `parts`, and these in a page, .* leave `motivation` out\.$/,
+          ),
+        },
+      ]);
+    expect(said("painting")).toEqual([
+      {
+        level: "error",
+        at: "annotations[0].motivation",
+        says: expect.stringMatching(/^`painting` is for what a Canvas shows/),
+      },
+    ]);
+    // A whole page's text is listed, and so is a recording's (`startsHidden`).
+    expect(said("supplementing", PAGE)).toEqual([]);
+    expect(said("supplementing", `${VIDEO}#xywh=1,1,90,90&t=42`)).toEqual([]);
+    for (const motivation of ["describing", ["commenting", "tagging"]])
+      expect(said(motivation)).toEqual([]);
+  });
+
+  it("is held, written so, to all that one made here is", () => {
+    const at = (more: object) =>
+      annotated(iiif(more)).issues.map((issue) => [issue.at, issue.says]);
+    const target = `${VIDEO}#t=42`;
+    for (const [more, where, says] of [
+      [{ target: `${VIDEO}#xywh=0,0,900,10` }, "target", /reaches past it/],
+      [{ target: `${VIDEO}#t=9999` }, "target", /reaches past it/],
+      [{ target: `${PAGE}#t=4` }, "target", /has no duration/],
+      [
+        { target: `${ADDRESS}/canvas/9#t=4` },
+        "target",
+        /has no Canvas whose .* shown with that work as the `resource`\.$/,
+      ],
+      [{ target, body: { ...body, value: " " } }, "body.value", /plain text/],
+      [
+        { target, body: { ...body, value: "a".repeat(MOST_TEXT + 1) } },
+        "body.value",
+        /1,000 characters at the most/,
+      ],
+      [
+        { target, body: { ...body, language: "French" } },
+        "body.language",
+        /is a tag/,
+      ],
+      [{ target, motivation: { id: "a" } }, "motivation", /is a word/],
+    ] as const)
+      expect(at(more), JSON.stringify(more).slice(0, 200)).toEqual([
+        [`annotations[0].${where}`, expect.stringMatching(says)],
+      ]);
+  });
+
+  it("is told, given in a page of them, where that goes", () => {
+    for (const type of ["AnnotationPage", "AnnotationCollection"])
+      expect(annotated({ type, items: [iiif({ target: VIDEO })] })).toEqual({
+        annotation: undefined,
+        issues: [{ level: "error", at: "annotations[0]", says: PAGE_GOES }],
+      });
+  });
+
+  it("takes no longer for a target made to be slow", () => {
+    const from = performance.now();
+    for (const long of [
+      "xywh=".repeat(200_000),
+      "t=1&".repeat(200_000),
+      `xywh=${"1".repeat(1_000_000)}#`,
+      "#".repeat(1_000_000),
+      `t=${"1,".repeat(500_000)}`,
+    ]) {
+      annotated(iiif({ target: `${VIDEO}#${long}` }));
+      annotated(
+        iiif({
+          target: selected({ type: "FragmentSelector", value: long }),
+        }),
+      );
+      annotated(iiif({ target: VIDEO, id: `https://a.org/${long}` }));
+    }
+    expect(performance.now() - from).toBeLessThan(2000);
   });
 });
 
@@ -875,6 +1100,8 @@ const TITLE = { en: ["Hess leaves the dock"] };
 
 describe("annotations made in the conversation, as a page of their own", () => {
   const video = PLACES.containers[0];
+  // Of a resource in no Manifest that anyone could open: each target is all it can be.
+  const unplaced = { ...PLACES, manifest: undefined };
   const page = pageOf(
     [
       {
@@ -887,6 +1114,7 @@ describe("annotations made in the conversation, as a page of their own", () => {
       { container: PLACES.containers[1], text: "<b>Bold</b> & plain" },
     ],
     TITLE,
+    unplaced,
   );
 
   it("is an AnnotationPage under the title it is given, each comment plain text", () => {
@@ -921,6 +1149,41 @@ describe("annotations made in the conversation, as a page of their own", () => {
         },
       ],
     });
+  });
+
+  it("is the page its annotations are in online, those added waiting for a number there", () => {
+    const FILE = "https://nulib.github.io/hess/annotations.json";
+    const made = (...ids: (string | undefined)[]) => {
+      const { id, items } = pageOf(
+        ids.map((id) => ({
+          container: PLACES.containers[1],
+          text: "Hess",
+          ...(id && { id }),
+        })),
+        TITLE,
+        PLACES,
+      );
+      return [id, (items as { id: string }[]).map((each) => each.id)];
+    };
+    // Given the next one there, each was said to come from whatever had it (`via`).
+    expect(made(undefined, `${FILE}#3`, `${FILE}#1`, undefined)).toEqual([
+      FILE,
+      [
+        `${CONVERSATION_PAGE}:4`,
+        `${FILE}#3`,
+        `${FILE}#1`,
+        `${CONVERSATION_PAGE}:5`,
+      ],
+    ]);
+    // Those of two pages, or with an address that has no number, are in one made here.
+    for (const other of [
+      "https://nulib.github.io/hess/annotations-2.json#1",
+      "https://iiif.harbor-museum.org/annotation/7",
+    ])
+      expect(made(`${FILE}#3`, other, undefined)).toEqual([
+        CONVERSATION_PAGE,
+        [`${FILE}#3`, other, `${CONVERSATION_PAGE}:1`],
+      ]);
   });
 
   it("is read by Clover as one set, under its label, each where it was placed", async () => {
@@ -972,18 +1235,32 @@ describe("annotations made in the conversation, as a page of their own", () => {
 
 it("places an annotation on a page of a PDF, as Clover reads it", async () => {
   const [report] = PDFS.containers.slice(1);
-  const page = pageOf(
-    [{ container: report, pdfPage: 131, text: "The answer." }],
-    TITLE,
-  );
-  expect((page.items as object[])[0]).toMatchObject({
-    target: `${REPORT}#page=131`,
-  });
-  const [set] = await loadAnnotationSets(page);
-  expect(set.entries[0]).toMatchObject({
-    canvasId: REPORT,
-    target: { id: REPORT, page: 131 },
-  });
+  const source = {
+    id: REPORT,
+    type: "Canvas",
+    partOf: [{ id: ADDRESS, type: "Manifest" }],
+  };
+  const selector = {
+    type: "FragmentSelector",
+    conformsTo: "http://tools.ietf.org/rfc/rfc3778",
+    value: "page=131",
+  };
+  for (const [places, target] of [
+    [PDFS, { type: "SpecificResource", source, selector }],
+    [{ ...PDFS, manifest: undefined }, `${REPORT}#page=131`],
+  ] as const) {
+    const page = pageOf(
+      [{ container: report, pdfPage: 131, text: "The answer." }],
+      TITLE,
+      places,
+    );
+    expect((page.items as object[])[0]).toMatchObject({ target });
+    const [set] = await loadAnnotationSets(page);
+    expect(set.entries[0]).toMatchObject({
+      canvasId: REPORT,
+      target: { id: REPORT, page: 131 },
+    });
+  }
 });
 
 describe("the conversation's page, standing by itself as a view's content", () => {
@@ -1081,12 +1358,151 @@ describe("the conversation's page, standing by itself as a view's content", () =
         PLACES,
       )["@context"],
     ).toBe("http://iiif.io/api/presentation/4/context.json");
-    // Listed by a Root, it is read with the resource it is listed beside.
+  });
+
+  it("is read by Clover beside its Manifest too, on a Canvas and on a Timeline", async () => {
+    for (const type of ["Canvas", "Timeline"] as const) {
+      const [set, ...more] = await loadAnnotationSets(
+        pageOf(
+          [{ container: { ...video, type }, time: [42], text: "A voice." }],
+          TITLE,
+          PLACES,
+        ),
+      );
+      expect(more).toEqual([]);
+      expect(set.entries).toHaveLength(1);
+      expect(set.entries[0]).toMatchObject({
+        canvasId: VIDEO,
+        target: { id: VIDEO, t: "42" },
+      });
+    }
+  });
+});
+
+describe("annotations added to a page a person has already", () => {
+  const [video, page] = PLACES.containers;
+  const made = pageOf(
+    [
+      { container: video, time: [42], text: "Hess stands." },
+      { container: page, text: "A page." },
+    ],
+    TITLE,
+    PLACES,
+  );
+  const more = [{ container: page, text: "What it leaves out." }];
+  const idsOf = ({ items }: Record<string, unknown>) =>
+    (items as { id: string }[]).map(({ id }) => id);
+
+  it("go at its end, in the same page, each numbered on from the last there", () => {
+    const added = addedTo(made, more, PLACES);
+    expect(added).toEqual({
+      ...made,
+      items: [
+        ...(made.items as unknown[]),
+        {
+          id: `${CONVERSATION_PAGE}:3`,
+          type: "Annotation",
+          motivation: "commenting",
+          body: {
+            type: "TextualBody",
+            value: "What it leaves out.",
+            format: "text/plain",
+          },
+          target: {
+            id: PAGE,
+            type: "Canvas",
+            partOf: [{ id: ADDRESS, type: "Manifest" }],
+          },
+        },
+      ],
+    });
+    // One taken out leaves its number: nobody's address comes to be another's.
+    const [first, , third] = added.items as unknown[];
     expect(
-      pageOf([{ container: timeline, time: [42], text: "A voice." }], TITLE)[
+      idsOf(addedTo({ ...added, items: [first, third] }, more, PLACES)),
+    ).toEqual([1, 3, 4].map((at) => `${CONVERSATION_PAGE}:${at}`));
+  });
+
+  it("have no address of their own until an export gives them one, though its page has", () => {
+    const id = "https://nulib.github.io/hess/annotations.json";
+    const published = {
+      ...made,
+      id,
+      items: (made.items as object[]).map((each, at) => ({
+        ...each,
+        id: `${id}#${at + 1}`,
+      })),
+    };
+    const added = addedTo(published, more, PLACES);
+    expect(idsOf(added)).toEqual([
+      `${id}#1`,
+      `${id}#2`,
+      `${CONVERSATION_PAGE}:3`,
+    ]);
+    // And one more after it is numbered on from it.
+    expect(idsOf(addedTo(added, more, PLACES)).at(-1)).toBe(
+      `${CONVERSATION_PAGE}:4`,
+    );
+  });
+
+  it("are there once where it has them, by their words, their place, and any id given", () => {
+    const [stands, whole] = made.items as { id: string }[];
+    const given = [
+      { container: video, time: [42] as [number], text: "Hess stands." },
+      { container: page, text: "A page." },
+    ];
+    expect(alreadyIn(made, given, PLACES)).toEqual(given);
+    // As IIIF writes a place too: a Canvas's address, or a part of one in pixels.
+    const region: [number, number, number, number] = [1, 2, 30, 40];
+    expect(
+      alreadyIn(
+        {
+          ...made,
+          items: [
+            {
+              ...stands,
+              target: `${VIDEO}#xywh=pixel:${region.join(",")}`,
+            },
+          ],
+        },
+        [{ container: video, region, text: "Hess stands." }],
+        PLACES,
+      ),
+    ).toHaveLength(1);
+    for (const other of [
+      { ...given[0], text: "Hess stands up." },
+      { ...given[0], time: [43] as [number] },
+      { ...given[0], language: "en" },
+      { ...given[0], motivation: ["describing"] },
+      { ...given[0], id: whole.id },
+    ])
+      expect(alreadyIn(made, [other], PLACES), JSON.stringify(other)).toEqual(
+        [],
+      );
+    expect(
+      alreadyIn(made, [{ ...given[0], id: stands.id }], PLACES),
+    ).toHaveLength(1);
+  });
+
+  it("leave its title, but one made of its first annotation, which counts them", () => {
+    expect(addedTo(made, more, PLACES).label).toEqual(TITLE);
+    const counted = {
+      ...made,
+      label: firstWords([{ text: "Hess stands." }, { text: "A page." }]),
+    };
+    expect(counted.label).toEqual({ none: ["Hess stands +1"] });
+    expect(addedTo(counted, more, PLACES).label).toEqual({
+      none: ["Hess stands +2"],
+    });
+  });
+
+  it("are read in Presentation 4's context where one is on a Timeline", () => {
+    const timeline = { ...video, type: "Timeline" as const };
+    expect(
+      addedTo(made, [{ container: timeline, text: "A voice." }], PLACES)[
         "@context"
       ],
-    ).toBe("http://iiif.io/api/presentation/3/context.json");
+    ).toBe("http://iiif.io/api/presentation/4/context.json");
   });
 });
 

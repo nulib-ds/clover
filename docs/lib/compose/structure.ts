@@ -400,7 +400,7 @@ const ANNOTATIONS: Readonly<Partial<Record<string, AnnotationsType>>> = {
  * one of them says it is a Presentation resource, whose context may list the Image API's
  * beside its own.
  */
-function imageServiceOf(json: Json): ImageServiceType | undefined {
+export function imageServiceOf(json: Json): ImageServiceType | undefined {
   const said = JSON.stringify(
     ["@context", "type", "@type", "protocol"].map((key) => json[key]),
   );

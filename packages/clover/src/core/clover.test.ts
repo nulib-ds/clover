@@ -1212,6 +1212,38 @@ describe("createClover: annotations as the content", () => {
     await clover.load(lone);
     expect(clover.store.get().status).toBe("error");
   });
+
+  // An annotation on two places is a group of them once upgraded: it named no Manifest.
+  it("opens the Manifest of one on several places, there at the first", async () => {
+    const [first, second] = canvasIds;
+    const placed = (id: string, region: string) => ({
+      type: "SpecificResource",
+      source: { id, type: "Canvas", partOf: [{ id: BOOK, type: "Manifest" }] },
+      selector: { type: "FragmentSelector", value: region },
+    });
+    for (const target of [
+      [placed(second, "xywh=1,2,3,4"), placed(first, "xywh=5,6,7,8")],
+      // As shortly as a link says it: the Manifest once, by the second.
+      [
+        `${second}#xywh=1,2,3,4`,
+        {
+          id: `${first}#xywh=5,6,7,8`,
+          type: "Canvas",
+          partOf: [{ id: BOOK, type: "Manifest" }],
+        },
+      ],
+    ]) {
+      const clover = createClover({
+        request: { fetch: mockFetch({ [BOOK]: bookJson }) },
+      });
+      await clover.load({ ...page, items: [{ ...page.items[0], target }] });
+      const { status, manifest, canvasId, annotationId } = clover.store.get();
+      expect(status).toBe("ready");
+      expect(manifest?.id).toBe(BOOK);
+      expect(canvasId).toBe(second);
+      expect(annotationId).toBe(page.items[0].id);
+    }
+  });
 });
 
 /*

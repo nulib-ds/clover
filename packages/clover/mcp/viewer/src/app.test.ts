@@ -170,7 +170,11 @@ describe("an export's files", () => {
     await start(asApp, { fetcher });
     app.ontoolresult!(exported());
 
-    expect(document.querySelectorAll("main button")).toHaveLength(0);
+    expect(
+      [...document.querySelectorAll("main button")].map((button) =>
+        button.getAttribute("aria-label"),
+      ),
+    ).toEqual(FILES.map(({ path }) => `Copy ${path}`));
     expect(document.querySelector(".clover-files-note")!.textContent).toBe(
       COPY_THE_TEXT,
     );

@@ -299,7 +299,7 @@ describe("an exported page", () => {
 describe("the rule", () => {
   it("is told to an assistant as it connects, and by the skills that make a page", () => {
     expect(instructions()).toMatch(
-      /Title whatever you put together for what it holds, .* never with a stock title/,
+      /Title whatever you put together for what it holds, .* never a stock title/,
     );
     for (const skill of ["composing-clover-layouts", "exporting-clover-pages"])
       expect(

@@ -361,7 +361,8 @@ img[data-asking-server] {
  * An export's files (`files.ts`), listed as Clover's Download part lists a work's
  * (`Download.css`): a heading small, bold and muted; each file's name a press in the
  * accent's text, underlined, where the host saves files, and in the text's color where it
- * does not; its size and what it is muted; each file `m` from the next. Its contents, shown
+ * does not, with one to copy it beside it; its size and what it is muted, an address in it
+ * breaking where the frame ends (1.4.10); each file `m` from the next. Its contents, shown
  * on a press, in a box with a hairline that scrolls, its lines wrapped so the box is never
  * wider than the frame (WCAG 1.4.10). Each press is 24 pixels tall at the least (2.5.8)
  * and ringed in the accent when focused, as Clover's fields are (2.4.7).
@@ -386,22 +387,61 @@ img[data-asking-server] {
 }
 
 .clover-files-note,
+.clover-files-said,
 .clover-file-about,
 .clover-file-size {
   color: var(--clover-color-primary-muted, #26292b);
   font-size: var(--clover-text-s, 0.854rem);
+  overflow-wrap: anywhere;
 }
 
-/* The page's way online: the text's own color, its link underlined (WCAG 1.4.1). */
+/*
+ * How they go online, over the files: a heading as the list's own, then each step on a
+ * line of its own, numbered, its name in bold and underlined where it is a link (WCAG
+ * 1.4.1), in the text's own color. An address in its words breaks where the frame ends
+ * (1.4.10).
+ */
 .clover-files-online {
-  margin: 0;
+  display: grid;
+  gap: var(--clover-space-xs, 0.382rem);
   font-size: var(--clover-text-s, 0.854rem);
+  overflow-wrap: anywhere;
+}
+
+.clover-files-online :is(h3, p, ol) {
+  margin: 0;
+}
+
+.clover-files-online h3 {
+  color: var(--clover-color-primary-muted, #26292b);
+  font-size: inherit;
+  font-weight: 700;
+}
+
+.clover-files-online ol {
+  display: grid;
+  gap: var(--clover-space-s, 0.618rem);
+  padding-inline-start: 1.618em;
 }
 
 .clover-files-online a {
   color: inherit;
   text-decoration-line: underline;
   text-underline-offset: var(--clover-space-3xs, 0.146rem);
+}
+
+/* The link to send, what copies it, and that it was copied: each a target of its own. */
+.clover-files-open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--clover-space-m, 1rem);
+}
+
+.clover-files-open a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
 }
 
 /* Read, never seen: the comma between a file's name and its size. */
@@ -455,6 +495,10 @@ img[data-asking-server] {
   text-decoration-line: underline;
   text-underline-offset: var(--clover-space-3xs, 0.146rem);
   cursor: pointer;
+}
+
+.clover-file-copy {
+  font-size: var(--clover-text-s, 0.854rem);
 }
 
 .clover-file-contents > summary {

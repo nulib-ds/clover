@@ -1960,6 +1960,37 @@ test.describe("an export's files", () => {
     formats: ["react", "html"],
     title: "A book",
   };
+  const STEPS = "Put them online";
+  const GUIDE =
+    "https://clover.iiif.library.northwestern.edu/docs/agents/export#save-the-files";
+  /**
+   * A book with an address, and what a preview gives back in a layout for it, as an
+   * assistant adds what it found: nothing here is fetched, as nothing is asked of it.
+   */
+  const RECIPE = "https://iiif.io/api/cookbook/recipe/0009-book-1";
+  const PUBLISHED = `${RECIPE}/manifest.json`;
+  const ANNOTATIONS = {
+    id: "urn:clover-mcp:annotations:a-book",
+    type: "AnnotationPage",
+    label: { en: ["What the cover shows"] },
+    items: [
+      {
+        id: "urn:clover-mcp:annotations:a-book#1",
+        type: "Annotation",
+        motivation: "commenting",
+        body: { type: "TextualBody", value: "The title.", language: "en" },
+        target: {
+          type: "SpecificResource",
+          source: {
+            id: `${RECIPE}/canvas/p1`,
+            type: "Canvas",
+            partOf: [{ id: PUBLISHED, type: "Manifest" }],
+          },
+          selector: { type: "FragmentSelector", value: "xywh=10,10,100,60" },
+        },
+      },
+    ],
+  };
 
   test("are listed from the tool to the frame, and saved by the host one or all at once", async ({
     page,
@@ -1972,15 +2003,13 @@ test.describe("an export's files", () => {
     // What each file is, seen and not only read: a box a line wide, never one pixel.
     for (const about of await listed.locator(".clover-file-about").all())
       expect((await about.boundingBox())?.width).toBeGreaterThan(100);
-    // The page's way online, its steps opened by the host.
-    await listed
-      .getByRole("link", { name: "Clover's steps for GitHub" })
-      .click();
+    // The page's way online: an account, then a username to give the assistant.
+    await expect(listed.getByRole("heading", { name: STEPS })).toHaveCount(0);
+    for (const name of ["GitHub", "Clover's guide"])
+      await listed.getByRole("link", { name, exact: true }).click();
     await expect
       .poll(async () => (await sent(page)).links)
-      .toEqual([
-        "https://clover.iiif.library.northwestern.edu/docs/agents/build#put-the-page-online-with-github",
-      ]);
+      .toEqual(["https://github.com/signup", GUIDE]);
     await listed.getByRole("button", { name: "Download index.html" }).click();
     await expect
       .poll(async () => (await sent(page)).downloads)
@@ -2009,17 +2038,195 @@ test.describe("an export's files", () => {
     ).toContainText("export default function CloverLayout()");
   });
 
-  test("leave their text to copy where the host saves no file", async ({
+  test("come with each step online, where the person has named a place", async ({
+    page,
+  }) => {
+    await open(page, {
+      export: {
+        resource: PUBLISHED,
+        viewer: {
+          template: "Document",
+          props: { annotations: [ANNOTATIONS] },
+        },
+        title: "A book",
+        site: "nulib/a-book",
+      },
+    });
+    const listed = app(page);
+    await expect(
+      listed.getByRole("heading", { level: 2, name: "3 files" }),
+    ).toBeVisible();
+    await expect(
+      listed.getByRole("heading", { level: 3, name: STEPS }),
+    ).toBeVisible();
+    // In order, each opened by the host where it is done, as the tool's answer gives it.
+    const links = listed
+      .locator(".clover-files-online")
+      .getByRole("listitem")
+      .getByRole("link");
+    await expect(links).toHaveText([
+      "Keep your email address private",
+      "Make your website on GitHub",
+      "Upload the files",
+      "Open your page",
+      "Share the annotations",
+    ]);
+    for (const link of await links.all()) await link.click();
+    const at = "https://nulib.github.io/a-book/annotations.json";
+    await expect
+      .poll(async () => (await sent(page)).links)
+      .toEqual([
+        "https://github.com/settings/emails",
+        "https://github.com/new?name=nulib.github.io&owner=nulib&visibility=public",
+        "https://github.com/nulib/nulib.github.io/upload/main/a-book",
+        "https://nulib.github.io/a-book/",
+        `https://clover.iiif.library.northwestern.edu/?iiif-content=${encodeURIComponent(at)}`,
+      ]);
+    // The annotations are at the address they will have, in the file as in the page.
+    await listed
+      .locator("summary[aria-label='Contents of annotations.json']")
+      .click();
+    await expect(
+      listed.getByRole("region", { name: "Contents of annotations.json" }),
+    ).toContainText(`"id": "${at}"`);
+  });
+
+  test("are a link alone where that is all that was asked for, which a press of its button copies", async ({
+    page,
+  }) => {
+    await open(page, {
+      export: { resource: PUBLISHED, viewer: {}, formats: ["link"] },
+    });
+    const listed = app(page);
+    await expect(
+      listed.getByRole("heading", { level: 2, name: "A link to send" }),
+    ).toBeVisible();
+    const address = `https://clover.iiif.library.northwestern.edu/?iiif-content=${encodeURIComponent(PUBLISHED)}`;
+    const link = listed.getByRole("link", { name: "Open in Clover" });
+    await expect(link).toHaveAttribute("href", address);
+    await expect(listed.getByRole("list")).toHaveCount(0);
+
+    // Copied by the keyboard, in a frame that no host has let write to the clipboard.
+    await listed.locator("body").evaluate((body) => {
+      body.ownerDocument.defaultView!.addEventListener(
+        "copy",
+        ({ clipboardData }) => {
+          body.dataset.copied = clipboardData!.getData("text/plain");
+        },
+      );
+    });
+    const copy = listed.getByRole("button", { name: "Copy link" });
+    const said = listed.locator(".clover-files-open").getByRole("status");
+    await expect(said).toHaveText("");
+    await copy.focus();
+    await page.keyboard.press("Enter");
+    await expect(said).toHaveText("Copied.");
+    await expect(listed.locator("body")).toHaveAttribute(
+      "data-copied",
+      address,
+    );
+    // What was pressed keeps the focus, and a target of its own (WCAG 2.5.8).
+    await expect(copy).toBeFocused();
+    for (const target of [link, copy])
+      expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+    // And it is opened by the host, as every link out is.
+    await link.click();
+    await expect.poll(async () => (await sent(page)).links).toEqual([address]);
+  });
+
+  /*
+   * A file's text was to be selected whole in its box, and the keys for that took the whole
+   * list: by the keyboard alone, no file could be had (WCAG 2.1.1; 2026-12-31).
+   */
+  test("leave their text to copy where the host saves no file, by the keyboard too", async ({
     page,
   }) => {
     await open(page, { export: LAYOUT, can: ["links", "context"] });
     const listed = app(page);
     await expect(
-      listed.getByText("To keep a file, copy its contents."),
+      listed.getByText("To keep a file, press Copy beside it, "),
     ).toBeVisible();
     await expect(listed.getByRole("button", { name: /^Download/ })).toHaveCount(
       0,
     );
+    await listed.locator("body").evaluate((body) => {
+      body.ownerDocument.defaultView!.addEventListener(
+        "copy",
+        ({ clipboardData }) => {
+          body.dataset.copied = clipboardData!.getData("text/plain");
+        },
+      );
+    });
+    const copied = () =>
+      listed.locator("body").evaluate((body) => body.dataset.copied ?? "");
+    const copy = listed.getByRole("button", { name: "Copy index.html" });
+    const file = listed.getByRole("listitem").filter({ has: copy });
+    await copy.focus();
+    await page.keyboard.press("Enter");
+    await expect(file.getByRole("status")).toHaveText("Copied.");
+    await expect(copy).toBeFocused();
+    expect(await copied()).toMatch(/^<!doctype html>[\s\S]*<\/html>\n$/);
+    expect((await copy.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+
+    // Or from its box, where the keys that select all take its text and no more.
+    const box = listed.getByRole("region", { name: "Contents of index.html" });
+    await listed
+      .locator("summary[aria-label='Contents of index.html']")
+      .press("Enter");
+    await box.focus();
+    await page.keyboard.press("ControlOrMeta+a");
+    expect(
+      await box.evaluate((pre) => {
+        const selected = pre.ownerDocument.getSelection()!;
+        return (
+          selected.getRangeAt(0).commonAncestorContainer === pre &&
+          selected.toString().trim() === pre.textContent!.trim()
+        );
+      }),
+    ).toBe(true);
+  });
+
+  /*
+   * An address with no hyphen in it has nowhere of its own to break, and the list ran out
+   * of its frame on a phone (WCAG 1.4.10; 2026-12-31).
+   */
+  test("keep to a frame 320 pixels wide, their addresses too", async ({
+    page,
+  }) => {
+    for (const site of [
+      "ahalloran/manuscripts",
+      "https://guides.library.example.edu/specialcollections/manuscripts/",
+    ]) {
+      await open(page, {
+        width: 320,
+        export: {
+          resource: PUBLISHED,
+          viewer: {
+            template: "Document",
+            props: { annotations: [ANNOTATIONS] },
+          },
+          title: "A book",
+          site,
+        },
+      });
+      const listed = app(page);
+      await expect(
+        listed.getByRole("heading", { level: 3, name: STEPS }),
+      ).toBeVisible();
+      for (const summary of await listed.locator("summary").all())
+        await summary.click();
+      expect(
+        await listed
+          .locator("html")
+          .evaluate((root) => root.scrollWidth - root.clientWidth),
+      ).toBe(0);
+      // What a person sends to whoever runs a site of their own is set apart, in code.
+      const asked = listed.locator(".clover-files-online li code");
+      if (site.startsWith("https:"))
+        await expect(asked).toHaveText("Access-Control-Allow-Origin: *");
+      else await expect(asked).toHaveCount(0);
+      await expect(listed.getByText("`")).toHaveCount(0);
+    }
   });
 });
 
@@ -2058,10 +2265,11 @@ test.describe("a stream", () => {
       app(page).getByText("This video could not be loaded."),
     ).toBeVisible();
     // hls.js plays through a `blob:` address, which that policy's `media-src` leaves out.
-    // (Chromium and WebKit say so; Firefox reports nothing here.)
-    expect(await refused(page)).toEqual(
-      browserName === "firefox" ? [] : [["media-src", "blob"]],
-    );
+    // (Chromium and WebKit say so, in a task of its own, which can come after the message;
+    // Firefox reports nothing here.)
+    await expect
+      .poll(() => refused(page))
+      .toEqual(browserName === "firefox" ? [] : [["media-src", "blob"]]);
   });
 
   test("is not, where the server declares blob: among its domains", async ({
@@ -2119,12 +2327,15 @@ test("says the map could not be shown where the policy refuses its worker", asyn
     "data-status",
     "ready",
   );
-  expect(
-    (await violations(page)).map(({ directive, blocked }) => [
-      directive,
-      blocked,
-    ]),
-  ).toEqual([["worker-src", "blob"]]);
+  // The browser says so in a task of its own, which can come after the alert.
+  await expect
+    .poll(async () =>
+      (await violations(page)).map(({ directive, blocked }) => [
+        directive,
+        blocked,
+      ]),
+    )
+    .toEqual([["worker-src", "blob"]]);
 });
 
 test("shows a map under that policy where the server declares blob: among its domains", async ({

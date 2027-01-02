@@ -551,20 +551,19 @@ const AnnotationSheets = forwardRef<
   const groups = useMemo((): SheetGroup[] => {
     if (!annotationNumbers) return sheets.map((sheet) => ({ sheets: [sheet] }));
     const viewIn = viewKeys({ canvases, views });
-    const each: SheetGroup[] = [];
-    let last: number | string | undefined;
+    // Wherever each comes: a spread's two are apart where some are on another Manifest.
+    const each = new Map<number | string, SheetGroup>();
     for (const sheet of sheets) {
       const view = viewIn(sheet.canvasId);
-      if (each.length && view === last)
-        each[each.length - 1].sheets.push(sheet);
+      const group = each.get(view);
+      if (group) group.sheets.push(sheet);
       else
-        each.push({
+        each.set(view, {
           sheets: [sheet],
           view: typeof view === "number" ? view : undefined,
         });
-      last = view;
     }
-    return each;
+    return [...each.values()];
   }, [annotationNumbers, sheets, canvases, views]);
   /*
    * By Canvas only where there are Canvases to tell apart: every Canvas's, where the
