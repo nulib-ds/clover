@@ -11,6 +11,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [4.19.0] - 2027-01-02
+
 ### Added
 
 - **Put a page, and its annotations, online from a conversation.** Give
